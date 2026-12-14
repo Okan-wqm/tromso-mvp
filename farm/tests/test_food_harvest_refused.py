@@ -153,6 +153,13 @@ class BackdatedFoodHarvestTests(HealthTestCase):
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
         self.assertIn('Held today by a medicine withdrawal', logged(log, 'Handling warnings acknowledged'))
         self.assertTrue(HandlingAcknowledgement.objects.filter(operation=operation, warning='withdrawal').exists())
+        # the acknowledgement of a withdrawal of today on a harvest dated before it is a handling's: the stock check and
+        # check_withdrawal find nothing wrong (the harvest lies inside no withdrawal)
+        from django.core.management import call_command
+        from io import StringIO
+        from ..stock import integrity
+        self.assertEqual(integrity.problems(), [])
+        call_command('check_withdrawal', stdout=StringIO())
 
     def test_fish_not_held_today_are_not_asked(self):
         from .test_stock import make_unit

@@ -133,3 +133,35 @@ class SealedWordsTests(SimpleTestCase):
         module = importlib.import_module('farm.migrations.0066_withdrawal_words_sealed')
         self.assertEqual(getattr(module, 'SEALED_WORDS', None), withdrawal.SEALED_WARNINGS)
         self.assertEqual(SEALED, withdrawal.SEALED_WARNINGS)
+
+
+class TriggerSetBackTests(MigrationTestCase):
+    """A run of farm 0066 stopped between its updates and setting the log's trigger back left the log open to edits; the
+    migration was not recorded as applied, and running it again found nothing left to seal and returned at once. It
+    sets the trigger back on every run, whatever it finds."""
+
+    def migrate(self, targets):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(targets)
+
+    def setUp(self):
+        self.addCleanup(lambda: self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes()))
+        self.addCleanup(self.enable)
+
+    @staticmethod
+    def enable():
+        with connection.cursor() as cursor:
+            cursor.execute('ALTER TABLE audit_log ENABLE TRIGGER trg_audit_log_append_only')
+
+    def test_the_log_is_append_only_after_it_whatever_a_run_before_left(self):
+        entry = AuditLog.objects.create(user_name='system', action=AuditLog.Action.UPDATE, entity_type='species',
+                                        entity_id='1', entity_label='a row', changes={})
+        self.migrate(BEFORE)
+        with connection.cursor() as cursor:                    # a run stopped after its updates, before the trigger
+            cursor.execute('ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_append_only')
+        self.migrate(AFTER)
+        from django.db import DatabaseError, transaction
+        with self.assertRaises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("UPDATE audit_log SET entity_label = 'edited' WHERE id = %s", [entry.pk])
+        self.assertEqual(AuditLog._base_manager.get(pk=entry.pk).entity_label, 'a row')

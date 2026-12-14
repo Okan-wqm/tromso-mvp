@@ -24,6 +24,7 @@ from core import sealing
 from farm.handling import check
 from farm.models import HandlingAcknowledgement, HarvestRecord, WithdrawalAcknowledgement
 from farm.stock import services as stock_services
+from farm.stock.dates import local_today
 from farm.tests.helpers import going_on, rows_data
 
 from ..models import Member
@@ -60,7 +61,7 @@ class StoredWordsWorld(TestCase):
         url = reverse('farm:stock_harvest', args=[self.open_tank.pk])
         seen = client.get(url).context['form'].handling.fingerprint
         sent = client.post(url, {'token': str(uuid.uuid4()), 'batch': str(self.sealed_batch.pk),
-                                 'date': self.today.isoformat(), 'count': '1', 'measured_weight_kg': '1',
+                                 'date': local_today(self.open_tank).isoformat(), 'count': '1', 'measured_weight_kg': '1',
                                  'facility': str(self.facility.pk), 'transport': '', 'vessel': '', 'notes': '',
                                  'handling_ack': seen, 'purpose': 'destruction'})
         self.assertEqual(sent.status_code, 302, sent.context['form'].errors if sent.context else sent.status_code)

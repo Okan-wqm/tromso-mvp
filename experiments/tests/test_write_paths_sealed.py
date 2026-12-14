@@ -204,15 +204,18 @@ class PastCellDialogsTests(PastCellWorld):
                             status_code=422)
 
     def test_the_treatment_dialog_draws_no_fast_of_the_day(self):
+        """Dated the day before the fish came into the tank, inside the cell: nothing of that day ("… holds no fish on
+        …"), the guard's sentence; X's member is told it. (Its fast reads as the person, plan S7: a negative about the
+        fast would be the person's own reading, never red.)"""
         from farm.tests.test_health import treatment_data
         data = treatment_data([self.tank], method='bath', medicine=str(self.medicine.pk),
-                              start_date=self.yesterday.isoformat(), end_date=self.yesterday.isoformat())
+                              start_date=self.before.isoformat(), end_date=self.before.isoformat())
         route = f"{reverse('farm:treatment_record')}?unit={self.tank.pk}"
         sent = self.post(self.writer, route, data)
-        self.assertNotContains(sent, 'Fed on the day of the handling itself', status_code=sent.status_code)
+        self.assertNotContains(sent, 'holds no fish', status_code=sent.status_code)
         self.assertContains(sent, HEALTH, status_code=422)
-        self.assertContains(self.post(self.member, route, {**data, 'token': str(uuid.uuid4())}),
-                            'Fed on the day of the handling itself', status_code=422)
+        self.assertContains(self.post(self.member, route, {**data, 'token': str(uuid.uuid4())}), 'holds no fish',
+                            status_code=422)
 
 
 class HiddenCourseHarvestTests(PastCellWorld):

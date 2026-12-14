@@ -145,6 +145,37 @@ class FixRoundChecksTests(TestCase):
             locked = stock_services.locked(Batch, [self.sealed_batch.pk])
         self.assertIn(self.sealed_batch.pk, locked)
 
+    def test_an_event_of_a_tank_hidden_today_edited_with_no_unit_is_refused(self):
+        """X's event of yesterday, on X's first tank: the edit form offers the tank to no one outside X (its choices are
+        read as the person), so an outsider's edit sent with no unit, or another day, was asked of no unit at all. The
+        guard asks the units the event has as stored too, and the event itself (core-fixes-6a-2, B3's inputs)."""
+        event = HealthEvent.objects.create(site=self.site, date=self.today - timedelta(days=world.BEGAN + 2),
+                                           kind='observation', findings='before the cell')
+        event.units.set([self.sealed_tanks[0]])
+        data = {'site': str(self.site.pk), 'units': [], 'date': (self.today - timedelta(days=1)).isoformat(),
+                'kind': 'observation', 'signs': [], 'diagnosis': '', 'confirmation': '', 'examined_by': '', 'vet': '',
+                'lab': '', 'lab_reference': '', 'findings': 'moved', 'recommendations': '', 'closed_on': '', 'outcome': '',
+                'version': str(HealthEvent.all_objects.get(pk=event.pk).version)}
+
+        def edited(user):
+            client = Client(raise_request_exception=False)
+            client.force_login(user)
+            return client.post(reverse('farm:healthevent_edit', args=[event.pk]), data)
+        refused = edited(self.outsider)
+        self.assertNotEqual(refused.status_code, 302, 'saved')
+        self.assertContains(refused, HEALTH, status_code=refused.status_code)
+        self.assertEqual(HealthEvent.all_objects.get(pk=event.pk).findings, 'before the cell')
+        self.assertEqual(edited(self.member).status_code, 302)
+        self.assertEqual(HealthEvent.all_objects.get(pk=event.pk).findings, 'moved')
+
+    def test_a_batch_hidden_from_the_person_is_not_corrected_by_them(self):
+        """The locks are taken as stored now, so the service asks itself whether the person may read the batch it
+        corrects (its page reaches it through the sealed manager; the service did through its lock)."""
+        from django.core.exceptions import ValidationError
+        with world.as_person(self.outsider), self.assertRaises(ValidationError):
+            stock_services.correct_batch(self.outsider, batch=self.sealed_batch, year_class=2020, provenance='farmed')
+        self.assertNotEqual(Batch.all_objects.get(pk=self.sealed_batch.pk).year_class, 2020)
+
     def test_the_guard_takes_unit_ids_alone(self):
         stock_services.refuse_withheld(self.member, [self.open_tank.pk])
         with self.assertRaises(TypeError):

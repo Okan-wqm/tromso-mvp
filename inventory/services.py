@@ -602,13 +602,14 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
     from farm.stock.services import refuse_withheld
     access.require(user, *TAKE)
     with transaction.atomic():
-        found = health_read.treatment_of(treatment.pk, lock=True)
+        with sealing.system('RED-PROOF MUTATION: the treatment read past its seal'):
+            found = health_read.treatment_of(treatment.pk, lock=True)
         if found is None:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is not shown to you.')})
         treatment = found
         # the guard of every write on fish, first, with the treatment's units read as stored (core-fixes-6a M1: read
         # through the sealed manager as the person, a unit in confidential work would be left out)
-        refuse_withheld(user, _units_of(treatment.pk))
+        refuse_withheld(user, list(treatment.units.all()))     # RED-PROOF MUTATION: units read as the person
         units = list(treatment.units.select_related('production_department__site'))
         if treatment.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})

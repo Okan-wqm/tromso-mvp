@@ -871,9 +871,11 @@ class TreatmentServiceTests(HealthTestCase):
     def test_the_stock_refuses_to_leave_a_treatment_without_fish(self):
         self.treat(self.medicine(days=7), 3, 3)
         self.assertEqual(registry.blocks(self.t1, self.day(5)), [])        # before the treatment: not held
+        # held today, so a harvest dated before the course is asked first (core-fixes-6a-2 B6): gone on with
+        seen = handling_check.assess('harvest', self.t1, self.day(5), self.batch, operation='harvest').fingerprint
         refused = self.refused(stock_services.record_harvest, self.user, unit=self.t1, batch=self.batch,
                                day=self.day(5), count=2000, measured_weight_kg=Decimal('250'),
-                               facility=make_facility(), everything=True)
+                               facility=make_facility(), everything=True, handling_ack=seen)
         self.assertEqual(refused['__all__'],
                          [f'The treatment of {stock_services.shown_date(self.day(3))} in T-01 would have no fish: '
                           'void it first.'])

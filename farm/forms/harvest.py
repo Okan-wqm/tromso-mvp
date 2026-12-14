@@ -226,14 +226,19 @@ class HandlingPlanItemForm(TabbedForm):
         """A destination chosen, or a day changed, onto a site closed on the plan's day is refused (H2-11): the list was
         drawn for the day the form opened with."""
         data = super().clean()
-        if data.get('unit') is not None and data.get('date') is not None:
+        edited = not self.instance._state.adding
+        units = {data['unit'].pk} if data.get('unit') is not None else set()
+        if edited and self.instance.unit_id:
+            units.add(self.instance.unit_id)              # the unit it has, as stored (the choices are the person's)
+        if units and data.get('date') is not None:
             # first, before anything else is said: a plan of this unit on that day must be one its writer may read
             # (core-fixes-6a-2 B3; REVIEW-1 of core-fixes-6a, M6: a plan dated inside a past cell's days, written through
             # crud past every guard, vanished for its writer into the trial's records). Its batch and destination are
             # chosen among what the writer may see (the choices are read through the sealed managers): `own`.
             if self.editor is None:
                 raise TypeError('A plan is checked against who writes it: HandlingPlanItemForm(editor=...).')
-            refuse_withheld(self.editor, [data['unit'].pk], dated=(HandlingPlanItem, data['date']), own=True)
+            refuse_withheld(self.editor, units, [(HandlingPlanItem, [self.instance.pk])] if edited else (),
+                            dated=(HandlingPlanItem, data['date']), own=True)
         unit, day = data.get('destination_unit'), data.get('date')
         if (unit is not None and day is not None and on_a_closed_site(unit, day)
                 and (unit.pk != self.instance.destination_unit_id or day != self.instance.date)):

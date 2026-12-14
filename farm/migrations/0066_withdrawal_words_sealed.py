@@ -5,7 +5,8 @@ member's words named X's course and its tank, and everyone the entry was shown t
 or the record's History tab.
 
 Each such value is sealed with the records it is about, found through the acknowledgements stored with it (their
-withdrawal's source, a treatment or a medicated feeding, and a fast's feeding), in the shape the code writes now
+withdrawal's source, a treatment or a medicated feeding, the batch held, a harvest a later write brought inside a
+withdrawal, and a fast's feeding), in the shape the code writes now
 (core.audit.sealed): {'sealed': [[model label, pk], ...], 'words': the text as it was, 'else': {'msgid': SEALED_WORDS}}.
 Read after it, the words are shown to whoever may read every one of those records, and the others read SEALED_WORDS. A
 value whose acknowledgements cannot be found names UNKNOWN: hidden from whoever has any work hidden. The words are kept,
@@ -16,7 +17,8 @@ before them, and set back in one of its own after them, whatever happened (a sch
 transaction: the 2026-12-13 rule; the migration is not atomic). Between the two, the updates hold the log locked against
 writers (SHARE ROW EXCLUSIVE); a run stopped half-way is not recorded as applied, and running it again sets the trigger
 back. Written in SQL: the log's columns and the acknowledgements' are the database's now, whatever the migration state
-says, and the migration must never change with the code (as core/migrations/_private.py)."""
+says, and the migration must never change with the code (as core/migrations/_private.py). The trigger is set back on
+every run, also one that finds nothing to seal (a run stopped before it set it back left the log open)."""
 import json
 
 from django.db import migrations, transaction
@@ -32,25 +34,24 @@ OPERATION, TREATMENT = 'stock operation', 'treatment'
 
 
 def _refs(cursor, entity_type, entity_id):
-    """[[model label, pk]] of the records the acknowledgements of one record name: their sources, a fast's feeding."""
+    """[[model label, pk]] of the records the acknowledgements of one record name: their withdrawals' sources, the
+    batches held, the harvests or live deliveries a later write brought inside a withdrawal, a fast's feeding."""
     found = set()
-    cursor.execute('SELECT source FROM withdrawal_acknowledgements WHERE record_type = %s AND record_id = %s',
-                   [entity_type, entity_id])
-    sources = [source for (source,) in cursor.fetchall()]
-    feedings = []
+    cursor.execute('SELECT source, batch_id, harvest_id FROM withdrawal_acknowledgements WHERE record_type = %s '
+                   'AND record_id = %s', [entity_type, entity_id])
+    rows = [(source, batch, harvest, None) for source, batch, harvest in cursor.fetchall()]
     column = {OPERATION: 'operation_id', TREATMENT: 'treatment_id'}.get(entity_type)
     if column is not None:
-        cursor.execute(f'SELECT withdrawal_source, feeding_id FROM handling_acknowledgements WHERE {column}::text = %s',
-                       [entity_id])
-        for source, feeding in cursor.fetchall():
-            sources.append(source)
-            feedings.append(feeding)
-    for source in sources:
-        if not source:
-            continue
-        kind, _sep, pk = source.partition(':')
-        found.add((SOURCES[kind], pk) if kind in SOURCES and pk else tuple(UNKNOWN))
-    found |= {('farm.FeedingRecord', str(feeding)) for feeding in feedings if feeding is not None}
+        cursor.execute(f'SELECT withdrawal_source, batch_id, feeding_id FROM handling_acknowledgements '
+                       f'WHERE {column}::text = %s', [entity_id])
+        rows += [(source, batch, None, feeding) for source, batch, feeding in cursor.fetchall()]
+    for source, batch, harvest, feeding in rows:
+        if source:
+            kind, _sep, pk = source.partition(':')
+            found.add((SOURCES[kind], pk) if kind in SOURCES and pk else tuple(UNKNOWN))
+        for label, pk in (('farm.Batch', batch), ('farm.StockOperation', harvest), ('farm.FeedingRecord', feeding)):
+            if pk is not None:
+                found.add((label, str(pk)))
     return [list(pair) for pair in sorted(found)] or [UNKNOWN]
 
 
@@ -74,13 +75,15 @@ def plan(cursor):
 
 
 def seal(apps, schema_editor):
+    """The trigger is set back on every run, whatever it finds: a run stopped after its updates and before that left the
+    log open to edits, and the next run found nothing left to seal."""
     alias = schema_editor.connection.alias
-    with schema_editor.connection.cursor() as cursor:
-        if not plan(cursor):
-            return
-    with transaction.atomic(using=alias), schema_editor.connection.cursor() as cursor:
-        cursor.execute('ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_append_only')
     try:
+        with schema_editor.connection.cursor() as cursor:
+            if not plan(cursor):
+                return
+        with transaction.atomic(using=alias), schema_editor.connection.cursor() as cursor:
+            cursor.execute('ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_append_only')
         with transaction.atomic(using=alias), schema_editor.connection.cursor() as cursor:
             # writers wait from here to the commit, and this waits for the writers under way (core/_private.py, R4)
             cursor.execute('LOCK TABLE audit_log IN SHARE ROW EXCLUSIVE MODE')

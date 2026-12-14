@@ -5135,7 +5135,10 @@ a trial's held fish's end unasked and unlogged, core-fixes-6a-2); a health
 event's void counts the records naming it as stored and says the count the person may read, or no number when they may
 read none (the delete plan's rule). **The crud tabs** of records sealed by their unit and day (a health event, a planned
 harvest or transport) ask the guard of their day in their form's `clean`, handed the person writing by the tab
-(`editor=`); farm/tests/test_write_guard.py enumerates them, the feeding assignments named (core-fixes-6 plan S11). A
+(`editor=`), of the units chosen and, on an edit, of the units the record has as stored and of the record itself (a
+form's choices are read as the person, so a tank hidden from them is never offered and an edit sent without it was asked
+of no unit); farm/tests/test_write_guard.py enumerates them, the feeding assignments named (core-fixes-6 plan S11). The
+batch-details service asks its batch of the sealed manager after its lock (the locks read as stored). A
 plan is also sealed with its batch and destination, chosen among what its writer may see: its day is asked of its own
 unit and day (`hidden_places(..., own=True)`; experiments/tests/test_crud_writes_sealed.py). A stock void reads every line of its operation as stored, so the leg of a
 move into a trial's tank reaches the guard and the stock check reads that tank's feedings and treatments

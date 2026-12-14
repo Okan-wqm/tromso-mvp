@@ -47,8 +47,8 @@ BOOK_NAMES = ('_has_fish', 'share_on', 'book_on', 'lock_fish', '_lock_fish', '_l
 DELEGATES = ('_commit', '_input')
 EXEMPT = {
     'farm/stock/services.py:correct_batch': 'a batch\'s year class and provenance: no day, no unit; the batch is '
-                                            'reached through its sealed manager (a batch with no line the person '
-                                            'reads does not exist for them)',
+                                            'asked of its sealed manager after its lock (a batch with no line the '
+                                            'person reads does not exist for them)',
     'farm/health/services.py:lift_floor': 'a withdrawal floor read through its sealed manager first (one the person '
                                           'may not read does not exist for them); it writes no record of a day',
     'farm/feeding/assignments.py:save': 'an assignment\'s days span a cell\'s with its batch\'s rows too (a `via` '

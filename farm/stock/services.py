@@ -1176,6 +1176,10 @@ def correct_batch(user, *, batch, year_class=None, provenance=''):
         found = locked(Batch, {batch.pk}).get(batch.pk)
         if found is None or found.is_deleted:
             raise ValidationError({'batch': _('This batch has been voided.')})
+        # the lock reads as stored (the locks a write takes, `locked`): whether the person may read the batch is asked
+        # of its sealed manager here, as their page reaches it (a batch with no line they read does not exist for them)
+        if not Batch.all_objects.filter(pk=batch.pk).exists():
+            raise ValidationError({NON_FIELD_ERRORS: [GUARD]})
         said = PROVENANCE_OF_ORIGIN.get(found.origin)
         if said is not None:
             if provenance not in ('', said):

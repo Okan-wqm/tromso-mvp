@@ -9,7 +9,7 @@
 #   broker-auth/                passwd and acl written by manage.py sensor_broker_sync (the broker reloads them)
 services:
   db:
-    image: timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c
+    image: timescale/timescaledb:2.32.3-pg17@sha256:5e9d87b4a007faff6d15c1c9cef8dfecdb7a178a5dcc5cc01aac942504c97764
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-balik}
@@ -86,7 +86,7 @@ services:
 
   node-red:
     profiles: [sensors]
-    image: nodered/node-red:5.0.10-24@sha256:3622786c15b6f57f61bf1d0ece59d06a18b742c5c8955f588d189b6bee8dc97d
+    image: nodered/node-red:5.0.11-24@sha256:8fad872ddf9e2005aa2efb88b3f5f3a438065a6bf4ec50b9e946d52a2c101903
     restart: unless-stopped
     depends_on: [mosquitto]
     entrypoint: ["bash", "/sim/start.sh"]

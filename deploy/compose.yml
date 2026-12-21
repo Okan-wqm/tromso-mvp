@@ -277,7 +277,7 @@ services:
     networks: [data, egress]
 
   proxy:
-    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     restart: unless-stopped
     environment:
       SITE_HOST: ${SITE_HOST}
@@ -495,7 +495,7 @@ services:
     networks: [data, egress]
 
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     profiles: [cloudflare]
     restart: unless-stopped
     # A tunnel managed in the Cloudflare dashboard: its token in secrets/cloudflared.env (TUNNEL_TOKEN=...), its public

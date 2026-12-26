@@ -3370,6 +3370,13 @@ other), a **return to the supplier** (it leaves the store; never a medicine), a
 **count** (one location at a time of a day). Its lines (`InventoryLine`) say how much of which lot came into
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
 
+**A delivery that is not as it should be is asked about, never refused** (`_delivery_warnings`; 5-G2, 5-G4, 5-G10 of the
+behaviour document): from a supplier marked suspended or blocked, of a lot already expired on the day it came, or of a
+medicated feed without its lot number or its expiry date (Q-S5 keeps both optional for feed). The dialog says what is
+unusual and shows a box for each (`DELIVERY_ACKS`); ticked, it is stored on the delivery, with who and when, said in
+Movements, and the activity log's entry is critical with the words. A return to such a supplier and an expired lot a count
+finds are recorded without a question: the goods leave, or are on the shelf.
+
 **A medicine never leaves the store by an issue nor by a return to the supplier** (plan/medicine-stock/SPEC.md D12;
 REVIEW-1 H2): a medicine given to fish leaves with its treatment (the taking from the store comes with slice 2 of the
 medicine-stock plan), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to

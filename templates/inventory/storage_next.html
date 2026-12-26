@@ -213,7 +213,7 @@
           <td>{% for line in row.lines %}<span class="ui-cell-sub">{% include "inventory/_line.html" %}</span>{% empty %}<span class="ui-cell-sub">{% trans "Nothing found" %}</span>{% endfor %}</td>
           <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="ui-cell-sub">{{ operation.reference }}</span>{% endif %}</td>
           <td>{{ operation.created_by.get_username|default:"system" }}<span class="ui-cell-sub">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
-          <td>{{ operation.notes }}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
+          <td>{{ operation.notes }}{% for said in operation.accepted %}<span class="ui-cell-sub">{{ said }}</span>{% endfor %}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
           <td class="ui-actions">{% if row.void_url %}<a class="ui-btn" data-variant="link" href="{{ row.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% if row.again_url %} <a class="ui-btn" data-variant="link" href="{{ row.again_url }}">{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
         </tr>
         {% endwith %}{% endfor %}

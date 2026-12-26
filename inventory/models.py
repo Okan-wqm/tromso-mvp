@@ -302,6 +302,9 @@ class IssueReason(models.TextChoices):
 WITH_SUPPLIER = (OperationKind.RECEIPT, OperationKind.RETURN)
 REASONS = {OperationKind.WRITE_OFF: WriteOffReason, OperationKind.ISSUE: IssueReason}
 
+# What a delivery is asked about before it is recorded, each its own tick (inventory.services `_delivery_warnings`).
+DELIVERY_ACKS = ('supplier_ack', 'expired_ack', 'no_lot_ack')
+
 
 def _reason_rule():
     rule = Q(~Q(kind__in=list(REASONS)), reason='')
@@ -372,6 +375,11 @@ class InventoryOperation(AuditedModel):
     entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)
     replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
                                     editable=False, verbose_name=_('Entered again in place of'))
+    # What the person ticked to record a delivery all the same (DELIVERY_ACKS): true only where it was asked. Who and
+    # when are the row's own created_by and created_at; the activity log marks the delivery critical.
+    supplier_ack = models.BooleanField(_('From a blocked or suspended supplier, accepted'), default=False)
+    expired_ack = models.BooleanField(_('Expired lot, accepted'), default=False)
+    no_lot_ack = models.BooleanField(_('Medicated feed without its lot number or expiry, accepted'), default=False)
 
     class Meta:
         db_table = 'inventory_operations'
@@ -395,6 +403,10 @@ class InventoryOperation(AuditedModel):
                 | (~Q(kind=OperationKind.COUNT) & Q(location__isnull=True)),
                 name='chk_inventory_operations_count_location',
             ),
+            models.CheckConstraint(
+                condition=Q(kind=OperationKind.RECEIPT) | Q(**dict.fromkeys(DELIVERY_ACKS, False)),
+                name='chk_inventory_operations_acks_on_receipt',
+            ),
         ]
         indexes = [models.Index(fields=['date'])]
 
@@ -405,6 +417,10 @@ class InventoryOperation(AuditedModel):
         """The reason as its list names it."""
         choices = REASONS.get(self.kind)
         return choices(self.reason).label if choices and self.reason else ''
+
+    def accepted(self):
+        """What the person accepted to record it (DELIVERY_ACKS), as the ledger says it."""
+        return [self._meta.get_field(name).verbose_name for name in DELIVERY_ACKS if getattr(self, name)]
 
 
 class LineKind(models.TextChoices):

@@ -3502,7 +3502,9 @@ reasons on their fields, back to the page it came from):
   delivery or reorder level) is named too, with all its feeding inside the correction window as the shortfall ("32 kg
   of Grower 4 fed at Bergen since 12.11.2026, and none of it was ever delivered to the store …": `read.undelivered`
   folds it as an item without a line, by the same fold; `inventory/tests/test_undelivered_feed.py`); per site and item the stock on hand, the feed of the last 7 days and the **days of
-  cover** (on hand ÷ the kilos fed a day there over the last 7 days), a row at 0 too for an item with a reorder level
+  cover** (on hand ÷ the kilos fed a day there over the last 7 days, or over the days since the feed was first given
+  there when it is newer, 1 at least, the page then saying "over 2 days, since it was first fed": divided by 7, 700 kg of a
+  feed started today at 100 kg a day read 49 days, INV-V4), a row at 0 too for an item with a reorder level
   there and for a feed fed there in those days (INV-2: the last kilo gone, the row and its warning went with it); low stock (on hand of an item in a
   location below its reorder level, owner decision Q-S4: what a purchasing agent will read to propose
   orders); over capacity; lots expiring within the platform setting's days (30 until the owner sets another) and

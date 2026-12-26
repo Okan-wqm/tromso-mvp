@@ -34,13 +34,13 @@
           <td><a href="{% url 'inventory:item' record.item.pk %}?site={{ record.site.pk }}">{{ record.item }}</a></td>
           <td class="num">{{ record.on_hand|quantity:record.item.get_unit_display }}</td>
           <td class="num">{% if record.fed_week %}{{ record.fed_week|quantity }}{% else %}—{% endif %}</td>
-          <td class="num">{{ record.cover_days|days }}</td>
+          <td class="num">{{ record.cover_days|days }}{% with base=record|cover_base %}{% if base %}<span class="row-sub">{{ base }}</span>{% endif %}{% endwith %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="panel-help">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days." %}</p>
+  <p class="panel-help">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days, or since the feed was first given there when that is later." %}</p>
   <p class="panel-help">{% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></p>
 </section>
 

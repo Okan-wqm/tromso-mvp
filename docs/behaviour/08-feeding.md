@@ -170,7 +170,7 @@ TT-02 300 at 60 g, 18 kg; TT-03 200 at 75 g, 15 kg), with chapter 6's protocol (
   today), "… is 11.7 % of the 26.4 kg estimated in TT-01 at the start of that day …".
 - **The store's draw** (the promise of chapter 5): North's TG-3 is drawn from the lot with the earliest expiry among those
   not expired, L-2612 in the silo (20.12.2026), not the expired L-2599 nor L-2611 (2027); North holds 2090 − 0.094 =
-  **2089.906 kg**, fed this week 0.094 kg, days of cover 2089.906 ÷ (0.094 ÷ 7) = **155 631.3**; L-2612's trace shows the
+  **2089.906 kg**, fed this week 0.094 kg, first fed there today, so days of cover 2089.906 ÷ (0.094 ÷ 1) = **22 233.0**; L-2612's trace shows the
   0.094 kg fed from TSI-1 on 08.12.
 - **A fast's first day** (the owner's decision of 2026-12-06): a transport of TT-02's fish to TT-03 planned on 10.12 under
   the salmon's 36 h rule starts its fast at 08.12 12:00; on 08.12 the board says "Feed until 12:00" and TT-02's ration is

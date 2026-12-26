@@ -233,6 +233,7 @@ def _people(people):
 
 
 def _feed(feed):
+    from inventory.templatetags.inventory import cover_base
     rows = []
     for row in feed['rows']:
         short = [_('%(location)s, below the reorder level of %(level)s') % {'location': location.code, 'level': kilos(level)}
@@ -242,7 +243,7 @@ def _feed(feed):
                      'onHand': kilos(row.on_hand),
                      'cover': formats.number_format(row.cover_days, 1, use_l10n=True) if row.cover_days is not None else None,
                      'status': 'warning' if short else None,
-                     'note': ' · '.join(short) or None})
+                     'note': ' · '.join(text for text in (cover_base(row), *short) if text) or None})
     return {'title': _('Feed on hand'), 'link': {'href': reverse('inventory:storage'), 'label': _('Storage')},
             'columns': {'item': _('Site · item'), 'onHand': _('On hand'), 'cover': _('Days of cover')},
             'rows': rows, 'none': '—', 'empty': _('Nothing on hand') if not rows else None}

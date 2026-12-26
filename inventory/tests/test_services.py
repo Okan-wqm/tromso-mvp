@@ -139,7 +139,7 @@ class FeedingTests(StoreTestCase):
         self.receive('250', days_ago=4, number='MISSED', expiry_in=50, location=self.store)
         entry = next(item for item in read.overview().site_items if item.site == self.bergen)
         self.assertEqual((entry.on_hand, entry.uncovered), (50, 0))
-        self.assertEqual(entry.cover_days, D(50) / (D(1000) / 7))
+        self.assertEqual(entry.cover_days, D(50) / (D(1000) / 6))       # first fed five days ago: over 6 days, not 7
         self.assertStoreAddsUp()
 
     def test_a_departure_is_never_refused_because_of_the_feeding(self):

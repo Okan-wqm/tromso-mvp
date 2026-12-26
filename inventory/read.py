@@ -2,7 +2,8 @@
 pages show, all computed on read from the live lines and the feeding records; nothing is stored.
 
 - on hand: what a bucket (a lot in a location) holds at the end of its site's today;
-- days of cover = feed on hand at a site ÷ the kilos fed a day there over the last WEEK days;
+- days of cover = feed on hand at a site ÷ the kilos fed a day there over the last WEEK days, or over the days since the
+  feed was first given there when it is newer (INV-V4: a feed started today read 7 times too much);
 - low stock: on hand of an item in a location below its reorder level (owner decision Q-S4);
 - over capacity: on hand of the items counted in a location's capacity unit above its capacity (Q-S2);
 - expiring: lots with stock whose expiry is within the platform setting's days (core.platform.expiry_warning_days, 30
@@ -325,6 +326,7 @@ class SiteItem:
     item: InventoryItem
     on_hand: Decimal = ZERO
     fed_week: Decimal = ZERO
+    fed_days: int = WEEK        # the days `fed_week` is spread over: those since its first feeding here, 1 to WEEK
     uncovered: Decimal = ZERO
     uncovered_since: object = None
     expired_used: Decimal = ZERO
@@ -333,7 +335,7 @@ class SiteItem:
     def cover_days(self):
         if not self.fed_week:
             return None
-        return self.on_hand / (self.fed_week / WEEK)
+        return self.on_hand / (self.fed_week / self.fed_days)
 
 
 @dataclass
@@ -384,7 +386,11 @@ def overview():
         if row.value is not None:
             money = found.values.setdefault(row.site, defaultdict(lambda: ZERO))
             money[row.cost[1]] += row.value
+    first_fed = {}          # (site id, item id) -> the first day it was fed there: every feeding is drawn or uncovered
     for item_id, fold in folded.items():
+        for site_id, day in [(site_id, day) for site_id, day, _kg in fold.uncovered] + [
+                (draw.site, draw.day) for draw in fold.draws]:
+            first_fed[(site_id, item_id)] = min(day, first_fed.get((site_id, item_id), day))
         for site_id, day, kilos in fold.uncovered:
             site = site_rows[site_id]
             if day >= site_earliest(site):
@@ -419,7 +425,10 @@ def overview():
                                 last=max(week_of.values())):
             today = week_of[row[SITE]]
             if today - timedelta(days=WEEK - 1) <= row['date'] <= today and row['kg']:
-                entry(site_rows[row[SITE]], by_feed[row['feed_id']]).fed_week += row['kg']
+                item = by_feed[row['feed_id']]
+                record = entry(site_rows[row[SITE]], item)
+                record.fed_week += row['kg']
+                record.fed_days = min(WEEK, (today - first_fed.get((row[SITE], item.pk), today)).days + 1)
     found.site_items = sorted(per.values(), key=lambda record: (record.site.name, str(record.item)))
     held = defaultdict(lambda: ZERO)
     for row in rows:

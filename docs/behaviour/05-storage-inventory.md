@@ -130,8 +130,9 @@ lot in a location below 0 on its day or later; then it writes the activity log.
 - **The store reads every feeding, a confidential experiment's too**, summed per site, feed and day (the Movements tab's
   feeding rows, the days of cover, the draw): the store's tables are exempt from the seal (inventory/read.py:90, 105,
   101; inventory/views.py:244; inventory/sealing.py) (5-G11).
-- **Days of cover** = on hand ÷ (kilos fed in the last 7 days ÷ 7) (inventory/read.py:320-335, 403-415). No feeding yet:
-  none (walked).
+- **Days of cover** = on hand ÷ (kilos fed in the last 7 days ÷ 7), or ÷ the days since the feed's first feeding at the
+  site when it was first fed there less than 7 days ago (at least 1), the page saying over how many (inventory/read.py
+  `SiteItem`, `overview`). No feeding yet: none (walked).
 - **A row at nothing:** an item with a reorder level at a live location of the site, and a feed of the store fed there in
   the last 7 days, keep their row at 0 kg (inventory/read.py `overview`); the company overview names every location of the
   site below its level.

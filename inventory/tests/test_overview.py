@@ -32,6 +32,12 @@ class FedStoreTestCase(StoreTestCase):
         with withdrawal_gate.opened('a test: the store reads the feeding records, not the fish'):
             FeedingRecord.objects.filter(pk=record.pk).update(is_deleted=True, void_reason='The wrong feed')
 
+    def company(self):
+        """The rows of the company overview's feed block."""
+        from config.company import _feed
+        from config.company_props import _feed as props
+        return props(_feed(self.user))['rows']
+
     def looks(self, **query):
         """The Storage page in both looks."""
         for look in ('classic', 'next'):
@@ -114,11 +120,6 @@ class RanOutTests(FedStoreTestCase):
         item = services.item_for(feed or self.feed, self.user)
         return ReorderLevel.objects.create(location=location or self.store, item=item, level=D(level))
 
-    def company(self):
-        from config.company import _feed
-        from config.company_props import _feed as props
-        return props(_feed(self.user))['rows']
-
     def test_an_item_with_a_reorder_level_keeps_its_row_and_its_warning_at_nothing(self):
         self.receive('10', days_ago=5)
         self.level('600')
@@ -154,3 +155,39 @@ class RanOutTests(FedStoreTestCase):
         self.receive('70', days_ago=20)
         self.feed_fish('70', 9)
         self.assertEqual(self.rows(), {})
+
+
+class DaysOfCoverTests(FedStoreTestCase):
+    """INV-V4: the week's kilos were divided by 7 however new the feed: 700 kg of a feed started today at 100 kg a day read
+    49 days. They are divided by the days since its first feeding at the site, 1 to 7, and the page says over how many."""
+
+    def cover(self, *days_ago, feed=None):
+        for ago in days_ago:
+            self.feed_fish('100', ago, feed)
+        [row] = [row for row in read.overview().site_items if row.fed_week]
+        return row.cover_days, row.fed_days
+
+    def test_a_feed_first_fed_today_is_counted_over_one_day(self):
+        self.receive('800')
+        self.assertEqual(self.cover(0), (7, 1))
+        for page in self.looks():
+            self.assertContains(page, 'over 1 day, since it was first fed')
+        self.assertEqual(self.company()[0]['note'], 'over 1 day, since it was first fed')
+
+    def test_since_yesterday_over_two_days_a_day_without_feeding_between_counted(self):
+        self.receive('900')
+        self.assertEqual(self.cover(0, 1), (7, 2))
+        self.assertEqual(self.cover(3), (600 / (D(300) / 4), 4))
+
+    def test_the_seventh_day_and_an_older_feed_are_counted_over_the_week_and_nothing_is_added(self):
+        self.receive('1300')
+        self.assertEqual(self.cover(*range(6)), (7, 6))
+        self.assertEqual(self.cover(6), (6, 7))
+        self.assertEqual(self.cover(8), (5, 7))
+        for page in self.looks():
+            self.assertNotContains(page, 'since it was first fed')
+
+    def test_a_feeding_beyond_the_book_is_a_first_feeding_too(self):
+        self.receive('100', days_ago=1)
+        self.feed_fish('100', 20)               # before any delivery: uncovered, but fed
+        self.assertEqual(self.cover(0), (0, 7))

@@ -37,6 +37,7 @@
   </form>
 </div>
 {% if feeding_rows is not None %}
+{% for note in feeding_notes %}<p class="panel-help">{{ note }}</p>{% endfor %}
 {% if not feeding_rows %}
 <div class="empty">{% include "icons/_icon.html" with name="clipboard-list" %}<h2>{% trans "No feeding recorded for these filters." %}</h2></div>
 {% else %}

@@ -176,6 +176,7 @@
   </form>
 </div>
 {% if feeding_rows is not None %}
+{% for note in feeding_notes %}<p class="ui-cell-sub">{{ note }}</p>{% endfor %}
 {% if not feeding_rows %}
 <div class="ui-empty"><p class="ui-empty-title">{% trans "No feeding recorded for these filters." %}</p></div>
 {% else %}

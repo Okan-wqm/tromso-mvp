@@ -12,7 +12,7 @@ from farm import withdrawal_gate
 from farm.models import Feed, FeedingRecord, Tank
 
 from .. import integrity, read, services
-from ..models import InventoryOperation, ReorderLevel
+from ..models import InventoryItem, InventoryOperation, ReorderLevel
 from .helpers import D, StoreTestCase
 
 
@@ -216,3 +216,44 @@ class CountsTabTests(FedStoreTestCase):
         self.assertEqual({row['operation'].pk: row['variances'] for row in page.context['counts']},
                          {pk: rows for pk, rows in alone.items() if pk in {row['operation'].pk for row in page.context['counts']}})
         self.assertEqual(sum(bool(row['variances']) for row in page.context['counts']), 3)
+
+
+class MovementFilterTests(FedStoreTestCase):
+    """INV-5: every filter of the Movements tab holds for what it lists, and one a feeding cannot answer is said."""
+
+    def listed(self, **query):
+        page = self.client.get(reverse('inventory:storage'), {'tab': 'movements', **query})
+        return [row['operation'] for row in page.context['operations']]
+
+    def test_site_location_and_item_are_asked_of_one_line(self):
+        other = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='starter', pellet_size_mm=D(2))
+        both = services.receive(self.user, supplier=self.mill, day=self.day(3), lines=[
+            (self.feed, 'L1', None, self.store, D(100), None, ''), (other, 'O1', None, self.far, D(50), None, '')])
+        found = services.count(self.user, location=self.silo, day=self.day(2), at=time(9, 0), lines=[])
+        feed, starter = (str(InventoryItem.objects.get(feed=kind).pk) for kind in (self.feed, other))
+        store, far, silo = str(self.store.pk), str(self.far.pk), str(self.silo.pk)
+        self.assertEqual(self.listed(item=feed, location=store), [both])
+        self.assertEqual(self.listed(item=feed, location=far), [])
+        self.assertEqual(self.listed(item=starter, site=str(self.bergen.pk)), [])
+        self.assertEqual(self.listed(item=starter, site=str(self.tromso.pk)), [both])
+        self.receive('5', location=self.silo, days_ago=1)            # the silo is offered as a filter once it has a line
+        self.assertIn(found, self.listed(location=silo))             # a count that found nothing, by its location
+        self.assertNotIn(found, self.listed(location=silo, item=feed))
+
+    def test_feeding_is_listed_for_a_locations_site_and_what_it_cannot_answer_is_said(self):
+        self.receive('100')
+        self.receive('100', location=self.far)
+        self.feed_fish('7', 2)                                       # at Bergen
+        kind, store, far = {'kind': 'feeding', 'tab': 'movements'}, str(self.store.pk), str(self.far.pk)
+        for page in self.looks(**kind, location=store):
+            self.assertEqual([row['kilos'] for row in page.context['feeding_rows']], [7])
+            self.assertContains(page, 'this is what was fed at Bergen, the site of WH-1.')
+        for page in self.looks(**kind, location=far):
+            self.assertEqual(page.context['feeding_rows'], [])       # was Bergen's 7 kg
+        for page in self.looks(**kind, location=store, site=str(self.tromso.pk)):
+            self.assertEqual((page.context['feeding_rows'], page.context['feeding_notes']), ([], []))
+        for page in self.looks(**kind, supplier=str(self.mill.pk)):
+            self.assertEqual(page.context['feeding_rows'], [])
+            self.assertContains(page, 'A feeding names no supplier, so none is listed.')
+        for page in self.looks(**kind, voided='1'):
+            self.assertContains(page, 'Voided feedings are not listed here')

@@ -3519,8 +3519,10 @@ reasons on their fields, back to the page it came from):
   voided ones struck through, and the feeding estimated to have drawn it) are pages of their own.
 - **Movements**: the operations, newest first, 50 a page, each with its lines, supplier and document number,
   who recorded it and when, notes, and Void while allowed; filters site, location, operation, item, supplier,
-  from and to (whole farm days), Show voided. The operation "Feeding (from the records)" lists the feed given
-  per site, feed and day, each linked to its feeding records.
+  from and to (whole farm days), Show voided; site, location and item are asked of one and the same line (INV-5). The
+  operation "Feeding (from the records)" lists the feed given per site, feed and day, each linked to its feeding records; a
+  filter a feeding cannot answer is said above the list (of a location its site's feeding, of a supplier none, no voided
+  one).
 - **Counts**: each count with its variance per lot (book, counted, difference), who counted, Void while
   allowed, and Count a location. The count dialog lists the lots the book has in the location at the end of
   the chosen day (changing the location or the day renders it again, nothing saved); each must be filled in,

@@ -163,14 +163,17 @@ def _movements(request, context):
         'lines__location__site', 'lines__lot__item__feed', 'lines__lot__item__medicine')
     if not params['voided']:
         operations = operations.filter(is_deleted=False)
-    if params['site']:
-        operations = operations.filter(Q(lines__location__site=params['site']) | Q(location__site=params['site']))
-    if params['location']:
-        operations = operations.filter(Q(lines__location=params['location']) | Q(location=params['location']))
+    # Site, location and item are asked of one line (INV-5: each was found on a line of its own, so a delivery of feed A
+    # here and feed B there was listed for "feed A, there"); a count that found nothing has no line and is known by its
+    # location, when no item is asked.
+    place = {key: params[name] for key, name in (('location__site', 'site'), ('location', 'location')) if params[name]}
+    line = {f'lines__{key}': value for key, value in place.items()}
+    if params['item']:
+        operations = operations.filter(**line, lines__lot__item=params['item'])
+    elif place:
+        operations = operations.filter(Q(**line) | Q(**place))
     if params['kind']:
         operations = operations.filter(kind=params['kind'])
-    if params['item']:
-        operations = operations.filter(lines__lot__item=params['item'])
     if params['supplier']:
         operations = operations.filter(supplier=params['supplier'])
     if params['from']:
@@ -244,15 +247,30 @@ def _voidable(operation):
 
 @sealing.reads_as_system('the store')    # feed drawn from the store is a stock figure: every feeding counts (review F5)
 def _feeding_days(params):
-    """The feeding of each site, feed and day, read from the records: what the store's book draws."""
-    rows = read.feeding_days(site=params['site'], item=params['item'], first=params['from'], last=params['to'])
+    """The feeding of each site, feed and day, read from the records: what the store's book draws. A feeding names a unit
+    and a feed, so a filter it cannot answer is said (`feeding_notes`), never passed over (INV-5): of a location its site's
+    feeding is listed, of a supplier none, and no voided one."""
     feeds, sites = Feed.all_objects.in_bulk(), Site.all_objects.in_bulk()
+    site, none, notes = params['site'], False, []
+    if params['location']:
+        location = StorageLocation.all_objects.get(pk=params['location'])
+        none = site not in ('', str(location.site_id))            # of another site than the one chosen
+        site = str(location.site_id)
+        if not none:
+            notes.append(_('A feeding names no storage location: this is what was fed at %(site)s, the site of '
+                           '%(location)s.') % {'site': sites[location.site_id].name, 'location': location.code})
+    if params['supplier']:
+        none = True
+        notes.append(_('A feeding names no supplier, so none is listed.'))
+    if params['voided']:
+        notes.append(_('Voided feedings are not listed here: see the feeding records.'))
+    rows = [] if none else read.feeding_days(site=site, item=params['item'], first=params['from'], last=params['to'])
     url = reverse('farm:feeding_records')
 
     def address(row):
         day = row['date'].isoformat()
         return f'{url}?{urlencode({"site": row[read.SITE], "feed": row["feed_id"], "from": day, "to": day})}'
-    return {'feeding_rows': [
+    return {'feeding_notes': notes, 'feeding_rows': [
         {'date': row['date'], 'site': sites[row[read.SITE]], 'feed': feeds[row['feed_id']], 'kilos': row['kg'],
          'url': address(row)} for row in rows]}
 

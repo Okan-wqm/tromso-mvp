@@ -3509,7 +3509,8 @@ reasons on their fields, back to the page it came from):
   location below its reorder level, owner decision Q-S4: what a purchasing agent will read to propose
   orders); over capacity; lots expiring within the platform setting's days (30 until the owner sets another) and
   expired lots with stock, medicines' and feed's alike; the value on hand per site and currency (on hand × what the lot
-  cost when delivered), never added across currencies. A medicine has its own row per site (on hand in its unit), with
+  cost when delivered), never added across currencies: a lot bought in two has a value in each (100 kg at 10 NOK and
+  100 kg at 1 EUR, 150 kg left: 750 NOK and 75 EUR). A medicine has its own row per site (on hand in its unit), with
   no days of cover: it is never fed, and its day-by-day book has no feeding columns.
 - **Stock**: a row per lot in a location (location, item, lot, expiry with an Expired badge, on hand, last
   movement, value) with Transfer, Issue, Write off and Return, each with the lot and its location already

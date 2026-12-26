@@ -183,7 +183,7 @@ class Bucket:
     item: InventoryItem
     quantity: Decimal
     last_movement: object = None
-    cost: tuple = None          # (unit cost, currency) or None
+    cost: dict = None           # {currency: what a kilo or litre of the lot cost in it} (costs), or None
 
     @property
     def site(self):
@@ -191,11 +191,14 @@ class Bucket:
 
     @property
     def value(self):
-        return None if self.cost is None else self.quantity * self.cost[0]
+        """{currency: what is here cost}, or None when the lot was delivered without a cost."""
+        return None if self.cost is None else {currency: self.quantity * cost for currency, cost in self.cost.items()}
 
 
 def costs():
-    """{lot id: (unit cost, currency)}: the delivered lines' average cost in the currency of the latest one."""
+    """{lot id: {currency: cost}}: what one unit of the lot cost, the average of its lines delivered with a cost. A lot bought
+    in two currencies has both, each over the whole lot (100 kg at 10 NOK and 100 kg at 1 EUR: 5 NOK and 0.50 EUR a kg), never
+    one for all of it (5-G5: 150 kg of it read 150 EUR). The currency of the latest delivery first."""
     found = {}
     rows = (InventoryLine.objects.filter(operation__is_deleted=False, unit_cost__isnull=False)
             .order_by('operation__date', 'id').values_list('lot_id', 'quantity', 'unit_cost', 'currency'))
@@ -203,10 +206,11 @@ def costs():
     for lot_id, quantity, unit_cost, currency in rows:
         by_lot[lot_id].append((quantity, unit_cost, currency))
     for lot_id, entries in by_lot.items():
-        currency = entries[-1][2]
-        same = [(quantity, cost) for quantity, cost, money in entries if money == currency]
-        total = sum((quantity for quantity, _cost in same), ZERO)
-        found[lot_id] = (sum((quantity * cost for quantity, cost in same), ZERO) / total, currency)
+        total = sum((quantity for quantity, _cost, _currency in entries), ZERO)
+        paid = dict.fromkeys((currency for _quantity, _cost, currency in reversed(entries)), ZERO)
+        for quantity, cost, currency in entries:
+            paid[currency] += quantity * cost
+        found[lot_id] = {currency: money / total for currency, money in paid.items()}
     return found
 
 
@@ -385,7 +389,8 @@ def overview():
             found.stranded.append(row)
         if row.value is not None:
             money = found.values.setdefault(row.site, defaultdict(lambda: ZERO))
-            money[row.cost[1]] += row.value
+            for currency, value in row.value.items():
+                money[currency] += value
     first_fed = {}          # (site id, item id) -> the first day it was fed there: every feeding is drawn or uncovered
     for item_id, fold in folded.items():
         for site_id, day in [(site_id, day) for site_id, day, _kg in fold.uncovered] + [

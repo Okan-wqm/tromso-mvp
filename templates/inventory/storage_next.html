@@ -130,7 +130,7 @@
           <td class="nowrap">{% if bucket.lot.expiry_date %}{{ bucket.lot.expiry_date|date:"DATE_FORMAT" }}{% if row.expired %} {% trans "Expired" as expired %}{% include "ui/_chip.html" with kind="critical" text=expired %}{% endif %}{% else %}—{% endif %}</td>
           <td class="num">{{ bucket.quantity|quantity:bucket.item.get_unit_display }}</td>
           <td class="nowrap">{% if bucket.last_movement %}{{ bucket.last_movement|date:"DATE_FORMAT" }}{% else %}—{% endif %}</td>
-          <td class="num">{% if bucket.value is not None %}{{ bucket.value|money:bucket.cost.1 }}{% else %}—{% endif %}</td>
+          <td class="num">{% for currency, value in bucket.value.items %}{% if not forloop.first %} · {% endif %}{{ value|money:currency }}{% empty %}—{% endfor %}</td>
           <td class="ui-actions"><div class="ui-row-actions">{% for url, label in row.actions %}<a class="ui-btn" data-variant="link" href="{{ url }}">{{ label }}</a>{% endfor %}</div></td>
         </tr>
         {% endwith %}{% endfor %}

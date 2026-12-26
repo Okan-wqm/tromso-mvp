@@ -257,3 +257,23 @@ class MovementFilterTests(FedStoreTestCase):
             self.assertContains(page, 'A feeding names no supplier, so none is listed.')
         for page in self.looks(**kind, voided='1'):
             self.assertContains(page, 'Voided feedings are not listed here')
+
+
+class ValueTests(FedStoreTestCase):
+    """5-G5: a lot delivered in two currencies was valued whole in the latest one's."""
+
+    def test_a_lot_bought_in_two_currencies_has_a_value_in_each(self):
+        self.receive('100', days_ago=9, cost='10', currency='NOK')
+        self.receive('100', days_ago=8, cost='1', currency='EUR')
+        services.write_off(self.user, location=self.store, lot=self.lot(), day=self.day(2), quantity=D(50), reason='damaged')
+        self.receive('40', number='FREE')                                    # delivered without a cost: no value
+        self.assertEqual({row.lot.number: row.value for row in read.buckets()},
+                         {'L1': {'EUR': D(75), 'NOK': D(750)}, 'FREE': None})
+        self.assertEqual(read.overview().values, {self.bergen: {'EUR': D(75), 'NOK': D(750)}})
+        for page in self.looks(tab='stock'):
+            self.assertContains(page, '75.00 EUR · 750.00 NOK')
+
+    def test_one_currency_reads_as_before(self):
+        self.receive('1500', days_ago=9, cost='18.40', currency='NOK')
+        self.receive('500', days_ago=8, cost='19.00', currency='NOK')
+        self.assertEqual([row.value for row in read.buckets()], [{'NOK': D(37100)}])

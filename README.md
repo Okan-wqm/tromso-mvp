@@ -3367,7 +3367,7 @@ was a server error that lost the typed delivery, G-B), an **issue** (taken out f
 **write-off** (expired, damaged, contaminated, spilled, returned to the pharmacy (a medicine), handed in for destruction,
 other), a **return to the supplier** (it leaves the store; never a medicine), a
 **transfer** (one lot from one location to another, on the same site or another, owner decision Q-S6) or a
-**count** (one location at the end of a day). Its lines (`InventoryLine`) say how much of which lot came into
+**count** (one location at a time of a day). Its lines (`InventoryLine`) say how much of which lot came into
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
 
 **A medicine never leaves the store by an issue nor by a return to the supplier** (plan/medicine-stock/SPEC.md D12;
@@ -3524,8 +3524,8 @@ reasons on their fields, back to the page it came from):
   filter a feeding cannot answer is said above the list (of a location its site's feeding, of a supplier none, no voided
   one).
 - **Counts**: each count with its variance per lot (book, counted, difference), who counted, Void while
-  allowed, and Count a location. The count dialog lists the lots the book has in the location at the end of
-  the chosen day (changing the location or the day renders it again, nothing saved); each must be filled in,
+  allowed, and Count a location. The count dialog lists the lots the book has in the location at the
+  count's time (changing the location, the day or the time renders it again, nothing saved); each must be filled in,
   0 when none is left; lots found that the book did not have there are added as rows (a feed, a lot number
   and expiry: a known lot is reused, an unknown one is made, its supplier unknown). Drawn again, by a change of the day or
   the time or by a refusal, it lists the lots the book has by then and keeps the figures typed (`views._listed`); a count

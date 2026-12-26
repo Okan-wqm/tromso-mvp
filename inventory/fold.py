@@ -114,7 +114,7 @@ class Draw:
 class Variance:
     op: Op
     bucket: tuple
-    book: Decimal       # the book just before the count, at the end of its day
+    book: Decimal       # the book just before the count, at its time
     counted: Decimal
 
     @property

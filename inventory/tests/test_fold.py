@@ -1,6 +1,6 @@
 """The store's book without a database (inventory/fold.py), with worked numbers: first expired first out over
 two lots, expired lots last, feeding beyond the book and what fixes it, departures before the feeding's
-estimate, a count at the end of its day, a whole-location count, a transfer between sites."""
+estimate, a count at its time in its day, a whole-location count, a transfer between sites."""
 import random
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal

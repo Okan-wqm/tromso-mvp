@@ -28,6 +28,7 @@ from core import already, navigation, sealing
 from core import dialogs
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day, read_time
+from core.text import lower
 from core.ui import is_next
 from farm.forms.stock import VoidForm
 from farm.models import Feed, Site, Supplier
@@ -379,7 +380,7 @@ def _again(form):
     operation = InventoryOperation.all_objects.filter(pk=replaced).first() if replaced and _is_uuid(replaced) else None
     if operation is None:
         return ''
-    params = {'operation': operation.get_kind_display().lower(), 'date': shown_date(operation.date)}
+    params = {'operation': lower(operation.get_kind_display()), 'date': shown_date(operation.date)}
     time = said_time(operation, _zone(operation))
     if not time:
         return _('Entered again in place of the voided %(operation)s of %(date)s.') % params

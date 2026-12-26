@@ -56,7 +56,8 @@ class Unit(models.TextChoices):
     nor in packs: a count finds opened packs, and the weekly lice report asks for the amount used in g, kg, t or L
     (farm.models.health.AmountUnit; plan/medicine-stock/SPEC.md D2)."""
     KG = 'kg', _('kg')
-    UNITS = 'units', _('units')
+    # Translators: things counted, after a number: 500 units.
+    UNITS = 'units', pgettext_lazy('quantity', 'units')
     LITRE = 'l', _('L')
 
 

@@ -36,6 +36,7 @@ from django.utils.translation import gettext as _
 
 from core import access, audit
 from core.models import AuditLog, EntryKey
+from core.text import lower
 from farm.models.feed import currency_code
 from farm.models.site import zone_of
 from farm.models.supplier import SupplyCategory
@@ -143,7 +144,7 @@ def lot_label(lot):
 def _check_lot(item, number, expiry):
     if lot_required(item) and (not number or expiry is None):
         raise ValidationError({'lines': _('A lot of %(category)s needs its number and its expiry date.') % {
-            'category': str(SupplyCategory(item.category).label).lower()}})
+            'category': lower(SupplyCategory(item.category).label)}})
 
 
 def _resolve(user, wanted):
@@ -347,7 +348,7 @@ def _check_static(kind, day, entries, locations, supplier):
             if category not in supplier.supplies:
                 raise ValidationError({'supplier': _('%(supplier)s is not a supplier of %(category)s (Purchasing › '
                                                      'Suppliers).') % {
-                    'supplier': supplier, 'category': str(SupplyCategory(category).label).lower()}})
+                    'supplier': supplier, 'category': lower(SupplyCategory(category).label)}})
 
 
 def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
@@ -407,7 +408,7 @@ def _explain(shortfall, new_op_id):
     place = StorageLocation.all_objects.get(pk=line.location)
     params = {'available': amount(shortfall.available), 'unit': lot.item.get_unit_display(), 'item': lot.item,
               'lot': lot_label(lot), 'location': place.code, 'date': shown_date(line.op.day),
-              'operation': str(OperationKind(line.op.kind).label).lower()}
+              'operation': lower(OperationKind(line.op.kind).label)}
     if line.op.id == new_op_id:
         return ValidationError({'quantity': _(
             'Only %(available)s %(unit)s of %(item)s, lot %(lot)s, are in %(location)s on %(date)s.') % params})

@@ -405,19 +405,21 @@ def overview():
                 held.since = min(held.since, day)
         found.undelivered += short.values()
     found.undelivered.sort(key=lambda row: (row.site.name, str(row.feed)))
+    # What a site needs has a row when none of it is left too (INV-2: its last kilo gone, the warning went with the row):
+    # an item with a reorder level there, and a feed of the store fed there this week. A row for all it ever held would
+    # stay for ever.
+    for level in ReorderLevel.objects.filter(location__is_deleted=False).select_related('location__site'):
+        entry(level.location.site, items[level.item_id])
+    by_feed = {item.feed_id: item for item in items.values() if item.feed_id}
     # The week's feeding of each (site, feed), each site on its own clock: one query over the widest of the weeks (the
     # data-layering audit, L-12: it was one query per site and item).
-    fed = [record for record in per.values() if record.item.feed_id]
-    if fed:
-        week_of = {record.site.pk: site_today(record.site) for record in fed}
-        given = defaultdict(lambda: ZERO)
-        for row in feeding_days(feed_ids={record.item.feed_id for record in fed},
-                                first=min(week_of.values()) - timedelta(days=WEEK - 1), last=max(week_of.values())):
-            today = week_of.get(row[SITE])
-            if today is not None and today - timedelta(days=WEEK - 1) <= row['date'] <= today:
-                given[(row[SITE], row['feed_id'])] += row['kg']
-        for record in fed:
-            record.fed_week = given[(record.site.pk, record.item.feed_id)]
+    if by_feed:
+        week_of = {pk: site_today(site) for pk, site in site_rows.items()}
+        for row in feeding_days(feed_ids=set(by_feed), first=min(week_of.values()) - timedelta(days=WEEK - 1),
+                                last=max(week_of.values())):
+            today = week_of[row[SITE]]
+            if today - timedelta(days=WEEK - 1) <= row['date'] <= today and row['kg']:
+                entry(site_rows[row[SITE]], by_feed[row['feed_id']]).fed_week += row['kg']
     found.site_items = sorted(per.values(), key=lambda record: (record.site.name, str(record.item)))
     held = defaultdict(lambda: ZERO)
     for row in rows:

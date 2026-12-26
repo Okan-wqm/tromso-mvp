@@ -7,9 +7,10 @@ from django.test import override_settings
 from django.urls import reverse
 
 from farm import withdrawal_gate
-from farm.models import FeedingRecord, Tank
+from farm.models import Feed, FeedingRecord, Tank
 
 from .. import integrity, read, services
+from ..models import ReorderLevel
 from .helpers import D, StoreTestCase
 
 
@@ -100,3 +101,56 @@ class DeletedLocationTests(FedStoreTestCase):
     def test_nothing_is_said_of_a_deleted_location_that_is_empty(self):
         self.silo.soft_delete(self.user)
         self.assertEqual(read.overview().stranded, [])
+
+
+class RanOutTests(FedStoreTestCase):
+    """INV-2: 10 kg left warned, 0 kg took the row and the warning away."""
+
+    def rows(self):
+        return {(row.site.code, row.item.feed.code if row.item.feed_id else str(row.item)): row.on_hand
+                for row in read.overview().site_items}
+
+    def level(self, level, location=None, feed=None):
+        item = services.item_for(feed or self.feed, self.user)
+        return ReorderLevel.objects.create(location=location or self.store, item=item, level=D(level))
+
+    def company(self):
+        from config.company import _feed
+        from config.company_props import _feed as props
+        return props(_feed(self.user))['rows']
+
+    def test_an_item_with_a_reorder_level_keeps_its_row_and_its_warning_at_nothing(self):
+        self.receive('10', days_ago=5)
+        self.level('600')
+        services.write_off(self.user, location=self.store, lot=self.lot(), day=self.today, quantity=D(10), reason='damaged')
+        self.assertEqual(self.rows(), {('BG', 'GR-4'): 0})
+        [row] = self.company()
+        self.assertEqual((row['onHand'], row['status'], row['note']),
+                         ('0 kg', 'warning', 'WH-1, below the reorder level of 600 kg'))
+        for page in self.looks():
+            self.assertContains(page, 'below the reorder level of 600 kg')
+
+    def test_a_level_of_a_feed_never_held_there_has_its_row(self):
+        starter = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='starter', pellet_size_mm=D(2))
+        self.level('50', location=self.far, feed=starter)
+        self.assertEqual(self.rows(), {('TR', 'ST-2'): 0})
+
+    def test_every_low_location_of_a_site_is_named(self):
+        self.receive('10', days_ago=5)
+        self.level('600')
+        self.level('300', location=self.silo)
+        [row] = self.company()
+        self.assertCountEqual(row['note'].split(' · '), ['WH-1, below the reorder level of 600 kg',
+                                                         'SI-1, below the reorder level of 300 kg'])
+
+    def test_a_feed_eaten_up_this_week_keeps_its_row_with_no_day_of_cover(self):
+        self.receive('70', days_ago=20)
+        self.feed_fish('10', 9)
+        self.feed_fish('60', 2)
+        [row] = read.overview().site_items
+        self.assertEqual((row.on_hand, row.fed_week, row.cover_days), (0, 60, 0))
+
+    def test_what_is_neither_needed_nor_fed_there_any_more_has_no_row(self):
+        self.receive('70', days_ago=20)
+        self.feed_fish('70', 9)
+        self.assertEqual(self.rows(), {})

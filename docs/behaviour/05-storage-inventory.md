@@ -132,6 +132,9 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   101; inventory/views.py:244; inventory/sealing.py) (5-G11).
 - **Days of cover** = on hand ÷ (kilos fed in the last 7 days ÷ 7) (inventory/read.py:320-335, 403-415). No feeding yet:
   none (walked).
+- **A row at nothing:** an item with a reorder level at a live location of the site, and a feed of the store fed there in
+  the last 7 days, keep their row at 0 kg (inventory/read.py `overview`); the company overview names every location of the
+  site below its level.
 - **Expiring** within 30 days (up to today + 30), **expired** before today (inventory/read.py:371-378). Walked: L-2612
   expiring on today + 30; L-2599 expired.
 - **Value** = on hand × the lot's average delivered cost, in the currency of its latest delivery, per currency, never

@@ -235,14 +235,14 @@ def _people(people):
 def _feed(feed):
     rows = []
     for row in feed['rows']:
-        short = next(((location, level) for location, item, _quantity, level in feed['low']
-                      if location.site_id == row.site.pk and item.pk == row.item.pk), None)
+        short = [_('%(location)s, below the reorder level of %(level)s') % {'location': location.code, 'level': kilos(level)}
+                 for location, item, _quantity, level in feed['low']
+                 if location.site_id == row.site.pk and item.pk == row.item.pk]
         rows.append({'key': f'{row.site.pk}-{row.item.pk}', 'item': str(row.item), 'site': row.site.name,
                      'onHand': kilos(row.on_hand),
                      'cover': formats.number_format(row.cover_days, 1, use_l10n=True) if row.cover_days is not None else None,
                      'status': 'warning' if short else None,
-                     'note': _('%(location)s, below the reorder level of %(level)s') % {
-                         'location': short[0].code, 'level': kilos(short[1])} if short else None})
+                     'note': ' · '.join(short) or None})
     return {'title': _('Feed on hand'), 'link': {'href': reverse('inventory:storage'), 'label': _('Storage')},
             'columns': {'item': _('Site · item'), 'onHand': _('On hand'), 'cover': _('Days of cover')},
             'rows': rows, 'none': '—', 'empty': _('Nothing on hand') if not rows else None}

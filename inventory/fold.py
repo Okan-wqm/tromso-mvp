@@ -280,7 +280,10 @@ class Folded:
         for line in _ordered(lines):
             if line.kind in (*ARRIVALS, 'count'):
                 self.first_arrival.setdefault(line.lot, line.op.day)
-        self.drawn = defaultdict(lambda: defaultdict(list))   # bucket -> segment index -> [(day, kg)]
+        # bucket -> segment index -> ([the days feeding drew from it], [the total drawn by then]): a sum kept, not added up
+        # again at every feeding (INV-4: a year of feeding folded in the square of its records)
+        self.drawn = defaultdict(lambda: defaultdict(lambda: ([], [])))
+        self.orders = {}                  # site -> its buckets that may still give (_order)
         self.draws, self.uncovered = [], []
         if isinstance(feeding, dict):
             feeding = [(site, day, None, kilos) for (site, day), kilos in feeding.items()]
@@ -324,37 +327,51 @@ class Folded:
         return chosen, chain[chosen]
 
     def _drawn_in(self, bucket, index, until):
-        return sum((kg for day, kg in self.drawn[bucket][index] if day <= until), ZERO)
+        """What feeding drew from the bucket's segment up to the end of the day `until`."""
+        days, totals = self.drawn[bucket][index]
+        found = bisect_right(days, until)
+        return totals[found - 1] if found else ZERO
 
-    def _headroom(self, bucket, day, at=None):
-        index, segment = self._segment(bucket, day, at=at)
-        if segment is None:
-            return ZERO
-        point = segment.index(day)
-        if point is None:
-            return ZERO
-        return max(segment.floor[point] - self._drawn_in(bucket, index, day), ZERO)
-
-    def _order(self, bucket, day):
-        lot = self.lots[bucket[1]]
-        expired = lot.expiry is not None and lot.expiry < day
-        return (expired, lot.expiry is None, lot.expiry or date.max, self.first_arrival.get(lot.id, date.max),
-                lot.number, self.places[bucket[0]].code)
+    def _order(self, site):
+        """The site's buckets that may still give, in the order lots not expired are drawn (sorted once a site)."""
+        if site not in self.orders:
+            def key(bucket):
+                lot = self.lots[bucket[1]]
+                return (lot.expiry is None, lot.expiry or date.max, self.first_arrival.get(lot.id, date.max), lot.number,
+                        self.places[bucket[0]].code)
+            self.orders[site] = sorted((bucket for bucket in self.segments if self.places[bucket[0]].site == site), key=key)
+        return self.orders[site]
 
     def _feed(self, site, day, kilos, at=None):
-        buckets = [bucket for bucket in self.segments if self.places[bucket[0]].site == site]
-        left = kilos
-        for bucket in sorted(buckets, key=lambda bucket: self._order(bucket, day)):
+        order = self._order(site)
+        expired = 0                       # the first ones: by expiry, none last
+        while expired < len(order) and (self.lots[order[expired][1]].expiry or date.max) < day:
+            expired += 1
+        left, spent = kilos, set()
+        for bucket in order[expired:] + order[:expired]:
             if left <= 0:
                 break
-            take = min(self._headroom(bucket, day, at), left)
+            index, segment = self._segment(bucket, day, at=at)
+            if segment is None:
+                continue
+            days, totals = self.drawn[bucket][index]
+            drawn = totals[-1] if totals else ZERO         # the feeding is folded in its order: no draw is later
+            if index == len(self.segments[bucket]) - 1 and segment.floor[-1] <= drawn:
+                spent.add(bucket)         # its last segment has nothing left on any later day: never asked again
+                continue
+            point = segment.index(day)
+            if point is None:
+                continue
+            take = min(segment.floor[point] - drawn, left)
             if take <= 0:
                 continue
-            index, _segment = self._segment(bucket, day, at=at)
-            self.drawn[bucket][index].append((day, take))
+            days.append(day)
+            totals.append(drawn + take)
             lot = self.lots[bucket[1]]
             self.draws.append(Draw(day, site, bucket, take, lot.expiry is not None and lot.expiry < day))
             left -= take
+        if spent:
+            self.orders[site] = [bucket for bucket in order if bucket not in spent]
         if left > 0:
             self.uncovered.append((site, day, left))
 

@@ -262,8 +262,9 @@ def _counts(request, context):
               .select_related('location__site', 'created_by', 'deleted_by').order_by('-date', '-created_at'))
     page = Paginator(counts, COUNTS_PAGE).get_page(request.GET.get('page'))
     here = request.get_full_path()
+    variances = read.variances_of(page.object_list)
     return {'page': page, 'pager_query': urlencode({'tab': 'counts'}), 'counts': [
-        {'operation': operation, 'variances': read.count_variances(operation),
+        {'operation': operation, 'variances': variances[operation.pk],
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
          if context['can_void'] and not operation.is_deleted and operation.date >= site_earliest(operation.location.site)
          else ''}

@@ -1,6 +1,8 @@
 """What the Storage overview and the Stock tab say of a store that ran empty, is new or was deleted: the correctness audit
 of 2026-12-26 (INV-2, INV-3, INV-V4)."""
+from datetime import time
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
 from django.test import override_settings
@@ -10,7 +12,7 @@ from farm import withdrawal_gate
 from farm.models import Feed, FeedingRecord, Tank
 
 from .. import integrity, read, services
-from ..models import ReorderLevel
+from ..models import InventoryOperation, ReorderLevel
 from .helpers import D, StoreTestCase
 
 
@@ -191,3 +193,26 @@ class DaysOfCoverTests(FedStoreTestCase):
         self.receive('100', days_ago=1)
         self.feed_fish('100', 20)               # before any delivery: uncovered, but fed
         self.assertEqual(self.cover(0), (0, 7))
+
+
+class CountsTabTests(FedStoreTestCase):
+    """INV-4: the Counts tab folded the whole store once for every count it lists."""
+
+    def test_a_page_of_counts_folds_the_store_once_and_reads_as_each_count_alone(self):
+        self.receive('1000')
+        self.receive('300', number='S1', location=self.silo)
+        for days_ago, kilos in ((6, 900), (4, 850), (2, 700)):
+            self.feed_fish('30', days_ago + 1)
+            services.count(self.user, location=self.store, day=self.day(days_ago), at=time(18, 0),
+                           lines=[(self.lot(), D(kilos))])
+        voided = services.count(self.user, location=self.silo, day=self.day(1), at=time(9, 0), lines=[(self.lot('S1'), D(290))])
+        services.void(self.user, voided, 'Typed twice')
+        alone = {operation.pk: read.count_variances(operation)
+                 for operation in InventoryOperation.all_objects.filter(kind='count')}
+        self.assertEqual((alone[voided.pk], len(alone)), ([], 4))
+        with mock.patch.object(read, 'folds', wraps=read.folds) as folded:
+            page = self.client.get(reverse('inventory:storage'), {'tab': 'counts'})
+        self.assertEqual(folded.call_count, 1)
+        self.assertEqual({row['operation'].pk: row['variances'] for row in page.context['counts']},
+                         {pk: rows for pk, rows in alone.items() if pk in {row['operation'].pk for row in page.context['counts']}})
+        self.assertEqual(sum(bool(row['variances']) for row in page.context['counts']), 3)

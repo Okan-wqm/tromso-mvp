@@ -525,14 +525,20 @@ def lot_trace(lot):
 def count_variances(operation):
     """[(lot, book, counted, difference)] of a count: the book just before it (what happened before it that day, the
     feeding given before it included), every lot it lists or the book had there (none that was and stays 0)."""
-    items = InventoryItem.all_objects.filter(lots__lines__location=operation.location_id).distinct()
-    found = []
+    return variances_of([operation])[operation.pk]
+
+
+def variances_of(operations):
+    """{count id: its rows, as `count_variances` gives them} of these counts, the store folded once for them all (the
+    Counts tab: a page of 20 folded it 20 times, INV-4)."""
+    found = {operation.pk: [] for operation in operations}
+    items = InventoryItem.all_objects.filter(
+        lots__lines__location__in={operation.location_id for operation in operations}).distinct()
     for fold in folds(items).values():
         for variance in fold.variances:
-            if variance.op.id == operation.pk and (variance.book or variance.counted):
-                found.append(variance)
+            if variance.op.id in found and (variance.book or variance.counted):
+                found[variance.op.id].append(variance)
     lots = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk(
-        [variance.bucket[1] for variance in found])
-    rows = [(lots[variance.bucket[1]], variance.book, variance.counted, variance.difference) for variance in found]
-    rows.sort(key=lambda row: (str(row[0].item), row[0].number))
-    return rows
+        {variance.bucket[1] for rows in found.values() for variance in rows})
+    return {pk: sorted(((lots[variance.bucket[1]], variance.book, variance.counted, variance.difference) for variance in rows),
+                       key=lambda row: (str(row[0].item), row[0].number)) for pk, rows in found.items()}

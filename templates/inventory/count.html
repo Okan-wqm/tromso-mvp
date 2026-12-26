@@ -19,6 +19,7 @@
     {% for field in form.shown_acks %}{% include "registration/_field.html" %}{% endfor %}
   </div>
   {{ lines.management_form }}
+  <input type="hidden" name="listed" value="{% if location %}{{ location.pk }}{% endif %}">{# whose lots are listed here (CountForm.clean) #}
   {% if location %}
   <p class="panel-help">{% trans "Count everything in the location. A count is what it holds at its time, and the book shown is the book then: every lot listed must be filled in, 0 when none is left. A lot that reached the book meanwhile is asked for before the count is recorded." %}</p>
   {% if later %}

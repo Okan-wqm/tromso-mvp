@@ -559,10 +559,13 @@ def _listed(data, location, day, moment, refused=False):
     """What the count dialog draws of the book, one builder for a new dialog, a draft and a refused count: `pairs`, [(line
     form, lot, book quantity)], a line for every lot the book has in `location` at the count's `moment` (a lot delivered
     since the dialog was drawn with them: INV-1), then for every other lot a figure was typed for, at a book of 0 (None
-    while the day cannot be read: no book is known), each with the figure typed for it in `data` (INV-V2); `lines` their
-    list, bound when `refused` so each says what is missing in it; and `later` (_later)."""
+    while the day cannot be read: no book is known), each with the figure typed for it in `data` (INV-V2)
+    while the location is the one they were listed for; `lines` their list, bound when `refused` so each says what is
+    missing in it; and `later` (_later)."""
     typed = {row['lot']: row['quantity'] for row in _posted_rows(data, 'lots', ('lot', 'quantity'), CountLineFormSet.max_num)
-             if row['quantity'].strip() and _is_uuid(row['lot'])} if location is not None else {}
+             if row['quantity'].strip() and _is_uuid(row['lot'])}
+    if location is None or data.get('listed', str(location.pk)) != str(location.pk):
+        typed = {}                      # typed for the lots of another location (INV-V1)
     book = read.book_at(location, day, *moment) if location and day else []
     held = {str(lot.pk) for lot, _quantity in book}
     rows = book + [(lot, 0 if day else None) for lot in InventoryLot.objects.select_related(

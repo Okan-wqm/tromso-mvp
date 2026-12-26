@@ -457,6 +457,17 @@ class CountForm(Dialog):
         for name in ('location', 'date', 'at'):          # the time decides the book shown too
             self.fields[name].widget.attrs['data-refresh'] = '_draft'
 
+    def clean(self):
+        """The figures typed are those of the location their lots were listed for (`listed`, which inventory/count.html
+        writes with the lots), never those of a location chosen since whose lots were not drawn (INV-V1: a slow or lost
+        redraw recorded one location's figures as another's)."""
+        cleaned = super().clean()
+        location = cleaned.get('location')
+        if location is not None and self.data.get('listed', str(location.pk)) != str(location.pk):
+            self.add_error('location', _('The dialog did not show the lots of %(location)s yet, so nothing was recorded. '
+                                         'It does now: fill it in.') % {'location': location.code})
+        return cleaned
+
 
 class CountLineForm(forms.Form):
     """A lot the book has in the location: the quantity found (0 when none is left)."""

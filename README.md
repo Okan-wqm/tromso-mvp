@@ -3520,7 +3520,9 @@ reasons on their fields, back to the page it came from):
   the chosen day (changing the location or the day renders it again, nothing saved); each must be filled in,
   0 when none is left; lots found that the book did not have there are added as rows (a feed, a lot number
   and expiry: a known lot is reused, an unknown one is made, its supplier unknown). Drawn again, by a change of the day or
-  the time or by a refusal, it lists the lots the book has by then and keeps the figures typed (`views._listed`).
+  the time or by a refusal, it lists the lots the book has by then and keeps the figures typed (`views._listed`); a count
+  sent before the lots of the location chosen were drawn is refused, never stored with another location's figures (`listed`,
+  written with the lots: `CountForm.clean`, INV-V1).
 
 **Who may do what:** the area Storage (Production · Operations): Read the page, Create records a delivery,
 an issue, a write-off, a return, a transfer or a count, Delete voids one; the area Storage locations (Company
@@ -7786,7 +7788,9 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   (`data-omit-empty`, the database viewer's filters), choices and rows that belong to another field's
   value (`data-depends-on`; a choice cleared because it no longer fits is a change too, so a chain such as
   site → location → batch fits itself all the way down), fields that render the form again with what was
-  entered (`data-refresh`, sent once per change however many fields it cleared),
+  entered (`data-refresh`, sent once per change however many fields it cleared; the dialog saves nothing while such a
+  redraw is on its way or was lost, draws only the last one asked for, and says above its buttons when the server did not
+  answer, the form kept as typed: `Modal.send`, `frontend/test/modal.browser.test.ts`),
   link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
   in a hidden tab opens the tab;
 - `auth.ts` the show/hide password button;

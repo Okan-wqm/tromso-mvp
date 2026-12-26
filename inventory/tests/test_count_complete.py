@@ -2,6 +2,7 @@
 audit of 2026-12-26): a lot delivered after the dialog was drawn, or a dialog sent before its lots were listed, was
 counted as 0 without a word. The dialog redraws the lots of the book and keeps the figures typed (INV-V2), and never
 takes the figures typed for one location as another's (INV-V1)."""
+import re
 import uuid
 from datetime import time
 
@@ -68,7 +69,8 @@ class CountDialogTests(StoreTestCase):
         """What the dialog drawn in `page` sends with `figures` typed in its boxes, in order."""
         form, pairs = page.context['form'], page.context['pairs']
         return {'token': str(uuid.uuid4()), 'date': self.today.isoformat(), 'at': '', 'notes': '',
-                **{name: str(form[name].value() or '') for name in ('location', 'listed') if name in form.fields},
+                'location': str(form['location'].value() or ''),
+                'listed': re.search(r'name="listed" value="([^"]*)"', page.content.decode() + 'name="listed" value=""')[1],
                 **rows_data('lots', [{'lot': str(lot.pk), 'quantity': figure}
                                      for (_line, lot, _book), figure in zip(pairs, figures, strict=True)], initial=len(pairs)),
                 **rows_data('found', []), **fields}
@@ -139,3 +141,32 @@ class CountDialogTests(StoreTestCase):
         refused = self.client.post(self.url, self.sent(self.drawn(), 'many'), headers=MODAL)
         self.assertContains(refused, 'Enter a number.', status_code=422)
         self.assertEqual(self.rows(refused), [('L1', D(1000), 'many')])
+
+    def test_figures_typed_for_one_location_are_never_recorded_as_anothers(self):
+        """INV-V1: the location changed, its lots not drawn yet (a slow or lost redraw), the count sent: the store's 990 kg
+        were stored as the silo's."""
+        self.receive('1000', number='L1')
+        self.receive('300', number='L1', location=self.silo, days_ago=9)
+        data = self.sent(self.drawn(), '990', location=str(self.silo.pk))
+        refused = self.client.post(self.url, data, headers=MODAL)
+        self.assertContains(refused, 'The dialog did not show the lots of SI-1 yet, so nothing was recorded.', status_code=422)
+        self.assertEqual(self.rows(refused), [('L1', D(300), '')])               # the silo's, no figure of the store's
+        self.assertFalse(InventoryOperation.objects.filter(kind='count').exists())
+        self.assertEqual(self.client.post(self.url, self.sent(refused, '295'), headers=MODAL).status_code, 204)
+        self.assertEqual((self.on_hand(self.store, 'L1'), self.on_hand(self.silo, 'L1')), (1000, 295))
+        self.assertStoreAddsUp()
+
+    def test_another_location_chosen_is_drawn_without_the_figures_of_the_first(self):
+        self.receive('1000', number='L1')
+        self.receive('300', number='L1', location=self.silo, days_ago=9)
+        data = self.sent(self.drawn(), '990', location=str(self.silo.pk), _draft='location')
+        draft = self.client.post(self.url, data, headers=MODAL)
+        self.assertEqual(self.rows(draft), [('L1', D(300), '')])
+
+    def test_an_empty_location_is_counted_only_once_its_dialog_said_so(self):
+        """A location chosen and sent before it was drawn, the book empty there: nobody had read that it holds nothing."""
+        empty = self.client.get(self.url, headers=MODAL)
+        refused = self.client.post(self.url, self.sent(empty, location=str(self.silo.pk)), headers=MODAL)
+        self.assertContains(refused, 'The book has nothing in this location at that time.', status_code=422)
+        self.assertEqual(self.client.post(self.url, self.sent(refused), headers=MODAL).status_code, 204)
+        self.assertEqual(InventoryOperation.objects.get().location, self.silo)

@@ -355,6 +355,7 @@ class Overview:
     expiring: list = field(default_factory=list)       # Bucket rows
     expiring_days: int = 0                             # the setting the expiring list was read with
     expired: list = field(default_factory=list)        # Bucket rows
+    stranded: list = field(default_factory=list)       # Bucket rows: stock the book has in a deleted location
     values: dict = field(default_factory=dict)         # site -> {currency: value}
 
 
@@ -378,6 +379,8 @@ def overview():
             found.expired.append(row)
         elif expiry is not None and expiry <= today + timedelta(days=found.expiring_days):
             found.expiring.append(row)
+        if row.location.is_deleted and row.quantity > 0:
+            found.stranded.append(row)
         if row.value is not None:
             money = found.values.setdefault(row.site, defaultdict(lambda: ZERO))
             money[row.cost[1]] += row.value

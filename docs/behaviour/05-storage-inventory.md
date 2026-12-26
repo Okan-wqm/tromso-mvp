@@ -112,7 +112,9 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   variance +370), and the write-off was refused ("Only 0 kg ...").
 - **Void:** with its reason, within the correction window of every site it touches; refused when a later departure needs
   its stock, the message naming that departure (inventory/services.py:312-354, 478-502; inventory/views.py:234-241).
-  A void that would put stock back into a deleted location is refused too (inventory/services.py:327-337).
+  A void that would put back into a deleted location what it took out of it is refused too (inventory/services.py
+  `_check_timeline`). Stock that comes back there by itself (a feeding voided after the silo was deleted) refuses nothing:
+  the overview names the location, the lot and the kilos and asks to have it restored.
   Walked: the first delivery refused while the write-off needed its lot ("The write-off of 20.11.2026 from TSI-1 would be
   left without its stock: only 0 kg ... Void that operation first, or correct this one."); the write-off voided, its
   reason kept.

@@ -124,7 +124,7 @@ def _stock(request, context):
         'rows': [{'bucket': row, 'expired': row.lot.expiry_date is not None and row.lot.expiry_date < site_today(row.site),
                   'actions': [(act(name, row), label) for name, label in (
                       ('transfer', _('Transfer')), ('issue', OperationKind.ISSUE.label), ('write_off', _('Write off')),
-                      ('return', _('Return'))) if can_record and row.quantity > 0 and offered(name, row)],
+                      ('return', _('Return'))) if can_record and row.quantity > 0 and not row.location.is_deleted and offered(name, row)],
                   'item_url': f'{reverse("inventory:item", args=[row.item.pk])}?site={row.site.pk}',
                   'lot_url': reverse('inventory:lot', args=[row.lot.pk])} for row in shown],
         'totals': [{'site': site, 'item': item, 'quantity': quantity}

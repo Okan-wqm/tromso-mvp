@@ -36,7 +36,7 @@
     <tbody>
       {% for row in rows %}{% with bucket=row.bucket %}
       <tr>
-        <td><span class="row-title">{{ bucket.location.code }}</span><span class="row-sub">{{ bucket.location.name }} · {{ bucket.site.name }}</span></td>
+        <td><span class="row-title">{{ bucket.location.code }}</span><span class="row-sub">{{ bucket.location.name }} · {{ bucket.site.name }}{% if bucket.location.is_deleted %} · {% trans "Deleted" %}{% endif %}</span></td>
         <td><a href="{{ row.item_url }}">{{ bucket.item }}</a></td>
         <td><a href="{{ row.lot_url }}">{{ bucket.lot }}</a></td>
         <td class="nowrap">{% if bucket.lot.expiry_date %}{{ bucket.lot.expiry_date|date:"DATE_FORMAT" }}{% if row.expired %} <span class="badge badge-closed">{% trans "Expired" %}</span>{% endif %}{% else %}—{% endif %}</td>

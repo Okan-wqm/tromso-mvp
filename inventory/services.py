@@ -44,7 +44,7 @@ from farm.stock.services import AlreadyRecorded, locked, needs_notes, voided
 from farm.templatetags.feeding import amount
 
 from . import read
-from .fold import made_short, occurred
+from .fold import made_short, occurred, physical_end
 from .models import (
     MEDICINE_UNITS, NOTED_WRITE_OFFS, CountSide, InventoryItem, InventoryLine, InventoryLot, InventoryOperation,
     LineKind, OperationKind, ReorderLevel, StorageLocation, Unit, WriteOffReason,
@@ -353,8 +353,11 @@ def _check_static(kind, day, entries, locations, supplier):
 def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
     """Step 4: the physical book of every item (its lines alone) taken below 0 by no departure the write makes short
     (`fold.made_short`: a shortfall already in the book, a past one no void can reach any more, is not this write's,
-    and stops only a write that deepens it: M2, REVIEW-1 of core-fixes-3); and no deleted location holds stock again
-    (a void that brings back what left it). `new_op_id`: the operation written, `removed_op_id`: the one voided."""
+    and stops only a write that deepens it: M2, REVIEW-1 of core-fixes-3); and no void gives a deleted location back
+    what it took out of it. Stock a deleted location holds again by itself (a feeding voided, a delivery dated before
+    the feedings that emptied it) is not the write's: the overview names it and `check_inventory` too, and it stops
+    nothing (INV-3: every later write of that feed was refused, at other sites as well; a new operation cannot name a
+    deleted location, `_check_static`). `new_op_id`: the operation written, `removed_op_id`: the one voided."""
     lines, counts = read.physical_lines(list(item_ids))
     if removed_op_id is not None:
         before_lines, before_counts = read.physical_lines(list(item_ids), also=removed_op_id)
@@ -365,14 +368,19 @@ def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
         shortfall = made_short(lines.get(item_id, []), counts, before_lines.get(item_id, []), before_counts)
         if shortfall is not None:
             raise _explain(shortfall, new_op_id)
-    deleted = StorageLocation.all_objects.filter(is_deleted=True, lines__lot__item__in=item_ids).distinct()
-    deleted = {place.pk: place for place in deleted.select_related('site')}
+    if removed_op_id is None:
+        return
+    touched = StorageLocation.all_objects.filter(Q(lines__operation=removed_op_id) | Q(counts=removed_op_id), is_deleted=True)
+    deleted = {place.pk: place for place in touched.select_related('site')}
     if not deleted:
         return
-    for fold in read.folds(InventoryItem.all_objects.filter(pk__in=item_ids)).values():
+    for item_id, fold in read.folds(InventoryItem.all_objects.filter(pk__in=item_ids)).items():
+        before = physical_end(before_lines.get(item_id, []), before_counts)
+        after = physical_end(lines.get(item_id, []), counts)
         for bucket in fold.segments:
             place = deleted.get(bucket[0])
-            if place is not None and fold.balance(bucket, site_today(place.site)) > 0:
+            if (place is not None and after.get(bucket, 0) > before.get(bucket, 0)
+                    and fold.balance(bucket, site_today(place.site)) > 0):
                 raise ValidationError({NON_FIELD_ERRORS: _(
                     '%(location)s is deleted and would hold stock again: restore it first.') % {
                     'location': place.code}})

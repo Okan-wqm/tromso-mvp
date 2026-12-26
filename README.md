@@ -3486,7 +3486,10 @@ the activity log.
 
 **Void** is the farm's one void (`farm.stock.services.voided`, on the clock of the operation's sites): a
 reason, within the backdating window, struck through in the history, "Voided" in the log; refused when a
-later departure needs its stock (the message names it), or when a deleted location would hold stock again. A
+later departure needs its stock (the message names it), or when it would give a deleted location back what it took out of
+it. Stock a deleted location holds again by itself (a feeding voided after its silo was deleted, a delivery dated before the
+feedings that emptied it) stops nothing: the overview names it and says to have the location restored, its Stock row
+offers no action, and `check_inventory` names it too (INV-3: it refused every later write of that feed, at every site). A
 lot left without live lines is voided with it, so its number can be delivered again with another expiry. A
 correction is a void and a new entry; nothing is edited.
 

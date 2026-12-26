@@ -3395,7 +3395,10 @@ estimate of which lots were fed (a record names no lot), so a departure is check
 lines alone (it may never take a lot in a location below 0, on its day or later), and the feeding draws only
 what no later departure of the same lot needs. A count sets every lot of its location to the quantity
 counted (0 for one it does not list) at its time; its variance is the counted quantity less the book just
-before it, the feeding given before it included, **worked out on read, never stored** (owner decision Q-S7). One
+before it, the feeding given before it included, **worked out on read, never stored** (owner decision Q-S7). It
+answers for every lot the book has there at that time: one it does not list, a lot delivered while the dialog was open,
+refuses it and is named ("The book also has Grower 4 (GR-4), lot L2 (700 kg) in WH-1: count it too, 0 when none is
+left."; `services._check_counted`, inside the write's locks: such a lot was set to 0 without a word, INV-1). One
 person records a count; there is no approval step. **The truth is the time it happened** (REVIEW-2 of
 core-fixes-3): every entry and every count has the time of its day it happened (`InventoryOperation.ordered_at`,
 a minute on the clock of its first location's site), and a day is read in that order, two of one minute in the
@@ -3516,7 +3519,8 @@ reasons on their fields, back to the page it came from):
   allowed, and Count a location. The count dialog lists the lots the book has in the location at the end of
   the chosen day (changing the location or the day renders it again, nothing saved); each must be filled in,
   0 when none is left; lots found that the book did not have there are added as rows (a feed, a lot number
-  and expiry: a known lot is reused, an unknown one is made, its supplier unknown).
+  and expiry: a known lot is reused, an unknown one is made, its supplier unknown). Drawn again, by a change of the day or
+  the time or by a refusal, it lists the lots the book has by then and keeps the figures typed (`views._listed`).
 
 **Who may do what:** the area Storage (Production · Operations): Read the page, Create records a delivery,
 an issue, a write-off, a return, a transfer or a count, Delete voids one; the area Storage locations (Company

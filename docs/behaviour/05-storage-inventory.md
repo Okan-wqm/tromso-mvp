@@ -90,7 +90,9 @@ lot in a location below 0 on its day or later; then it writes the activity log.
   (inventory/services.py:453-461). Walked: 400 kg to the sea site; to the same location refused.
 - **Count:** one location at a time of a day; the dialog lists the lots the book has there at that time (and, as information,
   the day's entries there with a later time: they come after the count), each to be filled in (0
-  when none is left), plus the lots found that the book did not have there (any feed, an inactive one too: inventory/forms.py:398); everything else there counts as 0; no
+  when none is left), plus the lots found that the book did not have there (any feed, an inactive one too: inventory/forms.py:398); a lot the
+  book has there at that time and the count does not list (delivered while the dialog was open) refuses it and is named
+  (inventory/services.py `_check_counted`), and the dialog is drawn again with it, the figures typed kept; no
   approval; the variance is worked out on read against the book just before it (inventory/models.py:278-294;
   inventory/services.py:465-474; inventory/views.py:433-488; inventory/read.py:509-521). Walked: read off the dialog; L-2611
   1500 → 1470 (−30); L-2599 found, 0 → 20 (+20).

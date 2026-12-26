@@ -321,7 +321,8 @@ class InventoryOperation(AuditedModel):
     happened in that day.
 
     A count counts its whole location (`location`): every lot it lists is set to the counted quantity at
-    its time, and anything else the book has there to 0. Its variance is computed on read against the book
+    its time, and anything else there to 0 (a count that leaves out a lot the book has then is refused:
+    inventory.services `_check_counted`). Its variance is computed on read against the book
     just before it, never stored (owner decision Q-S7; the source froze an expected quantity at the start
     and booked a stale variance, STR-05). What happened before it that day is in the book it counts; what
     happened after it comes after it (5-G3, inventory/fold.py): the time each says decides it.

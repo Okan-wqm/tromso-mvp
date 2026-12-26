@@ -441,9 +441,10 @@ def departure(request, kind):
 
 @permission_required(RECORD, raise_exception=True)
 def count(request):
-    """A count of one location at the end of a day: the lots the book has there then, each to be filled in
-    (0 when none is left), and the lots found that the book did not have there. Choosing the location or the
-    day renders the form again with what was entered (core.crud's draft); nothing is saved until it is sent."""
+    """A count of one location at a time of a day: the lots the book has there then, each to be filled in (0 when none is
+    left), and the lots found that the book did not have there. Choosing the location, the day or the time renders the
+    form again with what was entered (core.crud's draft); nothing is saved until it is sent, and a refused one is drawn
+    with the lots the book has by now (`_listed`)."""
     back = _back(request)
     context = _context(heading=_('Count a location'), back_url=back, rows_label=_('Found, not in the book'),
                        add_label=_('Add a lot'))
@@ -468,12 +469,12 @@ def count(request):
             else:
                 messages.success(request, _recorded(operation))
                 return done(request, back)
+        for lot in _voided_lots(lines):
+            form.add_error(None, _('Lot %(lot)s was voided.') % {'lot': services.lot_label(lot)})
         location, day = _location(request.POST.get('location')), read_day(request.POST.get('date', ''))
         moment = _count_moment(location, day, request.POST.get('at', ''), _voided_count(request.POST.get('replaces')))
         return _refused(request, 'inventory/count.html', {
-            **context, 'form': form, 'lines': lines, 'rows': rows, 'location': location,
-            'pairs': _pairs(lines, read.book_at(location, day, *moment) if location and day else []),
-            'later': _later(location, day, moment)})
+            **context, 'form': form, 'rows': rows, **_listed(request.POST, location, day, moment, refused=True)})
     data = request.POST if request.method == 'POST' else {}
     location = _location(data.get('location', request.GET.get('location', '')))
     typed = data.get('date', '')
@@ -489,12 +490,9 @@ def count(request):
                               'replaces': data.get('replaces') or (replaced.pk if replaced else None)},
                      site=location.site if location else None)
     moment = _count_moment(location, day, data.get('at', ''), replaced or _voided_count(data.get('replaces')))
-    book = read.book_at(location, day, *moment) if location and day else []
-    lines = CountLineFormSet(prefix='lots', initial=[{'lot': lot.pk} for lot, _quantity in book])
     rows = FoundLotFormSet(prefix='found', initial=_posted_rows(data, 'found', FoundLotFormSet.form.base_fields))
-    return render_page(request, 'inventory/count.html', {**context, 'form': form, 'lines': lines, 'rows': rows,
-                                                         'location': location, 'pairs': _pairs(lines, book),
-                                                         'later': _later(location, day, moment)})
+    return render_page(request, 'inventory/count.html', {**context, 'form': form, 'rows': rows,
+                                                         **_listed(data, location, day, moment)})
 
 
 def _voided_count(value):
@@ -547,23 +545,40 @@ def _location(value):
     return StorageLocation.objects.select_related('site').filter(pk=value).first()
 
 
-def _posted_rows(data, prefix, names):
-    """The rows of a list as the draft posted them, to show again (nothing validated)."""
+def _posted_rows(data, prefix, names, most=30):
+    """The rows of a list as they were posted, `most` at the most, to show again (nothing validated)."""
     try:
         total = int(data.get(f'{prefix}-TOTAL_FORMS', 0))
     except ValueError:
         return []
-    rows = [{name: data.get(f'{prefix}-{index}-{name}', '') for name in names} for index in range(min(total, 30))]
+    rows = [{name: data.get(f'{prefix}-{index}-{name}', '') for name in names} for index in range(min(total, most))]
     return [row for row in rows if any(row.values())]
 
 
-def _pairs(lines, book):
-    """[(line form, lot, book quantity)]: each listed lot with what the book has of it there."""
-    held = {str(lot.pk): (lot, quantity) for lot, quantity in book}
-    ids = [str(line['lot'].value()) for line in lines.forms]
-    lots = {str(pk): lot for pk, lot in InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk(
-        [pk for pk in ids if _is_uuid(pk)]).items()}
-    return [(line, lots.get(pk), held.get(pk, (None, 0))[1]) for line, pk in zip(lines.forms, ids) if pk in lots]
+def _listed(data, location, day, moment, refused=False):
+    """What the count dialog draws of the book, one builder for a new dialog, a draft and a refused count: `pairs`, [(line
+    form, lot, book quantity)], a line for every lot the book has in `location` at the count's `moment` (a lot delivered
+    since the dialog was drawn with them: INV-1), then for every other lot a figure was typed for, at a book of 0 (None
+    while the day cannot be read: no book is known), each with the figure typed for it in `data` (INV-V2); `lines` their
+    list, bound when `refused` so each says what is missing in it; and `later` (_later)."""
+    typed = {row['lot']: row['quantity'] for row in _posted_rows(data, 'lots', ('lot', 'quantity'), CountLineFormSet.max_num)
+             if row['quantity'].strip() and _is_uuid(row['lot'])} if location is not None else {}
+    book = read.book_at(location, day, *moment) if location and day else []
+    held = {str(lot.pk) for lot, _quantity in book}
+    rows = book + [(lot, 0 if day else None) for lot in InventoryLot.objects.select_related(
+        'item__feed', 'item__medicine').filter(pk__in=typed.keys() - held)]
+    initial = [{'lot': lot.pk, 'quantity': typed.get(str(lot.pk), '')} for lot, _quantity in rows]
+    sent = {'lots-TOTAL_FORMS': len(rows), 'lots-INITIAL_FORMS': len(rows),
+            **{f'lots-{index}-{name}': value for index, row in enumerate(initial) for name, value in row.items()}}
+    lines = CountLineFormSet(sent if refused else None, prefix='lots', initial=initial)
+    return {'location': location, 'day': day, 'lines': lines, 'later': _later(location, day, moment),
+            'pairs': [(line, lot, quantity) for line, (lot, quantity) in zip(lines.forms, rows, strict=True)]}
+
+
+def _voided_lots(lines):
+    """The lots of a count's posted lines that were voided since its dialog was drawn: their lines go, so it is said."""
+    gone = [line['lot'].value() for line in lines.forms if line.is_bound and 'lot' in line.errors]
+    return InventoryLot.all_objects.filter(pk__in=[pk for pk in gone if _is_uuid(pk or '')], is_deleted=True)
 
 
 @permission_required(VOID, raise_exception=True)

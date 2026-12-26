@@ -16,7 +16,8 @@
    departure would take a lot in a location below 0, on its day or later, where it was not (a shortfall
    already in the book, past the correction window, is not this write's): a backdated operation is
    placed where it belongs and accepted only if every later day stays right. Feeding is not part of
-   this check: it is drawn on read and never refuses or is refused (Q-S1);
+   this check: it is drawn on read and never refuses or is refused (Q-S1). A count is refused too when it does
+   not list a lot the book has in its location at its time (`_check_counted`);
 5. writes the activity log.
 
 A failure raises ValidationError (a dict of field to message: 'date', 'at', 'location', 'destination', 'lot',
@@ -221,6 +222,8 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                           currency=entry.currency)
             for entry in entries])
         _check_timeline(set(items), new_op_id=operation.pk)
+        if kind == OperationKind.COUNT:
+            _check_counted(operation, entries)
         _log(user, AuditLog.Action.CREATE, operation, zone_of(clock.site))
         return operation
 
@@ -375,6 +378,20 @@ def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
                     'location': place.code}})
 
 
+def _check_counted(operation, entries):
+    """A count answers for every lot the book has in its location just before it (`read.count_variances`, the count
+    written, its location locked): one it does not list would be set to 0 without a word, so it is refused and named
+    (INV-1: a lot delivered after the dialog was drawn, a dialog sent before its lots were listed). A lot that came after
+    the count's time is not in that book."""
+    listed = {entry.lot.pk for entry in entries}
+    left_out = [_('%(item)s, lot %(lot)s (%(quantity)s %(unit)s)') % {
+        'item': lot.item, 'lot': lot_label(lot), 'quantity': amount(book), 'unit': lot.item.get_unit_display()}
+        for lot, book, _counted, _difference in read.count_variances(operation) if book and lot.pk not in listed]
+    if left_out:
+        raise ValidationError({'lines': _('The book also has %(lots)s in %(location)s: count it too, 0 when none is '
+                                          'left.') % {'lots': '; '.join(left_out), 'location': operation.location.code}})
+
+
 def _explain(shortfall, new_op_id):
     """The Shortfall as a message a person can act on, on the field it concerns."""
     line = shortfall.line
@@ -522,8 +539,9 @@ def count(user, *, location, day, lines, found=(), notes='', token=None, at=None
           units=None):
     """One location counted at a time of `day` (`at`; asked of a past day): `lines` = [(lot, quantity counted)], `found` =
     [(product, lot number, expiry, quantity)] for lots the book did not have there (a lot never delivered is made, its
-    supplier unknown; `units` as for a delivery). Everything else the book has there is counted as 0. One person records
-    it, no approval (owner decision Q-S7); the variance is read, never stored."""
+    supplier unknown; `units` as for a delivery). Every lot the book has there at that time is in one of them, 0 when none
+    is left; one that is not refuses the count and is named (`_check_counted`). One person records it, no approval
+    (owner decision Q-S7); the variance is read, never stored."""
     access.require(user, RECORD)
     entries = [Entry(lot, location, LineKind.COUNT, quantity) for lot, quantity in lines]
     entries += [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,

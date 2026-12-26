@@ -96,7 +96,10 @@ Bad = `quality & 240 <> 0`. A bad reading is stored and is left out of the rollu
 
 Primary key `(channel_no, ts)`: write with `INSERT ... ON CONFLICT DO NOTHING` WITHOUT a conflict target (the primary
 key is the only unique index, so the effect is the same; a target would need SELECT on the key columns, which the role
-does not have), so a redelivered message is not stored twice. **Late rows and any row older than 13 days are written ONE
+does not have), so a redelivered message is not stored twice. That holds for a device's own time: a message dated by its
+arrival (flag 2 or 4) that comes again after it was stored (the ingest died between the COMMIT and the PUBACK) has a new
+arrival and is a second row. Two different messages that arrive in the same microsecond are two rows, a microsecond
+apart: nothing is lost to the key. **Late rows and any row older than 13 days are written ONE
 PER STATEMENT**: TimescaleDB 2.17.2 silently drops the rest of a multi-row `INSERT ... ON CONFLICT DO NOTHING` once one
 row conflicts inside a compressed chunk (`sensors/tests/test_timescale.py` `CompressedChunkInsertTests` pins it). The run
 columns cover the `n` messages the row closes (the good values not stored since the previous stored row, and this one),
@@ -113,7 +116,8 @@ foreign key. The ingest never updates or deletes a reading.
   time, or receive time when flagged 2 or 4), `last_quality` (its quality without the row bits heartbeat and late),
   `anchor_ts`, `anchor_value`, `anchor_quality` (the last STORED value the deadband is measured from), `run_n`,
   `run_sum`, `run_min`, `run_max` (the open run), `high_ts` (the newest time processed, stored or not: a sample at an
-  older or equal time is late or a duplicate). Upserted in the same transaction as the readings it describes. Django's
+  older or equal time is late or a duplicate, one dated by its arrival in the same second goes a microsecond after it).
+  Upserted in the same transaction as the readings it describes. Django's
   latest value reads `last_value`, `last_value_ts` and `last_good_at`: a value is fresh while
   `now - least(last_good_at, last_value_ts) <= sensors_channel.fresh_s` (`heartbeat_s` times the channel's
   `fresh_heartbeats`: 3 unless the farm set another, 1 to 20), so a replayed backlog, received now but measured long

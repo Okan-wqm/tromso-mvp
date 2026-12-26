@@ -183,6 +183,54 @@ async fn messages_published_while_the_ingest_is_down_arrive_after_it_comes_back(
     run.stop().await;
 }
 
+/// A device whose format has no time path, with one channel at /a; its channel number.
+async fn undated(a: &tokio_postgres::Client, fx: &Fx, n: u128, topic: &str, reduction: &str, deadband: f64) -> i32 {
+    let format = Uuid::from_u128(0xF300 + n);
+    format_row(a, format, &format!("undated {n}"), "object", "", "iso8601", "", "", "", "").await;
+    let dev = Uuid::from_u128(0xD300 + n);
+    device(a, fx, dev, &format!("ZZ-UNDATED-{n}"), topic, format).await;
+    channel(a, dev, "A", "/a", "", reduction, deadband, 60, None).await.1
+}
+
+fn value(topic: &str, v: i64) -> (String, Vec<u8>) {
+    (topic.into(), format!("{{\"a\": {v}}}").into_bytes())
+}
+
+/// ING-V1: a backlog of messages without a device time comes off the broker at the speed the ingest reads, and several
+/// are read in one microsecond. Each is a reading of its own: every value sent is stored, or counted in a run. Only an
+/// optimised build reads that fast (Cargo.toml, `[profile.test]`): before the fix it lost up to a third of them here,
+/// with nothing but `ignored_total` to say so.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_burst_of_messages_without_a_device_time_loses_none() {
+    let _g = serial();
+    let Some(w) = world("ingest-live-burst").await else { return };
+    let a = admin(&w.url).await;
+    let all = undated(&a, &w.fx, 1, "live/burst", "all", 0.0).await;
+    let band = undated(&a, &w.fx, 2, "live/band", "deadband", 1e9).await;
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    run.stop().await;
+    let n: i64 = 9_000;
+    publish(&w.host, &(0..n).map(|v| value("live/burst", v)).collect::<Vec<_>>()).await;
+    publish(&w.host, &(0..n).map(|v| value("live/band", v)).collect::<Vec<_>>()).await;
+    let run = start(&w.url, &w.secrets.0);
+    let taken = "SELECT coalesce(sum(accepted_total), 0)::bigint FROM sensors_device_state";
+    assert_eq!(rows_until(&a, taken, 2 * n).await, 2 * n);
+    run.stop().await;
+    let values = format!("SELECT count(DISTINCT value) FROM sensors_reading WHERE channel_no = {all}");
+    let run_n = format!(
+        "SELECT (SELECT sum(n) FROM sensors_reading WHERE channel_no = {band}) \
+         + (SELECT run_n FROM sensors_channel_state WHERE channel_no = {band})"
+    );
+    assert_eq!((count(&a, &values).await, count(&a, &run_n).await), (n, n));
+    assert_eq!(count(&a, "SELECT sum(ignored_total)::bigint FROM sensors_device_state").await, 0);
+    // acknowledged: a restart brings none of them again (each would be a new reading, dated by its new arrival)
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    run.stop().await;
+    assert_eq!(count(&a, &format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {all}")).await, n);
+}
+
 #[tokio::test]
 async fn a_new_device_is_subscribed_and_garbage_is_dead_lettered_without_a_restart() {
     let _g = serial();

@@ -7,6 +7,7 @@ use crate::calib;
 use crate::config::Config;
 use crate::decode::decode;
 use crate::model::DeadReason;
+use crate::quality::{CLOCK_SUSPECT, RECEIVE_TIME, SIMULATED};
 use crate::reduce::{self, Row, Sample, State};
 use crate::timerule::{self, Limits};
 use crate::ts::Ts;
@@ -181,13 +182,21 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
                     continue;
                 }
             };
+            let by_arrival = time_q & (RECEIVE_TIME | CLOCK_SUSPECT) != 0;
             let Some(value) = calib::apply(&ch.epochs, ts, raw.value) else {
                 faults.push(DeadReason::BadValue);
                 continue;
             };
-            let simulated = if dev.simulated { crate::quality::SIMULATED } else { 0 };
+            let simulated = if dev.simulated { SIMULATED } else { 0 };
             let quality = time_q | simulated | calib::judge(value, ch.range, ch.maintenance);
-            let step = reduce::step(&ch.policy, b.state(ch.channel_no), Sample { ts, value, quality, received_at });
+            let state = b.state(ch.channel_no);
+            let (ts, received_at) = if by_arrival {
+                let at = state.arrival(ts);
+                (at, at)
+            } else {
+                (ts, received_at)
+            };
+            let step = reduce::step(&ch.policy, state, Sample { ts, value, quality, received_at });
             used = true;
             late |= step.late && !step.duplicate;
             duplicate |= step.duplicate;
@@ -237,7 +246,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use crate::config::{build, tests as cfgt};
-    use crate::quality::{CLOCK_SUSPECT, HEARTBEAT, LATE, MAINTENANCE, OUT_OF_RANGE, RECEIVE_TIME};
+    use crate::quality::{HEARTBEAT, LATE, MAINTENANCE, OUT_OF_RANGE};
     use crate::ts::Duration;
 
     fn now() -> Ts {
@@ -359,6 +368,76 @@ mod tests {
         let out = process(&c, &HashMap::new(), &mut DeadLimiter::new(10), &[m]);
         assert_eq!(out.readings[0].row.quality, RECEIVE_TIME);
         assert_eq!(out.readings[0].row.ts, now() + Duration::microseconds(1234));
+    }
+
+    /// One device without a time path, one channel, reduction all.
+    fn undated() -> Config {
+        let mut r = cfgt::row(1, 10, "farm/plc", 1);
+        r.time_path = String::new();
+        (r.reduction, r.deadband) = ("all".into(), 0.0);
+        build(cfgt::contract(), vec![r]).unwrap()
+    }
+
+    /// What the database would hold: the first row of a key stays, a second one is dropped.
+    fn stored(outs: &[Output]) -> Vec<f64> {
+        let mut rows = BTreeMap::new();
+        for r in outs.iter().flat_map(|o| &o.readings) {
+            rows.entry((r.channel_no, r.row.ts)).or_insert(r.row.value);
+        }
+        rows.into_values().collect()
+    }
+
+    // ING-V1: a backlog comes off the broker faster than a microsecond a message, so two messages were read at one
+    // instant, and the second was taken for a duplicate of the first: no row, no dead letter, acknowledged.
+    #[test]
+    fn messages_without_a_device_time_read_in_the_same_microsecond_are_each_a_reading() {
+        let msgs: Vec<Msg> = (0..5).map(|i| msg(serde_json::json!({"v1": i}), now())).collect();
+        let out = process(&undated(), &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+        assert_eq!(stored(std::slice::from_ref(&out)), vec![0.0, 1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(out.readings.iter().map(|r| r.row.quality).collect::<Vec<_>>(), vec![RECEIVE_TIME; 5]);
+        assert_eq!(out.readings[4].row.ts, now() + Duration::microseconds(4), "a microsecond apart, in their order");
+        assert_eq!((out.devices[&dev()].accepted, out.devices[&dev()].ignored), (5, 0));
+        assert_eq!(out.states[&1].last_value, Some(4.0));
+    }
+
+    #[test]
+    fn messages_of_a_clock_far_ahead_read_in_the_same_microsecond_are_each_a_reading() {
+        let ahead = iso(now() + Duration::days(3650));
+        let msgs: Vec<Msg> = (0..3).map(|i| msg(serde_json::json!({"ts": ahead, "v1": i, "v2": i}), now())).collect();
+        let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+        let all: Vec<f64> = out.readings.iter().filter(|r| r.channel_no == 2).map(|r| r.row.value).collect();
+        assert_eq!(all, vec![0.0, 1.0, 2.0]);
+        assert_eq!(out.devices[&dev()].ignored, 0);
+    }
+
+    #[test]
+    fn suppressed_messages_read_in_the_same_microsecond_are_each_counted_in_the_run() {
+        let mut r = cfgt::row(1, 10, "farm/plc", 1);
+        r.time_path = String::new();
+        let c = build(cfgt::contract(), vec![r]).unwrap();
+        let msgs: Vec<Msg> = (0..4).map(|_| msg(serde_json::json!({"v1": 7.0}), now())).collect();
+        let out = process(&c, &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+        assert_eq!((out.readings.len(), out.states[&1].run_n), (1, 3));
+    }
+
+    // Behind the channel's newest time (the server's clock was set back, or the device's own times ran up to the skew
+    // ahead) they take the late path, where a second row of one microsecond would be refused by the key: also across
+    // two batches, the first of which is committed.
+    #[test]
+    fn late_messages_read_in_the_same_microsecond_are_each_a_reading_across_batches_too() {
+        let c = undated();
+        let first = process(
+            &c,
+            &HashMap::new(),
+            &mut DeadLimiter::new(10),
+            &[msg(serde_json::json!({"v1": 9.0}), now() + Duration::minutes(10))],
+        );
+        let at = |v: f64| msg(serde_json::json!({"v1": v}), now());
+        let a =
+            process(&c, &first.states.clone().into_iter().collect(), &mut DeadLimiter::new(10), &[at(1.0), at(2.0)]);
+        let b = process(&c, &a.states.clone().into_iter().collect(), &mut DeadLimiter::new(10), &[at(3.0), at(4.0)]);
+        assert!(a.readings.iter().chain(&b.readings).all(|r| r.row.quality == RECEIVE_TIME | LATE));
+        assert_eq!(stored(&[first, a, b]), vec![1.0, 2.0, 3.0, 4.0, 9.0]);
     }
 
     #[test]

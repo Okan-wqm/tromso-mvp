@@ -39,6 +39,12 @@ uuid = { version = "1.17", features = ["v4"] }
 debug = 1
 panic = "abort"
 
+# The tests run optimised, near the release's speed: it reads a backlog several messages a microsecond, and what goes
+# wrong only then (a third of a burst taken for duplicates, ING-V1) no unoptimised build shows (tests/live.rs,
+# `a_burst_of_messages_without_a_device_time_loses_none`). The checks of a debug build stay on.
+[profile.test]
+opt-level = 1
+
 [lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"

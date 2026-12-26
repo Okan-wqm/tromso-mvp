@@ -126,6 +126,7 @@ pub async fn load_states(client: &Client, channel_nos: &[i32]) -> Result<HashMap
                 run_min: r.try_get(11)?,
                 run_max: r.try_get(12)?,
                 high_ts: r.try_get(13)?,
+                arrived: None,
             },
         );
     }

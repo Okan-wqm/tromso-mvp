@@ -18,7 +18,8 @@
 //!   evidence is the stored bad row it was within the deadband of.
 //!
 //! Duplicate (`ts == high_ts`): the same instant of the channel again (a device sending twice, the last message of a
-//! redelivered batch): no row, counted by the caller (`ignored_total`).
+//! redelivered batch): no row, counted by the caller (`ignored_total`). Only a device's own time says so: a sample dated
+//! by its arrival is never the same instant as the one before it (`State::arrival`).
 //!
 //! Late path (`ts < high_ts`, `high_ts` = newest forward time processed): the sample is stored as it is, flagged LATE,
 //! `n = 1`, and the forward state is not touched. A redelivered sample that was stored conflicts on
@@ -40,7 +41,12 @@ pub struct Policy {
     pub heartbeat_s: i64,
 }
 
-/// One row of `sensors_channel_state` (without the key).
+/// How far behind the channel's newest time an arrival still counts as the same moment (`State::arrival`): the messages
+/// of a burst, a microsecond apart. Further behind, the server's clock was set back or the device's own times ran
+/// ahead: the late path.
+const SAME_MOMENT: Duration = Duration::seconds(1);
+
+/// One row of `sensors_channel_state` (without the key), and `arrived`, which is not stored.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct State {
     /// Receive time of the newest message carrying this channel (any quality, any path).
@@ -62,6 +68,20 @@ pub struct State {
     pub run_max: Option<f64>,
     /// Newest forward time processed; an older or equal time takes the late path.
     pub high_ts: Option<Ts>,
+    /// The last time `arrival` gave, late or not. Only in memory: a message read after a restart is read later.
+    pub arrived: Option<Ts>,
+}
+
+impl State {
+    /// The time of a sample that has none of its own and was received at `at`. A broker hands a backlog over faster
+    /// than a microsecond a message, and the time is half of a reading's key: two messages read at the same instant are
+    /// two readings, so the second is dated a microsecond after the first, on the late path too.
+    pub fn arrival(&mut self, at: Ts) -> Ts {
+        let taken = [self.high_ts, self.arrived].into_iter().flatten().filter(|t| *t >= at && *t - at < SAME_MOMENT);
+        let ts = taken.max().and_then(|t| t.checked_add(Duration::microseconds(1))).unwrap_or(at);
+        self.arrived = Some(ts);
+        ts
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

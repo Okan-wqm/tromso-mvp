@@ -631,10 +631,11 @@ class PlannedForm:
             queryset=HandlingPlanItem.objects.filter(kind=self.plan_kind, unit=self.unit), required=False,
             widget=forms.HiddenInput)
         if plan is not None:
-            # Recorded on the planned day, or today when it is done before it.
-            today = self.fields['date'].initial
-            self.initial.update({'plan_item': plan.pk, 'batch': str(plan.batch_id),
-                                 'date': min(plan.date, today) if today is not None else plan.date})
+            # The day is today's, as of every operation, never the plan's (11-G2): a plan that slipped, saved on the day it
+            # was meant for, passed the fast check on feedings it could not see. The planned day is named beside it.
+            self.initial.update({'plan_item': plan.pk, 'batch': str(plan.batch_id)})
+            self.fields['date'].help_text = _('Planned for %(date)s.') % {
+                'date': formats.date_format(plan.date, 'DATE_FORMAT')}
 
 
 class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):

@@ -509,6 +509,14 @@ class PageTests(FeedPlanWorld, TestCase):
         unknown = self.client.get(self.url, {'ui': 'classic', 'site': 'not-a-site'})
         self.assertEqual(len(unknown.context['lines']), 5)    # an unknown site is no filter
 
+    def test_a_feeds_name_is_no_formula_in_the_file(self):
+        """HRP-C5: a feed named "=1+0" was a formula to the spreadsheet that opened it; a projected stock below zero is a number."""
+        Feed.objects.filter(code='GR-6').update(name='=1+0')
+        rows = list(csv.reader(io.StringIO(self.client.get(self.url, {'format': 'csv'}).content.decode())))
+        named = [row for row in rows if row[1] == 'GR-6']
+        self.assertEqual({row[2] for row in named}, {"'=1+0"})
+        self.assertIn('-11.000', [row[5] for row in named])
+
     def test_a_feed_at_a_site_shows_its_eaters_its_days_and_its_chart(self):
         url = reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.f2.pk])
         growth = reverse('farm:production_plan', args=[self.t4.pk, self.c.pk])

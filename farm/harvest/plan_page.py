@@ -17,7 +17,7 @@ from django.http import HttpResponse
 from django.utils import formats
 from django.utils.translation import gettext as _
 
-from core import listprops as L
+from core import csvfile, listprops as L
 
 from .. import words
 from ..feeding.fold import PointKind
@@ -212,5 +212,5 @@ def csv_response(unit, batch, found):
     writer = csv.writer(response)
     writer.writerow(COLUMNS)
     for row in days(found.forecast):
-        writer.writerow([_plain(row.values[column]) for column in COLUMNS])
+        writer.writerow([csvfile.guarded(_plain(row.values[column])) for column in COLUMNS])
     return response

@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import chartprops as C, listprops as L, navigation
+from core import chartprops as C, csvfile, listprops as L, navigation
 from farm.models.site import zone_of
 from farm import words
 from farm.harvest import forecast as forecast_module
@@ -395,9 +395,10 @@ def csv_response(lines, name):
     for line in lines:
         lead = line.lead
         for each in line.days:
-            writer.writerow([line.site.name, line.feed.code, line.feed.name, each.day.isoformat(), _plain(each.need_kg),
-                             _plain(each.stock_kg), _plain(line.on_hand), _plain(line.reorder_kg),
-                             '' if lead.days is None else lead.days, lead.source,
-                             line.runs_out.isoformat() if line.runs_out else '',
-                             line.order_by.isoformat() if line.order_by else '', line.status])
+            writer.writerow([csvfile.guarded(cell) for cell in (
+                line.site.name, line.feed.code, line.feed.name, each.day.isoformat(), _plain(each.need_kg),
+                _plain(each.stock_kg), _plain(line.on_hand), _plain(line.reorder_kg),
+                '' if lead.days is None else lead.days, lead.source,
+                line.runs_out.isoformat() if line.runs_out else '',
+                line.order_by.isoformat() if line.order_by else '', line.status)])
     return response

@@ -599,6 +599,11 @@ class TemperatureProfileTests(PlanTestCase):
                       ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})
                                .context['objects'][0]['forecast_said']['lines']))
 
+    def test_a_profiles_name_is_no_formula_in_the_file(self):
+        """HRP-C5: the temperature's source is the profile's name, as somebody typed it."""
+        self.assign_profile(self.profile_through_its_pages('=HYPERLINK("http://x")', [('0', '10'), ('100', '12')]), unit=self.t1)
+        self.assertEqual({row[12] for row in self.file(unit=self.t1)[3:]}, {'\'=HYPERLINK("http://x")'})
+
     def test_without_a_profile_or_a_measured_temperature_the_ration_is_read_at_a_stand_in(self):
         # The owner, 2026-12-01 (REVIEW-3 P3-2): T-02, 4,000 fish of 60 g, no water sample and no profile yet. The
         # protocol: SFR 1 % at 10 °C, 2 % at 12 °C (0.5 % a degree), FCR 1.00, nothing uneaten.

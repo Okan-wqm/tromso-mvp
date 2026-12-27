@@ -15,7 +15,7 @@ from farm import withdrawal_gate
 from farm.models import FeedingRecord
 
 from .. import rawdata
-from ..models import ExperimentShare
+from ..models import ExperimentGroup, ExperimentShare
 from . import world
 
 
@@ -52,6 +52,13 @@ class RawDataTests(TestCase):
         self.assertTrue(any(row[4] == tank and row[5] == 'water' and row[7] == 'ph' and row[8] == '7.30' for row in rows))
         self.assertTrue(any(row[4] == tank and row[5] == 'stock' and row[7] == 'count_delta' for row in rows))
         self.assertFalse([row for row in rows if row[4] not in {each.code for each in self.sealed_tanks}])
+
+    def test_a_name_is_no_formula_in_it(self):
+        """HRP-C5: the names of its groups, feeds and sampling points are typed by a person; a number keeps its sign."""
+        ExperimentGroup.objects.filter(experiment=self.experiment).update(name='=1+1')
+        rows = self.table(self.download(self.lead))[1:]
+        self.assertEqual({row[2] for row in rows}, {"'=1+1"})
+        self.assertFalse([row for row in rows if row[8].startswith("'")])
 
     @withdrawal_gate.opened('test: a feeding voided straight in the database')
     def test_a_voided_record_is_not_in_it(self):

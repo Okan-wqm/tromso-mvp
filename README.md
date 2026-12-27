@@ -5989,8 +5989,9 @@ the samples only. The ration's temperature takes a fresh sensor value at its mom
 A unit's or a system's Deffeyes can be drawn as it was at a past moment (`?at=` on the window's address, read by
 `core.dates.read_moment`, 1900-2100, else 400; the site's
 clock): the samples taken up to then and each channel's value then, from the bindings that held then. The hourly trail of
-a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `points`, the hours `missing` an input and
-the hours `impossible`, whose pH and alkalinity cannot go together, never drawn). The monitoring card's own buttons for
+a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `points`, the hours `missing` an input,
+the hours `impossible`, whose pH and alkalinity cannot go together, and the hours `unworkable` with the core's refusal
+of each, none of them drawn). The monitoring card's own buttons for
 these, for a place's charts (`sensors:target_charts`) and for binding a channel from a card (`sensors:binding_create`
 with `?channel=&target=`) are left to the card-template designer.
 
@@ -7627,8 +7628,11 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   names the formula modules' git blobs. `farm/tests/test_golden.py`: the recorder reproduces itself byte for byte and
   today's Python reproduces v1 bit for bit. v1 is never re-recorded silently; a version that changes results is v2,
   after the owner decides. `chemcore/tolerances.toml` holds the parity classes the Rust core will be held to.
-- *Formula 3 and golden v3* (`chemcore/golden/v3`, 480 KB; I1 and I2, owner amendment B5; **the application's since
-  2026-11-09**, `FORMULA_VERSION` 3). Every chemistry of a water starts from `chemistry.water_equilibria` (in Rust
+- *Formula 4 and golden v4* (`chemcore/golden/v4`; **the application's since 2026-11-19**, `FORMULA_VERSION` 4): formula 3
+  with another conversion of the pH in salt water, another ammonium constant and another basis to judge on (the water
+  chemistry section above says each with its source). `farm/tests/test_golden_v4.py` holds the core to it bit for bit.
+- *Formula 3 and golden v3* (`chemcore/golden/v3`, 480 KB; I1 and I2, owner amendment B5; the application's from
+  2026-11-09 to 2026-11-19, its fresh path still formula 4's). Every chemistry of a water starts from `chemistry.water_equilibria` (in Rust
   `fresh::water_equilibria`; the analysis, the chart, the dosing, the simulator, the small charts, the replay, the trail
   and a sample's NH₃ all take it), and every `Equilibria` says what it was worked out by: its `formula`, its
   `ionic_strength`, the `strength_source` (conductivity, hardness, salinity, alkalinity, seawater, none) and the
@@ -7659,7 +7663,7 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   8 950 µS/cm: a hard fresh RAS at 2000 to 3000 µS/cm stays quiet). Each says what to check. The thresholds are documented constants: no reference table holds per-water constants. The fresh path refuses an ionic strength above 0.5, the Davies limit
   (`DAVIES_MAX`; a sample's NH₃ then says why and shows nothing). The conductivity and the hardness are water parameters
   (cross review F8: only the compensated conductivity is read; the sensors' `conductivity_us_cm`, at the water's own
-  temperature, never). Formula 1 is still worked out exactly, by name only (`formula=1`: golden v1, `FORMULAS` = 1, 3),
+  temperature, never). Formula 1 is still worked out exactly, by name only (`formula=1`: golden v1, `FORMULAS` = 1, 3, 4),
   so a value shown before the switch can be reproduced; a test fails when an application module calls formula 1's
   `equilibria`. `chemcore/scripts/record_golden_v3.py` records golden v3 from the core (1 980 waters, each with formula
   1's and formula 3's constants and provenance, the CO₂, the NH₃ share and, from 5 ‰, log Ω at five pH, and the whole

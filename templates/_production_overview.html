@@ -104,7 +104,7 @@
         {% for row in upcoming.late %}
         <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:[box-shadow:var(--edge-warn)] tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto]" data-attention="report">
           <span class="tw:flex tw:col-start-1"><span class="ui-chip" data-status="warning">{% include "icons/_icon.html" with name="clock" %}{% trans "Overdue" %}</span></span>
-          <span class="tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1"><span class="tw:font-semibold">{{ row.kind.label }}, {{ row.place }}{% if row.period %}, {{ row.period.label }}{% endif %}</span> <span class="tw:text-small tw:text-ink-2 tw:whitespace-nowrap">{% blocktrans trimmed with date=row.deadline|date:"DATE_FORMAT" %}Due {{ date }}{% endblocktrans %}</span></span>
+          <span class="tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1"><span class="tw:font-semibold">{{ row.kind.label }}, {{ row.place }}{% if row.period %}, {{ row.period.label }}{% endif %}</span> <span class="tw:text-small tw:text-ink-2 tw:whitespace-nowrap">{% if row.deadline %}{% blocktrans trimmed with date=row.deadline|date:"DATE_FORMAT" %}Due {{ date }}{% endblocktrans %}{% else %}{% trans "Due at once" %}{% endif %}</span></span>
           <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="{{ upcoming.url }}">{% trans "Regulatory reports" %}</a>
         </li>
         {% endfor %}

@@ -5335,7 +5335,9 @@ question in the register lifts it when the answer is what the report does ("Answ
 is asked at every filing, with the answer beside it, until the report is changed.
 
 **Filed late.** Recording a filing stores the deadline and whether it came after it (the day in Oslo); the report and the list say
-"Filed 2 days after its deadline" and a notice, filed at once, is never late. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
+"Filed 2 days after its deadline" and a notice owed at once is late 24 hours after it was found (12a-G4: the time typed on
+the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
+owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per
@@ -7748,7 +7750,7 @@ without a redesign yet, and are redesigned one page at a time.
   abnormal (the 4 px status edge, glyph and word). Below, Needs attention in compact rows (what else is not "nothing needs attention", each from the read of the page
 that owns it, so the two cannot disagree: the stocked units with no water value inside the Water page's 30 days, the
 sites with fish that are not set up for reports, for which nothing can be known to be due, and the notices to file at
-once, which have no deadline and so are never "overdue"; the head's chips, the Reports card and the Reports due panel
+once (one found more than a day ago is among the overdue ones, 12a-G4); the head's chips, the Reports card and the Reports due panel
 say the same, and the company's home page too: `farm/tests/test_overview_truth.py`; the water points with a
   critical or warning value measured at them, the critical first, at most six, each value on one line with its origin and
   age, a small History button; overdue tasks; overdue reports and duties) and beside it, from 1024 px, the farm as cards

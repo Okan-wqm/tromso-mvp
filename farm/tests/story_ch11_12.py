@@ -230,8 +230,8 @@ class HarvestReportStory(WaterHealthStory):
         # 12a.5 The notice, started from its row and filed. It is not ready: it does not say when the disease was found,
         # and North lacks its two numbers. Recorded as filed through Altinn with no receipt, it is refused ("Give the
         # receipt …", checked before readiness); as phoned in at once, it is recorded all the same, with no receipt and
-        # its problems kept in the log ("Not ready when filed"), frozen as it was shown, not late (a notice owed at once
-        # has no deadline: 12a-G4). The notice is then no longer due, and the event no longer asks to notify Mattilsynet.
+        # its problems kept in the log ("Not ready when filed"), frozen as it was shown, not late (owed at once, and
+        # told within the day: 12a-G4). The notice is then no longer due, and the event no longer asks to notify Mattilsynet.
         start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
         _saved(t, admin.post(start, form_on(admin.get(start), 'contact_name')))
         notice = Report.objects.get(kind='disease')
@@ -247,7 +247,7 @@ class HarvestReportStory(WaterHealthStory):
         t.assertIn('Recorded as filed. What was filed is kept as it is.', flashed(filed))
         notice.refresh_from_db()
         t.assertEqual((notice.channel, notice.reference, notice.filed_late, notice.deadline_on),
-                      ('telephone', '', False, None))
+                      ('telephone', '', False, date(2026, 12, 15)))
         t.assertEqual(notice.snapshot.content_sha256, filing['content_sha256'])
         # the filing's one entry, found by what it says
         (logged,) = [entry.changes['Not ready when filed'][1] for entry in self.entries('regulatory report',

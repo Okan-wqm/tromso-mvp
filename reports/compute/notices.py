@@ -5,15 +5,49 @@ A notice's narrative is the person's (the report's own columns: what happened, w
 dead, injured and involved, the situation now, the measures taken); the site's identity and what the records say
 about its fish are read here. § 44a: a site taken into use (the day its first fish arrived and their species), a site
 emptied (the day its last fish left), and in continuous operation the stock by species and year class each year."""
+from datetime import datetime, time, timedelta
+
 from django.utils.translation import gettext as _
 
 from farm.health.read import with_deaths
 from farm.models import Batch, EscapeRecord, HealthEvent, StockOperation
+from farm.models.site import zone_of
 from farm.models.stock import MovementKind
 from farm.stock import read
 
+from .. import periods
+from ..kinds import ReportKind
 from . import stock
 from .common import Result, identity, species_code, text, unit_number, year_class
+
+# How long after it was found a notice owed "at once" (straks, umiddelbart) is overdue (12a-G4, the owner): the law gives no
+# time, so the pages go on saying "at once"; the day is said late only when this has passed. With no time of day known, at
+# the end of the next day in Oslo.
+AT_ONCE = timedelta(hours=24)
+REASSESS_DAYS = 14          # dyrehelseforskriften § 7 second paragraph: a new assessment within 14 days
+
+
+def late_from(kind, site, event=None, report=None):
+    """(the day a notice is owed from, the moment it is late from) for a notice of `kind` about `event` (a health event, an
+    escape record, or None), as its `report` says it was found when there is one (a draft, or the one being filed): the time
+    found, the event's own day, or the day it occurred. The notice of a mortality still unexplained is owed once the time for
+    the new assessment has passed (due._unexplained)."""
+    at = report.found_at if report is not None else None
+    if at is None and isinstance(event, EscapeRecord) and event.found_time:
+        at = datetime.combine(event.operation.date, event.found_time, zone_of(site))
+    if at is not None:
+        day = periods.oslo_today(at)
+    elif isinstance(event, EscapeRecord):
+        day = event.operation.date
+    else:
+        day = event.date if event is not None else report.occurred_on
+    late = at + AT_ONCE if at is not None else datetime.combine(day + timedelta(days=2), time.min, periods.OSLO)
+    if kind == ReportKind.WELFARE and isinstance(event, HealthEvent) and event.kind == HealthEvent.Kind.MORTALITY:
+        reassessed = event.date + timedelta(days=REASSESS_DAYS)
+        if reassessed > day:
+            day, late = reassessed, datetime.combine(reassessed + timedelta(days=2), time.min, periods.OSLO)
+    return day, late
+
 
 NARRATIVE = ('what_happened', 'cause', 'fish_dead', 'fish_injured', 'fish_involved', 'situation', 'measures')
 

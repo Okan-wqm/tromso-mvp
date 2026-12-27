@@ -33,8 +33,8 @@ def upcoming_props(upcoming):
                       'link': {'href': upcoming['duties_url'], 'label': _('Outside this system')}})
     for index, row in enumerate(upcoming['rows']):
         parts = [str(ReportKind(row.kind).label), str(row.place), *([str(row.period.label())] if row.period else [])]
-        sub = ([formats.date_format(row.deadline, 'DATE_FORMAT'), *([_('Overdue')] if row.overdue else [])]
-               if row.deadline else [_('at once')])
+        sub = [formats.date_format(row.deadline, 'DATE_FORMAT') if row.deadline else _('at once'),
+               *([_('Overdue')] if row.overdue else [])]
         items.append({'key': f'row-{index}', 'status': 'critical' if row.overdue else None, 'text': ' · '.join(parts),
                       'sub': sub, 'link': None})
     if upcoming['rows']:

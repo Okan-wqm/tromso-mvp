@@ -11,7 +11,7 @@ records of it with no filed notice. Every date is a calendar day in Europe/Oslo,
 
 Nothing here computes a figure of a report: that is reports/compute; this decides only which reports exist to be started."""
 from dataclasses import dataclass, field, replace
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 
 from django.db.models import Exists, OuterRef, Prefetch, Q
@@ -20,7 +20,7 @@ from core import sealing
 from core.platform import correction_window_days
 
 from farm.health import diseases, notices
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from farm.models import (
@@ -43,7 +43,7 @@ ANY, SALMONID, CLEANER, PRODUCTION = 'any', 'salmonid', 'cleaner', 'production'
 @dataclass(frozen=True)
 class DueRow:
     """One report owed: its kind, for whom (a site, a slaughter facility), the period (None for a notice), the deadline
-    (None for a notice, which is filed at once), whether the deadline has passed, the draft already started (or None), and
+    (None for a notice, which is filed at once), whether it has passed (a notice: compute.notices.late_from), the draft already started (or None), and
     the health event or escape a notice is about. `corrects`: the filed notice that no longer tells what is owed (its
     correction is what is owed, not a new report), and `note` says why."""
     kind: str
@@ -206,10 +206,17 @@ def _row(kind, place, period, today, existing, event=None):
     if key in existing.closed or filed is not None and not compute.before_its_end(kind, period, filed.submitted_at):
         return None
     deadline = compute.deadline_of(kind, place, period)          # the one deadline (F-101)
-    return DueRow(kind, place, period, deadline, deadline is not None and today > deadline, draft, event,
+    late = (today > deadline if deadline is not None else event is not None and filed is None
+            and _asked_at(today) >= compute.notices.late_from(kind, place, event, draft)[1])
+    return DueRow(kind, place, period, deadline, late, draft, event,
                   corrects=filed if draft is None else None,
                   note=_('filed on %(day)s, before the period was over') % {'day': formats.date_format(
                       periods.oslo_today(filed.submitted_at), 'DATE_FORMAT')} if filed is not None else '')
+
+
+def _asked_at(today):
+    """The moment the list is asked for: now, or the start of another day it is asked as of."""
+    return timezone.now() if today == periods.oslo_today() else datetime.combine(today, time.min, periods.OSLO)
 
 
 def _site(site, today, existing, found):
@@ -395,11 +402,9 @@ def _diseases(today, existing, rows):
     for event in pending:
         report = standing.get(event.pk)
         filed = report is not None and report.submitted_at is not None
-        rows.append(DueRow(ReportKind.DISEASE, event.site, None, None, False, None if filed else report, event,
+        late = not filed and _asked_at(today) >= compute.notices.late_from(ReportKind.DISEASE, event.site, event, report)[1]
+        rows.append(DueRow(ReportKind.DISEASE, event.site, None, None, late, None if filed else report, event,
                            corrects=report if filed else None, note=notices.told_otherwise(told, event)))
-
-
-REASSESS_DAYS = 14          # dyrehelseforskriften § 7 second paragraph: a new assessment within 14 days
 
 
 def _unexplained(today, existing, rows):
@@ -411,7 +416,7 @@ def _unexplained(today, existing, rows):
     rate, which the paragraph also names, are not events the records hold."""
     events = list(HealthEvent.objects.filter(
         kind=HealthEvent.Kind.MORTALITY, diagnosis='', closed_on__isnull=True,
-        date__lte=today - timedelta(days=REASSESS_DAYS)).select_related('site'))
+        date__lte=today - timedelta(days=compute.notices.REASSESS_DAYS)).select_related('site'))
     told = notices.told(events) or {}
     for event in events:
         if event.pk in told or event.site.reports_from is None or event.date < event.site.reports_from:

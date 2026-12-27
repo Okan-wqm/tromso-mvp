@@ -103,10 +103,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
         ReportSnapshot.objects.create(report=current, format_version=compute.FORMAT_VERSION, content=result.content,
                                       content_sha256=digest, sources_fingerprint=fingerprint,
                                       scope_version=compute.scope_version(current.kind))
-        current.deadline_on = compute.deadline(current)
-        current.filed_late = (periods.oslo_today(submitted_at) > current.deadline_on) if current.deadline_on else False
-        if current.corrects_id:                    # whether it was late is the first filing's: a correction says nothing of it
-            current.filed_late = None
+        current.deadline_on, current.filed_late = compute.lateness(current, submitted_at)
         early = compute.before_its_end(current.kind, current.period, submitted_at)
         current.submitted_at, current.submitted_by = submitted_at, user
         current.channel, current.reference = channel, reference.strip()

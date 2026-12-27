@@ -259,15 +259,14 @@ class ReportResource(Resource):
         ready, how it differs from the records now, its deadline, and the filing form."""
         filed = getattr(report, 'snapshot', None) if report.submitted_at else None
         result = None if filed else compute.compute(report)
-        deadline = compute.deadline(report)
         extras = {
             'content': filed.content if filed else result.content,
             'problems': [] if filed else result.problems,
             'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
                                           else warning for warning in result.warnings],
             'filed': filed,
-            'deadline': deadline,
-            'overdue': deadline is not None and report.submitted_at is None and periods.oslo_today() > deadline,
+            'deadline': report.deadline,
+            'overdue': report.overdue,
             'filed_early': bool(filed) and compute.before_its_end(report.kind, report.period, report.submitted_at),
             'differences': services.differences(report) if filed else None,
             'corrections': report.corrections.filter(is_deleted=False).order_by('created_at'),

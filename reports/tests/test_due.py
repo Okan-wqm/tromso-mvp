@@ -171,7 +171,7 @@ class NoticesTests(DueTestCase):
             self.assertContains(self.client.get(reverse('reports:report_list'), {'ui': look}), said)
         report = self.report(ReportKind.SLAUGHTER_PLANNED, row.period)
         self.assertIn(f'{said}.', compute.compute(report).warnings)
-        self.assertTrue(compute.filed_late(report, datetime(2026, 11, 3, 9, 30, tzinfo=utc.utc)))
+        self.assertEqual(compute.lateness(report, datetime(2026, 11, 3, 9, 30, tzinfo=utc.utc)), (date(2026, 10, 29), True))
 
     def test_an_escape_and_a_listed_disease_are_owed_until_a_notice_is_filed(self):
         batch = self.stock(self.m1, 3000, '200', day(9, 25))

@@ -214,10 +214,16 @@ class Report(AuditedModel):
 
     @cached_property
     def deadline(self):
-        """The authority's deadline (a date in Oslo); None for a notice, which is filed at once: the one function every
+        """The authority's deadline (a date in Oslo); None for a notice not filed yet, owed at once: the one function every
         reader asks (reports.compute.deadline, audit F-101)."""
         from .compute import deadline
         return deadline(self)
+
+    @cached_property
+    def overdue(self):
+        """Whether it is not filed yet and past its deadline, now (reports.compute.overdue)."""
+        from .compute import overdue
+        return overdue(self)
 
     @property
     def is_submitted(self):

@@ -1,6 +1,6 @@
 """Each kind of report's computation from the farm's records (one module per kind) and the one entry point the pages,
 the exports, the filing and the "still matches?" check all call, so they cannot disagree."""
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
 from core import sealing
@@ -104,11 +104,39 @@ def deadline_of(kind, place, period):
     return rule(period)
 
 
+def _notice_owed(report):
+    """notices.late_from of a notice as it is written now."""
+    with sealing.system('the regulatory report'):
+        return notices.late_from(report.kind, report.site, report.health_event or report.escape, report)
+
+
+def overdue(report, now=None):
+    """Whether a report not filed yet is past its deadline: the day in Oslo, and for a notice owed at once the moment
+    notices.late_from gives (12a-G4). Never a correction (HRP-11)."""
+    if report.submitted_at is not None or report.corrects_id:
+        return False
+    if report.period is None:
+        return (now or timezone.now()) >= _notice_owed(report)[1]
+    return report.deadline is not None and periods.oslo_today(now) > report.deadline
+
+
+def lateness(report, submitted_at):
+    """(the deadline, whether a filing at `submitted_at` comes after it) kept with the filing: for a notice the day it was
+    owed from. A correction has neither (its first filing's stand)."""
+    if report.corrects_id:
+        return None, None
+    if report.period is None:
+        day, late = _notice_owed(report)
+        return day, submitted_at >= late
+    last = deadline(report)
+    return last, last is not None and periods.oslo_today(submitted_at) > last
+
+
 def deadline(report):
     """The report's deadline (Report.deadline, the list, the page, the filing): the one recorded when it was filed, which
     later records do not move, else deadline_of. A correction has none of its own: the deadline was the first filing's, which
-    keeps it and whether it was late (HRP-11)."""
-    if report.submitted_at is not None and report.deadline_on is not None:
+    keeps it and whether it was late (HRP-11). A notice says "at once" until it is filed, and keeps the day it was owed from."""
+    if report.submitted_at is not None and (report.deadline_on is not None or report.period is None):
         return report.deadline_on
     if report.corrects_id:
         return None

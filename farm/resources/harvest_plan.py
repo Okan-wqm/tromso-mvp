@@ -108,14 +108,11 @@ class HandlingPlanItemResource(FromAddress, Resource):
             chosen[key] = day or ''          # a date: the input shows it as the language writes it
             if day:
                 objects = objects.filter(**{lookup: day})
-        rows = [plan_row(request, item) for item in objects]
-        fasting.read_untimed([row['fast'] for row in rows if row['fast'] is not None])     # one read for every row
         if chosen['status'] in PlanStatus.values:
-            rows = [row for row in rows if row['status'] == chosen['status']]
+            objects = [item for item in objects if item.status_on(local_today(item.unit)) == chosen['status']]
         else:
             chosen['status'] = ''
-        _add_actuals(rows)
-        return rows, {
+        return PlanRows(request, objects), {
             'kinds': PlanKind.choices, 'statuses': PlanStatus.choices, 'sites': sites.order_by('name'),
             'units': units, 'chosen': chosen, 'tabs': harvest_views.tabs(request, 'plan'),
             'plan_harvest_url': f'{reverse(cls.url_name("create"))}?kind={PlanKind.HARVEST}',
@@ -123,24 +120,54 @@ class HandlingPlanItemResource(FromAddress, Resource):
         }
 
 
-def plan_row(request, item):
-    """A plan item as the list shows it: its status, the fast it asks for, the withdrawal on its day (open
-    items only) and the link that records it."""
-    today = local_today(item.unit)
-    status = item.status_on(today)
-    row = {'item': item, 'status': status, 'fast': None, 'withdrawal': None, 'earliest': None, 'record_url': ''}
-    if not item.is_open:
-        return row
-    row['fast'] = fasting.fast_of(item)
-    row['withdrawal'] = check.in_force(item.unit, item.date)      # the unit's: of every batch in it (S-02)
-    if item.kind == PlanKind.HARVEST:       # a transport moves live fish: no suitable date to a slaughter facility
-        row['earliest'] = check.earliest(item.unit, item.batch)
-    if request.user.has_perm(RECORD) and stock_read.fish_of_batch(item.batch_id).get(item.unit_id):
-        operation = 'harvest' if item.kind == PlanKind.HARVEST else 'transfer'
-        here = request.get_full_path()
-        row['record_url'] = (reverse(f'farm:stock_{operation}', args=[item.unit_id]) + '?'
-                             + urlencode({'plan': item.pk, 'next': here}))
-    return row
+class PlanRows:
+    """The plans of the list as its rows, worked out for the rows asked for only: a page of 50 costs the same whatever the
+    list's length (HRP-7; it was some 36 queries for every open plan of the whole list)."""
+
+    def __init__(self, request, items):
+        self.request, self.items = request, list(items)
+
+    def __len__(self):
+        return len(self.items)
+
+    def __iter__(self):
+        return iter(plan_rows(self.request, self.items))
+
+    def __getitem__(self, at):
+        return plan_rows(self.request, self.items[at] if isinstance(at, slice) else [self.items[at]])[
+            slice(None) if isinstance(at, slice) else 0]
+
+
+def plan_rows(request, items):
+    """The plan items as the list shows them: each one's status, the fast it asks for, the withdrawal on its day (open
+    items only), the earliest suitable day of a harvest, planned against actual, and the link that records it. What they
+    read is read once for all of them (the withdrawals once per planned day), each by its own reader."""
+    rows = [{'item': item, 'status': item.status_on(local_today(item.unit)), 'fast': None, 'withdrawal': None,
+             'earliest': None, 'record_url': ''} for item in items]
+    still_open = [row for row in rows if row['item'].is_open]
+    fasts = fasting.fasts_of([row['item'] for row in still_open])
+    fasting.read_untimed([fast for fast in fasts.values() if fast is not None])
+    holding = {}
+    for day in {row['item'].date for row in still_open}:
+        units = {row['item'].unit_id: row['item'].unit for row in still_open if row['item'].date == day}
+        holding[day] = check.holding_of(list(units.values()), day)         # the unit's: of every batch in it (S-02)
+    # a transport moves live fish: no suitable date to a slaughter facility
+    earliest = check.earliest_of([(row['item'].unit, row['item'].batch) for row in still_open
+                                  if row['item'].kind == PlanKind.HARVEST])
+    records = request.user.has_perm(RECORD) and bool(still_open)
+    here = {(found['unit_id'], found['batch_id']) for found in stock_read.present(
+        'unit_id', 'batch_id', batch_id__in={row['item'].batch_id for row in still_open})} if records else set()
+    for row in still_open:
+        item = row['item']
+        row['fast'] = fasts[item.pk]
+        row['withdrawal'] = None if holding[item.date] is None else holding[item.date][item.unit_id]
+        row['earliest'] = earliest.get((item.unit_id, item.batch_id)) if item.kind == PlanKind.HARVEST else None
+        if (item.unit_id, item.batch_id) in here:
+            operation = 'harvest' if item.kind == PlanKind.HARVEST else 'transfer'
+            row['record_url'] = (reverse(f'farm:stock_{operation}', args=[item.unit_id]) + '?'
+                                 + urlencode({'plan': item.pk, 'next': request.get_full_path()}))
+    _add_actuals(rows)
+    return rows
 
 
 def _add_actuals(rows):

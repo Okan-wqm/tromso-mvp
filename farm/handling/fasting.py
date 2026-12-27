@@ -563,6 +563,26 @@ def fast_of(item, water=None, requirement=None, done_too=False):
                                                  at=handling_moment(item)))
 
 
+def fasts_of(items, today_of=local_today, rules=None):
+    """{plan id: Fast or None} of these plans (HandlingPlanItem, their units with their sites, their batches with their
+    species): `fast_of` each, the rules read once per kind and species, and the water of the plans whose rule asks for
+    degree-days once per farm's today. `today_of`, `rules`: the plans as they were at a past moment (`fasts`)."""
+    requirements = {}
+    for item in items:
+        key = (item.kind, item.batch.species_id)
+        if key not in requirements:
+            requirements[key] = requirement_of(item.kind, item.batch.species, rules)
+    degrees = [item for item in items if item.is_open and requirements[(item.kind, item.batch.species_id)]
+               and requirements[(item.kind, item.batch.species_id)].degree_days]
+    waters = {}
+    for today in {today_of(item.unit) for item in degrees}:
+        members = [item for item in degrees if today_of(item.unit) == today]
+        water = BatchWater({item.batch_id for item in members}, today)
+        waters.update({item.pk: water for item in members})
+    return {item.pk: fast_of(item, waters.get(item.pk), requirements[(item.kind, item.batch.species_id)])
+            if requirements[(item.kind, item.batch.species_id)] is not None else None for item in items}
+
+
 def planned_as_of(units, first, moment):
     """The plans (HandlingPlanItem) of these units (Tank, with their sites) for `first` or later, as they were recorded
     at `moment`, each found by its id (core.versions): one made since is not read, one changed or cancelled since is
@@ -603,21 +623,9 @@ def fasts(units, first, last, as_of=None):
 
         def today_of(unit):
             return day_of(as_of, unit)
-    requirements = {}
+    asked, found = fasts_of(items, today_of, rules), {}
     for item in items:
-        key = (item.kind, item.batch.species_id)
-        if key not in requirements:
-            requirements[key] = requirement_of(item.kind, item.batch.species, rules)
-    degrees = [item for item in items if item.is_open and requirements[(item.kind, item.batch.species_id)]
-               and requirements[(item.kind, item.batch.species_id)].degree_days]
-    waters = {}
-    for today in {today_of(item.unit) for item in degrees}:
-        members = [item for item in degrees if today_of(item.unit) == today]
-        water = BatchWater({item.batch_id for item in members}, today)
-        waters.update({item.pk: water for item in members})
-    found = {}
-    for item in items:
-        fast = fast_of(item, waters.get(item.pk), requirements[(item.kind, item.batch.species_id)])
+        fast = asked[item.pk]
         if fast is None or fast.starts_at is None:
             continue
         day = max(fast.first_day, first)

@@ -1,12 +1,18 @@
 """The day a harvest or a transport is offered and recorded on: a plan recorded late starts on today (11-G2), and a harvest is
 never planned unseen before the fish may be harvested (11-G5)."""
 
+from unittest import mock
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core.crud import DRAFT
 
+from ..handling import check, fasting
 from ..handling.withdrawal import WithdrawalBlock
 from ..models import HandlingPlanItem, ProductionPlan
+from ..resources.harvest_plan import HandlingPlanItemResource
 from ..stock.dates import shown_date
 from .test_harvest import HarvestTestCase, no_provider, provider
 from .test_protocols import ProtocolTestCase
@@ -33,6 +39,48 @@ class RecordedLateTests(HarvestTestCase):
         warned = self.client.get(url, {'plan': item.pk}).context['form'].handling.warnings
         self.assertEqual([warning.warning for warning in warned], ['fasting'])
         self.assertEqual(self.assess(days_ago=2).warnings, [])
+
+
+class PlanListReadsTests(HarvestTestCase):
+    def test_a_longer_list_costs_no_more_and_shows_the_same(self):
+        """HRP-7: 36 queries for every open plan of the whole list; now the same number for two plans and for twelve."""
+        self.fed(1)
+        url = reverse('farm:handlingplanitem_list')
+
+        def plan(count):
+            for index in range(count):
+                HandlingPlanItem.objects.create(
+                    unit=self.t1, batch=self.batch, date=self.day(-3 - index % 2),
+                    **({'kind': 'harvest', 'facility': self.facility} if index % 3 else
+                       {'kind': 'transport', 'destination_unit': self.t2}))
+
+        def cost():
+            self.client.get(url)
+            with CaptureQueriesContext(connection) as queries:
+                rows = self.client.get(url).context['objects']
+            return len(queries), rows
+        plan(2)
+        two, _rows = cost()
+        plan(10)
+        twelve, rows = cost()
+        self.assertEqual((len(rows), twelve), (12, two))
+        for row in rows:                                          # each as its own reader says it
+            item = row['item']
+            self.assertEqual(row['fast'].why(), fasting.fast_of(item).why())
+            self.assertEqual(row['withdrawal'], [])
+            self.assertEqual(row['earliest'], check.earliest(item.unit, item.batch) if item.kind == 'harvest' else None)
+            self.assertIn(f'plan={item.pk}', row['record_url'])
+
+    def test_a_page_works_out_its_own_rows_only(self):
+        for index in range(3):
+            HandlingPlanItem.objects.create(kind='harvest', unit=self.t1, batch=self.batch, date=self.day(-3 - index),
+                                            facility=self.facility)
+        with mock.patch.object(HandlingPlanItemResource, 'page_size', 2), \
+                mock.patch.object(check, 'earliest_of', wraps=check.earliest_of) as asked:
+            for page, dates in ((1, [self.day(-5), self.day(-4)]), (2, [self.day(-3)])):
+                rows = self.client.get(reverse('farm:handlingplanitem_list'), {'page': page, 'status': 'planned'}).context['objects']
+                self.assertEqual([row['item'].date for row in rows], dates)
+                self.assertEqual(len(asked.call_args.args[0]), len(dates))
 
 
 class PlannedInsideAWithdrawalTests(HarvestTestCase):

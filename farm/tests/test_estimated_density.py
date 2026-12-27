@@ -20,10 +20,12 @@ from decimal import Decimal
 
 from django.urls import reverse
 
+from config.company import overview as company_overview
 from core.island_props import props_of
 from core.models import PlatformSettings
 
 from ..feeding import read as feeding_read
+from ..models import FeedingRecord
 from ..stock import read as stock_read, services as stock_services
 from .test_protocols import ProtocolTestCase
 from .test_production_plan import shown
@@ -51,6 +53,28 @@ class EstimatedDensityTests(ProtocolTestCase):
         self.assertEqual(item.estimate.said, self.said())
         # the book alone is still the book: a page that does not ask for the estimate reads the measured weights
         self.assertEqual(stock_read.stock_of([self.t1])[self.t1.pk].density, 5)
+
+    def test_every_total_is_the_sum_of_what_the_rows_show_and_says_it_is_estimated(self):
+        """Audit STK-5: the head of Production units said 500 kg above its only row of 590, and so did the production and
+        the company overview; nothing said why. The lower one is the unsafe direction."""
+        said = 'estimated: the feed since the last measured weight counted'
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('farm:production_units'), {'ui': look})
+            self.assertEqual((page.context['biomass'], page.context['biomass_estimated']), (590, True))
+            self.assertContains(page, '590 kg estimated')
+            overview = self.client.get(reverse('production_home'), {'ui': look})
+            self.assertEqual((overview.context['stock']['biomass']['count'], str(overview.context['stock']['biomass']['sub'])),
+                             ('590 kg', said))
+            self.assertContains(overview, said)
+        [row] = [row for row in company_overview(self.user)['sites']['rows'] if row['units_stocked']]
+        self.assertEqual((row['biomass_kg'], row['estimated']), (590, True))
+
+    def test_a_total_of_the_books_alone_says_nothing(self):
+        FeedingRecord.objects.all().delete()
+        page = self.client.get(reverse('farm:production_units'), {'ui': 'classic'})
+        self.assertEqual((page.context['biomass'], page.context['biomass_estimated']), (500, False))
+        self.assertNotContains(page, '500 kg estimated')
+        self.assertIsNone(self.client.get(reverse('production_home')).context['stock']['biomass']['sub'])
 
     def test_the_drawer_and_the_list_say_the_estimate_and_its_age(self):
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})

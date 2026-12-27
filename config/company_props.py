@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _, ngettext
 from core.dates import company_zone
 from core.formprops import by, when
 from farm.templatetags.stock import fish as whole, kilos, tonnes
+from farm.words import ESTIMATED_SINCE
 
 from .company import overview
 
@@ -94,7 +95,9 @@ def _tiles(found, now):
             units = sum(row['units_stocked'] for row in stocked)
             tiles.append({'key': 'biomass', 'label': _('Biomass'),
                           'figure': tonnes(sum(row['biomass_kg'] for row in stocked)),
-                          'sub': count_of(ngettext('%(count)s unit stocked', '%(count)s units stocked', units), units),
+                          'sub': ' · '.join([
+                              count_of(ngettext('%(count)s unit stocked', '%(count)s units stocked', units), units),
+                              *([str(ESTIMATED_SINCE)] if any(row['estimated'] for row in stocked) else [])]),
                           'source': _('Stock ledger · %(time)s') % {
                               'time': formats.time_format(timezone.localtime(now, company_zone()), 'TIME_FORMAT')},
                           'href': reverse('farm:production_units')})

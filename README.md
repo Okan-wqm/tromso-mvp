@@ -731,8 +731,10 @@ work, never "empty, N kg max". A write dated inside a trial's cell the person ma
 refused by the guard of its own day before anything of that day is read (core-fixes-6 A1: `refuse_withheld(...,
 dated=...)`, below): the count correction's questions, a feeding's 10 % question, a harvest's "Only N fish", a
 grading's "N fish stay", the fast and the withdrawal box, "… holds no fish on …" and the fast's "Record the time of the
-last meal" tell nothing of the cell. The count line's
-tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
+last meal" tell nothing of the cell. The count
+line's tonnes and the biomass of both overviews are the sum of what the units show, said "estimated" when any of it is
+(audit STK-5, `farm.stock.read.held_together`); the drawer's table of batches and the reports' book figures stay the
+book's, said as weighed.
 
 **What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
 stocking, fish graded in, the older of two lots that met, carried by fish moved) changes nothing its estimate holds, so

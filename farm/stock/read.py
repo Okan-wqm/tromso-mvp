@@ -580,6 +580,14 @@ def offered(unit, stock, first):
     return [*(stock.shares if stock else []), *left_within([unit], lambda _unit: first).get(unit.pk, [])]
 
 
+def held_together(stocks):
+    """(the kilos, whether any of them is an estimate) of several units' fish: the total of what each unit shows
+    (`UnitStock.held_kg`), so a head, a tile and a column say one figure (STK-5: 500 kg above a row of 590)."""
+    stocks = list(stocks)
+    return (sum((stock.held_kg for stock in stocks), Decimal(0)),
+            any(stock.estimate is not None and stock.estimate.estimated for stock in stocks))
+
+
 @dataclass
 class UnitStock:
     """The fish in one unit now: every batch in it (`shares`), and the unit's figures, which are those of its

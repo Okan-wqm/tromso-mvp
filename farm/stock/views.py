@@ -38,7 +38,7 @@ from ..forms.stock import (
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
-from .. import placements
+from .. import placements, words
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tank
 from ..models.stock import AdjustmentReason, takes_fish
@@ -147,12 +147,12 @@ def production_units(request):
     if NO_SITE in sites:
         site_options.append((NO_SITE, sites[NO_SITE]))
     kinds_present = {unit.kind for unit in units}
-    biomass = sum((stock[unit.pk].biomass_kg for unit in shown if unit.pk in stock), start=0)
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
     feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
     # density and capacity at the estimate (REVIEW-06-08 M2), the one reader for the list and the drawer, computed as the
     # system for everyone who may see the stock (H1 of REVIEW-1 of core-fixes-5)
     feeding_read.with_estimates(stock, user=request.user)
+    biomass, estimated = read.held_together(stock[unit.pk] for unit in shown if unit.pk in stock)
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
@@ -164,7 +164,7 @@ def production_units(request):
                'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
                'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit) and unit.pk not in sealed}
               for unit in shown],
-        biomass=biomass,
+        biomass=biomass, biomass_estimated=estimated,
         count_line=ngettext('%(count)d unit', '%(count)d units', len(shown)) % {'count': len(shown)},
         show_feeding=request.user.has_perm(feeding_views.VIEW),
         show_water=request.user.has_perm(water_views.VIEW), water_critical=water_views.critical_count(water),
@@ -659,20 +659,21 @@ def void_operation(request, pk):
 
 def overview_tiles(user, units=None, stock=None):
     """The production overview's stock figures: units with fish, fish (with the number of batches they are in), biomass
-    (for people who may read the stock). `units` and `stock`: the read already made (`overview`)."""
+    (for people who may read the stock), at the estimate as Production units shows it, and said so (STK-5). `units` and
+    `stock`: the read already made (`overview`)."""
     if not user.has_perm(VIEW):
         return []
     units = list(Tank.objects.all()) if units is None else units
     stock = read.stock_of(units) if stock is None else stock
+    biomass, estimated = read.held_together(feeding_read.with_estimates(stock).values())
     url = reverse('farm:production_units')
     return [
         {'key': 'stocked', 'label': _('Stocked units'), 'count': len(stock), 'of': len(units),
          'url': f'{url}?occupancy={STOCKED}'},
         {'key': 'fish', 'label': _('Fish'), 'count': fish(sum(item.count for item in stock.values())), 'url': url,
-         'batches': len({share.batch.pk for item in stock.values() for share in item.shares})},
-        {'key': 'biomass', 'label': _('Biomass'),
-         'count': tonnes(sum((item.biomass_kg for item in stock.values()), start=0)),
-         'url': url},
+         'batches': len({batch.pk for item in stock.values() for batch in item.batches})},     # those fish's alone
+        {'key': 'biomass', 'label': _('Biomass'), 'count': tonnes(biomass), 'url': url,
+         'sub': words.ESTIMATED_SINCE if estimated else None},
     ]
 
 

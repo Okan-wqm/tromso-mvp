@@ -2,7 +2,7 @@
 their clean readings only, never a page. An event is a row the Sensors overview and the Alarm events page show; the alarms
 app makes each one an alarm and notifies its recipients (Company › Alarms; nothing is sent until a transport is connected).
 
-Per active rule and each channel it covers (its channel, or every active channel of its quantity on an active device):
+Per active rule and each channel it covers (its channel, or every channel of its quantity; active, on an active device):
 - no data: no fresh value for `for_s` seconds past the channel's freshness, counted as the page counts it (the older
   of the value's device time and its receipt, read.State.fresh_from); the default rule of each quantity the water
   limits judge (AlarmRule.is_default) holds at the freshness itself, so a probe that stops sending is warned of the
@@ -46,8 +46,11 @@ from .quality import BAD_MASK
 
 
 def _channels(rule):
+    """The channels a rule covers now: its own, or every one of its quantity, active on an active device either way (a
+    device switched off ends its rules' events: audit of 2026-12-26, ALM-10)."""
     if rule.channel_id:
-        return [rule.channel] if rule.channel.state == ChannelStatus.ACTIVE else []
+        channel = rule.channel
+        return [channel] if channel.state == ChannelStatus.ACTIVE and channel.device.is_active else []
     return list(Channel.objects.filter(quantity=rule.quantity, state=ChannelStatus.ACTIVE, device__is_active=True)
                 .select_related('device'))
 

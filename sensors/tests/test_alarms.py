@@ -122,6 +122,21 @@ class EvaluateTests(AlarmCase):
         alarms.evaluate()
         self.assertFalse(AlarmEvent.objects.exists())
 
+    def test_a_device_switched_off_ends_the_events_of_every_rule_about_it(self):
+        """ALM-10: a rule on the channel went on for ever after its device was switched off; one on the quantity ended."""
+        AlarmRule.objects.create(kind='low', severity='critical', channel=self.flow, threshold=10)
+        AlarmRule.objects.create(kind='no_data', severity='critical', channel=self.flow)
+        AlarmRule.objects.create(kind='device_offline', severity='critical', channel=self.flow)
+        AlarmRule.objects.create(kind='low', severity='warning', quantity='flow_m3_h', threshold=10)
+        self.state(self.flow, 5)
+        alarms.evaluate()
+        self.state(self.flow, 5, seconds=7200)
+        alarms.evaluate()
+        self.assertEqual(AlarmEvent.objects.filter(closed_at__isnull=True).count(), 4)
+        type(self.device).objects.filter(pk=self.device.pk).update(is_active=False)
+        alarms.evaluate()
+        self.assertFalse(AlarmEvent.objects.filter(closed_at__isnull=True).exists())
+
     def test_the_command_runs_once(self):
         AlarmRule.objects.create(kind='low', severity='warning', channel=self.flow, threshold=10)
         self.state(self.flow, 1)

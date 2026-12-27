@@ -52,6 +52,9 @@ class OpenCriticalCase(SilentOxygenCase):
     def own_rule(self, **fields):
         AlarmRule.objects.create(**{**RULES, **fields})
 
+    def rule_of_the_channel(self):
+        AlarmRule.objects.create(channel=self.probe, kind='no_data', severity='critical')
+
     def channel(self, **fields):
         Channel.objects.filter(pk=self.probe.pk).update(**fields)
 
@@ -92,6 +95,8 @@ CHANGES = [
      lambda case: case.channel(state='active')),
     ('the channel retired', None, lambda case: case.channel(state='retired')),
     ('the device deactivated', None, OpenCriticalCase.device_off),
+    ('the device deactivated, its channel under a rule of its own', OpenCriticalCase.rule_of_the_channel,
+     OpenCriticalCase.device_off),
     ('the probe taken out', None, OpenCriticalCase.take_out),
     ('replaced by a probe that never sends', None, OpenCriticalCase.replace),
     ('replaced by a probe that never sends, one message an hour', None,

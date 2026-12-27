@@ -6,7 +6,8 @@ from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.db import connection
+from django.test import SimpleTestCase, TestCase
 
 BASE = Path(settings.BASE_DIR)
 DOCKERFILES = [BASE / 'docker' / 'testrunner.Dockerfile', BASE / 'deploy' / 'db' / 'Dockerfile']
@@ -127,6 +128,23 @@ class SecretsTests(SimpleTestCase):
         for host in hosts:
             with self.subTest(host=host):
                 self.assertTrue(host.endswith('.invalid'), host)
+
+
+class AppendOnlyRightsTests(TestCase):
+    def test_the_app_role_may_change_no_row_of_an_append_only_table(self):
+        """deploy/db/sql/grants.sql, run here as the release runs it, against every table whose trigger refuses changes:
+        a new one that its REVOKE list does not name fails here. Only `alarms` keeps UPDATE (its row is locked)."""
+        with connection.cursor() as cursor:
+            cursor.execute("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'balik_app') THEN "
+                           "CREATE ROLE balik_app; END IF; END $$")          # goes with the test's transaction
+            cursor.execute((BASE / 'deploy' / 'db' / 'sql' / 'grants.sql').read_text(encoding='utf-8'))
+            cursor.execute("SELECT c.relname, array_remove(ARRAY[CASE WHEN has_table_privilege('balik_app', c.oid, "
+                           "'UPDATE') THEN 'UPDATE' END, CASE WHEN has_table_privilege('balik_app', c.oid, 'DELETE') "
+                           "THEN 'DELETE' END], NULL) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+                           "WHERE NOT t.tgisinternal AND t.tgname ~ '_append_only$' ORDER BY 1")
+            rights = dict(cursor.fetchall())
+        self.assertGreaterEqual(len(rights), 13)
+        self.assertEqual({table: kept for table, kept in rights.items() if kept}, {'alarms': ['UPDATE']})
 
 
 class IngestStopTests(SimpleTestCase):

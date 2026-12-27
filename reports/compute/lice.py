@@ -323,7 +323,7 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
     by_unit_day = {}
     if counts['week'] is not None:
         by_unit_day = {count.unit_id: count.date for count in counts['week'].counts}
-    holding_cache = {}
+    cages_of = _Cages(units, salmonids)
     rows = []
     treatments = list(week_treatments(site, period))
     # a store treatment's amount is what it took from the store (plan/medicine-stock/SPEC.md 4.3), read in this
@@ -332,14 +332,8 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
     for treatment in treatments:
         treated = {unit.pk for unit in treatment.units.all() if unit.production_department.site_id == site.pk}
         first_day = max(treatment.start_date, period.start)
-        if first_day not in holding_cache:
-            holding_cache[first_day] = {
-                unit_id for unit_id, unit_stock in read.stock_on(units, first_day).items()
-                if any(share.batch.species_id in salmonids for share in unit_stock.shares)}
-        holding = holding_cache[first_day]
-        whole = holding <= treated
-        cages = None if whole else len(holding & treated)
-        if not holding or cages == 0:
+        whole, cages = cages_of.treated(treated, first_day)
+        if cages == 0:
             note(problems, _('The treatment of %(date)s was of no unit that held salmonids: the report cannot say how many '
                              'cages were treated.') % {'date': treatment.start_date.isoformat()})
         answer = answers.get(treatment.pk)
@@ -367,6 +361,47 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
             problems.append(_('Combination %(number)d is of one treatment: a combination is of at least two.') % {
                 'number': number})
     return rows
+
+
+class _Cages:
+    """Which cages of the site held salmonids on a day, and how many of them a treatment was of: a treatment is recorded by its
+    day alone, and the fish may have been moved on that day, before it or after it (HRP-4)."""
+
+    def __init__(self, units, salmonids):
+        self.units, self.salmonids, self.presence = {unit.pk for unit in units}, salmonids, None
+
+    def _read(self):
+        here = read.Presence.of_units(self.units)
+        self.batches = set(Batch.all_objects.filter(
+            pk__in={batch_id for _unit_id, batch_id in here.timelines},
+            species_id__in=self.salmonids).values_list('pk', flat=True))
+        self.presence = read.Presence.of_batches(self.batches, moves=True)
+
+    def _at_end(self, day):
+        return {unit_id for unit_id in self.units
+                if any(self.presence.count_at_end(unit_id, batch_id, day) > 0 for batch_id in self.batches)}
+
+    def treated(self, treated, day):
+        """(whether the whole site was treated, the number of cages treated or None for the whole site) of a treatment of the units
+        `treated` on `day`. The cages: those treated that held salmonids at any moment of the day. The whole site: every cage
+        that held them at the day's start was treated, and so was every one that holds them at its end, or its fish came
+        that day from treated cages."""
+        if self.presence is None:
+            self._read()
+        held = {unit_id for unit_id in self.units if self.presence.batches_during(unit_id, day) & self.batches}
+        cages = len(held & treated)
+        start, end = self._at_end(day - timedelta(days=1)), self._at_end(day)
+        whole = cages > 0 and start <= treated and all(
+            self._from(treated, unit_id, day) for unit_id in end - treated)
+        return whole, None if whole else cages
+
+    def _from(self, treated, unit_id, day):
+        """Whether every salmonid of the unit, empty at the day's start, came that day from units of `treated`."""
+        for batch_id in self.presence.batches_during(unit_id, day) & self.batches:
+            sources = {left for left, entered, batch in self.presence.moves[day] if entered == unit_id and batch == batch_id}
+            if not sources or not sources <= treated:
+                return False
+        return True
 
 
 def _before_count(treatment, treated, count_days):

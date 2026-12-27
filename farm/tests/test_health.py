@@ -886,6 +886,20 @@ class TreatmentServiceTests(HealthTestCase):
                           'void it first.'])
         self.assertEqual(integrity.problems(), [])
 
+    def test_a_bath_in_a_tank_the_fish_entered_and_left_the_same_day(self):
+        """HLT-10: it was refused with "holds no fish on ...". The stock's own check, and check_stock, ask the same rule of it;
+        a sea-lice count stays at the two ends of the day."""
+        for source, target in ((self.t1, self.t2), (self.t2, self.t1)):
+            stock_services.record_transfer(self.user, source=source, batch=self.batch, day=self.day(3), legs=[(target, 2000)],
+                                           reason='health')
+        self.assertEqual(self.refused(services.record_lice_count, self.user, unit=self.t2, day=self.day(3), fish_counted=10,
+                                      adult_females=0, mobile=0, attached=0)['date'],
+                         [f'T-02 holds no fish on {stock_services.shown_date(self.day(3))}.'])
+        self.treat(self.medicine(days=7), 3, 3, units=[self.t2])
+        self.assertEqual(integrity.problems(), [])
+        stock_services.record_mortality(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=1, cause='unknown')
+        self.assertTrue(registry.blocks(self.t1, self.today))                        # the fish carry its withdrawal with them
+
     def test_check_withdrawal_lists_the_fish_held(self):
         self.treat(self.medicine(days=7), 3, 3)
         out = io.StringIO()
@@ -900,8 +914,8 @@ class TreatmentServiceTests(HealthTestCase):
                                              end_date=self.day(2))
         treatment.units.set([self.t2])
         self.assertEqual(integrity.problems(),
-                         [f'Treatment {treatment.pk} of {self.day(2)} in unit T-02: no fish in the unit at the start '
-                          'or the end of that day.'])
+                         [f'Treatment {treatment.pk} of {self.day(2)} in unit T-02: no fish in the unit at any '
+                          'moment of that day.'])
 
 
 class LiceCountServiceTests(HealthTestCase):

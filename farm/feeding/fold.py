@@ -131,17 +131,20 @@ class Day:
     """A unit on a day: the grams of each batch with fish at the start of the day and at its end, and their fish
     (`start_fish`, `end_fish`); `cleaner`, the batches of a cleaner-fish species among them. Its figures are of every
     batch; `of(target)` is the day of the production fish or of the cleaner fish alone (a feeding's, the feed rate's, a
-    sea-lice count's)."""
+    sea-lice count's). `came`: the batches fish of which came into the unit that day, also when they left it again the same
+    day, which its two ends do not see (a treatment's: `farm.health.read.has_fish_for`, HLT-10)."""
     start: dict
     end: dict
     cleaner: frozenset = frozenset()
     start_fish: dict = field(default_factory=dict)
     end_fish: dict = field(default_factory=dict)
+    came: frozenset = frozenset()
 
     def of(self, target):
         return Day(of_target(self.start, self.cleaner, target), of_target(self.end, self.cleaner, target),
                    self.cleaner, of_target(self.start_fish, self.cleaner, target),
-                   of_target(self.end_fish, self.cleaner, target))
+                   of_target(self.end_fish, self.cleaner, target),
+                   frozenset(of_target(dict.fromkeys(self.came), self.cleaner, target)))
 
     @property
     def production(self):
@@ -179,9 +182,10 @@ class Walk:
 
 
 class _Walker:
-    def __init__(self, feedings, days, observe, projector=None, cleaner=frozenset()):
+    def __init__(self, feedings, days, observe, projector=None, cleaner=frozenset(), came=None):
         self.result = Walk()
         self.cleaner = cleaner
+        self.came = came or {}           # (unit, day) -> the batches fish of which came in that day
         self.observe = observe
         self.projector = projector
         self.feedings = defaultdict(list)
@@ -223,7 +227,8 @@ class _Walker:
                 start_fish = self.start_fish.pop((unit_id, day))
                 end = _present(own, unit_id)
                 end_fish = _fish(own, unit_id)
-                self.result.days[(unit_id, day)] = Day(start, end, self.cleaner, start_fish, end_fish)
+                self.result.days[(unit_id, day)] = Day(start, end, self.cleaner, start_fish, end_fish,
+                                                       frozenset(self.came.get((unit_id, day), ())))
                 for feeding in self.feedings.get((unit_id, day), ()):
                     if feeding.id in self.result.split:
                         continue
@@ -320,7 +325,11 @@ def walk(lines, feedings=(), days=(), observe=None, projector=None):
     day) pairs, e.g. the last week's for the feed rate), and the feedings without fish. `observe` is passed
     on to the fold. A `projector` (farm/feeding/projection.py) keeps the estimated weight along the same walk:
     it sees every stock line, every weighing point and the end of every day read. Raises the fold's StockError."""
-    walker = _Walker(feedings, days, observe, projector, frozenset(line.batch_id for line in lines if line.cleaner))
+    came = defaultdict(set)
+    for line in lines:
+        if line.count_delta > 0:
+            came[(line.unit_id, line.op.date)].add(line.batch_id)
+    walker = _Walker(feedings, days, observe, projector, frozenset(line.batch_id for line in lines if line.cleaner), came)
     walker.result.lines = lines
     walker.result.shares = fold(lines, walker.after, before=walker.before, on_line=walker.line)
     walker.capture(walker.result.shares)

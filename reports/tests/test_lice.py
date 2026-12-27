@@ -286,6 +286,44 @@ class TreatmentTests(LiceTestCase):
     def treatments(self, **kwargs):
         return self.result(**kwargs).content['treatments']
 
+    def cages(self):
+        """[(whole site, cages)] of the week's treatments, and whether the report says one was of no cage with salmonids."""
+        result = self.result()
+        return ([(row['whole_site'], row['cages']) for row in result.content['treatments']],
+                any('was of no unit that held salmonids' in problem for problem in result.problems))
+
+    def move(self, source, target, count, on=day(10, 28)):
+        batch = Batch.objects.filter(movements__unit=source).order_by('created_at').first()
+        stock_services.record_transfer(self.user, source=source, batch=batch, day=on, legs=[(target, count)], reason='density')
+
+    def test_a_cage_treated_and_emptied_the_same_day_is_a_cage_treated(self):
+        """HRP-4: it was no cage at all, and the report could not be filed."""
+        third = make_unit('M-03', self.bay, regulatory_unit_id='3')
+        self.treat([self.m1], day(10, 28), day(10, 28), method='thermal')
+        self.assertEqual(self.cages(), ([(False, 1)], False))
+        self.move(self.m1, third, 5000)
+        self.assertEqual(self.cages(), ([(False, 1)], False))
+
+    def test_the_whole_site_treated_stays_the_whole_site_when_its_fish_are_moved_that_day(self):
+        third = make_unit('M-03', self.bay, regulatory_unit_id='3')
+        self.treat([self.m1, self.m2], day(10, 28), day(10, 28), method='thermal')
+        self.assertEqual(self.cages(), ([(True, None)], False))
+        self.move(self.m1, third, 5000)                               # into an empty cage, from a treated one
+        self.assertEqual(self.cages(), ([(True, None)], False))
+        self.stock(make_unit('M-04', self.bay, regulatory_unit_id='4'), 1000, '100', day(10, 28))      # these were not
+        self.assertEqual(self.cages(), ([(False, 2)], False))
+
+    def test_a_cage_the_fish_only_passed_through_and_one_treated_on_arrival(self):
+        bath = make_unit('M-03', self.bay, regulatory_unit_id='3')
+        self.move(self.m1, bath, 5000)
+        self.move(bath, self.m1, 5000)
+        self.treat([bath], day(10, 28), day(10, 28), method='freshwater')
+        self.assertEqual(self.cages(), ([(False, 1)], False))
+        new = make_unit('M-04', self.bay, regulatory_unit_id='4')
+        self.stock(new, 1000, '100', day(10, 29))
+        self.treat([new], day(10, 29), day(10, 29), method='freshwater')
+        self.assertEqual(self.cages(), ([(False, 1), (False, 1)], False))
+
     def test_a_medicinal_bath_with_its_substance_strength_and_amount_before_the_counts(self):
         self.treat([self.m1, self.m2], day(10, 26), day(10, 26))
         row, = self.treatments()

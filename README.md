@@ -4282,7 +4282,8 @@ medicated feed is not checked: it is the feeding itself. **A sea-lice medicine g
 peroxide is also an AGD treatment) is never refused, but the weekly sea-lice report lists only the treatments for sea
 lice: the dialog says it will not be in it and goes on past the box, and the log entry keeps the warning ("Warnings
 acknowledged"; not critical, it is a report's warning). The rule is one function, `farm.health.lice.left_out_of_lice_report`
-(audit F-083, F-239). Every unit must hold fish on the first day; the other
+(audit F-083, F-239). Every unit must hold fish at some moment of the first day (a bath tank
+they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last

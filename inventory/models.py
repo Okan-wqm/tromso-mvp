@@ -27,7 +27,7 @@ from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, now
+from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, SealedManager, now
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
 from farm.models.feed import CURRENCY, currency_code
 from farm.models.supplier import SupplierLink, SupplyCategory
@@ -165,7 +165,10 @@ class InventoryItem(AuditedModel):
     by the database, so a delivery's supplier can be checked against it and keeps that category.
 
     A feed is weighed (kg). A medicine is counted in kg or L, said once, at its first stocking: the unit is the
-    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for)."""
+    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for). That service is the
+    item's one writer (`service_written`): the admin never restores a retired item beside its successor."""
+
+    service_written = True
 
     feed = models.ForeignKey(Feed, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_items',
                              verbose_name=_('Feed'))
@@ -181,7 +184,8 @@ class InventoryItem(AuditedModel):
 
     class Meta:
         db_table = 'inventory_items'
-        ordering = ['feed__name', 'medicine__name']        # the feeds, then the medicines
+        # the feeds, then the medicines: a medicine's item has no feed name, and PostgreSQL puts NULLs last ascending
+        ordering = ['feed__name', 'medicine__name']
         verbose_name = _('inventory item')
         verbose_name_plural = _('inventory items')
         constraints = [
@@ -200,6 +204,10 @@ class InventoryItem(AuditedModel):
         ]
 
     def __str__(self):
+        """The product's name; a retired item (a medicine's first item in the wrong unit, SPEC v2 L4) says so and its
+        unit, so a list of every item never names one medicine twice alike (REVIEW-slice1 N3)."""
+        if self.is_deleted:
+            return gettext('%(product)s (retired, %(unit)s)') % {'product': self.product, 'unit': self.get_unit_display()}
         return str(self.product)
 
     @property
@@ -441,6 +449,10 @@ class InventoryLine(models.Model):
     unit_cost = models.DecimalField(_('Unit cost'), max_digits=14, decimal_places=4, null=True, blank=True)
     currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
 
+    # Sealed with its operation (inventory/sealing.py: a taking for a treatment in confidential work is hidden from
+    # whoever may not see that work); the book reads every line as the system (inventory.read).
+    objects = SealedManager()
+
     class Meta:
         db_table = 'inventory_lines'
         ordering = ['id']
@@ -463,6 +475,34 @@ class InventoryLine(models.Model):
         return f'{self.location.code} {self.lot} {self.quantity.normalize():f}'
 
 
+class TreatmentDraw(models.Model):
+    """A taking for a treatment (plan/medicine-stock/SPEC.md 2.4): the issue that took a medicine's lot out of a location
+    for `treatment`, one lot in one location per taking, a treatment as many takings as it needs. Its own row, never a
+    link on the operation: it is sealed with its treatment (inventory/sealing.py), and the operation and its lines are
+    hidden while it is, so a taking for confidential work is never shown, joined or counted to someone who may not see
+    that work, while the book (read as the system) counts it for everyone. Written by the taking's write path inside
+    its transaction, after the lines and before the log entry (inventory.services.draw_for_treatment; M1), so the log
+    entry is stamped with the treatment's work. Never edited: a taking is voided with its operation."""
+
+    id = models.BigAutoField(primary_key=True)
+    operation = models.OneToOneField(InventoryOperation, on_delete=models.PROTECT, related_name='draw',
+                                     verbose_name=_('Operation'))
+    treatment = models.ForeignKey('farm.Treatment', on_delete=models.PROTECT, related_name='draws',
+                                  verbose_name=_('Treatment'))
+    created_at = models.DateTimeField(_('Created at'), auto_now_add=True)
+
+    objects = SealedManager()
+
+    class Meta:
+        db_table = 'inventory_treatment_draws'
+        default_permissions = ()
+        verbose_name = _('taking for a treatment')
+        verbose_name_plural = _('takings for treatments')
+
+    def __str__(self):
+        return f'{self.operation_id} → {self.treatment_id}'
+
+
 class ReorderLevel(models.Model):
     """Below this quantity of an item in a location the overview says "low stock" (owner decision Q-S4): a
     row of the location's Reorder levels list, saved as a whole list (core.crud.RowList), so it has no
@@ -481,7 +521,7 @@ class ReorderLevel(models.Model):
 
     class Meta:
         db_table = 'inventory_reorder_levels'
-        ordering = ['item__feed__name', 'item__medicine__name']
+        ordering = ['item__feed__name', 'item__medicine__name']     # the feeds, then the medicines (NULLs last)
         verbose_name = _('reorder level')
         verbose_name_plural = _('reorder levels')
         constraints = [

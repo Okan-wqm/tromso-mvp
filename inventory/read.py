@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import Q, Sum
 
 from core import sealing
 from core.platform import expiry_warning_days
@@ -54,6 +54,7 @@ def _written(rows, written, prefix=''):
     return rows.filter(**{f'{prefix}created_at__lt': written})
 
 
+@sealing.reads_as_system('the store')    # the book: every count, whoever looks (counts are never hidden)
 def _counts(also=None, written=None):
     """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; `written`: see
     `_written`."""
@@ -67,6 +68,7 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
+@sealing.reads_as_system('the store')    # the book: every line, a taking for confidential work too (SPEC 2.8a)
 def _lines(items=None, exclude_op=None, also=None, written=None):
     """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; `written`: see
     `_written`)."""
@@ -193,6 +195,7 @@ class Bucket:
         return None if self.cost is None else self.quantity * self.cost[0]
 
 
+@sealing.reads_as_system('the store')    # the value of the stock: every delivered line (deliveries are never hidden)
 def costs():
     """{lot id: (unit cost, currency)}: the delivered lines' average cost in the currency of the latest one."""
     found = {}
@@ -491,11 +494,48 @@ def item_sites(item):
     return list(Site.all_objects.filter(pk__in=ids).order_by('name'))
 
 
+def _takings_at(rows):
+    """{(day, location id, lot id): quantity taken} of the live takings' lines `rows` (a queryset of InventoryLine)."""
+    return {(row['operation__date'], row['location'], row['lot']): -row['total']
+            for row in rows.filter(operation__is_deleted=False, operation__draw__isnull=False)
+            .values('operation__date', 'location', 'lot').annotate(total=Sum('quantity')).order_by()}
+
+
+@sealing.reads_as_system('the store')     # the takings of every work: what the person may not see is the difference
+def _all_takings_at(**where):
+    return _takings_at(InventoryLine.objects.filter(**where))
+
+
+def hidden_takings(**where):
+    """{(day, location id, lot id): quantity} of the live takings for confidential work hidden from the person looking,
+    filtered by `where` (InventoryLine lookups): the system's live takings less the person's (SPEC 7.2; L2). THE one place
+    a hidden quantity reaches a person, as one anonymous amount per day, location and lot: the farm's stock figure, never
+    who, when in the day, for which treatment or units."""
+    seen = _takings_at(InventoryLine.objects.filter(**where))
+    hidden = {}
+    for key, quantity in _all_takings_at(**where).items():
+        rest = quantity - seen.get(key, ZERO)
+        if rest > 0:
+            hidden[key] = rest
+    return hidden
+
+
+def anonymous_rows(hidden):
+    """The anonymous rows of `hidden` (hidden_takings), newest first: {'anonymous': True, 'date', 'location', 'lot',
+    'quantity', 'unit'}, the location and the lot read as stored (they are the farm's)."""
+    locations = StorageLocation.all_objects.select_related('site').in_bulk({key[1] for key in hidden})
+    lots = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk({key[2] for key in hidden})
+    rows = [{'anonymous': True, 'date': day, 'location': locations[location], 'lot': lots[lot], 'quantity': quantity,
+             'unit': lots[lot].item.get_unit_display()} for (day, location, lot), quantity in hidden.items()]
+    return sorted(rows, key=lambda row: (row['date'], row['location'].code, row['lot'].number), reverse=True)
+
+
 def lot_trace(lot):
     """The lot's lines, oldest first, with their operation, and the feeding drawn from it per site and day
     (an estimate: a feeding record names no lot)."""
     lines = list(InventoryLine.objects.filter(lot=lot).select_related(
-        'operation__supplier', 'operation__created_by', 'operation__deleted_by', 'location__site')
+        'operation__supplier', 'operation__created_by', 'operation__deleted_by', 'location__site', 'lot__item__feed',
+        'lot__item__medicine')       # each line names its lot and item: read with it, never a statement per line
         .order_by('operation__date', 'operation__created_at', 'id'))
     fold = folds([lot.item])[lot.item_id]
     draws = defaultdict(lambda: ZERO)

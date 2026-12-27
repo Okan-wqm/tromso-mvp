@@ -3920,6 +3920,8 @@
         "farm/tests/test_suppliers.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_treatment_paperwork.py",
+        "farm/tests/test_treatment_source.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_ceiling.py",
@@ -3939,6 +3941,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "messaging/tests/test_services.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
@@ -6973,6 +6976,7 @@
         "core/test_world.py",
         "core/tests_e2e_story.py",
         "farm/tests/test_migration_withdrawal_words.py",
+        "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_feed_plan.py",
         "experiments/tests/__init__.py",
         "experiments/tests/test_access.py",
@@ -13333,6 +13337,7 @@
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
@@ -16114,7 +16119,8 @@
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_locks.py",
-        "farm/tests/test_withdrawal_lots.py"
+        "farm/tests/test_withdrawal_lots.py",
+        "inventory/tests/test_draw_locks.py"
       ]
     },
     {
@@ -16588,17 +16594,21 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_health_pages_next.py",
+        "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_row_list_refused.py",
         "farm/tests/test_species.py",
+        "farm/tests/test_treatment_draw_guards.py",
         "farm/tests/test_withdrawal_ceiling_said.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_delivery.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_wording.py",
+        "inventory/tests/test_draw_locks.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py",
@@ -17871,6 +17881,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
+        "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_restore.py",
@@ -17885,6 +17896,7 @@
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
@@ -19658,6 +19670,7 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_site_zone.py",
+        "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_plan_time.py",
         "farm/tests/test_private_contacts.py",
@@ -19679,6 +19692,8 @@
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_draw_locks.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_migration_medicine_items.py",
@@ -22965,6 +22980,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/helpers.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_feeds.py",
@@ -22977,8 +22993,10 @@
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_pages.py",
         "reports/tests/test_cleaner.py",
         "reports/tests/test_compute.py",
@@ -26009,6 +26027,66 @@
           "why": ""
         },
         {
+          "name": "medicine_source",
+          "field": "medicine_source",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "store",
+            "outside",
+            "medicated_feed"
+          ],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "outside_supplier_id",
+          "field": "outside_supplier",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "suppliers",
+            "model": "farm.Supplier",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "outside_lots",
+          "field": "outside_lots",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "outside_reference",
+          "field": "outside_reference",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TreatmentForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "notes",
           "field": "notes",
           "type": "varchar(2000)",
@@ -26096,6 +26174,30 @@
         },
         {
           "name": "chk_treatments_amount_positive",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_source",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_medicated_feed_source",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_outside_fields",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_store_amount",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -26200,6 +26302,10 @@
             "amount_value": "",
             "amount_unit": "",
             "bath_minutes": "",
+            "medicine_source": "",
+            "outside_supplier": "",
+            "outside_lots": "",
+            "outside_reference": "",
             "prescribed_by": "",
             "prescription_ref": "",
             "vet": "",
@@ -26238,13 +26344,20 @@
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_treatment_paperwork.py",
+        "farm/tests/test_treatment_source.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_shared_unit.py",
+        "inventory/tests/test_draw_pages.py",
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py",
         "reports/tests/test_lice.py",
+        "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
@@ -33065,8 +33178,8 @@
       "delete_kind": "soft delete through the delete plan",
       "soft_delete": true,
       "restore": {
-        "status": "admin",
-        "why": "the Restore action in the admin (platform admin)"
+        "status": "none",
+        "why": "listed read-only in the admin: a voided record is entered again on its page, where the checks run"
       },
       "viewer": {
         "section": "Storage",
@@ -33075,13 +33188,19 @@
       },
       "tests": [
         "core/test_world.py",
+        "core/tests_data_access.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_pages.py",
+        "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
+        "inventory/tests/test_migration_treatment_draws.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/test_confidential.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -33481,6 +33600,8 @@
         "left_out": false
       },
       "tests": [
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py"
       ]
@@ -33786,10 +33907,16 @@
       "tests": [
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/story_ch09_10.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_locks.py",
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/test_confidential.py",
+        "experiments/tests/world.py"
       ]
     },
     {
@@ -34360,10 +34487,13 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_pages.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "experiments/tests/test_confidential.py"
       ]
     },
     {
@@ -34573,6 +34703,164 @@
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py"
+      ]
+    },
+    {
+      "app": "inventory",
+      "model": "TreatmentDraw",
+      "table": "inventory_treatment_draws",
+      "description": "A taking for a treatment (plan/medicine-stock/SPEC.md 2.4): the issue that took a medicine's lot out of a location for `treatment`, one lot in one location per taking, a treatment as many takings as it needs.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "operation_id",
+          "field": "operation",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "inventory_operations",
+            "model": "inventory.InventoryOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the taking’s operation, an issue for the treatment"
+        },
+        {
+          "name": "treatment_id",
+          "field": "treatment",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "treatments",
+            "model": "farm.Treatment",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the treatment the taking is for, from the dialog it was opened from"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        }
+      ],
+      "constraints": [],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "inventory.views.take",
+              "url_names": [
+                "inventory:take"
+              ],
+              "routes": [
+                "/operations/storage/treatments/<uuid:pk>/take/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a ledger is never edited: a mistake is voided and recorded again"
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "with-parent",
+              "label": "with InventoryOperation: inventory.views.void",
+              "url_names": [
+                "inventory:void"
+              ],
+              "routes": [
+                "/operations/storage/void/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "inventory.views.storage",
+              "url_names": [
+                "inventory:storage"
+              ],
+              "routes": [
+                "/operations/storage/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "inventory.views.lot_page",
+              "url_names": [
+                "inventory:lot"
+              ],
+              "routes": [
+                "/operations/storage/lots/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "A taking for a treatment: written with its operation by Take from the store, opened from a treatment whose medicine comes from the store; voided with its operation. Sealed with its treatment: someone who may not see the treatment never sees the taking (plan/medicine-stock/SPEC.md 2.4).",
+      "forms": [
+        {
+          "form": "TakeForm",
+          "module": "inventory.forms",
+          "fields": {
+            "token": "",
+            "date": "",
+            "at": "",
+            "notes": "",
+            "side": "",
+            "replaces": "",
+            "source": "",
+            "quantity": ""
+          }
+        }
+      ],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Storage",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "inventory/tests/test_draw_sealing.py",
+        "inventory/tests/test_draws.py"
       ]
     },
     {
@@ -34981,9 +35269,11 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
+        "farm/tests/story_ch09_10.py",
         "farm/tests/test_midnight_edges.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
+        "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_medicine_stock.py",
@@ -35847,6 +36137,8 @@
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
+        "farm/tests/test_treatment_paperwork.py",
+        "farm/tests/test_treatment_source.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",

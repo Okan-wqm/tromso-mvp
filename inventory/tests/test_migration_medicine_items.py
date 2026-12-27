@@ -73,6 +73,15 @@ class MedicineItemsMigrationTests(StoreFixtures, MigrationTestCase):
         # the delivery's supplier still supplies feed, read from the generated column added again
         self.assertEqual(rows("SELECT count(*) FROM inventory_lines l JOIN inventory_lots t ON t.id = l.lot_id "
                               "JOIN inventory_items i ON i.id = t.item_id WHERE i.category = 'feed'"), [(6,)])
+        # ... and through the ORM, as the supplier's kept categories read it (REVIEW-slice1 L8): the mill keeps feed
+        from django.core.exceptions import ValidationError
+        from farm.models import Supplier
+        mill = Supplier.objects.get(pk=self.mill.pk)
+        mill.supplies = ['transport']
+        with self.assertRaises(ValidationError) as caught:
+            mill.full_clean()
+        self.assertIn('2 deliveries and returns of the store name it for “Feed”: keep it ticked.',
+                      caught.exception.message_dict['supplies'])
 
         self.migrate(BEFORE)
         self.assertNotIn('medicine_id', self.columns('inventory_items'))

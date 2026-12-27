@@ -53,6 +53,18 @@ All under Operations › Health (config/navigation.py:128-132).
 - **A sea-lice medicine given for another reason** is a warning too: the weekly sea-lice report will not list it
   (farm/health/services.py:177-192).
 - **A prescription-only medicine** asks for no prescription (4-G2): the walk records one without.
+- **Where the medicine came from** (slice 2 of plan/medicine-stock/SPEC.md; farm/models/health.py `MedicineSource`,
+  `source_errors`; farm/health/services.py `paperwork`, `complete_paperwork`): asked with no default, the farm's store,
+  brought for this treatment (supplier of medicines, lots, document) or medicated feed (in feed only). A source not
+  said, or a brought medicine with no supplier, is a warning gone past with the box: the treatment is saved, holds its
+  fish, is logged critical and is marked "Paperwork missing" until Complete the paperwork (Treatments: Edit) fills
+  what is missing, empty fields only, the source only from blank, never a recorded value changed. A store treatment
+  has no typed amount; the outside details belong to a brought medicine only; four database checks hold the same.
+- **A store treatment's amount** is what its live takings took (farm/health/read.py `amount_used`; the lice report
+  reads it and says when nothing was taken yet). It is not voided, nor its last day moved before a taking, while a
+  live taking exists (farm/health/services.py `_takings_hold`, read as the system under the treatment's lock); with no
+  store registered neither is done. Take from the store is offered (the list's action, the save going on to it) only to
+  whoever may take (Storage: Create and Treatments: Read; the store's one rule, asked through the store hook).
 
 ### The medicine withdrawal (worked out on read, nothing stored)
 - **Per species**: the medicine's row for the batch's species, else its row for every species, else none, and then the
@@ -165,23 +177,24 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
   listed disease and its notice, a vaccination, a second person's approval, the harvest's withdrawal warning (chapter
   11), the lice limit's spring weeks and the minimum sample, a health event's void, a lice count's void.
 
-## 10.4 Medicine stock: the store half built (slice 1), the treatment's taking planned (slice 2)
+## 10.4 Medicine stock: the store (slice 1) and the treatment's taking (slice 2)
 
 The owner decided on 2026-12-06 that medicine stock and lots are in the MVP (5-G1). Slice 1 of plan/medicine-stock/SPEC.md
-(wip/medicine-stock-1) keeps medicines in the store: received with their lot number and expiry, counted in kg or L,
-written off, moved and counted, never issued nor returned to the supplier (docs/behaviour/05-storage-inventory.md, 5.6).
-A treatment does not take from the store yet: that is slice 2. Before slice 1 the store kept feed only: an
-item linked to a feed and nothing else, and the rule that a medicine's lot needs its number and expiry was written but
-could not be reached (docs/behaviour/05-storage-inventory.md, 5-G1; inventory/services.py:55-57; inventory/models.py:194-197). A treatment's "amount
-used" is a number on the treatment, drawn from no stock (farm/forms/health.py:252). When it is built, chapter 5's
-store and this chapter's treatment meet: a treatment would draw its amount from a lot, and a lot's expiry would be
-checked at the treatment.
+keeps medicines in the store: received with their lot number and expiry, counted in kg or L, written off, moved and
+counted, never issued nor returned to the supplier (docs/behaviour/05-storage-inventory.md, 5.6). Slice 2 links the
+store to the treatment: a treatment says where its medicine came from; one from the store takes it with Take from the
+store (one lot from one location on a day of the course, never an expired lot), its amount used is what it took, and it
+is not voided nor shortened past a live taking. The story walks it in 10.3b: chapter 10's bath of Test Salmosan is
+from the store; S-2599 (expired on 10.12.2026) is refused, 0.4 kg of S-2611 is taken from TMC-1 on 11.12.2026, and the
+Treatments list says "0.4 kg from the store: lot S-2611 (TMC-1, 11.12.2026)".
 
 ## 10.5 What it logs
 
 - **A treatment**: created with its fields, labelled with its units and days; critical when the person went on past a
   fast's warning, with "Handling warnings acknowledged" and, for a sea-lice medicine given for another reason,
   "Warnings acknowledged" (farm/health/services.py:275-282, 288-296).
+- **Paperwork missing** when the treatment was saved: critical, with "Paperwork warnings acknowledged".
+- **Complete the paperwork**: the old and the new values of the details filled in (normal).
 - **A last day changed**: the old and the new day (farm/health/services.py:327-335).
 - **A void**: "Voided" with its reason (farm/health/services.py:352-353).
 - **The withdrawal guard's acknowledgement**: one per warning, and a critical entry on the record

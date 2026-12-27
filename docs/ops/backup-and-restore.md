@@ -51,6 +51,8 @@ broker's queue (devices resend), the static files (in the image), the secrets (`
   (`agent.sh health`).
 - `dc exec backup sh /usr/local/lib/balik-backup/agent.sh snapshots`: the newest snapshot is minutes old.
 - `dc logs backup`: one line per job; `ERROR:` lines say what failed. A failed job is tried again after 15 minutes.
+  On a full disk too: a failed dump or base backup removes what it had written of itself, so nothing half-written takes
+  the room, and once there is room again the next try succeeds by itself.
 - The database's own side: `SELECT * FROM pg_stat_archiver` (`failed_count` stays 0, `last_archived_time` is recent).
 - **A ship refused** ("archived WAL segment(s) not 16 MiB, nothing shipped: <name>"): a file in `/wal-archive` that is
   not a whole WAL segment (a short copy, or any stray file or folder, e.g. `lost+found` if the archive is ever put on a

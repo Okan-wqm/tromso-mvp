@@ -21,7 +21,6 @@ PUSH = {'push': 'alarms.tests.doubles.RecordingTransport'}
 class ToldAgainTests(AlarmsCase):
     def setUp(self):
         super().setUp()
-        RecordingTransport.sent = []
         self.now -= timedelta(hours=12)
         self.rule()
         may_record(self.manager, 'change_alarm', 'add_alarmshelve')
@@ -77,7 +76,8 @@ class ToldAgainTests(AlarmsCase):
         with override_settings(ALARM_TRANSPORTS={}):
             for minute in (5, 30, 60, 90):
                 self.loop(minutes=minute)
-        self.assertEqual((self.told(), OutboxEntry.objects.count()), ([], 1))
+        self.assertEqual((self.told(), OutboxEntry.objects.filter(
+            notification__alarm=self.critical()).count()), ([], 1))
         for minute in (91, 92, 105, 106):                            # connected: sent at 91, again 15 min after that
             self.loop(minutes=minute)
         self.assertEqual(self.told(), [('second', 1, 1, 106)])

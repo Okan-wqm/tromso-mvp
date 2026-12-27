@@ -8,7 +8,7 @@ class CoreConfig(AppConfig):
     def ready(self):
         from django.conf import settings
 
-        from . import checks, dates  # noqa: F401  checks registers the system checks
+        from . import checks, dates, numbers  # noqa: F401  checks registers the system checks
         from .language import end_request_language
         request_finished.connect(end_request_language, dispatch_uid='core.language.end_request_language')
         # A sign-in starts the session's own clock (7-G9: core.middleware.SessionTimeMiddleware).
@@ -26,6 +26,9 @@ class CoreConfig(AppConfig):
         # Every form's date and moment, a model form's too: the shared box typed dd.mm.yyyy [HH:MM] (owner rule), never the
         # browser's own; the shape said in an error, one window of dates, a moment's time required (core/dates.py).
         dates.install()
+        # And every form's number: typed as the page's language writes it, its own thousands taken, what reads two ways
+        # refused in words, never guessed (core/numbers.py).
+        numbers.install()
         # The rows about another record (by its entity type and id) are hidden with it (core.sealing ABOUT).
         from . import audit, sealing
         from .models import AccessEvent, AuditLog, DetachedLink, EntryKey

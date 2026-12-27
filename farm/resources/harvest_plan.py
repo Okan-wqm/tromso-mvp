@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import Resource
 from core.models import AuditLog
 from core.dates import read_day
+from core.query import starting
 
 from ..feeding import read as feeding_read
 from ..forms.harvest import FROM_ADDRESS, HandlingPlanItemForm, ProductionPlanForm, planned_kg
@@ -36,7 +37,7 @@ class FromAddress:
     @classmethod
     def form(cls, request, *args, **kwargs):
         if not args and 'instance' not in kwargs and 'draft' not in kwargs:
-            kwargs['initial'] = {key: request.GET[key] for key in cls.from_address if request.GET.get(key)}
+            kwargs['initial'] = starting(cls.form_class, request.GET, cls.from_address)
         return cls.form_class(*args, **kwargs)
 
 

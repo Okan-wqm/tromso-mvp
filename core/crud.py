@@ -134,14 +134,14 @@ class Fieldset:
 def bounded_inputs(form):
     """Gives each number input of a model form the bounds its model field holds (its MinValueValidator and
     MaxValueValidator: the same figures as the database's check), so the browser says them as the save does. Only the
-    fields the form takes from the model (a field the form declares itself says its own bounds) and only a number
-    input (a localised decimal typed as text has none). Applied once, by BoundedModelForm."""
+    fields the form takes from the model (a field the form declares itself says its own bounds) and only a NumberInput
+    (a decimal given a plain text box has none). Applied once, by BoundedModelForm."""
     from django.core.exceptions import FieldDoesNotExist
     from django.core.validators import MaxValueValidator, MinValueValidator
     from django.db import connection
     declared = type(form).declared_fields
     for name, field in form.fields.items():
-        if name in declared or getattr(field.widget, 'input_type', None) != 'number':
+        if name in declared or not isinstance(field.widget, forms.NumberInput):
             continue
         try:
             column = form._meta.model._meta.get_field(name)

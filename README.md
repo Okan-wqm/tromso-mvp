@@ -8619,7 +8619,12 @@ What one tab needed and the next ones will too lives in `core/`:
   every page (F-006, F-176, F-120): a number in ASCII digits within its bounds, a year of the calendar `core.dates`
   reads; anything else is taken as not given and the page shows its default, as for a stale link, never a server error.
   Days, moments and periods are `core.dates`' (`read_day`, `read_moment`, `read_period`); `core/tests_query_pages.py`
-  asks every page with malformed values of both.
+  asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
+  ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
+  the page's way and they save as what they are.
+- `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
+  writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
+  Numbers and dates).
 - A tab's page heading is what the menu calls it (`Resource.title`, from the menu entry), so
   "Tanks, ponds & cages" lists units.
 - `Resource.search`: what the list's search box does; by default the text in one of `search_fields`, a

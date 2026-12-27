@@ -46,7 +46,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         kwargs.setdefault('user', request.user)
         kwargs.setdefault('realm', scope.realm_for(request))
         if not args and kwargs.get('instance') is None and request.method == 'GET':
-            kwargs.setdefault('initial', {key: request.GET[key] for key in ('employee', 'day') if key in request.GET})
+            kwargs.setdefault('initial', query.starting(cls.form_class, request.GET, ('employee', 'day')))
         return cls.form_class(*args, **kwargs)
 
     @classmethod

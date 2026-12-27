@@ -472,7 +472,7 @@ class PlanItemTests(HarvestTestCase):
         form = self.client.get(reverse('farm:handlingplanitem_create'), {'kind': 'harvest', 'unit': self.t1.pk,
                                                                          'planned_count': '9000'})
         self.assertEqual((form.context['form']['unit'].value(), form.context['form']['planned_count'].value()),
-                         (str(self.t1.pk), '9000'))
+                         (str(self.t1.pk), 9000))
         self.assertNotIn('destination_unit', form.context['form'].fields)
         response = self.client.post(reverse('farm:handlingplanitem_create'), self.data())
         item = HandlingPlanItem.objects.get()

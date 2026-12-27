@@ -95,11 +95,17 @@ def _route(alarms, now, summary, rules, resumed=None):
 
 def _remind(alarms, now, summary, ended):
     """A snooze ended with its alarm still open and unacknowledged (`alarms`, not snoozed now; `ended`: {alarm id: its
-    last ended snooze}): the people of the alarm's level now are told again, once per snooze (the coordinator's call of
-    2026-11-23 on the review, F9)."""
+    last ended snooze}): the people of the alarm's level now who had heard of it are told again, once per snooze (the
+    coordinator's call of 2026-11-23 on the review, F9)."""
     alarms = [alarm for alarm in alarms if alarm.pk in ended]
     if not alarms:
         return
+    # Again: a person first told of the alarm once the snooze was over (`_route`, a moment ago) heard it is open
+    # (audit of 2026-12-26, ALM-14: they got "Critical: ..." and "Still open after its snooze: ..." together).
+    first = {}
+    for alarm_id, recipient_id, at in Notification.objects.filter(
+            alarm__in=alarms, kind=NotificationKind.ALARM).values_list('alarm', 'recipient', 'queued_at'):
+        first[(alarm_id, recipient_id)] = min(at, first.get((alarm_id, recipient_id), at))
     told = set(Notification.objects.filter(shelve__in=[ended[alarm.pk] for alarm in alarms],
                                            kind=NotificationKind.RESUMED).values_list('shelve', 'recipient', 'channel'))
     router = routing.Router(now, alarms)
@@ -109,7 +115,8 @@ def _remind(alarms, now, summary, ended):
     for alarm in alarms:
         shelve, level = ended[alarm.pk], levels.get(alarm.pk, 0)
         for user, channel, rule in router.deliveries(alarm, level):
-            if (shelve.pk, user.pk, channel) not in told:
+            before = first.get((alarm.pk, user.pk))
+            if (shelve.pk, user.pk, channel) not in told and (before is None or before < shelve.ends_at()):
                 told.add((shelve.pk, user.pk, channel))
                 queued.append(Notification(alarm=alarm, recipient=user, channel=channel, level=level, rule=rule,
                                            queued_at=now, kind=NotificationKind.RESUMED, shelve=shelve))

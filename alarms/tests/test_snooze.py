@@ -65,6 +65,21 @@ class PageTests(SnoozeCase):
                     self.assertContains(page, said)
 
 
+class FirstToldAtItsEndTests(SnoozeCase):
+    def test_a_person_first_told_when_the_snooze_is_over_is_told_once(self):
+        """ALM-14: they got the alarm and "Still open after its snooze" in one breath."""
+        self.snooze(minutes=20, at=1)
+        self.rule(user=self.keeper)                                  # joins while it is snoozed
+        self.loop(minutes=10)
+        self.assertFalse(Notification.objects.filter(recipient=self.keeper).exists())
+        for minutes in (22, 23, 40):
+            self.loop(minutes=minutes)
+        told = Notification.objects.filter(alarm=self.alarm, level=0)
+        self.assertEqual(list(told.filter(recipient=self.keeper).values_list('kind', flat=True)), ['alarm'])
+        self.assertEqual(sorted(told.filter(recipient=self.operator).values_list('kind', flat=True)),
+                         ['alarm', 'resumed', 'snoozed'])
+
+
 class RuleTests(SnoozeCase):
     def test_the_longest_snoozes_are_seeded_per_severity(self):
         self.assertEqual(dict(SeverityPolicy.objects.values_list('severity', 'shelve_max_minutes')),

@@ -654,14 +654,21 @@ def _step_text(step):
 
 
 def history_data(request, owner, now=None):
-    """A unit's water history (Tank › Water) or a system's (System › Water: each of its points side by side), as data:
-    the window, the charts, the values worked out, the events and the address of the Deffeyes replay of the window."""
+    """A unit's water history (Tank › Water) or a system's (System › Water: each of its points side by side, and
+    the system itself while it has no active loop point), as data: the window, the charts, the values worked out, the
+    events and the address of the Deffeyes replay of the window."""
     now = now or timezone.now()
     key, start, end = history_window(request, owner, now)
     user = request.user
     if isinstance(owner, System):
+        points = calculation.points_for(owner)
         places = [{'point': str(point), 'kind': point.kind, **_history_of(user, point, start, end, now, str(point))}
-                  for point in calculation.points_for(owner)]
+                  for point in points]
+        if not any(point.kind == read.MIDDLE for point in points):
+            # without an active loop point nothing above draws what is bound to the system itself (WAT-C5): the system
+            # first, where it has anything
+            own = {'point': str(owner), 'kind': 'system', **_history_of(user, owner, start, end, now, str(owner))}
+            places = [each for each in (own,) if each['charts']] + places
     else:
         places = [{'point': str(owner), 'kind': 'unit', **_history_of(user, owner, start, end, now, str(owner))}]
     query = urlencode({'target': f'{owner_type_of(owner)}:{owner.pk}',

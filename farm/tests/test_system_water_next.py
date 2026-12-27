@@ -4,6 +4,7 @@ point's charts with the point when the system has more than one; the window's pr
 (farm.water.views.window_props); without the new look the address is the system's history on Water chemistry.
 On THE test world (core/test_world.py, clock at MOMENT): Test Loop 1 with TT-01's probe and samples; its props are kept
 for the browser test (frontend/test/prodrest.pages.ts)."""
+from datetime import timedelta
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -14,7 +15,7 @@ from core.island_props import keep, render_island
 from core.test_world import MOMENT, world
 from core.testing import FrozenClock
 
-from ..models import System
+from ..models import SamplingPoint, System
 from ..water.views import history_url
 
 MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
@@ -30,7 +31,6 @@ class SystemWaterNextTests(FrozenClock, TestCase):
         world(cls.admin, Client())
         cls.system = System.objects.get(code='TL1')
         # the loop's own water (the world samples TT-01's): a meter sample at its point two days back
-        from datetime import timedelta
         from decimal import Decimal as D
 
         from .helpers import point_of
@@ -65,6 +65,32 @@ class SystemWaterNextTests(FrozenClock, TestCase):
             self.assertRegex(props['custom']['start'], r'^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$')
             if language == 'en':
                 keep('production-system-water-en', {'island': 'water', 'props': props})
+
+    def test_a_probe_on_a_system_without_a_loop_point_is_drawn(self):
+        # The audit's WAT-C5: the page said "nothing was measured or sampled here" beside a working probe.
+        from sensors import bindings
+        from sensors.models import Device
+        from sensors.tests import make_channel, make_connection
+        from sensors.tests.test_read import insert
+
+        connection = make_connection('Loop broker')
+        channel = make_channel(Device.objects.create(name='Loop probe', code='LP-1', connection=connection,
+                                                     site=self.system.site), 'conductivity_us_cm', code='LP-1-C')
+        since = MOMENT - timedelta(days=1)
+
+        def places():
+            data = self.client.get(reverse('farm:water_system_chart', args=[self.system.pk]),
+                                   {'view': 'history', 'range': '7d'}).json()
+            return [(place['kind'], any(chart['quantity']['code'] == 'conductivity_us_cm' and not chart['empty']
+                                        for chart in place['charts'])) for place in data['places']]
+        points = SamplingPoint.objects.filter(system=self.system)
+        points.update(is_active=False)
+        self.assertEqual(places(), [])                                      # nothing bound: nothing invented
+        bindings.move(self.admin, channel, since, system=self.system)
+        insert(channel.channel_no, [(since + timedelta(minutes=minute), 410.0) for minute in range(5, 65)])
+        self.assertEqual(places(), [('system', True)])
+        points.update(is_active=True)
+        self.assertEqual(places(), [('middle', True)])                     # through the loop's point, once
 
     def test_it_needs_the_right_to_read_the_water(self):
         nobody = get_user_model().objects.create_user('test.nobody', 'test.nobody@example.com', 'x')

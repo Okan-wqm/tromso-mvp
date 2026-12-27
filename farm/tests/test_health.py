@@ -39,7 +39,9 @@ from ..stock import integrity, services as stock_services
 from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
-from .helpers import going_on, make_facility, make_species, may_record, point_of, role, rows_data
+from .helpers import (
+    brought, brought_data, going_on, logged, make_facility, make_species, may_record, point_of, role, rows_data,
+)
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
 
@@ -84,6 +86,8 @@ class HealthTestCase(StockTestCase):
     def treat(self, medicine, start_ago, end_ago, units=None, reason='sea_lice', **fields):
         """A course from `start_ago` to `end_ago` days back (negative: ahead), through the service."""
         method = fields.pop('method', medicine.administration if medicine else 'thermal')
+        if medicine is not None and 'medicine_source' not in fields:
+            fields.update(brought())                  # a pharmacy of its own: the maker's links stay the test's
         return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
                                          start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
                                          **fields)
@@ -758,7 +762,7 @@ class TreatmentServiceTests(HealthTestCase):
     def refused_treatment(self, medicine=None, **fields):
         values = {'units': [self.t1], 'method': medicine.administration if medicine else 'thermal',
                   'reason': 'sea_lice', 'start_date': self.day(1), 'end_date': self.day(1), 'medicine': medicine,
-                  **fields}
+                  **(brought() if medicine is not None else {}), **fields}
         return self.refused(services.record_treatment, self.user, **values)
 
     def test_a_treatment_is_stored_with_every_field_and_logged(self):
@@ -768,7 +772,8 @@ class TreatmentServiceTests(HealthTestCase):
             self.user, units=[self.t1], method='bath', reason='sea_lice', start_date=self.day(2),
             end_date=self.day(1), medicine=medicine, dose_value=Decimal('0.2'), dose_unit='mg_l',
             amount_value=Decimal('1.5'), amount_unit='KILO', bath_minutes=60, prescribed_by='Dr. Hansen',
-            prescription_ref='RX-77', vet=self.vet, health_event=event, notes='Calm sea', token=uuid.uuid4())
+            prescription_ref='RX-77', vet=self.vet, health_event=event, notes='Calm sea', token=uuid.uuid4(),
+            **brought(self.pharma))
         treatment.refresh_from_db()
         self.assertEqual(
             (list(treatment.units.all()), treatment.method, treatment.medicine, treatment.reason, treatment.start_date,
@@ -871,9 +876,11 @@ class TreatmentServiceTests(HealthTestCase):
     def test_the_stock_refuses_to_leave_a_treatment_without_fish(self):
         self.treat(self.medicine(days=7), 3, 3)
         self.assertEqual(registry.blocks(self.t1, self.day(5)), [])        # before the treatment: not held
+        # held today, so a harvest dated before the course is asked first (core-fixes-6a-2 B6): gone on with
+        seen = handling_check.assess('harvest', self.t1, self.day(5), self.batch, operation='harvest').fingerprint
         refused = self.refused(stock_services.record_harvest, self.user, unit=self.t1, batch=self.batch,
                                day=self.day(5), count=2000, measured_weight_kg=Decimal('250'),
-                               facility=make_facility(), everything=True)
+                               facility=make_facility(), everything=True, handling_ack=seen)
         self.assertEqual(refused['__all__'],
                          [f'The treatment of {stock_services.shown_date(self.day(3))} in T-01 would have no fish: '
                           'void it first.'])
@@ -1406,7 +1413,7 @@ class TreatmentPageTests(HealthTestCase):
             [self.t1], method='bath', medicine=str(medicine.pk), start_date=self.day(2).isoformat(),
             end_date=self.day(1).isoformat(), dose_value='0,2', dose_unit='mg_l', amount_value='1.5',
             amount_unit='KILO', bath_minutes='45', prescribed_by='Dr. Hansen', prescription_ref='RX-1',
-            vet=str(self.vet.pk), notes='Calm'), headers={'Accept-Language': 'nb'})
+            vet=str(self.vet.pk), notes='Calm', **brought_data(self.pharma)), headers={'Accept-Language': 'nb'})
         self.assertRedirects(response, back, fetch_redirect_response=False)
         treatment = Treatment.objects.get()
         self.assertEqual((list(treatment.units.all()), treatment.medicine, treatment.dose_value, treatment.dose_unit,
@@ -1512,7 +1519,8 @@ class TokyoCase(HealthTestCase):
         batch = self.stock(self.k1, count=1000, weight='100', days_ago=10)
         last = there - timedelta(days=last_day_ago)
         treatment = services.record_treatment(self.user, units=[self.k1], method='bath', reason='sea_lice',
-                                              start_date=last, end_date=last, medicine=self.medicine(days=days))
+                                              start_date=last, end_date=last, medicine=self.medicine(days=days),
+                                              **brought(self.pharma))
         return batch, treatment, last + timedelta(days=days + 1)
 
     def moved_here(self, batch):
@@ -1642,7 +1650,7 @@ class TreatmentHandlingTests(HealthTestCase):
                          (treatment, None, 'fasting', Decimal('6.0'), 24, 'treatment'))
         log = AuditLog.objects.get(entity_type='treatment', action='create')
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
-        self.assertIn('Last fed', log.changes['Handling warnings acknowledged'][1])
+        self.assertIn('Last fed', logged(log, 'Handling warnings acknowledged'))
 
     def test_a_fast_long_enough_or_medicated_feed_asks_nothing(self):
         self.fed(3, 6)                       # 42 h before
@@ -1664,7 +1672,7 @@ class TreatmentHandlingTests(HealthTestCase):
         self.assertEqual(page.context['form']['start_date'].value(), self.today)
         self.assertContains(page, 'The treatment rule for Atlantic salmon asks for 24 h.')
         data = treatment_data([self.t1], method='bath', medicine=str(bath.pk), start_date=self.day(1).isoformat(),
-                              end_date=self.day(1).isoformat())
+                              end_date=self.day(1).isoformat(), **brought_data(self.pharma))
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 422)
         self.assertIn('handling_ack', response.context['form'].errors)

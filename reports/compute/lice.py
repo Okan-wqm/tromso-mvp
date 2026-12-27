@@ -289,7 +289,11 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
         by_unit_day = {count.unit_id: count.date for count in counts['week'].counts}
     holding_cache = {}
     rows = []
-    for treatment in week_treatments(site, period):
+    treatments = list(week_treatments(site, period))
+    # a store treatment's amount is what it took from the store (plan/medicine-stock/SPEC.md 4.3), read in this
+    # report's system block, a confidential taking too (L6)
+    amounts = health_read.amount_used(treatments)
+    for treatment in treatments:
         treated = {unit.pk for unit in treatment.units.all() if unit.production_department.site_id == site.pk}
         first_day = max(treatment.start_date, period.start)
         if first_day not in holding_cache:
@@ -312,7 +316,7 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
         row = {'treatment': str(treatment.pk), 'start': treatment.start_date.isoformat(),
                'end': treatment.end_date.isoformat(), 'whole_site': whole, 'cages': cages,
                'before_count': before, 'combination': answer.combination if answer is not None else None}
-        row.update(_kind(treatment, problems))
+        row.update(_kind(treatment, problems, amounts[treatment.pk]))
         rows.append(row)
     if any(row['medicinal'] for row in rows):
         # § 10 c asks for the amount of active substance; the amount recorded is the product's (unverified which is meant).
@@ -340,8 +344,9 @@ def _before_count(treatment, treated, count_days):
     return all(day > treatment.end_date for day in days), False
 
 
-def _kind(treatment, problems):
-    """The treatment's type in the report, and for a medicinal one its substance, strength and amount."""
+def _kind(treatment, problems, amount):
+    """The treatment's type in the report, and for a medicinal one its substance, strength and amount (`amount`:
+    farm.health.read.AmountUsed, what a store treatment took or what was typed)."""
     if treatment.method not in MEDICINAL:
         if treatment.method == TreatmentMethod.OTHER and not treatment.notes.strip():
             note(problems, _('Describe the treatment of %(date)s (Operations › Health): “other” is described in the '
@@ -357,7 +362,10 @@ def _kind(treatment, problems):
                          'of %(date)s cannot be reported.') % {'medicine': medicine, 'date': when})
     if medicine.strength_value is None:
         note(problems, _('%(medicine)s has no strength (Reference data › Medicines).') % {'medicine': medicine})
-    if treatment.amount_value is None:
+    if amount.how == 'not_taken':
+        note(problems, _('The treatment of %(date)s has taken nothing from the store yet (Operations › Health): the '
+                         'report asks for the amount used.') % {'date': when})
+    elif amount.value is None:
         note(problems, _('The treatment of %(date)s has no amount used (Operations › Health): the report asks for it.')
              % {'date': when})
     return {
@@ -366,6 +374,6 @@ def _kind(treatment, problems):
         'substance': {
             'type': code or None, 'other': medicine.active_substance if code == OTHER_SUBSTANCE else None,
             'strength': {'value': text(medicine.strength_value, 3), 'unit': medicine.strength_unit or None},
-            'amount': {'value': text(treatment.amount_value, 3), 'unit': treatment.amount_unit or None},
+            'amount': {'value': text(amount.value, 3), 'unit': amount.unit or None},
         },
     }

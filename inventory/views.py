@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
@@ -39,10 +39,13 @@ from farm.templatetags.feeding import amount
 
 from . import feed_plan as feed_plan_read, feed_plan_page, read, services
 from .forms import (
-    CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm,
+    CountForm, CountLineFormSet, FoundLotFormSet, IssueForm, ReceiptForm, ReceiptLineFormSet, ReturnForm, TakeForm,
     TransferForm, WriteOffForm, kept_rows, units_of,
 )
-from .models import InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation
+from .models import (
+    InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, StorageLocation,
+    TreatmentDraw,
+)
 from .fold import occurred
 from .services import said_time
 
@@ -95,7 +98,21 @@ def storage(request):
 
 def _overview(request, context):
     found = read.overview()
-    return {'summary': found, 'feeding_url': reverse('farm:feeding_records')}
+    return {'summary': found, 'feeding_url': reverse('farm:feeding_records'), 'waiting': _waiting(request)}
+
+
+def _waiting(request):
+    """The store treatments waiting for their medicine (SPEC 4.3; M7): only for a person with Treatments: Read, only the
+    treatments they may see; each with Take from the store for a person who records in the store."""
+    from farm.health import read as health_read
+    if not request.user.has_perm(services.TREATMENT_READ):
+        return []
+    here = request.get_full_path()
+    can_take = services.may_take(request.user)
+    return [{'treatment': treatment, 'units': ', '.join(unit.code for unit in treatment.units.all()),
+             'take_url': f'{reverse("inventory:take", args=[treatment.pk])}?{urlencode({"next": here})}'
+             if can_take else ''}
+            for treatment in health_read.waiting_for_store(site_today(None))]
 
 
 def _stock(request, context):
@@ -181,17 +198,54 @@ def _movements(request, context):
     # newest first.
     operations = operations.distinct().order_by('-date', '-ordered_at', '-entered')
     page = Paginator(operations, PAGE_SIZE).get_page(request.GET.get('page'))
+    # The page's operations read now, as the person: a queryset's seal is compiled when its statement runs, so the lazy
+    # page first read inside the system's block below was the system's, a taking for confidential work among its rows
+    # with its time and who recorded it (found by PastCellStayTests, CI run 49160667947).
+    page.object_list = list(page.object_list)
     here = request.get_full_path()
-    replaced = set(InventoryOperation.all_objects.filter(replaces__in=[operation.pk for operation in page.object_list])
-                   .values_list('replaces', flat=True))
+    anonymous = _anonymous_of_page(params, page, operations)
+    shown = [operation.pk for operation in page.object_list]
+    # the page's takings, by their draws (read once, as the person): voided and entered again in Take from the store,
+    # voided only by whoever may void a taking (services.may_void)
+    takings = {draw.operation_id: draw for draw in TreatmentDraw.objects.filter(operation__in=shown)
+               .select_related('treatment')}
+    can_void_taking = services.may_void(request.user, taking=True)
+    with sealing.system('the store'):      # entered again by anyone, someone the person may not see too (M2)
+        replaced = set(InventoryOperation.all_objects.filter(replaces__in=shown).values_list('replaces', flat=True))
     counted = _counted_days(page.object_list)
-    return {**common, 'page': page, 'operations': [
-        {'operation': operation, 'lines': list(operation.lines.all()), 'time': _row_time(operation, counted),
+    can_take = services.may_take(request.user)
+    rows = [
+        {'operation': operation, 'date': operation.date, 'lines': list(operation.lines.all()),
+         'time': _row_time(operation, counted),
          'void_url': f'{reverse("inventory:void", args=[operation.pk])}?{urlencode({"next": here})}'
-         if context['can_void'] and _voidable(operation) else '',
-         'again_url': _again_url(operation, here)
+         if context['can_void'] and _voidable(operation) and (operation.pk not in takings or can_void_taking) else '',
+         'again_url': _again_url(operation, here, can_take, takings.get(operation.pk))
          if context['can_record'] and operation.is_deleted and operation.pk not in replaced else ''}
-        for operation in page.object_list]}
+        for operation in page.object_list]
+    # each anonymous row after its day's visible rows (L2): a stable sort keeps the visible rows' order
+    rows = sorted(rows + anonymous, key=lambda row: (-row['date'].toordinal(), bool(row.get('anonymous'))))
+    return {**common, 'page': page, 'operations': rows}
+
+
+def _anonymous_of_page(params, page, operations):
+    """The anonymous rows of the takings for confidential work this page holds (SPEC 7.2; L2): they follow the site,
+    location, item and date filters, show under Issue or no kind, never under a supplier, and never voided. Each belongs
+    to one page: the days after the next page's first and up to this page's first (the first page: every later day; the
+    last page: every earlier day), so a day of hidden takings alone is on a page too."""
+    if params['kind'] not in ('', OperationKind.ISSUE) or params['supplier']:
+        return []
+    where = {}
+    for key, lookup in (('site', 'location__site'), ('location', 'location'), ('item', 'lot__item'),
+                        ('from', 'operation__date__gte'), ('to', 'operation__date__lte')):
+        if params[key]:
+            where[lookup] = params[key]
+    hidden = read.hidden_takings(**where)
+    if not hidden:
+        return []
+    top = page.object_list[0].date if page.has_previous() and page.object_list else None
+    below = operations[page.end_index()].date if page.has_next() else None
+    return [row for row in read.anonymous_rows(hidden)
+            if (top is None or row['date'] <= top) and (below is None or row['date'] > below)]
 
 
 def _counted_days(operations):
@@ -215,10 +269,12 @@ AGAIN = {OperationKind.RECEIPT: 'receive', OperationKind.ISSUE: 'issue', Operati
          OperationKind.RETURN: 'return', OperationKind.TRANSFER: 'transfer', OperationKind.COUNT: 'count'}
 
 
-def _again_url(operation, here):
+def _again_url(operation, here, can_take=False, draw=None):
     """The dialog that enters a voided operation again in its place (it keeps its place in its day's order), with what
     picks the same lot in the same location (a departure's source, a count's location), or '' when its day is past the
-    correction window."""
+    correction window. A taking (`draw`: its draw) is entered again in Take from the store (M2; SPEC 3, 4.4): for its
+    treatment, or the one recorded in its place (services.again_treatment), by whoever may take (`can_take`); '' while
+    there is none. An issue "for a treatment" with no draw (an old feed issue, SPEC 2.4) goes to the Issue dialog."""
     lines = list(operation.lines.all())
     sites = {line.location.site for line in lines} | ({operation.location.site} if operation.location_id else set())
     if not all(operation.date >= site_earliest(site) for site in sites):
@@ -229,6 +285,11 @@ def _again_url(operation, here):
         query.update(location=str(source.location_id), lot=str(source.lot_id))
     elif operation.kind == OperationKind.COUNT:
         query['location'] = str(operation.location_id)
+    if draw is not None:
+        treatment = services.again_treatment(operation, draw) if can_take else None
+        if treatment is None:
+            return ''
+        return reverse('inventory:take', args=[treatment.pk]) + '?' + urlencode(query)
     return reverse(f"inventory:{AGAIN[operation.kind]}") + "?" + urlencode(query)
 
 
@@ -289,9 +350,27 @@ def lot_page(request, pk):
     and the feeding estimated to have drawn it."""
     lot = get_object_or_404(InventoryLot.all_objects.select_related('item__feed', 'item__medicine'), pk=pk)
     lines, fed = read.lot_trace(lot)
+    _treatments_of(request, lines)
     return render_page(request, 'inventory/lot.html', _context(
         lot=lot, lines=lines, fed=fed, item_url=reverse('inventory:item', args=[lot.item_id]),
+        anonymous=read.anonymous_rows(read.hidden_takings(lot=lot)) if lot.item.medicine_id else [],
+        medicine=lot.item.medicine_id is not None,
         back_url=f'{reverse("inventory:storage")}?tab=stock'))
+
+
+def _treatments_of(request, lines):
+    """Each taking's treatment on `line.treatment`, for a person with Treatments: Read; None otherwise, and for every
+    other line (SPEC 6.1; M7: without that right a taking is "a treatment" and its quantity)."""
+    from farm.health import read as health_read
+    allowed = request.user.has_perm(services.TREATMENT_READ)
+    draws = ({draw.operation_id: draw.treatment for draw in TreatmentDraw.objects.filter(
+        operation__in=[line.operation_id for line in lines]).select_related('treatment__medicine')}
+        if allowed else {})
+    units = health_read.treatment_units([treatment.pk for treatment in draws.values()]) if draws else {}
+    for line in lines:
+        line.taking = line.operation.reason == 'treatment' and line.operation.kind == OperationKind.ISSUE
+        line.treatment = draws.get(line.operation_id)
+        line.treatment_units = ', '.join(units.get(line.treatment.pk, ())) if line.treatment else ''
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------
@@ -440,6 +519,65 @@ def departure(request, kind):
 
 
 @permission_required(RECORD, raise_exception=True)
+def take(request, pk):
+    """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2), opened from a treatment whose medicine comes from the
+    store: the lots of its medicine with stock (an expired one is listed and refused on the day it is expired), a day
+    of its course, the quantity. Needs Treatments: Read too (services.may_take, the one rule); a treatment the person
+    may not see is not found. `?replaces=`: Movements' Enter again of a voided taking, its lot in its location
+    (`?location=&lot=`), day and quantity filled in."""
+    from farm.health import read as health_read
+    if not services.may_take(request.user):
+        raise PermissionDenied
+    treatment = health_read.treatment_of(pk)
+    if treatment is None:
+        raise Http404
+    units = list(treatment.units.select_related('production_department__site'))
+    back = _back(request)
+    buckets = [row for row in read.buckets() if row.quantity > 0 and treatment.medicine_id is not None
+               and row.item.medicine_id == treatment.medicine_id]
+    today = site_today(units[0].production_department.site) if units else None
+    expired = sorted({row.lot for row in buckets if today and row.lot.expiry_date and row.lot.expiry_date < today},
+                     key=lambda lot: lot.expiry_date)
+    intro = _('%(medicine)s for %(units)s, %(first)s to %(last)s.') % {
+        'medicine': treatment.medicine or treatment.get_method_display(),
+        'units': ', '.join(unit.code for unit in units), 'first': shown_date(treatment.start_date),
+        'last': shown_date(treatment.end_date)}
+    if expired:
+        intro += ' ' + _('Expired, never given: %(lots)s.') % {'lots': ', '.join(
+            f'{services.lot_label(lot)} ({shown_date(lot.expiry_date)})' for lot in expired)}
+    context = _context(heading=_('Take from the store'), back_url=back, intro=intro)
+    if request.method == 'POST':
+        form = TakeForm(request.POST, buckets=buckets, treatment=treatment)
+        if form.is_valid():
+            try:
+                with already.sending(form):
+                    operation = form.save(request.user)
+            except AlreadyRecorded as recorded:
+                return already.answer(request, recorded, form, back=back, shown_at='inventory:void')
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _recorded(operation))
+                return done(request, back)
+        return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form, 'again': _again(form)},
+                            refused=True)
+    form = TakeForm(buckets=buckets, treatment=treatment, site=units[0].production_department.site if units else None)
+    replaced = _replaced(request, OperationKind.ISSUE)
+    if replaced is not None and TreatmentDraw.objects.filter(operation=replaced).exists():
+        line = replaced.lines.filter(quantity__lt=0).first()
+        form.initial.update(replaces=replaced.pk, date=replaced.date,
+                            quantity=-line.quantity if line is not None else None)
+        context['again'] = _again(form)
+    chosen = f'{request.GET.get("location", "")}:{request.GET.get("lot", "")}'
+    if chosen in form.fields['source'].buckets:
+        form.initial['source'] = chosen
+    if not buckets:
+        context['empty'] = _('%(medicine)s is not in stock: receive a delivery first.') % {
+            'medicine': treatment.medicine}
+    return dialogs.page(request, 'inventory/dialog.html', {**context, 'form': form})
+
+
+@permission_required(RECORD, raise_exception=True)
 def count(request):
     """A count of one location at the end of a day: the lots the book has there then, each to be filled in
     (0 when none is left), and the lots found that the book did not have there. Choosing the location or the
@@ -570,6 +708,8 @@ def _pairs(lines, book):
 def void(request, pk):
     """Voids an operation, with the reason."""
     operation = get_object_or_404(InventoryOperation.objects.select_related('location', 'supplier'), pk=pk)
+    if not services.may_void(request.user, taking=TreatmentDraw.objects.filter(operation=operation).exists()):
+        raise PermissionDenied                  # a taking names its treatment (SPEC 8.1): never a dialog that refuses
     lines = list(operation.lines.select_related('location', 'lot__item__feed', 'lot__item__medicine'))
     back = _back(request)
     context = _context(operation=operation, lines=lines, heading=_('Void operation'), back_url=back)

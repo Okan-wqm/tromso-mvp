@@ -77,8 +77,9 @@ def compute(site, period, report=None):
 
     in_operation = [unit for unit in units if production(opening, unit.pk) or production(closing, unit.pk)
                     or any(line.unit_id == unit.pk for line in lines)]
-    biomass = _biomass(in_operation, closing, period, warnings)
-    rows = {}
+    counted = {}                    # {(unit id, batch id): the feedings a count of days outside the table counts}
+    biomass = _biomass(in_operation, closing, period, warnings, counted)
+    rows, outside = {}, {}
     for unit in in_operation:
         unit_lines = [line for line in lines if line.unit_id == unit.pk]
         row = {'number': unit_number(unit), 'volume_m3': text(unit.water_volume_m3 or unit.volume_m3, 1),
@@ -108,6 +109,8 @@ def compute(site, period, report=None):
                                       'kg': text(line.kilos if line.count < 0 else -(line.kilos or ZERO), 1)})
         for share in production(closing, unit.pk):
             figure = biomass[(unit.pk, share.batch.pk)]
+            if (unit.pk, share.batch.pk) in counted:                # judged per reader (said_to)
+                outside[(str(unit.pk), len(row['stock']))] = counted[(unit.pk, share.batch.pk)]
             row['stock'].append({'species': species_code(share.batch.species, problems),
                                  'year_class': year_class(share.batch, problems), 'fish': share.count,
                                  'biomass_kg': text(figure['grams'] / 1000, 1), 'basis': figure['basis']})
@@ -129,7 +132,7 @@ def compute(site, period, report=None):
         warnings.append(_('Broodstock of salmon, trout and rainbow trout at sea state whether they were put out in spring '
                           'or autumn, and a site shared with a food-fish permit says which permit the report is for '
                           '(akvakulturdriftsforskriften § 44 second paragraph): this report has no field for it yet.'))
-    return Result(content, problems, warnings, scope(site, period, units))
+    return Result(content, problems, warnings, scope(site, period, units), outside=outside)
 
 
 # The version of the rows scope() reads (reports.compute.SCOPE_VERSIONS): 2 adds the temperature profiles, which cap the
@@ -166,7 +169,7 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
     ]
 
 
-def _biomass(units, closing, period, warnings):
+def _biomass(units, closing, period, warnings, counted=None):
     """{(unit id, batch id): {'grams', 'basis'}} at the month's end by the D-7 rule."""
     recent = settings.REPORT_RECENT_WEIGHING_DAYS
     shares = [(unit.pk, share) for unit in units for share in (closing[unit.pk].shares if unit.pk in closing else [])
@@ -195,6 +198,8 @@ def _biomass(units, closing, period, warnings):
                 # filed and in the warnings, not only in the docs (REVIEW-1 of core-fixes-4, L4)
                 basis['outside_days'] = estimate.outside_days
                 warnings.append(OutsideWarning(estimate.outside_days, estimate.counted_feedings))
+                if counted is not None:
+                    counted[(unit_id, share.batch.pk)] = frozenset(estimate.counted_feedings)
             figure = {'grams': share.grams * estimate.capped_factor, 'basis': basis}
         else:
             figure = {'grams': share.grams, 'basis': {'method': STALE, 'measured_on': measured.isoformat()}}

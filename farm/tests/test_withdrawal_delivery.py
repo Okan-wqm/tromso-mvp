@@ -26,7 +26,7 @@ from ..models.stock import OperationKind
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
 from .test_harvest_inside_withdrawal import ASKED, HarvestInsideTestCase
-from .helpers import may_record
+from .helpers import logged, may_record
 
 LOGGED = 'Handling warnings acknowledged'
 
@@ -49,7 +49,7 @@ class LeavingTestCase(HarvestInsideTestCase):
         [entry] = [each for each in AuditLog.objects.filter(entity_type='stock operation', entity_id=str(operation.pk))
                    if LOGGED in each.changes]
         self.assertEqual(entry.severity, 'critical')
-        return entry.changes[LOGGED][1]
+        return logged(entry, LOGGED)
 
 
 class DeliveryTests(LeavingTestCase):

@@ -216,6 +216,7 @@ class PagesInEveryLanguageTests(TestCase):
         pages += [reverse('farm:treatments'), reverse('farm:treatment_record'),
                   reverse('farm:treatment_last_day', args=[self.treatment.pk]),
                   reverse('farm:treatment_void', args=[self.treatment.pk]),
+                  reverse('farm:treatment_paperwork', args=[self.treatment.pk]),
                   reverse('farm:healthevent_list'), reverse('farm:healthevent_create'),
                   reverse('farm:healthevent_edit', args=[self.event.pk]),
                   reverse('farm:healthevent_void', args=[self.event.pk]),

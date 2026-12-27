@@ -704,8 +704,10 @@ sentence: the units list and the drawer, the cards, the 10 % question, the capac
 the weighing dialog's estimate line, the feed plan's notice, Production plans, the growth plan, the batch plan
 (`farm.harvest.forecast.outside_words`: a Forecast carries the count and the feedings it counted, never the words) and
 the monthly biomass report's on-screen warning (`reports.compute.common.OutsideWarning.said_to`; its detail page draws
-no count beside the biomass, and its computed content, fingerprint, exports, the print page the values are typed from
-and what is filed stay the system's figure, the bf41752f call: what goes to the authority does not vary by viewer); one
+no count beside the biomass); a DRAFT's print page and exports follow the person too (`reports.compute.said_to`: the
+count said as "Yes", the content hash of what they show; core-fixes-6a-2 B7), while its computed content, its
+fingerprint and what is filed stay the system's figure, and a FILED report's print page and exports are its snapshot,
+the same for everyone (the bf41752f call: what goes to the authority does not vary by viewer); one
 question of the seal per page): where a feeding on a day the estimate counts is hidden from the person (a day
 of a trial's cell they may not read), the sentence is said without its number, as a person without the right reads it;
 the figures stay the system's. A tank with no feeding hidden from the person keeps its counts, so what they read of it
@@ -3355,10 +3357,15 @@ substance nor in packs (a count finds opened packs; the weekly lice report asks 
 once, with no default, by the delivery or count that first stocks it ("Counted in"; a database check allows only kg or
 L). While its item has no live line and no reorder level, a delivery in another unit retires the item (a first delivery
 in the wrong unit, voided: the voided lines keep their words) and makes a new one; otherwise another unit is refused
-("Test Salmosan is counted in kg in the store."). A lot (`InventoryLot`) is its number and expiry as printed on the bag
+("Test Salmosan is counted in kg in the store."). The retire and the new item belong to that delivery or count: refused,
+it takes them back. A retired item is named "Test Salmosan (retired, kg)", only its service writes it (the admin does
+not restore it), and nothing is written on it: a writer that found it before it was retired is refused once it holds
+the item's lock ("The store's record of Test Salmosan changed meanwhile: send it again."), and `check_inventory` names
+a live line on one. A lot (`InventoryLot`) is its number and expiry as printed on the bag
 or box, optional for feed and required for medicines (owner decision Q-S5): a delivery that names a known lot reuses it
 (any case), a different expiry for it is refused, feed without a printed number is one lot per expiry. A lot is usable
-through its expiry date, on the clock of its location's site. An operation (`InventoryOperation`) is what a person did,
+through its expiry date, on the clock of its location's site; a label with a month only (EXP 03/2027) is entered as
+that month's last day (31.03.2027), as the expiry field says. An operation (`InventoryOperation`) is what a person did,
 with its date on the clock of the sites of its locations: a **delivery** from a supplier (lines of lots into
 locations, a cost per kg with its currency, the supplier's own document number, the one free text: a number,
 not a link; the currency is a three-letter code in capitals, the database check's own rule
@@ -3371,13 +3378,57 @@ other), a **return to the supplier** (it leaves the store; never a medicine), a
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
 
 **A medicine never leaves the store by an issue nor by a return to the supplier** (plan/medicine-stock/SPEC.md D12;
-REVIEW-1 H2): a medicine given to fish leaves with its treatment (the taking from the store comes with slice 2 of the
-medicine-stock plan), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to
+REVIEW-1 H2): a medicine given to fish leaves with its treatment (**Take from the store**, below), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to
 the pharmacy is written off as **Returned to the pharmacy**, one sent to a waste receiver as **Handed in for
 destruction**, each with who received it and their document number in the notes (a note required, as for "other").
 The Issue and Return dialogs do not offer a medicine lot, the Stock tab gives its row only Transfer and Write off, and
 the write path refuses one ("A medicine leaves the store only for a treatment, as a write-off, a transfer or a count:
 …"); `check_inventory` names a row that got past it. "Returned to the pharmacy" is refused for feed.
+
+**Take from the store** (plan/medicine-stock/SPEC.md 2.4, 4.2; slice 2). A treatment whose medicine comes from the
+farm's store takes it as a recorded issue of a named lot: the dialog (Operations › Storage, `…/treatments/<id>/take/`)
+offers the medicine's lots with stock and lists the expired ones, and takes one lot out of one location on a day of the
+course. It needs Storage: Create and Treatments: Read (a taking names its treatment), one rule
+(`inventory.services.may_take`, asked by the farm's pages through the store hook): only then does a store treatment's
+save go straight on to it, and do the Treatments list and the Overview's waiting list offer it; nobody is sent on to a
+dialog that refuses them, and with no store registered nobody is offered it. A taking is voided (Movements' Void, the
+void page, the service) only with Storage: Delete and Treatments: Read, one rule too (`inventory.services.may_void`):
+someone with Storage: Delete alone voids a delivery but is not offered the void of a taking, whose page answers 403. The operation is an issue for the treatment with no notes; its **draw** (`TreatmentDraw`) links it to the
+treatment, written inside the write path after the lines and before the log entry (M1: the entry is stamped with the
+treatment's work), and logged about itself with the treatment's label. It is refused for a voided treatment, one whose
+medicine was not from the store, another medicine's lot, a day outside the course or not come yet where the fish are, a
+lot expired on the day (usable through its expiry date: "… expired on 10.12.2026: an expired medicine is never given.
+Write it off."), and by the store's own rules (the time question, the shortfall). "Treatment" is the reason of takings
+only: an Issue never gives it (M6: a feed issued for a treatment and fed would leave the store twice). **Sealed with its
+treatment**: a taking for confidential work is hidden, with its operation and lines, from whoever may not see the
+treatment; the book reads as the system (`inventory.read._lines`, `_counts`, `costs`), so every stock figure counts it
+for everyone. Someone who may not see it cannot void it ("This operation is not shown to you."; the void page is not
+found), take for its treatment (the dialog is not found) nor enter it again; whether an operation was already entered
+again, and whether a lot keeps a live line, are read as the system. A write of theirs that would leave such a taking
+short is refused with the book's figure in their words, never its kind or work nor a void they cannot do: "A taking for
+confidential work of 11.12.2026 from TMC-1 would be left without its stock: only 0.2 kg of Test Salmosan, lot S-2611,
+would be there. Correct this one." **Enter again** of a voided taking (Movements, Show voided) opens Take from the store
+with its lot in its location, its day and quantity filled in: for its treatment, or, once that is voided, for the one
+recorded in its place (the newest live store treatment of the same medicine whose course covers the taking's day, in
+the same confidential work: SPEC 4.4's correction, void the taking, void the treatment, record it again, enter the
+taking again); none is offered until it is recorded. Once entered again it is offered no more ("It was already entered
+again."). The farm reads what a treatment took through the store hook (`farm.health.store`, which the store
+registers when it starts; the farm never imports the store): with no store registered it says the store's records are
+not available, never "nothing taken". `check_inventory` names a taking that is not an issue for a treatment, has notes,
+is of another medicine, lies outside its course, or belongs to a voided treatment or one not from the store, and an
+issue "for a treatment" with no taking.
+
+**What the pages show of a taking** (SPEC 6.1, 7.2; L2, M4, M7). Someone outside a confidential work sees its takings
+on Movements and on the lot page as one anonymous row per day, location and lot, "Taken for confidential work", with
+the system's live hidden quantity (the system's live takings less the person's, `inventory.read.hidden_takings`, the
+one place a hidden quantity reaches a person) and no time, person, treatment, units, batches or actions; on Movements it
+stands after its day's visible rows, follows the site, location, item and date filters, shows under Issue or no kind
+and never under a supplier, and a voided hidden taking makes no row. Every stock figure (Overview, Stock, the item's
+book, the locations' On hand now) counts it. The medicine's name and lot are visible, as for feed (the owner is asked,
+MQ2). A medicine lot's page says "Treatments in confidential work you are not part of are shown as amounts only.", and
+names a visible taking's treatment (its medicine and units) only to a person with Treatments: Read ("a treatment"
+otherwise). The Overview lists the store treatments **waiting for their medicine from the store** (begun, nothing
+taken yet), to a person with Treatments: Read and only those they may see, with Take from the store.
 
 **Feeding never waits for the store.** The feed given is read from the feeding records of the units of a
 site (the unit's production department's site), each record at its time, and drawn on read from the site's
@@ -3882,7 +3933,9 @@ checked with your veterinarian.** Migration `0017` writes four general rules, ea
 withdrawal in force, and before they are harvested, transported (a transfer), graded or treated (the health tab's
 dialog), have they fasted long enough? Nothing is blocked (owner decision): both are warnings, **but one: a harvest for
 food inside a medicine withdrawal is refused** (11-G4, food safety, the coordinator's call of 2026-12-12; `farm.stock.
-services.refuse_food`). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
+services.refuse_food`), and when no withdrawal provider is registered (the withdrawal not checked) too (core-fixes-6a-2
+B5: it failed open). A harvest or a live delivery dated before today, of fish a withdrawal holds today though none held
+them on its day, is asked ("Held today by a medicine withdrawal of …") and logged as critical (B6). The harvest dialog asks where the fish go (`HarvestRecord.purpose`, farm 0065: For food, the
 default; Destroyed, not for food; Ensilage, not for food). While a withdrawal block holds the fish (a known end or an
 unknown one) a harvest for food is refused before the box is asked, whatever is ticked: "These fish cannot be harvested
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
@@ -3895,9 +3948,24 @@ treatment, the medicine or confidential work. A withdrawal's words are `farm.hea
 holds the fish only to whoever may read its source (`withheld`, 12c-G2): of a course or a medicated feeding hidden
 from the person (a bath inside a trial's cell, fish moved out of it), the batch held and its end are said, and in
 place of the medicine and the days "What holds them is in confidential work that is not shared with you.", on every
-page, dialog, guard question, stored acknowledgement and log line; the guard's "combined" sentence names a unit or
-batch the person may not see as "a restricted unit" / "a restricted batch", as the hold's own sentence does
-(experiments/tests/test_withdrawal_words_sealed.py, with a guard that holds the words to `describe`); and the drawer's and the monitoring card's "Treatments,
+page, dialog and guard question; of such a course neither the unit it was given in nor the unit the fish shared with
+its held fish is said either (fish moved out of a closed cell were told its tank). Every sentence of the withdrawal
+guard (a harvest brought inside a withdrawal and how another batch's withdrawal holds its fish, fish released, combined
+or held again) names a unit or batch the person may not see as "a restricted unit" / "a restricted batch", and a
+harvest or live delivery they may not read as "A harvest in confidential work that is not shared with you lies inside
+this withdrawal (…)", with no day, unit, batch or fish; the lots it asks about are read as stored (a lot in a tank
+hidden today was a 500). **Words stored for later readers** (core-fixes-6a-2 B1): the warnings a person went on past are
+kept in the critical log entry ("Handling warnings acknowledged", "Withdrawal warnings acknowledged") as
+`core.audit.sealed` keeps them: their writer's words, the words anybody may read (as nobody: `core.sealing.as_nobody`)
+and the records the words named (the course or medicated feeding, a fast's feeding, the units, batches and harvest lines
+said through the seal: `core.sealing.naming`); the activity log and every History tab say the writer's words to a
+reader who may read every one of those records and the other words to anyone else (`AuditLog.shown_changes` →
+`core.audit.said`). Entries written before are sealed the same way by farm 0066 with the records their acknowledgements
+name ("These warnings name confidential work that is not shared with you." for the others). An acknowledgement row keeps
+the words anybody may read and its withdrawal's source by its key; the database viewer masks both rows' words (old rows
+kept their writer's). Tests: experiments/tests/test_withdrawal_words_sealed.py (with a guard that holds the words to
+`describe`), test_withdrawal_words_stored.py, test_withdrawal_guard_sealed.py, farm/tests/test_migration_withdrawal_words.py;
+and the drawer's and the monitoring card's "Treatments,
 last 90 days" list only the treatments the person may read (`farm.health.read.recent_treatments`: it read the
 many-to-many rows past the seal and listed such a course). A live delivery keeps the owner's decision 12 below (warned, ticked,
 never refused), and a later write that puts a recorded harvest inside a withdrawal stays a warning (the harvest
@@ -4175,7 +4243,29 @@ sedation, other; a vaccination uses a vaccine and a vaccine is a vaccination), t
 first day follows the date rule of every daily record, the last may be planned up to 28 days ahead), the dose
 and the amount used with their units (the report's units), the bath time, who prescribed it and the
 prescription number, the vet (a supplier of veterinary and fish health services) and the health event it
-answers. **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
+answers. **Where the medicine came from** is asked with no default (plan/medicine-stock/SPEC.md 2.5, 4.1): from the
+farm's store (its amount is what is taken from the store, so none is typed: a refusal and a database check), brought
+for this treatment (who supplied it, a supplier of medicines, Art. 108(2)(d); its lots when known; the document it came
+with, Art. 108(2)(e)), or in medicated feed (an in-feed treatment only). **A treatment is always saved** (H1): a source
+not said, or a medicine brought with no supplier, is a warning gone past with the same box as the fast, the log entry
+critical ("Paperwork warnings acknowledged"), and the Treatments list marks it "Paperwork missing" until **Complete the
+paperwork** (a row action with Treatments: Edit) fills what is missing. It fills empty fields only: the source is set
+only from blank and a recorded value is never changed nor cleared ("… is already recorded: a treatment's recorded
+details are not changed; void it and record it again."), and the completed record meets the same rules as a new one.
+It writes through the withdrawal guard (the gate counts every treatment write) and asks nothing: these fields change
+no withdrawal. What contradicts itself is refused, by the write path and by four database checks (a source only with a
+medicine, medicated feed only in feed, the outside details only for a brought medicine, no typed amount from the store);
+the rule of what is missing is one function, `farm.health.read.missing_details`. **A store treatment's amount used**
+is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
+the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
+from the store: lot S-2611 (TMC-1, 11.12.2026)" or, amber, "Not taken from the store yet", with **Take from the store**
+as a row action for a person who may take (Storage: Create and Treatments: Read, the store's one rule). While a live
+taking exists the treatment is not voided ("This
+treatment took 0.4 kg of Test Salmosan from the store (…): void that issue first (Operations › Storage › Movements),
+then the treatment."), nor its last day moved before one; the takings are read as the system under the treatment's
+lock, and with no store registered neither write is done. A taking is entered again only as a taking of the same
+treatment or of the one recorded in its place (same medicine, live, its course covering the taking's day, the same
+confidential work), a plain issue only as a plain one, once (M2). **The fast before it** is the shared handling check's (kind treatment; Setup › Reference data ›
 Handling rules, 24 h to start with): the dialog shows when the fish of each unit were last fed against the rule, and too short a
 fast is a warning; going on stores a handling acknowledgement on the treatment (`HandlingAcknowledgement`, which
 belongs to a stock operation or a treatment, exactly one, a database check) and makes its log entry critical. A
@@ -4508,7 +4598,8 @@ Where it shows: the health records give it to the shared handling check through 
 may be harvested; the provider is registered in `farm/apps.py`). From there Production units marks the unit's
 row **Withdrawal** and the drawer's Harvest and handling section says **"Not suitable for harvest — medicine
 withdrawal of B-2026-001: harvest from 14.12.2026."** ("harvest from about …" when projected, "end unknown") with why, to everyone
-who sees the page; the harvest dialog warns, never blocks (owner decision), and keeps the acknowledgement (the
+who sees the page (what holds them, to whoever may read its source); the harvest dialog warns, and refuses only a
+harvest for food (11-G4), and keeps the acknowledgement (the
 transfer and grading dialogs are not asked for a withdrawal: live fish are not eaten). The Treatments list shows each batch's end with both days, the second in the same words: "until 13.12.2026 (harvest from 14.12.2026)".
 
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
@@ -5115,7 +5206,21 @@ read as the writer), whatever a form offers. **The guard takes the units' ids an
 (REVIEW-1 of core-fixes-6a, M1 and M4): its callers once read the units through the sealed Tank manager as the person,
 so a unit in a running cell dropped out of the very list it guards, and an outsider voided a course given there before
 the cell, changed its last day (a 500 when every unit was hidden) or put a whole batch's feeding protocol on a trial's
-tank; a query is refused outright (TypeError). A stock void reads every line of its operation as stored, so the leg of a
+tank; a query, or a list of unit rows, is refused outright (TypeError: a list made through a sealed manager would pass
+silently), so every caller passes ids. The locks a write takes (`farm.stock.services.locked`) are taken as stored too,
+so a batch hidden from the writer is locked all the same and their write and the trial team's take turns; so are the
+fish a write reaches, which the withdrawal guard is asked of (`lock_fish`, and the units a reference-data edit, a
+medicine's withdrawal rows or a water sample of a loop reaches: an outsider giving a medicine a shorter withdrawal moved
+a trial's held fish's end unasked and unlogged, core-fixes-6a-2); a health
+event's void counts the records naming it as stored and says the count the person may read, or no number when they may
+read none (the delete plan's rule). **The crud tabs** of records sealed by their unit and day (a health event, a planned
+harvest or transport) ask the guard of their day in their form's `clean`, handed the person writing by the tab
+(`editor=`), of the units chosen and, on an edit, of the units the record has as stored and of the record itself (a
+form's choices are read as the person, so a tank hidden from them is never offered and an edit sent without it was asked
+of no unit); farm/tests/test_write_guard.py enumerates them, the feeding assignments named (core-fixes-6 plan S11). The
+batch-details service asks its batch of the sealed manager after its lock (the locks read as stored). A
+plan is also sealed with its batch and destination, chosen among what its writer may see: its day is asked of its own
+unit and day (`hidden_places(..., own=True)`; experiments/tests/test_crud_writes_sealed.py). A stock void reads every line of its operation as stored, so the leg of a
 move into a trial's tank reaches the guard and the stock check reads that tank's feedings and treatments
 (experiments/tests/test_guard_inputs_sealed.py, through the test client, each with X's member). A sealing test calls a
 service inside its person's reading context (`experiments.tests.world.as_person`) or through the client, never as the
@@ -9374,6 +9479,11 @@ no `DB_TEST_NAME`. There is no serial-only group: every test runs in the paralle
   nothing, and the migration tests take minutes each (each migrates the schema back and forth), so a class of them no
   longer keeps one worker busy long after the rest. They still come after every TestCase, as Django orders them, so no
   TestCase meets a database one of them has emptied.
+- **A test that migrates stands on `core.testing.MigrationTestCase`**: whatever it does, every app is migrated back to
+  its leaf before the tables are flushed, and that is asserted (`restore_schema`, `schema_behind_leaves`). One that
+  restored its own app only left inventory 0005 unapplied for the tests after it in its shard (stack run 49090560393);
+  `core/tests_migration_tests.py` finds a TransactionTestCase that runs the executor without the base, and reproduces
+  that incident to show the base heals it.
 - **A slow class is handed out in parts**: a class `config/test_times.json` lists under `parts` (one that took longer
   than 240 s, its set-up included, in CI's records) goes to the workers in that many runs of its tests, each with the
   class's set-up (a TestCase's tests share nothing but that data, which each test gets afresh anyway): the walks of

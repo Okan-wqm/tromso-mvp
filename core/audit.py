@@ -10,6 +10,7 @@ import hashlib
 import hmac
 from datetime import timedelta
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
@@ -246,6 +247,66 @@ def private(text, of=None):
 
 
 _kept_private = private       # `snapshot` takes the private field names under the function's own name
+
+
+# The key of a value that names records some readers may not see (`sealed`).
+SEALED = 'sealed'
+
+
+def sealed(say):
+    """THE stored form of words that may name records of a confidential cell (core-fixes-6a-2 B1, 12c-G2: the withdrawal
+    and fast warnings a person went on past, which name a course, a feeding, a unit or a harvest): `say()` builds them,
+    in English, and is called twice. First as the person of the moment: what they were shown, the records the words name
+    noted as it goes (core.sealing.naming: every word said through the seal names its record, whoever is looking). Then
+    as nobody (core.sealing.as_nobody): the words anybody may read, with no course, unit or harvest of a cell in them.
+    Stored as {'sealed': [[model label, pk], ...], 'words': the first, 'else': the second}, and shown when it is read
+    (`said`): the first to a reader who may read every record named, the second to anyone else. Words derived as the
+    writer saw them were stored plain before, and read by everyone the entry is shown to (REVIEW-1 of core-fixes-6a, M2)."""
+    with source_language():
+        with sealing.naming() as named:
+            words = say()
+        with sealing.as_nobody():
+            neutral = say()
+    found = set()
+    for (label, field), values in named.items():
+        if field != 'pk':                     # a code said: its rows, as stored (the seal's own read of what was named)
+            values = sealing.unsealed(apps.get_model(label)).filter(**{f'{field}__in': sorted(values)}).values_list(
+                'pk', flat=True)
+        found |= {(label, str(pk)) for pk in values}
+    return {SEALED: [list(pair) for pair in sorted(found)], 'words': words, 'else': neutral}
+
+
+def said_by_nobody(say):
+    """`say()` in English as nobody reads it (core.sealing.as_nobody): what a row kept beside a `sealed` entry stores of
+    the same words (an acknowledgement's reason), naming no record of a cell; the entry keeps what the person was
+    shown."""
+    with source_language(), sealing.as_nobody():
+        return say()
+
+
+def said(value):
+    """A `sealed` value's words for whoever is looking now: its writer's words when nothing it named is hidden from them
+    (core.sealing.hidden_among of each model's rows, kept for the request: a page of entries pays one statement a model
+    and record), else the words anybody may read. A record named as UNKNOWN (an entry of before whose records could not
+    be found: farm 0066) is hidden from whoever has any work hidden."""
+    if sealing.who() is None or not value[SEALED]:
+        return value['words']
+    if not any(sealing.reach().hidden.values()):
+        return value['words']
+    asked = {}
+    for label, pk in value[SEALED]:
+        if label == sealing.UNKNOWN:
+            return value['else']
+        asked.setdefault(label, set()).add(pk)
+    for label, ids in asked.items():
+        known = sealing.memo(('log values hidden', label), dict)        # {id: hidden}, this request
+        missing = ids - known.keys()
+        if missing:
+            found = {str(pk) for pk in sealing.hidden_among(apps.get_model(label), missing)}
+            known.update({pk: pk in found for pk in missing})
+        if any(known[pk] for pk in ids):
+            return value['else']
+    return value['words']
 
 
 def snapshot(instance, field_names, labels=None, private=()):

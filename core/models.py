@@ -314,11 +314,17 @@ class AuditLog(models.Model):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
         its words ("Private text", "Email: Private text" when it says what it is), never with its digest: this is the
         one place a stored value becomes text on a page (the activity log and a record's History tab), so no page
-        prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; "."""
+        prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
+        records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
+        reading (core.audit.said)."""
+        from .audit import SEALED, said
+
         def shown(value):
             if isinstance(value, list):
                 nested = bool(value) and all(isinstance(item, list) for item in value)
                 return ('; ' if nested else ', ').join(shown(item) for item in value)
+            if isinstance(value, dict) and SEALED in value:
+                return shown(said(value))
             if isinstance(value, dict):
                 msgid, what = value['msgid'], value.get('of')      # by name: the catalog extraction reads a literal here
                 return f'{gettext(what)}: {gettext(msgid)}' if what else gettext(msgid)

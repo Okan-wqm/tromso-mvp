@@ -15,6 +15,7 @@ from django.db.models import OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 
 from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock.dates import local_today
 
@@ -226,3 +227,99 @@ def lice_counts(unit_ids, first, last):
 def event_sites():
     """The sites of the health events the person looking may see (a subquery for a list's choices: core.sealing)."""
     return HealthEvent.objects.values('site')
+
+
+# ---- where a treatment's medicine came from (plan/medicine-stock/SPEC.md 4.1, 4.5, 4.7) -----------------------------
+def treatment_of(pk, lock=False):
+    """A treatment by its id as the person looking may see it, voided ones too; None when it is hidden from them or
+    gone. `lock`: its row locked (through all_objects, L8): where a taking meets its treatment's void and last day
+    (plan/medicine-stock/SPEC.md 4.6)."""
+    rows = Treatment.all_objects.filter(pk=pk).select_related('medicine')
+    if lock:
+        rows = rows.select_for_update(of=('self',))
+    return rows.first()
+
+
+def treatment_works(pks):
+    """{str(treatment id): the confidential works its records lie in} (core.sealing.works_of), as the caller reads (the
+    store's Enter again asks it as the system: a taking is entered again within its work only, M2)."""
+    from core import sealing
+    return sealing.works_of(Treatment, list(pks))
+
+
+def missing_details(medicine, source, supplier):
+    """The details of where a treatment's medicine came from that are not said, by field name: the source, or who
+    supplied a medicine brought for it; none without a medicine. THE rule of the paperwork warning (H1: gone past, never
+    refused) and of the treatment's marker, which Complete the paperwork takes away."""
+    if medicine is None:
+        return []
+    if not source:
+        return ['medicine_source']
+    if source == MedicineSource.OUTSIDE and supplier is None:
+        return ['outside_supplier']
+    return []
+
+
+def missing_paperwork(treatment):
+    """missing_details of a stored treatment: what its marker says is missing."""
+    return missing_details(treatment.medicine_id, treatment.medicine_source, treatment.outside_supplier_id)
+
+
+@dataclass(frozen=True)
+class AmountUsed:
+    """A treatment's amount used (plan/medicine-stock/SPEC.md 4.3): `how` says where it comes from: 'taken' (a store
+    treatment's live takings, summed), 'not_taken' (a store treatment that took nothing yet: no value) or 'recorded'
+    (typed on a treatment whose medicine was brought, came in medicated feed, or whose source is not recorded)."""
+    value: Decimal = None
+    unit: str = ''                  # an AmountUnit value, the lice report's
+    how: str = 'recorded'
+
+
+# The store counts a medicine in kg or L (inventory.models.Unit); the lice report's units of the same.
+STORE_UNITS = {'kg': AmountUnit.KILO, 'l': AmountUnit.LITRE}
+
+
+def amount_used(treatments):
+    """{treatment id: AmountUsed}: a store treatment's amount is what its live takings took (the store hook, read as
+    the caller reads: the lice report's system block counts a confidential taking too, L6), never typed; every other
+    treatment's is as typed. Raises store.StoreUnavailable when a store treatment is asked and no store is registered."""
+    from . import store
+    stored = [treatment.pk for treatment in treatments if treatment.medicine_source == MedicineSource.STORE]
+    taken = store.provider().taken(stored) if stored else {}
+    found = {}
+    for treatment in treatments:
+        if treatment.medicine_source != MedicineSource.STORE:
+            found[treatment.pk] = AmountUsed(treatment.amount_value, treatment.amount_unit, 'recorded')
+        elif treatment.pk in taken:
+            value, unit = taken[treatment.pk]
+            found[treatment.pk] = AmountUsed(value, STORE_UNITS[unit], 'taken')
+        else:
+            found[treatment.pk] = AmountUsed(None, '', 'not_taken')
+    return found
+
+
+def treatment_units(pks):
+    """{treatment id: [its units' codes]} of these treatments, as the person looking may see them (the store's lot page
+    names a taking's treatment by its medicine and units: SPEC 6.1)."""
+    found = defaultdict(list)
+    for treatment_id, code in (Treatment.units.through.objects.filter(treatment_id__in=list(pks))
+                               .order_by('tank__code').values_list('treatment_id', 'tank__code')):
+        found[treatment_id].append(code)
+    return dict(found)
+
+
+def store_treatments_covering(medicine_id, day):
+    """The live treatments of `medicine_id` whose medicine comes from the store and whose course covers `day`, as the
+    person looking may see them, the newest first: what a voided taking whose treatment was voided may be entered again
+    for (the one recorded in its place; the store's Enter again, SPEC 4.4, M2)."""
+    return list(Treatment.objects.filter(medicine=medicine_id, medicine_source=MedicineSource.STORE,
+                                         start_date__lte=day, end_date__gte=day).order_by('-created_at'))
+
+
+def waiting_for_store(today):
+    """The live store treatments that have taken nothing from the store yet and whose course has begun by `today`
+    (the store's Overview: they wait for their medicine; SPEC 4.3, 8.3), as the person looking may see them, oldest
+    first. The store's takings are followed by name (`draws`, the store's link to a treatment), never imported."""
+    return list(Treatment.objects.filter(medicine_source=MedicineSource.STORE, start_date__lte=today)
+                .exclude(draws__operation__is_deleted=False).select_related('medicine')
+                .prefetch_related('units').order_by('start_date', 'created_at'))

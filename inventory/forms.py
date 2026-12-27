@@ -286,6 +286,11 @@ def units_of(rows):
     return units
 
 
+# A lot's expiry is a day (SPEC 2.3): a label with a month only is that month's last day, never its first, which would
+# read the lot expired a month early (REVIEW-slice1 L5).
+MONTH_ONLY = _('A label with a month only (EXP 03/2027): its last day, 31.03.2027.')
+
+
 class ReceiptLineForm(forms.Form):
     """A line of a delivery: the product (a feed or a medicine), its lot (the number and expiry printed on the bag or
     box; both optional for feed, required for a medicine), the location it goes into, the quantity in the product's
@@ -293,7 +298,7 @@ class ReceiptLineForm(forms.Form):
 
     product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
-    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     location = LocationChoice(label=_('Location'), queryset=StorageLocation.objects.none())
     quantity = forms.DecimalField(label=_('Quantity'), **QUANTITY_FIELD)
     unit = unit_choice()
@@ -389,12 +394,37 @@ class DepartureForm(Dialog):
                 'notes': data['notes'], 'token': data['token'], **self.placed()}
 
 
+# "Treatment" is the reason of takings only, made from the treatment (SPEC 5.17, M6).
+ISSUE_REASONS = [choice for choice in IssueReason.choices if choice[0] != IssueReason.TREATMENT]
+
+
 class IssueForm(DepartureForm):
-    reason = forms.ChoiceField(label=_('Reason'), choices=IssueReason.choices)
+    reason = forms.ChoiceField(label=_('Reason'), choices=ISSUE_REASONS)
     field_order = ['source', 'date', 'at', 'quantity', 'reason', 'notes']
 
     def save(self, user):
         return services.issue(user, reason=self.cleaned_data['reason'], **self.common(user))
+
+
+class TakeForm(DepartureForm):
+    """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2): a lot of the treatment's medicine out of a location, on
+    a day of its course, dated by default on today within the course. No notes: a taking says nothing of its own."""
+
+    field_order = ['source', 'date', 'at', 'quantity']
+
+    def __init__(self, *args, treatment, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.treatment = treatment
+        del self.fields['notes']
+        today = self.fields['date'].initial
+        self.fields['date'].initial = min(max(today, treatment.start_date), treatment.end_date)
+
+    def save(self, user):
+        data = self.cleaned_data
+        location, lot = data['source']
+        return services.draw_for_treatment(user, treatment=self.treatment, location=location, lot=lot,
+                                           day=data['date'], quantity=data['quantity'], token=data['token'],
+                                           **self.placed())
 
 
 class WriteOffForm(DepartureForm):
@@ -476,7 +506,7 @@ class FoundLotForm(forms.Form):
 
     product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
-    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     unit = unit_choice()
     quantity = forms.DecimalField(label=_('Counted'), **QUANTITY_FIELD)
 

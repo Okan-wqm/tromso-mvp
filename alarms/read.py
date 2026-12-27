@@ -39,10 +39,16 @@ def nobody_notified(alarm):
     return not Notification.objects.filter(alarm=alarm).exists()
 
 
+def persists(alarm, seen):
+    """Whether an alarm's notification is tried until it is sent, never given up: a critical one while nobody has
+    acknowledged its alarm (`seen`), open or cleared (N7: clearing does not end it). The outbox's rule and the page's."""
+    return alarm.severity == 'critical' and not seen
+
+
 def status(notification):
     """'sent' once a transport took it (or a flood message covered it); 'failed' once its severity's delivery attempts
-    failed, for a critical alarm's only once the alarm is acknowledged or cleared (alarms/outbox.py: until then it is
-    tried again); else 'queued'."""
+    failed, for a critical alarm's only once the alarm is acknowledged (`persists`: until then it is tried again); else
+    'queued'."""
     attempts = DeliveryAttempt.objects.filter(notification=notification)
     if attempts.filter(outcome__in=[Outcome.SENT, Outcome.GROUPED]).exists():
         return SENT
@@ -50,8 +56,8 @@ def status(notification):
         return FAILED                          # given up: its attempts used up, or its alarm cleared before the first
     failed = attempts.filter(outcome=Outcome.FAILED).count()
     alarm = notification.alarm
-    persists = alarm.severity == 'critical' and is_open(alarm) and not acknowledged(alarm)
-    return FAILED if failed >= current_rules().delivery_attempts(alarm.severity) and not persists else QUEUED
+    used_up = failed >= current_rules().delivery_attempts(alarm.severity)
+    return FAILED if used_up and not persists(alarm, acknowledged(alarm)) else QUEUED
 
 
 def connected():

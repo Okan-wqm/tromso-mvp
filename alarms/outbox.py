@@ -205,9 +205,8 @@ def backlog(channels=None):
 
 
 def _persists(notification):
-    """A critical alarm's notification while nobody has acknowledged its alarm, open or cleared (N7: clearing does not
-    end it): never given up."""
-    return notification.alarm.severity == Severity.CRITICAL and not notification.acknowledged
+    """Whether it is never given up (`read.persists`)."""
+    return read.persists(notification.alarm, notification.acknowledged)
 
 
 def exhausted(notification, rules):

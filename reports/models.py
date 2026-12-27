@@ -116,7 +116,7 @@ class Report(AuditedModel):
     # kilos the farm holds (compute.biomass.HARVEST_CONDITION, audit F-086).
     no_cleaner_feed = models.BooleanField(_('No feed was given to the cleaner fish'), default=False)
     # Set when the filing is recorded: the deadline then, and whether the filing came after it (the day in Oslo). Empty for a
-    # notice (filed at once) and for a filing recorded before this was kept.
+    # notice (filed at once), for a correction (its first filing's, compute.deadline) and for a filing recorded before this was kept.
     deadline_on = models.DateField(_('Deadline'), null=True, blank=True)
     filed_late = models.BooleanField(_('Filed late'), null=True, blank=True)
 

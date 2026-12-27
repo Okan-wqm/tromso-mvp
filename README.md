@@ -5363,7 +5363,7 @@ and stored with its hashes, and the filing logged with the hash. A report that i
 by telephone**, which is recorded as it was told, what was missing kept in the log entry. A database trigger keeps a filed report,
 its content and its answers unchanged whatever writes them. A report filed **before its period is over** (never the lice week or
 the planned slaughter, which are filed within or before theirs) is warned of on its page and recorded, "Filed before the period
-ended" in the log; the due list keeps it, with the day it was filed, until its correction is filed after the period ended.
+ended" in the log; the due list keeps it, with the day it was filed, until its correction is filed after the period ended. A **correction** has no deadline of its own: whether the report came in time is the first filing's.
 
 **Exports** (Read): a printable page, CSV (section, the authority's field name, value; text guarded against spreadsheet formulas,
 numbers left numbers) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting

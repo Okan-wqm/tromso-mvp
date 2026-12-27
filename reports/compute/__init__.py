@@ -105,7 +105,10 @@ def deadline_of(kind, place, period):
 
 def deadline(report):
     """The report's deadline (Report.deadline, the list, the page, the filing): the one recorded when it was filed, which
-    later records do not move, else deadline_of."""
+    later records do not move, else deadline_of. A correction has none of its own: the deadline was the first filing's, which
+    keeps it and whether it was late (HRP-11)."""
     if report.submitted_at is not None and report.deadline_on is not None:
         return report.deadline_on
+    if report.corrects_id:
+        return None
     return deadline_of(report.kind, report.facility if report.facility_id else report.site, report.period)

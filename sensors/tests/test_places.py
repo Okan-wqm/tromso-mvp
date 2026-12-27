@@ -16,7 +16,7 @@ from django.utils import timezone
 from alarms.sources import _probe_history
 from farm.tests.helpers import point_of
 from sensors import bindings, chart, read, trail
-from sensors.models import Binding, Channel, ChannelState
+from sensors.models import Binding, Channel, ChannelState, Device
 
 from . import make_channel, make_device
 from .test_read import ReadCase, insert
@@ -276,3 +276,19 @@ class LiveValuesTests(PlaceCase):
                 self.assertNotContains(page, '15.8')
         self.state(self.temp, 14.1, now)
         self.assertContains(self.client.get(reverse('sensors:live')), '14.1')
+
+
+class GapTests(ReadCase):
+    """MON-C3: a gap is counted from the freshness and one interval of the device."""
+
+    def test_messages_that_came_in_time_shade_nothing(self):
+        """Stored on change, a message every 7 s, fresh for one heartbeat of 60 s: a row every 63 s, and none was missed."""
+        Channel.objects.filter(pk=self.temp.pk).update(fresh_heartbeats=1)
+        Device.objects.filter(pk=self.device.pk).update(expected_interval_s=7)
+        begin = self.start + timedelta(days=5)
+        insert(self.temp.channel_no, [(begin + timedelta(seconds=63 * n), 9.0) for n in range(120)])
+        end = begin + timedelta(seconds=63 * 120)
+        self.assertEqual(read.series(self.t1, 'temperature_c', begin, end, now=end, max_points=2000).gaps, [])
+        later = end + timedelta(seconds=68 - 63 + 60)                              # the next one never came
+        found = read.series(self.t1, 'temperature_c', begin, later, now=later, max_points=2000)
+        self.assertEqual(found.gaps, [(begin + timedelta(seconds=63 * 119), later)])

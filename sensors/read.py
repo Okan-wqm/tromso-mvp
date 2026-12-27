@@ -198,6 +198,7 @@ class Segment:
     ph_scale_from: datetime | None = None    # when that pH channel's scale changed (its values from before: none)
     order: tuple = ()             # its probe's place in the one order of the target's (`order_of`): equal ones are merged
     binding: object = field(default=None, compare=False)   # the stay itself (its `target`: the place it was bound to)
+    every_s: int = 0              # its device sends about this often
 
 
 @dataclass(frozen=True)
@@ -299,7 +300,7 @@ def stay_of(binding, rank, bound, start, end):
         return None
     return Segment(channel.channel_no, begin, finish, binding.role, bound.origin, channel.fresh_s,
                    channel.reduction == Reduction.DEADBAND, binding.valid_from > start, scale, since,
-                   order_of(rank, bound, binding, scale), binding)
+                   order_of(rank, bound, binding, scale), binding, channel.device.expected_interval_s)
 
 
 def segments_and_cuts(conditions, quantity, start, end):
@@ -360,6 +361,13 @@ class Bucket:
     origin: str
     fresh_s: int
     segments: tuple = ()          # every Segment its readings are from, in the order they count
+    every_s: int = 0              # how often its last reading's device sends
+
+    @property
+    def held(self):
+        """How long after its last reading the next may come with nothing missing: it is fresh until then, and what says the
+        same again is stored one message late at the most (MON-C3)."""
+        return timedelta(seconds=self.fresh_s + self.every_s)
 
     @property
     def channels(self):
@@ -535,7 +543,7 @@ def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None):
     found, cuts = segments_and_cuts(places(target)[0], quantity, start, end)
     rows, beside = place_rows(found, width, tier, zone)
     buckets = [Bucket(begin, _bucket_end(begin, width, tier, zone), total / n, low, high, int(n), first, last,
-                      segment.channel_no, segment.role, segment.origin, segment.fresh_s, every)
+                      segment.channel_no, segment.role, segment.origin, segment.fresh_s, every, segment.every_s)
                for begin, n, total, low, high, first, last, segment, every in rows]
     chart = Chart(target, quantities.get(quantity), start, end, width, tier, zone, buckets,
                   gaps(buckets, start, end, now), segments=found, reduced=any(s.reduced for s in found), cuts=cuts,
@@ -554,18 +562,18 @@ def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None):
 
 
 def gaps(buckets, start, end, now):
-    """[(from, to)]: spacings between drawn values longer than the channel's freshness, and before the first and after the
-    last one inside the window (up to now). Never filled."""
+    """[(from, to)]: spacings between drawn values longer than the channel's freshness and one interval of its device
+    (`Bucket.held`), and before the first and after the last one inside the window (up to now). Never filled."""
     if not buckets:
         return []
     found = []
     limit = min(end, now)
-    if buckets[0].first_ts - start > timedelta(seconds=buckets[0].fresh_s):
+    if buckets[0].first_ts - start > buckets[0].held:
         found.append((start, buckets[0].first_ts))
     for before, after in zip(buckets, buckets[1:]):
-        if after.first_ts - before.last_ts > timedelta(seconds=before.fresh_s):
+        if after.first_ts - before.last_ts > before.held:
             found.append((before.last_ts, after.first_ts))
-    if limit - buckets[-1].last_ts > timedelta(seconds=buckets[-1].fresh_s):
+    if limit - buckets[-1].last_ts > buckets[-1].held:
         found.append((buckets[-1].last_ts, limit))
     return found
 

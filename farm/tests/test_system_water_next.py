@@ -69,13 +69,11 @@ class SystemWaterNextTests(FrozenClock, TestCase):
     def test_a_probe_on_a_system_without_a_loop_point_is_drawn(self):
         # The audit's WAT-C5: the page said "nothing was measured or sampled here" beside a working probe.
         from sensors import bindings
-        from sensors.models import Device
-        from sensors.tests import make_channel, make_connection
+        from sensors.tests import make_channel, make_connection, make_device, make_format
         from sensors.tests.test_read import insert
 
-        connection = make_connection('Loop broker')
-        channel = make_channel(Device.objects.create(name='Loop probe', code='LP-1', connection=connection,
-                                                     site=self.system.site), 'conductivity_us_cm', code='LP-1-C')
+        device = make_device(make_connection('Loop broker'), make_format('Loop format'), self.system.site, code='LP-1')
+        channel = make_channel(device, 'conductivity_us_cm')
         since = MOMENT - timedelta(days=1)
 
         def places():

@@ -21,6 +21,18 @@ from .middleware import sent_from
 from .models import AuditLog
 
 
+class ChangePasswordView(auth_views.PasswordChangeView):
+    """Django's page where a person signed in changes their password, written to the activity log in the same transaction
+    (0-G3): an account taken over on an unlocked tablet left no trace of it, and Users kept the day of the old one."""
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            response = super().form_valid(form)
+            audit.record(self.request.user, AuditLog.Action.PASSWORD, self.request.user, accountmail.PASSWORD_CHANGED,
+                         entity_type=audit.entity_type_of(form.user))
+        return response
+
+
 class SetPasswordView(auth_views.PasswordResetConfirmView):
     """Django's page behind the link of an account e-mail (core.accountmail), shown in the language saved on the
     account the link is for: the admin chose it with the invitation, and the mail was written in it. Only a link

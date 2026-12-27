@@ -131,7 +131,7 @@ has put the account's address right:
 | Where | What is kept |
 |---|---|
 | `account_mails` (the platform admin reads it in the database viewer and on the users tab) | one row per invitation that went, or was tried, to that address: `address`, and `error` when a mail server's reply repeated it |
-| the activity log, on that user's rows (read by every role with Activity log) | Created and Changed: the account's `Email` then and after (main's decision, F-050); Invited: `Sent to` (the admin's row, and the platform's own "Not sent" row when the mail did not go out); Password set: `Link sent to`, when the stranger used the link |
+| the activity log, on that user's rows (read by the platform admin, `audit.restrict`) | Created and Changed: the account's `Email` then and after (main's decision, F-050); Invited: `Sent to` (the admin's row, and the platform's own "Not sent" row when the mail did not go out); Password set: `Link sent to`, when the stranger used the link |
 
 It is kept on purpose: it is the evidence of where a link to an account went, and the only trace when a stranger used
 that link before the address was put right. Correcting the account does not remove it, and no page does.

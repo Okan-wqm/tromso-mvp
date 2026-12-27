@@ -36,6 +36,9 @@ def said(standing):
             text = _('Password set %(when)s through an emailed link.') % {'when': when(standing.set_at)}
         else:
             text = _('Password set')
+        if standing.changed_at:
+            changed = _('Changed by the person %(when)s.') % {'when': when(standing.changed_at)}
+            text = f'{text} {changed}' if standing.set_at else changed
         return {'chip': '', 'text': text}
     if state == Standing.INACTIVE:
         return {'chip': '', 'text': _('Not invited: the account is inactive.')}

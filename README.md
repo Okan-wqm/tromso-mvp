@@ -8932,7 +8932,8 @@ their own, see Alarms).
   the link went to) and shows on the person's row on Users: "Password set 10.11.2026 14:05 through an emailed link",
   and, when the account's address has been changed since, "through the link sent to wrong@…, which is not this
   account's address now". An invitation that went to a mistyped address and was used before the address was put
-  right is seen there. There is no "take the password back" action: the right person uses "Forgot your password?"
+  right is seen there. A password the person changes themselves (Change password, `core.views.ChangePasswordView`) is
+  logged too, and the row adds "Changed by the person 12.11.2026 08:30." There is no "take the password back" action: the right person uses "Forgot your password?"
   (the owner's decision if more is wanted).
 
 ### A mail leaves after the request, never in it

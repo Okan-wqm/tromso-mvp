@@ -139,7 +139,7 @@ Read, except the users' and the roles' entries (addresses, roles, "Sent to"), wh
 | Invitation sent (each time) | Invited: by whom, to which address (never the link) | core/resources.py:197-206 |
 | Invitation not sent | the platform's own row with the kind of failure | core/accountmail.py:496-516 |
 | Password set through a link | Password set: by the person, "Link sent to" the address | core/views.py:30-36 |
-| Password changed on the change page | **nothing** (GAPS 0-G3) | Django's `PasswordChangeView`, unchanged |
+| Password changed on the change page | Password set: by the person, "Changed" by the person, who typed the old one | core/views.py `ChangePasswordView` |
 | Sign-in, sign-out, failed sign-in | **nothing** (GAPS 0-G4) | no `user_logged_in`/`user_login_failed` receiver in the project |
 | "Forgot your password?" asked, reset mail sent | **nothing** in the log: the `account_mails` row and the server's log only (GAPS 0-G13) | core/accountmail.py:572-585 |
 
@@ -183,7 +183,7 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 |---|---|---|---|
 | 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection, and nothing enforces that front (no deploy check refuses a public bind). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:9-14 (asserted in step 0.2: the form has `username` and `password` only) |
 | 0-G2 | medium | **No lockout** after failed sign-ins in the application itself (no django-axes or equivalent); only the proxy's per-address rate limit. Django's admin at `/admin/` has the same form. | config/settings.py:119-120 (no such middleware); deploy/proxy/templates/farm.conf.template:9 |
-| 0-G3 | medium | **A password changed on the change page is not in the activity log** (a password set through a link is). Also the Users row keeps saying "Password set <date of the link>" after a later change. | config/urls.py:34 (Django's view, no audit); core/views.py:30-36 (only the link path logs); core/accountmail.py:629-655 |
+| 0-G3 | closed (audit) | A password changed on the change page was not in the activity log (a password set through a link was), and the Users row kept saying "Password set <date of the link>" after a later change. The change is logged now and the row says when the person changed it. | core/views.py `ChangePasswordView`; core/accountmail.py `password_changed` |
 | 0-G4 | medium | **Sign-in, sign-out and failed sign-ins are not logged** anywhere the platform admin can read (no `user_logged_in` / `user_login_failed` receiver). "Last sign-in" on the Users list is the only trace. | no receiver in the project (grep `user_logged_in`) |
 | 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1104-1116 (`versioned` only when the model has `version`); core/resources.py:19-21, 79-81 |
 | 0-G6 | low | **A deleted role cannot be restored**: a `Group` is deleted outright, and its people lose it. Only the log says what it held. | core/resources.py:19-27; core/admin.py:75-77 |

@@ -995,6 +995,46 @@ class PasswordSetTests(AccountMailCase):
         self.assertIn('Password set', own)
         self.assertNotIn('through', own)
 
+    def test_a_password_the_person_changes_is_logged_and_said_on_the_row(self):
+        """0-G3: a password changed on the change page left no row, and Users kept the day of the link."""
+        kari, sent = self.invite()
+        self.set_password(link_in(sent))
+        kari.refresh_from_db()
+        self.client.force_login(kari)
+        change = reverse('password_change')
+        refused = self.client.post(change, {'old_password': 'wrong', 'new_password1': 'bambaska-789',
+                                            'new_password2': 'bambaska-789'})
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(len(self.password_rows()), 1)                       # nothing changed, nothing logged
+        page = self.client.post(change, {'old_password': NEW_PASSWORD['new_password1'], 'new_password1': 'bambaska-789',
+                                         'new_password2': 'bambaska-789'})
+        self.assertRedirects(page, reverse('password_change_done'))           # still signed in here
+        self.assertEqual(self.password_rows()[1:], [('kari', 'password', 'user', 'kari', {
+            'Changed': [None, {'msgid': 'by the person, who typed the old one'}]})])
+        row = row_of(self.users(), 'kari')
+        self.assertIn('through an emailed link', row)
+        self.assertIn('Changed by the person', row)
+        people = get_user_model().objects.filter(pk=kari.pk)
+        self.assertEqual(accountmail.standing(people.get()), accountmail.standing(accountmail.with_password_set(people).get()))
+        # a link used after it: the row is the link's again
+        self.client.logout()
+        self.client.post(reverse('password_reset'), {'email': 'kari@example.com'})
+        self.set_password(link_in(mail.outbox[-1]))
+        self.assertNotIn('Changed by the person', row_of(self.users(), 'kari'))
+
+    def test_an_account_made_on_the_command_line_says_only_the_change(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('password_change'), {'old_password': 'eski-sifre-123',
+                                                      'new_password1': 'bambaska-789', 'new_password2': 'bambaska-789'})
+        self.admin.refresh_from_db()
+        row = row_of(self.users(), 'root')
+        self.assertIn('Changed by the person', row)
+        self.assertNotIn('link', row)
+
+    def test_the_admin_sites_own_change_page_leads_to_the_one_that_logs(self):
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.get('/admin/password_change/'), reverse('password_change'))
+
     def test_the_row_in_norwegian_and_turkish(self):
         _kari, sent = self.invite()
         self.set_password(link_in(sent))

@@ -150,11 +150,19 @@ def _holds(rule, channel, state, online, now, opened, binding, watches=None):
     return past, value
 
 
-def _further(rule, peak, value):
-    if value is None:
+def _further(rule, event, value):
+    """The furthest value of an open event now: the lowest of a "below", the highest of an "above", and of a rate the one
+    furthest from the value the move began at (audit of 2026-12-26, MON-11: 80 to 40 to 10 said 40), read again from the
+    readings where the value changed."""
+    peak = event.peak
+    if value is None or value == peak:
         return peak
     if peak is None:
         return value
+    if rule.kind == AlarmKind.RATE:
+        began = read.value_at(event.channel_no, event.opened_at - timedelta(seconds=rule.for_s),
+                              since=event.binding.valid_from if event.binding is not None else None)
+        return max(peak, value, key=lambda each: abs(each - began[1])) if began is not None else max(peak, value)
     return min(peak, value) if rule.kind == AlarmKind.LOW else max(peak, value)
 
 
@@ -268,7 +276,7 @@ def evaluate(now=None, oxygen=None):
                                               peak=value)
                     opened_count += 1
                 elif holds:
-                    event.peak = _further(rule, event.peak, value)
+                    event.peak = _further(rule, event, value)
                     event.save(update_fields=['peak'])
                 elif event is not None:
                     close(event, now)

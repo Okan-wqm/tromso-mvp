@@ -139,6 +139,21 @@ class RateTests(Times):
         alarms.evaluate(self.at(0))
         self.assertTrue(self.opened())
 
+    def test_the_furthest_value_of_a_fall_is_its_lowest_and_of_a_rise_its_highest(self):
+        """MON-11: 80, 40, 10 kept 40 as the furthest. It is the value furthest from the one the move began at, and the
+        water coming back does not lose it."""
+        for values, furthest in (((80, 40, 10, 45), 10), ((10, 50, 90, 60), 90)):
+            with self.subTest(values=values):
+                AlarmEvent.objects.all().delete()
+                AlarmRule.objects.filter(channel=self.flow).update(is_active=False)
+                self.start += timedelta(hours=1)
+                self.rule(60, kind='rate', threshold=20)
+                for second, value in zip((0, 60, 70, 80), values):
+                    self.store([(second, value)])
+                    self.live(second, value)
+                    alarms.evaluate(self.at(second))
+                self.assertEqual(AlarmEvent.objects.get().peak, furthest)
+
 
 class UnstoredCrossingTests(Times):
     """A crossing smaller than the deadband is not stored until the heartbeat (up to a day later by a channel's own

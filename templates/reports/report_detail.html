@@ -72,7 +72,8 @@
     {% endnotice %}
     {% endif %}
     <div class="form-grid">{% for field in submit_form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}</div>
-    <div class="form-actions"><button type="submit" class="button button-inline"{% if problems %} disabled{% endif %}>{% trans "Record as filed" %}</button></div>
+    {% if problems and object.kind in event_kinds %}<p class="panel-help">{% trans "It is not ready: only a notice given by telephone can be recorded now. What is missing is kept with the filing." %}</p>{% endif %}
+    <div class="form-actions"><button type="submit" class="button button-inline"{% if problems and object.kind not in event_kinds %} disabled{% endif %}>{% trans "Record as filed" %}</button></div>
   </form>
 {% endplate %}
 {% endif %}

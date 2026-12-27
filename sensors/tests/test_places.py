@@ -185,12 +185,14 @@ class ChangeOfProbeTests(PlaceCase):
 
     def test_a_probe_replaced_during_a_day_keeps_the_days_low(self):
         new, cut = self.another(), self.day + 6 * H + 20 * M
+        Channel.objects.update(fresh_heartbeats=20)                                    # 20 min: readings come every 10
         insert(self.temp.channel_no, every(self.day - 2 * D, self.day + D, 10.0))
         insert(new.channel_no, every(self.day, self.day + 3 * D, 3.0))
         bindings.unbind(self.user, self.temp, cut)
         bindings.move(self.user, new, cut, point=self.mid1)
         day = self.day_of(self.day)
-        self.assertEqual((day.n, day.vmin, day.vmax, day.channels), (144, 3.0, 10.0, (self.temp.channel_no, new.channel_no)))
+        self.assertEqual((day.n, day.vmin, day.vmax), (144, 3.0, 10.0))
+        self.assertEqual(day.channels, (self.temp.channel_no, new.channel_no))
         self.assertAlmostEqual(day.avg, (38 * 10 + 106 * 3) / 144, places=9)
         hours = self.day_of(cut, 30)                                                   # 3 h buckets: 06:00 to 09:00
         self.assertEqual((hours.end - hours.start, hours.n, hours.vmin, hours.vmax), (3 * H, 18, 3.0, 10.0))
@@ -212,7 +214,8 @@ class ChangeOfProbeTests(PlaceCase):
         insert(self.temp.channel_no, every(self.day, self.day + 6 * H, 10.0))
         insert(backup.channel_no, every(self.day, self.day + D, 3.0))
         day = self.day_of(self.day)
-        self.assertEqual((day.n, day.vmin, day.vmax, day.other), (144, 3.0, 10.0, True))
+        self.assertEqual((day.n, day.vmin, day.vmax), (144, 3.0, 10.0))
+        self.assertTrue(day.other)
         self.assertAlmostEqual(day.avg, (36 * 10 + 108 * 3) / 144, places=9)
 
     def test_the_csv_names_every_probe_of_a_bucket(self):
@@ -222,7 +225,7 @@ class ChangeOfProbeTests(PlaceCase):
         insert(backup.channel_no, every(self.day, self.day + 2 * D, 3.0))
         self.signed_in()
         answer = self.client.get(reverse('sensors:chart_csv'), {
-            'target': f'unit:{self.t1.pk}', 'quantity': 'temperature_c', 'range': '365d'})
+            'target': f'unit:{self.t1.pk}', 'quantity': 'temperature_c', 'range': '1y'})
         rows = [(row['messages'], row['lowest'], row['channel'], row['role'], row['source'])
                 for row in csv.DictReader(io.StringIO(answer.content.decode()))]
         self.assertEqual(rows, [('144', '3.0', f'{self.temp.channel_no}+{backup.channel_no}', 'primary+backup', 'sensor'),
@@ -239,7 +242,7 @@ class ChangeOfProbeTests(PlaceCase):
         insert(total.channel_no, every(cut, self.day + 2 * D, 8.0))
         found = self.drawn(365, quantity='ph')
         self.assertEqual([(bucket.vmin, bucket.vmax) for bucket in found.buckets], [(8.2, 8.2), (8.0, 8.0)])
-        self.assertIn('Drawn: Middle, Middle (total scale). Also measured, not drawn: Middle (total scale), 8.00.',
+        self.assertIn('Drawn: Middle, Middle (total scale). Also measured, not drawn: Middle (total scale), 8.00 pH.',
                       chart.notes(found))
 
     def test_the_salted_history_and_the_trail_count_the_hour_of_a_change_whole(self):

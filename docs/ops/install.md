@@ -20,7 +20,7 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   it**: a ufw rule cannot close it. Exposure is therefore chosen where the port is published, in `farm.env`:
   `HTTPS_BIND`/`HTTP_BIND` (default `127.0.0.1`: nobody outside the server) and `MQTT_BIND_ADDRESS` (the WireGuard
   address). Set `HTTPS_BIND` to the WireGuard address for VPN access, and to `0.0.0.0` only for public access
-  ([access.md](access.md), C). Rules that must hold whatever Docker does go in the `DOCKER-USER` chain.
+  ([access.md](access.md), C), which the release refuses unless `PUBLIC_ACCESS_ACCEPTED=1` is there too. Rules that must hold whatever Docker does go in the `DOCKER-USER` chain.
 - **No way out for the proxy and the broker.** Their networks (`front`, `mqtt-edge`) are not masqueraded
   (`deploy/compose.yml`), so a packet from them to the internet has no return path; the web server's mail, the
   backup and the alarm worker's dead man and notifications leave by `egress`. **No masquerade alone stops only the

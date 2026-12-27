@@ -8976,7 +8976,9 @@ Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot
 be read or is empty, stop the server). The stack gives every secret as a Docker secret file this way. The deploy
 check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E007) and a missing digest key, or one equal to the secret
-key or shorter than 32 characters (core.E009). `core/tests_production_settings.py` holds all of this, each unsafe value
+key or shorter than 32 characters (core.E009). In the release step it refuses a proxy that anyone may reach
+(`HTTPS_BIND` or `HTTP_BIND` 0.0.0.0, `::` or a public address, core.E011) unless `PUBLIC_ACCESS_ACCEPTED=1` says the
+farm means it (`docs/ops/access.md`, C). `core/tests_production_settings.py` holds all of this, each unsafe value
 by its id; the go-live stack workflow (`.github/workflows/go-live-stack.yml`) proves the running stack from outside.
 
 Should the server be started without the checks all the same and without its mail

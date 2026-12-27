@@ -395,6 +395,10 @@ SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if _pro
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', '1') == '1'
 SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', '0') == '1'
 SILENCED_SYSTEM_CHECKS = [] if SECURE_HSTS_PRELOAD else ['security.W021']
+# Where the stack's proxy listens, as the release step is told it (deploy/compose.yml): an address anyone may reach is
+# refused (core/checks.py, core.E011) unless the farm's own file accepts it by name.
+PROXY_BINDS = {name: os.environ[name] for name in ('HTTPS_BIND', 'HTTP_BIND') if os.environ.get(name)}
+PUBLIC_ACCESS_ACCEPTED = os.environ.get('PUBLIC_ACCESS_ACCEPTED', '0') == '1'
 CSRF_TRUSTED_ORIGINS = [origin.strip().rstrip('/') for origin in
                         os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
 if not CSRF_TRUSTED_ORIGINS and _production and PUBLIC_BASE_URL:

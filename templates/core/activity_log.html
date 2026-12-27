@@ -5,7 +5,9 @@
 {% block heading %}{% trans "Activity log" %}{% endblock %}
 {% block content %}
 <p class="panel-help">{% trans "Every change anyone made: who, when, which record and the old and new values. Entries cannot be edited or deleted." %}</p>
+{% if record %}<p class="panel-help">{% blocktrans trimmed %}Only the changes of {{ record }}.{% endblocktrans %}</p>{% endif %}
 <form method="get" class="filters">
+  {% if filters.record %}<input type="hidden" name="record" value="{{ filters.record }}">{% endif %}
   <div class="field">
     <label for="f-q">{% trans "Record" %}</label>
     <input id="f-q" type="search" name="q" value="{{ filters.q }}" placeholder="{% trans "Name or code" %}">

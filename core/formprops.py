@@ -95,7 +95,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         'history': None if obj is None else {
             'label': _('History'),
             'intro': _('The latest changes to this %(name)s.') % {'name': name},
-            'link': {'href': history_url, 'label': _('See all in the activity log')},
+            'link': {'href': history_url, 'label': _('See all in the activity log')} if history_url else None,
             'empty': _('No changes recorded yet.'), 'critical': _('Critical'), 'empty_value': _('empty'),
             'entries': [{'key': str(entry.pk), 'action': str(entry.get_action_display()),
                          'critical': entry.severity == 'critical', 'by': by(entry.user_name), 'when': when(entry.created_at),

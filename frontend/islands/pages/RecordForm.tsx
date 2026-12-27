@@ -54,7 +54,7 @@ export interface RecordFormProps {
   /** the tab to open: the tab of the field whose change asked for a draft refresh (a tab with an error comes first) */
   openTab?: string | null;
   delete: { href: string; label: string } | null;
-  history: { label: string; intro: string; link: { href: string; label: string }; empty: string; critical: string;
+  history: { label: string; intro: string; link: { href: string; label: string } | null; empty: string; critical: string;
     empty_value: string; entries: Entry[] } | null;
   /** what a refused save asks first (the withdrawal guard's question), above the form's tabs */
   question?: Question | null;
@@ -474,7 +474,7 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
   if (history) {
     items.push({ id: 'history', label: history.label, content: (
       <>
-        <p className="help">{history.intro} <a href={history.link.href}>{history.link.label}</a></p>
+        <p className="help">{history.intro}{history.link ? <> <a href={history.link.href}>{history.link.label}</a></> : null}</p>
         {history.entries.length ? (
           <List ordered label={history.label}>
             {history.entries.map((entry) => (

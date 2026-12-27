@@ -192,6 +192,52 @@ def user_data(**overrides):
     return data
 
 
+class RecordHistoryTests(TestCase):
+    """COR-6: "See all in the activity log" searched the record's name of today, so after a rename it left out every change
+    made before; and it was offered to who may not open the log (403)."""
+
+    def setUp(self):
+        self.root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.site = Site.objects.create(name='Bergen', code='BG')
+        self.other = Site.objects.create(name='Bergen Two', code='B2')
+        for number, name in enumerate(('Alpha', 'Beta')):
+            audit.record(self.root, AuditLog.Action.UPDATE, self.site, {'Name': ['x', name]}, label=f'{name} (BG)')
+        audit.record(self.root, AuditLog.Action.UPDATE, self.other, {}, label='Beta (B2)')
+        self.url = reverse('farm:site_edit', args=[self.site.pk])
+        self.record = f'site:{self.site.pk}'
+
+    def link(self, client, look):
+        page = client.get(self.url, {'ui': look})
+        return page.context['history_url'] if look == 'classic' else (page.context['props']['history']['link'] or {}).get('href', '')
+
+    def test_it_leads_to_every_entry_of_the_record_whatever_it_was_called(self):
+        self.client.force_login(self.root)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(self.link(self.client, look))
+                self.assertEqual([entry.entity_label for entry in page.context['page']], ['Beta (BG)', 'Alpha (BG)'])
+                self.assertContains(page, 'Only the changes of Beta (BG).')
+                self.assertContains(page, f'name="record" value="{self.record}"')         # another filter narrows it
+        narrowed = self.client.get(reverse('core:activity_log'), {'record': self.record, 'q': 'alpha'})
+        self.assertEqual([entry.entity_label for entry in narrowed.context['page']], ['Alpha (BG)'])
+
+    def test_who_may_not_open_the_log_is_offered_no_link(self):
+        editor = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        editor.user_permissions.set(Permission.objects.filter(codename__in=['view_site', 'change_site']))
+        self.client.force_login(editor)
+        for look in ('classic', 'next'):
+            self.assertEqual(self.link(self.client, look), '', look)
+            self.assertNotContains(self.client.get(self.url), 'See all in the activity log')
+
+    def test_a_malformed_record_is_no_filter_and_an_unknown_one_finds_nothing(self):
+        self.client.force_login(self.root)
+        for value in ('', 'site', ':', 'site:', ':7'):
+            self.assertEqual(len(self.client.get(reverse('core:activity_log'), {'record': value}).context['page']), 3, value)
+        page = self.client.get(reverse('core:activity_log'), {'record': 'site:nothing'})
+        self.assertEqual(len(page.context['page']), 0)
+        self.assertContains(page, 'No changes match these filters.')
+
+
 class RevisionTests(TestCase):
     """audit.revision(): the change signal the monitoring wall polls on."""
 

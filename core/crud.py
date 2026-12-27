@@ -31,7 +31,7 @@ import copy
 import uuid
 from dataclasses import dataclass, field as dataclass_field
 from functools import wraps
-from urllib.parse import quote
+from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
@@ -911,8 +911,12 @@ class FormView(ResourceView):
         (a refused row list, a protocol's table, an experiment's team: `UpdateView.as_page`), and the record's Save
         then went to that address and failed (flow fault B-04)."""
         r = self.resource
-        history = []
+        history, history_url = [], ''
         if obj is not None:
+            # All of the record's entries, by the record itself and never by its name of today, which a rename changes
+            # (COR-6); offered to who may open the log.
+            if self.request.user.has_perm('core.view_auditlog'):
+                history_url = f"{reverse('core:activity_log')}?{urlencode({'record': f'{r.entity_type()}:{obj.pk}'})}"
             history = AuditLog.objects.filter(entity_type=r.entity_type(), entity_id=str(obj.pk))[:20]
             extra = {**r.edit_extras(self.request, obj), **extra}
         # A tab without the route (it cannot be edited, or created) never shows this form from another address.
@@ -929,15 +933,14 @@ class FormView(ResourceView):
                     self.request, form, action=action, name=r.name, obj=obj, list_url=self.url('list'),
                     delete_url=self.url('delete', obj.pk) if obj is not None and obj.pk is not None and r.allows('delete')
                     and self.request.user.has_perm(r.perm('delete')) and r.allowed(self.request, obj, 'delete') else '',
-                    history=history,
-                    history_url=f"{reverse('core:activity_log')}?type={quote(r.entity_type(), safe='/')}&q={quote(str(obj), safe='/')}"
-                    if obj is not None else '', open_tab=extra.get('open_tab', ''), panels=panels,
+                    history=history, history_url=history_url, open_tab=extra.get('open_tab', ''), panels=panels,
                     question=formpanels.question(extra.get('withdrawal_change')) if extra.get('question_template') else None)))
         # The words of the tab's row lists (RowList.words): one source for both looks, read by crud/_row_list.html and
         # farm/_contacts.html as `row_words.<key>`.
         row_words = {rows.key: formpanels.template_words(formpanels.list_words(rows, obj)) for rows in r.row_lists}
         return render_page(self.request, r.form_template, self.context(
-            form=form, object=obj, history=history, form_action=action, row_words=row_words, **extra))
+            form=form, object=obj, history=history, history_url=history_url, form_action=action, row_words=row_words,
+            **extra))
 
     def draft_page(self, form, obj=None):
         """The form rendered again from a draft (TabbedForm.refresh_on), open on the tab of the field

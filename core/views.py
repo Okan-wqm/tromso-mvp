@@ -71,11 +71,19 @@ def _day(request, value, end=False):
 
 @permission_required('core.view_auditlog', raise_exception=True)
 def activity_log(request):
-    """Every recorded change, newest first, filterable by person, record type, action and dates."""
+    """Every recorded change, newest first, filterable by person, record type, action and dates; `?record=<type>:<id>` is
+    one record's, whatever it was called then (the History of its form leads here, COR-6)."""
     readable = audit.readable(request.user)
     entries = readable
     filters = {key: request.GET.get(key, '').strip()
-               for key in ('q', 'user', 'type', 'action', 'severity', 'from', 'to')}
+               for key in ('q', 'user', 'type', 'action', 'severity', 'from', 'to', 'record')}
+    kind, _colon, pk = filters['record'].rpartition(':')
+    record = ''
+    if kind and pk:
+        entries = entries.filter(entity_type=kind, entity_id=pk)
+        record = entries.order_by('-created_at', '-pk').values_list('entity_label', flat=True).first() or pk
+    else:
+        filters['record'] = ''
     if filters['q']:
         entries = entries.filter(matching(filters['q'], 'entity_label'))
     if filters['user']:
@@ -104,6 +112,7 @@ def activity_log(request):
     return render(request, 'core/activity_log_next.html' if ui.is_next(request) else 'core/activity_log.html', {
         'page': page,
         'filters': filters,
+        'record': record,        # what the one record is called now, as the log's newest entry names it
         'query': query.urlencode(),
         'users': readable.order_by('user_name').values_list('user_name', flat=True).distinct(),
         'types': [(name, gettext(name)) for name in

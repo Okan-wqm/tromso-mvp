@@ -61,7 +61,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   fresh at the sample's time: the sample's own, else the latest at the point. A salinity is fresh water's 0 where every
   unit of the water is fresh water and no salt was added; else none is assumed. When the form is sent without what it
   needs, the field is asked for ("Needed with the oxygen: …"), and the basis found is stored with the sample
-  (farm/water/services.py:190-213; farm/water/read.py:274-283, 2850-2890).
+  (farm/water/services.py:190-213; farm/water/read.py:274-283, 2850-2890). When the sample a basis came from is voided,
+  the oxygen is worked out again with what is fresh there at its own time and says so; with nothing found it is never OK
+  (WAT-1, 27.12.2026; before, the voided value went on judging it). The void page names the oxygens it touches.
 - **A pH on another scale** is stored on the NBS scale with what was measured beside it; **a phosphate typed as PO₄** is
   stored as P with what was typed (farm/water/services.py:135-196; farm/water/parameters.py:164-203). Not walked.
 - **A form sent twice** records once (its token) (farm/water/services.py:295-298).

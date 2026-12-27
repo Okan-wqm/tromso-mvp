@@ -860,7 +860,8 @@ def void_sample(request, pk):
     sample = get_object_or_404(WaterMeasurement.objects.select_related(*read.POINT_RELATED), pk=pk)
     back = _next(request, history_url(sample.point))
     context = _context(heading=_('Void water sample'), sample=sample, back_url=back,
-                       values=[(parameters.get(code), value) for code, value in sample.values().items()])
+                       values=[(parameters.get(code), value) for code, value in sample.values().items()],
+                       oxygens=read.oxygens_worked_from(sample))
     if request.method == 'POST':
         form = SampleVoidForm(request.POST)
         if form.is_valid():

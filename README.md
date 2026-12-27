@@ -2709,7 +2709,15 @@ published values):
   or salinity. With nothing fresh to work it out with, the forms ask for the value ("Needed with the oxygen: no fresh
   temperature here at that time ..."); a sample written otherwise (an import, a test) is kept without a basis and its
   other unit says what it needs. When both units are entered and differ by more than 10 %, both are
-  kept and flagged.
+  kept and flagged. **A basis whose own sample is voided is not taken any more** (WAT-1, 27.12.2026: 25.0 °C typed for
+  5.0 went on giving 5.80 mg/L 70.2 %, OK, after it was voided, where it is 45.4 %, critical): the read asks the same
+  question again (`Context.trace`, `read.oxygen_basis`: what is fresh there at the oxygen's own time), says so ("The
+  temperature it was worked out with (25.0 °C) was voided: it is worked out again without it."), and with nothing found
+  the other unit is judged within its bounds or cannot be evaluated, never OK as before. The stored row stays as it was
+  written. The basis names its sample (`oxygen_basis_*_sample`, a conductivity's too; 0068): a row written before has
+  none, and its sample is found by the time and the value among its own water's samples (`read.voided_bases`; a salinity
+  from a conductivity cannot be found so and stays). The void page names the oxygens it touches
+  (`read.oxygens_worked_from`).
 
 **The page** has three tabs: **Latest** (one row per point: the middle point of every unit (a unit without one
 has a row that says so) and every other point, of a loop, a unit or a piece of equipment, that has a sample in the

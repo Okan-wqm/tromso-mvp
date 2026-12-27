@@ -70,6 +70,15 @@ BASIS_ONLY = _('at least: the safe-side basis')
 NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
 
 
+def basis_voided(code, value):
+    """That the temperature or the salinity an oxygen was worked out with was voided since (read.Context.trace)."""
+    if code == parameters.TEMPERATURE:
+        said = _('The temperature it was worked out with (%(value)s °C) was voided: it is worked out again without it.')
+    else:
+        said = _('The salinity it was worked out with (%(value)s ‰) was voided: it is worked out again without it.')
+    return said % {'value': _rounded(value, 1)}
+
+
 def salinity_not_assumed(days, salted=(), unsalted=(), unstated=()):
     """Why a value that needs a salinity is refused where none was measured and none is assumed (read.assumed_salinity):
     the words after "cannot be evaluated:", naming the units of its water salt was added to (review 2 of

@@ -3379,8 +3379,15 @@ was a server error that lost the typed delivery, G-B), an **issue** (taken out f
 **write-off** (expired, damaged, contaminated, spilled, returned to the pharmacy (a medicine), handed in for destruction,
 other), a **return to the supplier** (it leaves the store; never a medicine), a
 **transfer** (one lot from one location to another, on the same site or another, owner decision Q-S6) or a
-**count** (one location at the end of a day). Its lines (`InventoryLine`) say how much of which lot came into
+**count** (one location at a time of a day). Its lines (`InventoryLine`) say how much of which lot came into
 (+) or left (−) which location, or was counted there. Nothing about the quantity is stored anywhere else.
+
+**A delivery that is not as it should be is asked about, never refused** (`_delivery_warnings`; 5-G2, 5-G4, 5-G10 of the
+behaviour document): from a supplier marked suspended or blocked, of a lot already expired on the day it came, or of a
+medicated feed without its lot number or its expiry date (Q-S5 keeps both optional for feed). The dialog says what is
+unusual and shows a box for each (`DELIVERY_ACKS`); ticked, it is stored on the delivery, with who and when, said in
+Movements, and the activity log's entry is critical with the words. A return to such a supplier and an expired lot a count
+finds are recorded without a question: the goods leave, or are on the shelf.
 
 **A medicine never leaves the store by an issue nor by a return to the supplier** (plan/medicine-stock/SPEC.md D12;
 REVIEW-1 H2): a medicine given to fish leaves with its treatment (**Take from the store**, below), so a sedative cannot go out "for samples" around a treatment and its withdrawal; one handed back to
@@ -3451,7 +3458,10 @@ estimate of which lots were fed (a record names no lot), so a departure is check
 lines alone (it may never take a lot in a location below 0, on its day or later), and the feeding draws only
 what no later departure of the same lot needs. A count sets every lot of its location to the quantity
 counted (0 for one it does not list) at its time; its variance is the counted quantity less the book just
-before it, the feeding given before it included, **worked out on read, never stored** (owner decision Q-S7). One
+before it, the feeding given before it included, **worked out on read, never stored** (owner decision Q-S7). It
+answers for every lot the book has there at that time: one it does not list, a lot delivered while the dialog was open,
+refuses it and is named ("The book also has Grower 4 (GR-4), lot L2 (700 kg) in WH-1: count it too, 0 when none is
+left."; `services._check_counted`, inside the write's locks: such a lot was set to 0 without a word, INV-1). One
 person records a count; there is no approval step. **The truth is the time it happened** (REVIEW-2 of
 core-fixes-3): every entry and every count has the time of its day it happened (`InventoryOperation.ordered_at`,
 a minute on the clock of its first location's site), and a day is read in that order, two of one minute in the
@@ -3539,7 +3549,10 @@ the activity log.
 
 **Void** is the farm's one void (`farm.stock.services.voided`, on the clock of the operation's sites): a
 reason, within the backdating window, struck through in the history, "Voided" in the log; refused when a
-later departure needs its stock (the message names it), or when a deleted location would hold stock again. A
+later departure needs its stock (the message names it), or when it would give a deleted location back what it took out of
+it. Stock a deleted location holds again by itself (a feeding voided after its silo was deleted, a delivery dated before the
+feedings that emptied it) stops nothing: the overview names it and says to have the location restored, its Stock row
+offers no action, and `check_inventory` names it too (INV-3: it refused every later write of that feed, at every site). A
 lot left without live lines is voided with it, so its number can be delivered again with another expiry. A
 correction is a void and a new entry; nothing is edited.
 
@@ -3552,11 +3565,15 @@ reasons on their fields, back to the page it came from):
   delivery or reorder level) is named too, with all its feeding inside the correction window as the shortfall ("32 kg
   of Grower 4 fed at Bergen since 12.11.2026, and none of it was ever delivered to the store …": `read.undelivered`
   folds it as an item without a line, by the same fold; `inventory/tests/test_undelivered_feed.py`); per site and item the stock on hand, the feed of the last 7 days and the **days of
-  cover** (on hand ÷ the kilos fed a day there over the last 7 days); low stock (on hand of an item in a
+  cover** (on hand ÷ the kilos fed a day there over the last 7 days, or over the days since the feed was first given
+  there when it is newer, 1 at least, the page then saying "over 2 days, since it was first fed": divided by 7, 700 kg of a
+  feed started today at 100 kg a day read 49 days, INV-V4), a row at 0 too for an item with a reorder level
+  there and for a feed fed there in those days (INV-2: the last kilo gone, the row and its warning went with it); low stock (on hand of an item in a
   location below its reorder level, owner decision Q-S4: what a purchasing agent will read to propose
   orders); over capacity; lots expiring within the platform setting's days (30 until the owner sets another) and
   expired lots with stock, medicines' and feed's alike; the value on hand per site and currency (on hand × what the lot
-  cost when delivered), never added across currencies. A medicine has its own row per site (on hand in its unit), with
+  cost when delivered), never added across currencies: a lot bought in two has a value in each (100 kg at 10 NOK and
+  100 kg at 1 EUR, 150 kg left: 750 NOK and 75 EUR). A medicine has its own row per site (on hand in its unit), with
   no days of cover: it is never fed, and its day-by-day book has no feeding columns.
 - **Stock**: a row per lot in a location (location, item, lot, expiry with an Expired badge, on hand, last
   movement, value) with Transfer, Issue, Write off and Return, each with the lot and its location already
@@ -3566,13 +3583,18 @@ reasons on their fields, back to the page it came from):
   voided ones struck through, and the feeding estimated to have drawn it) are pages of their own.
 - **Movements**: the operations, newest first, 50 a page, each with its lines, supplier and document number,
   who recorded it and when, notes, and Void while allowed; filters site, location, operation, item, supplier,
-  from and to (whole farm days), Show voided. The operation "Feeding (from the records)" lists the feed given
-  per site, feed and day, each linked to its feeding records.
+  from and to (whole farm days), Show voided; site, location and item are asked of one and the same line (INV-5). The
+  operation "Feeding (from the records)" lists the feed given per site, feed and day, each linked to its feeding records; a
+  filter a feeding cannot answer is said above the list (of a location its site's feeding, of a supplier none, no voided
+  one).
 - **Counts**: each count with its variance per lot (book, counted, difference), who counted, Void while
-  allowed, and Count a location. The count dialog lists the lots the book has in the location at the end of
-  the chosen day (changing the location or the day renders it again, nothing saved); each must be filled in,
+  allowed, and Count a location. The count dialog lists the lots the book has in the location at the
+  count's time (changing the location, the day or the time renders it again, nothing saved); each must be filled in,
   0 when none is left; lots found that the book did not have there are added as rows (a feed, a lot number
-  and expiry: a known lot is reused, an unknown one is made, its supplier unknown).
+  and expiry: a known lot is reused, an unknown one is made, its supplier unknown). Drawn again, by a change of the day or
+  the time or by a refusal, it lists the lots the book has by then and keeps the figures typed (`views._listed`); a count
+  sent before the lots of the location chosen were drawn is refused, never stored with another location's figures (`listed`,
+  written with the lots: `CountForm.clean`, INV-V1).
 
 **Who may do what:** the area Storage (Production · Operations): Read the page, Create records a delivery,
 an issue, a write-off, a return, a transfer or a count, Delete voids one; the area Storage locations (Company
@@ -6160,7 +6182,9 @@ the device.
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
   application deletes readings.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
-  gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh.
+  gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh. Of a value
+  that waited at the broker without a device time nobody knows how old it is: it does not count as new, on the Sensors
+  pages as in the farm's water, feeding and alarms (one rule, `sensors.read.State`).
 - The database viewer counts a hypertable by the database's estimate and leaves the readings out (billions of rows).
 - **How long the disk lasts** is the pilot's own figure: `manage.py sensors_storage --days 7` in its first week (the
   go-live checklist; the farm's record). The panel's measured bytes a row: about 10 B compressed for a dense channel, 25
@@ -7926,7 +7950,9 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   (`data-omit-empty`, the database viewer's filters), choices and rows that belong to another field's
   value (`data-depends-on`; a choice cleared because it no longer fits is a change too, so a chain such as
   site → location → batch fits itself all the way down), fields that render the form again with what was
-  entered (`data-refresh`, sent once per change however many fields it cleared),
+  entered (`data-refresh`, sent once per change however many fields it cleared; the dialog saves nothing while such a
+  redraw is on its way or was lost, draws only the last one asked for, and says above its buttons when the server did not
+  answer, the form kept as typed: `Modal.send`, `frontend/test/modal.browser.test.ts`),
   link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
   in a hidden tab opens the tab;
 - `auth.ts` the show/hide password button;
@@ -9120,7 +9146,9 @@ Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot
 be read or is empty, stop the server). The stack gives every secret as a Docker secret file this way. The deploy
 check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E007) and a missing digest key, or one equal to the secret
-key or shorter than 32 characters (core.E009). `core/tests_production_settings.py` holds all of this, each unsafe value
+key or shorter than 32 characters (core.E009). In the release step it refuses a proxy that anyone may reach
+(`HTTPS_BIND` or `HTTP_BIND` 0.0.0.0, `::` or a public address, core.E011) unless `PUBLIC_ACCESS_ACCEPTED=1` says the
+farm means it (`docs/ops/access.md`, C). `core/tests_production_settings.py` holds all of this, each unsafe value
 by its id; the go-live stack workflow (`.github/workflows/go-live-stack.yml`) proves the running stack from outside.
 
 Should the server be started without the checks all the same and without its mail

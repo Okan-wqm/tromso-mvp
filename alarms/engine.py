@@ -17,7 +17,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from django.db import connection, transaction
-from django.db.models import Exists, Max, OuterRef
+from django.db.models import Exists, Max, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from core import elapsed
@@ -25,7 +26,8 @@ from farm.water import freshness
 from sensors import alarms as sensor_alarms
 
 from . import outbox, read, routing, rules as alarm_rules, services, sources
-from .models import OPEN, Acknowledgement, Alarm, Escalation, Notification, NotificationKind, Severity, Source
+from .models import (OPEN, Acknowledgement, Alarm, DeliveryAttempt, Escalation, Notification, NotificationKind, Outcome,
+                     OutboxEntry, Severity, Source)
 
 logger = logging.getLogger(__name__)
 LOCK = 4_261_607_201          # the alarm loop's advisory lock key (any constant no other code takes)
@@ -123,6 +125,45 @@ def _remind(alarms, now, summary, ended):
     summary.queued += len(services.queue_many(queued))
 
 
+def _repeat(alarms, now, summary, rules):
+    """An alarm open and unacknowledged (`alarms`, not snoozed now) though its last level was told: that level's people
+    now are told again, each time its severity's "Tell again after" has passed since the level was last told, until
+    somebody acknowledges it or it clears (audit of 2026-12-26, section D: after the last level a critical was never
+    told again). A person whose word about it still waits in the outbox gets no second one, so nothing piles up while no
+    transport is connected."""
+    alarms = [alarm for alarm in alarms if rules.repeat_after(alarm.severity)]
+    if not alarms:
+        return
+    told = Notification.objects.filter(alarm__in=alarms).exclude(kind=NotificationKind.SNOOZED)
+    found = {row['alarm']: row for row in told.values('alarm').annotate(last=Max('pk'), rounds=Max('round')).order_by()}
+    # The last one written, never the latest time: a clock set back leaves one ahead of the clock (ALM-4).
+    # Counted from when it went, if it has: a word that waited for its transport is not told again a minute later.
+    went = DeliveryAttempt.objects.filter(notification=OuterRef('pk'), outcome__in=[Outcome.SENT, Outcome.GROUPED])
+    last = dict(Notification.objects.filter(pk__in=[row['last'] for row in found.values()]).values_list(
+        'alarm', Coalesce(Subquery(went.values('attempted_at')[:1]), 'queued_at')))
+    alarms = [alarm for alarm in alarms if alarm.pk in last
+              and elapsed.since(last[alarm.pk], now) >= rules.repeat_after(alarm.severity)]
+    if not alarms:
+        return
+    levels = dict(Escalation.objects.filter(alarm__in=alarms).values('alarm').annotate(top=Max('level'))
+                  .values_list('alarm', 'top'))
+    waiting = set(OutboxEntry.objects.filter(notification__alarm__in=alarms).values_list(
+        'notification__alarm', 'notification__recipient', 'notification__channel'))
+    router = routing.Router(now, alarms)
+    queued = []
+    for alarm in alarms:
+        level = levels.get(alarm.pk, 0)
+        if router.next_level(alarm, level) is not None:
+            continue                                                        # it goes to the next level (`_route`)
+        for user, channel, rule in router.deliveries(alarm, level):
+            if (alarm.pk, user.pk, channel) not in waiting:
+                waiting.add((alarm.pk, user.pk, channel))
+                queued.append(Notification(alarm=alarm, recipient=user, channel=channel, level=level, rule=rule,
+                                           queued_at=now, kind=NotificationKind.REPEATED,
+                                           round=found[alarm.pk]['rounds'] + 1))
+    summary.queued += len(services.queue_many(queued))
+
+
 def _unsuppressed(alarms):
     """The alarms whose people are notified: all but a warning level while the same subject's critical level is open (a
     unit's quantity, a device's clock)
@@ -171,9 +212,10 @@ def _untold(now):
 
 
 def notify(now, summary, rules):
-    """The pass's notify step: the open, unacknowledged alarms routed to their people and reminded (`_route`,
-    `_remind`), the snoozed ones held, and the criticals that cleared untold (`_untold`). It reads the open alarms (alarms.models OPEN) and the acknowledgements of those,
-    each by its key, never every alarm, clearance and acknowledgement ever recorded (review 1, F1)."""
+    """The pass's notify step: the open, unacknowledged alarms routed to their people, reminded and told again
+    (`_route`, `_remind`, `_repeat`), the snoozed ones held, and the criticals that cleared untold (`_untold`). It reads
+    the open alarms (alarms.models OPEN) and the acknowledgements of those, each by its key, never every alarm, clearance
+    and acknowledgement ever recorded (review 1, F1)."""
     # A warning waits for its critical while that is open, acknowledged or not (audit of 2026-12-26, ALM-9: an answered
     # critical sent its own warning at once).
     waiting = [alarm for alarm in _unsuppressed(list(
@@ -185,6 +227,7 @@ def notify(now, summary, rules):
     told = [alarm for alarm in waiting if alarm.pk not in snoozed]
     _route(told + _untold(now), now, summary, rules, {alarm_id: row.ends_at() for alarm_id, row in ended.items()})
     _remind(told, now, summary, ended)
+    _repeat(told, now, summary, rules)
 
 
 def run_once(now=None, outside=None, unchecked=None):

@@ -6674,7 +6674,9 @@ from which device, how late) is logged. The server side is built; the push trans
   alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the
   escalation time and the delivery attempts (Alarm severity rules, one row each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
-  30 s, 30 min, 5), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze
+  30 s, 30 min, 5), how long after its last level was told an alarm nobody acknowledged is told to that level again, and
+  again (critical 15 min, at most 240; warning 0, never; `alarms` 0031, `engine._repeat`; not while a word about it still
+  waits for that person, nor while it is snoozed), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze
   (critical 240 min, warning 720 min, owner decision Q5; `alarms` 0017; bounded at 480 and 1440) and a flood (3 alarms of
   one kind within 120 s, both severities; `alarms` 0018) with a critical's follow-up time (5 s, at most 8 s; a
   warning's 0; `alarms` 0021), per parameter the deadband (Alarm deadbands: dissolved oxygen 0.2 mg/L and 2 %, temperature 0.3 °C, pH

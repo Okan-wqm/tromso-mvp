@@ -81,7 +81,7 @@ GIVE_UP_CHUNK = 100
 # coordinator's decision on the recheck, 2026-11-24).
 SUMMARY_AFTER = timedelta(hours=24)
 FIRST_TRY = 'not sent: its alarm had cleared before the first attempt'
-STALE_WORD = 'not sent: its alarm has cleared, so the word about its snooze is no longer true'
+STALE_WORD = 'not sent: its alarm has cleared or been acknowledged, so its word is no longer true'
 LEFT = 'not sent: this person is no longer active'
 
 
@@ -147,8 +147,10 @@ def _late_warning():
 
 
 def _stale_word():
-    """Words about a snooze whose alarm has cleared since: "snoozed" or "still open" is no longer true (N4)."""
-    return Q(_cleared()) & ~Q(kind=NotificationKind.ALARM)
+    """Words no longer true: about a snooze whose alarm has cleared since ("snoozed", "still open": N4), and an alarm told
+    again that has cleared or been acknowledged since."""
+    return (Q(_cleared()) & ~Q(kind=NotificationKind.ALARM)) | (
+        Q(Exists(Acknowledgement.objects.filter(alarm=OuterRef('alarm'))), kind=NotificationKind.REPEATED))
 
 
 def _left():
@@ -358,6 +360,9 @@ def _said(notification, flood, clearance, moment):
         return _('Snoozed (opened %(opened)s): %(summary)s') % said
     if notification.kind == NotificationKind.RESUMED:
         return _('Still open after its snooze (opened %(opened)s): %(summary)s') % said
+    if notification.kind == NotificationKind.REPEATED:
+        return _('%(severity)s, still open and not acknowledged (opened %(opened)s): %(summary)s') % {
+            'severity': alarm.get_severity_display(), **said}
     if alarm.severity == Severity.CRITICAL and clearance is not None:
         return _('Critical, now cleared: %(summary)s. Opened %(opened)s, cleared %(cleared)s.') % {
             **said, 'cleared': moment(clearance.cleared_at)}
@@ -472,15 +477,15 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     groups, transports = defaultdict(list), {}
     for notification in live:
         try:
-            if notification.alarm_id in snoozed and notification.kind == NotificationKind.ALARM:
+            about_snooze = notification.kind in (NotificationKind.SNOOZED, NotificationKind.RESUMED)
+            if notification.alarm_id in snoozed and not about_snooze:
                 delivery.snoozed += 1                 # a word about the snooze goes out at once
             elif not is_due(notification, rules, moment()):
                 delivery.retrying += 1
             else:
                 transports.setdefault(notification.channel, transport_for(notification.channel))
                 kind = floods.key(notification.alarm)
-                apart = notification.kind != NotificationKind.ALARM
-                groups[(notification.recipient_id, notification.channel, kind, notification.pk if apart else 0)].append(
+                groups[(notification.recipient_id, notification.channel, kind, notification.pk if about_snooze else 0)].append(
                     notification)
         except Exception as error:
             logger.exception('Notification %s could not be judged in this round; it is tried again.', notification.pk)

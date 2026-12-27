@@ -153,12 +153,13 @@ class ClosedDaysLeft:
 
 
 def closed_days_left(ends):
-    """ClosedDaysLeft of `ends`, [(binding, the moment it ends at)]: the closed days of its channel at its place from the
-    day of that moment on, up to the day it ended before (a binding already over)."""
+    """ClosedDaysLeft of `ends`, [(binding, the moment it ends at, where its channel goes then or None)]: the closed days of
+    its channel at its place from the day of that moment on, up to the day it ended before (a binding already over). None
+    for a channel that stays at the place (another role)."""
     wanted = Q()
-    for binding, at in ends:
+    for binding, at, to in ends:
         if binding is None or at is None or binding.channel.quantity != parameters.TEMPERATURE or not (
-                binding.point_id or binding.system_id):
+                binding.point_id or binding.system_id) or binding.target == to:
             continue
         zone = clock(binding.channel.device, binding.target)
         here = Q(channel_no=binding.channel.channel_no, point=binding.point_id, system=binding.system_id,
@@ -235,7 +236,7 @@ def move(user, channel, at, role=Binding.Role.PRIMARY, note='', closed_days_ack=
         refused = refusals(channel, place, role, at)
         if refused:
             raise ValidationError({field: message for field, message in refused})
-        left = _asked_closed_days([(current, at)], closed_days_ack)
+        left = _asked_closed_days([(current, at, place)], closed_days_ack)
         if current is not None:
             _close(user, current, at)
         binding = _start(user, channel, at, role, note, place)
@@ -252,7 +253,7 @@ def unbind(user, channel, at, closed_days_ack=''):
         if current is None:
             raise ValidationError(_('The channel is not bound anywhere now.'))
         _check_moment(at, current)
-        left = _asked_closed_days([(current, at)], closed_days_ack)
+        left = _asked_closed_days([(current, at, None)], closed_days_ack)
         _close(user, current, at)
         _record_channel(user, channel, current, None, left)
     return current
@@ -349,7 +350,7 @@ def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note='', cl
             raise ValidationError(_('The device is not placed anywhere now.'))
         if target is not None and not any(step.moves for step in steps):
             raise ValidationError(_('The device has no channel to place.'))
-        left = _asked_closed_days([(step.current, at) for step in steps], closed_days_ack)
+        left = _asked_closed_days([(step.current, at, step.place) for step in steps], closed_days_ack)
         for step in steps:
             if step.current is not None:
                 _close(user, step.current, at)

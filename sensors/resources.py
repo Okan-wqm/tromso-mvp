@@ -357,7 +357,7 @@ class BindingResource(Resource):
     @classmethod
     def change_severity(cls, before, obj):
         """An end moved back over closed probe days is logged as critical, as a move over them is (sensors/bindings.py)."""
-        return bindings.severity_of(bindings.closed_days_left([(before, obj.valid_to)]))
+        return bindings.severity_of(bindings.closed_days_left([(before, obj.valid_to, None)]))
 
     @classmethod
     def queryset(cls):

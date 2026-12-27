@@ -42,8 +42,10 @@ class ClosedDaysLeftTests(SourcesCase):
             bindings.move(self.user, self.probe, self.at, point=point_of(self.t2))
         self.assertEqual(list(asked.exception.message_dict), [ACK])
         self.assertIn('T-01', asked.exception.message_dict[ACK][0])
-        left = bindings.closed_days_left([(self.probe.bindings.get(), self.at)])
+        left = bindings.closed_days_left([(self.probe.bindings.get(), self.at, None)])
         self.assertEqual([row.day for row in left.rows], [self.day(2), self.day(1)])
+        stays = self.probe.bindings.get()                                                   # another role at its place
+        self.assertFalse(bindings.closed_days_left([(stays, self.at, stays.target)]))
         bindings.move(self.user, self.probe, self.at, point=point_of(self.t2), closed_days_ack=left.fingerprint)
         self.assertLeft(2)
         # from today on: no closed day of its new place holds its readings
@@ -76,7 +78,7 @@ class ClosedDaysLeftTests(SourcesCase):
 
     def test_an_end_edited_back_too_and_only_the_days_between(self):
         end = datetime.combine(self.day(1), time(9), tzinfo=self.zone())
-        left = bindings.closed_days_left([(self.probe.bindings.get(), end)])
+        left = bindings.closed_days_left([(self.probe.bindings.get(), end, None)])
         binding = bindings.unbind(self.user, self.probe, end, closed_days_ack=left.fingerprint)
         url = reverse('sensors:binding_edit', args=[binding.pk])
         data = {'valid_to': self.typed, 'note': 'it was out before', 'version': Binding.objects.get().version}

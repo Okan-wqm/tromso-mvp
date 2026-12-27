@@ -494,7 +494,8 @@ class BindForm(AsksClosedDays, TabbedForm):
         for field, message in bindings.refusals(channel, target, cleaned.get('role'),
                                                 cleaned.get('valid_from') or timezone.now()):
             self.add_error(field, message)
-        self.ask_closed_days(cleaned, [(channel.bindings.filter(valid_to__isnull=True).first(), cleaned.get('valid_from'))])
+        self.ask_closed_days(cleaned, [
+            (channel.bindings.filter(valid_to__isnull=True).first(), cleaned.get('valid_from'), target)])
         cleaned['target_kind'], cleaned['target_object'] = bindings.kind_of(target), target
         return cleaned
 
@@ -528,7 +529,7 @@ class BindingForm(AsksClosedDays, TabbedForm):
     def clean(self):
         cleaned = super().clean()
         # the binding as it is stored: its end moved back leaves the closed days between (one moved on leaves none)
-        self.ask_closed_days(cleaned, [(Binding.objects.get(pk=self.instance.pk), cleaned.get('valid_to'))])
+        self.ask_closed_days(cleaned, [(Binding.objects.get(pk=self.instance.pk), cleaned.get('valid_to'), None)])
         return cleaned
 
     def clean_valid_to(self):
@@ -594,9 +595,9 @@ class DeviceMoveForm(AsksClosedDays, forms.Form):
                 cleaned['valid_from'] = on_site_clock(wall, bindings.clock(device, place))
             except ValidationError as error:
                 self.add_error('valid_from', error)
-        self.ask_closed_days(cleaned, [] if device is None else [
-            (binding, cleaned.get('valid_from')) for binding in Binding.objects.filter(
-                channel__device=device, valid_to__isnull=True).select_related('channel__device')])
+        at = cleaned.get('valid_from')
+        self.ask_closed_days(cleaned, [] if device is None or not chosen or at is None else [
+            (step.current, at, step.place) for step in bindings.plan_device(device, place, at)])
         return cleaned
 
 

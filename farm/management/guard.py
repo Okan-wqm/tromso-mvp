@@ -39,5 +39,6 @@ def asked(command, call):
     except ValidationError as refused:                  # the service's own words, never a traceback (WAT-C2)
         raise CommandError('Nothing was written: ' + ' '.join(refused.messages)) from None
     except PermissionDenied as refused:
-        raise CommandError(f'Nothing was written: {refused or "the person named by --by does not have the right to do this."}'
-                           ) from None
+        # (an exception is always true, one without a text too: its text is asked)
+        said = str(refused) or 'the person named by --by does not have the right to do this.'
+        raise CommandError(f'Nothing was written: {said}') from None

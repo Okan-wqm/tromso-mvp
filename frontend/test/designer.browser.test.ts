@@ -203,6 +203,65 @@ test('the designer in a browser', { skip: skipWithout(BROWSERS) }, async (t) => 
       assert.ok(await tab.locator('[data-designer-preview] article').count());
     });
 
+    // What the canvas draws, by widget, beside what the form would save.
+    const drawnAndSaved = async (): Promise<[string[], string[]]> => {
+      const drawn = await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.designer-item')).map((node) =>
+        `${node.dataset.id}:${['--x', '--y', '--w', '--h'].map((name) => node.style.getPropertyValue(name)).join(',')}`));
+      return [drawn.sort(), (await layoutOf(tab)).widgets.map((each) => `${each.id}:${each.x},${each.y},${each.w},${each.h}`).sort()];
+    };
+
+    await t.test('a drag that changes the reading order is saved where it is dropped (MON-7)', async () => {
+      await tab.reload();
+      await tab.waitForSelector('#designer-w1');
+      const box = await tab.locator('#designer-w2').boundingBox();              // from behind w1 to before it
+      assert.ok(box);
+      await tab.mouse.move(box.x + 10, box.y + 10);
+      await tab.mouse.down();
+      for (const step of [1, 2, 3]) {
+        await tab.mouse.move(box.x + 10 - step * 50, box.y + 10);
+      }
+      await tab.mouse.up();
+      assert.equal((await layoutOf(tab)).widgets.find((each) => each.id === 'w2')?.x, 0);
+      const [drawn, saved] = await drawnAndSaved();
+      assert.deepEqual(drawn, saved);
+      assert.deepEqual(await tab.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.designer-item'))
+        .map((node) => node.dataset.id)), ['w2', 'w1']);                    // and the page's order follows once it is dropped
+      assert.equal(await tab.evaluate(() => document.activeElement?.id), 'designer-w2');
+    });
+
+    await t.test('a drag that loses the pointer shows what is saved (MON-7)', async () => {
+      const before = await drawnAndSaved();
+      const box = await tab.locator('#designer-w2').boundingBox();
+      assert.ok(box);
+      await tab.evaluate(() => document.addEventListener('pointerdown', (event) => {
+        document.body.dataset.pointer = String(event.pointerId);
+      }, { capture: true, once: true }));
+      await tab.mouse.move(box.x + 10, box.y + 10);
+      await tab.mouse.down();
+      await tab.mouse.move(box.x + 260, box.y + 10);
+      assert.notDeepEqual((await drawnAndSaved())[0], before[0]);             // drawn where it would drop
+      await tab.evaluate(() => document.querySelector('#designer-w2')?.releasePointerCapture(Number(document.body.dataset.pointer)));
+      await tab.mouse.move(box.x + 310, box.y + 10);
+      await tab.mouse.up();
+      assert.deepEqual(await drawnAndSaved(), before);
+      await tab.focus('#designer-w2');
+      await tab.keyboard.press('ArrowRight');                                // and the next change is an ordinary one
+      assert.notDeepEqual((await drawnAndSaved())[1], before[1]);
+    });
+
+    await t.test('Ctrl+Z goes on after it took the widget with the focus away (MON-17)', async () => {
+      await tab.reload();
+      await tab.waitForSelector('#designer-w1');
+      const first = (await drawnAndSaved())[1];
+      await tab.focus('#designer-w1');
+      await tab.keyboard.press('ArrowRight');
+      await tab.click('[data-designer-palette] [data-type="health"]');        // the new widget has the focus
+      await tab.keyboard.press('Control+z');
+      assert.equal(await tab.evaluate(() => document.querySelector('[data-designer]')?.contains(document.activeElement)), true);
+      await tab.keyboard.press('Control+z');
+      assert.deepEqual((await drawnAndSaved())[1], first);
+    });
+
     await t.test('no serious accessibility violation', async () => {
       await tab.addScriptTag({ path: resolve('node_modules/axe-core/axe.min.js') });
       const found = await tab.evaluate(async () => {

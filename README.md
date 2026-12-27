@@ -2217,7 +2217,8 @@ bounds hold 10 digits, 4 of them decimals, so a conductivity's limit fits:
 | `phosphate_p_mg_l` | Phosphate (mg/L PO₄ as P) | 2 | 0 … 100 | 7 days |
 
 "Fresh" is the seeded default of Setup › Reference data › Water freshness, the user's rows (`farm/water/freshness.py`);
-a live value is fresh for its channel's heartbeats instead. **A worked-out value is never fresher than its oldest
+a live value is fresh for its channel's heartbeats instead. A row made longer is asked first with one box and logged as
+critical, never refused (9-G3; `farm/forms/freshness.py`, the channel's form too). **A worked-out value is never fresher than its oldest
 input** (the coordinator's decision of 2026-11-26). Each worked-out parameter declares the measured values it is worked
 out from (`farm/water/parameters.py` `inputs`; the NH₃-N and the NH₄-N: the TAN, the pH, the temperature and the
 salinity), and it stops being fresh at the first moment one of them does (`freshness.derived_until`), never later than
@@ -6120,6 +6121,10 @@ the device.
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
   application deletes readings.
+- A channel whose values would be fresh for longer than they were and than its quantity's default (its heartbeat, three
+  times) is asked first with one box and logged as critical, never refused; one fresh for less than two of its device's
+  intervals, or than its heartbeat and one interval, is saved and said: messages that come in time would show as "no
+  recent data". A gap of a chart is counted from the freshness and one interval of the device.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh.
 - The database viewer counts a hypertable by the database's estimate and leaves the readings out (billions of rows).

@@ -245,7 +245,7 @@ class ChannelPageTests(PagesCase):
              'heartbeat_s': 120, 'range_min': 4.0, 'range_max': 10.0, 'state': 'active'},
             {'name': 'pH T-01 inlet', 'note': '', 'unit_factor': '0.01', 'unit_offset': '-1', 'address_protocol': 'mqtt',
              'address': '{}', 'reduction': 'all', 'deadband': '0', 'heartbeat_s': '600', 'range_min': '',
-             'range_max': '', 'state': 'maintenance'},
+             'range_max': '', 'state': 'maintenance', 'longer_fresh_ack': 'on'},          # 1800 s: over pH's usual 900
             {'name': 'pH T-01 inlet', 'note': '', 'unit_factor': 0.01, 'unit_offset': -1.0, 'address': {},
              'reduction': 'all', 'deadband': 0.0, 'heartbeat_s': 600, 'range_min': None, 'range_max': None,
              'state': 'maintenance'})

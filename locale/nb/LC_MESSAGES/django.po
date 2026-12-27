@@ -1677,6 +1677,10 @@ msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
 
 #, python-format
+msgid "%(place)s: %(first)s to %(last)s (%(count)d days)"
+msgstr "%(place)s: %(first)s til %(last)s (%(count)d dager)"
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlagt"
 
@@ -2055,6 +2059,18 @@ msgstr ""
 "tabellen (%(low)s–%(high)s °C)."
 
 #, python-format
+msgid "%(time)s came twice that night (the clocks went back): it was taken as the second, winter time."
+msgstr ""
+"%(time)s forekom to ganger den natten (klokken ble stilt tilbake): det ble tatt som den andre, "
+"vintertid."
+
+#, python-format
+msgid "%(time)s comes twice this night (the clocks go back): it was taken as the first, summer time."
+msgstr ""
+"%(time)s forekommer to ganger denne natten (klokken stilles tilbake): det ble tatt som den "
+"første, sommertid."
+
+#, python-format
 msgid "%(title)s · %(quantity)s · %(tier)s, %(width)s each"
 msgstr "%(title)s · %(quantity)s · %(tier)s, %(width)s hver"
 
@@ -2421,6 +2437,9 @@ msgid "+%(count)s more unit"
 msgid_plural "+%(count)s more units"
 msgstr[0] "+%(count)s enhet til"
 msgstr[1] "+%(count)s enheter til"
+
+msgid "- Select an option -"
+msgstr "- Velg et alternativ -"
 
 msgid "0 rows"
 msgstr "0 rader"
@@ -3891,6 +3910,9 @@ msgstr "Om %(field)s"
 msgid "Above"
 msgstr "Over"
 
+msgid "Above 0: every water would be critical, and the chart cannot draw a border at 0."
+msgstr "Over 0: alt vann ville vært kritisk, og diagrammet kan ikke tegne en grense ved 0."
+
 msgid ""
 "Above or below: every value of this time must be past the threshold. No fresh value: this long "
 "past the channel’s freshness. A rate: the change over this time."
@@ -4733,6 +4755,14 @@ msgstr "Et annet replikat i denne gruppen har dette nummeret."
 
 msgid "Another role already uses this name."
 msgstr "Dette navnet brukes allerede av en annen rolle."
+
+#, python-format
+msgid ""
+"Another sample of %(time)s at %(point)s reads %(value)s: of one minute the worst counts, until "
+"the wrong one is voided or a later sample comes."
+msgstr ""
+"En annen prøve fra %(time)s ved %(point)s viser %(value)s: innen samme minutt teller den verste, "
+"til den som er feil annulleres eller en senere prøve kommer."
 
 msgid "Another screen: type its diagonal"
 msgstr "En annen skjerm: skriv inn diagonalen"
@@ -6368,6 +6398,19 @@ msgstr "Lukket av"
 msgid "Closed by the daily job"
 msgstr "Lukket av den daglige jobben"
 
+msgid "Closed days left as they are"
+msgstr "Lukkede dager som blir stående"
+
+#, python-format
+msgid ""
+"Closed days that hold its readings from after that time: %(places)s. They stay as they are and go"
+" on counting as the water there, so a withdrawal of the fish there can end too early. Have them "
+"corrected afterwards (manage.py probe_days correct)."
+msgstr ""
+"Lukkede dager med målingene dens fra etter det tidspunktet: %(places)s. De blir stående og "
+"fortsetter å telle som vannet der, så en tilbakeholdelsestid for fisken der kan ende for tidlig. "
+"Få dem rettet etterpå (manage.py probe_days correct)."
+
 msgid "Closed from"
 msgstr "Stengt fra"
 
@@ -6805,6 +6848,14 @@ msgstr "Kritisk"
 
 msgid "Critical above"
 msgstr "Kritisk over"
+
+#, python-format
+msgid ""
+"Critical above 0 for these fish: every water is above it, so no border can be drawn: %(limits)s. "
+"Set it above 0 under Water limits."
+msgstr ""
+"Kritisk over 0 for disse fiskene: alt vann er over den, så ingen grense kan tegnes: %(limits)s. "
+"Sett den over 0 under Vanngrenser."
 
 msgid "Critical below"
 msgstr "Kritisk under"
@@ -9545,8 +9596,14 @@ msgstr "Gitt sammen med andre, kombinasjon"
 msgid "Go on despite these warnings"
 msgstr "Fortsett tross disse advarslene"
 
+msgid "Go on: the closed days stay as they are"
+msgstr "Fortsett: de lukkede dagene blir stående"
+
 msgid "Go to the overview"
 msgstr "Gå til oversikten"
+
+msgid "Going on is logged as critical."
+msgstr "Å fortsette logges som kritisk."
 
 msgid "Going on is stored with what is shown here and logged as critical."
 msgstr "Å fortsette lagres med det som vises her og logges som kritisk."
@@ -12028,6 +12085,9 @@ msgstr "Aldri plassert ennå."
 msgid "Never shown"
 msgstr "Vises aldri"
 
+msgid "Never taken from a unit or a loop, as entered:"
+msgstr "Hentes aldri fra en enhet eller et kretsløp, som lagt inn:"
+
 msgid "New"
 msgstr "Ny"
 
@@ -13322,6 +13382,20 @@ msgstr[0] ""
 msgstr[1] ""
 "På %(count)d dager (den første %(day)s) skilte sondens døgnsnitt og vannprøvene seg med mer enn "
 "%(tolerance)s °C: den laveste ble talt. Kontroller sonden."
+
+#, python-format
+msgid ""
+"On %(count)d day not every unit of these fish was measured: the lowest counts, and that was a "
+"unit without a measurement. Record the water temperature in every unit they are in."
+msgid_plural ""
+"On %(count)d days not every unit of these fish was measured: the lowest counts, and that was a "
+"unit without a measurement. Record the water temperature in every unit they are in."
+msgstr[0] ""
+"På %(count)d dag ble ikke alle enhetene til disse fiskene målt: den laveste teller, og det var en"
+" enhet uten måling. Registrer vanntemperaturen i alle enhetene de er i."
+msgstr[1] ""
+"På %(count)d dager ble ikke alle enhetene til disse fiskene målt: den laveste teller, og det var "
+"en enhet uten måling. Registrer vanntemperaturen i alle enhetene de er i."
 
 msgid "On hand"
 msgstr "På lager"
@@ -15613,6 +15687,12 @@ msgstr "Saltvann"
 
 msgid "Sample"
 msgstr "Prøve"
+
+msgid "Sample of the oxygen’s salinity"
+msgstr "Prøven oksygenets salinitet er fra"
+
+msgid "Sample of the oxygen’s temperature"
+msgstr "Prøven oksygenets temperatur er fra"
 
 msgid "Samples"
 msgstr "Prøver"
@@ -19098,6 +19178,10 @@ msgid "The salinity is fresh water’s."
 msgstr "Saliniteten er ferskvannets."
 
 #, python-format
+msgid "The salinity it was worked out with (%(value)s ‰) was voided: it is worked out again without it."
+msgstr "Saliniteten den ble beregnet med (%(value)s ‰) er annullert: den beregnes på nytt uten den."
+
+#, python-format
 msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
 msgstr "Saliniteten, %(salinity)s ‰, er regnet ut fra konduktiviteten (PSS-78)."
 
@@ -19500,6 +19584,12 @@ msgstr "Teamet trenger en leder."
 #, python-format
 msgid "The temperature is %(source)s."
 msgstr "Temperaturen er fra %(source)s."
+
+#, python-format
+msgid ""
+"The temperature it was worked out with (%(value)s °C) was voided: it is worked out again without "
+"it."
+msgstr "Temperaturen den ble beregnet med (%(value)s °C) er annullert: den beregnes på nytt uten den."
 
 #, python-format
 msgid "The temperature of a day is the temperature profile %(profile)s at the fish’s weight that day."
@@ -20074,6 +20164,20 @@ msgstr "Denne fisken fikk medisinfôret i %(units)s."
 #, python-format
 msgid "These fish were treated in %(units)s."
 msgstr "Denne fisken ble behandlet i %(units)s."
+
+msgid ""
+"These oxygen values were worked out with it. They are worked out again without it, and their "
+"status can change:"
+msgstr ""
+"Disse oksygenverdiene ble beregnet med den. De beregnes på nytt uten den, og statusen deres kan "
+"endre seg:"
+
+msgid ""
+"These results are of the values before your last change: the server has not answered. It is asked"
+" again by itself, and the doses are hidden until it answers."
+msgstr ""
+"Disse resultatene gjelder verdiene før den siste endringen din: serveren har ikke svart. Den "
+"spørres på nytt automatisk, og dosene er skjult til den svarer."
 
 msgid "These warnings name confidential work that is not shared with you."
 msgstr "Disse advarslene nevner konfidensielt arbeid som ikke er delt med deg."
@@ -22797,6 +22901,9 @@ msgstr "kritisk over"
 #, python-format
 msgid "critical above %(value)s"
 msgstr "kritisk over %(value)s"
+
+msgid "critical above 0: every water is above it, so no border can be drawn"
+msgstr "kritisk over 0: alt vann er over den, så ingen grense kan tegnes"
 
 msgid "critical below"
 msgstr "kritisk under"

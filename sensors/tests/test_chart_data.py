@@ -48,6 +48,8 @@ class ChartDataTests(ChartDataCase):
         self.assertFalse(drawn['empty'])
         # the chart in words, for whoever cannot see it (review of batch 1, S2): its latest, lowest, highest and gaps
         self.assertEqual([term for term, _words in drawn['said']], ['Latest', 'Lowest', 'Highest', 'No value'])
+        # in the quantity's decimals, rounded, never cut (WAT-8: 11.19 was said as 11.1 °C)
+        self.assertEqual([chart._amount(found, value) for value in (11.19, 7.999, 0.0999)], ['11.2 °C', '8.0 °C', '0.1 °C'])
         self.assertEqual(drawn['said'][1][1], '9.0 °C at 01.10.2026 00:00')            # the site's clock (UTC here)
         self.assertTrue(drawn['gap_text'].startswith('from 01.10.2026 00:'))
         self.assertEqual(drawn['buckets']['other'], [False] * len(found.buckets))         # its own probe only

@@ -1691,6 +1691,10 @@ msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
 
 #, python-format
+msgid "%(place)s: %(first)s to %(last)s (%(count)d days)"
+msgstr "%(place)s: %(first)s - %(last)s (%(count)d gün)"
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlandı"
 
@@ -2074,6 +2078,14 @@ msgstr ""
 "(%(low)s–%(high)s °C)."
 
 #, python-format
+msgid "%(time)s came twice that night (the clocks went back): it was taken as the second, winter time."
+msgstr "O gece saat %(time)s iki kez yaşandı (saatler geri alındı): ikincisi, kış saati olarak alındı."
+
+#, python-format
+msgid "%(time)s comes twice this night (the clocks go back): it was taken as the first, summer time."
+msgstr "Bu gece saat %(time)s iki kez yaşanıyor (saatler geri alınıyor): ilki, yaz saati olarak alındı."
+
+#, python-format
 msgid "%(title)s · %(quantity)s · %(tier)s, %(width)s each"
 msgstr "%(title)s · %(quantity)s · %(tier)s, her biri %(width)s"
 
@@ -2443,6 +2455,9 @@ msgid "+%(count)s more unit"
 msgid_plural "+%(count)s more units"
 msgstr[0] "+%(count)s birim daha"
 msgstr[1] "+%(count)s birim daha"
+
+msgid "- Select an option -"
+msgstr "- Bir seçenek seçin -"
 
 msgid "0 rows"
 msgstr "0 satır"
@@ -3908,6 +3923,9 @@ msgstr "%(field)s hakkında"
 msgid "Above"
 msgstr "Üstünde"
 
+msgid "Above 0: every water would be critical, and the chart cannot draw a border at 0."
+msgstr "0'ın üzerinde olmalı: yoksa her su kritik olur ve grafik 0'da bir sınır çizemez."
+
 msgid ""
 "Above or below: every value of this time must be past the threshold. No fresh value: this long "
 "past the channel’s freshness. A rate: the change over this time."
@@ -4753,6 +4771,14 @@ msgstr "Bu grubun başka bir tekrarı bu numarayı taşıyor."
 
 msgid "Another role already uses this name."
 msgstr "Bu adı başka bir rol zaten kullanıyor."
+
+#, python-format
+msgid ""
+"Another sample of %(time)s at %(point)s reads %(value)s: of one minute the worst counts, until "
+"the wrong one is voided or a later sample comes."
+msgstr ""
+"%(point)s noktasındaki %(time)s tarihli başka bir numune %(value)s gösteriyor: aynı dakikada en "
+"kötüsü sayılır; yanlış olan iptal edilene ya da daha sonraki bir numune gelene kadar."
 
 msgid "Another screen: type its diagonal"
 msgstr "Başka bir ekran: köşegenini yazın"
@@ -6396,6 +6422,19 @@ msgstr "Kapatan"
 msgid "Closed by the daily job"
 msgstr "Günlük iş tarafından kapatıldı"
 
+msgid "Closed days left as they are"
+msgstr "Olduğu gibi bırakılan kapatılmış günler"
+
+#, python-format
+msgid ""
+"Closed days that hold its readings from after that time: %(places)s. They stay as they are and go"
+" on counting as the water there, so a withdrawal of the fish there can end too early. Have them "
+"corrected afterwards (manage.py probe_days correct)."
+msgstr ""
+"O saatten sonraki ölçümlerini içeren kapatılmış günler: %(places)s. Oldukları gibi kalırlar ve "
+"oranın suyu olarak sayılmaya devam ederler; bu yüzden oradaki balıkların bekleme süresi çok erken"
+" bitebilir. Sonradan düzeltilmelerini sağlayın (manage.py probe_days correct)."
+
 msgid "Closed from"
 msgstr "Kapalı olduğu ilk gün"
 
@@ -6833,6 +6872,14 @@ msgstr "Kritik"
 
 msgid "Critical above"
 msgstr "Kritik üst sınır"
+
+#, python-format
+msgid ""
+"Critical above 0 for these fish: every water is above it, so no border can be drawn: %(limits)s. "
+"Set it above 0 under Water limits."
+msgstr ""
+"Bu balıklar için kritik üst sınır 0: her su bunun üzerindedir, bu yüzden sınır çizilemez: "
+"%(limits)s. Su sınırları altında 0'dan büyük bir değer verin."
 
 msgid "Critical below"
 msgstr "Kritik alt sınır"
@@ -9581,8 +9628,14 @@ msgstr "Başkalarıyla birlikte yapıldı, kombinasyon"
 msgid "Go on despite these warnings"
 msgstr "Bu uyarılara rağmen devam et"
 
+msgid "Go on: the closed days stay as they are"
+msgstr "Devam et: kapatılmış günler olduğu gibi kalır"
+
 msgid "Go to the overview"
 msgstr "Genel bakışa git"
+
+msgid "Going on is logged as critical."
+msgstr "Devam etmek kritik olarak günlüğe yazılır."
 
 msgid "Going on is stored with what is shown here and logged as critical."
 msgstr "Devam etmek, burada gösterilenle birlikte saklanır ve kritik olarak günlüğe yazılır."
@@ -12077,6 +12130,9 @@ msgstr "Henüz hiç yerleştirilmedi."
 msgid "Never shown"
 msgstr "Hiçbir zaman gösterilmez"
 
+msgid "Never taken from a unit or a loop, as entered:"
+msgstr "Bir birimden ya da döngüden hiç alınmaz, girildiği gibi:"
+
 msgid "New"
 msgstr "Yeni"
 
@@ -13361,6 +13417,20 @@ msgstr[0] ""
 msgstr[1] ""
 "%(count)d günde (ilki %(day)s) sensörün günlük ortalaması ile su numuneleri arasında "
 "%(tolerance)s °C’den fazla fark vardı: düşük olan sayıldı. Sensörü kontrol edin."
+
+#, python-format
+msgid ""
+"On %(count)d day not every unit of these fish was measured: the lowest counts, and that was a "
+"unit without a measurement. Record the water temperature in every unit they are in."
+msgid_plural ""
+"On %(count)d days not every unit of these fish was measured: the lowest counts, and that was a "
+"unit without a measurement. Record the water temperature in every unit they are in."
+msgstr[0] ""
+"%(count)d gün bu balıkların bulunduğu her birimde ölçüm yapılmadı: en düşük olan sayılır ve o, "
+"ölçümü olmayan bir birimdi. Bulundukları her birimde su sıcaklığını kaydedin."
+msgstr[1] ""
+"%(count)d gün bu balıkların bulunduğu her birimde ölçüm yapılmadı: en düşük olan sayılır ve o, "
+"ölçümü olmayan bir birimdi. Bulundukları her birimde su sıcaklığını kaydedin."
 
 msgid "On hand"
 msgstr "Eldeki"
@@ -15656,6 +15726,12 @@ msgstr "Tuzlu su"
 
 msgid "Sample"
 msgstr "Numune"
+
+msgid "Sample of the oxygen’s salinity"
+msgstr "Oksijenin tuzluluğunun alındığı numune"
+
+msgid "Sample of the oxygen’s temperature"
+msgstr "Oksijenin sıcaklığının alındığı numune"
 
 msgid "Samples"
 msgstr "Numuneler"
@@ -19150,6 +19226,10 @@ msgid "The salinity is fresh water’s."
 msgstr "Tuzluluk tatlı suyunkidir."
 
 #, python-format
+msgid "The salinity it was worked out with (%(value)s ‰) was voided: it is worked out again without it."
+msgstr "Hesaplandığı tuzluluk (%(value)s ‰) iptal edildi: o olmadan yeniden hesaplanır."
+
+#, python-format
 msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
 msgstr "Tuzluluk, %(salinity)s ‰, iletkenlikten hesaplandı (PSS-78)."
 
@@ -19552,6 +19632,12 @@ msgstr "Ekibin bir yürütücüsü olmalı."
 #, python-format
 msgid "The temperature is %(source)s."
 msgstr "Sıcaklık: %(source)s."
+
+#, python-format
+msgid ""
+"The temperature it was worked out with (%(value)s °C) was voided: it is worked out again without "
+"it."
+msgstr "Hesaplandığı sıcaklık (%(value)s °C) iptal edildi: o olmadan yeniden hesaplanır."
 
 #, python-format
 msgid "The temperature of a day is the temperature profile %(profile)s at the fish’s weight that day."
@@ -20139,6 +20225,18 @@ msgstr "Bu balıklara ilaçlı yem %(units)s içinde verildi."
 #, python-format
 msgid "These fish were treated in %(units)s."
 msgstr "Bu balıklar %(units)s içinde tedavi edildi."
+
+msgid ""
+"These oxygen values were worked out with it. They are worked out again without it, and their "
+"status can change:"
+msgstr "Bu oksijen değerleri onunla hesaplandı. O olmadan yeniden hesaplanırlar ve durumları değişebilir:"
+
+msgid ""
+"These results are of the values before your last change: the server has not answered. It is asked"
+" again by itself, and the doses are hidden until it answers."
+msgstr ""
+"Bu sonuçlar son değişikliğinizden önceki değerlere aittir: sunucu yanıt vermedi. Kendiliğinden "
+"yeniden sorulur ve yanıt verene kadar dozlar gizlenir."
 
 msgid "These warnings name confidential work that is not shared with you."
 msgstr "Bu uyarılar sizinle paylaşılmayan gizli bir çalışmayı anıyor."
@@ -22860,6 +22958,9 @@ msgstr "kritik üst"
 #, python-format
 msgid "critical above %(value)s"
 msgstr "%(value)s üstü kritik"
+
+msgid "critical above 0: every water is above it, so no border can be drawn"
+msgstr "kritik üst sınır 0: her su bunun üzerindedir, bu yüzden sınır çizilemez"
 
 msgid "critical below"
 msgstr "kritik alt"

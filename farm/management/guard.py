@@ -1,6 +1,7 @@
 """How a management command goes through the withdrawal guard: it shows the guard's question and writes nothing until
 the operator has read it and passes its fingerprint back (`--acknowledge`), as a page's box does."""
 from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management.base import CommandError
 
 from farm.health.withdrawal import WithdrawalChanged
@@ -23,7 +24,8 @@ def person(name):
 
 def asked(command, call):
     """Runs `call()`; when the withdrawal guard asks, prints its question and the fingerprint to pass with
-    --acknowledge, and stops: nothing was written."""
+    --acknowledge, and stops: nothing was written. A service's refusal, or a right the person lacks, stops it with its
+    words."""
     try:
         return call()
     except WithdrawalChanged as refused:
@@ -34,3 +36,8 @@ def asked(command, call):
         raise CommandError(
             'Nothing was written: the withdrawal guard asks first. To go on past exactly this, run it again with '
             f'--acknowledge {refused.change.fingerprint}') from None
+    except ValidationError as refused:                  # the service's own words, never a traceback (WAT-C2)
+        raise CommandError('Nothing was written: ' + ' '.join(refused.messages)) from None
+    except PermissionDenied as refused:
+        raise CommandError(f'Nothing was written: {refused or "the person named by --by does not have the right to do this."}'
+                           ) from None

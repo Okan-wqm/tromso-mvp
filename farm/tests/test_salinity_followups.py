@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
+from django.urls import reverse
 
 from ..models import System, Tank
 from ..water import chemistry, messages, parameters, read, services, sources
@@ -475,6 +476,19 @@ class ChartAndCalculatorTakeTheRuleTests(SourcesCase):
         self.assertIn('from the conductivity', salinity.said)
         offer = calculation.offers(Tank.objects.get(pk=self.t1.pk), now=self.now)[SALINITY]
         self.assertEqual(offer.value, D('10.0'))
+
+    def test_they_are_worked_out_as_the_water_the_reading_was(self):
+        """The audit's WAT-4 (26.12.2026): such a unit's NH₃ is worked out as salt-added water (R7-2), its chart and its
+        calculator were not (up to 17 % less NH₃): each now draws the water the unit marked salt added draws."""
+        from ..water import calculation
+        self.sample(self.t1, hours=1, temperature_c='12.0', ph='7.20', alkalinity_mg_l='90')
+        self.on(self.mid1, self.value(COND, 17000.0, channel_no=8))
+        analysis = calculation.chart_of(Tank.objects.get(pk=self.t1.pk), now=self.now).calculation.analysis
+        self.assertEqual(analysis.equilibria.water_origin, 'salt_added')
+        said = chemistry.water_equilibria(12.0, 10.0, 90.0, conductivity_25_us_cm=17000.0, water_origin='salt_added')
+        self.assertAlmostEqual(analysis.dic, said.dic(90 / chemistry.MG_CACO3_PER_MEQ, 7.2), places=9)
+        form = self.client.get(reverse('farm:water_calculator'), {'point': f'tank:{self.t1.pk}'}).context['form']
+        self.assertEqual((form.data['water_origin'], D(form.data['salinity_ppt'])), ('salt_added', D('10.0')))
 
 
 class DisagreementToleranceTests(SimpleTestCase):

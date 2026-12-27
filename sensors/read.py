@@ -319,7 +319,7 @@ class Chart:
     zone: object
     buckets: list = field(default_factory=list)
     gaps: list = field(default_factory=list)
-    samples: list = field(default_factory=list)     # [(at, value, source)] of the manual and lab samples
+    samples: list = field(default_factory=list)     # [farm.water.read.Sampled]: the manual and lab samples
     markers: list = field(default_factory=list)
     reduced: bool = False
     segments: list = field(default_factory=list)
@@ -463,8 +463,7 @@ def gaps(buckets, start, end, now):
 
 
 def _samples(target, quantity, start, end):
-    """[(at, value, source)] of the manual and lab samples of a water quantity at the target's points (source: 'manual'
-    or 'lab', farm.WaterMeasurement.Source)."""
+    """[farm.water.read.Sampled] of the manual and lab samples of a water quantity at the target's points."""
     if quantity not in parameters.COLUMNS:
         return []
     points = [point for point in places(target)[1] if point is not None]
@@ -495,6 +494,7 @@ class Worked:
     value: float | None
     status: str
     note: str
+    point_id: object
 
 
 @dataclass
@@ -510,7 +510,7 @@ class History:
     charts: list
     worked: dict
     bands: dict
-    judged: dict = field(default_factory=dict)   # {code: {measured_at: status}}: each live sample's value judged
+    judged: dict = field(default_factory=dict)   # {code: {sample id: status}}: each live sample's value judged
 
 
 def sampled_codes(target, start, end):
@@ -541,7 +541,7 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
     window and every parameter sampled there, in the catalogue's order, each the `series` of the same window (the
     charts share one time axis); the NH₃-N worked out from each live sample with a TAN (farm.water.read.history: the
     sample's own pH and temperature, judged as the history page judges it); every live sample's value judged as the
-    history page judges it (`judged`: {code: {measured_at: status}}, for the fish of its day); the fish's limits as
+    history page judges it (`judged`: {code: {sample id: status}}, for the fish of its day); the fish's limits as
     bands."""
     if end <= start:
         raise ValueError('The end comes after the start.')
@@ -556,7 +556,7 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
         for row in reversed(water_read.history(samples)):            # samples_of is newest first: oldest first here
             for code, reading in row.readings.items():
                 if code not in WORKED and reading.value is not None:
-                    judged.setdefault(code, {})[row.sample.measured_at] = str(reading.status)
+                    judged.setdefault(code, {})[row.sample.pk] = str(reading.status)
             if row.sample.tan_mg_l is None:
                 continue
             for code in WORKED:
@@ -564,7 +564,7 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
                 if reading is not None:
                     worked.setdefault(code, []).append(Worked(
                         row.sample.measured_at, None if reading.value is None else float(reading.value),
-                        str(reading.status), str(reading.note or '')))
+                        str(reading.status), str(reading.note or ''), row.sample.point_id))
     place = target.unit if isinstance(target, SamplingPoint) and target.unit_id else target
     return History(target, start, end, zone_for(target), charts, worked, bands_of(water_read.limits_now(place)), judged)
 
@@ -768,6 +768,11 @@ def _raw_rows(numbers, starts, ends, fresh, first, last, step, count):
         return found
 
 
+class FramesRefused(ValueError):
+    """A replay asked for with a range, a step or a cursor it cannot take (`deffeyes_frames`): the asker's to put right,
+    never the core's refusal of a water, which is said on its frame."""
+
+
 def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     """A page of the Frames of a unit's or a system's water from start to end (end not included) every `step` (snapped
     up to the ladder): frames `cursor` on, at most `size`. Per frame and input, by owner rule A9 through the live
@@ -780,11 +785,11 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     a channel on another scale than NBS is put on the NBS scale with the frame's own temperature and salinity, as the
     live view does (`_on_nbs`); where it cannot be, the frame has no pH and no diagram, and `impossible` says why."""
     if end <= start:
-        raise ValueError('The end comes after the start.')
+        raise FramesRefused('The end comes after the start.')
     step = replay_step(step)
     total = -(-(end - start) // step)
     if not 0 <= cursor < total or size < 1:
-        raise ValueError('The cursor is a frame of the range.')
+        raise FramesRefused('The cursor is a frame of the range.')
     count = min(size, total - cursor)
     first = start + cursor * step
     tier = RAW if step < HOUR else ROLLUP_1H
@@ -800,7 +805,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     manual = {code: WaterSeries(points, code, first - WINDOW, page_end) for code in REPLAY_INPUTS}
     assumed = calculation.assumed_salinity_of(target)
     limits = {name: float(offer.value) for name, offer in calculation.chart_limits(calculation.fish_limits(target)).items()}
-    water_origin = calculation.origin_of(target)  # one a page, as the unit's chart (round 2, R1)
+    water_origin = calculation.origin_of(target)  # its units', one a page (round 2, R1); each frame's by its salinity
     ph_origin = calculation.scale_origin_of(target)    # whether a pH on another scale is taken (read.scale_origin)
     found = Frames(target, start, end, step, tier, total, cursor, cursor + count if cursor + count < total else None)
     waters, own_probe = [], {}
@@ -867,7 +872,8 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 inputs[PH] = converted
         if not missing and not impossible:
             analysis, impossible = frame_analysis(
-                {**{code: item.value for code, item in inputs.items()}, 'water_origin': water_origin}, limits)
+                {**{code: item.value for code, item in inputs.items()}, 'water_origin': water_read.origin_with(
+                    found_rule[2] if found_rule is not None else '', water_origin)}, limits)
         waters.append((at, inputs, tuple(missing), impossible, analysis))
     analyses = [analysis for *_rest, analysis in waters]
     found.figures, indexes = page_figures(analyses)
@@ -901,7 +907,10 @@ def frame_analysis(values, limits):
     if impossible:
         return None, impossible
     made = calculation.inputs_from({**values, **limits})
-    return deffeyes.analyse(made['water'], made['limits'], made['target'], made['pressure']), ''
+    try:
+        return deffeyes.analyse(made['water'], made['limits'], made['target'], made['pressure']), ''
+    except (ValueError, ArithmeticError) as error:      # the core's own reason, on the frame (WAT-5)
+        return None, str(messages.refused(error))
 
 
 def page_figures(analyses):

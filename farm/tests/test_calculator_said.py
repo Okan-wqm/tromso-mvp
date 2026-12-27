@@ -11,11 +11,13 @@ the report's address, which carries the form's query, is the same in both looks)
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.formats import number_format
 
 from core import ui
 from core.testing import one_moment
 from monitoring.tests.golden import page_says, says_missing, squash
 
+from ..templatetags.water import amount
 from .helpers import role
 from . import test_calculator
 
@@ -69,6 +71,19 @@ class CalculatorSaysTests(TestCase):
         ammonia = next(row for row in found['pairs'] if row[0] == 'Un-ionised ammonia (NH₃-N)')
         self.assertRegex(ammonia[1], r'^\d+\.\d{4} mg/L')                  # the value and its unit
         self.assertIn('Water chemistry report', found['headings'])
+
+    def test_the_best_estimate_in_the_sentence_is_the_tables(self):
+        # The audit's WAT-8: the table rounds, the sentence cut: 0.1165 beside "best estimate 0.1164 mg/L". Cut and
+        # rounded differ in about half of these waters.
+        differ = 0
+        for tan in range(1, 13):
+            analysis = self.client.get(PARTS, {**CASES['filled'], 'tan_mg_l': f'{tan / 10}'}).context['analysis']
+            for kind, value, said, decimals in (('NH₃', analysis.nh3_corrected_n_mg_l, analysis.nh3_judged, 4),
+                                                ('CO₂', analysis.co2_corrected_mg_l, analysis.co2_judged, 2)):
+                with self.subTest(tan=tan, kind=kind):
+                    self.assertIn(f'best estimate {amount(value, decimals)} mg/L', said)
+                    differ += amount(value, decimals) != number_format(value, decimals)
+        self.assertGreater(differ, 2)
 
     def test_a_water_that_cannot_be_says_why_on_every_view(self):
         for url in (PAGE, PARTS, REPORT):

@@ -2766,7 +2766,10 @@ without values it shows its defaults.
   swaps them in; a request still on its way is dropped, the fields are never replaced (focus and caret
   stay), the wrong values come back under their fields and in a list that links to them, and the address
   follows the form, so a link opens the same view. The server is the one source of every number and of the
-  SVG: the browser code (`frontend/poll.ts`, the live form, usable by any GET form) has no chemistry. Without
+  SVG: the browser code (`frontend/poll.ts`, the live form, usable by any GET form) has no chemistry. While the server
+  has not answered a change (the connection cut, a server error, longer than 2 s) the page says the results are of the
+  values before, dims them and hides the doses and the report, and asks again by itself (WAT-2, 27.12.2026: "Ammonia OK"
+  and a dose for the old pH stayed beside the new one, unsaid). Without
   the script the form has a Calculate button and the page is drawn again.
 - **The new look** (`?ui=next`, `core.ui.is_next`): the SAME templates, form and live parts, no island and no JSON, drawn
   as the design console's calculator by the rules under `[data-ui="next"]` in `static/css/components.css` (the calculator
@@ -7927,7 +7930,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 - `poll.ts` the parts of a page the server renders again while it is in view (`data-poll`: the open
   conversation, the list of conversations, a menu entry's number), a GET form whose results the server
   draws again as it is filled in (`data-live`: its `data-live-part`s are swapped, its fields' errors put
-  under them, the address kept in step; the water calculator), a list that follows new rows
+  under them, the address kept in step, an answer that does not come said and asked for again; the water calculator), a list that follows new rows
   (`data-scroll-end`) and a text box sent with Enter (`data-submit-on-enter`). It is THE one polling
   implementation, and `watch(element)` is what other scripts import. A timed request carries `X-Poll: 1`, which the server
   does not count as use of the session (7-G9; a `poll:now`, a person's asking, is use). Nothing is asked before every module script

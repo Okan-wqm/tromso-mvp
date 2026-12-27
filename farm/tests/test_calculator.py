@@ -543,9 +543,14 @@ class CalculatorPageTests(TestCase):
         fragment = self.client.get(self.results_url, self.query()).content.decode()
         self.assertEqual(re.findall(r'data-live-part="([\w-]+)"', fragment), PARTS)
         self.assertNotRegex(fragment, r'<(input|select|textarea)\b')            # no field is ever replaced
+        # with no answer (WAT-2): the server's words, hidden until then, and what components.css hides meanwhile
+        self.assertRegex(html, r'role="status"><p class="notice notice-warning" data-live-late hidden>These results are of '
+                               r'the values before your last change')
+        for hidden in ('class="calc-card calc-recipes"', 'class="calc-report"', 'data-layer="dosing"'):
+            self.assertIn(hidden, fragment)
         poll = (Path(__file__).resolve().parents[2] / 'frontend' / 'poll.ts').read_text(encoding='utf-8')
         components = (Path(__file__).resolve().parents[2] / 'frontend' / 'components.ts').read_text(encoding='utf-8')
-        for selector in ("'form[data-live]'", "'[data-live-part]'", "'[data-error-for]'", "'[data-autosubmit]'",
+        for selector in ("'form[data-live]'", "'[data-live-part]'", "'[data-error-for]'", "'[data-autosubmit]'", "'[data-live-late]'",
                          'history.replaceState', 'AbortController'):
             self.assertIn(selector, poll)
         for selector in ("'select[data-autosubmit]'", "'button[data-print]'", "'[data-panel]'"):

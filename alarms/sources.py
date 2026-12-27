@@ -49,8 +49,9 @@ from farm.models.water_point import site_of
 from farm.water import judge as water_judge, messages as water_messages, parameters, read as water_read
 from farm.water.read import LIMITED, OXYGEN
 from farm.water.evaluate import ALERTS, RANK, Status, judge, judge_range, worst
-from sensors import alarms as sensor_alarms, clock as sensor_clock
+from sensors import alarms as sensor_alarms, clock as sensor_clock, quantities
 from sensors.models import AlarmEvent, AlarmKind, Binding, Channel, Device
+from sensors.models.alarm import THRESHOLD_KINDS
 
 from . import clock, services
 from .place import UNIT_PREFIXES, bound, names_unit, unit_of_key, unit_subject, water_key, water_key_parts
@@ -78,16 +79,33 @@ def _department_at(binding):
     return getattr(place, 'production_department', None)
 
 
+def _rule_said(event):
+    """What a sensor rule's event is about, in words a person at the tank can act on (its message is only these and when
+    it opened): the quantity with its unit, and for a threshold the value it opened with and the threshold. The rule's
+    own name said "PROBE-1 › FLOW: Below"."""
+    rule = event.rule
+    said = {'quantity': quantities.get(rule.quantity_code).label, 'seconds': rule.for_s}
+    if rule.kind not in THRESHOLD_KINDS or event.peak is None:
+        return f"{said['quantity']}: {rule.get_kind_display()}"
+    said |= {'value': f'{event.peak:g}', 'threshold': f'{rule.threshold:g}'}
+    if rule.kind == AlarmKind.RATE:
+        return _('%(quantity)s: %(value)s, changed by more than %(threshold)s in %(seconds)d s') % said
+    return (_('%(quantity)s: %(value)s, above %(threshold)s') if rule.kind == AlarmKind.HIGH
+            else _('%(quantity)s: %(value)s, below %(threshold)s')) % said
+
+
 def mirror(event):
     """The alarm of a sensor rule's event, opened at the event's moment where its channel's device is (and cleared at once
-    when the event has closed already). It says the rule, the channel and the place it was bound to ('pH (NBS scale): No
-    fresh value · PROBE-1 › PH: S-01 › Middle'), in English at rest: a rule of every channel of a quantity (a default
-    "No fresh value") names no channel itself."""
+    when the event has closed already). It says what the rule found (`_rule_said`), the channel and the place it was bound
+    to ('pH (NBS scale): No fresh value · PROBE-1 › PH: S-01 › Middle'), in English at rest; of a system its site too: two
+    sites may have a system of the same code, a unit's or an equipment's code is one."""
     channel = Channel.all_objects.select_related('device__site').filter(channel_no=event.channel_no).first()
     with audit.source_language():
         where = (str(event.binding) if event.binding is not None
                  else channel.device.code if channel is not None else f'#{event.channel_no}')
-        summary = f'{event.rule} · {where}'[:SUMMARY_LENGTH]
+        if event.binding is not None and event.binding.system_id:
+            where = f'{where}, {event.binding.system.site.name}'
+        summary = f'{_rule_said(event)} · {where}'[:SUMMARY_LENGTH]
     alarm = services.open_alarm(
         at=event.opened_at, severity=event.rule.severity, summary=summary,
         site=channel.device.site if channel is not None else None,

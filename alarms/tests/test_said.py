@@ -5,7 +5,10 @@ from decimal import Decimal
 from farm.models import WaterLimit
 from farm.tests.helpers import point_of
 from farm.water import services as water
+from sensors.models import AlarmRule
+from sensors.tests.test_alarms import AlarmCase
 
+from .. import engine
 from ..models import Alarm
 from . import AlarmsCase
 
@@ -44,3 +47,22 @@ class DecidingValueTests(AlarmsCase):
         self.oxygen('4.3', self.mid1)
         self.loop()
         self.assertEqual(self.said(), f'T-01 · Middle: {OXYGEN} 4.30 (critical)')
+
+
+class RuleWordsTests(AlarmCase):
+    """A sensor rule's message says what is wrong, where and since when by its words alone (field use, point 10): it said
+    "PROBE-1 › FLOW: Below · PROBE-1 › FLOW: Test Loop 1", no quantity, no value, no threshold, no site."""
+
+    def said(self, value, seconds=5, **rule):
+        AlarmRule.objects.create(channel=self.flow, severity='critical', **rule)
+        self.state(self.flow, value, seconds)
+        engine.run_once()
+        return Alarm.objects.get(source='sensor_rule', sensor_event__channel_no=self.flow.channel_no).summary
+
+    def test_a_value_past_a_threshold_says_the_quantity_the_value_the_threshold_and_the_place(self):
+        self.assertEqual(self.said(49.96, kind='low', threshold=50),
+                         f'Flow (m³/h): 49.96, below 50 · {self.flow}: {self.ras}, {self.site.name}')
+
+    def test_no_fresh_value_says_the_quantity(self):
+        self.assertEqual(self.said(60, 7200, kind='no_data'),
+                         f'Flow (m³/h): No fresh value · {self.flow}: {self.ras}, {self.site.name}')

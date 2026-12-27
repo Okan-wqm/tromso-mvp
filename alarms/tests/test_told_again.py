@@ -39,6 +39,8 @@ class ToldAgainTests(AlarmsCase):
         self.assertEqual([row[1:] for row in self.told('alarm')], [(0, 0, 0), (1, 0, 5)])
         self.assertEqual(self.told(), [('second', 1, 1, 20), ('second', 1, 2, 35), ('second', 1, 3, 50)])
         self.assertIn('Critical, still open and not acknowledged (opened ', RecordingTransport.sent[-1].text)
+        self.assertContains(self.client.get(self.critical().get_absolute_url()), 'Told again; the alarm is still open',
+                            count=3)
 
     def test_the_interval_is_the_farms(self):
         SeverityPolicy.objects.filter(severity='critical').update(repeat_minutes=60)

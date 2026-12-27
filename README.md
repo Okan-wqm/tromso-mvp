@@ -5867,8 +5867,8 @@ What works:
   and there exactly when the place's value is no longer fresh, at the channel's own freshness (its heartbeat times its fresh heartbeats,
   tuned per channel), counted as the page counts it (the older of the value's device time and its receipt: a backlog
   replayed at a reconnect keeps it open, as the page keeps saying "no recent data"): the page and the alarm agree to
-  the second, a restart or a change of a pH channel's scale opens or closes nothing, and the alarm closes with the
-  probe's next fresh value. Whatever the pH scale: a stale total-scale pH is no "cannot be evaluated" any more (Water
+  the second, a restart or a change of a pH channel's scale opens or closes nothing, and the alarm closes once the probe
+  has been fresh again for the severity's "Clear after". Whatever the pH scale: a stale total-scale pH is no "cannot be evaluated" any more (Water
   chemistry). The alarm says the rule, the channel and its place: "pH (NBS scale): No fresh value · PROBE-1 › PH:
   S-01 › Middle". The farm sets its severity; it stays at the freshness (no time past it, no threshold), and switching
   it off takes the Delete right on Alarm rules (said under the area in the role matrix) and a reason, logged as
@@ -5880,6 +5880,15 @@ What works:
   same as the classic one: the Default chip, "at the channel's freshness", the reason under Inactive, no Delete, and
   that warning. Going back past sensors 0015 leaves the rules as ordinary ones (their
   alarms are history); going forward again marks them the default once more.
+  **How long "For" lasts** (audit of 2026-12-26, ALM-3, MON-5, `sensors.alarms._past_for`): an above or below rule holds
+  once the value has been past its threshold for the time, by the values' own times: the value holds from one reading to
+  the next (a probe that reports only changes, or once in 15 min, is judged as one that reports every second), and one
+  reading back inside begins the time again. A state written over between two passes is still found in the readings. Per
+  rule and place a row (`AlarmRuleWatch`, sensors 0024) keeps since when it is past, so a restart or a change of the
+  rule's time loses nothing. A gap between two readings past the threshold counts as past: the "No fresh value" rule
+  says the gap. A rate compares with a value that was fresh then. A deactivated device's channels raise nothing, by a
+  rule of the channel's own too (ALM-10, MON-8), and a rate's furthest value is the one furthest from where the move
+  began (MON-11).
   **One alarm per silent probe** (the review of 2026-11-23, F4, the coordinator's call): where the farm has its own
   active "No fresh value" rule of the quantity, or of the channel, the default stands aside there (`sensors.alarms._aside`;
   an open event of the default closes), so the farm's rule is the one alarm; switched off, the default comes back. An
@@ -6754,10 +6763,15 @@ from which device, how late) is logged. The server side is built; the push trans
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
+  A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
+  anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
+  "Critical, now cleared" (`engine._untold`, ALM-V2). Every message says when the alarm opened, since its figure is the
+  one of that moment (ALM-V3).
 - **Escalation**: an open alarm nobody has acknowledged goes on to the next level with a rule that reaches it once its
   level was first notified its severity's escalation time ago (Alarm severity rules), or at once when
   nobody could be notified at its level. An alarm nobody can be notified of says so. A cleared or acknowledged alarm is
-  never escalated.
+  never escalated. After the last level nobody else is left: that level is told again every "Tell again after" of the
+  severity (`engine._repeat`).
 - **The outbox**: one notification per alarm, person, channel and level (push only; channels are pluggable). A transport
   per channel is named in `settings.ALARM_TRANSPORTS` (`alarms/transports.py`, an interface with a test double); none is
   connected, so nothing is sent anywhere, every notification waits, and the pages say so. A pass only queues; the

@@ -5392,7 +5392,8 @@ are owed per facility and week from the first week the site reports, and the dut
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
 recorded with no plan at all each owe their week. A plan counts on its slaughter day (the day the fish leave when none is
 given), and once its harvest is recorded on the day and at the facility of the record (12a-G3); the harvests of a unit deleted
-since still count (HRP-5). A slaughter planned after the deadline keeps it: the row and the report say "planned after the
+since still count (HRP-5). A land site of food fish or broodstock owes the notice that it was taken into use the day
+fish came to the empty site, and that it was emptied the day the last left, both read from the stock (12a-G8). A slaughter planned after the deadline keeps it: the row and the report say "planned after the
 deadline: notify now, and expect Mattilsynet to ask why", and the filing is recorded as late (§ 9a has no exception, LAW-5). A week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of

@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops as L
 from core.crud import Resource, RowList, filter_by
-from core.dates import company_zone
+from core.dates import company_zone, read_day
 from farm.health.read import with_deaths
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
@@ -209,6 +209,9 @@ class ReportResource(Resource):
                     initial['period_start'] = periods.Period.from_key(request.GET.get('period', '')).start
                 except ValueError:
                     pass
+                day = read_day(request.GET.get('occurred_on', ''), request)
+                if day:
+                    initial['occurred_on'] = day
             event = HealthEvent.objects.select_related('site').prefetch_related('units').filter(
                 pk=request.GET.get('health_event', '')).first() if _is_uuid(request.GET.get('health_event', '')) \
                 else None

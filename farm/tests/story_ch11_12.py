@@ -173,6 +173,9 @@ class HarvestReportStory(WaterHealthStory):
         listed = admin.get(reports).context
         t.assertNotIn(north, {entry.site for entry in listed['not_set_up']})
         t.assertFalse([row for row in listed['due'] if row.kind == 'sea_lice'])
+        # Its first fish came on 23.11, after its reports-from date: the site was taken into use, and nobody told (12a-G8).
+        t.assertEqual([(row.kind, row.occurred_on, row.overdue) for row in listed['due']
+                       if row.kind in ('site_in_use', 'site_emptied')], [('site_in_use', date(2026, 11, 23), True)])
         (owed,) = [row for row in listed['due'] if row.kind == 'slaughter_planned']
         t.assertEqual((owed.place, owed.period.key, owed.deadline, owed.overdue),
                       (slaughter, '2026-W51', date(2026, 12, 10), True))

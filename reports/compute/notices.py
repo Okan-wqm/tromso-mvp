@@ -27,10 +27,10 @@ AT_ONCE = timedelta(hours=24)
 REASSESS_DAYS = 14          # dyrehelseforskriften § 7 second paragraph: a new assessment within 14 days
 
 
-def late_from(kind, site, event=None, report=None):
+def late_from(kind, site, event=None, report=None, day=None):
     """(the day a notice is owed from, the moment it is late from) for a notice of `kind` about `event` (a health event, an
     escape record, or None), as its `report` says it was found when there is one (a draft, or the one being filed): the time
-    found, the event's own day, or the day it occurred. The notice of a mortality still unexplained is owed once the time for
+    found, the event's own day, or the `day` it occurred (the report's, for one with no record). The notice of a mortality still unexplained is owed once the time for
     the new assessment has passed (due._unexplained)."""
     at = report.found_at if report is not None else None
     if at is None and isinstance(event, EscapeRecord) and event.found_time:
@@ -40,7 +40,7 @@ def late_from(kind, site, event=None, report=None):
     elif isinstance(event, EscapeRecord):
         day = event.operation.date
     else:
-        day = event.date if event is not None else report.occurred_on
+        day = event.date if event is not None else day or report.occurred_on
     late = at + AT_ONCE if at is not None else datetime.combine(day + timedelta(days=2), time.min, periods.OSLO)
     if kind == ReportKind.WELFARE and isinstance(event, HealthEvent) and event.kind == HealthEvent.Kind.MORTALITY:
         reassessed = event.date + timedelta(days=REASSESS_DAYS)

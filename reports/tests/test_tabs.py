@@ -149,9 +149,9 @@ class RuledOutTests(LinesTestCase):
 
 class NoticeReasonsTests(LinesTestCase):
     def test_escape_and_disease_are_due_when_one_is_unreported_else_say_so(self):
-        self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no escape without a filed notice since 2026-10-01')
+        self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no escape without a filed notice since 01.10.2026')
         self.assertEqual(self.reason(ReportKind.DISEASE, self.sea),
-                         'no listed disease without a filed notice since 2026-10-01')
+                         'no listed disease without a filed notice since 01.10.2026')
         batch = self.stock(self.m1, 3000, '200', day(9, 25))
         stock.record_escape(self.user, unit=self.m1, batch=batch, day=day(10, 25), count=30, cause='A net tore')
         HealthEvent.objects.create(site=self.sea, date=day(10, 20), kind='vet_visit', diagnosis='isa',
@@ -163,7 +163,7 @@ class NoticeReasonsTests(LinesTestCase):
         self.sea.save()
         self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no reports-from date: nothing is counted')
 
-    def test_welfare_and_the_two_notices_of_a_land_site_are_started_by_a_person(self):
+    def test_welfare_is_started_by_a_person_and_the_two_notices_of_a_land_site_are_read_from_the_stock(self):
         self.assertEqual(self.reason(ReportKind.WELFARE, self.sea),
                          'no increased mortality has stayed unexplained for 14 days; otherwise started by a person '
                          'when an event happens')
@@ -172,7 +172,10 @@ class NoticeReasonsTests(LinesTestCase):
             self.assertEqual(self.reason(kind, self.sea), 'only a site of food fish or broodstock on land reports it')
         self.hatchery.production_form = Site.ProductionForm.MATFISK
         self.hatchery.save()
-        self.assertEqual(self.reason(ReportKind.SITE_IN_USE, self.hatchery), 'started by a person when it happens')
+        self.assertEqual(self.reason(ReportKind.SITE_IN_USE, self.hatchery),
+                         'no fish came to the empty site without a filed notice since 01.09.2026')
+        self.assertEqual(self.reason(ReportKind.SITE_EMPTIED, self.hatchery),
+                         'the site was not emptied without a filed notice since 01.09.2026')
         self.hatchery.production_form = ''
         self.hatchery.save()
         self.assertEqual(self.reason(ReportKind.SITE_EMPTIED, self.hatchery), 'site not set up: no production form')

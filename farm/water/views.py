@@ -505,18 +505,26 @@ def history_window(request, owner, now):
 def _history_of(user, place, start, end, now, title):
     """One place's water over the window, as data (sensors.read.water_history, sensors.chart.data): every parameter's
     chart with its limit band, each sample with its status as the history page judges it (`status`, and `status_text`
-    in words), the NH₃-N worked out per sample with its status. The sensors' values only for a person who may read them
+    in words, and `point`, where it was taken, in a chart with samples of several points: a unit's middle and its drain),
+    the NH₃-N worked out per sample with its status. The sensors' values only for a person who may read them
     (otherwise the samples alone, and the chart says why)."""
     from sensors import chart as sensor_chart, read as sensor_read
 
     found = sensor_read.water_history(place, start, end, now=now)
     sensors = user.has_perm(SENSOR_READ)
+    taken_at = {item.point_id for items in (*(each.samples for each in found.charts), *found.worked.values())
+                for item in items}
+    names = dict(SamplingPoint.all_objects.filter(pk__in=taken_at).values_list('pk', 'name')) if len(taken_at) > 1 else {}
+
+    def named(items):
+        return names if len({item.point_id for item in items}) > 1 else {}
+
     charts = []
     for each in found.charts:
         drawn = sensor_chart.data(each, title, found.bands)
-        judged = {int(at.timestamp()): status for at, status in found.judged.get(each.quantity.code, {}).items()}
-        for sample in drawn['samples']:
-            sample['status'] = judged.get(sample['at'], '')
+        judged, where = found.judged.get(each.quantity.code, {}), named(each.samples)
+        for sample, of in zip(drawn['samples'], each.samples, strict=True):       # each by its own sample, never its moment
+            sample['status'], sample['point'] = judged.get(of.id, ''), where.get(of.point_id, '')
             sample['status_text'] = str(Status(sample['status']).label) if sample['status'] else ''
         if not sensors:
             drawn['buckets'] = {name: [] for name in drawn['buckets']}
@@ -527,6 +535,7 @@ def _history_of(user, place, start, end, now, title):
     worked = {code: {'label': str(parameters.get(code).short), 'decimals': parameters.get(code).decimals,
                      'band': found.bands.get(code, {}),
                      'values': [{'at': int(item.at.timestamp()), 'value': item.value, 'status': item.status,
+                                 'point': named(items).get(item.point_id, ''),
                                  'status_text': str(Status(item.status).label) if item.status else '',
                                  'note': item.note} for item in items]}
               for code, items in found.worked.items()}

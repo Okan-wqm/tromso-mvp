@@ -70,6 +70,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from functools import partial
+from typing import NamedTuple
 
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.contrib.postgres.fields import ArrayField
@@ -3620,13 +3621,24 @@ def samples_of(*, points=None, owner=None, site=None, since=None, before=None):
     return found.order_by('-measured_at', '-created_at')
 
 
+class Sampled(NamedTuple):
+    """One sample's value on a chart; `id`: the sample it is of, what its own judgement is found by (two samples of one
+    minute are two values, each with its own: sensors.read.water_history); `point_id`: where it was taken."""
+    at: datetime
+    value: Decimal
+    source: str                 # 'manual' or 'lab' (farm.WaterMeasurement.Source)
+    id: object
+    point_id: object
+
+
 def measured(points, code, start, end):
-    """[(at, value, source)] of the live samples at `points` (SamplingPoints) with a value of the parameter `code` in
-    [start, end), oldest first; source 'manual' or 'lab' (farm.WaterMeasurement.Source): the values a place's chart
-    draws beside its sensors' (sensors.read.water_history)."""
-    return list(WaterMeasurement.objects.filter(point__in=list(points), measured_at__gte=start, measured_at__lt=end,
-                                                **{f'{code}__isnull': False})
-                .order_by('measured_at').values_list('measured_at', code, 'source'))
+    """[Sampled] of the live samples at `points` (SamplingPoints) with a value of the parameter `code` in [start, end),
+    oldest first, in the one order of a point's values: the values a place's chart draws beside its sensors'
+    (sensors.read.water_history)."""
+    return [Sampled(*row) for row in WaterMeasurement.objects.filter(
+        point__in=list(points), measured_at__gte=start, measured_at__lt=end, **{f'{code}__isnull': False})
+        .order_by(*judge.ORDER_FIELDS).values_list(
+            'measured_at', code, 'source', 'id', 'point_id')]
 
 
 def sampled(points, start, end, codes):

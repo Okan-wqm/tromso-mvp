@@ -172,7 +172,7 @@ function WorkedChart({ code, item, point, props, markers }: { code: string; item
   return (
     <Plate span={6} label={item.label}>
       <ChartFrame title={item.label} keys={[{ label: props.words.worked, series: 5 }]} caption={caption}
-        values={[...shown.map((value): [string, string] => [when(value.at, props.zone),
+        values={[...shown.map((value): [string, string] => [`${when(value.at, props.zone)}${value.point ? ` (${value.point})` : ''}`,
           `${formatNumber(value.value ?? 0, item.decimals, props.locale)} mg/L${value.status_text ? ` (${value.status_text})` : ''}`]),
         ...refusals.map((text): [string, string] => [props.words.notWorked, text])]}
         label={named(item.label, point, props)}>

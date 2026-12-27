@@ -56,7 +56,7 @@ def draw(chart, title):
         parts.append(f'<text class="chart-empty" x="{WIDTH / 2}" y="{HEIGHT / 2}" text-anchor="middle">'
                      f'{escape(_("No sensor values in this time."))}</text></svg>')
         return ''.join(parts)
-    values = [b.vmin for b in chart.buckets] + [b.vmax for b in chart.buckets] + [float(v) for _a, v, _s in chart.samples]
+    values = [b.vmin for b in chart.buckets] + [b.vmax for b in chart.buckets] + [float(each.value) for each in chart.samples]
     low, high = min(values), max(values)
     pad = (high - low) * 0.08 or max(abs(high) * 0.05, 0.5)
     low, high = low - pad, high + pad
@@ -92,9 +92,9 @@ def draw(chart, title):
             if b.role == 'backup' or b.origin == read.SYSTEM_SENSOR:
                 parts.append(f'<circle class="chart-other-source" cx="{_number(px)}" cy="{_number(y(b.avg))}" r="2.5">'
                              f'<title>{escape(_("From the backup or the system’s channel"))}</title></circle>')
-    for at, value, _source in chart.samples:
-        parts.append(f'<circle class="chart-sample" cx="{_number(x(at))}" cy="{_number(y(float(value)))}" r="4">'
-                     f'<title>{escape(_("Sample"))}: {escape(formats.localize(value))}</title></circle>')
+    for each in chart.samples:
+        parts.append(f'<circle class="chart-sample" cx="{_number(x(each.at))}" cy="{_number(y(float(each.value)))}" r="4">'
+                     f'<title>{escape(_("Sample"))}: {escape(formats.localize(each.value))}</title></circle>')
     for marker in chart.markers:
         label = marker_text(marker)
         parts.append(f'<line class="chart-marker" x1="{_number(x(marker.at))}" x2="{_number(x(marker.at))}" y1="{TOP}" '
@@ -209,7 +209,7 @@ def data(chart, title, bands=None):
         'other_text': str(_('From the backup or the system’s channel')),
         'said': said(chart), 'gap_text': str(gap_text(chart)),
         'gaps': [[_epoch(start), _epoch(end)] for start, end in chart.gaps],
-        'samples': [{'at': _epoch(at), 'value': float(value), 'source': source} for at, value, source in chart.samples],
+        'samples': [{'at': _epoch(each.at), 'value': float(each.value), 'source': each.source} for each in chart.samples],
         'markers': [{'at': _epoch(marker.at), 'kind': marker.kind, 'channel': marker.channel_no,
                      'label': str(marker_text(marker))} for marker in chart.markers],
         'notes': [str(note) for note in notes(chart)],

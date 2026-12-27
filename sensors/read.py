@@ -319,7 +319,7 @@ class Chart:
     zone: object
     buckets: list = field(default_factory=list)
     gaps: list = field(default_factory=list)
-    samples: list = field(default_factory=list)     # [(at, value, source)] of the manual and lab samples
+    samples: list = field(default_factory=list)     # [farm.water.read.Sampled]: the manual and lab samples
     markers: list = field(default_factory=list)
     reduced: bool = False
     segments: list = field(default_factory=list)
@@ -463,8 +463,7 @@ def gaps(buckets, start, end, now):
 
 
 def _samples(target, quantity, start, end):
-    """[(at, value, source)] of the manual and lab samples of a water quantity at the target's points (source: 'manual'
-    or 'lab', farm.WaterMeasurement.Source)."""
+    """[farm.water.read.Sampled] of the manual and lab samples of a water quantity at the target's points."""
     if quantity not in parameters.COLUMNS:
         return []
     points = [point for point in places(target)[1] if point is not None]
@@ -495,6 +494,7 @@ class Worked:
     value: float | None
     status: str
     note: str
+    point_id: object
 
 
 @dataclass
@@ -510,7 +510,7 @@ class History:
     charts: list
     worked: dict
     bands: dict
-    judged: dict = field(default_factory=dict)   # {code: {measured_at: status}}: each live sample's value judged
+    judged: dict = field(default_factory=dict)   # {code: {sample id: status}}: each live sample's value judged
 
 
 def sampled_codes(target, start, end):
@@ -541,7 +541,7 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
     window and every parameter sampled there, in the catalogue's order, each the `series` of the same window (the
     charts share one time axis); the NH₃-N worked out from each live sample with a TAN (farm.water.read.history: the
     sample's own pH and temperature, judged as the history page judges it); every live sample's value judged as the
-    history page judges it (`judged`: {code: {measured_at: status}}, for the fish of its day); the fish's limits as
+    history page judges it (`judged`: {code: {sample id: status}}, for the fish of its day); the fish's limits as
     bands."""
     if end <= start:
         raise ValueError('The end comes after the start.')
@@ -556,7 +556,7 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
         for row in reversed(water_read.history(samples)):            # samples_of is newest first: oldest first here
             for code, reading in row.readings.items():
                 if code not in WORKED and reading.value is not None:
-                    judged.setdefault(code, {})[row.sample.measured_at] = str(reading.status)
+                    judged.setdefault(code, {})[row.sample.pk] = str(reading.status)
             if row.sample.tan_mg_l is None:
                 continue
             for code in WORKED:
@@ -564,7 +564,7 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
                 if reading is not None:
                     worked.setdefault(code, []).append(Worked(
                         row.sample.measured_at, None if reading.value is None else float(reading.value),
-                        str(reading.status), str(reading.note or '')))
+                        str(reading.status), str(reading.note or ''), row.sample.point_id))
     place = target.unit if isinstance(target, SamplingPoint) and target.unit_id else target
     return History(target, start, end, zone_for(target), charts, worked, bands_of(water_read.limits_now(place)), judged)
 

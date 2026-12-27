@@ -45,7 +45,7 @@ One row per (channel, calibration epoch) of the live, active configuration, colu
 | `range_min`, `range_max` | float8 or NULL | both or neither; a value outside is stored with flag 16 |
 | `channel_state` | varchar | `active` or `maintenance` (store flagged 64); retired channels are not in the view |
 | `valid_from`, `valid_to` | timestamptz or NULL | the calibration epoch `[valid_from, valid_to)` by DEVICE time; `valid_from` NULL is "from the beginning" (the first epoch, never `-infinity`: client libraries cannot hold it), `valid_to` NULL is open |
-| `a`, `b` | float8 | stored value = `a * raw + b` (calibration first, then the unit conversion: `a = unit_factor * gain`, `b = unit_factor * offset + unit_offset`) |
+| `a`, `b` | float8 | stored value = `a * raw + b` (calibration first, then the unit conversion: `a = unit_factor * gain`, `b = unit_factor * offset + unit_offset`); each number at most 1e12 in size and a factor at least 1e-12, so the products are numbers (sensors 0023) |
 | `is_simulated` | bool | the device is a simulator or a test device: store its values flagged 128 (used nowhere) |
 
 Read it by column name, ordered by `channel_no, valid_from NULLS FIRST`. Left out: deleted or retired channels, deleted

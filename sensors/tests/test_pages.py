@@ -13,6 +13,7 @@ from django.core.management.base import CommandError
 from django.db import IntegrityError, connection, transaction
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
 from core.models import AuditLog
@@ -181,7 +182,6 @@ class DevicePageTests(PagesCase):
             'payload_format': seconds.pk, 'topic': 'farm/s', 'expected_interval_s': '1'})
         self.assertContains(response, 'Times in whole seconds cannot tell apart messages sent every second')
 
-    def test_the_interval_cannot_pass_a_channels_heartbeat(self):
     def test_a_format_its_channels_are_not_read_by_is_refused_and_names_them(self):
         """ING-3: a list of items is read by the channels' item names, one object by their value paths. A device moved to
         the other kind, or the format under it changed, left every channel without its field: nothing was stored. The
@@ -211,6 +211,7 @@ class DevicePageTests(PagesCase):
                                 self.posted('payloadformat', items, shape='object', name_key='', value_key=''))
         self.assertEqual(back.status_code, 302, 'its only channels are retired')
 
+    def test_the_interval_cannot_pass_a_channels_heartbeat(self):
         response = self.client.post(url('device', 'edit', self.device.pk),
                                     self.posted('device', self.device, expected_interval_s='120'))
         self.assertContains(response, 'TEMPERATURE-C stores at least every 60 seconds')
@@ -330,6 +331,32 @@ class ChannelPageTests(PagesCase):
         self.assertTrue(AuditLog.objects.filter(entity_id=str(self.channel.pk), action='update').exists())
         self.channel.refresh_from_db()
         self.assertEqual(self.channel.version, 2)
+
+
+    def test_a_number_too_large_or_too_small_to_convert_with_is_refused_at_its_field(self):
+        """ING-7: a factor and a gain of 1e200 were each a number; their product is none, the view the ingest reads its
+        configuration from failed, and no device had readings."""
+        for field, value, text in (('unit_factor', '1e200', 'A number other than 0, from 0.000000000001 to'),
+                                   ('unit_factor', '1e-200', 'A number other than 0, from 0.000000000001 to'),
+                                   ('unit_offset', '-1e200', 'A number of at most 1,000,000,000,000 in size.')):
+            with self.subTest(field=field, value=value):
+                response = self.create(**{field: value})
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(text, str(response.context['form'].errors.get(field)))
+        address = reverse('sensors:channel_calibrations', args=[self.channel.pk])
+        for gain, offset in (('1e200', '0'), ('0', '0'), ('-1e-200', '0'), ('1', '1e200')):
+            with self.subTest(gain=gain, offset=offset):
+                rows = [{'valid_from': '2026-11-01 08:00', 'gain': gain, 'offset': offset, 'performed_by': '', 'note': ''}]
+                response = self.client.post(address, {**rows_data('calibrations', rows, record=self.channel),
+                                                      'version': self.channel.version})
+                self.assertContains(response, ' in size.')
+                self.assertFalse(Calibration.objects.filter(channel=self.channel).exists())
+        # the largest that are taken still make numbers: the view is read
+        Channel.objects.filter(pk=self.channel.pk).update(unit_factor=1e12, unit_offset=-1e12)
+        Calibration.objects.create(channel=self.channel, valid_from=timezone.now(), gain=1e12, offset=1e12)
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT a, b FROM sensors_ingest_config WHERE channel_no = %s', [self.channel.channel_no])
+            self.assertEqual(cursor.fetchone(), (1e24, 1e24 - 1e12))
 
 
 class CredentialPageTests(PagesCase):

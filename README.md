@@ -6044,6 +6044,11 @@ the device.
   channel's binding started or in the future) is shown with its reason and nothing moves. A retired or deleted channel's
   open binding just ends. One entry on the device's log lists every channel's old and new place (and the site when it
   changes); each channel's own log says its move too. The role (primary or backup) is chosen once for the device.
+- **Closed probe days it leaves behind** (MON-V1, 27.12.2026): a move, an end edited back or a device taken out "since" a
+  time before closed days of a temperature channel leaves those days counting its readings as the water of the place it
+  left (a closed day does not change by itself), so a withdrawal there can end too early. The dialog names the place and
+  the days and asks for a tick (`bindings.closed_days_left`; the box carries exactly what was shown); going on is logged
+  as critical, never blocked. The days are corrected afterwards: `manage.py probe_days correct`.
 - **Out of the water**: the same dialog with "Out of the water" ends every open binding (`unbind_device`). The device
   keeps sending: its readings are stored as they come and belong to no place, so no chart, latest value, value at a
   moment or replay frame of any place has them. The device list and the device's Placement tab say "Not placed", the

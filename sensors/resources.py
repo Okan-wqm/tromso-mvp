@@ -310,7 +310,7 @@ class BindView(CreateView):
         try:
             with transaction.atomic():
                 form.note_sent(bindings.move(request.user, data['channel'], data['valid_from'], role=data['role'],
-                                             note=data['note'], **{data['target_kind']: data['target_object']}))
+                                             note=data['note'], closed_days_ack=data.get(bindings.CLOSED_DAYS_ACK, ''), **{data['target_kind']: data['target_object']}))
         except ValidationError as error:
             for field, messages_ in error.message_dict.items():
                 form.add_error(field if field in form.fields else None, messages_)
@@ -353,6 +353,11 @@ class BindingResource(Resource):
     search_placeholder = _('Search by channel, device or place')
     empty_text = _("A binding says where a channel's values belong from a moment on: a sampling point or a system for a "
                    'water value, a piece of equipment or a system for a process value.')
+
+    @classmethod
+    def change_severity(cls, before, obj):
+        """An end moved back over closed probe days is logged as critical, as a move over them is (sensors/bindings.py)."""
+        return bindings.severity_of(bindings.closed_days_left([(before, obj.valid_to)]))
 
     @classmethod
     def queryset(cls):

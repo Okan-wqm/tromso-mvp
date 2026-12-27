@@ -357,7 +357,7 @@ def device_move(request):
         data = form.cleaned_data
         try:
             bindings.move_device(request.user, data['device'], data['valid_from'], data['place'], role=data['role'],
-                                 note=data['note'])
+                                 note=data['note'], closed_days_ack=data.get(bindings.CLOSED_DAYS_ACK, ''))
         except ValidationError as error:
             form.add_error(None, error.messages)
         except IntegrityError as error:

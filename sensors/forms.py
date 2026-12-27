@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
+from farm.forms.stock import AcknowledgeInput
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
 from farm.models.site import zone_of
 from farm.models.water import NBS
@@ -398,7 +399,8 @@ class CredentialForm(TabbedForm):
 
 
 
-BIND_TABS = [('general', gettext_lazy('Binding'), ['channel', 'target', 'role', 'valid_from', 'note'])]
+BIND_TABS = [('general', gettext_lazy('Binding'), ['channel', 'target', 'role', 'valid_from', 'note',
+                                                   bindings.CLOSED_DAYS_ACK])]
 # The places a dialog or a chart names as "kind:pk": a unit (tank, pond, cage), a sampling point, a system, a piece of
 # equipment. A channel is bound to the last three; a unit stands for its middle point (sensors/bindings.py `landing`).
 PLACE_KINDS = {'unit': Tank, 'point': SamplingPoint, 'system': System, 'equipment': Equipment}
@@ -426,7 +428,28 @@ def place_choices(units=True):
     ]
 
 
-class BindForm(TabbedForm):
+class AsksClosedDays:
+    """The box of a dialog that ends a channel's binding before closed probe days of it (sensors/bindings.py
+    `closed_days_left`): there only when there are such days, its value their fingerprint (AcknowledgeInput), so a
+    dialog whose days changed meanwhile asks again. `carry_closed_days` in __init__, `ask_closed_days` in clean."""
+
+    def carry_closed_days(self):
+        if self.is_bound:
+            self.fields[bindings.CLOSED_DAYS_ACK] = forms.CharField(
+                label=_('Go on: the closed days stay as they are'), required=False, widget=AcknowledgeInput,
+                help_text=_('Going on is logged as critical.'))
+
+    def ask_closed_days(self, cleaned, ends):
+        left = bindings.closed_days_left(ends)
+        if not left:
+            self.fields.pop(bindings.CLOSED_DAYS_ACK, None)
+            return
+        self.fields[bindings.CLOSED_DAYS_ACK].widget.fingerprint = left.fingerprint
+        if cleaned.get(bindings.CLOSED_DAYS_ACK) != left.fingerprint:
+            self.add_error(bindings.CLOSED_DAYS_ACK, left.said)
+
+
+class BindForm(AsksClosedDays, TabbedForm):
     """The Move dialog: bind a channel from a moment to a sampling point, a system or a piece of equipment (one choice,
     `target`, that fills the column of its kind). The channel's open binding ends at that moment (sensors/bindings.py).
     The moment is typed on the clock of the place's site (sensors/bindings.py `clock`)."""
@@ -450,6 +473,7 @@ class BindForm(TabbedForm):
         self.fields['target'].help_text = _('A water value goes to a sampling point or a system; a process value '
                                             '(flow, level, power…) to a piece of equipment or a system.')
         self.fields['valid_from'].help_text = _('On the clock of the place’s site. Its binding until now ends then.')
+        self.carry_closed_days()
 
     def clean(self):
         cleaned = super().clean()
@@ -470,6 +494,7 @@ class BindForm(TabbedForm):
         for field, message in bindings.refusals(channel, target, cleaned.get('role'),
                                                 cleaned.get('valid_from') or timezone.now()):
             self.add_error(field, message)
+        self.ask_closed_days(cleaned, [(channel.bindings.filter(valid_to__isnull=True).first(), cleaned.get('valid_from'))])
         cleaned['target_kind'], cleaned['target_object'] = bindings.kind_of(target), target
         return cleaned
 
@@ -479,10 +504,10 @@ class BindForm(TabbedForm):
         pass
 
 
-EDIT_BINDING_TABS = [('general', gettext_lazy('Binding'), ['valid_to', 'note'])]
+EDIT_BINDING_TABS = [('general', gettext_lazy('Binding'), ['valid_to', 'note', bindings.CLOSED_DAYS_ACK])]
 
 
-class BindingForm(TabbedForm):
+class BindingForm(AsksClosedDays, TabbedForm):
     """An existing binding: only its end and its note change; where and from when it held is history (a move is a new
     binding)."""
 
@@ -490,7 +515,7 @@ class BindingForm(TabbedForm):
 
     class Meta:
         model = Binding
-        fields = tab_fields(EDIT_BINDING_TABS)
+        fields = ['valid_to', 'note']
         help_texts = {'valid_to': gettext_lazy('When the channel stopped being here; empty while it still is.')}
 
     def __init__(self, *args, **kwargs):
@@ -498,6 +523,13 @@ class BindingForm(TabbedForm):
         zone = bindings.clock(self.instance.channel.device, self.instance.target) if self.instance.channel_id else None
         self.fields['valid_to'] = SiteClockDateTimeField(label=self.fields['valid_to'].label, required=False, zone=zone,
                                                          help_text=self.fields['valid_to'].help_text)
+        self.carry_closed_days()
+
+    def clean(self):
+        cleaned = super().clean()
+        # the binding as it is stored: its end moved back leaves the closed days between (one moved on leaves none)
+        self.ask_closed_days(cleaned, [(Binding.objects.get(pk=self.instance.pk), cleaned.get('valid_to'))])
+        return cleaned
 
     def clean_valid_to(self):
         value = self.cleaned_data.get('valid_to')
@@ -509,7 +541,7 @@ class BindingForm(TabbedForm):
 OUT = 'out'
 
 
-class DeviceMoveForm(forms.Form):
+class DeviceMoveForm(AsksClosedDays, forms.Form):
     """The Move device dialog: a whole device (a portable probe) to a unit, a sampling point, a system or a piece of
     equipment, or out of the water, from a moment typed on the clock of the place's site (sensors/bindings.py
     `move_device`, `clock`). Choosing the device, the place or the role renders the dialog again with where each channel
@@ -535,6 +567,7 @@ class DeviceMoveForm(forms.Form):
                                                 'ends then.')
         for name in self.refresh_on:
             self.fields[name].widget.attrs['data-refresh'] = DRAFT
+        self.carry_closed_days()
 
     def chosen(self):
         """(device, place, out) as far as the data names them: for the landing shown before the move."""
@@ -561,6 +594,9 @@ class DeviceMoveForm(forms.Form):
                 cleaned['valid_from'] = on_site_clock(wall, bindings.clock(device, place))
             except ValidationError as error:
                 self.add_error('valid_from', error)
+        self.ask_closed_days(cleaned, [] if device is None else [
+            (binding, cleaned.get('valid_from')) for binding in Binding.objects.filter(
+                channel__device=device, valid_to__isnull=True).select_related('channel__device')])
         return cleaned
 
 

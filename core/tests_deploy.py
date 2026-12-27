@@ -2,12 +2,17 @@
 production image holds every application, every image a server runs is pinned by digest, and no secret is in the
 repository. What the files do is proved by the production stack's workflow (.github/workflows/go-live-stack.yml)."""
 import re
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from django.apps import apps
 from django.conf import settings
 from django.db import connection
 from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 
 BASE = Path(settings.BASE_DIR)
 DOCKERFILES = [BASE / 'docker' / 'testrunner.Dockerfile', BASE / 'deploy' / 'db' / 'Dockerfile']
@@ -128,6 +133,38 @@ class SecretsTests(SimpleTestCase):
         for host in hosts:
             with self.subTest(host=host):
                 self.assertTrue(host.endswith('.invalid'), host)
+
+
+class WebHealthTests(TestCase):
+    def test_the_web_containers_check_asks_a_page_that_reaches_the_database(self):
+        """ING-8: the sign-in page alone answers 200 with the database away. The request the check really sends (taken by
+        a server of the test's own at gunicorn's address) must read the database when Django answers it."""
+        seen, answers = [], [200, 500]
+
+        class Gunicorn(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, dict(self.headers)))
+                self.send_response(answers[len(seen) - 1])
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(('127.0.0.1', 8000), Gunicorn)
+        server.timeout = 30                      # a script that asks elsewhere fails the test, never hangs it
+        thread = threading.Thread(target=lambda: [server.handle_request() for _ in answers])
+        thread.start()
+        self.addCleanup(server.server_close)
+        script = [sys.executable, str(BASE / 'deploy' / 'web' / 'healthcheck.py')]
+        codes = [subprocess.run(script, capture_output=True, timeout=30).returncode for _ in answers]
+        thread.join(30)
+        self.assertEqual(codes, [0, 1])
+        path, headers = seen[0]
+        self.assertNotEqual(headers.get('Cookie'), seen[1][1].get('Cookie'), 'no session is ever this one')
+        with CaptureQueriesContext(connection) as queries:
+            answer = self.client.get(path, headers={'cookie': headers.get('Cookie', '')})
+        self.assertEqual(answer.status_code, 200)
+        self.assertGreater(len(queries), 0, 'with the database away this is a 500')
 
 
 class AppendOnlyRightsTests(TestCase):

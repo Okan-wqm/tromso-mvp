@@ -81,3 +81,19 @@ class TemplateTests(MonitoringCase):
         self.assertEqual((len(names), len(set(names)), max(map(len, names))), (24, 24, 100))
         self.assertIn('N' * 93 + ' (copy)', names)
         self.assertIn('N' * 92 + '… (copy)', names)
+
+    def preview(self):
+        return self.client.post(reverse('monitoring:cardtemplate_preview'), json.dumps(
+            {'layout': builtin.DETAILED_LAYOUT, 'unit': str(self.t1.pk)}), content_type='application/json')
+
+    def test_the_preview_says_that_the_fish_are_not_shown_and_never_empty(self):
+        self.as_person('designer', 'change_cardtemplate')
+        html = self.preview().json()['html']
+        self.assertIn('Fish: not shown to you', html)
+        self.assertNotIn('data-state', html)
+        self.assertNotIn('Empty', html)
+
+    def test_who_may_make_a_template_sees_its_preview(self):
+        self.as_person('maker', 'view_cardtemplate', 'add_cardtemplate', 'view_stockoperation')
+        self.assertEqual(self.client.get(reverse('monitoring:cardtemplate_create')).status_code, 200)
+        self.assertIn('data-state', self.preview().json()['html'])

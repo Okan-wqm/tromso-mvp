@@ -1699,8 +1699,9 @@ system, system type, species, kind (none: every unit); the list is in the ladder
 cannot be deleted or narrowed. Role matrix areas **Card templates** and **Card template rules** (after Handling rules);
 reading Monitoring needs neither, and a reader of cards without them cannot open the designer. A template saved writes an
 activity-log entry, so every wall's change token moves. The designer's **preview** (`POST /card-templates/preview/`, JSON `{layout,
-unit, name, state}`, the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
-draws the same card the wall would for that one unit with the previewer's own rights, marked `data-preview`; it writes and
+unit, name, state}`, the add or the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
+draws the same card the wall would for that one unit with the previewer's own rights (one who may not
+read the fish is told so and sees no card), marked `data-preview`; it writes and
 logs nothing, and `state` (a forced state for a look at it) is accepted there only.
 
 **The frame says more** (owner decision 4: a unit in maintenance, cleaning or quarantine rolls up as before): the unit's status

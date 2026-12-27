@@ -32,6 +32,10 @@
 //! (`stripped`) and the new session's window comes behind them (REVIEW-impl-6 I6-4).
 //!
 //! Subscriptions go through the client, never by cancelling a `poll` in flight.
+//!
+//! What waited at the broker while the ingest was away comes on the resumed session as if it were sent now. The reader
+//! says so on each message (`Msg::waited`) until it knows the backlog read (`Backlog`), so that a reading dated by its
+//! arrival does not make a silent probe look alive.
 
 use crate::config::ConnCfg;
 use crate::pipeline::Msg;
@@ -364,7 +368,14 @@ pub enum Ctl {
 fn envelope(id: Uuid, generation: u64, link: u64, ctl: &UnboundedSender<Ctl>, p: Publish) -> (Envelope, Arrival) {
     let Publish { qos, topic, pkid, payload, dup, retain, .. } = p;
     let qos0 = qos == QoS::AtMostOnce;
-    let msg = Msg { connection_id: id, topic, payload: payload.to_vec(), received_at: Ts::now(), retained: retain };
+    let msg = Msg {
+        connection_id: id,
+        topic,
+        payload: payload.to_vec(),
+        received_at: Ts::now(),
+        retained: retain,
+        waited: false,
+    };
     drop(payload);
     let ack: Option<Box<dyn Acker>> =
         if qos0 { None } else { Some(Box::new(MqttAck { ctl: ctl.clone(), link, pkid, qos })) };
@@ -396,6 +407,97 @@ fn ack_of(pkid: u16, qos: QoS) -> Publish {
     let mut p = Publish::new("", qos, Vec::new());
     p.pkid = pkid;
     p
+}
+
+/// The filter of the UNSUBSCRIBE that asks how far the broker is (`Backlog`). Nothing is ever subscribed under it, and no
+/// device can publish on it (a topic starting with `$` is the broker's own; the device form refuses one).
+const MARKER: &str = "$sensors-ingest/backlog";
+
+/// Whether what a connection brings may have waited at the broker, and for how long (ING-6). MQTT 3.1.1 marks nothing
+/// on a queued message, and the SUBACK is not the end of the queue: a broker sends a session at most its window of
+/// unacknowledged messages, the rest as the acknowledgements come.
+///
+/// So the reader asks. The broker answers every UNSUBSCRIBE, in its turn: when the UNSUBACK comes, the messages in
+/// flight at the broker as it answered are known (received and not acknowledged before the UNSUBSCRIBE was sent). Fewer
+/// than were in flight at once before: its window has room, so nothing waits behind it. The window is counted in
+/// messages or in bytes (Mosquitto: `max_inflight_messages`, `max_inflight_bytes`, which the last message may pass), so
+/// both must have room. A SUBSCRIBE would ask as well, but it brings every retained message again.
+///
+/// Packet ids, not counts: a message resent after a reconnect is the same one. QoS 0 messages are not queued.
+#[derive(Debug, Default)]
+struct Backlog {
+    behind: bool,
+    /// the messages that came with `waited` set, for the log
+    waited: u64,
+    /// received on this connection and not acknowledged: packet id, payload bytes
+    open: HashMap<u16, usize>,
+    open_bytes: usize,
+    /// the most ever in `open`: messages, bytes
+    most: (usize, usize),
+    largest: usize,
+    /// handed to rumqttc, not yet written
+    handed: bool,
+    /// the packet id of the last UNSUBSCRIBE written, and what was acknowledged since: messages, bytes
+    asked: Option<(u16, usize, usize)>,
+}
+
+impl Backlog {
+    fn new(resumed: bool) -> Self {
+        Backlog { behind: resumed, ..Backlog::default() }
+    }
+
+    /// A PUBLISH came (its packet id when QoS 1): whether it may have waited.
+    fn received(&mut self, pkid: Option<u16>, len: usize) -> bool {
+        if !self.behind {
+            return false;
+        }
+        self.waited = self.waited.saturating_add(1);
+        if let Some(pkid) = pkid {
+            self.open_bytes = self.open_bytes.saturating_add(len);
+            if let Some(before) = self.open.insert(pkid, len) {
+                self.open_bytes = self.open_bytes.saturating_sub(before);
+            }
+            self.most = (self.most.0.max(self.open.len()), self.most.1.max(self.open_bytes));
+            self.largest = self.largest.max(len);
+        }
+        true
+    }
+
+    fn acknowledged(&mut self, pkid: u16) {
+        if let Some(len) = self.open.remove(&pkid) {
+            self.open_bytes = self.open_bytes.saturating_sub(len);
+            if let Some((_, n, bytes)) = &mut self.asked {
+                *n = n.saturating_add(1);
+                *bytes = bytes.saturating_add(len);
+            }
+        }
+    }
+
+    /// Whether the broker's window has room with `n` messages of `bytes` in flight.
+    fn room(&self, n: usize, bytes: usize) -> bool {
+        n == 0 || (n < self.most.0 && bytes.saturating_add(self.largest) <= self.most.1)
+    }
+
+    /// Whether to ask now: not while an answer is awaited, nor while the answer cannot be yes.
+    fn ask(&self) -> bool {
+        self.behind && !self.handed && self.asked.is_none() && self.room(self.open.len(), self.open_bytes)
+    }
+
+    /// An UNSUBSCRIBE was written: the marker, or a removed topic's, which is answered in its turn too.
+    fn asked(&mut self, pkid: u16) {
+        self.handed = false;
+        self.asked = self.behind.then_some((pkid, 0, 0));
+    }
+
+    /// An UNSUBACK came: true when it ends the backlog.
+    fn answered(&mut self, pkid: u16) -> bool {
+        let Some((_, n, bytes)) = self.asked.take_if(|(id, ..)| *id == pkid) else { return false };
+        if !self.behind || !self.room(self.open.len().saturating_add(n), self.open_bytes.saturating_add(bytes)) {
+            return false;
+        }
+        *self = Backlog { waited: self.waited, ..Backlog::default() };
+        true
+    }
 }
 
 /// Handle of a running reader.
@@ -616,6 +718,13 @@ impl Serving {
     }
 }
 
+/// Asks the broker how far it is, when that is due (`Backlog::ask`).
+fn ask(backlog: &mut Backlog, client: &AsyncClient) {
+    if backlog.ask() {
+        backlog.handed = client.try_unsubscribe(MARKER).is_ok();
+    }
+}
+
 async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>) {
     let id = ctx.id;
     let mut backoff = Duration::from_millis(500);
@@ -624,6 +733,7 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
     tokio::pin!(mover);
     let mut gauge = Gauge { shared: ctx.shared.clone(), shown: 0 };
     let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false };
+    let mut backlog = Backlog::default();
     loop {
         gauge.set(parked.len());
         let over = parked.full() && !state.disconnecting && !ctx.shared.stopping.load(Ordering::SeqCst);
@@ -667,6 +777,8 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
                     tracing::warn!(connection = %id, stripped, "a new broker session: parked messages kept, their acknowledgements dropped");
                 }
                 set_connected(&ctx.shared, id, true);
+                backlog = Backlog::new(ack.session_present);
+                ask(&mut backlog, &ctx.client); // before the SUBSCRIBE: what that brings is no part of the backlog
                 let list: Vec<String> = match ctx.topics.lock() {
                     Ok(g) => g.iter().cloned().collect(),
                     Err(p) => p.into_inner().iter().cloned().collect(),
@@ -683,18 +795,30 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
                 if ctx.shared.current_generation() != ctx.generation {
                     continue; // an old session: not queued, not acknowledged (redelivered to the new one)
                 }
-                let (env, at) = envelope(id, ctx.generation, state.link, &ctx.acks, p);
+                let (mut env, at) = envelope(id, ctx.generation, state.link, &ctx.acks, p);
+                env.msg.waited = backlog.received(at.id, env.msg.payload.len());
                 if parked.offer(&ctx.queue, env, at, state.link, &ctx.shared) == Forwarded::Closed {
                     tracing::info!(connection = %id, "queue closed: reader ends");
                     return;
                 }
+            }
+            Ok(Event::Outgoing(Outgoing::PubAck(pkid))) => {
+                backlog.acknowledged(pkid);
+                ask(&mut backlog, &ctx.client);
+            }
+            Ok(Event::Outgoing(Outgoing::Unsubscribe(pkid))) => backlog.asked(pkid),
+            Ok(Event::Incoming(Packet::UnsubAck(ack))) => {
+                if backlog.answered(ack.pkid) {
+                    tracing::info!(connection = %id, waited = backlog.waited, "the broker's backlog is read");
+                }
+                ask(&mut backlog, &ctx.client);
             }
             Ok(Event::Outgoing(Outgoing::Disconnect)) => {
                 set_connected(&ctx.shared, id, false);
                 tracing::info!(connection = %id, "disconnected from the broker (session kept)");
                 return;
             }
-            Ok(_) => {}
+            Ok(_) => ask(&mut backlog, &ctx.client), // a ping, say: asked again when there was no place for it before
             Err(e) => {
                 state.link = state.link.saturating_add(1);
                 set_connected(&ctx.shared, id, false);
@@ -720,6 +844,89 @@ mod tests {
     use std::time::Duration;
     use uuid::Uuid;
 
+    /// A broker as Mosquitto is: a session's window in messages and bytes, its queue behind it.
+    struct Broker {
+        window: (usize, usize),
+        queue: VecDeque<usize>,
+        flight: VecDeque<(u16, usize)>,
+        next: u16,
+    }
+
+    impl Broker {
+        fn sends(&mut self) -> Vec<(u16, usize)> {
+            let mut sent = Vec::new();
+            while self.flight.len() < self.window.0 && self.flight.iter().map(|m| m.1).sum::<usize>() < self.window.1 {
+                let Some(len) = self.queue.pop_front() else { break };
+                self.next += 1;
+                self.flight.push_back((self.next, len));
+                sent.push((self.next, len));
+            }
+            sent
+        }
+    }
+
+    /// The whole exchange: what waited is sent, a batch is acknowledged at a time, `live` more come meanwhile; how many
+    /// messages were taken for waiting ones.
+    fn exchange(window: (usize, usize), waiting: &[usize], batch: usize, live: &[usize]) -> (usize, usize) {
+        let mut broker = Broker { window, queue: waiting.iter().copied().collect(), flight: VecDeque::new(), next: 0 };
+        let (mut b, mut live, mut taken, mut asks) = (Backlog::new(true), live.iter(), 0, 0u16);
+        let mut wire: VecDeque<Result<(u16, usize), u16>> = broker.sends().into_iter().map(Ok).collect();
+        for _turn in 0..10_000 {
+            if b.ask() {
+                asks += 1;
+                b.asked(asks);
+                wire.push_back(Err(asks)); // the broker reads it after the acknowledgements before it
+            }
+            for _ in 0..batch.max(1) {
+                match wire.pop_front() {
+                    Some(Ok((pkid, len))) => taken += usize::from(b.received(Some(pkid), len)),
+                    Some(Err(pkid)) => {
+                        b.answered(pkid);
+                    }
+                    None => {}
+                }
+            }
+            let done: Vec<u16> = b.open.keys().copied().take(batch).collect();
+            for pkid in done {
+                b.acknowledged(pkid);
+                broker.flight.retain(|m| m.0 != pkid);
+                wire.extend(broker.sends().into_iter().map(Ok));
+            }
+            if !b.behind {
+                return (taken, usize::from(asks));
+            }
+            broker.queue.extend(live.next());
+            wire.extend(broker.sends().into_iter().map(Ok));
+        }
+        panic!("the backlog never ended: {b:?}");
+    }
+
+    #[test]
+    fn the_backlog_ends_when_the_brokers_window_has_room_again() {
+        assert_eq!(exchange((10, 1 << 20), &[], 5, &[]), (0, 1), "nothing waited: the first answer says so");
+        assert!(!Backlog::new(false).behind, "a new session has no queue");
+        for waiting in [1, 2, 9, 10, 11, 500] {
+            for batch in [1, 3, 10] {
+                let (taken, _) = exchange((10, 1 << 20), &vec![20; waiting], batch, &[]);
+                assert_eq!(taken, waiting, "window 10, {waiting} waiting, {batch} at a time");
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_counted_in_bytes_hides_no_backlog_behind_a_few_large_messages() {
+        let sizes: Vec<usize> = (0..200).map(|i| if i % 7 == 0 { 900 } else { 10 + i % 5 }).collect();
+        for batch in [1, 2, 8] {
+            assert!(exchange((20_000, 1000), &sizes, batch, &[]).0 >= sizes.len(), "{batch} at a time");
+        }
+    }
+
+    #[test]
+    fn a_steady_stream_does_not_keep_the_backlog_from_ending() {
+        let (taken, _) = exchange((10, 1 << 20), &[20; 40], 10, &[20; 9_000]);
+        assert!((40..200).contains(&taken), "{taken}");
+    }
+
     struct Count(Arc<AtomicU64>);
     impl Acker for Count {
         fn ack(self: Box<Self>) {
@@ -741,6 +948,7 @@ mod tests {
                 payload: vec![b'x'; len],
                 received_at: Ts::now(),
                 retained: false,
+                waited: false,
             },
             ack: if qos0 { None } else { Some(Box::new(Count(acks.clone()))) },
             kept: None,

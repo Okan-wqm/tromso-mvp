@@ -114,7 +114,9 @@ foreign key. The ingest never updates or deletes a reading.
 
 - `sensors_channel_state` (channel_no pk; `run_n` defaults to 0, the rest NULL until written): `last_seen_at` (receive
   time of the newest message carrying the channel, any quality, any path), `last_good_at` (RECEIVE time of the newest
-  good forward sample), `last_value` and `last_value_ts` (that sample, stored or suppressed, and its stored time: device
+  good forward sample known to be new: one dated by its arrival that may have waited at the broker, in a backlog, does
+  not move it, so it may be older than `last_value_ts`, or NULL beside a value), `last_value` and `last_value_ts` (the
+  newest good forward sample, stored or suppressed, and its stored time: device
   time, or receive time when flagged 2 or 4), `last_quality` (its quality without the row bits heartbeat and late),
   `anchor_ts`, `anchor_value`, `anchor_quality` (the last STORED value the deadband is measured from), `run_n`,
   `run_sum`, `run_min`, `run_max` (the open run), `high_ts` (the newest time processed, stored or not: a sample at an

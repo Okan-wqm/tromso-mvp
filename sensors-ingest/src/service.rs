@@ -904,6 +904,7 @@ mod tests {
             payload: vec![0; 600],
             received_at: Ts::now(),
             retained: false,
+            waited: false,
         };
         let env = Envelope { generation: 0, qos0: true, msg, ack: None, kept: None, room: room.take(600).await };
         assert_eq!(room.free(), 400);
@@ -947,6 +948,7 @@ mod tests {
             payload: vec![n],
             received_at: Ts::now(),
             retained: false,
+            waited: false,
         };
         Envelope { generation: 0, qos0: false, msg, ack: None, kept: Some(Kept::new(Some(shared.clone()))), room: None }
     }

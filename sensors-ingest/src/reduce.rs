@@ -51,7 +51,7 @@ const SAME_MOMENT: Duration = Duration::seconds(1);
 pub struct State {
     /// Receive time of the newest message carrying this channel (any quality, any path).
     pub last_seen_at: Option<Ts>,
-    /// Receive time of the newest good forward sample.
+    /// Receive time of the newest good forward sample that had not `waited`.
     pub last_good_at: Option<Ts>,
     /// The newest good forward sample (stored or not), its time and quality.
     pub last_value: Option<f64>,
@@ -103,6 +103,9 @@ pub struct Sample {
     pub value: f64,
     pub quality: i16,
     pub received_at: Ts,
+    /// Dated by its arrival, and it may have waited at the broker: how old it is nobody knows, so it is no proof that
+    /// the channel is alive now. Stored as any other.
+    pub waited: bool,
 }
 
 /// A row of `sensors_reading` without the channel number.
@@ -184,7 +187,9 @@ pub fn step(policy: &Policy, st: &mut State, s: Sample) -> Step {
         None => {}
     }
     if good {
-        st.last_good_at = Some(st.last_good_at.map_or(s.received_at, |g| g.max(s.received_at)));
+        if !s.waited {
+            st.last_good_at = Some(st.last_good_at.map_or(s.received_at, |g| g.max(s.received_at)));
+        }
         st.last_value = Some(s.value);
         st.last_value_ts = Some(s.ts);
         st.last_quality = Some(quality::class(s.quality));
@@ -263,7 +268,7 @@ mod tests {
         t0() + Duration::seconds(s)
     }
     fn smp(s: i64, v: f64, q: i16) -> Sample {
-        Sample { ts: at(s), value: v, quality: q, received_at: at(s) + Duration::milliseconds(300) }
+        Sample { ts: at(s), value: v, quality: q, received_at: at(s) + Duration::milliseconds(300), waited: false }
     }
     fn db(d: f64, h: i64) -> Policy {
         Policy { reduction: Reduction::Deadband(d), heartbeat_s: h }
@@ -466,7 +471,7 @@ mod tests {
                         1 => RECEIVE_TIME,
                         _ => 0,
                     };
-                    samples.push(Sample { ts: at(ts), value: v, quality: q, received_at: at(ts) });
+                    samples.push(Sample { ts: at(ts), value: v, quality: q, received_at: at(ts), waited: false });
                 }
                 let reduction = d.map_or(Reduction::All, Reduction::Deadband);
                 Gen { policy: Policy { reduction, heartbeat_s: h }, samples }

@@ -339,7 +339,7 @@ STORED = {parameters.PH: words.ph_stored, parameters.PHOSPHATE: words.phosphate_
 
 def _source(form, owner):
     """Where the values came from, field by field: what the unit or loop offers, whether the form still has it,
-    its time and status; and the measured fields it has no value for."""
+    its time and status; the measured fields it has no value for, and the fields nobody measures there."""
     offers = calculation.offers(owner)
     entered = getattr(form, 'cleaned_data', {})
     rows = []
@@ -355,8 +355,9 @@ def _source(form, owner):
                      # here is the stored one (NBS, as P)
                      'measured': STORED[name](sample) if name in STORED and sample is not None else ''})
     missing = [form.fields[name].label for name in calculation.MEASURED_FIELDS if name not in offers]
+    ungiven = [form.fields[name].label for name in calculation.UNGIVEN_FIELDS]
     limits = [row for row in rows if row['limit']]
-    return {'point': owner, 'rows': rows, 'missing': missing, 'limits': bool(limits),
+    return {'point': owner, 'rows': rows, 'missing': missing, 'ungiven': ungiven, 'limits': bool(limits),
             'limits_changed': any(row['changed'] for row in limits)}
 
 

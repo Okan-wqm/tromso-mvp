@@ -22,8 +22,8 @@ from farm.stock.dates import shown_date, site_today
 from . import services
 from .templatetags.inventory import shown_quantity
 from .models import (
-    MEDICINE_UNITS, QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation,
-    WriteOffReason,
+    DELIVERY_ACKS, MEDICINE_UNITS, QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel,
+    StorageLocation, WriteOffReason,
 )
 
 QUANTITY_FIELD = {**QUANTITY, 'min_value': Decimal('0.001'), 'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)}
@@ -257,6 +257,20 @@ class ReceiptForm(Dialog):
     supplier = SupplierChoice(label=_('Supplier'), queryset=Supplier.objects.none())
     reference = forms.CharField(label=_('Supplier’s document number'), max_length=100, required=False,
                                 help_text=_('Optional: the number of the delivery note or invoice.'))
+    # Asked by the service, each shown once it applies (`shown_acks`): it warns, it never refuses.
+    supplier_ack = forms.BooleanField(
+        label=_('Record it from this supplier all the same'), required=False,
+        help_text=_('A supplier on hold or blocked is not bought from. Tick it when the goods were taken in all the same '
+                    '(the activity log marks it critical).'))
+    expired_ack = forms.BooleanField(
+        label=_('The expired lot was taken in'), required=False,
+        help_text=_('Check the date on the bag or box first. Tick it when the goods were taken in all the same (the '
+                    'activity log marks it critical), and write off what is not to be used.'))
+    no_lot_ack = forms.BooleanField(
+        label=_('The medicated feed came without its lot number or expiry'), required=False,
+        help_text=_('Fill them in above when the bag or the delivery note has them. Tick it only when neither does (the '
+                    'activity log marks it critical).'))
+    ack_fields = ('side', *DELIVERY_ACKS)
 
     field_order = ['supplier', 'date', 'at', 'reference', 'notes']
 
@@ -271,7 +285,8 @@ class ReceiptForm(Dialog):
             user, supplier=data['supplier'], day=data['date'], reference=data['reference'], notes=data['notes'],
             lines=[(row['product'], row['lot_number'], row['expiry_date'], row['location'], row['quantity'],
                     row['unit_cost'], row['currency']) for row in lines],
-            token=data['token'], units=units_of(lines), **self.placed())
+            token=data['token'], units=units_of(lines), acks=[name for name in DELIVERY_ACKS if data[name]],
+            **self.placed())
 
 
 def units_of(rows):
@@ -486,6 +501,17 @@ class CountForm(Dialog):
         self.fields['location'].empty_label = _('Select a location')
         for name in ('location', 'date', 'at'):          # the time decides the book shown too
             self.fields[name].widget.attrs['data-refresh'] = '_draft'
+
+    def clean(self):
+        """The figures typed are those of the location their lots were listed for (`listed`, which inventory/count.html
+        writes with the lots), never those of a location chosen since whose lots were not drawn (INV-V1: a slow or lost
+        redraw recorded one location's figures as another's)."""
+        cleaned = super().clean()
+        location = cleaned.get('location')
+        if location is not None and self.data.get('listed', str(location.pk)) != str(location.pk):
+            self.add_error('location', _('The dialog did not show the lots of %(location)s yet, so nothing was recorded. '
+                                         'It does now: fill it in.') % {'location': location.code})
+        return cleaned
 
 
 class CountLineForm(forms.Form):

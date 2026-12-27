@@ -231,8 +231,8 @@ msgid "%(code)s · %(name)s (loop)"
 msgstr "%(code)s · %(name)s (döngü)"
 
 #, python-format
-msgid "%(cost)s each"
-msgstr "tanesi %(cost)s"
+msgid "%(cost)s per %(unit)s"
+msgstr "%(unit)s başına %(cost)s"
 
 #. Translators: %(name)s is the kind of record in the singular, %(plural)s in the plural.
 #, python-format
@@ -1238,8 +1238,24 @@ msgid "%(item)s in %(location)s (%(site)s): %(held)s, below the reorder level of
 msgstr "%(location)s (%(site)s) içinde %(item)s: %(held)s, %(level)s yeniden sipariş seviyesinin altında."
 
 #, python-format
+msgid ""
+"%(item)s is a medicated feed: without its lot number and expiry date (%(lot)s) a recalled lot "
+"cannot be traced to the fish that ate it."
+msgstr ""
+"%(item)s ilaçlı bir yemdir: lot numarası ve son kullanma tarihi olmadan (%(lot)s) geri çağrılan "
+"bir lot, onu yiyen balığa kadar izlenemez."
+
+#, python-format
 msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, lot %(lot)s"
+
+#, python-format
+msgid "%(item)s, lot %(lot)s (%(quantity)s %(unit)s)"
+msgstr "%(item)s, lot %(lot)s (%(quantity)s %(unit)s)"
+
+#, python-format
+msgid "%(item)s, lot %(lot)s, expired on %(date)s, before this delivery."
+msgstr "%(item)s, lot %(lot)s: son kullanma tarihi %(date)s idi, bu teslimattan önce doldu."
 
 #, python-format
 msgid "%(kilos)s at a stand-in temperature"
@@ -1299,7 +1315,7 @@ msgid ""
 "%(kilos)s of %(item)s fed at %(site)s beyond the recorded stock since %(date)s: record the "
 "missing delivery, dated on or before that day."
 msgstr ""
-"%(site)s sahasında %(date)s tarihinden beri kayıtlı stoğun ötesinde %(kilos)s %(item)s yemlendi: "
+"%(site)s sahasında %(date)s tarihinden beri kayıtlı stokun ötesinde %(kilos)s %(item)s yemlendi: "
 "eksik teslimatı o gün ya da öncesi tarihiyle kaydedin."
 
 #, python-format
@@ -1878,7 +1894,7 @@ msgstr "%(site)s bir deniz lokasyonu değil"
 
 #, python-format
 msgid "%(site)s is on land: it reports its yearly stock"
-msgstr "%(site)s karada: yıllık stoğunu raporlar"
+msgstr "%(site)s karada: yıllık stokunu raporlar"
 
 #, python-format
 msgid ""
@@ -1927,6 +1943,10 @@ msgstr "%(summary)s (%(cleared)s kapandı)"
 #, python-format
 msgid "%(supplier)s is deleted."
 msgstr "%(supplier)s silinmiş."
+
+#, python-format
+msgid "%(supplier)s is marked “%(status)s” (Purchasing › Suppliers)."
+msgstr "%(supplier)s “%(status)s” olarak işaretli (Satın alma › Tedarikçiler)."
 
 #, python-format
 msgid "%(supplier)s is not a supplier of %(category)s (Purchasing › Suppliers)."
@@ -2748,9 +2768,9 @@ msgid "A correction of it has been started: discard that first."
 msgstr "Bunun için bir düzeltme başlatılmış: önce onu silin."
 
 msgid ""
-"A count sets what a location holds at the end of its day; the difference from the book is shown "
-"here."
-msgstr "Sayım, bir yerin o günün sonunda tuttuğunu belirler; kayıtla farkı burada gösterilir."
+"A count sets what a location holds at its time; the difference from the book just before it is "
+"shown here."
+msgstr "Sayım, bir yerin sayım saatinde tuttuğunu belirler; hemen önceki kayıtla farkı burada gösterilir."
 
 msgid ""
 "A credential is the name and secret a device or gateway signs in to the broker with. The secret "
@@ -2911,6 +2931,15 @@ msgstr[1] "Bir yemleme makinesinin en fazla %(num)d kalibrasyonu olabilir."
 msgid "A feeding can still be recorded."
 msgstr "Yemleme yine de kaydedilebilir."
 
+#, python-format
+msgid "A feeding names no storage location: this is what was fed at %(site)s, the site of %(location)s."
+msgstr ""
+"Bir yemleme depolama yeri belirtmez: bu, %(location)s yerinin sahası olan %(site)s içinde verilen"
+" yemdir."
+
+msgid "A feeding names no supplier, so none is listed."
+msgstr "Bir yemleme tedarikçi belirtmez, bu yüzden hiçbiri listelenmez."
+
 msgid ""
 "A feeding record names no lot: the book draws the site's lots first expired first out, so this is"
 " an estimate."
@@ -3063,7 +3092,7 @@ msgstr "Bir yer, oluşturulduğu sahada kalır."
 
 #, python-format
 msgid "A lot of %(category)s needs its number and its expiry date."
-msgstr "%(category)s lotunun numarası ve son kullanma tarihi olmalı."
+msgstr "Bir %(category)s lotunun numarası ve son kullanma tarihi olmalı."
 
 msgid "A measured temperature gives the ration for (hours)"
 msgstr "Ölçülen sıcaklığın rasyonu belirlediği süre (saat)"
@@ -3559,6 +3588,13 @@ msgstr "İlaç ve aşı tedarikçisi (Satın alma › Tedarikçiler)."
 
 msgid "A supplier of veterinary and fish health services (Purchasing › Suppliers)."
 msgstr "Veteriner ve balık sağlığı hizmeti tedarikçisi (Satın alma › Tedarikçiler)."
+
+msgid ""
+"A supplier on hold or blocked is not bought from. Tick it when the goods were taken in all the "
+"same (the activity log marks it critical)."
+msgstr ""
+"Askıdaki ya da engellenmiş bir tedarikçiden alım yapılmaz. Mal yine de teslim alındıysa "
+"işaretleyin (etkinlik günlüğü bunu kritik olarak işaretler)."
 
 msgid ""
 "A suspicion of resistance to a treatment against lice in the week (lakselusforskriften § 10 e): "
@@ -5181,7 +5217,7 @@ msgid "Back to the report"
 msgstr "Rapora dön"
 
 msgid "Back to the stock"
-msgstr "Stoğa dön"
+msgstr "Stoka dön"
 
 msgid "Backfilled"
 msgstr "Geriye dönük dolduruldu"
@@ -5356,7 +5392,7 @@ msgid ""
 "Below the reorder level of a product in this location, the Storage overview says the stock is "
 "low. One row per product. They are saved separately from the location details."
 msgstr ""
-"Bu yerde bir ürün yeniden sipariş seviyesinin altına düştüğünde Depo genel bakışı stoğun "
+"Bu yerde bir ürün yeniden sipariş seviyesinin altına düştüğünde Depo genel bakışı stokun "
 "azaldığını söyler. Ürün başına bir satır. Yer bilgilerinden ayrı kaydedilir."
 
 #, python-format
@@ -5542,6 +5578,15 @@ msgstr "Kaydeden"
 
 msgid "By hand"
 msgstr "Elle"
+
+#, python-format
+msgid ""
+"By the book %(location)s (%(site)s) holds %(held)s of %(item)s, lot %(lot)s, and %(location)s is "
+"deleted. Ask the platform admin to restore it, then count, move or write off what is there."
+msgstr ""
+"Kayda göre %(location)s (%(site)s) içinde %(held)s %(item)s, lot %(lot)s var ve %(location)s "
+"silinmiş. Platform yöneticisinden geri yüklemesini isteyin, sonra oradakini sayın, taşıyın ya da "
+"zayi yazın."
 
 msgid "By unit and day"
 msgstr "Birim ve güne göre"
@@ -5976,6 +6021,13 @@ msgid ""
 msgstr ""
 "İletkenliği kontrol edin: sertlik ve alkalinitenin açıkladığı iyonların 30 katından fazlasını "
 "veriyor (tuz mu eklendi, yoksa mS/cm, µS/cm olarak mı yazıldı?)."
+
+msgid ""
+"Check the date on the bag or box first. Tick it when the goods were taken in all the same (the "
+"activity log marks it critical), and write off what is not to be used."
+msgstr ""
+"Önce torbanın ya da kutunun üzerindeki tarihi kontrol edin. Mal yine de teslim alındıysa "
+"işaretleyin (etkinlik günlüğü bunu kritik olarak işaretler) ve kullanılmayacak olanı zayi yazın."
 
 msgid ""
 "Check the salinity: the conductivity is that of sea water of 5 ‰ or more (PSS-78) on a water "
@@ -6684,12 +6736,12 @@ msgstr ""
 
 msgid ""
 "Count everything in the location. A count is what it holds at its time, and the book shown is the"
-" book then: every lot listed must be filled in, 0 when none is left; anything else the book has "
-"there counts as 0."
+" book then: every lot listed must be filled in, 0 when none is left. A lot that reached the book "
+"meanwhile is asked for before the count is recorded."
 msgstr ""
 "Yerdeki her şeyi sayın. Sayım, sayımın saatinde orada olandır ve gösterilen kayıt o andaki "
-"kayıttır: listelenen her lot doldurulmalı, hiç kalmadıysa 0; kayıtta orada olan başka her şey 0 "
-"sayılır."
+"kayıttır: listelenen her lot doldurulmalı, hiç kalmadıysa 0. Bu arada kayda giren bir lot, sayım "
+"kaydedilmeden önce sorulur."
 
 #, python-format
 msgid "Count of %(location)s on %(date)s recorded."
@@ -6970,8 +7022,10 @@ msgstr "Yeterlilik (gün)"
 
 msgid ""
 "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 "
-"days."
-msgstr "Yeterlilik: sahadaki eldeki stok, son 7 günde orada günde verilen kiloya bölünür."
+"days, or since the feed was first given there when that is later."
+msgstr ""
+"Yeterlilik: sahadaki eldeki stok, son 7 günde orada günde verilen kiloya bölünür; yem orada ilk "
+"kez daha sonra verildiyse o günden bu yana verilene bölünür."
 
 msgid "Days planned in one go on the shift schedule"
 msgstr "Vardiya planında bir seferde planlanan gün sayısı"
@@ -8232,8 +8286,11 @@ msgstr "Deneyler"
 msgid "Expired"
 msgstr "Süresi geçmiş"
 
+msgid "Expired lot, accepted"
+msgstr "Süresi geçmiş lot, onaylandı"
+
 msgid "Expired lots with stock"
-msgstr "Stoğu olan süresi geçmiş lotlar"
+msgstr "Stoku olan süresi geçmiş lotlar"
 
 #, python-format
 msgid "Expired, never given: %(lots)s."
@@ -8710,6 +8767,13 @@ msgstr "Önce yemleme tablosunu doldurun: tablosu olmayan bir protokol aktif ola
 
 msgid "Fill it in to cancel the plan; clear it to plan it again."
 msgstr "Planı iptal etmek için doldurun; yeniden planlamak için temizleyin."
+
+msgid ""
+"Fill them in above when the bag or the delivery note has them. Tick it only when neither does "
+"(the activity log marks it critical)."
+msgstr ""
+"Torbada ya da irsaliyede varsa yukarıda doldurun. Yalnızca ikisinde de yoksa işaretleyin "
+"(etkinlik günlüğü bunu kritik olarak işaretler)."
 
 #, python-format
 msgid "Filled in from the species catalogue: %(values)s."
@@ -9225,6 +9289,9 @@ msgstr "1 saniye ile 1 gün (86400 saniye) arası."
 
 msgid "From 5 to 600 seconds."
 msgstr "5 ile 600 saniye arası."
+
+msgid "From a blocked or suspended supplier, accepted"
+msgstr "Engellenmiş ya da askıdaki tedarikçiden, onaylandı"
 
 msgid "From a saturometer (total dissolved gas)."
 msgstr "Bir saturometreden (toplam çözünmüş gaz)."
@@ -11502,6 +11569,9 @@ msgstr ""
 "%(feed)s ilaçlı yemi %(date)s tarihinde %(unit)s biriminde verildi ve o günü kapsayan yemle "
 "tedavi yok: bekleme süresinin sonu bilinmiyor. Tedaviyi Sağlık › Tedaviler altında kaydedin."
 
+msgid "Medicated feed without its lot number or expiry, accepted"
+msgstr "Lot numarası ya da son kullanma tarihi olmayan ilaçlı yem, onaylandı"
+
 msgid "Medicinal"
 msgstr "İlaçlı"
 
@@ -13331,7 +13401,7 @@ msgid ""
 "On the site’s clock. Asked when the day has a count; left empty, it is now on today and the start"
 " of the day on another day."
 msgstr ""
-"Tesisin saatine göre. O günde bir sayım varsa sorulur; boş bırakılırsa bugün için şimdi, başka "
+"Sahanın saatine göre. O günde bir sayım varsa sorulur; boş bırakılırsa bugün için şimdi, başka "
 "bir gün için günün başlangıcıdır."
 
 msgid "On-call phone"
@@ -14691,8 +14761,8 @@ msgstr ""
 "partinin o günkü rasyonudur; yem, üretim planının o gün için öngördüğü ağırlıkta protokol "
 "bandının belirttiği yemdir (aç bırakma günleri yem almaz; beklenen ölüm balık sayısını düşürür). "
 "Bugün, bugünkü rasyondan kalanı sayar: rasyon eksi bugün kaydedilen yem. Son sipariş günü = "
-"stokun bittiği gün − yemin teslim süresi − sipariş payı. Son kullanma tarihi geçmiş partiler "
-"stoka sayılır ve belirtilir."
+"stokun bittiği gün − yemin teslim süresi − sipariş payı. Son kullanma tarihi geçmiş lotlar stoka "
+"sayılır ve belirtilir."
 
 #, python-format
 msgid "Projected stock of %(feed)s at %(site)s, day by day"
@@ -15012,6 +15082,9 @@ msgstr "Sağlık olayı kaydet"
 
 msgid "Record id"
 msgstr "Kayıt kimliği"
+
+msgid "Record it from this supplier all the same"
+msgstr "Yine de bu tedarikçiden kaydet"
 
 msgid "Record meal"
 msgstr "Öğün kaydet"
@@ -17598,6 +17671,10 @@ msgstr "Bir sensör okumasının kalite bitleri ve bunlardan hangilerinin okumay
 msgid "The board lists the units with fish, from Production units."
 msgstr "Pano, Üretim birimleri sayfasındaki balıklı birimleri listeler."
 
+#, python-format
+msgid "The book also has %(lots)s in %(location)s: count it too, 0 when none is left."
+msgstr "Kayıtta %(location)s içinde %(lots)s de var: onu da sayın, hiç kalmadıysa 0 yazın."
+
 msgid "The book has nothing in this location at that time."
 msgstr "Kayıtta o saatte bu yerde hiçbir şey yok."
 
@@ -17920,6 +17997,14 @@ msgstr "Cihaz zamanı gelecekteydi: zaman, mesajın alındığı andır."
 msgid "The device was removed or deactivated"
 msgstr "Cihaz kaldırıldı ya da devre dışı bırakıldı"
 
+#, python-format
+msgid ""
+"The dialog did not show the lots of %(location)s yet, so nothing was recorded. It does now: fill "
+"it in."
+msgstr ""
+"Pencere henüz %(location)s yerinin lotlarını göstermiyordu, bu yüzden hiçbir şey kaydedilmedi. "
+"Şimdi gösteriyor: doldurun."
+
 msgid "The diet has no unit: its levels are protocols."
 msgstr "Yem rejiminin birimi yoktur: düzeyleri protokollerdir."
 
@@ -18001,6 +18086,9 @@ msgstr ""
 "Deneme çalışmıyor: yalnızca çalışan bir denemenin serbest bırakılacak veya değiştirilecek "
 "tankları vardır."
 
+msgid "The expired lot was taken in"
+msgstr "Süresi geçmiş lot teslim alındı"
+
 #, python-format
 msgid "The factor name %(name)s is too long."
 msgstr "%(name)s faktör adı çok uzun."
@@ -18027,7 +18115,7 @@ msgid ""
 "expired first out; what the book could not cover is fed beyond the recorded stock."
 msgstr ""
 "Verilen yem sahanın birimlerinin yemleme kayıtlarından okunur ve lotlarından süresi önce dolan "
-"önce düşülür; kaydın karşılayamadığı kısım kayıtlı stoğun ötesinde yemlenmiştir."
+"önce düşülür; kaydın karşılayamadığı kısım kayıtlı stokun ötesinde yemlenmiştir."
 
 msgid ""
 "The feed given, read from the feeding records: the store's book draws it from the site's lots, "
@@ -18474,6 +18562,9 @@ msgstr "E-posta sunucusu zamanında bitirmedi: e-posta yine de gitmiş olabilir.
 
 msgid "The mail server took no message."
 msgstr "E-posta sunucusu iletiyi almadı."
+
+msgid "The medicated feed came without its lot number or expiry"
+msgstr "İlaçlı yem lot numarası ya da son kullanma tarihi olmadan geldi"
 
 #, python-format
 msgid "The medicine is taken on a day of the course: %(first)s to %(last)s."
@@ -19155,6 +19246,23 @@ msgstr "Sensör kuralı artık geçerli değil"
 #, python-format
 msgid "The sensors at %(place)s: those there now first, then those there before."
 msgstr "%(place)s yerindeki sensörler: önce şu an orada olanlar, sonra daha önce orada olanlar."
+
+msgid ""
+"The server cannot be reached or cannot answer, so the form still shows what belongs to the "
+"earlier choice. It can be saved once it is drawn again."
+msgstr ""
+"Sunucuya ulaşılamıyor ya da sunucu yanıt veremiyor, bu yüzden form hâlâ önceki seçime ait olanı "
+"gösteriyor. Yeniden çizildiğinde kaydedilebilir."
+
+msgid "The server cannot be reached or cannot answer. Check the connection and try again."
+msgstr "Sunucuya ulaşılamıyor ya da sunucu yanıt veremiyor. Bağlantıyı kontrol edip yeniden deneyin."
+
+msgid ""
+"The server cannot be reached or could not answer, so it is not certain that this was saved. Look "
+"for the record before you save it again."
+msgstr ""
+"Sunucuya ulaşılamıyor ya da sunucu yanıt veremedi, bu yüzden bunun kaydedildiği kesin değil. "
+"Yeniden kaydetmeden önce kaydı arayın."
 
 #, python-format
 msgid ""
@@ -20717,6 +20825,9 @@ msgstr "Tedaviler, son 90 gün"
 msgid "Trend"
 msgstr "Eğilim"
 
+msgid "Try again"
+msgstr "Yeniden dene"
+
 msgid "Try another search."
 msgstr "Başka bir arama deneyin."
 
@@ -21164,6 +21275,9 @@ msgstr "Geçersiz kılınma zamanı"
 
 msgid "Voided by"
 msgstr "Geçersiz kılan"
+
+msgid "Voided feedings are not listed here: see the feeding records."
+msgstr "İptal edilen yemlemeler burada listelenmez: yemleme kayıtlarına bakın."
 
 msgid "Voltage"
 msgstr "Gerilim"
@@ -23932,6 +24046,13 @@ msgstr "açılış bakiyeleri"
 msgid "optional"
 msgstr "isteğe bağlı"
 
+#. Translators: under a feed's days of cover, when it was first fed at the site less than a week ago.
+#, python-format
+msgid "over %(days)s day, since it was first fed"
+msgid_plural "over %(days)s days, since it was first fed"
+msgstr[0] "ilk verilişinden bu yana %(days)s gün üzerinden"
+msgstr[1] "ilk verilişinden bu yana %(days)s gün üzerinden"
+
 msgid "over the horizon"
 msgstr "ufuk boyunca"
 
@@ -24613,6 +24734,11 @@ msgstr "birim, %(age)s önce"
 
 msgid "units"
 msgstr "birimler"
+
+#. Translators: things counted, after a number: 500 units.
+msgctxt "quantity"
+msgid "units"
+msgstr "birim"
 
 msgid "unknown"
 msgstr "bilinmiyor"

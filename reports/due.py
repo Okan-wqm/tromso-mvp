@@ -32,7 +32,7 @@ from farm.stock.read import Presence
 from . import compute, health, periods
 from .kinds import EVENTS, KINDS, PERIODIC, ReportKind
 from . import duties
-from .models import DueClosure, OutsideDutyDone, Report
+from .models import HEALTH_EVENT_KINDS, DueClosure, OutsideDutyDone, Report
 
 SEA_SITE = Site.Type.SEA_CAGE
 PRODUCTION_FORM = Site.ProductionForm
@@ -408,7 +408,12 @@ def _unexplained(today, existing, rows):
 def no_longer_match(today=None):
     """The filed reports, not replaced by a correction, whose records have changed since they were filed. Only the rows a
     report reads are compared (compute.scope), never its figures; a report of a period that closed before the
-    correction window (core.platform) cannot change and is not read again, a notice (it has no period) always is."""
+    correction window (core.platform) cannot change and is not read again, a notice (it has no period) always is.
+
+    A notice of a health event is listed when what it says of the event changed, not when the event's row did: closing the
+    event is the normal end of every one, and changes nothing that was told. So such a notice whose rows changed, and only
+    it, is computed again (services.differences, as its page does)."""
+    from .services import differences
     today = today or periods.oslo_today()
     recent = today - timedelta(days=correction_window_days())
     filed = (Report.objects.filter(submitted_at__isnull=False).exclude(snapshot__format_version=0)
@@ -422,6 +427,11 @@ def no_longer_match(today=None):
         if report.is_superseded or report.period and report.period.end < recent:
             continue
         scope = compute.scope(report, version=report.snapshot.scope_version)       # as it was filed
-        if compute.fingerprint(scope) != report.snapshot.sources_fingerprint:
-            found.append(report)
+        if compute.fingerprint(scope) == report.snapshot.sources_fingerprint:
+            continue
+        if report.kind in HEALTH_EVENT_KINDS:
+            now = differences(report)
+            if not (now['figures'] or now['identity']):
+                continue
+        found.append(report)
     return found

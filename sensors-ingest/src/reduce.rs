@@ -18,7 +18,8 @@
 //!   evidence is the stored bad row it was within the deadband of.
 //!
 //! Duplicate (`ts == high_ts`): the same instant of the channel again (a device sending twice, the last message of a
-//! redelivered batch): no row, counted by the caller (`ignored_total`).
+//! redelivered batch): no row, counted by the caller (`ignored_total`). Only a device's own time says so: a sample dated
+//! by its arrival is never the same instant as the one before it (`State::arrival`).
 //!
 //! Late path (`ts < high_ts`, `high_ts` = newest forward time processed): the sample is stored as it is, flagged LATE,
 //! `n = 1`, and the forward state is not touched. A redelivered sample that was stored conflicts on
@@ -40,12 +41,17 @@ pub struct Policy {
     pub heartbeat_s: i64,
 }
 
-/// One row of `sensors_channel_state` (without the key).
+/// How far behind the channel's newest time an arrival still counts as the same moment (`State::arrival`): the messages
+/// of a burst, a microsecond apart. Further behind, the server's clock was set back or the device's own times ran
+/// ahead: the late path.
+const SAME_MOMENT: Duration = Duration::seconds(1);
+
+/// One row of `sensors_channel_state` (without the key), and `arrived`, which is not stored.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct State {
     /// Receive time of the newest message carrying this channel (any quality, any path).
     pub last_seen_at: Option<Ts>,
-    /// Receive time of the newest good forward sample.
+    /// Receive time of the newest good forward sample that had not `waited`.
     pub last_good_at: Option<Ts>,
     /// The newest good forward sample (stored or not), its time and quality.
     pub last_value: Option<f64>,
@@ -62,6 +68,33 @@ pub struct State {
     pub run_max: Option<f64>,
     /// Newest forward time processed; an older or equal time takes the late path.
     pub high_ts: Option<Ts>,
+    /// The last time `arrival` gave, late or not. Only in memory: a message read after a restart is read later.
+    pub arrived: Option<Ts>,
+}
+
+impl State {
+    /// The time of a sample that has none of its own and was received at `at`. A broker hands a backlog over faster
+    /// than a microsecond a message, and the time is half of a reading's key: two messages read at the same instant are
+    /// two readings, so the second is dated a microsecond after the first, on the late path too.
+    pub fn arrival(&mut self, at: Ts) -> Ts {
+        let taken = [self.high_ts, self.arrived].into_iter().flatten().filter(|t| *t >= at && *t - at < SAME_MOMENT);
+        let ts = taken.max().and_then(|t| t.checked_add(Duration::microseconds(1))).unwrap_or(at);
+        self.arrived = Some(ts);
+        ts
+    }
+
+    /// The value of the newest sample the channel took, stored or not, when the state still holds it: a bad one within
+    /// the deadband of the stored bad one leaves only its time.
+    pub fn newest(&self) -> Option<f64> {
+        let high = self.high_ts?;
+        if self.last_value_ts == Some(high) {
+            self.last_value
+        } else if self.anchor_ts == Some(high) {
+            self.anchor_value
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,6 +103,9 @@ pub struct Sample {
     pub value: f64,
     pub quality: i16,
     pub received_at: Ts,
+    /// Dated by its arrival, and it may have waited at the broker: how old it is nobody knows, so it is no proof that
+    /// the channel is alive now. Stored as any other.
+    pub waited: bool,
 }
 
 /// A row of `sensors_reading` without the channel number.
@@ -151,7 +187,9 @@ pub fn step(policy: &Policy, st: &mut State, s: Sample) -> Step {
         None => {}
     }
     if good {
-        st.last_good_at = Some(st.last_good_at.map_or(s.received_at, |g| g.max(s.received_at)));
+        if !s.waited {
+            st.last_good_at = Some(st.last_good_at.map_or(s.received_at, |g| g.max(s.received_at)));
+        }
         st.last_value = Some(s.value);
         st.last_value_ts = Some(s.ts);
         st.last_quality = Some(quality::class(s.quality));
@@ -230,7 +268,7 @@ mod tests {
         t0() + Duration::seconds(s)
     }
     fn smp(s: i64, v: f64, q: i16) -> Sample {
-        Sample { ts: at(s), value: v, quality: q, received_at: at(s) + Duration::milliseconds(300) }
+        Sample { ts: at(s), value: v, quality: q, received_at: at(s) + Duration::milliseconds(300), waited: false }
     }
     fn db(d: f64, h: i64) -> Policy {
         Policy { reduction: Reduction::Deadband(d), heartbeat_s: h }
@@ -433,7 +471,7 @@ mod tests {
                         1 => RECEIVE_TIME,
                         _ => 0,
                     };
-                    samples.push(Sample { ts: at(ts), value: v, quality: q, received_at: at(ts) });
+                    samples.push(Sample { ts: at(ts), value: v, quality: q, received_at: at(ts), waited: false });
                 }
                 let reduction = d.map_or(Reduction::All, Reduction::Deadband);
                 Gen { policy: Policy { reduction, heartbeat_s: h }, samples }

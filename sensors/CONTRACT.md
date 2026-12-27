@@ -45,11 +45,14 @@ One row per (channel, calibration epoch) of the live, active configuration, colu
 | `range_min`, `range_max` | float8 or NULL | both or neither; a value outside is stored with flag 16 |
 | `channel_state` | varchar | `active` or `maintenance` (store flagged 64); retired channels are not in the view |
 | `valid_from`, `valid_to` | timestamptz or NULL | the calibration epoch `[valid_from, valid_to)` by DEVICE time; `valid_from` NULL is "from the beginning" (the first epoch, never `-infinity`: client libraries cannot hold it), `valid_to` NULL is open |
-| `a`, `b` | float8 | stored value = `a * raw + b` (calibration first, then the unit conversion: `a = unit_factor * gain`, `b = unit_factor * offset + unit_offset`) |
+| `a`, `b` | float8 | stored value = `a * raw + b` (calibration first, then the unit conversion: `a = unit_factor * gain`, `b = unit_factor * offset + unit_offset`); each number at most 1e12 in size and a factor at least 1e-12, so the products are numbers (sensors 0023) |
 | `is_simulated` | bool | the device is a simulator or a test device: store its values flagged 128 (used nowhere) |
 
 Read it by column name, ordered by `channel_no, valid_from NULLS FIRST`. Left out: deleted or retired channels, deleted
-or inactive devices and connections, deleted payload formats. No credential is in the view.
+or inactive devices and connections, deleted payload formats. No credential is in the view. A row the ingest cannot
+read by (a format that is a list with no `item_name`, one object with no `value_path`, a value it does not know) leaves
+out that channel, named in the log; the device's topic stays subscribed and what it sends is a dead letter
+`no_channel_match`.
 
 ## Change notification
 
@@ -96,7 +99,12 @@ Bad = `quality & 240 <> 0`. A bad reading is stored and is left out of the rollu
 
 Primary key `(channel_no, ts)`: write with `INSERT ... ON CONFLICT DO NOTHING` WITHOUT a conflict target (the primary
 key is the only unique index, so the effect is the same; a target would need SELECT on the key columns, which the role
-does not have), so a redelivered message is not stored twice. **Late rows and any row older than 13 days are written ONE
+does not have), so a redelivered message is not stored twice. That holds for a device's own time: a message dated by its
+arrival (flag 2 or 4) that comes again after it was stored (the ingest died between the COMMIT and the PUBACK) has a new
+arrival and is a second row. The broker's stored copy of a retained message (sent again at every reconnect) without a
+usable time of its own is never a row and moves no state: the value the channel took last is counted in
+`ignored_total`, any other is a dead letter `missing_time`. Two different messages that arrive in the same microsecond are two rows, a microsecond
+apart: nothing is lost to the key. **Late rows and any row older than 13 days are written ONE
 PER STATEMENT**: TimescaleDB 2.17.2 silently drops the rest of a multi-row `INSERT ... ON CONFLICT DO NOTHING` once one
 row conflicts inside a compressed chunk (`sensors/tests/test_timescale.py` `CompressedChunkInsertTests` pins it). The run
 columns cover the `n` messages the row closes (the good values not stored since the previous stored row, and this one),
@@ -109,11 +117,14 @@ foreign key. The ingest never updates or deletes a reading.
 
 - `sensors_channel_state` (channel_no pk; `run_n` defaults to 0, the rest NULL until written): `last_seen_at` (receive
   time of the newest message carrying the channel, any quality, any path), `last_good_at` (RECEIVE time of the newest
-  good forward sample), `last_value` and `last_value_ts` (that sample, stored or suppressed, and its stored time: device
+  good forward sample known to be new: one dated by its arrival that may have waited at the broker, in a backlog, does
+  not move it, so it may be older than `last_value_ts`, or NULL beside a value), `last_value` and `last_value_ts` (the
+  newest good forward sample, stored or suppressed, and its stored time: device
   time, or receive time when flagged 2 or 4), `last_quality` (its quality without the row bits heartbeat and late),
   `anchor_ts`, `anchor_value`, `anchor_quality` (the last STORED value the deadband is measured from), `run_n`,
   `run_sum`, `run_min`, `run_max` (the open run), `high_ts` (the newest time processed, stored or not: a sample at an
-  older or equal time is late or a duplicate). Upserted in the same transaction as the readings it describes. Django's
+  older or equal time is late or a duplicate, one dated by its arrival in the same second goes a microsecond after it).
+  Upserted in the same transaction as the readings it describes. Django's
   latest value reads `last_value`, `last_value_ts` and `last_good_at`: a value is fresh while
   `now - least(last_good_at, last_value_ts) <= sensors_channel.fresh_s` (`heartbeat_s` times the channel's
   `fresh_heartbeats`: 3 unless the farm set another, 1 to 20), so a replayed backlog, received now but measured long
@@ -122,7 +133,8 @@ foreign key. The ingest never updates or deletes a reading.
   fixture and seeds) gives `fresh_heartbeats`, which has no database default (`IngestSqlTests` reads those statements).
 - `sensors_device_state` (device_id pk): `last_message_at`, `last_seq`, `accepted_total`, `late_total`, `dead_total`,
   `ignored_total` (counters default 0; ignored counts duplicates: a sample at exactly the channel's newest time writes
-  nothing).
+  nothing, nor does the broker's stored copy of its newest value). `last_message_at` is when the newest message came
+  that was not such a stored copy: a copy does not say that its device is there.
 - `sensors_ingest_status` (connection_id pk): `heartbeat_at` NOT NULL, `version` (default ''), `connected`
   (default false), `queue_depth` (default 0, never negative), `last_commit_at`, `qos0_dropped` (QoS 0 messages dropped
   on a full queue) and `poison_total` (messages the database refused, also dead-lettered `bad_value`), both default 0;
@@ -148,7 +160,8 @@ foreign key. The ingest never updates or deletes a reading.
   last_at = EXCLUDED.last_at`. Beyond 1000 new rows per connection and hour, further distinct messages are counted on
   the row with `payload_sha256 = 'overflow'` (empty payload), but never a `too_old` one: it holds readings, so each
   keeps its own row and its whole message however many come (`pipeline::holds_readings`; no reading is ever lost).
-  Readings are never capped. Django deletes rows older than 90 days (`manage.py sensors_housekeeping`), but never a
+  Readings are never capped. A retained copy without a usable time (`missing_time`: the reading is real, its moment
+  unknown) keeps its own row too, cut at 4096 bytes as the other reasons are. Django deletes rows older than 90 days (`manage.py sensors_housekeeping`), but never a
   `too_old` one: kept for ever. With one subscription per device topic, `no_route` cannot occur (a message on a topic
   no device has never reaches the ingest); the reason stays for a wider subscription later.
 
@@ -163,5 +176,5 @@ password is the file its connection's `secret_file` names under `/run/secrets` (
 ## Golden payload vectors
 
 `sensors/tests/vectors.json` (made by the ingest branch, shared): a payload format, channels, a message and what
-decoding gives. Django does not decode messages (no second decoder); its "test with a payload" box asks the ingest's
-`POST /decode`.
+decoding gives. Django does not decode messages (no second decoder), and no page tries a payload yet: the ingest's
+`POST /decode` answers inside its container only.

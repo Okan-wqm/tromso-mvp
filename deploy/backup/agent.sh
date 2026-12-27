@@ -97,10 +97,21 @@ fi
 
 now() { date -u +%s; }
 stamp() { date -u +%Y%m%dT%H%M%SZ; }
-last() { if [ -f "$STATE/$1.ok" ]; then cat "$STATE/$1.ok"; else echo 0; fi; }
-mark() {  # mark JOB ok|failed
+marked() {  # marked FILE: when the mark was made. On a full disk it is made without its text: then the file's own time
+  said=$(cat "$1")
+  case "$said" in ''|*[!0-9]*) stat -c %Y "$1" ;; *) echo "$said" ;; esac
+}
+last() { if [ -f "$STATE/$1.ok" ]; then marked "$STATE/$1.ok"; else echo 0; fi; }
+mark() {  # mark JOB ok|failed: written in place (a full disk still makes the empty file, which `marked` reads)
   mkdir -p "$STATE"
-  if [ "$2" = ok ]; then now > "$STATE/$1.ok"; rm -f "$STATE/$1.failed"; else now > "$STATE/$1.failed"; fi
+  now > "$STATE/$1.$2" || log "the mark $1.$2 could not be written in full (is the disk full?)"
+  if [ "$2" = ok ]; then rm -f "$STATE/$1.failed"; fi
+}
+unfinished=""                     # what this shell is still writing: removed however it ends (a failure, a full disk)
+writing() {  # writing PATH...: named before it is written; once whole and moved into place there is nothing to remove
+  unfinished="$unfinished $*"
+  trap 'rm -rf $unfinished' EXIT
+  trap 'exit 1' INT TERM
 }
 keep_newest() {  # keep_newest DIR COUNT SUFFIX: removes all but the COUNT newest finished balik-<time>Z<SUFFIX>
   ls -1d "$1"/balik-*Z"$3" 2>/dev/null | sort -r | tail -n +"$(( $2 + 1 ))" | while read -r old; do
@@ -141,7 +152,7 @@ snapshot_open() {  # opens the holder: a session in a read-only repeatable-read 
   # block: one table had after 40 s and the next waited for, the holder lived on past the wait (review 4, R4-1;
   # deploy/ci/stack.sh, backup_locked). Its files in /tmp go with this shell, whatever ends it.
   holder_in=/tmp/dump-holder.$$ holder_out=/tmp/dump-holder.$$.out
-  trap 'rm -f "$holder_in" "$holder_out"' EXIT
+  writing "$holder_in" "$holder_out"
   rm -f "$holder_in" "$holder_out"
   mkfifo "$holder_in"
   psql -X -q -At -v ON_ERROR_STOP=1 < "$holder_in" > "$holder_out" 2>&1 &
@@ -189,6 +200,7 @@ dump() {
   log "dump of $PGDATABASE into $name"
   # The counts and the dump read one snapshot (snapshot_open): the counts are the dump's rows, row for row, however busy
   # the database is meanwhile (the ingest, the alarm worker, people), so a restore whose counts differ lost something.
+  writing "$name.part" "$name.counts.part" "$name.sha256.part"
   snapshot_open
   counts "$snapshot" > "$name.counts.part"
   pg_dump --snapshot="$snapshot" --format=custom --compress=6 --file="$name.part" "$PGDATABASE"
@@ -196,7 +208,8 @@ dump() {
   pg_restore --list "$name.part" > /dev/null
   mv "$name.counts.part" "$name.counts"
   mv "$name.part" "$name"
-  (cd "$DUMPS" && sha256sum "$(basename "$name")" > "$(basename "$name").sha256")
+  (cd "$DUMPS" && sha256sum "$(basename "$name")" > "$name.sha256.part")
+  mv "$name.sha256.part" "$name.sha256"
   keep_newest "$DUMPS" "$LOCAL_DUMPS" .dump
   log "dump done: $(du -h "$name" | cut -f1)"
 }
@@ -205,6 +218,7 @@ base() {
   mkdir -p "$BASES"
   name=$BASES/balik-$(stamp)
   log "base backup into $name"
+  writing "$name.part"
   pg_basebackup --pgdata="$name.part" --format=tar --gzip --wal-method=stream --checkpoint=fast \
     --label="$(basename "$name")" --no-password
   mv "$name.part" "$name"
@@ -296,7 +310,7 @@ job() {  # job NAME: runs it in a shell of its own, so that its first failing co
 }
 
 due() {  # due JOB EVERY
-  [ ! -f "$STATE/$1.failed" ] || [ "$(cat "$STATE/$1.failed")" -le "$(( $(now) - 900 ))" ] || return 1  # retry after 15 min
+  [ ! -f "$STATE/$1.failed" ] || [ "$(marked "$STATE/$1.failed")" -le "$(( $(now) - 900 ))" ] || return 1  # retry after 15 min
   [ "$(( $(now) - $(last "$1") ))" -ge "$2" ]
 }
 
@@ -372,7 +386,10 @@ prepare_pitr() {
     # Recovery refuses a server with fewer connections than the one the WAL came from: the farm's server sets it on
     # its command line (DB_MAX_CONNECTIONS in farm.env, 100), which the base backup does not carry.
     echo "max_connections = $(num DB_MAX_CONNECTIONS 100)"
-    if [ -n "$target" ]; then echo "recovery_target_time = '$target'"; echo "recovery_target_action = 'promote'"; fi
+    # Said without a target too ('': to the end): a base backup of a server that once went back to a moment carries that
+    # moment in this file, and would stop at it again, every later row left out without a word.
+    echo "recovery_target_time = '$target'"
+    echo "recovery_target_action = 'promote'"
   } >> "$pgdata/postgresql.auto.conf"
   log "data folder $pgdata ready: start the database image on it; it replays the WAL of $waldir${target:+ up to $target} and opens"
 }
@@ -380,6 +397,8 @@ prepare_pitr() {
 case "${1:-run}" in
   run)
     log "started: dump every $DUMP_EVERY s, base every $BASE_EVERY s, ship every $SHIP_EVERY s"
+    # what a killed container left half-written. Only here: later, one may be a dump somebody runs by hand (`now`)
+    rm -rf "$DUMPS"/*.part "$BASES"/*.part
     while :; do
       if due dump "$DUMP_EVERY"; then job dump || true; fi
       if due base "$BASE_EVERY"; then job base || true; fi

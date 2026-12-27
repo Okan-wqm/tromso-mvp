@@ -66,6 +66,16 @@ class ClearedCriticalTests(Case):
             outbox.send_due(self.at(60))
         self.assertEqual(read.status(notification), 'sent')
 
+    def test_every_message_says_when_its_alarm_opened(self):
+        """ALM-V3: a retry, an escalation and "Still open after its snooze" repeated the figure of the opening with no
+        time, so hours later it read as the value now."""
+        (row,) = self.system(1, 'critical')
+        opened = on(self.now, zone_for(self.bergen)).strftime('%d.%m.%Y %H:%M')
+        for kind, said in (('alarm', 'Critical (opened '), ('resumed', 'Still open after its snooze (opened '),
+                           ('snoozed', 'Snoozed (opened ')):
+            row.kind = kind
+            self.assertEqual(outbox.text(row), f'{said}{opened}): {row.alarm.summary}')
+
     def test_cleared_criticals_of_one_kind_go_out_as_the_first_and_one_follow_up(self):
         made = self.system(4, 'critical')
         for row in made:

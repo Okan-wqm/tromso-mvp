@@ -323,7 +323,7 @@ def _listing(flood, limit, moment):
 def text(notification, flood=None, limit=None):
     """What the person is told, in their language (their profile's, else the platform's), on the site's clock, in at
     most `limit` UTF-8 bytes (the transport's `max_bytes`; F-A: a message over a push service's or an SMS gateway's
-    payload limit is refused for ever): the alarm's severity and summary; a critical alarm that has cleared by the time
+    payload limit is refused for ever): the alarm's severity, when it opened and its summary; a critical alarm that has cleared by the time
     it is sent says it was critical and has cleared, when it opened and when it cleared (the decision of 2026-11-24: a
     critical that came and went while the transport was down is still said); a word about a snooze says so. With `flood` (alarms/floods.py): the follow-up
     message of criticals names each (its summary, and when it cleared if it has) and says how many of them are open
@@ -351,14 +351,17 @@ def _said(notification, flood, clearance, moment):
         return _('%(count)d %(severity)s alarms of one kind since %(since)s. For example: %(summary)s') % {
             'count': flood.size, 'severity': alarm.get_severity_display().lower(), 'since': moment(flood.since),
             'summary': flood.example}
+    # The figure in a summary is the one it opened with: each says when that was, before it, so a cut never loses it (audit
+    # of 2026-12-26, ALM-V3: a retry, an escalation or a push that arrives hours later read as the value now).
+    said = {'summary': alarm.summary, 'opened': moment(alarm.opened_at)}
     if notification.kind == NotificationKind.SNOOZED:
-        return _('Snoozed: %(summary)s') % {'summary': alarm.summary}
+        return _('Snoozed (opened %(opened)s): %(summary)s') % said
     if notification.kind == NotificationKind.RESUMED:
-        return _('Still open after its snooze: %(summary)s') % {'summary': alarm.summary}
+        return _('Still open after its snooze (opened %(opened)s): %(summary)s') % said
     if alarm.severity == Severity.CRITICAL and clearance is not None:
         return _('Critical, now cleared: %(summary)s. Opened %(opened)s, cleared %(cleared)s.') % {
-            'summary': alarm.summary, 'opened': moment(alarm.opened_at), 'cleared': moment(clearance.cleared_at)}
-    return _('%(severity)s: %(summary)s') % {'severity': alarm.get_severity_display(), 'summary': alarm.summary}
+            **said, 'cleared': moment(clearance.cleared_at)}
+    return _('%(severity)s (opened %(opened)s): %(summary)s') % {'severity': alarm.get_severity_display(), **said}
 
 
 def _call(transport, notification, timeout, flood=None):

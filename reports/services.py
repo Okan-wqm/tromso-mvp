@@ -2,7 +2,7 @@
 and starting a correction of a filed one. Each locks the report, checks it, writes and logs in one transaction."""
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
 from core import access, audit
@@ -12,7 +12,7 @@ from farm.models.species import SALMONID_CODES
 from core.models import AuditLog
 
 from . import compute, due, labels, periods
-from .kinds import EVENTS
+from .kinds import BY_FACILITY, EVENTS
 from .models import (
     NARRATIVE, WITHOUT_REFERENCE, Channel, DueClosure, OpenQuestion, OutsideDutyDone, QuestionStatus, Report,
     ReportSnapshot,
@@ -47,7 +47,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
            authority_id=''):
     """Records that `report` was filed (when, how, the receipt) and freezes its content as it is computed now: the content
     the person was shown, named by its hash (`content_sha256`, what the page and the print gave before the filing). Refused
-    for a stale form, a report already filed, one not ready (its problems), a time in the future, a channel with a
+    for a stale form, a report already filed, one not ready (its problems), a time in the future or before it could be filed, a channel with a
     receipt but none given, when the records now give another content than the one that was shown (a backdated
     record in between): the person looks again, and what is frozen is always what was previewed, or when the content rests
     on a question for the authority that is still open (`acknowledged`: the numbers the person confirmed by hand), which is
@@ -62,6 +62,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
             _refuse(_('It was filed already.'))
         if submitted_at > timezone.now():
             raise ValidationError({'submitted_at': [_('The time cannot be in the future.')]})
+        _not_before_it_could_be(current, submitted_at)
         if not reference.strip() and channel not in WITHOUT_REFERENCE:
             raise ValidationError({'reference': [_('Give the receipt or reference the authority gave.')]})
         # The fingerprint of the rows is taken before they are read: a record somebody else commits in between is then in the
@@ -118,6 +119,18 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
             }
             audit.record(user, AuditLog.Action.UPDATE, current, changes, entity_type=Report._meta.verbose_name)
     return current
+
+
+def _not_before_it_could_be(report, submitted_at):
+    """Refuses a filing time before the report could be filed, by the day in Oslo: before its period began (a planned slaughter
+    is filed before its week: no first day), before the day a notice is about, or before what a correction corrects."""
+    opens = report.period.start if report.period else report.occurred_on
+    if opens and report.kind not in BY_FACILITY and periods.oslo_today(submitted_at) < opens:
+        said = (_('It cannot have been filed before its period began, %(day)s.') if report.period
+                else _('It cannot have been filed before the day it is about, %(day)s.'))
+        raise ValidationError({'submitted_at': [said % {'day': formats.date_format(opens, 'DATE_FORMAT')}]})
+    if report.corrects_id and submitted_at < report.corrects.submitted_at.replace(second=0, microsecond=0):
+        raise ValidationError({'submitted_at': [_('A correction cannot have been filed before the report it corrects.')]})
 
 
 def close_due(user, *, kind, place, period, reason):

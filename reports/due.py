@@ -33,7 +33,7 @@ from farm.stock.read import Presence
 from . import compute, health, periods
 from .kinds import EVENTS, KINDS, PERIODIC, ReportKind
 from . import duties
-from .models import HEALTH_EVENT_KINDS, DueClosure, OutsideDutyDone, Report
+from .models import HEALTH_EVENT_KINDS, SITE_NOTICES, DueClosure, OutsideDutyDone, Report
 
 SEA_SITE = Site.Type.SEA_CAGE
 PRODUCTION_FORM = Site.ProductionForm
@@ -268,6 +268,24 @@ def _periodic_line(site, kind, fish, today, existing, presence, batches, found):
     if open_fish:
         return Line(kind, site, NOT_DUE, _('owed once the month or week now running has closed'))
     return Line(kind, site, NOT_DUE, NO_FISH[fish] % {'site': site.name, 'date': site.reports_from.isoformat()})
+
+
+def ruled_out(site, kind):
+    """Why a site can never owe a kind, by its type: '' when it can (12a-G7). A report of a kind ruled out is not started by
+    hand (reports/forms.py). A production form or a reports-from date not given yet, or a period without fish, rules nothing
+    out: a person may know what the records do not."""
+    sea = site.type == SEA_SITE
+    if kind in (ReportKind.SEA_LICE, ReportKind.CLEANER_FISH) and not sea:
+        return _('%(site)s is not a sea site') % {'site': site.name}
+    if kind == ReportKind.BIOMASS and not sea:
+        return _('%(site)s is on land: it reports its yearly stock') % {'site': site.name}
+    if kind == ReportKind.SMOLT and sea and site.production_form != PRODUCTION_FORM.SETTEFISK:
+        return _('%(site)s is not a juvenile (settefisk) site') % {'site': site.name}
+    if kind == ReportKind.LAND_STOCK and sea:
+        return _('%(site)s is at sea: it reports the monthly biomass') % {'site': site.name}
+    if kind in SITE_NOTICES and sea:
+        return _('only a site of food fish or broodstock on land reports it')
+    return ''
 
 
 def _not_owed(site, kind):

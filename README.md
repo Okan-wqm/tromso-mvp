@@ -5417,7 +5417,8 @@ food fish that holds no fish says so instead of showing nothing. The site and st
 **company overview** has an *Upcoming reports* block (the next deadlines of the due list, the overdue first and in red, a notice
 at once) for people who may read the reports.
 
-**A report** has a kind, a site (a slaughter facility for the planned slaughter), a period or the day of the event, its health
+**A report** has a kind, a site (a slaughter facility for the planned slaughter; a kind the site's type can never owe, as sea lice
+for a land site, is refused with the reason, 12a-G7), a period or the day of the event, its health
 event or escape for a notice, the contact person (the person who starts it, as the authority asks for one on every report), and for
 a notice the person's account of what happened (what, when found, cause, fish dead, injured and involved, the situation, the
 measures; filled in from the event when it is started from one). The key (kind, site, period, event) is fixed once it exists and

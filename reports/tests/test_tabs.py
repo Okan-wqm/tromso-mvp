@@ -116,6 +116,37 @@ class PeriodicReasonsTests(LinesTestCase):
         self.assertEqual((line.status, line.count), (due.DUE, 1))
 
 
+class RuledOutTests(LinesTestCase):
+    """12a-G7: a report the site's type can never owe is not started by hand; what the records do not know rules nothing out."""
+
+    def start(self, kind, site, **fields):
+        form = self.client.get(reverse('reports:report_create'), {'kind': kind, 'site': str(site.pk)}).context['form']
+        data = {'kind': kind, 'site': str(site.pk), 'contact_name': 'Kari Nord', 'contact_email': 'kari@example.com',
+                'contact_phone': '+47 98989898', **fields}
+        self.assertNotIn('site', form.errors)
+        return self.client.post(reverse('reports:report_create'), data)
+
+    def test_a_kind_the_sites_type_rules_out_is_refused_with_the_reason(self):
+        for kind, site, why, fields in (
+                (ReportKind.SEA_LICE, self.hatchery, 'Hatchery is not a sea site', {'period_start': '2026-10-26'}),
+                (ReportKind.CLEANER_FISH, self.hatchery, 'Hatchery is not a sea site', {'period_start': '2026-10-01'}),
+                (ReportKind.BIOMASS, self.hatchery, 'Hatchery is on land: it reports its yearly stock', {'period_start': '2026-10-01'}),
+                (ReportKind.SMOLT, self.sea, f'{self.sea.name} is not a juvenile (settefisk) site', {'period_start': '2026-10-01'}),
+                (ReportKind.LAND_STOCK, self.sea, f'{self.sea.name} is at sea: it reports the monthly biomass', {'period_start': '2025-01-01'}),
+                (ReportKind.SITE_IN_USE, self.sea, 'only a site of food fish or broodstock on land reports it', {'occurred_on': '2026-10-01'})):
+            with self.subTest(kind):
+                response = self.start(kind, site, **fields)
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.context['form'].errors['site'], [f'This site does not owe this report: {why}.'])
+        self.assertFalse(Report.objects.exists())
+
+    def test_a_form_or_a_day_not_given_yet_rules_nothing_out(self):
+        self.hatchery.production_form, self.hatchery.reports_from = '', None
+        self.hatchery.save()
+        self.assertEqual(self.start(ReportKind.SMOLT, self.hatchery, period_start='2026-10-01').status_code, 302)
+        self.assertEqual(self.start(ReportKind.LAND_STOCK, self.hatchery, period_start='2025-01-01').status_code, 302)
+
+
 class NoticeReasonsTests(LinesTestCase):
     def test_escape_and_disease_are_due_when_one_is_unreported_else_say_so(self):
         self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no escape without a filed notice since 2026-10-01')

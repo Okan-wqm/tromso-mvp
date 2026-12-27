@@ -162,7 +162,7 @@ class HarvestReportStory(WaterHealthStory):
 
         # 12a.2 North set up: food fish (matfisk), reports from 1 November. On land, food fish owe the yearly stock (the
         # year 2026 is not over yet, so nothing is due for it); a land site owes no sea-lice report, so none is due for
-        # chapter 10's lice week at North (one started by hand is not refused: 12a-G7). The planned harvest of chapter 11
+        # chapter 10's lice week at North (one started by hand is refused: 12a-G7). The planned harvest of chapter 11
         # now owes Test Slaughter AS's planned-slaughter notice for week 51 (14-20.12): due by the earlier of Thursday of
         # the week before (10.12) and the day its fish start fasting (the 48 hours before 17.12: 15.12): 10.12. The plan
         # was entered today, 15.12: the notice is late from the start, and its row says why (LAW-5: § 9a has no exception

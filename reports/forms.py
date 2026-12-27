@@ -13,6 +13,7 @@ from core.widgets import DayInput
 
 from . import periods
 from .compute import COMPUTE, lice
+from .due import ruled_out
 from .kinds import BY_FACILITY, EVENTS, PERIODIC, info
 from .models import (
     HEALTH_EVENT_KINDS, OpenQuestion, NARRATIVE, NARRATIVE_KINDS, SITE_NOTICES, Channel, Report, ResistanceSuspicion, SensitivityTest, TreatmentAnswer,
@@ -129,6 +130,10 @@ class ReportForm(TabbedForm):
     def clean(self):
         cleaned = super().clean()
         kind = cleaned.get('kind') or (self.instance.kind if not self.instance._state.adding else '')
+        if self.instance._state.adding and kind and cleaned.get('site'):
+            why = ruled_out(cleaned['site'], kind)
+            if why:
+                self.add_error('site', _('This site does not owe this report: %(why)s.') % {'why': why})
         day = cleaned.get('period_start')
         if kind in PERIODIC and day and 'period_start' in self.fields and not self.fields['period_start'].disabled:
             cleaned['period_start'] = periods.Period.of(info(kind).grain, day).start

@@ -480,7 +480,8 @@ def _probe_rows(places, days, hours, hold, how, user=None, note=''):
         point, system, day = keys[index]
         for each in sorted(covered, key=lambda found: found.channel_no):
             if abs(each.mean) < 1000:
-                kept = Decimal(repr(each.mean)).quantize(PROBE_STEP, rounding=ROUND_FLOOR)
+                # (a mean summed over a day's seconds: 14 °C all day is 13.999999999999998, never 13.99)
+                kept = Decimal(repr(round(each.mean, 6))).quantize(PROBE_STEP, rounding=ROUND_FLOOR)
             else:                                  # beyond what the column holds: kept at its bound, never counted
                 kept = PROBE_BOUND if each.mean > 0 else -PROBE_BOUND
             counts = (each.ranged and each.hours >= hours and each.seconds >= hours * 3600

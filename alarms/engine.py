@@ -154,12 +154,15 @@ def notify(now, summary, rules):
     """The pass's notify step: the open, unacknowledged alarms routed to their people and reminded (`_route`,
     `_remind`), the snoozed ones held. It reads the open alarms (alarms.models OPEN) and the acknowledgements of those,
     each by its key, never every alarm, clearance and acknowledgement ever recorded (review 1, F1)."""
-    waiting = list(Alarm.objects.filter(OPEN).exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
-                   .select_related('point').order_by('opened_at', 'id'))
+    # A warning waits for its critical while that is open, acknowledged or not (audit of 2026-12-26, ALM-9: an answered
+    # critical sent its own warning at once).
+    waiting = [alarm for alarm in _unsuppressed(list(
+        Alarm.objects.filter(OPEN).annotate(seen=Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
+        .select_related('point').order_by('opened_at', 'id'))) if not alarm.seen]
     ids = [alarm.pk for alarm in waiting]
     snoozed = read.snoozes(ids, now)               # raised and kept, never notified nor escalated while snoozed
     ended = read.ended(ids, now)
-    told = [alarm for alarm in _unsuppressed(waiting) if alarm.pk not in snoozed]
+    told = [alarm for alarm in waiting if alarm.pk not in snoozed]
     _route(told, now, summary, rules, {alarm_id: row.ends_at() for alarm_id, row in ended.items()})
     _remind(told, now, summary, ended)
 

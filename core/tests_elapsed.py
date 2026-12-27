@@ -47,6 +47,8 @@ from django.apps import apps
 from django.conf import settings
 from django.test import SimpleTestCase
 
+from core import elapsed
+
 # The calls that give a moment on a site's clock (or any zone but UTC).
 LOCAL_CALLS = {'start_of', 'end_of', 'fed_moment', 'local_time', 'localtime', 'make_aware', 'shifted'}
 # The attributes that hold one: a last feeding's moment (farm.feeding.read.LastFed) and the start of a fast

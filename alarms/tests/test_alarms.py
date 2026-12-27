@@ -180,6 +180,27 @@ class RoutingTests(AlarmsCase):
         self.assertEqual(routing.recipients(self.open_alarm(), 0, self.now), [])
 
 
+class WarningUnderItsCriticalTests(AlarmsCase):
+    def test_an_answered_critical_does_not_send_its_own_warning(self):
+        """ALM-9: the warning level of the same value went out, and up the levels, as soon as its critical was
+        acknowledged. It is told once the critical has cleared with the warning still open."""
+        self.rule()
+        self.rule(level=1, user=self.manager)
+        self.sample(5.5)
+        self.loop()
+        may_record(self.manager, 'change_alarm')
+        services.acknowledge(self.critical(), self.manager, at=self.now + timedelta(seconds=5))
+        for minutes in (1, 10, 200):
+            self.loop(minutes=minutes)
+        warning = Alarm.objects.get(source='water_limit', severity='warning')
+        self.assertFalse(Notification.objects.filter(alarm=warning).exists())
+        self.sample(6.2, hours=0.5)                                      # out of the critical, still past the warning
+        for minutes in (201, 202, 203):
+            self.loop(minutes=minutes)
+        self.assertFalse(read.is_open(self.critical()))
+        self.assertTrue(Notification.objects.filter(alarm=warning, recipient=self.operator).exists())
+
+
 class OutboxTests(AlarmsCase):
     def test_an_alarm_queues_one_push_per_recipient_and_logs_it(self):
         self.rule()

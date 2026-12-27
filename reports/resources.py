@@ -260,7 +260,8 @@ class ReportResource(Resource):
         filed = getattr(report, 'snapshot', None) if report.submitted_at else None
         result = None if filed else compute.compute(report)
         extras = {
-            'content': filed.content if filed else result.content,
+            # a draft as the person may read it (compute.said_to, B7); what is filed is the system's (preview_hash)
+            'content': filed.content if filed else compute.said_to(result, request.user),
             'problems': [] if filed else result.problems,
             'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
                                           else warning for warning in result.warnings],

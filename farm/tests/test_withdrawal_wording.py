@@ -22,7 +22,7 @@ from ..models import HandlingAcknowledgement, HandlingPlanItem
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
 from ..templatetags import health as health_tags
-from .helpers import role
+from .helpers import logged, role
 from .test_harvest import HARVEST_KEEPER
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 
@@ -115,9 +115,9 @@ class EveryPageTests(HarvestInsideTestCase):
         row = HandlingAcknowledgement.objects.get()
         self.assertEqual((row.warning, row.withdrawal_until), ('withdrawal', self.first_free))   # the first free day
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(row.operation_id))
-        logged = entry.changes['Handling warnings acknowledged'][1]
-        self.assertIn(f'medicine withdrawal of {self.batch.code}: {self.words}.', logged)
-        self.assertNotIn('until', logged.split('Salmosan')[0])
+        kept = logged(entry, 'Handling warnings acknowledged')
+        self.assertIn(f'medicine withdrawal of {self.batch.code}: {self.words}.', kept)
+        self.assertNotIn('until', kept.split('Salmosan')[0])
         out = io.StringIO()
         call_command('check_withdrawal', stdout=out)
         iso = f'harvest from {self.first_free.isoformat()}'

@@ -45,6 +45,17 @@ SCREENS = {
         fills={'VoidForm.reason': 'void_reason'},
         columns={'kind': computed('which dialog was used: delivery, issue, write-off, return, transfer or count')},
     ),
+    'TreatmentDraw': Screen(
+        part_of='inventory.InventoryOperation',
+        create=(views.take,),
+        read=(views.storage, views.lot_page),
+        forms=(forms.TakeForm,),
+        note='A taking for a treatment: written with its operation by Take from the store, opened from a treatment '
+             'whose medicine comes from the store; voided with its operation. Sealed with its treatment: someone who may '
+             'not see the treatment never sees the taking (plan/medicine-stock/SPEC.md 2.4).',
+        columns={'operation': system('the taking’s operation, an issue for the treatment'),
+                 'treatment': system('the treatment the taking is for, from the dialog it was opened from')},
+    ),
     'InventoryLine': Screen(
         part_of='inventory.InventoryOperation',
         read=READ,

@@ -313,6 +313,41 @@ class AmountUnit(models.TextChoices):
     LITRE = 'LITER', _('L')
 
 
+class MedicineSource(models.TextChoices):
+    """Where a treatment's medicine came from (plan/medicine-stock/SPEC.md 2.5, 4.1): the farm's store (its amount is
+    what is taken from the store), brought for this treatment (with who supplied it, its lots and its document), or in
+    medicated feed (an in-feed treatment). Blank: not recorded, a warning gone past and completed later (H1)."""
+    STORE = 'store', _('From the farm’s store')
+    OUTSIDE = 'outside', _('Brought for this treatment')
+    MEDICATED_FEED = 'medicated_feed', _('In medicated feed')
+
+
+# The details only a medicine brought for the treatment has (chk_treatments_outside_fields).
+OUTSIDE_FIELDS = ('outside_supplier', 'outside_lots', 'outside_reference')
+# The details Complete the paperwork fills when they are missing (farm.health.services.complete_paperwork).
+PAPERWORK_FIELDS = ('medicine_source', *OUTSIDE_FIELDS)
+
+
+def source_errors(method, source, amount_value, amount_unit, outside):
+    """{field: message} of where a treatment's medicine came from against its method, its typed amount and the details of
+    a brought medicine (`outside`: {field: value}): the write paths' statement of the four checks (2.7), each error on
+    the field to change. Consistency only: a source not said is a warning (farm.health.services.handling), never here."""
+    errors = {}
+    if source and method not in MEDICINAL:
+        errors['medicine_source'] = _('A treatment without a medicine has no medicine to come from anywhere.')
+    elif source == MedicineSource.MEDICATED_FEED and method != TreatmentMethod.IN_FEED:
+        errors['medicine_source'] = _('Only an in-feed treatment is given in medicated feed.')
+    if source != MedicineSource.OUTSIDE:
+        for name, value in outside.items():
+            if value not in (None, ''):
+                errors[name] = _('The supplier, the lots and the document are of a medicine brought for this '
+                                 'treatment.')
+    if source == MedicineSource.STORE and (amount_value is not None or amount_unit):
+        errors['amount_value'] = _('The amount of a medicine from the store is what is taken from the store: leave it '
+                                   'empty.')
+    return errors
+
+
 class Treatment(AuditedModel):
     """One course given to the fish of one or more units of a site: a bath, a medicated feed, an injection
     (a vaccination is a treatment with a vaccine), or a treatment without a medicine (thermal, mechanical,
@@ -330,7 +365,8 @@ class Treatment(AuditedModel):
     deleting the other record does: a medicine or vet a treatment names cannot be deleted (PROTECT, kept for
     traceability); a deleted unit keeps its treatments (the many-to-many rows stay, core.softdelete)."""
 
-    Method, Reason, DoseUnit, AmountUnit = TreatmentMethod, TreatmentReason, DoseUnit, AmountUnit
+    Method, Reason, DoseUnit, AmountUnit, Source = (TreatmentMethod, TreatmentReason, DoseUnit, AmountUnit,
+                                                     MedicineSource)
 
     units = models.ManyToManyField(Tank, related_name='treatments', db_table='treatment_units',
                                    verbose_name=_('Units'))
@@ -359,6 +395,21 @@ class Treatment(AuditedModel):
     )
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='treatments', verbose_name=_('Health event'))
+    # Where the medicine came from (SPEC 2.5): asked with no default, completed later when not said (Complete the
+    # paperwork); a medicine brought for the treatment names who supplied it (Art. 108(2)(d)), its lots when known and
+    # the document of its acquisition (Art. 108(2)(e)).
+    medicine_source = models.CharField(_('Where the medicine came from'), max_length=20, blank=True,
+                                       choices=MedicineSource.choices)
+    outside_supplier = SupplierLink(
+        Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name='supplied_treatments',
+        category=SupplyCategory.MEDICINES, verbose_name=_('Supplied by'),
+        error_messages={'invalid': _('Choose a supplier of medicines and vaccines.')},
+        kept=ngettext_lazy('%(count)d treatment names it as the supplier of its medicine: keep “%(category)s” ticked.',
+                           '%(count)d treatments name it as the supplier of their medicine: keep “%(category)s” '
+                           'ticked.', 'count'),
+    )
+    outside_lots = models.CharField(_('Lot numbers'), max_length=200, blank=True)
+    outside_reference = models.CharField(_('Document number'), max_length=100, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
 
@@ -394,6 +445,27 @@ class Treatment(AuditedModel):
                                    name='chk_treatments_dose_positive'),
             models.CheckConstraint(condition=Q(amount_value__isnull=True) | Q(amount_value__gte=0),
                                    name='chk_treatments_amount_positive'),
+            # Where the medicine came from: consistency, never presence (a source not said is a warning, H1).
+            models.CheckConstraint(
+                condition=Q(method__in=MEDICINAL, medicine_source__in=['', *MedicineSource.values])
+                | (~Q(method__in=MEDICINAL) & Q(medicine_source='')),
+                name='chk_treatments_source',
+                violation_error_message=_('A treatment without a medicine has no medicine to come from anywhere.')),
+            models.CheckConstraint(
+                condition=~Q(medicine_source=MedicineSource.MEDICATED_FEED) | Q(method=TreatmentMethod.IN_FEED),
+                name='chk_treatments_medicated_feed_source',
+                violation_error_message=_('Only an in-feed treatment is given in medicated feed.')),
+            models.CheckConstraint(
+                condition=Q(medicine_source=MedicineSource.OUTSIDE)
+                | Q(outside_supplier__isnull=True, outside_lots='', outside_reference=''),
+                name='chk_treatments_outside_fields',
+                violation_error_message=_('The supplier, the lots and the document are of a medicine brought for this '
+                                          'treatment.')),
+            models.CheckConstraint(
+                condition=~Q(medicine_source=MedicineSource.STORE) | Q(amount_value__isnull=True, amount_unit=''),
+                name='chk_treatments_store_amount',
+                violation_error_message=_('The amount of a medicine from the store is what is taken from the store: '
+                                          'leave it empty.')),
             _void_rule('treatments'),
         ]
         indexes = [models.Index(fields=['start_date']), models.Index(fields=['end_date'])]
@@ -415,6 +487,9 @@ class Treatment(AuditedModel):
         _pair_error(self, 'dose_value', 'dose_unit', _('A dose needs its unit, and a unit its dose.'), errors)
         _pair_error(self, 'amount_value', 'amount_unit', _('An amount needs its unit, and a unit its amount.'),
                     errors)
+        for name, message in source_errors(self.method, self.medicine_source, self.amount_value, self.amount_unit,
+                                           {name: getattr(self, name) for name in OUTSIDE_FIELDS}).items():
+            errors.setdefault(name, ValidationError(message))
         if errors:
             raise ValidationError(errors)
 

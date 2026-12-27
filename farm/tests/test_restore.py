@@ -223,3 +223,40 @@ class ConfirmedVersionTests(RestoreTestCase):
         self.assertTrue(any('This system was changed while you were looking at it' in text for text in said), said)
         delete_confirmed(self.client, reverse('farm:system_delete', args=[self.system.pk]), {'version': '2'})
         self.assertTrue(System.all_objects.get(pk=self.system.pk).is_deleted)
+
+    def test_a_record_that_would_go_along_since_the_confirmation_is_shown_first(self):
+        """COR-4: the confirmation of a site named its one hall; a second hall with its loop, made meanwhile, was deleted
+        with it, never named. Both looks; what the site keeps as it is changes nothing."""
+        self.client.force_login(self.admin_user)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                site = Site.objects.create(name=f'Skarvøy {look}', code=look[:3].upper())
+                ProductionDepartment.objects.create(name='Hall Nord', code=f'N{look[0]}', site=site)
+                url = reverse('farm:site_delete', args=[site.pk])
+
+                def shown():
+                    page = self.client.get(url, {'ui': look})
+                    self.assertContains(page, 'Hall Nord')
+                    return page.context['version'] if look == 'classic' else page.context['props']['version']
+                seen = shown()
+                south = ProductionDepartment.objects.create(name='Hall South', code=f'S{look[0]}', site=site)
+                loop = System.objects.create(name='Loop 9', code=f'L{look[0]}', site=site, production_department=south)
+                page = self.client.post(url, {'version': seen}, follow=True)
+                self.assertContains(page, 'This site was changed while you were looking at it')
+                self.assertContains(page, 'Hall South')
+                for record in (site, south, loop):
+                    record.refresh_from_db()
+                    self.assertFalse(record.is_deleted, record)
+                self.assertEqual(self.client.post(url, {'version': site.version}).status_code, 302)    # the version alone
+                self.assertFalse(Site.all_objects.get(pk=site.pk).is_deleted)
+                self.client.post(url, {'version': shown()})
+                for record in (site, south, loop):
+                    self.assertTrue(type(record).all_objects.get(pk=record.pk).is_deleted, record)
+
+    def test_what_is_in_the_way_is_said_before_what_changed(self):
+        self.client.force_login(self.admin_user)
+        with mock.patch.object(System, 'delete_blockers', return_value=['A pump still runs.']):
+            response = self.client.post(reverse('farm:system_delete', args=[self.system.pk]), {'version': '7'})
+        said = [str(message) for message in response.wsgi_request._messages]
+        self.assertTrue(any('A pump still runs.' in text for text in said), said)
+        self.assertFalse(System.all_objects.get(pk=self.system.pk).is_deleted)

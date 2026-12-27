@@ -48,7 +48,8 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, softdelete
-from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, own_save_crossed, unchanged
+from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
+                        unchanged)
 from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
 from .softdelete import plan_delete
@@ -1228,14 +1229,15 @@ class DeleteView(ResourceView):
                 object=obj, props=formprops.confirm_delete_props(request, obj, plan, name=self.resource.name,
                                                                  action=request.path, cancel=self.url('list'))))
         return render_page(request, 'crud/confirm_delete.html', self.context(
-            object=obj, plan=plan, outcome=formpayload.delete_outcome(obj, plan), version=getattr(obj, 'version', None)))
+            object=obj, plan=plan, outcome=formpayload.delete_outcome(obj, plan), version=confirmation(obj, plan)))
 
     def post(self, request, pk):
         """The delete, refused in one order on every tab: the scope (a record the person does not reach is a 404), the
         record's own rule (`Resource.allowed`, a 403), a service's own refusals (HR: the reach of the day, under its
-        lock), and last whether it is the record the confirmation showed (core.confirmed.as_confirmed, on the version
-        it posted: none is a 400, said; a record changed since is not deleted, said, back on the confirmation). A record
-        without a version (a hard-deleted one) has nothing to confirm and deletes."""
+        lock) or what is in its way, and last whether it is the record the confirmation showed, taking along what it
+        said (core.confirmed.as_confirmed, on what it posted: none is a 400, said; a record changed since is not deleted,
+        said, back on the confirmation). A record without a version (a hard-deleted one) has nothing to confirm and
+        deletes."""
         try:
             return self.deleted(request, pk, request.POST.get('version', ''))
         except NotConfirmed:
@@ -1273,7 +1275,6 @@ class DeleteView(ResourceView):
             obj = self.locked_object(pk)
             if not r.allowed(request, obj, 'delete'):
                 raise PermissionDenied
-            as_confirmed(obj, seen, r.name)
             if isinstance(obj, AuditedModel):
                 plan = plan_delete(obj)
                 if not plan.can_delete:
@@ -1282,6 +1283,7 @@ class DeleteView(ResourceView):
                     messages.error(request, _('%(name)s “%(object)s” cannot be deleted: %(reasons)s') % {
                         'name': capfirst(r.name), 'object': obj, 'reasons': ' '.join(plan.blockers)})
                     return done(request, self.url('list'))
+                as_confirmed(obj, seen, r.name, plan)
                 softdelete.execute(plan, request.user)
             else:
                 try:

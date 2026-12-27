@@ -8460,11 +8460,14 @@ refuses editing, voiding and planning one's own attendance and plan).
 
 A delete is refused in one order on every tab (`DeleteView.post`): the scope (a record the person does not reach is a
 404), the record's own rule (`Resource.allowed`, a 403), a service's own refusals (HR: the reach of the day, under its
-lock), and last whether it is the record the confirmation showed. Both looks of the confirmation post the version they
-showed; `core.confirmed.as_confirmed` compares it with the record as read now (`unchanged`, the one comparison of an
-edit, a row list and a delete, below the views, so a service that locks in its own order asks the same): a versioned
-record posted without one confirmed nothing and is refused (400, said), one changed since is not deleted (said, back on
-the confirmation), a record without a version (a hard-deleted one) has nothing to confirm.
+lock) or what is in its way, and last whether it is the record the confirmation showed. Both looks of the confirmation
+post what they showed (`core.confirmed.confirmation`: the record's version and, when the delete takes other records along
+or clears their link, a digest of which those are); `core.confirmed.as_confirmed` compares it with the record as read
+now, below the views, so a service that locks in its own order asks the same: a versioned record posted without one
+confirmed nothing and is refused (400, said); one changed since, or one that would take along a record the confirmation
+did not name (a hall made under a site meanwhile, COR-4), is not deleted (said, back on the confirmation, which names it
+now); a record without a version (a hard-deleted one) has nothing to confirm. What the delete leaves as it is (a unit's
+samples) changes all day and is not compared.
 
 Every model form class of the project derives from `core.crud.BoundedModelForm` (`TabbedForm` too;
 `core/tests_forms_bounded.py` holds it; the one form built by Django's `modelform_factory`, a link list's details in

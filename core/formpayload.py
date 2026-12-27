@@ -24,6 +24,7 @@ from django.utils.functional import Promise
 from django.utils.safestring import SafeData
 from django.utils.translation import gettext, pgettext
 
+from .confirmed import confirmation
 from .widgets import DayInput, DependentSelect, MomentInput, Output
 
 
@@ -323,7 +324,7 @@ def delete_payload(obj, plan, name, *, action, cancel):
     """The delete confirmation (crud/confirm_delete.html) as the native dialog draws it: the question, what is in the way,
     what goes with the record, what loses its link, what is kept and what stays linked, and what deleting does (said by
     `delete_outcome`, for both looks). Every sentence is a msgid the classic page says too, said here in the request's
-    language: the dialog adds no text of its own. `version` is the record's, which the delete posts back.
+    language: the dialog adds no text of its own. `version` is what the delete posts back (core.confirmed.confirmation).
     `plan` is core.softdelete.plan_delete's (None for a record erased outright)."""
     from django.utils.translation import gettext as _
 
@@ -338,7 +339,7 @@ def delete_payload(obj, plan, name, *, action, cancel):
              'blocked': None, 'groups': [], 'canDelete': plan is None or plan.can_delete,
              'outcome': delete_outcome(obj, plan),
              # the record as the person confirms it: a delete of one changed since is refused (core.crud.DeleteView)
-             'version': getattr(obj, 'version', None)}
+             'version': confirmation(obj, plan)}
     if plan is None:
         return found
     if plan.blockers:

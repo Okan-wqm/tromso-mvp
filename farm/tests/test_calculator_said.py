@@ -8,6 +8,8 @@ The characterisation is live, not a recording: both looks are rendered from the 
 never ages and needs no recording run. The new look is the same GET form, the same live parts and the same report,
 drawn with the new look's classes (core/ui.py: the `ui` cookie that `?ui=next` sets; the cookie, not the parameter, so
 the report's address, which carries the form's query, is the same in both looks)."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -128,6 +130,16 @@ class CalculatorSaysTests(TestCase):
                 self.assertEqual('<details class="calc-more"><summary>How this was worked out</summary>' in parts, expected)
                 self.assertEqual('<summary>Sources</summary>' in page, expected)
                 self.assertNotIn('<details', report)
+
+    def test_no_heading_level_is_skipped(self):
+        # The audit's WAT-C4: the classic page went from its title (level 1) to the tabs' level 3.
+        for look in (ui.CLASSIC, ui.NEXT):
+            with self.subTest(look=look):
+                self.client.cookies[ui.COOKIE] = look
+                page = self.client.get(PAGE, CASES['filled']).content.decode()
+                levels = [int(level) for level in re.findall(r'<h([1-6])[ >]', page[page.index('<main'):page.index('</main>')])]
+                self.assertIn(3, levels)
+                self.assertEqual([(above, below) for above, below in zip(levels, levels[1:]) if below > above + 1], [])
 
     def test_the_printed_report_is_on_a_day_theme_whatever_the_screens(self):
         """Review C2: paper is light. A night theme (Polarnatt, Nordlys) on the screen prints the new look's report on its day

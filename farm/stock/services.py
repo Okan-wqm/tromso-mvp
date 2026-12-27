@@ -74,6 +74,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from core import access, atomic, audit, sealing
 from core.already import AlreadyRecorded
 from core.codes import next_code
+from core.confirmed import ChangedMeanwhile, changed_meanwhile, unchanged
 from core.models import AuditLog, EntryKey
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
@@ -1202,6 +1203,8 @@ def voided(user, entry, reason, sites, label, check=None, noted=None):
 
 
 # ---- the operations ------------------------------------------------------------------------------
+ANY_VERSION = object()      # a caller with no page behind it (a command): the batch as it is now
+
 # What an average weight's column holds (StockMovement.avg_weight_g: 12 digits, 4 of them decimals).
 MOST_GRAMS = Decimal(10) ** 8
 
@@ -1266,11 +1269,13 @@ def record_opening_balance(user, *, species, input_stage, origin, stocked_on, da
                   year_class=year_class, stocked_on=stocked_on, opening={'document': document.strip()}, **fields)
 
 
-def correct_batch(user, *, batch, year_class=None, provenance=''):
+def correct_batch(user, *, batch, year_class=None, provenance='', seen=ANY_VERSION):
     """Gives a batch its year class and whether its fish are farmed or wild-caught: the two facts of a batch the reports
     ask for, which fish stocked before they were asked for do not have (stock is never edited, so there is no other way
     to set them). Logged as an update of the batch, whose version moves on, so a report filed from it is told to need a
-    correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner fish."""
+    correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner fish.
+    `seen`: the version of the batch the person's dialog showed: a batch corrected by someone else since is not changed
+    over them (STK-8), and the same values sent again are what is stored."""
     access.require(user, RECORD)
     with transaction.atomic():
         found = locked(Batch, {batch.pk}).get(batch.pk)
@@ -1293,6 +1298,8 @@ def correct_batch(user, *, batch, year_class=None, provenance=''):
             before = audit.snapshot(found, ['provenance', 'year_class'])
             if (found.provenance, found.year_class) == (provenance, year_class):
                 return found
+            if seen is not ANY_VERSION and not unchanged(seen, found):
+                raise ChangedMeanwhile(changed_meanwhile(Batch._meta.verbose_name))
             found.provenance, found.year_class = provenance, year_class
             found.full_clean(exclude=['code'])
             found.version += 1

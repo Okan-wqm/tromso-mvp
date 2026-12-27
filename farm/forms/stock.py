@@ -560,7 +560,9 @@ class OpeningBalanceForm(BatchInputForm):
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
     """The year class and whether the fish are farmed or wild-caught of a batch stocked without them
-    (farm/stock/services.py `correct_batch`)."""
+    (farm/stock/services.py `correct_batch`), of the batch as the person saw it (`version`)."""
+
+    version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
     service_fields = {'batch': NON_FIELD_ERRORS}
 
@@ -571,11 +573,12 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.initial['version'] = self.instance.version
         self.fields['provenance'].choices = [('', _('Not given')), *self.fields['provenance'].choices[1:]]
 
     def save(self, user):
         return services.correct_batch(user, batch=self.instance, year_class=self.cleaned_data['year_class'],
-                                      provenance=self.cleaned_data['provenance'])
+                                      provenance=self.cleaned_data['provenance'], seen=self.cleaned_data['version'])
 
 
 class UnitChoice(forms.ModelChoiceField):

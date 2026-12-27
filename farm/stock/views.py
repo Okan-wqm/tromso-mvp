@@ -27,6 +27,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgett
 
 from core import already, dialogs, navigation, sealing
 from core.ui import is_next
+from core.confirmed import ChangedMeanwhile
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
 
@@ -622,6 +623,11 @@ def batch_details(request, pk):
         if form.is_valid():
             try:
                 form.save(request.user)
+            except ChangedMeanwhile as crossed:
+                # corrected by someone else since the dialog opened: the dialog again with their version (STK-8), as an
+                # edit of any record is (core.crud)
+                messages.error(request, crossed.message)
+                return done(request, request.get_full_path())
             except ValidationError as error:
                 form.add_service_error(error)
             else:

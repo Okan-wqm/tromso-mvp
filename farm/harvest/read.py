@@ -14,11 +14,18 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from farm.models import HandlingAcknowledgement, HandlingPlanItem, HarvestRecord, StockMovement
+from farm.models.harvest import NOT_FOR_FOOD
 from farm.models.stock import MovementKind
 from farm.stock.read import moved_grams
 
 HUNDRED = Decimal(100)
 ZERO = Decimal(0)
+
+
+def not_for_food(operation_ids):
+    """{harvest operation id: its HarvestRecord} of those of `operation_ids` whose fish were destroyed or sent to ensilage.
+    A harvest without a record or recorded before it was asked (farm 0065) is for food."""
+    return HarvestRecord.all_objects.filter(purpose__in=NOT_FOR_FOOD).in_bulk([pk for pk in operation_ids if pk])
 
 
 @dataclass(frozen=True)

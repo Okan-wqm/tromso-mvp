@@ -97,3 +97,28 @@ class TemplateTests(MonitoringCase):
         self.as_person('maker', 'view_cardtemplate', 'add_cardtemplate', 'view_stockoperation')
         self.assertEqual(self.client.get(reverse('monitoring:cardtemplate_create')).status_code, 200)
         self.assertIn('data-state', self.preview().json()['html'])
+
+
+class WallTests(MonitoringCase):
+    def setUp(self):
+        super().setUp()
+        self.board = MonitorBoard.objects.create(name='Hall wall')
+        self.board.rows.create(unit=self.t1)
+
+    def test_a_wall_whose_board_was_deleted_says_so(self):
+        self.as_person('looker', 'view_stockoperation')
+        address = {'board': self.board.pk, 'wall': '1'}
+        cards = reverse('monitoring:cards')
+        self.assertNotContains(self.client.get(cards, address), 'was deleted')
+        MonitorBoard.objects.filter(pk=self.board.pk).update(is_deleted=True)
+        shown = self.client.get(cards, address)
+        self.assertContains(shown, 'This board was deleted, so no unit is shown.')
+        self.assertNotContains(shown, 'boards-link')                                   # they may not open the boards
+        self.as_person('keeper', 'view_stockoperation', 'view_monitorboard')
+        self.assertContains(self.client.get(cards, address), f'href="{reverse("monitoring:monitorboard_list")}"')
+
+    def test_a_wall_has_one_heading_with_its_boards_name(self):
+        self.as_person('looker', 'view_stockoperation')
+        page = reverse('monitoring:monitor')
+        self.assertContains(self.client.get(page, {'board': self.board.pk, 'wall': '1'}), '<h1 class="sr-only">Hall wall</h1>')
+        self.assertNotContains(self.client.get(page, {'board': self.board.pk}), '<h1 class="sr-only">')

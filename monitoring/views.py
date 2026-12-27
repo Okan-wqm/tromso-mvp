@@ -104,6 +104,7 @@ def _grid(request, params, board, now=None):
         'openers': openers,
         'band': band, 'modes': _modes(params, board), 'screen_mode': _screen(params, board) or read.SIMPLE,
         'chart_views': _chart_views(params, found),
+        'board_gone': bool(params.board) and board is None, 'may_boards': request.user.has_perm('monitoring.view_monitorboard'),
         'params': params, 'card_width': board.card_width if board is not None else CardWidth.AUTO,
         'computed_at': timezone.make_naive(now, company_zone()),     # naive: a template shows an aware one in UTC
         'shown': len(found), 'on_farm': farm,

@@ -111,7 +111,7 @@ def _tiles(user, found, now):
     if people is not None:
         tiles.append({'key': 'on_site', 'label': _('On site now'), 'figure': whole(people['on_site']),
                       'href': ui.url_open(user, *ui.TODAY) or None, 'sub': _('Everyone clocked in, all teams'),
-                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['on_site_by_site'].items()) or None})
+                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['board'].split_sites) or None})
     if reports is not None:
         late = len(reports['late']) + len(reports['late_duties'])
         tiles.append({'key': 'reports', 'label': _('Reports due'), 'figure': whole(reports['count']),

@@ -415,13 +415,20 @@ class Board:
     unplanned: int = 0     # people here now without a plan: listed, counted apart ("Here, not planned")
     unplanned_done: int = 0  # people who came without a plan and clocked out again: listed, not on site
     on_site: int = 0       # every open clock-in on the farm, whoever looks (the muster count: a number, no names)
-    muster_sites: tuple = ()  # (site name, open clock-ins) when they are on more than one site
+    muster_sites: tuple = ()  # (site name, open clock-ins) of every site someone is on (`muster`)
     forgotten_open: int = 0   # of them, the forgotten clock-outs (open longer than the setting): counted, and said apart
     forgotten_after_hours: int = 0   # the setting they were judged by, for the sentence
     unplanned_forgotten: int = 0     # people with a forgotten clock-out and no plan today: listed, in no other figure
 
     def count(self, state):
         return self.counts.get(state, 0)
+
+    @property
+    def split_sites(self):
+        """`muster_sites` for a line under the on-site figure: nothing when one site holds them all, which would only repeat
+        the figure (people who are placed nowhere are said)."""
+        one = len(self.muster_sites) == 1 and self.muster_sites[0][0] != _('Not placed')
+        return () if one else self.muster_sites
 
     @property
     def tiles(self):
@@ -544,8 +551,8 @@ def board(user, moment=None, realm=None):
 
 
 def muster(moment, forgotten_after_hours):
-    """(every open clock-in on the farm at `moment`, [(site name, count)] when they are on more than one site, how many of
-    them are forgotten clock-outs, rules.forgotten): the emergency headcount, whoever looks, so never names. A forgotten
+    """(every open clock-in on the farm at `moment`, ((site name, count), ...) of every site someone is on, one or more, how
+    many of them are forgotten clock-outs, rules.forgotten): the emergency headcount, whoever looks, so never names. A forgotten
     one is still counted: the count must never miss a person who is there. A person's site is the one they are placed on
     the company's day (none: "Not placed")."""
     open_now = list(AttendanceRecord.objects.filter(clock_out__isnull=True, clock_in__lte=moment).values_list(
@@ -556,8 +563,7 @@ def muster(moment, forgotten_after_hours):
     for employee_id, _start in open_now:
         site = site_of_day(placed[employee_id], day)
         by_site[site.name if site is not None else _('Not placed')] += 1
-    places = tuple(sorted(by_site.items())) if len(by_site) > 1 else ()
-    return len(open_now), places, sum(1 for _id, start in open_now
+    return len(open_now), tuple(sorted(by_site.items())), sum(1 for _id, start in open_now
                                       if rules.forgotten(start, None, moment, forgotten_after_hours))
 
 

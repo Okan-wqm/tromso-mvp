@@ -71,6 +71,18 @@ class PageTests(AlarmsCase):
         page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]))
         self.assertContains(page, 'Acknowledged')
 
+    def test_how_late_it_was_acknowledged_is_said_in_words(self):
+        """ALM-13: "0:02:49.049032 after it opened", on the page and in the activity log."""
+        services.acknowledge(self.alarm, self.desk, at=self.alarm.opened_at + timedelta(seconds=49, microseconds=49032))
+        services.acknowledge(self.alarm, self.operator, at=self.alarm.opened_at + timedelta(minutes=65, seconds=9))
+        self.client.force_login(self.desk)
+        for look in ('', '?ui=next'):
+            page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]) + look)
+            self.assertContains(page, 'from console, 49 s after it opened')
+            self.assertContains(page, 'from console, 1 h 5 min after it opened')
+        logged = [str(entry.changes) for entry in AuditLog.objects.filter(entity_type='alarm acknowledgement')]
+        self.assertTrue(any("'49 s'" in entry for entry in logged) and any("'1 h 5 min'" in entry for entry in logged), logged)
+
     def test_a_person_the_alarm_was_sent_to_opens_and_acknowledges_it_without_any_right_and_no_other_alarm(self):
         """ALM-8: the worker who was called got a 403 on the alarm's page and on acknowledging it."""
         other = services.open_alarm(source='system', farm_wide=True, parameter='x', severity='critical', at=self.now,

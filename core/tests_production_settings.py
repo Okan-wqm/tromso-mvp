@@ -128,7 +128,7 @@ class RefusalTests(SimpleTestCase):
                 ({'DJANGO_SECRET_KEY': ''}, 'security.W009'),              # the development key of the repository
                 ({'DJANGO_SECRET_KEY': 'short-key'}, 'security.W009'),
                 ({'DJANGO_ALLOWED_HOSTS': ''}, 'security.W020'),
-                ({'DJANGO_ALLOWED_HOSTS': '*'}, 'core.E007'),
+                ({'DJANGO_ALLOWED_HOSTS': '*'}, 'core.E011'),
                 ({'DJANGO_CSRF_TRUSTED_ORIGINS': 'http://farm.invalid'}, 'core.E008'),
                 ({'DJANGO_CSRF_TRUSTED_ORIGINS': 'https://*.farm.invalid'}, 'core.E008'),
                 ({'EMAIL_TLS': 'off', 'EMAIL_HOST_USER': 'farm', 'EMAIL_HOST_PASSWORD': 's3cret'}, 'core.E005'),
@@ -148,7 +148,7 @@ class RefusalTests(SimpleTestCase):
         unsafe = run(start, DB_NAME='postgres', **{**PRODUCTION, 'DJANGO_ALLOWED_HOSTS': '*'})
         self.assertNotEqual(unsafe.returncode, 0)
         self.assertIn('The deploy check refused to start the server', unsafe.stderr)
-        self.assertIn('core.E007', unsafe.stderr)
+        self.assertIn('core.E011', unsafe.stderr)
         safe = run(start, DB_NAME='postgres', **PRODUCTION)
         self.assertEqual(safe.returncode, 0, safe.stdout + safe.stderr)
 

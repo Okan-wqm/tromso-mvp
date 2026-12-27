@@ -7362,7 +7362,7 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   replica sessions only, on a table or on a chunk of the `water_measurements` hypertable: a change to its table would
   pass unseen. Quiet until core/0014 has run. It checks that each trigger is there and fires, not its definition.
   TimescaleDB refuses to disable a trigger on a hypertable or a chunk; a chunk's trigger can still be dropped.
-- `manage.py check --database default` also names (core.W006) every index PostgreSQL marks invalid, what a
+- `manage.py check --database default` also names (core.W008) every index PostgreSQL marks invalid, what a
   CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed part-way leaves (written on every change, never read,
   and a migration that makes an index of that name stops at "already exists"), with the `DROP INDEX ... IF EXISTS
   ...` that removes each (CONCURRENTLY, except on a partitioned table's index, where PostgreSQL refuses it;
@@ -9130,7 +9130,7 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY_FILE`, `DJANGO_AUDIT_DIGEST_KEY_FILE`,
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot
 be read or is empty, stop the server). The stack gives every secret as a Docker secret file this way. The deploy
-check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E007) and a missing digest key, or one equal to the secret
+check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E011) and a missing digest key, or one equal to the secret
 key or shorter than 32 characters (core.E009). `core/tests_production_settings.py` holds all of this, each unsafe value
 by its id; the go-live stack workflow (`.github/workflows/go-live-stack.yml`) proves the running stack from outside.
 

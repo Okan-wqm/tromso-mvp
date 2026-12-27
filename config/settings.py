@@ -386,7 +386,7 @@ for _name, _value in (('ACCOUNT_LINK_HOURS', PASSWORD_RESET_TIMEOUT), ('EMAIL_TI
 #   - the origins a form may be posted from (CSRF) are DJANGO_CSRF_TRUSTED_ORIGINS (comma separated) or, unset, the
 #     public address; each must be https (core.E008).
 # The production server runs `check --deploy --fail-level WARNING` before it starts (deploy/web/gunicorn.conf.py), so
-# an unsafe value stops it: a missing or development key, `*` among the hosts (core.E007), no own digest key (core.E009),
+# an unsafe value stops it: a missing or development key, `*` among the hosts (core.E011), no own digest key (core.E009),
 # an http public address (core.E004). The policy above (SECURE_CSP) is the same in both.
 _production = not DEBUG
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if _production else None

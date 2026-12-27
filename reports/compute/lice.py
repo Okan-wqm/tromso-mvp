@@ -18,7 +18,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from farm.health import lice as health_lice, read as health_read
-from farm.models import Batch, HandlingPlanItem, LiceCount, Medicine, Site, Species, StockOperation, Treatment
+from farm.models import HandlingPlanItem, LiceCount, Medicine, Site, Species, StockOperation, Treatment
 from farm.models.harvest import PlanKind
 from farm.models.health import MEDICINAL, MedicineKind, TreatmentMethod, TreatmentReason
 from farm.models.site import zone_of
@@ -184,10 +184,15 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
 def _held(units, period, salmonids):
     """The ids of the cages that held salmonids on any day of the week."""
     opening, closing, lines = read.in_period(units, period.start, period.end)
-    species = dict(Batch.all_objects.filter(pk__in={line.batch_id for line in lines}).values_list('pk', 'species_id'))
+    batches = _of_species({line.batch_id for line in lines}, salmonids)
     held = {unit_id for found in (opening, closing) for unit_id, unit_stock in found.items()
             if any(share.batch.species_id in salmonids for share in unit_stock.shares)}
-    return held | {line.unit_id for line in lines if line.count > 0 and species[line.batch_id] in salmonids}
+    return held | {line.unit_id for line in lines if line.count > 0 and line.batch_id in batches}
+
+
+def _of_species(batch_ids, species_ids):
+    """The ids of those of the batches that are of one of the species, deleted batches too."""
+    return {batch_id for batch_id, batch in read.batches_of(batch_ids).items() if batch.species_id in species_ids}
 
 
 @dataclass(frozen=True)
@@ -206,8 +211,7 @@ def _stays(held, period, salmonids):
     the day it was taken over, never its batch's stocking date, which is before the book had any fish). A cage can have
     two in a week: its fish left and others came. A count on the day fish left is of them, although others came that day."""
     presence = read.Presence.of_units(held)
-    batches = set(Batch.all_objects.filter(pk__in={batch_id for _unit_id, batch_id in presence.timelines},
-                                           species_id__in=salmonids).values_list('pk', flat=True))
+    batches = _of_species({batch_id for _unit_id, batch_id in presence.timelines}, salmonids)
     openings = set(read.live_lines().filter(unit_id__in=held, operation__opening_balance__isnull=False)
                    .values_list('unit_id', 'operation__date'))
     counted = {}
@@ -373,9 +377,7 @@ class _Cages:
 
     def _read(self):
         here = read.Presence.of_units(self.units)
-        self.batches = set(Batch.all_objects.filter(
-            pk__in={batch_id for _unit_id, batch_id in here.timelines},
-            species_id__in=self.salmonids).values_list('pk', flat=True))
+        self.batches = _of_species({batch_id for _unit_id, batch_id in here.timelines}, self.salmonids)
         self.presence = read.Presence.of_batches(self.batches, moves=True)
 
     def _at_end(self, day):

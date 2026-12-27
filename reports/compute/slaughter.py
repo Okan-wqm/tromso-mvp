@@ -16,8 +16,9 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from farm.handling.fasting import fast_of
-from farm.models import HandlingPlanItem, Site, SlaughterFacility, StockMovement, StockOperation, Tank
+from farm.models import HandlingPlanItem, Site, SlaughterFacility, StockOperation, Tank
 from farm.models.stock import OperationKind
+from farm.stock import read as stock_read
 from farm.stock.dates import shown_date
 
 from .. import periods
@@ -92,7 +93,7 @@ def unplanned_of(facility, period):
     planned = plans_of(operation.pk for operation in operations)
     found = []
     for operation in (each for each in operations if each.pk not in planned):
-        for line in (StockMovement.objects.filter(operation=operation, kind='harvest')
+        for line in (stock_read.live_lines().filter(operation=operation, kind='harvest')
                      .select_related('unit__production_department__site', 'batch__species').order_by('id')):
             found.append(Entry(str(operation.pk), line.unit, line.batch, operation.date, line.measured_weight_kg, False))
     return found
@@ -217,8 +218,8 @@ def _units_before_version_3(facility, week):
     """{unit id: site id} of the week's plans by the plan's own day and of its unplanned harvests, as versions 1 and 2 of
     the scope read them (a deleted unit's plans left out)."""
     live = HandlingPlanItem.objects.filter(kind=HandlingPlanItem.Kind.HARVEST, cancelled_reason='')
-    harvests = StockMovement.objects.filter(
-        kind='harvest', operation__kind=OperationKind.HARVEST, operation__is_deleted=False,
+    harvests = stock_read.live_lines().filter(
+        kind='harvest', operation__kind=OperationKind.HARVEST,
         operation__harvest_record__facility=facility, operation__date__range=week).exclude(
         operation__in=live.filter(operation__isnull=False).values('operation'))
     return dict([*live.filter(facility=facility, date__range=week).values_list('unit', 'unit__production_department__site'),

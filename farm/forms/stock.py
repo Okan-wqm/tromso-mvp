@@ -32,6 +32,18 @@ DECIMAL = {'inputmode': 'decimal'}
 NOTES = forms.Textarea(attrs={'rows': 3})
 
 
+# The most fish a line of the ledger or a sample holds: what their columns do. A field without it was a server error for
+# 3,000,000,000 fish, and everything typed was lost (STK-6; a decimal field says its column's digits itself).
+MOST_FISH = 2 ** 31 - 1
+
+
+class FishField(forms.IntegerField):
+    """A number of fish: whole, from `min_value` (1) to what its column holds."""
+
+    def __init__(self, *, min_value=1, **kwargs):
+        super().__init__(min_value=min_value, max_value=MOST_FISH, **kwargs)
+
+
 def share_label(share):
     """A batch in the unit as a choice reads it: B-2026-001 — 3,200 fish · 145.2 g; one that left the unit on a day
     that may still be dated (farm.stock.read.PastShare): B-2026-001 — in the unit until 10.11.2026."""
@@ -292,7 +304,7 @@ def event_field():
 
 
 class MortalityForm(OperationForm):
-    count = forms.IntegerField(label=_('Dead fish'), min_value=1)
+    count = FishField(label=_('Dead fish'))
     cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices,
                               initial=MortalityCause.UNKNOWN)
     measured_weight_kg = forms.DecimalField(
@@ -314,7 +326,7 @@ class MortalityForm(OperationForm):
 
 
 class CullForm(OperationForm):
-    count = forms.IntegerField(label=_('Culled fish'), min_value=1)
+    count = FishField(label=_('Culled fish'))
     reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, initial=CullReason.GRADING)
     health_event = event_field()
 
@@ -350,7 +362,7 @@ class CullForm(OperationForm):
 class WeighingForm(OperationForm):
     """A sample weighed: the number of fish and their weight together (bulk weighing), or the average."""
 
-    sample_count = forms.IntegerField(label=_('Fish weighed'), min_value=1, required=False)
+    sample_count = FishField(label=_('Fish weighed'), required=False)
     sample_weight_kg = forms.DecimalField(
         label=_('Their weight (kg)'), max_digits=12, decimal_places=4, min_value=Decimal('0.0001'), required=False,
         localize=True, widget=forms.TextInput(attrs=DECIMAL))
@@ -422,7 +434,7 @@ class BatchInputForm(Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm
 
     token = forms.UUIDField(widget=forms.HiddenInput)
     species = SpeciesChoice(label=_('Species'), queryset=Species.objects.filter(status__in=services.STOCKABLE_SPECIES))
-    count = forms.IntegerField(label=_('Fish arriving'), min_value=1)
+    count = FishField(label=_('Fish arriving'))
     avg_weight_g = forms.DecimalField(
         label=_('Average weight (g)'), max_digits=12, decimal_places=4, min_value=Decimal('0.0001'), localize=True,
         widget=forms.TextInput(attrs=DECIMAL), help_text=_('As weighed on arrival; to 0.0001 g for eggs and larvae.'))
@@ -579,7 +591,7 @@ class InputLineForm(forms.Form):
     """A unit the new batch goes into and how many of its fish."""
 
     unit = UnitChoice(label=_('Unit'), queryset=Tank.objects.none())
-    count = forms.IntegerField(label=_('Fish'), min_value=1)
+    count = FishField(label=_('Fish'))
 
     def __init__(self, *args, units=None, labels=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -723,7 +735,7 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
     """Fish harvested: their count and their round (live) kilos as weighed, and where they went: the
     slaughter facility, and who carried them."""
 
-    count = forms.IntegerField(label=_('Fish harvested'), min_value=1)
+    count = FishField(label=_('Fish harvested'))
     measured_weight_kg = forms.DecimalField(
         label=_('Round weight (kg)'), max_digits=14, decimal_places=3, min_value=Decimal('0.001'), localize=True,
         widget=forms.TextInput(attrs=DECIMAL),
@@ -798,7 +810,7 @@ class EscapeForm(OperationForm):
     found, their health status and the fish caught again so far. The fish leave the book at the batch's average;
     Fiskeridirektoratet's notice is started from the escape (Production › Reports)."""
 
-    count = forms.IntegerField(label=_('Fish escaped'), min_value=1)
+    count = FishField(label=_('Fish escaped'))
     suspected = forms.BooleanField(
         label=_('Only suspected'), required=False,
         help_text=_('Tick it when an escape is suspected but not confirmed: the number is then an estimate.'))
@@ -808,7 +820,7 @@ class EscapeForm(OperationForm):
                             help_text=_('What caused it, or what is thought to have.'))
     health_status = forms.CharField(label=_('Health status of the fish'), max_length=1000, required=False,
                                     help_text=_('Optional: their state of health, e.g. treated or free of disease.'))
-    recaptured = forms.IntegerField(label=_('Fish recaptured'), min_value=0, required=False,
+    recaptured = FishField(label=_('Fish recaptured'), min_value=0, required=False,
                                     help_text=_('Optional: the fish caught again so far.'))
 
     field_order = ['batch', 'date', 'count', 'suspected', 'found_time', 'cause', 'health_status', 'recaptured', 'notes']
@@ -830,7 +842,7 @@ class CountCorrectionForm(Acknowledged, OperationForm):
     FEWER, MORE = 'fewer', 'more'
     direction = forms.ChoiceField(label=_('The count found'), widget=forms.RadioSelect, initial=FEWER,
                                   choices=[(FEWER, _('Fewer fish than the book')), (MORE, _('More fish than the book'))])
-    count = forms.IntegerField(label=_('Fish'), min_value=1,
+    count = FishField(label=_('Fish'),
                                help_text=_('How many fewer or more than the book: the difference, not the count.'))
     reason = forms.CharField(label=_('Why the count differs'), max_length=2000, widget=NOTES,
                              help_text=_('How and when the fish were counted, e.g. counted at vaccination. It is not a '
@@ -860,7 +872,7 @@ class DeliveryForm(HandlingChecked, OperationForm):
     """Live fish delivered out of the company, to whom and where. Moving fish alive is a transport: the handling check
     runs (a medicine withdrawal in force, a fast too short)."""
 
-    count = forms.IntegerField(label=_('Fish delivered'), min_value=1)
+    count = FishField(label=_('Fish delivered'))
     measured_weight_kg = forms.DecimalField(
         label=_('Weight of the fish (kg)'), max_digits=14, decimal_places=3, min_value=Decimal('0.001'),
         required=False, localize=True, widget=forms.TextInput(attrs=DECIMAL),

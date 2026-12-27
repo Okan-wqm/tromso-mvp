@@ -1202,6 +1202,10 @@ def voided(user, entry, reason, sites, label, check=None, noted=None):
 
 
 # ---- the operations ------------------------------------------------------------------------------
+# What an average weight's column holds (StockMovement.avg_weight_g: 12 digits, 4 of them decimals).
+MOST_GRAMS = Decimal(10) ** 8
+
+
 def _quantize(grams):
     return Decimal(grams).quantize(GRAMS, rounding=ROUND_HALF_UP)
 
@@ -1345,6 +1349,12 @@ def record_weighing(user, *, unit, batch, day, avg_weight_g=None, sample_count=N
         if avg_weight_g is not None:
             raise ValidationError({'avg_weight_g': _('Give the average or the sample, not both.')})
         avg_weight_g = _quantize(sample_weight_kg * 1000 / sample_count)
+        if not 0 < avg_weight_g < MOST_GRAMS:
+            # typed wrong, and no average the ledger can keep: said on the sample, never a failed write (STK-6)
+            raise ValidationError({'sample_weight_kg': _(
+                '%(count)s fish weighing %(kilos)s kg together make an average of %(grams)s g each: check the number of '
+                'fish and their weight.') % {'count': number(sample_count), 'kilos': number(sample_weight_kg, 4),
+                                             'grams': number(sample_weight_kg * 1000 / sample_count, 4)}})
     elif avg_weight_g is None or sample_count is not None or sample_weight_kg is not None:
         raise ValidationError({'avg_weight_g': _('Give the average weight, or the number of fish weighed and their '
                                                  'weight together.')})

@@ -172,7 +172,6 @@ def _attention(context, clock):
                                                         water['more']) % {'count': water['more']}}
     return {
         'title': _('Needs attention'),
-        'safety': _('Nobody is alerted: critical values are shown here, not sent.') if water else None,
         'failed': _('The live sensor values could not be read: the values below come from the water samples only.')
         if water and water.get('sensors_failed') else None,
         'rows': rows, 'more': more,

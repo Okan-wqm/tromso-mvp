@@ -11,7 +11,11 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
+
+from alarms.models import AlarmWorkerStatus
 
 from .helpers import role
 from .test_water import WaterTestCase
@@ -77,7 +81,19 @@ class NeedsAttentionTests(OverviewTestCase):
         self.assertIn('<span class="wq-origin">manual</span>', attention)
         self.assertIn('<span class="wq-age">2\xa0hours ago</span>', attention)
         self.assertIn(f'href="{reverse("farm:water")}?point={side.pk}"', attention)
-        self.assertIn('Nobody is alerted: critical values are shown here, not sent.', attention)
+        # whether the alarms are checked and sent, read (ALM-15), never a fixed sentence: no worker, no transport here
+        self.assertIn('Nothing is sent yet', attention)
+        self.assertIn('The alarms are NOT being checked', attention)
+
+    @override_settings(ALARM_TRANSPORTS={'push': 'alarms.tests.doubles.RecordingTransport'})
+    def test_with_alarms_that_are_sent_nothing_says_they_are_not_in_either_look(self):
+        now = timezone.now()
+        AlarmWorkerStatus.objects.create(name='alarms', state='running', started_at=now, last_pass_at=now,
+                                         last_ok_pass_at=now, last_send_at=now, stale_after_seconds=600)
+        for look in ('', '?ui=next'):
+            page = self.client.get(URL + look).content.decode()
+            for said in ('Nobody is alerted', 'Nothing is sent yet', 'NOT being checked'):
+                self.assertNotIn(said, page)
 
     def test_the_head_counts_the_critical_and_the_warnings_as_the_water_page_does(self):
         side = SamplingPoint.objects.create(unit=self.t2, name='East side outlet', kind='side_outlet')

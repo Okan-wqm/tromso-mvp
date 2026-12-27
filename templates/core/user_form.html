@@ -4,23 +4,23 @@
 {% block extra_tabs %}{% if object %}<button type="button" role="tab" class="ui-tab" data-tab="sign-in">{% trans "Sign-in" %}</button>{% endif %}{% endblock %}
 {% block extra_panels %}{% if object %}
 <section class="tab-panel" role="tabpanel" data-panel="sign-in">
-  {% if sign_ins is not None %}<h3 class="panel-title">{% trans "Sign-ins" %}</h3>
+  {% if sign_ins is not None %}<h3>{% trans "Sign-ins" %}</h3>
   <p class="panel-help">{{ resource.sign_ins_help }}</p>
   {% if sign_ins %}
-  <div class="table-wrap">
-    <table class="data-table">
+  <div class="ui-table-wrap">
+    <table class="ui-table">
       <thead><tr><th scope="col">{% trans "When" %}</th><th scope="col">{% trans "What" %}</th><th scope="col">{% trans "Browser" %}</th></tr></thead>
-      <tbody>{% for row in sign_ins %}<tr><td class="nowrap">{{ row.when }}</td><td>{% if row.bad %}<span class="badge badge-critical">{{ row.what }}</span>{% else %}{{ row.what }}{% endif %}</td><td>{{ row.browser }}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for row in sign_ins %}<tr><td class="nowrap">{{ row.when }}</td><td>{% if row.bad %}<span class="ui-chip" data-status="critical">{{ row.what }}</span>{% else %}{{ row.what }}{% endif %}</td><td>{{ row.browser }}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
   {% else %}<p class="panel-help">{% trans "Nobody has tried to sign in with this account." %}</p>{% endif %}{% endif %}
-  <h3 class="panel-title">{% trans "Emails about the password" %}</h3>
+  <h3>{% trans "Emails about the password" %}</h3>
   <p class="panel-help">{{ resource.mails_help }}</p>
   {% if account_mails %}
-  <div class="table-wrap">
-    <table class="data-table">
+  <div class="ui-table-wrap">
+    <table class="ui-table">
       <thead><tr><th scope="col">{% trans "When" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "To" %}</th><th scope="col">{% trans "Asked for by" %}</th><th scope="col">{% trans "Outcome" %}</th></tr></thead>
-      <tbody>{% for mail in account_mails %}<tr><td class="nowrap">{{ mail.when }}</td><td>{{ mail.kind }}</td><td>{{ mail.to }}</td><td>{{ mail.by }}</td><td>{% if mail.failed %}<span class="badge badge-critical">{{ mail.outcome }}</span>{% else %}{{ mail.outcome }}{% endif %}</td></tr>{% endfor %}</tbody>
+      <tbody>{% for mail in account_mails %}<tr><td class="nowrap">{{ mail.when }}</td><td>{{ mail.kind }}</td><td>{{ mail.to }}</td><td>{{ mail.by }}</td><td>{% if mail.failed %}<span class="ui-chip" data-status="critical">{{ mail.outcome }}</span>{% else %}{{ mail.outcome }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table>
   </div>
   {% else %}<p class="panel-help">{% trans "No email was sent to this person." %}</p>{% endif %}

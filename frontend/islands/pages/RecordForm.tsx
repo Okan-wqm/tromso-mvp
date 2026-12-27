@@ -92,6 +92,7 @@ export interface Question {
 export interface RowsBlock { kind: 'rows'; action: string; version: Value; save: string; question: Question | null; grid: GridPart }
 export type Block =
   | { kind: 'help'; text: string }
+  | { kind: 'heading'; text: string }
   | { kind: 'notice'; tone: 'info' | 'warning'; text: string }
   | { kind: 'status'; chip: { kind: ChipKind; text: string }; text: string }
   | { kind: 'table'; label: string; columns: ListColumn[]; rows: ListRow[]; caption?: boolean }
@@ -368,6 +369,8 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
   switch (block.kind) {
     case 'help':
       return <p className="help">{block.text}</p>;
+    case 'heading':
+      return <h3 className="ui-form-group">{block.text}</h3>;
     case 'notice':
       // an info notice is a sentence to read (a message quoted, a fact of the dialog), never a pending state: the info
       // glyph, not neutral's hourglass; its own line breaks kept (a message of several lines)

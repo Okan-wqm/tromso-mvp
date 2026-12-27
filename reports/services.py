@@ -64,6 +64,9 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
             raise ValidationError({'submitted_at': [_('The time cannot be in the future.')]})
         if not reference.strip() and channel not in WITHOUT_REFERENCE:
             raise ValidationError({'reference': [_('Give the receipt or reference the authority gave.')]})
+        # The fingerprint of the rows is taken before they are read: a record somebody else commits in between is then in the
+        # figures and not in it, or in neither, and the report is listed as changed; taken after, it would hide the change.
+        fingerprint = compute.fingerprint(compute.scope(current))
         result = compute.compute(current)
         # A notice given by telephone is recorded as it was told: its figures may not all be in the records yet, and
         # what is missing is kept with the filing rather than keeping the call from being recorded.
@@ -85,7 +88,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
             _refuse(_('The records changed after you looked at the report: review it again before you record the '
                       'filing.'))
         ReportSnapshot.objects.create(report=current, format_version=compute.FORMAT_VERSION, content=result.content,
-                                      content_sha256=digest, sources_fingerprint=compute.fingerprint(result.scope),
+                                      content_sha256=digest, sources_fingerprint=fingerprint,
                                       scope_version=compute.scope_version(current.kind))
         current.deadline_on = compute.deadline(current)
         current.filed_late = (periods.oslo_today(submitted_at) > current.deadline_on) if current.deadline_on else False

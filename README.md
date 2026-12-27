@@ -657,7 +657,7 @@ escape from several units is recorded for each); **count correction** (REVIEW-06
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
 correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, survival and
-mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error", fish
+mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error" (from January 2027 it is in the day's fish and in no loss, question T2), fish
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
 the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
 an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
@@ -3758,7 +3758,9 @@ plan it fulfilled and a badge when a handling warning was acknowledged. Filters 
 production department, unit, batch, species, facility, from and to, and "Show voided" (struck through with
 the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
 book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
-difference). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
+difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
+kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one
+place it is asked, the reports to the authorities read it too). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
 filters choose (`summary`), the page cut in the database and only its 50 rows built with their records, plans and
 acknowledgements (`harvests`; the data-layering audit, L-12).
 
@@ -5383,7 +5385,7 @@ says its zone.
 | Sea lice (lakselusforskriften § 10) | a sea site, an ISO week | Tuesday of the next week |
 | Smolt (akvakulturdriftsforskriften § 58) | a juvenile site, a month | the 7th of the next month |
 | Cleaner fish (§ 44, § 3 h) | every sea site, whatever its permit, a month in which it held cleaner fish | the 7th of the next month |
-| Monthly biomass (§ 44; Fiskeridirektoratet's form is to be confirmed) | a sea site of food fish or broodstock, a month | the 7th of the next month |
+| Monthly biomass (§ 44; Fiskeridirektoratet's form is to be confirmed), from January 2027 with the losses and the fish of every day | a sea site of food fish or broodstock, a month | the 7th of the next month (January 2027: 7 February 2027) |
 | Planned slaughter (restkontrollforskriften § 9a) | a slaughter facility, a week | Thursday 24:00 before, or when the fish start fasting if earlier |
 | A land site's yearly stock, a site taken into use, a site emptied (§ 44a) | a food-fish or broodstock site on land, and a hatchery of cleaner-fish juveniles (§ 3 i) | 7 January, when it happens |
 | Escape (§ 38), disease (dyrehelseforskriften § 7), welfare (§ 14) | a notice, started by a person from the escape or the health event | at once |
@@ -5395,7 +5397,8 @@ with its deadline and an **Overdue** mark. A site that holds fish and has no rep
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
-recorded with no plan at all each owe their week, and a week that has passed stays owed, with its deadline and an Overdue
+recorded with no plan at all each owe their week (not one whose fish were destroyed or sent to ensilage: nothing of it is slaughtered
+to be eaten), and a week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
@@ -5491,18 +5494,44 @@ the records now, and say which.
   reads what decides whether a cage was due a count: its earlier counts and the harvest plans (audit F-206).
 - *Smolt*: per tank and species that held fish, its number, species, the fish and average weight at the month's end (a tank
   emptied in the month reports the fish just before, less those moved to another tank of the site, which are in that tank's
-  count), and the fish dead, culled and moved out of the site, deliveries included. A tank that held two species one after the
+  count), and the fish dead, culled (with those harvested but destroyed or ensiled) and moved out of the site, deliveries included. A tank that held two species one after the
   other is listed once for each, with a warning.
 - *Cleaner fish*: per unit, species and origin the fish at the end of the month before, those stocked and moved in, those taken out
   by the six causes, dead and moved out, the month's count adjustments netted (an escape and a recount up in one month are
   warned about, so the netting does not hide the escape), and the dry and wet feed of the cleaner fish.
 - *Monthly biomass*: per production unit the fish stocked, the stock and its biomass at the month's end with how it was worked out
-  (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest, the live fish moved to another
-  site, the losses by cause and the feed; the day the site was left fallow. Broodstock at sea is warned that the season it was put
+  (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest for food, the live fish moved to another
+  site, the losses by cause and the feed; the day the site was left fallow. Fish harvested but destroyed or sent to ensilage are
+  lost ("Discarded", the form's *utkast*), never harvested, with a warning and question T3 (HRP-3). Broodstock at sea is warned that the season it was put
   out in and the permit it is reported for (§ 44 second paragraph) have no field yet.
+- *Monthly biomass from January 2027* (LAW-1; `DAILY_LOSSES_FROM` in `reports/kinds.py`, `reports/compute/daily.py`): instead of
+  the month's losses by cause, **every day** of the month per unit and cohort (species and year class): the fish at the day's end,
+  their average weight in whole grams (the month-end rule applied to that day) and the fish lost, each under the authority's
+  category of its recorded cause. See **Losses from January 2027** below. A period before it keeps the form it had, and a filed
+  report stays as it was filed.
 - *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility (a
-  cancelled one is left out), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
+  cancelled one is left out, and one whose fish were destroyed or sent to ensilage is left out with a warning), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
   Purchasing › Suppliers), never by a farm whose fish it slaughters.
+
+**Losses from January 2027** (LAW-1). Mattilsynet's page "Nye krav til rapportering av tap i oppdrett fra januar 2027" (reviewed
+09.11.2026, read 26.12.2026) asks for every loss per day, production unit and cohort, as one of four kinds (*dødelighet*, *avliving*,
+*rømming*, *utkast slakteri*) with its cause. What the system does with it:
+- **The cause is recorded on the day.** The mortality and cull dialogs hold every case the page names, and a harvest that does not go to
+  food says why.
+- **Production › Reports › Loss categories** (`reports.LossCategory`): the page's thirteen categories with its own words. *The authority's
+  code* is an empty field: the list is Fiskeridirektoratet's, behind a login, so the farm fills it in from there; the system invents none.
+- **Production › Reports › Causes of loss** (`reports.LossPlacement`): one row per cause recorded here and the category it is reported
+  under, with why. It is filled in only where the page itself names the case. The rest (Unknown, Stress, Disease, Grading, ...) is
+  **Not placed**, and a report with fish lost to such a cause is not ready until a person has placed it: it is never guessed. Changing a
+  row changes the drafts and shows a filed report as computed by another rule; what was filed stays.
+- **The days are the ledger's.** One fold of the month (`reports.compute.stock.each_day`) gives what `farm.stock.read.stock_on` gives for
+  each day, and the tests hold the two together on random histories. A count adjustment (a recount, fish found missing when a unit
+  was emptied) is in the day's fish and in no loss: it is shown and warned about (question T2), since the page names no category for it.
+- **Not ready** also when the month is not over, a batch has no year class or a harvest not for food does not say why. A weight not
+  measured in the last 30 days that cannot be projected is marked on its days and said once per batch and unit.
+- **Exports.** The CSV gives the days with the field names of Fiskeridirektoratet's reporting interface (`tap` and `beholdning`). No JSON
+  is offered: the interface needs its own category and species codes, and the farm's Maskinporten access; nothing is sent.
+- Open questions T1 to T6 of the register say what the page leaves unanswered.
 
 **`manage.py check_reports`** checks every report from scratch (a filed one has its content and the content its hash, a draft has
 none, a correction corrects a filed report of the same key, a notice is of its event's site); the tests run it after their writes.
@@ -9201,6 +9230,7 @@ runs the server:
 | `/research/experiments/` | Research › Experiments; `?view=mine` or `templates`, `new/`, `<id>/` the form, `<id>/view/` the read page, `<id>/design/` saves the design, `<id>/places/` places or randomises the tanks, `<id>/start/` the Start dialog, `<id>/copy/` the copy dialog, `<id>/release/<placement>/` and `<id>/replace/<placement>/` release or replace a tank of a running experiment, `<id>/team/` saves the team, `<id>/delete/` |
 | `/reports/` | Production › Reports › Regulatory reports: a tab for every kind (`?kind=`) with where it stands for each site, what is due, the filed reports whose records changed, the reports and notices; `site=`, `status=` filter, `new/?kind=&site=&period=2026-W45` (or `&facility=`, `&health_event=`, `&escape=`) starts one |
 | `/reports/<id>/view/`, `<id>/`, `<id>/delete/` | A report's page (the figures as filed, or as the records give them now, and the differences), its form, discarding a draft; `<id>/treatments/`, `resistance/`, `sensitivity/`, `units/` save the answers of its kind |
+| `/loss-categories/`, `/loss-causes/` | Production › Reports › Loss categories (`new/`, `<id>/`, `<id>/delete/`) and Causes of loss (`<id>/`: one row per cause, only edited) |
 | `/reports/<id>/submit/`, `correct/`, `export.<csv or json>`, `print/` | Records the filing (POST); starts a correction (POST); the exports; the printable page |
 | `/messages/` | Communication › Messages: the person's conversations |
 | `/messages/<id>/` | A conversation (`?before=<message>`: the messages before one); `post/` sends, `new/?after=<message>` is its poll |

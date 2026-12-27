@@ -181,7 +181,9 @@ class PlannedAndDoneTests(DueTestCase):
         self.assertFalse([text for text in done.warnings if 'was not planned' in text])
 
     def of_week(self, monday, **fields):
-        return compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, Period(WEEK, monday), **fields))
+        report = Report.objects.filter(kind=Report.Kind.SLAUGHTER_PLANNED, period_start=monday,
+                                       facility=fields.get('facility', self.facility)).first()
+        return compute.compute(report or self.report(Report.Kind.SLAUGHTER_PLANNED, Period(WEEK, monday), **fields))
 
     def tuesday(self, result):
         locality, = result.content['localities'].values()

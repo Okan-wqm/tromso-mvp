@@ -189,7 +189,8 @@ class GrowthPlanTests(PlanTestCase):
         # no fish die: the economic FCR (feed ÷ biomass gained: 622.709 kg − 608 kg = 14.709 kg) is the FCR on feed given
         self.assertEqual((found.curve.feed_kg, found.curve.eaten_kg, found.curve.fcr_on_feed_given,
                           found.curve.economic_fcr), (D('18.38630912'), D('14.709047296'), D('1.25'), D('1.25')))
-        self.assertIn(f'date={self.day(-2).isoformat()}', self.row()['plan_harvest_url'])
+        # fed yesterday: their fast is over a day after the target's, and Plan harvest offers the later of the two (11-G5)
+        self.assertIn(f'date={self.day(-3).isoformat()}', self.row()['plan_harvest_url'])
         for look in ('classic', 'next'):
             page = self.client.get(reverse('farm:productionplan_list'), {'ui': look})
             said = page.content.decode() if look == 'classic' else str(props_of(page.content.decode(), 'list-page'))

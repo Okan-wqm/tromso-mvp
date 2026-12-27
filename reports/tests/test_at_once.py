@@ -88,5 +88,5 @@ class AtOnceTests(DueTestCase):
                 self.assertEqual((report.deadline_on, report.filed_late), (date(2026, 11, 2), late))
                 self.assertFalse(Report.objects.get(pk=report.pk).overdue)
         # one filed before this was kept has no day, and shows none
-        Report.objects.filter(pk=report.pk).update(deadline_on=None, filed_late=False)
-        self.assertIsNone(compute.deadline(Report.objects.get(pk=report.pk)))
+        report.deadline_on, report.filed_late = None, False
+        self.assertIsNone(compute.deadline(report))

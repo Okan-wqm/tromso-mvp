@@ -40,7 +40,7 @@ class FiledBeforeThePeriodEndedTests(ReportPagesTestCase):          # the clock 
         address = reverse('reports:report_detail', args=[report.pk])
         self.assertContains(self.client.get(address), NOT_OVER)
         self.assertContains(self.file(report, submitted_at='2026-11-11T09:30'), 'Recorded as filed.')
-        self.assertEqual(self.log_of(report)['Filed before the period ended'], [None, 'Yes'])
+        self.assertEqual(self.log_of(report)['Filed before the period ended'], [None, {'msgid': 'Yes'}])
         for look in ('classic', 'next'):
             self.assertContains(self.client.get(address, {'ui': look}), 'Filed before the period ended')
         self.assertEqual(self.rows(date(2026, 11, 30)), [])                     # still open: nothing is owed yet

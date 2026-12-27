@@ -2,6 +2,7 @@
 the filed report is listed as changed, never filed as if the record had been in it."""
 from unittest import mock
 
+from farm import withdrawal_gate
 from farm.models import StockOperation
 
 from .. import compute, due
@@ -25,6 +26,7 @@ class ChangeDuringTheFilingTests(ReportPagesTestCase):
         with mock.patch.object(compute, 'compute', read):
             return self.file(report, content_sha256=hashed)
 
+    @withdrawal_gate.opened('test: a version moved straight in the database')
     def touch(self):
         """A write to a row the report reads, as another person's: its version moves (what every write does)."""
         operation = StockOperation.objects.order_by('created_at').first()

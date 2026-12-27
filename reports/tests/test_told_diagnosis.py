@@ -28,7 +28,7 @@ class ToldDiagnosisTestCase(ReportPagesTestCase):
         self.sea.refresh_from_db()
         self.stock(self.m1, 2000, '125', day(9, 20))
         self.user.groups.add(role('Health', 'view_healthevent', 'add_healthevent', 'change_healthevent',
-                                  'delete_healthevent', 'view_tank', 'view_site'))
+                                  'delete_healthevent', 'view_tank', 'view_site', 'view_stockoperation'))
 
     def record(self, **fields):
         before = set(HealthEvent.all_objects.values_list('pk', flat=True))

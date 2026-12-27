@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from core import access, database, elapsed, navigation, softdelete
+from core.island_props import props_of
 from core.models import AuditLog, Profile
 
 from ..feeding.read import LastFed, fed_moment, last_fed_at
@@ -1145,8 +1146,8 @@ class ForecastTests(HarvestTestCase):
         self.assertEqual(row['forecast_said']['lines'][0],
                          f'target on {services.shown_date(self.today)}, at today’s measured 10.0 °C')
         self.assertContains(self.client.get(growth), 'Today at the unit’s measured 10.0 °C, as the meal board feeds it.')
-        self.assertContains(self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'}),
-                            '10.0 °C, measured')
+        page = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'}).content.decode()
+        self.assertIn('10.0 °C, measured', props_of(page, 'list-page')['table']['rows'][0]['cells']['feed']['sub'])
         WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
         said = self.row()['forecast_said']['lines']
         self.assertTrue(any('(9 days old)' in line for line in said), said)

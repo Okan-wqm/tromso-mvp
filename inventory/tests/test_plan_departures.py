@@ -106,7 +106,7 @@ class PlannedToLeaveTests(FeedPlanWorld, TestCase):
                 with self.subTest(look=look, url=url):
                     self.assertContains(self.client.get(url, {'ui': look, **({'batch': self.a.pk} if 'batch' in url else {})}),
                                         gone)
-        rows = props_of(self.client.get(reverse('farm:batch_plan'), {'batch': self.a.pk, 'ui': 'next'}).content.decode(), 'list-page')['rows']
+        rows = props_of(self.client.get(reverse('farm:batch_plan'), {'batch': self.a.pk, 'ui': 'next'}).content.decode(), 'list-page')['table']['rows']
         self.assertEqual([row['cells']['unit']['text'] for row in rows],
                          ['T-01', f'T-05 from {shown(self.ahead(1))}', 'T-02'])
         self.assertEqual(forecast.projection(self.t1.pk, self.a.pk)['planned_departures'], [gone])

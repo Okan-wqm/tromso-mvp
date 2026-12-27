@@ -132,10 +132,12 @@ class TheFilingTellsTheHealthRecordsTests(NoticeTestCase):
     def test_pending_until_the_notice_is_filed_then_told_with_its_receipt(self):
         self.assertEqual(notices.pending([self.event]), [self.event])
         self.user.groups.add(role('Health reader', 'view_healthevent'))
+        page = self.client.get(reverse('farm:healthevent_list'))
+        self.assertContains(page, f'{reverse("reports:report_create")}?health_event={self.event.pk}')
         _response, report = self.notice()
         self.assertEqual(notices.pending([self.event]), [self.event])         # a draft tells no one
         page = self.client.get(reverse('farm:healthevent_list'))
-        self.assertContains(page, f'{reverse("reports:report_create")}?health_event={self.event.pk}')
+        self.assertContains(page, reverse('reports:report_detail', args=[report.pk]))     # "Notify at once" leads to it
         self.file(report, channel='altinn', reference='AR-7')
         told = notices.told([self.event])[self.event.pk]
         self.assertEqual((told.reference, told.at), ('AR-7', datetime.fromisoformat(FILED_AT).replace(tzinfo=OSLO)))

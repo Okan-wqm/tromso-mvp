@@ -87,8 +87,7 @@ class VoidedEscapeTests(EscapeNoticeTests):
         result = compute.compute(correction)
         self.assertEqual((result.problems, result.warnings), ([], [ESCAPE_VOIDED]))
         self.assertContains(self.file(correction), 'Recorded as filed.')
-        batch = self.stock(self.m2, 500, '200', day(9, 25))
-        other = services.record_escape(self.user, unit=self.m2, batch=batch, day=day(10, 26), count=5,
+        other = services.record_escape(self.user, unit=self.m1, batch=self.batch, day=day(10, 26), count=5,
                                        cause='A hole').escape_record
         _response, first = self.escape_notice(escape=str(other.pk), occurred_on='2026-10-26')
         services.void(self.user, other.operation, 'It did not happen')

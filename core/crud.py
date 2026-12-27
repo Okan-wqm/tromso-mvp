@@ -870,7 +870,9 @@ class ListView(ResourceView):
             objects = page.object_list
         kept = request.GET.copy()
         kept.pop('page', None)
-        context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(), **filters)
+        # What a new search keeps, as pairs: a template's `request.GET.items` is the parameter named items, if one is given.
+        context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(),
+                               kept=[(key, value) for key, values in kept.lists() if key != 'q' for value in values], **filters)
         if self.resource.list_rows is not None and is_next(request):
             # The new look's list page (core/listprops.py): the same rows, read by the same view, drawn by the island.
             return render_page(request, 'crud/list_next.html',

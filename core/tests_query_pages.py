@@ -1,6 +1,8 @@
 """No page fails on a malformed address (F-006, F-176, F-120): every page that takes no argument, and the pages that
 read a date, a year or a message number from the address, are asked with values a person or an old link can put
 there; a value a page cannot use is taken as not given (core.query), never a server error."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
@@ -18,6 +20,7 @@ NASTY = [
      'before': '99999999999999999999', 'after': '99999999999999999999', 'year': '99999', 'page': '-1'},
     {'from': '', 'to': ' ', 'week': 'x', 'before': '-5', 'after': '', 'year': '0', 'page': '99999999999999999999'},
     {'from': '06.11.2026', 'to': '31.12.2100', 'week': '01.01.1900', 'day': '30.02.2026', 'date': '6.11.2026'},
+    {'items': 'x', 'keys': 'x', 'lists': 'x', 'q': 'x'},                     # names a template could take for a method (HR-V3)
     {'q': '\0', 'user': '\0', 'type': '\0', 'action': '\0'},                 # what PostgreSQL's text cannot hold (COR-8)
 ]
 
@@ -70,6 +73,12 @@ class EveryPageTests(TestCase):
                 continue
             broken += self.answers(url)
         self.assertEqual(broken, [])
+
+    def test_a_new_search_keeps_the_filters_of_the_address(self):
+        page = self.client.get(reverse('farm:site_list'), {'items': 'x', 'status': ['a', 'b'], 'q': 'Ber', 'page': '3'})
+        search = re.search(r'<form method="get" class="search".*?</form>', page.content.decode(), re.DOTALL)[0]
+        self.assertEqual(re.findall(r'<input type="hidden" name="(\w+)" value="(\w*)">', search),
+                         [('items', 'x'), ('status', 'a'), ('status', 'b')])
 
     def test_the_pages_that_read_a_message_a_year_or_a_place_from_the_address(self):
         pk = self.conversation.pk

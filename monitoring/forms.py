@@ -9,6 +9,7 @@ from django.utils.text import get_text_list
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.fields import StoredJSONField
 from farm.models import Species, System, Tank
 
 from .cards import catalogue, validate
@@ -125,7 +126,7 @@ class CardDesignerWidget(forms.Textarea):
         return context
 
 
-class LayoutField(forms.JSONField):
+class LayoutField(StoredJSONField):
     """A card template's layout: JSON, checked by THE validator (monitoring/cards/validate.py); each error names its
     widget. The designer (frontend/designer.ts) fills it; without script it is the JSON itself."""
 

@@ -1,7 +1,12 @@
-"""Model fields the tabs share."""
+"""Model fields and form fields the tabs share."""
+import json
+import re
+
 from django import forms
 from django.contrib.postgres.fields import ArrayField
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.forms.fields import InvalidJSONInput
 
 
 class ChoiceArrayField(ArrayField):
@@ -25,3 +30,29 @@ class ChoiceArrayField(ArrayField):
             values = sorted(dict.fromkeys(values), key=lambda value: order.get(value, len(order)))
             setattr(model_instance, self.attname, values)
         return values
+
+
+def _stored(found):
+    """Whether PostgreSQL's jsonb holds a value Python read as JSON: no NUL and no half of a surrogate pair in a text, and
+    no NaN or Infinity, all of which Python takes."""
+    try:
+        text = json.dumps(found, ensure_ascii=False, allow_nan=False)
+        text.encode()
+    except ValueError:
+        return False
+    return not re.search(r'(?<!\\)(?:\\\\)*\\u0000', text)
+
+
+class StoredJSONField(forms.JSONField):
+    """JSON typed into a form (a channel's address, a card template's layout): what the database cannot hold is refused as
+    no valid JSON, and shown again as it was typed: read and written anew, half a surrogate pair cannot even be sent."""
+
+    def to_python(self, value):
+        found = super().to_python(value)
+        if not _stored(found):
+            raise ValidationError(self.error_messages['invalid'], code='invalid')
+        return found
+
+    def bound_data(self, data, initial):
+        shown = super().bound_data(data, initial)
+        return shown if isinstance(shown, InvalidJSONInput) or _stored(shown) else InvalidJSONInput(data)

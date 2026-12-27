@@ -2796,7 +2796,8 @@ without values it shows its defaults.
   dissolved oxygen: `read.owner_water`, each
   with its age, stale ones marked), its site's altitude, and the limits of the fish in it today
   (`read.limits_now`: the critical high of NH₃-N and of CO₂, the warning bounds of alkalinity as the safe
-  zone's band, the four pH bounds; with several species the strictest), and sends the address with them. They
+  zone's band, the four pH bounds; with several species the strictest; a "critical above" of 0 for NH₃-N or CO₂ is refused where it is entered, and one stored
+  before has no border and says so: `parameters.BORDERS`, WAT-5), and sends the address with them. They
   can be changed for this calculation (marked "changed here"); nothing is written back. A field the point has no
   value for keeps what was entered, and the bar says which; the pH bounds are the fish's all four, one they
   have none of is emptied. The calculator has one limit per ammonia, CO₂ or sulfide (the critical one) and

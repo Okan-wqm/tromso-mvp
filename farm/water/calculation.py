@@ -251,9 +251,11 @@ def limit_offers(limits):
     """{field: Offer} of the limits of the fish in a unit or a loop (`limits`: {code: [WaterLimit]}, read.limits_now or
     one unit's of read.limits_of): the NH₃-N and CO₂ limits, the pH bounds, the alkalinity band."""
     found = {}
-    for name, code in (('nh3_n_limit_mg_l', 'nh3_n_mg_l'), ('co2_limit_mg_l', 'co2_mg_l')):
+    for code, name in parameters.BORDERS.items():
         value, rows = _strictest(limits.get(code, []), 'critical_high', min)
-        if value is not None:
+        if value == 0:                 # stored before WaterLimit.clean refused it: no border at 0, never a wider one
+            found[name] = Offer(name, None, rows=rows, said=str(messages.NO_BORDER_AT_0))
+        elif value is not None:
             found[name] = Offer(name, value, rows=rows)
     rows = limits.get('ph', [])
     if rows:                           # the fish's bounds are all of them: one they have none of is empty
@@ -297,7 +299,7 @@ class ChartInput:
 class UnitChart:
     """A unit's Deffeyes chart for one of its sampling points: the inputs it was drawn from, the limits of its fish with
     the rows they come from, the calculation, and `absent`, the labels of the limits the fish do not have (so that
-    border is missing from the chart). The chart is drawn from the LATEST values received, old ones too (owner decision
+    border is missing from the chart), `undrawn` those they have at 0 (`limit_offers`). The chart is drawn from the LATEST values received, old ones too (owner decision
     1, 2026-11-12): `old` names the inputs that are no longer fresh, and whoever shows the chart says them (the window:
     "last known position"), never silently."""
     unit: object
@@ -310,6 +312,7 @@ class UnitChart:
     absent: tuple = ()
     points: tuple = ()                 # the unit's active points, middle first (the window's links)
     sensors_failed: bool = False       # the live values could not be read: the samples alone gave the inputs
+    undrawn: tuple = ()                # the labels of the limits stored as 0: no border can be drawn there
 
     @property
     def old(self):
@@ -413,10 +416,12 @@ def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=Non
     limits = chart_limits(found)
     values.update({name: float(offer.value) for name, offer in limits.items()})
     made = calculate(**inputs_from(values), layers=deffeyes.ALL_LAYERS, plots=False, draw=draw)
-    absent = tuple(label for name, label in (('nh3_n_limit_mg_l', _('NH₃-N limit')), ('co2_limit_mg_l', _('CO₂ limit')))
-                   if name not in limits)
+    borders = (('nh3_n_limit_mg_l', _('NH₃-N limit')), ('co2_limit_mg_l', _('CO₂ limit')))
+    absent = tuple(label for name, label in borders if name not in found)
+    undrawn = tuple(label for name, label in borders if name in found and name not in limits)
     ordered = [inputs[name] for name in (*REQUIRED, *OPTIONAL, 'altitude_m') if name in inputs]
-    return UnitChart(unit, point, now, ordered, limits, made, assumed, absent, points, sensors_failed=failed)
+    return UnitChart(unit, point, now, ordered, limits, made, assumed, absent, points, sensors_failed=failed,
+                     undrawn=undrawn)
 
 
 def ions_of(values):
@@ -428,7 +433,7 @@ def ions_of(values):
 
 def chart_limits(offered):
     """{field: Offer} of the limits a unit's chart is drawn with (LIMIT_FIELDS), of those offered."""
-    return {name: offered[name] for name in LIMIT_FIELDS if name in offered}
+    return {name: offered[name] for name in LIMIT_FIELDS if name in offered and offered[name].value is not None}
 
 
 def points_for(owner):

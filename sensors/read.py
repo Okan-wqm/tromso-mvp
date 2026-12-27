@@ -768,6 +768,11 @@ def _raw_rows(numbers, starts, ends, fresh, first, last, step, count):
         return found
 
 
+class FramesRefused(ValueError):
+    """A replay asked for with a range, a step or a cursor it cannot take (`deffeyes_frames`): the asker's to put right,
+    never the core's refusal of a water, which is said on its frame."""
+
+
 def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     """A page of the Frames of a unit's or a system's water from start to end (end not included) every `step` (snapped
     up to the ladder): frames `cursor` on, at most `size`. Per frame and input, by owner rule A9 through the live
@@ -780,11 +785,11 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     a channel on another scale than NBS is put on the NBS scale with the frame's own temperature and salinity, as the
     live view does (`_on_nbs`); where it cannot be, the frame has no pH and no diagram, and `impossible` says why."""
     if end <= start:
-        raise ValueError('The end comes after the start.')
+        raise FramesRefused('The end comes after the start.')
     step = replay_step(step)
     total = -(-(end - start) // step)
     if not 0 <= cursor < total or size < 1:
-        raise ValueError('The cursor is a frame of the range.')
+        raise FramesRefused('The cursor is a frame of the range.')
     count = min(size, total - cursor)
     first = start + cursor * step
     tier = RAW if step < HOUR else ROLLUP_1H
@@ -902,7 +907,10 @@ def frame_analysis(values, limits):
     if impossible:
         return None, impossible
     made = calculation.inputs_from({**values, **limits})
-    return deffeyes.analyse(made['water'], made['limits'], made['target'], made['pressure']), ''
+    try:
+        return deffeyes.analyse(made['water'], made['limits'], made['target'], made['pressure']), ''
+    except (ValueError, ArithmeticError) as error:      # the core's own reason, on the frame (WAT-5)
+        return None, str(messages.refused(error))
 
 
 def page_figures(analyses):

@@ -66,6 +66,9 @@ ON_BASIS = _('Judged on the safe-side basis alone, which needs no conductivity: 
 BASIS_ONLY = _('at least: the safe-side basis')
 
 
+# A fish's "critical above" of 0 for NH₃-N or CO₂ (parameters.BORDERS; WAT-5): why the chart has no border for it.
+NO_BORDER_AT_0 = _('critical above 0: every water is above it, so no border can be drawn')
+
 # Why an oxygen value cannot be put in its other unit where the fish's limit is (read.Context._in_other_unit).
 NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
 

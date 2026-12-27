@@ -596,6 +596,11 @@ def alarm_event_acknowledge(request, pk):
     return redirect(reverse('sensors:alarm_events'))
 
 
+def _frames_refused():
+    return JsonResponse({'error': _('Give a start before the end on the site’s clock, a step in seconds and a '
+                                    'cursor inside the range.')}, status=400)
+
+
 @gzip_page                 # owner amendment B4: the page compressed (geometry, no secret)
 @permission_required((READ, 'farm.view_watermeasurement'), raise_exception=True)
 def deffeyes_frames(request):
@@ -620,10 +625,13 @@ def deffeyes_frames(request):
             end = timezone.now().replace(minute=0, second=0, microsecond=0)
             start = end - dict(RANGES).get(request.GET.get('range', ''), timedelta(days=7))
         step = timedelta(seconds=int(request.GET.get('step') or 3600))
-        found = read.deffeyes_frames(target, start, end, step, cursor=int(request.GET.get('cursor') or 0))
+        cursor = int(request.GET.get('cursor') or 0)
     except (ValueError, OverflowError, ValidationError):     # OverflowError: a step longer than a timedelta holds
-        return JsonResponse({'error': _('Give a start before the end on the site’s clock, a step in seconds and a '
-                                        'cursor inside the range.')}, status=400)
+        return _frames_refused()
+    try:
+        found = read.deffeyes_frames(target, start, end, step, cursor=cursor)
+    except (read.FramesRefused, OverflowError):              # the range's own fault; a fault of the water is not one
+        return _frames_refused()
     frames = found.frames
     return JsonResponse({
         'plot': {'left': deffeyes.LEFT, 'top': deffeyes.TOP, 'size': deffeyes.PLOT},

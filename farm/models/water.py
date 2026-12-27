@@ -382,6 +382,9 @@ class WaterLimit(AuditedModel):
                 errors[bound] = ngettext('At most %(decimals)d decimal for this parameter.',
                                          'At most %(decimals)d decimals for this parameter.', measure.decimals) % {
                     'decimals': measure.decimals}
+            elif bound == 'critical_high' and value == 0 and self.parameter in parameters.BORDERS:
+                errors[bound] = gettext('Above 0: every water would be critical, and the chart cannot draw a '
+                                        'border at 0.')
         given = [bound for bound in BOUNDS if getattr(self, bound) is not None and bound not in errors]
         for index, upper in enumerate(given):
             if any(getattr(self, lower) > getattr(self, upper) for lower in given[:index]):

@@ -6993,6 +6993,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   value the code held; plan/medicine-stock/SPEC.md 2.3): from how many days before its expiry the Storage overview lists
   a lot, a medicine's or a feed's, as expiring ("Expiring within 30 days"). `core.platform.expiry_warning_days()` is its
   one reader (`inventory/read.py` `overview`).
+- **Sign-in**: wrong passwords before a wait (1 to 20, 5), the first wait (5 to 900 seconds, 30), the longest wait (1 to 60
+  minutes, 15), and for how many days the record of sign-ins is kept (30 to 1095, 365): Security in the pages, Wrong
+  passwords wait.
 
 ## Roles and users
 
@@ -7085,6 +7088,20 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   the tiles a person's roles allow, and the person's own password; the clock-in/out route, whose argument is a word, not a record). A new page without a check fails it. A page that
   writes asks for its right before it reads the request (the shift plan answered such a person 400 for a malformed
   request before; now 403).
+- **Wrong passwords wait; nobody is locked out** (0-G2, 0-G4; `core/signin.py`). After five wrong passwords for one
+  username the next try waits 30 seconds, twice as long after each wrong one, 15 minutes at most (Platform settings ›
+  Sign-in); while it lasts no password is tried, the right one neither, and the page says how long. The right password
+  clears the count, and a try older than a day is not counted. A browser the person has signed in on (or set their password
+  on, by the mailed link) is remembered for a year in a signed cookie (`known_browser`: an id and keyed hashes of the names,
+  50 at most) and has a count of its own for them, so whoever knows a username cannot keep the night shift out of the PC it
+  works on; on a browser new for them a person can be held by others' tries, and the way in is "Forgot your password?". A name
+  no account has is answered the same, and what was typed is kept nowhere. The same form part (`Held`) is in Django's
+  admin's sign-in; the password on "Change password" is not counted. The proxy's limit per address stays in front.
+  **What is kept**: a row of `core_sign_ins` per sign-in, wrong password, wait (one, however often it is tried), sign-out and
+  session whose time was up (at the next request), with when, whose account and whether the browser was one of theirs; no
+  address of the device. The platform admin alone sees a person's rows (Users › the person › Sign-in); a session ended by a
+  password change or a deactivation leaves none. Not the activity log, which is never cleared: these rows are deleted
+  after the days Platform settings says, by the daily `clear_kept_sendings`.
 - **How long a session lasts** (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call of
   2026-12-11; `core.middleware.SessionTimeMiddleware`): it ends **8 hours after its last use** (`SESSION_IDLE_MINUTES`,
   480) and, whatever the use, **14 days after its sign-in** (`SESSION_MAX_DAYS`), then the sign-in page brings the
@@ -8777,6 +8794,7 @@ What one tab needed and the next ones will too lives in `core/`:
   "Tanks, ponds & cages" lists units.
 - `Resource.search`: what the list's search box does; by default the text in one of `search_fields`, a
   full-text search where a tab needs one (the library, `knowledge/search.py`).
+- `core/signin.py`: the wait after wrong passwords and the record of sign-ins, one table (`core_sign_ins`) and its one writer.
 - `core/find.py`: what a search counts as the same letters, one rule for every search box, in the database
   (`matching(query, *fields)`) and over rows already read (`matches(query, *texts)`): capitals and small letters; İ, I, ı
   and i (İzmir is found by izmir and by IZMIR); a letter typed in two parts (Å as A and a ring) or in another form (the ₂ of
@@ -9387,7 +9405,7 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
-| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay | The server's jobs, once a day |
+| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |

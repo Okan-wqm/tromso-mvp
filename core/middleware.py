@@ -15,7 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 from django.views.defaults import bad_request
 
-from . import navigation, platform
+from . import navigation, platform, signin
 
 # The session's own clocks (7-G9, REVIEW-1 M2), in seconds since the epoch (a session is JSON): when its person signed
 # in; when it was last renewed by use, a wall's polls included (Django's expiry: the wall stays up); and when by use
@@ -125,6 +125,7 @@ class SessionTimeMiddleware:
         session, now = request.session, timezone.now().timestamp()
         started = session.get(SIGNED_IN)
         if started is None or now - started > settings.SESSION_MAX_DAYS * 24 * 60 * 60:
+            request.session_ran_out = True
             logout(request)
             return
         wall = self.polls_are_use(request)
@@ -135,6 +136,7 @@ class SessionTimeMiddleware:
                 # does nothing as the person. Any other request ends the session.
                 request.user = AnonymousUser()
                 return
+            request.session_ran_out = True
             logout(request)
             return
         if request.headers.get(POLL) and not wall:
@@ -245,6 +247,7 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
         if mine and request.COOKIES.get(SIGNED_IN_AS) != mine:
             response.set_cookie(SIGNED_IN_AS, mine, max_age=settings.SESSION_MAX_DAYS * 24 * 60 * 60, httponly=True,
                                 secure=settings.SESSION_COOKIE_SECURE, samesite='Lax')
+        signin.tell(request, response)
         return response
 
     @staticmethod

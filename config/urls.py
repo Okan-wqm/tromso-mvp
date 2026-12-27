@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-from core.forms import PasswordResetForm
+from core.forms import PasswordResetForm, SignInForm
 from core.views import ChangePasswordView, SetPasswordView
 
 from . import views
@@ -26,6 +26,8 @@ from . import views
 urlpatterns = [
     path('', views.home, name='home'),
     path('production/', views.production_home, name='production_home'),
+    # The wait after wrong passwords (core.signin); Django's admin's sign-in has it too (core.admin).
+    path('accounts/login/', auth_views.LoginView.as_view(authentication_form=SignInForm), name='login'),
     # Reset links go to invited people too, who have no password yet (core.forms.PasswordResetForm).
     path('accounts/password_reset/', auth_views.PasswordResetView.as_view(form_class=PasswordResetForm),
          name='password_reset'),

@@ -1,5 +1,6 @@
 from django.apps import apps
 from django.contrib import admin, messages
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -8,6 +9,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from . import softdelete
 from .models import AuditedModel
+from .signin import Held
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -88,3 +90,10 @@ def change_password(request, extra_context=None):
 
 
 admin.site.password_change = change_password
+
+
+class AdminSignInForm(Held, AdminAuthenticationForm):
+    """The admin site's own sign-in holds as the console's does (core.signin): one count for both."""
+
+
+admin.site.login_form = AdminSignInForm

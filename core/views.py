@@ -14,7 +14,7 @@ from django.views import i18n
 
 from .crud import is_modal
 from .dates import company_zone, read_day
-from . import accountmail, audit, sealing
+from . import accountmail, audit, sealing, signin
 from .find import matching
 from .language import account_language, is_supported, save_account_language
 from .middleware import sent_from
@@ -50,6 +50,7 @@ class SetPasswordView(auth_views.PasswordResetConfirmView):
             audit.record(self.user, AuditLog.Action.PASSWORD, self.user,
                          {accountmail.LINK_SENT_TO_LABEL: [None, self.user.email]},
                          entity_type=audit.entity_type_of(type(self.user)))
+        signin.remember(self.request, self.user.get_username())     # the way in past others' wrong passwords
         return response
 
     def get_form(self, form_class=None):

@@ -91,3 +91,21 @@ def mail_rows(person):
             else _('Being sent'),
             'failed': became == accountmail.FAILED})
     return rows
+
+
+SIGN_INS_SHOWN = 50
+
+
+def sign_in_rows(person):
+    """The person's sign-ins, refused tries and sign-outs as their page lists them to the platform admin, newest first (at
+    most SIGN_INS_SHOWN; core.signin, 0-G4): each {'key', 'when', 'what', 'browser', 'bad'} in words."""
+    from ..formprops import when
+    from ..models import SignIn
+    kinds = SignIn.Kind
+    rows = []
+    for row in person.sign_ins.all()[:SIGN_INS_SHOWN]:
+        tried = row.kind in (kinds.IN, kinds.REFUSED, kinds.HELD)
+        rows.append({'key': row.pk, 'when': when(row.at), 'what': str(row.get_kind_display()),
+                     'browser': (_('Used by the person before') if row.browser else _('New for the person')) if tried else '—',
+                     'bad': row.kind in (kinds.REFUSED, kinds.HELD)})
+    return rows

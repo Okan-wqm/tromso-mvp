@@ -186,15 +186,21 @@ class UserResource(Resource):
 
     # The person's page adds a tab, Sign-in: the mails that led to their password (0-G13).
     form_template = 'core/user_form.html'
-    next_extras = frozenset({'account_mails'})
+    next_extras = frozenset({'account_mails', 'sign_ins'})
     mails_help = _('The invitations and password resets sent to this person, the newest first (at most 20). A reset that '
                    'the person did not ask for means that somebody knows the address.')
 
+    sign_ins_help = _('Who signed in with this account, was refused or signed out, the newest first (at most 50), as long as '
+                      'Platform settings › Sign-in keeps it. Wrong passwords from a browser that is new for the person can '
+                      'be somebody else trying.')
+
     @classmethod
     def edit_extras(cls, request, person):
-        from .templatetags.accounts import mail_rows
+        """When a person signs in is about them: the platform admin alone sees it (0-G4), nobody who only edits accounts."""
+        from .templatetags.accounts import mail_rows, sign_in_rows
         accountmail.sweep_before_reading()
-        return {**super().edit_extras(request, person), 'account_mails': mail_rows(person)}
+        return {**super().edit_extras(request, person), 'account_mails': mail_rows(person),
+                'sign_ins': sign_in_rows(person) if request.user.is_superuser else None}
 
     @classmethod
     def next_panels(cls, view, form, person, extra):
@@ -206,7 +212,15 @@ class UserResource(Resource):
         rows = [L.row(mail['key'], {**{key: L.cell(mail[key]) for key in ('when', 'kind', 'to', 'by')},
                                     'outcome': L.cell(chip=L.chip('critical', mail['outcome'])) if mail['failed']
                                     else L.cell(mail['outcome'])}) for mail in extra['account_mails']]
-        return [formpanels.panel('sign-in', _('Sign-in'), [
+        tries = extra['sign_ins']
+        shown = [] if tries is None else [formpanels.heading(_('Sign-ins')), formpanels.help_text(cls.sign_ins_help),
+            formpanels.table(_('Sign-ins'), [L.column('when', _('When')), L.column('what', _('What')),
+                                             L.column('browser', _('Browser'))],
+                             [L.row(row['key'], {'when': L.cell(row['when']), 'browser': L.cell(row['browser']),
+                                                 'what': L.cell(chip=L.chip('critical', row['what'])) if row['bad']
+                                                 else L.cell(row['what'])}) for row in tries]) if tries
+            else formpanels.help_text(gettext('Nobody has tried to sign in with this account.'))]
+        return [formpanels.panel('sign-in', _('Sign-in'), [*shown,
             formpanels.heading(_('Emails about the password')), formpanels.help_text(cls.mails_help),
             formpanels.table(_('Emails about the password'), columns, rows) if rows
             else formpanels.help_text(gettext('No email was sent to this person.'))])]

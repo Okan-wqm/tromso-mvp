@@ -44,8 +44,9 @@ No page registers a new account, and no page deletes one (people are deactivated
   than 30 minutes is dropped, and it is said only to the person whose form it was (the one last signed in on that
   browser, cookie `signed_in_as`): another person signing in there is never told (farm/tests/test_unsaved_after_sign_out.py).
 - A signed-in person with no role is refused (403) everywhere but a short named list (core/tests_routes.py:123).
-- The sign-in form asks for a username and a password only: **no second factor, no lockout** (docs/ops/first-admin.md:14-18).
-  What slows a guesser is the proxy (`PROXY_SIGNIN_PER_MINUTE`, 10 submitted forms a minute per client address:
+- The sign-in form asks for a username and a password only: **no second factor** (docs/ops/first-admin.md:14-18). After
+  five wrong passwords the next try waits, 30 seconds growing to 15 minutes, never a lock; a browser the person has signed
+  in on has its own count (core/signin.py, 0-G2). In front of it a guesser is slowed by the proxy (`PROXY_SIGNIN_PER_MINUTE`, 10 submitted forms a minute per client address:
   deploy/compose.yml:286, deploy/proxy/templates/farm.conf.template:9) and the network in front of it.
 - An inactive account cannot sign in, and its open session ends at its next page (Django's `ModelBackend` refuses an
   inactive user both at sign-in and when the session's user is read). Walked in `Story.chapter_00` step 0.9.
@@ -140,7 +141,7 @@ Read, except the users' and the roles' entries (addresses, roles, "Sent to"), wh
 | Invitation not sent | the platform's own row with the kind of failure | core/accountmail.py:496-516 |
 | Password set through a link | Password set: by the person, "Link sent to" the address | core/views.py:30-36 |
 | Password changed on the change page | Password set: by the person, "Changed" by the person, who typed the old one | core/views.py `ChangePasswordView` |
-| Sign-in, sign-out, failed sign-in | **nothing** (GAPS 0-G4) | no `user_logged_in`/`user_login_failed` receiver in the project |
+| Sign-in, sign-out, failed sign-in | nothing in the log: a row of `core_sign_ins`, shown on the person's page (0-G4) | core/signin.py |
 | "Forgot your password?" asked, reset mail sent | **nothing** in the log: the `account_mails` row and the server's log only (GAPS 0-G13) | core/accountmail.py:572-585 |
 
 Versions and conflicts: a `Group` and a `User` have no `version` column (they are Django's models, not
@@ -182,9 +183,9 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 | # | Severity | Gap | Where |
 |---|---|---|---|
 | 0-G1 | **high** unless a VPN (WireGuard) or Cloudflare Access with its own second factor is a required go-live step | **No second factor (2FA)** for any account, the platform admin included. Only a password; the proxy's rate limit and a VPN or Cloudflare Access in front are the protection, and nothing enforces that front (no deploy check refuses a public bind). The platform admin can, for example, switch off the default "No fresh value" alarm rules. | docs/ops/first-admin.md:14-18; templates/registration/login.html:9-14 (asserted in step 0.2: the form has `username` and `password` only) |
-| 0-G2 | medium | **No lockout** after failed sign-ins in the application itself (no django-axes or equivalent); only the proxy's per-address rate limit. Django's admin at `/admin/` has the same form. | config/settings.py:119-120 (no such middleware); deploy/proxy/templates/farm.conf.template:9 |
+| 0-G2 | closed (audit) | There was no wait after failed sign-ins in the application itself. Now wrong passwords wait, 30 seconds growing to 15 minutes, on the console's sign-in and Django's admin's; a right password clears the count, and a browser the person has signed in on counts its own tries, so nobody else can keep them out of it. Figures in Platform settings › Sign-in. | core/signin.py, core/tests_signin.py |
 | 0-G3 | closed (audit) | A password changed on the change page was not in the activity log (a password set through a link was), and the Users row kept saying "Password set <date of the link>" after a later change. The change is logged now and the row says when the person changed it. | core/views.py `ChangePasswordView`; core/accountmail.py `password_changed` |
-| 0-G4 | medium | **Sign-in, sign-out and failed sign-ins are not logged** anywhere the platform admin can read (no `user_logged_in` / `user_login_failed` receiver). "Last sign-in" on the Users list is the only trace. | no receiver in the project (grep `user_logged_in`) |
+| 0-G4 | closed (audit) | Sign-ins, wrong passwords, waits and sign-outs were kept nowhere. Now a table of their own (`core_sign_ins`), on the person's page, tab Sign-in, for the platform admin; not in the activity log, because it is never cleared: rows go after 365 days (Platform settings › Sign-in). | core/signin.py, core/models.py `SignIn` |
 | 0-G5 | low | **Roles and users have no version**: two admins saving one role (or one user) at once, the second overwrites the first silently. Every other tab refuses a stale save. At most two platform admins, and both saves are logged with old and new values. | core/crud.py:1104-1116 (`versioned` only when the model has `version`); core/resources.py:19-21, 79-81 |
 | 0-G6 | low | **A deleted role cannot be restored**: a `Group` is deleted outright, and its people lose it. The confirmation names them, each one's own History says it and the delete's entry carries "Users" (audit); what the role allowed is in the log's earlier entries. | core/resources.py:19-27; core/admin.py:75-77 |
 | 0-G7 | low | **The platform admin is made on the command line only**; no page shows who holds it beyond the badge, nothing limits how many there are (docs say "at most two"), and `createsuperuser` may skip the password validators (0.3 Passwords). | docs/ops/first-admin.md:5-20; core/forms.py:80-83 |

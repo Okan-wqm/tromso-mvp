@@ -96,7 +96,7 @@ def initial(operation):
         record, taken = operation.harvest_record, next(each for each in lines if each.kind == MovementKind.HARVEST)
         fields.update(count=-taken.count_delta, measured_weight_kg=taken.measured_weight_kg, everything=record.emptied,
                       purpose=record.purpose, facility=record.facility_id, transport=record.transport_id,
-                      vessel=record.vessel)
+                      vessel=record.vessel, loss_reason=record.loss_reason)
     elif dialog in ('transfer', 'grading'):
         fields['reason'] = line.reason
         weights = {each.pair: each for each in lines if each.kind == MovementKind.TRANSFER_OUT}

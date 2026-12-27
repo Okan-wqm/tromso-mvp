@@ -97,6 +97,7 @@ def harvests(request):
     live, moved = read.summary(lines)
     page = Paginator(read.with_related(lines), PAGE_SIZE).get_page(request.GET.get('page'))
     page.object_list = read.harvests(page.object_list, moved)
+    grand = {total.for_food: total for total in read.totals(live, key=lambda row: 'all', label=lambda row: '')}
     can_void = request.user.has_perm(VOID)
     here = request.get_full_path()
     kept = {key: value for key, value in params.items() if value}
@@ -107,7 +108,7 @@ def harvests(request):
               for row in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d harvest', '%(count)d harvests', len(live)) % {'count': len(live)},
-        grand=next(iter(read.totals(live, key=lambda row: 'all', label=lambda row: '')), None),
+        grand=grand.get(True), grand_not_food=grand.get(False),       # food and not for food, never added up together
         by_batch=read.totals(live, key=lambda row: row.batch.pk, label=lambda row: row.batch.code),
         by_site=read.totals(live, key=lambda row: row.site.pk if row.site else None,
                             label=lambda row: row.site.name if row.site else _('No site')),

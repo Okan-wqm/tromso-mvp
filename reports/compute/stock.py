@@ -2,6 +2,7 @@
 end, the period's lines, and the state of a unit just before an operation emptied it. Only the farm's reads
 (farm/stock/read.py) and fold; nothing here recomputes a count or a weight."""
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from farm.models import Batch, Site, Species, StockOperation, Tank
@@ -62,6 +63,43 @@ def emptied_in(units, first, last):
                 found.setdefault(unit_id, []).append(Emptied(op.date, dict(batches), op.id))
 
     fold(lines, observe, before=before)
+    return found
+
+
+@dataclass(frozen=True)
+class DayShare:
+    """A batch's fish in a unit at the end of a day, as the fold holds them (farm.stock.fold.Share, read as
+    farm.stock.read.BatchShare is)."""
+    batch: Batch
+    count: int
+    grams: Decimal
+    since: object
+    last_weighed: object
+
+
+def each_day(units, first, last):
+    """{day: {unit id: [DayShare]}} at the end of every day from `first` to `last`, of the units that held fish then: one
+    fold of the ledger, looked at when a day is over (the state just before the first operation dated later). Of each day
+    it is exactly what farm.stock.read.stock_on gives, without folding the years before it once per day."""
+    unit_ids = {unit.pk for unit in units}
+    batch_ids = read.batches_ever_in(unit_ids)
+    batches = read.batches_of(batch_ids)
+    left = [first + timedelta(days=number) for number in range((last - first).days + 1)]
+    found = {}
+
+    def over(shares, until=None):
+        if not left or (until is not None and until <= left[0]):
+            return
+        held = {}
+        for (unit_id, batch_id), share in shares.items():
+            if unit_id in unit_ids and share.count:
+                held.setdefault(unit_id, []).append(DayShare(batches[batch_id], share.count, share.grams, share.since,
+                                                             share.last_weighed))
+        while left and (until is None or left[0] < until):
+            found[left.pop(0)] = held
+
+    over(fold([line for line in read.ledger(batch_ids) if line.op.date <= last],
+              before=lambda op, shares: over(shares, op.date)))
     return found
 
 

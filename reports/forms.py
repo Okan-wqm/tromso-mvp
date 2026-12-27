@@ -15,8 +15,8 @@ from . import periods
 from .compute import COMPUTE, lice
 from .kinds import BY_FACILITY, EVENTS, PERIODIC, info
 from .models import (
-    HEALTH_EVENT_KINDS, OpenQuestion, NARRATIVE, NARRATIVE_KINDS, SITE_NOTICES, Channel, Report, ResistanceSuspicion, SensitivityTest, TreatmentAnswer,
-    UnitAnswer,
+    HEALTH_EVENT_KINDS, KINDS_OF_CAUSE, NARRATIVE, NARRATIVE_KINDS, SITE_NOTICES, Channel, LossCategory, LossPlacement,
+    OpenQuestion, Report, ResistanceSuspicion, SensitivityTest, TreatmentAnswer, UnitAnswer,
 )
 
 REPORT_FORM_TABS = [
@@ -164,6 +164,50 @@ class OpenQuestionForm(TabbedForm):
         help_texts = {'affects': _('Which rule of which report rests on the answer, e.g. “the sea-lice report, the amount '
                                    'of an active substance”.'),
                       'answer': _('What the authority said, and where (the mail, the page). Needed to mark it answered.')}
+
+
+LOSS_CATEGORY_TABS = [('category', _('Category'), ['kind', 'name', 'words', 'official_code'])]
+
+
+class LossCategoryForm(TabbedForm):
+    """A category the authority takes a loss under, and its code from the authority's list."""
+
+    tabs = LOSS_CATEGORY_TABS
+
+    class Meta:
+        model = LossCategory
+        fields = tab_fields(LOSS_CATEGORY_TABS)
+        widgets = {'words': forms.Textarea(attrs={'rows': 3})}
+        help_texts = {
+            'name': _('As the authority writes it, e.g. “Infeksjonssykdommer”.'),
+            'words': _('The authority’s own words for what belongs to the category.'),
+            'official_code': _('From Fiskeridirektoratet’s list of loss categories (tapskategorier), which its reporting '
+                               'interface gives only to a system with a Maskinporten login. Leave it empty until you have '
+                               'the list: nothing here guesses a code.'),
+        }
+
+
+LOSS_PLACEMENT_TABS = [('placement', _('Category'), ['category', 'basis'])]
+
+
+class LossPlacementForm(TabbedForm):
+    """The authority's category a cause recorded here is reported under. The cause itself is fixed: it is the heading."""
+
+    tabs = LOSS_PLACEMENT_TABS
+
+    class Meta:
+        model = LossPlacement
+        fields = tab_fields(LOSS_PLACEMENT_TABS)
+        widgets = {'basis': forms.Textarea(attrs={'rows': 3})}
+        help_texts = {
+            'category': _('Empty: not placed. A month with a loss of this cause is then not ready to file.'),
+            'basis': _('The authority’s words or its answer that the choice rests on.'),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['category'].queryset = LossCategory.objects.filter(kind__in=KINDS_OF_CAUSE[self.instance.kind])
+        self.fields['category'].empty_label = _('Not placed')
 
 
 class DutyDoneForm(forms.Form):

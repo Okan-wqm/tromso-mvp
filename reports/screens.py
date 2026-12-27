@@ -10,6 +10,12 @@ from .resources import ReportResource
 APPEND_ONLY = 'append-only: a database trigger refuses UPDATE and DELETE'
 
 SCREENS = {
+    'LossPlacement': Screen(
+        create=no('the migrations make one row per cause (0015)'),
+        delete=no('there is one row per cause; one without a category is “not placed”'),
+        columns={'kind': system('the kind of ledger line the cause is recorded on (0015)'),
+                 'cause': system('the cause, one row each (0015)')},
+    ),
     'OutsideDutyDone': Screen(
         create=(views.duty_done,),
         edit=no('a record is undone, not edited: undoing deletes it'),

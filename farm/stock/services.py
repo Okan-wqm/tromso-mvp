@@ -1149,7 +1149,7 @@ def _log(user, action, operation, assessment=None, large_count=False):
         changes[str(_('Stock lines'))] = [None, '; '.join(_describe(line) for line in lines)]
         harvest = getattr(operation, 'harvest_record', None)
         emptied = ['emptied'] if harvest is not None and harvest.emptied else []
-        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose', *emptied]),
+        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose', 'loss_reason', *emptied]),
                              (EscapeRecord, ['found_time', 'suspected', 'cause', 'health_status', 'recaptured']),
                              (DeliveryRecord, ['destination', 'destination_site_number']),
                              (OpeningBalance, ['document'])):
@@ -1429,7 +1429,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
 
 def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
                    everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
-                   purpose=HarvestPurpose.FOOD, replaces=None):
+                   purpose=HarvestPurpose.FOOD, loss_reason='', replaces=None):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
     book. The book loses the fish at the batch's average in the unit, and the last fish take whatever it
     holds, so a harvest is never refused for weighing more than the book says (the source's STK-29); the
@@ -1439,9 +1439,13 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     (`HarvestRecord.emptied`), and no correction of an earlier record leaves fish there after it. Where the fish went is its
     HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
     fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
-    withdrawal is refused, `refuse_food`). Cleaner fish are not harvested: they are culled at the end of their use, which
-    their report asks the cause of."""
+    withdrawal is refused, `refuse_food`), and when not, why (`loss_reason`: from January 2027 they are reported as a loss
+    with its cause; the dialog asks it, a harvest without one is said by the report). Cleaner fish are not harvested: they
+    are culled at the end of their use, which their report asks the cause of."""
     access.require(user, RECORD)
+    if loss_reason and purpose not in NOT_FOR_FOOD:
+        raise ValidationError({'loss_reason': _('Only fish that do not go to food have a reason why.')})
+    needs_notes(loss_reason, notes)
     if batch.species.is_cleaner_fish:
         raise ValidationError({'batch': _('Cleaner fish are not harvested: record their cull, with the reason “%(reason)s” '
                                           'at the end of their use.') % {'reason': CullReason.NOT_USED.label}})
@@ -1461,7 +1465,7 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
         return _commit(user, OperationKind.HARVEST, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, token=token,
                        handling_ack=handling_ack, plan_item=plan_item, replaces=replaces,
                        harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip(),
-                                'purpose': purpose, 'emptied': everything})
+                                'purpose': purpose, 'loss_reason': loss_reason, 'emptied': everything})
 
 
 def _positive(count):

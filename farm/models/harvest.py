@@ -19,7 +19,7 @@ from core.sealing import SealedMixin
 from core.softdelete import held, protected
 
 from .species import Species
-from .stock import Batch, MovementKind, OperationKind, StockOperation
+from .stock import PRODUCTION_CULL_REASONS, Batch, MovementKind, OperationKind, StockOperation
 from .supplier import Supplier, SupplierLink, SupplyCategory
 from .tank import Tank
 
@@ -40,6 +40,14 @@ class HarvestPurpose(models.TextChoices):
 
 
 NOT_FOR_FOOD = (HarvestPurpose.DESTRUCTION, HarvestPurpose.ENSILAGE)
+
+# Why harvested fish did not go to food (LAW-1, HRP-3): sorted out in the slaughter process ("utkast slakteri: fisk som
+# sorteres ut i slakteprosessen og ikke går til humant konsum"), or killed for one of the reasons a production fish is
+# culled for ("avliving", with its cause). The words are the cull reasons' own.
+SLAUGHTER_REJECT = 'slaughter_reject'
+HarvestLossReason = models.TextChoices('HarvestLossReason', [
+    ('SLAUGHTER_REJECT', (SLAUGHTER_REJECT, _('Sorted out at the slaughterhouse'))),
+    *((reason.name, (reason.value, reason.label)) for reason in PRODUCTION_CULL_REASONS)], module=__name__)
 
 
 class FacilityStatus(models.TextChoices):
@@ -176,6 +184,10 @@ class HarvestRecord(models.Model):
     # Where the fish go: food unless the person said destroyed or ensilage (11-G4; farm 0065).
     purpose = models.CharField(_('Where the fish go'), max_length=12, choices=HarvestPurpose.choices,
                                default=HarvestPurpose.FOOD)
+    # Why, when it is not for food: from January 2027 they are reported as a loss with its cause (farm 0068). Empty for
+    # food, and for a harvest not for food recorded before it was asked for: the report says so, never guesses one.
+    loss_reason = models.CharField(_('Why they do not go to food'), max_length=20, blank=True,
+                                   choices=HarvestLossReason.choices)
 
     # The person said the harvest emptied the unit of the batch ("this empties the unit"): fish the book held beyond the
     # count are its unaccounted loss, and none of the batch are there after it. Kept as said (STK-4): from the loss line
@@ -188,8 +200,13 @@ class HarvestRecord(models.Model):
     class Meta:
         db_table = 'harvest_records'
         base_manager_name = 'all_objects'
-        constraints = [models.CheckConstraint(condition=Q(purpose__in=HarvestPurpose.values),
-                                              name='chk_harvest_records_purpose')]
+        constraints = [
+            models.CheckConstraint(condition=Q(purpose__in=HarvestPurpose.values), name='chk_harvest_records_purpose'),
+            models.CheckConstraint(
+                condition=Q(loss_reason='') | Q(loss_reason__in=HarvestLossReason.values, purpose__in=NOT_FOR_FOOD),
+                name='chk_harvest_records_loss_reason',
+                violation_error_message=_('Only fish that do not go to food have a reason why.')),
+        ]
         verbose_name = _('harvest record')
         verbose_name_plural = _('harvest records')
 

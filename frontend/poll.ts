@@ -313,12 +313,13 @@ function start(element: HTMLElement): () => void {
         reach(element);
         return;
       }
+      // the rows are read whole before the address moves past them: an answer cut off on the way is asked for again (UI-4)
+      const html = response.status === 204 ? null : await response.text();
+      if (dropped.has(request)) return;   // asked meanwhile for another address (`poll:now`), which stays
       url = response.headers.get('X-Poll-Next') ?? url;
       failures = 0;
       state('live');
-      if (response.status === 204) return;
-      const html = await response.text();
-      if (!dropped.has(request)) apply(html);
+      if (html !== null) apply(html);
     } catch {
       if (!dropped.has(request)) failed();   // offline, or too slow
     } finally {

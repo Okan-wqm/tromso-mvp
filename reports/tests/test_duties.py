@@ -75,6 +75,10 @@ class RecordTests(DueTestCase):
     def test_what_is_refused(self):
         future = self.client.post(self.url, {'done_on': '2099-01-01', 'reference': ''})
         self.assertEqual(future.status_code, 422)
+        for early in ('1900-01-01', '2025-12-31'):                       # before its year opens (HRP-C2)
+            refused = self.client.post(self.url, {'done_on': early, 'reference': ''})
+            self.assertEqual(refused.status_code, 422)
+            self.assertEqual(refused.context['form'].errors['done_on'], ['The duty of 2026 opens on 01.01.2026.'])
         elsewhere = reverse('reports:duty_done') + f'?duty=driftsplan&site={self.hatchery.pk}&year=2026'
         self.assertEqual(self.client.post(elsewhere, {'done_on': '2026-09-28'}).status_code, 422)   # a land site
         self.assertFalse(OutsideDutyDone.objects.exists())

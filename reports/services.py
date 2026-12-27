@@ -180,7 +180,7 @@ def reopen(user, closure):
 
 def record_duty_done(user, *, duty, site, year, done_on, reference=''):
     """Records that an annual duty outside this system was done for a site and a year (not a report; nothing is sent). Refused when
-    the duty does not bind the site, or the day is in the future. Logged."""
+    the duty does not bind the site, or the day is in the future or before the duty's year opens. Logged."""
     access.require(user, CHANGE)
     from . import duties
     found = duties.BY_CODE.get(duty)
@@ -188,6 +188,9 @@ def record_duty_done(user, *, duty, site, year, done_on, reference=''):
         _refuse(_('This duty is not recorded here.'))
     if done_on > periods.oslo_today():
         raise ValidationError({'done_on': [_('The day cannot be in the future.')]})
+    if done_on < duties.opens(year):
+        raise ValidationError({'done_on': [_('The duty of %(year)s opens on %(day)s.') % {
+            'year': year, 'day': formats.date_format(duties.opens(year), 'DATE_FORMAT')}]})
     salmonids = any(batch.species.official_code in SALMONID_CODES for batch in Batch.objects.filter(
         pk__in=stock_read.batches_ever_in(Tank.all_objects.filter(production_department__site=site)
                                           .values_list('pk', flat=True))).select_related('species'))

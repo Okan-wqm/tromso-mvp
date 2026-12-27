@@ -132,6 +132,11 @@ DONE, OVERDUE, DUE_SOON, UPCOMING = 'done', 'overdue', 'due_soon', 'upcoming'
 SOON_DAYS = 60
 
 
+def opens(year):
+    """The first day the annual duty of `year` (due 1 October) can have been done."""
+    return date(year, 1, 1)
+
+
 def lines_of(site, today, records, salmonids):
     """The lines of the annual duties that bind `site`, from the first 1 October the texts name to this year's."""
     found = []

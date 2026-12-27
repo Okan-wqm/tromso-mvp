@@ -22,6 +22,7 @@ from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils import formats
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
@@ -30,6 +31,7 @@ from core.ui import is_next
 from core.confirmed import ChangedMeanwhile
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
+from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
@@ -639,13 +641,17 @@ def batch_details(request, pk):
 
 @permission_required(VOID, raise_exception=True)
 def void_operation(request, pk):
-    """Voids an operation, with the reason."""
-    operation = get_object_or_404(StockOperation, pk=pk)
+    """Voids an operation, with the reason. One voided already, by someone else at the same moment or by the person's own
+    void whose answer was lost, says who voided it, when and why, on the page it goes back to (STK-V1)."""
+    operation = get_object_or_404(StockOperation.all_objects.select_related('deleted_by', 'escape_record',
+                                                                            'opening_balance'), pk=pk)
     lines = list(operation.movements.select_related('unit', 'batch'))
     chosen = _params(request)['unit']
     unit = Tank.all_objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     context = _context(operation=operation, lines=lines, heading=_('Void operation'),
                        back_url=_back(request, unit))
+    if operation.is_deleted:
+        return _voided_already(request, operation, _back(request, unit))
     if request.method == 'POST':
         form = StockVoidForm(request.POST)
         if form.is_valid():
@@ -654,6 +660,9 @@ def void_operation(request, pk):
                               withdrawal_ack=form.cleaned_data['withdrawal_ack'],
                               ack=form.cleaned_data['over_capacity_ack'], size_mix_ack=form.cleaned_data['size_mix_ack'])
             except ValidationError as error:
+                operation.refresh_from_db()
+                if operation.is_deleted:                    # someone else's void was the first of the two
+                    return _voided_already(request, operation, _back(request, unit))
                 form.add_service_error(error)
             else:
                 messages.success(request, _('%(operation)s of %(date)s voided.') % {
@@ -661,6 +670,16 @@ def void_operation(request, pk):
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': StockVoidForm()})
+
+
+def _voided_already(request, operation, back):
+    messages.warning(request, _('%(operation)s of %(date)s was voided already by %(name)s, %(moment)s: “%(reason)s”. '
+                                'Nothing more was changed.') % {
+        'operation': operation.kind_label(), 'date': services.shown_date(operation.date),
+        'name': operation.deleted_by.get_username() if operation.deleted_by else _('system'),
+        'moment': formats.date_format(company_clock(operation.deleted_at), 'DATETIME_FORMAT'),
+        'reason': operation.void_reason})
+    return done(request, back)
 
 
 def overview_tiles(user, units=None, stock=None):

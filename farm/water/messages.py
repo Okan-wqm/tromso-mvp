@@ -3,6 +3,7 @@ finished words). One table: code -> the msgid the chart always used, so the EN, 
 unchanged. farm/tests/test_native_geometry.py checks that every code the core gives has its words here."""
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
+from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.timesince import timesince
 from django.utils.translation import gettext_lazy as _, ngettext
@@ -670,6 +671,18 @@ def older_at_system(older, shown):
         'point': older.point.name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
         'time': local_time(older.at, older.point).strftime('%d.%m.%Y %H:%M'), 'newer': said_value(shown),
         'newer_time': local_time(shown.at, older.point).strftime('%d.%m.%Y %H:%M')}
+
+
+def pass_taken(moment, zone):
+    """Which of the two times a sample's typed time was taken as, when the clocks showed it twice that night (WAT-7: else an
+    assumption nobody sees); '' for every other time."""
+    local = timezone.localtime(moment, zone)
+    if local.replace(fold=0).utcoffset() == local.replace(fold=1).utcoffset():
+        return ''
+    said = (_('%(time)s came twice that night (the clocks went back): it was taken as the second, winter time.')
+            if local.fold else
+            _('%(time)s comes twice this night (the clocks go back): it was taken as the first, summer time.'))
+    return said % {'time': local.strftime('%H:%M')}
 
 
 def look_back_ceiling(point, count):

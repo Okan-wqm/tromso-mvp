@@ -781,7 +781,9 @@ def record_sample(request):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('Water sample recorded at %(point)s.') % {'point': sample.point})
+                messages.success(request, ' '.join(filter(None, [
+                    _('Water sample recorded at %(point)s.') % {'point': sample.point},
+                    words.pass_taken(sample.measured_at, zone_of(site_of(sample.point)))])))
                 return done(request, back)
         return _refused(request, 'farm/water_record.html', {**context, 'form': form})
     form = WaterSampleForm(owner=place.owner, point=point, limits=limits)
@@ -835,9 +837,9 @@ def record_round(request):
             except ValidationError as error:
                 _round_errors(error, header, entered)
             else:
-                messages.success(request, ngettext('%(count)d water sample recorded.',
-                                                   '%(count)d water samples recorded.', len(samples))
-                                 % {'count': len(samples)})
+                messages.success(request, ' '.join(filter(None, [
+                    ngettext('%(count)d water sample recorded.', '%(count)d water samples recorded.', len(samples))
+                    % {'count': len(samples)}, words.pass_taken(header.cleaned_data['measured_at'], zone_of(site))])))
                 return done(request, context['back_url'])
         return _refused(request, 'farm/water_round.html', context)
     return render_page(request, 'farm/water_round.html', context)

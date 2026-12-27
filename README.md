@@ -8556,6 +8556,10 @@ failed by the database, whole: a deadlock or a serialization failure on a write 
 the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`), never a
 server error.
 
+**A NUL character**, which PostgreSQL's text cannot hold, never fails a page (`core.middleware.NulMiddleware`): in an
+address (`?q=%00`) it is dropped before anything reads the address, a cookie that holds one is taken as not given, a form
+refuses it on the field, and a posted text a view reads by itself is answered 400 with nothing saved.
+
 **Restoring** (the admin's action, `core.softdelete.restore`): a delete stamps every record it deletes with one
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
 systems and equipment, a draft experiment's design, a recurring task's planned tasks: F-029, F-067), parents first,

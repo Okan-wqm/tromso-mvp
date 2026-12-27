@@ -97,6 +97,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Every response says where its page may load from (SECURE_CSP below).
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    # A NUL character in an address or a cookie is dropped before anything reads them, the session included.
+    'core.middleware.NulMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # The language comes from the cookie, then the browser's Accept-Language, then LANGUAGE_CODE.
     'django.middleware.locale.LocaleMiddleware',

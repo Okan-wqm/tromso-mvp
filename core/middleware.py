@@ -4,11 +4,12 @@ from django.contrib.auth import logout
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.core.exceptions import PermissionDenied
-from django.db import OperationalError
+from django.db import DataError, OperationalError
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext
+from django.views.defaults import bad_request
 
 from . import navigation, platform
 
@@ -54,6 +55,31 @@ def polls_are_use(predicate):
         view.polls_are_use = predicate
         return view
     return mark
+
+
+class NulMiddleware:
+    """A NUL character, which PostgreSQL's text cannot hold, never fails a page (COR-8, FAC-10, HR-23, COM-11). In an
+    address (`?q=%00`) it means nothing, so it is dropped before anything reads the address (the rule of core.query: a
+    malformed value never fails); a cookie that holds one is no cookie of this site, so it is taken as not given. What is
+    posted is not touched: a form refuses it on the field, and a text a view reads by itself that still reached the
+    database is answered as a bad request, nothing saved, never a server error."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        address = request.META.get('QUERY_STRING', '')
+        while '%00' in address:                                 # again: %0%000 is %00 after one pass
+            address = address.replace('%00', '')
+        request.META['QUERY_STRING'] = address
+        for name in [name for name, value in request.COOKIES.items() if '\0' in value]:
+            del request.COOKIES[name]
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        if isinstance(exception, (DataError, ValueError)) and 'NUL (0x00)' in str(exception):
+            return bad_request(request, exception)
+        return None
 
 
 class SessionTimeMiddleware:

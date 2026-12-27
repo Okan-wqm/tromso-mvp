@@ -4,6 +4,8 @@ interval, a device's interval against its channels' heartbeats, a channel's dead
 its heartbeat against its device's interval, its range against what its quantity can be, its value path against its
 device's payload shape, and its address as a JSON object. A new channel takes the catalogue's defaults (sensors/
 quantities.py) for every reduction field left empty, and shows them when its quantity is chosen."""
+import json
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -156,6 +158,17 @@ def number(value):
     return format(Decimal(value).normalize(), 'f')
 
 
+def stored(found):
+    """Whether PostgreSQL's jsonb holds a value Python read as JSON: no NUL and no half of a surrogate pair in a text, and
+    no NaN or Infinity, all of which Python takes."""
+    try:
+        text = json.dumps(found, ensure_ascii=False, allow_nan=False)
+        text.encode()
+    except ValueError:
+        return False
+    return not re.search(r'(?<!\\)(?:\\\\)*\\u0000', text)
+
+
 class AddressField(forms.JSONField):
     """A channel's address: a JSON object (an empty one for MQTT)."""
 
@@ -164,6 +177,8 @@ class AddressField(forms.JSONField):
         if not isinstance(found, dict):
             raise ValidationError(_('The address is a JSON object, e.g. {"unit_id": 1, "function": 3, "register": '
                                     '40001}.'))
+        if not stored(found):
+            raise ValidationError(self.error_messages['invalid'], code='invalid')
         return found
 
 

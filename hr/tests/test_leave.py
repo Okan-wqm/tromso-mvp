@@ -348,6 +348,12 @@ class DecisionTests(LeaveTestCase):
         self.assertEqual([(row['request'], row['can_decide'], row['can_cancel']) for row in listed], [(request, True, True)])
         self.assertEqual(self.client.get(reverse('hr:production_leaverequest_reject', args=[request.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse('hr:production_leaverequest_approve', args=[request.pk])).status_code, 200)   # the dialog
+        # a note PostgreSQL cannot hold (a NUL) is a bad request, never a server error: nothing is decided (HR-23)
+        for decision in ('approve', 'reject'):
+            refused = self.client.post(reverse(f'hr:production_leaverequest_{decision}', args=[request.pk]), {'note': 'N\0'})
+            self.assertEqual(refused.status_code, 400)
+        request.refresh_from_db()
+        self.assertEqual((request.status, request.decision_note), ('pending', ''))
         self.client.post(reverse('hr:production_leaverequest_reject', args=[request.pk]), {'note': 'No'})
         request.refresh_from_db()
         self.assertEqual((request.status, request.decision_note), ('rejected', 'No'))

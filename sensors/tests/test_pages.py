@@ -276,7 +276,11 @@ class ChannelPageTests(PagesCase):
                 ({'range_min': '1', 'range_max': '13'}, 'outside what pH (NBS scale) can be: 2 to 12'),
                 ({'value_path': '', 'item_name': 'ph'}, 'the device’s payload format is one object'),
                 ({'address_protocol': 'opcua', 'address': '{}'}, 'The address lacks a key its protocol needs.'),
-                ({'address': '[1, 2]'}, 'The address is a JSON object')):
+                ({'address': '[1, 2]'}, 'The address is a JSON object'),
+                # JSON that Python reads and PostgreSQL's jsonb does not hold (HR-23)
+                ({'address': r'{"a": "\u0000"}'}, 'Enter a valid JSON.'),
+                ({'address': r'{"a": ["\ud800"]}'}, 'Enter a valid JSON.'),
+                ({'address': '{"a": NaN}'}, 'Enter a valid JSON.')):
             with self.subTest(changes=changes):
                 response = self.create(**changes)
                 if text is None:

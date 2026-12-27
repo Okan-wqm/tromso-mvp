@@ -6834,7 +6834,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Snooze** (ISA-18.2 shelving; owner decision Q5): who holds Alarm snoozes: Create snoozes an open alarm from its page
   for 1 to its severity's longest snooze, saying why; one at a time, all the snoozes of one alarm together at most that
   longest (so a snooze is never renewed past it), never an alarm about the alarm system's own health (`alarms/health.py`:
-  not checked for a while, a step failing, notifications undeliverable, rules incomplete, and the sensors that cannot
+  not checked for a while, a step failing, notifications undeliverable, a critical that reached nobody, no recipient
+  rule or no channel at all, rules incomplete, its queues repaired, and the sensors that cannot
   be read, the farm being blind then; its alarms about one place, an oxygen with no fresh value, a unit or a value that
   cannot be evaluated, are snoozed like any); ended early from the
   same page. The people notified of the alarm are told who snoozed it, until when and why. While it lasts the alarm is
@@ -6870,7 +6871,8 @@ from which device, how late) is logged. The server side is built; the push trans
   page names a flood of open alarms above the list; an alarm's history says "in a flood message of N alarms".
 - **Acknowledgement**: who, when, from which device and app ('console' from these pages, the app's name later), the
   notification answered (without one, the person's own); once per person; the delay is computed from the alarm's
-  opening. Who holds Alarms: Edit may acknowledge, and so may anyone the alarm was sent to: one rule
+  opening. Who holds Alarms: Edit may acknowledge, and so may anyone the alarm was sent to, who opens that alarm's page
+  without Alarms: Read (`alarms.views._alarm_of`): one rule
   (`alarms.read.may_acknowledge`), asked by the service itself (`alarms.services.acknowledge`), whoever calls it. The
   sensors' Alarm events page acknowledges through the same service and the same rule (Alarm events has Read only; the
   data-layering audit, L-5): the event's own acknowledgement columns were carried over by a migration and removed.

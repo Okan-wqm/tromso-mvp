@@ -14,6 +14,7 @@ from sensors import bindings
 from sensors.models import AlarmEvent, AlarmRule
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
+from .. import services
 from ..models import Acknowledgement, RecipientRule
 from . import NOTHING_CONNECTED, AlarmsCase
 from core.testing import delete_confirmed
@@ -69,6 +70,27 @@ class PageTests(AlarmsCase):
         self.assertEqual((ack.user, ack.app, ack.device), (self.operator, 'console', ''))
         page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]))
         self.assertContains(page, 'Acknowledged')
+
+    def test_a_person_the_alarm_was_sent_to_opens_and_acknowledges_it_without_any_right_and_no_other_alarm(self):
+        """ALM-8: the worker who was called got a 403 on the alarm's page and on acknowledging it."""
+        other = services.open_alarm(source='system', farm_wide=True, parameter='x', severity='critical', at=self.now,
+                                    summary='Another alarm')
+        self.client.force_login(self.operator)
+        self.assertFalse(self.operator.has_perm('alarms.view_alarm'))
+        for look in ('', '?ui=next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]) + look)
+                self.assertContains(page, reverse('alarms:alarm_acknowledge', args=[self.alarm.pk]))
+                self.assertNotContains(page, reverse('alarms:alarm_snooze', args=[self.alarm.pk]))
+        for pk in (other.pk, 999_999):                         # there or not: the same answer
+            self.assertEqual(self.client.get(reverse('alarms:alarm_detail', args=[pk])).status_code, 403)
+            self.assertEqual(self.client.post(reverse('alarms:alarm_acknowledge', args=[pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('alarms:alarm_list')).status_code, 403)
+        self.assertEqual(self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]),
+                                          {'minutes': 10, 'reason': 'x'}).status_code, 403)
+        self.assertRedirects(self.client.post(reverse('alarms:alarm_acknowledge', args=[self.alarm.pk])),
+                             reverse('alarms:alarm_detail', args=[self.alarm.pk]))
+        self.assertEqual(Acknowledgement.objects.get().user, self.operator)
 
     def test_a_reader_not_notified_may_not_acknowledge(self):
         self.manager.groups.add(role('Alarm reader', *READER))

@@ -6174,7 +6174,8 @@ the device.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
-  or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
+  or the system, a simulator credential with its secret shown once); a place with a probe of the farm's own is left out and
+  said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
@@ -9327,7 +9328,7 @@ under the wrong kind, fails.
   superuser, which a developer's machine and the scripts' and tests' throwaway databases are and a farm's server is not
   (its app and owner roles are no superusers), so a process started with `DEBUG` on and pointed at a farm's database is
   stopped as well (each command still has its own check besides: a confirmed database name, a flag, the seed's marker).
-  `sensors_demo_setup --remove` logs every row it takes away.
+  `sensors_demo_setup` logs every row it makes, and with `--remove` every row it takes away.
 - **stack**: the go-live stack's synthetic data (`deploy/ci/stack.sh`), written as a farm's server writes (the app
   role, `DEBUG` off, through the services) so that the backup, the restore and the point-in-time restore are proven on
   the product's own rows. No development tool: the stack is the production stack, not a developer's database, and the

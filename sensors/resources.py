@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as gettext_now, gettext_lazy as _, ngettext_lazy
 
-from core import formpanels, listprops, sealing
+from core import audit, formpanels, listprops, sealing
 from core.crud import CreateView, Resource, RowList, done, filter_by, refusal_text, render_page
 from core.models import AuditLog
 from farm.models import Equipment, Site, System, Tank
@@ -310,7 +310,8 @@ class BindView(CreateView):
         try:
             with transaction.atomic():
                 form.note_sent(bindings.move(request.user, data['channel'], data['valid_from'], role=data['role'],
-                                             note=data['note'], closed_days_ack=data.get(bindings.CLOSED_DAYS_ACK, ''), **{data['target_kind']: data['target_object']}))
+                                             note=data['note'], closed_days_ack=data.get(bindings.CLOSED_DAYS_ACK, ''),
+                                             **{data['target_kind']: data['target_object']}))
         except ValidationError as error:
             for field, messages_ in error.message_dict.items():
                 form.add_error(field if field in form.fields else None, messages_)
@@ -355,9 +356,16 @@ class BindingResource(Resource):
                    'water value, a piece of equipment or a system for a process value.')
 
     @classmethod
+    def snapshot(cls, obj):
+        """The end and the note, and the closed probe days a new end leaves as they are (BindingForm found them)."""
+        left = getattr(obj, 'closed_days_left', None)
+        return {**audit.snapshot(obj, ['valid_to', 'note']),
+                **{label: value for label, (_none, value) in bindings.closed_days_logged(left).items()}}
+
+    @classmethod
     def change_severity(cls, before, obj):
         """An end moved back over closed probe days is logged as critical, as a move over them is (sensors/bindings.py)."""
-        return bindings.severity_of(bindings.closed_days_left([(before, obj.valid_to, None)]))
+        return bindings.severity_of(getattr(obj, 'closed_days_left', None))
 
     @classmethod
     def queryset(cls):

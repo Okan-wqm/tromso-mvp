@@ -199,10 +199,10 @@ def _start(user, channel, at, role, note, place):
 def _record_channel(user, channel, before, after, left=ClosedDaysLeft()):
     with audit.source_language():
         audit.record(user, AuditLog.Action.UPDATE, channel, {
-            LABEL: [_target_label(before), _target_label(after)], **_closed_days_logged(left)}, severity=severity_of(left))
+            LABEL: [_target_label(before), _target_label(after)], **closed_days_logged(left)}, severity=severity_of(left))
 
 
-def _closed_days_logged(left):
+def closed_days_logged(left):
     return {str(_('Closed days left as they are')): [None, left.places]} if left else {}
 
 
@@ -368,7 +368,7 @@ def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note='', cl
                 _record_channel(user, step.channel, step.current, step.binding)
                 changes[f'{LABEL} ({step.channel.code})'] = [_target_label(step.current), _target_label(step.binding)]
         with audit.source_language():
-            audit.record(user, AuditLog.Action.UPDATE, device, {**changes, **_closed_days_logged(left)},
+            audit.record(user, AuditLog.Action.UPDATE, device, {**changes, **closed_days_logged(left)},
                          severity=severity_of(left))
     return steps
 

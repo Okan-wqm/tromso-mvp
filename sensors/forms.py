@@ -463,25 +463,30 @@ def place_choices(units=True):
     ]
 
 
+def closed_days_box():
+    return forms.CharField(label=gettext_lazy('Go on: the closed days stay as they are'), required=False,
+                           widget=AcknowledgeInput, help_text=gettext_lazy('Going on is logged as critical.'))
+
+
 class AsksClosedDays:
     """The box of a dialog that ends a channel's binding before closed probe days of it (sensors/bindings.py
     `closed_days_left`): there only when there are such days, its value their fingerprint (AcknowledgeInput), so a
-    dialog whose days changed meanwhile asks again. `carry_closed_days` in __init__, `ask_closed_days` in clean."""
+    dialog whose days changed meanwhile asks again. The form declares `closed_days_ack = closed_days_box()`, a dialog
+    not sent yet has none (`carry_closed_days` in __init__), and `ask_closed_days` in clean keeps or drops it."""
 
     def carry_closed_days(self):
-        if self.is_bound:
-            self.fields[bindings.CLOSED_DAYS_ACK] = forms.CharField(
-                label=_('Go on: the closed days stay as they are'), required=False, widget=AcknowledgeInput,
-                help_text=_('Going on is logged as critical.'))
+        if not self.is_bound:
+            self.fields.pop(bindings.CLOSED_DAYS_ACK, None)
 
     def ask_closed_days(self, cleaned, ends):
         left = bindings.closed_days_left(ends)
         if not left:
             self.fields.pop(bindings.CLOSED_DAYS_ACK, None)
-            return
+            return left
         self.fields[bindings.CLOSED_DAYS_ACK].widget.fingerprint = left.fingerprint
         if cleaned.get(bindings.CLOSED_DAYS_ACK) != left.fingerprint:
             self.add_error(bindings.CLOSED_DAYS_ACK, left.said)
+        return left
 
 
 class BindForm(AsksClosedDays, TabbedForm):
@@ -493,6 +498,7 @@ class BindForm(AsksClosedDays, TabbedForm):
     target = forms.ChoiceField(label=gettext_lazy('Bound to'))
     valid_from = forms.DateTimeField(label=gettext_lazy('From'),
                                      widget=MomentInput())
+    closed_days_ack = closed_days_box()
 
     class Meta:
         model = Binding
@@ -548,6 +554,7 @@ class BindingForm(AsksClosedDays, TabbedForm):
     binding)."""
 
     tabs = EDIT_BINDING_TABS
+    closed_days_ack = closed_days_box()
 
     class Meta:
         model = Binding
@@ -565,7 +572,7 @@ class BindingForm(AsksClosedDays, TabbedForm):
         cleaned = super().clean()
         # the binding as it is stored: its end moved back leaves the closed days between (one moved on leaves none)
         stored = Binding.objects.filter(pk=self.instance.pk).first()         # None: the form without a binding
-        self.ask_closed_days(cleaned, [(stored, cleaned.get('valid_to'), None)])
+        self.instance.closed_days_left = self.ask_closed_days(cleaned, [(stored, cleaned.get('valid_to'), None)])
         return cleaned
 
     def clean_valid_to(self):
@@ -591,6 +598,7 @@ class DeviceMoveForm(AsksClosedDays, forms.Form):
     valid_from = forms.DateTimeField(label=gettext_lazy('From'), widget=MomentInput())
     note = forms.CharField(label=gettext_lazy('Note'), max_length=300, required=False,
                            help_text=gettext_lazy('e.g. moved to the new tank after the grading'))
+    closed_days_ack = closed_days_box()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

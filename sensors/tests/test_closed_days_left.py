@@ -25,8 +25,8 @@ class ClosedDaysLeftTests(SourcesCase):
         self.probed('14', 3, 2, 1)
         for days_ago in (3, 2, 1):
             self.job(days_ago)
-        self.user.groups.add(role('Sensor keeper', 'sensors.view_binding', 'sensors.add_binding', 'sensors.change_binding',
-                                  'sensors.view_device', 'sensors.view_channel'))
+        self.user.groups.add(role('Sensor keeper', 'view_binding', 'add_binding', 'change_binding',
+                                  'view_device', 'view_channel'))
         self.client.force_login(self.user)
         self.at = datetime.combine(self.day(2), time(9), tzinfo=self.zone())
         self.typed = f'{self.day(2).isoformat()}T09:00'
@@ -52,7 +52,7 @@ class ClosedDaysLeftTests(SourcesCase):
         bindings.unbind(self.user, self.probe, datetime.combine(self.today, time(0), tzinfo=self.zone()))
 
     def test_the_move_dialog_names_the_days_and_goes_on_past_them(self):
-        url = reverse('sensors:binding_add')
+        url = reverse('sensors:binding_create')
         data = {'channel': self.probe.pk, 'target': f'point:{point_of(self.t2).pk}', 'role': 'primary',
                 'valid_from': self.typed, 'note': ''}
         self.assertNotContains(self.client.get(url), ACK)
@@ -88,3 +88,14 @@ class ClosedDaysLeftTests(SourcesCase):
         binding.refresh_from_db()
         self.assertEqual(binding.valid_to, self.at)
         self.assertEqual(AuditLog.objects.filter(entity_id=str(binding.pk)).latest('created_at').severity, 'critical')
+        self.assertLeft(2)
+
+    def test_an_edit_that_leaves_no_closed_day_is_saved_without_a_question(self):
+        # the first version of this dialog failed on every save: the box has no column in the binding
+        binding = self.probe.bindings.get()
+        self.assertNotContains(self.client.get(reverse('sensors:binding_edit', args=[binding.pk])), ACK)
+        response = self.client.post(reverse('sensors:binding_edit', args=[binding.pk]), {
+            'valid_to': '', 'note': 'by the inlet', 'version': binding.version}, headers={'X-Modal': '1'})
+        self.assertEqual(response.status_code, 204)
+        entry = AuditLog.objects.filter(entity_id=str(binding.pk)).latest('created_at')
+        self.assertEqual((entry.severity, list(entry.changes)), ('normal', ['Note']))

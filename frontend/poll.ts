@@ -61,8 +61,8 @@
 //                              not of the form's values: it is asked again after `watch`'s waits (from 2 s, doubling, up
 //                              to a minute; none while the page is hidden), and until an answer is in place the form
 //                              carries data-live-state="late", as it does once an answer takes longer than 2 s. The
-//                              page's CSS then dims the parts and hides what must not be acted on (the doses), and the
-//                              server's words in [data-live-late] are shown.
+//                              page's CSS then dims the parts and hides what must not be acted on (the doses)
+//   data-live-late             the server's words for that, inside the form, shown while it is late
 //   data-live-delay="<ms>"     the pause after typing before asking (default 300)
 // Nothing is asked before every module script of the page has run (DOMContentLoaded; see `begin`): an element watched
 // earlier waits at the gate in `watch`, keeping a `poll:now` sent to it meanwhile.
@@ -167,14 +167,24 @@ function merge(container: HTMLElement, html: string, key: string): Merged | null
 interface Watched { element: HTMLElement; refresh: () => Promise<void>; }
 const watching = new Set<Watched>();
 const stoppers = new WeakMap<HTMLElement, () => void>();
+// The live forms' second try, asked when the page is shown again (`live`).
+const retrying = new Set<() => void>();
 let listening = false;
 
 function shown(): void {
   if (document.visibilityState !== 'visible') return;
+  retrying.forEach((again) => again());
   watching.forEach((each) => {
     if (each.element.isConnected) void each.refresh();
     else watching.delete(each);
   });
+}
+
+/** The page's one listener for being shown again, for the polls and the live forms. */
+function listen(): void {
+  if (listening) return;
+  document.addEventListener('visibilitychange', shown);
+  listening = true;
 }
 
 // The start-up gate (`begin` below): an element watched before every module script of the page has run is held, with
@@ -354,10 +364,7 @@ function start(element: HTMLElement): () => void {
   });
   watching.add(entry);
   stoppers.set(element, stop);
-  if (!listening) {
-    document.addEventListener('visibilitychange', shown);
-    listening = true;
-  }
+  listen();
   if (filled) {
     state('live');
     schedule();
@@ -505,7 +512,8 @@ function live(form: HTMLFormElement): void {
   });
   // back on the page, or back on the network: at once, not after the wait
   const again = (): void => { if (failures && document.visibilityState === 'visible') void refresh(); };
-  document.addEventListener('visibilitychange', again);
+  retrying.add(again);
+  listen();
   window.addEventListener('online', again);
 }
 

@@ -43503,7 +43503,8 @@
             "valid_from": "Binding",
             "note": "Binding",
             "version": "",
-            "target": "Binding"
+            "target": "Binding",
+            "closed_days_ack": "Binding"
           }
         },
         {
@@ -43512,7 +43513,8 @@
           "fields": {
             "valid_to": "Binding",
             "note": "Binding",
-            "version": ""
+            "version": "",
+            "closed_days_ack": "Binding"
           }
         },
         {
@@ -43523,7 +43525,8 @@
             "target": "",
             "role": "",
             "valid_from": "",
-            "note": ""
+            "note": "",
+            "closed_days_ack": ""
           }
         }
       ],

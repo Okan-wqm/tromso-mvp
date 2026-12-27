@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from django.contrib.auth.models import Group, Permission
 from django.db import transaction
 
+from core.people import same_name
+
 
 @dataclass(frozen=True)
 class Preset:
@@ -46,7 +48,10 @@ def create():
     done = []
     with transaction.atomic():
         for preset in PRESETS:
-            group, created = Group.objects.get_or_create(name=preset.name)
+            group = same_name(Group, 'name', preset.name)        # however its letters are written
+            created = group is None
+            if created:
+                group = Group.objects.create(name=preset.name)
             if created:
                 group.permissions.set([permission(name) for name in preset.permissions])
                 audit.record_create(None, group, RoleResource.recorded(group), entity_type=RoleResource.entity_type())

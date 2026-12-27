@@ -9,7 +9,7 @@ from . import access, accountmail, navigation
 from .crud import TabbedForm, tab_fields
 from .language import account_language, save_account_language
 from .models import PlatformSettings
-from .people import username_problem
+from .people import refuse_same_name, username_problem
 
 User = get_user_model()
 
@@ -65,8 +65,13 @@ class RoleForm(TabbedForm):
         # Only what the matrix offers: saving the role sets exactly the ticked boxes.
         self.fields['permissions'].queryset = access.permissions()
 
+    # the database's own refusals of a second one, for two saved at once (core.crud.constraint_error)
+    unique_indexes = {'auth_group_name_key': 'name', 'uniq_auth_group_name_folded': 'name'}
+
     def clean_name(self):
-        return self.cleaned_data['name'].strip()
+        name = self.cleaned_data['name'].strip()
+        refuse_same_name(self, 'name', name)
+        return name
 
     def clean_permissions(self):
         names = access.implied(access.perm_name(permission) for permission in self.cleaned_data['permissions'])
@@ -118,6 +123,8 @@ class UserForm(TabbedForm):
             # A new person has no password until they set one through the invitation link.
             self.instance.set_unusable_password()
 
+    unique_indexes = {'auth_user_username_key': 'username', 'uniq_auth_user_username_folded': 'username'}
+
     def _save_m2m(self):
         super()._save_m2m()
         save_account_language(self.instance, self.cleaned_data['language'])
@@ -135,6 +142,7 @@ class UserForm(TabbedForm):
         problem = username_problem(username)
         if problem:
             raise ValidationError(problem)
+        refuse_same_name(self, 'username', username)
         return username
 
     def clean_is_active(self):

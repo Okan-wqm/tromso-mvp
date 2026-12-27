@@ -58,7 +58,8 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
 
 - **`release` exits with an error before `migrate`**: the deploy check (a setting is unsafe or missing, its id says
   which: fix `farm.env` or the secret), or `check_pending_constraints` (rows that a new CHECK constraint would refuse,
-  named by migration and constraint: correct them with the old release running, or as the release notes say). Then
+  named by migration and constraint: correct them with the old release running, or as the release notes say; two accounts
+  or two roles whose names differ by their letters alone, named: rename one on Users or Roles). Then
   `dc up -d` again. Nothing has changed in the database.
 - **`migrate` fails half-way**: a migration runs in a transaction unless it says `atomic = False`, and then the
   failed one left nothing; the ones before it are applied. A migration that is not atomic runs each of its steps on

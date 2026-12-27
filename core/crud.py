@@ -52,6 +52,7 @@ from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_me
                         unchanged)
 from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
+from .people import SAME_NAME
 from .softdelete import plan_delete
 from .ui import is_next
 from .widgets import NONE
@@ -368,10 +369,15 @@ def refusal_on_form(form, error):
 
 def constraint_error(form, error):
     """Puts a database constraint's refusal (`error`, an IntegrityError) on the form, on the constraint's last field
-    the form shows, with its message. False when the error names no constraint of the form's model."""
+    the form shows, with its message. False when the error names no constraint of the form's model, nor an index the form
+    names (`unique_indexes`: a name of Django's own tables, core.people.same_name)."""
     constraint = violated_constraint(form._meta.model, error)
     if constraint is None:
-        return False
+        field = getattr(form, 'unique_indexes', {}).get(getattr(getattr(error.__cause__, 'diag', None), 'constraint_name', None))
+        if field is None:
+            return False
+        form.add_error(field, SAME_NAME % {'name': form.cleaned_data[field]})
+        return True
     names = []
     if isinstance(constraint, (models.UniqueConstraint, ExclusionConstraint)):
         names = [item for item in constrained_fields(constraint) if item in form.fields]

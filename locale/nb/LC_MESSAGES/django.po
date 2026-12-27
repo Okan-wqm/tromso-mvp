@@ -3159,13 +3159,19 @@ msgstr ""
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
-"holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are "
-"never refused for the dead letters’ sake. The others are kept 90 days."
+"holds readings, keeps its whole message on a row of its own and is kept for ever. A value the "
+"broker had stored (a retained message) that comes without a time of its own is here too, on its "
+"own row, unless it is the channel’s newest value: nobody knows when it was measured, so it is not"
+" a reading. Readings are never refused for the dead letters’ sake. All but the ones refused as "
+"too old are deleted 90 days after they last came."
 msgstr ""
 "En melding innhentingen ikke kunne lagre, beholdes her sammen med hvor ofte den kom. Utover 1000 "
 "nye per tilkobling og time telles resten på én rad, men aldri en som avvises som for gammel: den "
-"inneholder avlesninger, beholder hele meldingen på en egen rad og beholdes for alltid. "
-"Avlesninger avvises aldri for de ulagrede meldingenes skyld. De andre beholdes i 90 dager."
+"inneholder avlesninger, beholder hele meldingen på en egen rad og beholdes for alltid. En verdi "
+"brokeren hadde lagret (en beholdt melding), og som kommer uten eget tidspunkt, står også her, på "
+"en egen rad, med mindre den er kanalens nyeste verdi: ingen vet når den ble målt, så den er ikke "
+"en avlesning. Avlesninger avvises aldri for de ulagrede meldingenes skyld. Alle unntatt de som "
+"avvises som for gamle, slettes 90 dager etter at de sist kom."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "En månedlig oppgave gjentas på en dag i måneden; de andre på ingen."
@@ -3196,6 +3202,12 @@ msgstr "Et notat er på høyst %(count)d tegn."
 
 msgid "A notice is filed at once: it has no later deadline."
 msgstr "En melding sendes straks: den har ingen senere frist."
+
+msgid "A number of at most 1,000,000,000,000 in size."
+msgstr "Et tall på høyst 1 000 000 000 000 i størrelse."
+
+msgid "A number other than 0, from 0.000000000001 to 1,000,000,000,000 in size."
+msgstr "Et tall forskjellig fra 0, fra 0,000000000001 til 1 000 000 000 000 i størrelse."
 
 #, python-format
 msgid ""
@@ -3854,6 +3866,13 @@ msgid ""
 msgstr ""
 "En verdi utenfor området lagres, merkes og brukes ingen steder. Tom på en ny kanal: det "
 "parameteren kan være."
+
+msgid ""
+"A value that waited at the broker, or here for the database, without a time of its own is stale: "
+"it came now, but nobody knows when it was measured."
+msgstr ""
+"En verdi som ventet hos brokeren, eller her på databasen, uten eget tidspunkt, er utdatert: den "
+"kom nå, men ingen vet når den ble målt."
 
 msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "En advarsel eller en kritisk verdi utløser en alarm (Selskap › Alarmer)."
@@ -18318,9 +18337,6 @@ msgstr ""
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Fisken ble satt ut på eller før overtakelsesdagen."
 
-msgid "The gain is a number other than 0."
-msgstr "Forsterkningen er et tall forskjellig fra 0."
-
 msgid "The global rule is never deleted: every unit must get a template. Change its template instead."
 msgstr "Den globale regelen slettes aldri: hver enhet må få en mal. Endre malen i stedet."
 
@@ -19681,9 +19697,6 @@ msgstr ""
 msgid "The uneaten share of the feed is between 0 and 50 %%."
 msgstr "Den uspiste andelen av fôret er mellom 0 og 50 %%."
 
-msgid "The unit factor is a number other than 0."
-msgstr "Enhetsfaktoren er et tall forskjellig fra 0."
-
 msgid "The unit the instrument sends, when it differs from the quantity’s."
 msgstr "Enheten instrumentet sender, når den avviker fra parameterens."
 
@@ -20097,6 +20110,23 @@ msgstr ""
 "lagrede offisielle teksten sier; det som ikke er kjent er merket som ikke bekreftet og hviler på "
 "et spørsmål i registeret over spørsmål til myndighetene. Send dem i Altinn eller slik myndigheten"
 " sier, og registrer her at du gjorde det."
+
+#, python-format
+msgid ""
+"These channels have no item name, so a list of items gives them nothing: %(channels)s. Retire "
+"them, save this, then give each its item name and set it active again."
+msgstr ""
+"Disse kanalene har ikke noe elementnavn, så en liste med elementer gir dem ingenting: "
+"%(channels)s. Fas dem ut, lagre dette, og gi så hver av dem elementnavnet sitt og sett den aktiv "
+"igjen."
+
+#, python-format
+msgid ""
+"These channels have no value path, so one object gives them nothing: %(channels)s. Retire them, "
+"save this, then give each its value path and set it active again."
+msgstr ""
+"Disse kanalene mangler stien til verdien, så ett objekt gir dem ingenting: %(channels)s. Fas dem "
+"ut, lagre dette, og gi så hver av dem stien til verdien og sett den aktiv igjen."
 
 msgid "These days are all weekends or holidays: nothing would be charged."
 msgstr "Disse dagene er alle helger eller helligdager: ingenting ville blitt belastet."

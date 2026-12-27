@@ -188,6 +188,7 @@ class DeadLetterTests(SensorsCase):
                 self.assertNotContains(page, whole[:4097].hex())
                 self.assertLess(len(page.content), 200_000)
                 self.assertContains(page, 'never one refused as too old')
+                self.assertContains(page, 'All but the ones refused as too old are deleted 90 days after they last came.')
         got = self.client.get(download)
         self.assertEqual(got.status_code, 200)
         self.assertEqual(b''.join(got.streaming_content) if got.streaming else got.content, whole)

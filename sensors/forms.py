@@ -564,7 +564,8 @@ class BindingForm(AsksClosedDays, TabbedForm):
     def clean(self):
         cleaned = super().clean()
         # the binding as it is stored: its end moved back leaves the closed days between (one moved on leaves none)
-        self.ask_closed_days(cleaned, [(Binding.objects.get(pk=self.instance.pk), cleaned.get('valid_to'), None)])
+        stored = Binding.objects.filter(pk=self.instance.pk).first()         # None: the form without a binding
+        self.ask_closed_days(cleaned, [(stored, cleaned.get('valid_to'), None)])
         return cleaned
 
     def clean_valid_to(self):

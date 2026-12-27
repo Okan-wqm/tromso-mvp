@@ -68,7 +68,9 @@ def live_props(request, rows):
         'fresh', 'neutral', _('A value is fresh while both its own time on the device and its arrival here are no older '
                               'than its channel’s own number of heartbeats (3 unless the channel is set otherwise). A '
                               'stale value is not used for a unit’s water: the next source counts (its system’s sensor, '
-                              'then the latest sample).'))], empty=_('No channel is listened to yet.'))
+                              'then the latest sample).') + ' '
+        + _('A value that waited at the broker, or here for the database, without a time of its own is stale: it came '
+            'now, but nobody knows when it was measured.'))], empty=_('No channel is listened to yet.'))
 
 
 def _by_device(rows):

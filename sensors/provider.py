@@ -4,8 +4,9 @@ decided by farm/water/read.py, never here.
 
 - `latest`: the channels bound now (binding live, target live, holding at `now`), active (a channel in maintenance or
   retired is skipped, so the next source counts), of a water quantity, with a value in `sensors_channel_state`: its last
-  GOOD value at the device time it was measured, fresh for the channel's `fresh_s`, and only when it was measured while
-  the binding held (a probe moved here gives this place nothing until its first value here). Never the hypertable.
+  GOOD value at the device time it was measured, fresh for the channel's `fresh_s` (by the read API's
+  one rule, `read.State`), and only when it was measured while the binding held (a probe moved here gives this place
+  nothing until its first value here). Never the hypertable.
 - `value_at`: the channels bound there at any time up to the moment, and for each the newest clean reading at or before
   it taken while the binding held (a sensor moved away keeps its earlier values with the place it was in, and gives none
   to the place it moved to before it came). One indexed row per binding, read by the read API's one look-up
@@ -32,7 +33,7 @@ from farm.water.parameters import PH
 from . import quantities
 from .models import Binding, ChannelState, ChannelStatus
 from .quality import BAD_MASK
-from .read import newest
+from .read import State, newest
 
 TARGET_FIELDS = {sources.POINT: 'point_id', sources.SYSTEM: 'system_id'}
 
@@ -70,14 +71,14 @@ class SensorSource:
         states = ChannelState.objects.in_bulk([binding.channel.channel_no for binding in bindings])
         found = {}
         for binding in bindings:
-            state = states.get(binding.channel.channel_no)
-            if state is None or state.last_value is None or state.last_value_ts is None:
-                continue
-            if not binding.took(state.last_value_ts):
-                continue                        # measured before the channel came here: never this place's
             channel = binding.channel
+            state = State.of(channel.channel_no, states.get(channel.channel_no), channel.fresh_s, now)
+            if state.value is None or state.at is None:
+                continue
+            if not binding.took(state.at):
+                continue                        # measured before the channel came here: never this place's
             found.setdefault(_target(binding), {}).setdefault(channel.quantity, []).append(sources.SensorValue(
-                code=channel.quantity, value=state.last_value, at=state.last_value_ts, fresh_for=channel.fresh_s,
+                code=channel.quantity, value=state.value, at=state.at, fresh_for=state.fresh_for,
                 role=binding.role, channel_no=channel.channel_no, **_scale(channel)))
         return found
 

@@ -6016,7 +6016,9 @@ the device.
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
   application deletes readings.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
-  gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh.
+  gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh. Of a value
+  that waited at the broker without a device time nobody knows how old it is: it does not count as new, on the Sensors
+  pages as in the farm's water, feeding and alarms (one rule, `sensors.read.State`).
 - The database viewer counts a hypertable by the database's estimate and leaves the readings out (billions of rows).
 - **How long the disk lasts** is the pilot's own figure: `manage.py sensors_storage --days 7` in its first week (the
   go-live checklist; the farm's record). The panel's measured bytes a row: about 10 B compressed for a dense channel, 25

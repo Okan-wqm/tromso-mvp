@@ -29,7 +29,7 @@ from core.pagesays import unsaid
 from farm.models import System
 from farm.tests.helpers import make_species, role, stock_fish
 from farm.tests.test_stock import make_unit
-from farm.water import parameters, read as water_read
+from farm.water import evaluate, parameters, read as water_read, sources
 
 from sensors import alarms, bindings, quantities
 from sensors.models import AlarmEvent, AlarmRule, Channel, ChannelState
@@ -210,6 +210,35 @@ class HoldsTests(FreshRuleCase):
         alarms.evaluate(self.now + timedelta(seconds=10))
         self.assertEqual(self.open_events(), [event])
         self.assertEqual(AlarmEvent.objects.count(), 1)
+
+    def test_a_value_that_waited_at_the_broker_is_not_fresh_on_the_page_nor_to_the_rule(self):
+        """The ingest dates a message without a device time by its arrival; what waited out an outage comes now, and
+        `last_good_at` stays at the last value known to be new (sensors/CONTRACT.md). The rule and the water page go by
+        the same moment (State.fresh_from), to the second; with nothing ever known to be new it is not fresh."""
+        place = sources.SYSTEM, self.ras.pk
+        now = self.now
+        fresh = {}
+        for name, received in (('live', now), ('just', now - timedelta(seconds=179)), ('waited', now - timedelta(hours=1)),
+                               ('never', None)):
+            self.send(self.ph, 7.4, now, received=now)
+            ChannelState.objects.filter(channel_no=self.ph.channel_no).update(last_good_at=received)
+            state = alarms.read.latest([self.ph.channel_no], now)[self.ph.channel_no]
+            [value] = sources.latest([place], now).values[place]['ph']
+            self.assertEqual((value.value, value.at), (7.4, now), 'the value itself is shown as before')
+            fresh[name] = (state.fresh, evaluate.is_fresh(parameters.get('ph'), value.at, now, value.fresh_for))
+        self.assertEqual(fresh, {'live': (True, True), 'just': (True, True), 'waited': (False, False),
+                                 'never': (False, False)})
+        # its clock 50 s ahead (within what the ingest lets pass), silent for 185 s: not fresh, whatever its own time says
+        for silent, still in ((179, True), (185, False)):
+            received = now - timedelta(seconds=silent)
+            self.send(self.ph, 7.4, received + timedelta(seconds=50), received=received)
+            state = alarms.read.latest([self.ph.channel_no], now)[self.ph.channel_no]
+            [value] = sources.latest([place], now).values[place]['ph']
+            self.assertEqual((state.fresh, evaluate.is_fresh(parameters.get('ph'), value.at, now, value.fresh_for)),
+                             (still, still), silent)
+        self.send(self.ph, 7.4, now - timedelta(minutes=2), received=now)               # its own time, two minutes old
+        [value] = sources.latest([place], now).values[place]['ph']
+        self.assertEqual(value.fresh_for, 180, 'received later than measured: never longer than from the measurement')
 
     def test_a_restart_or_a_second_pass_opens_nothing_again(self):
         self.send(self.ph, 7.5, self.now - timedelta(hours=1))

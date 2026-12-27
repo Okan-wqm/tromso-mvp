@@ -100,7 +100,7 @@ class DrawTests(DrawFixtures):
                                         active_substance='oxytetracycline')
         self.post_delivery([self.row(product=f'medicine:{other.pk}', lot_number='S2')])
         other_lot = InventoryLot.objects.get(number='S2')
-        self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())])
+        self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())], expired_ack='on')
         expired = InventoryLot.objects.get(number='S3')
         brought = self.course(medicine_source='outside', outside_supplier=self.vet)
         ahead = self.course(first=1, last=-2)
@@ -206,7 +206,7 @@ class ReasonTests(MedicineFixtures):
 
 class TakeDialogTests(DrawFixtures):
     def test_the_dialog_offers_the_medicines_lots_with_stock_and_takes_one(self):
-        self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())])
+        self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())], expired_ack='on')
         url = reverse('inventory:take', args=[self.treatment.pk])
         form = self.client.get(url, headers=MODAL).context['form']
         offered = {bucket.lot.number for bucket in form.fields['source'].buckets.values()}

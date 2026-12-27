@@ -14,12 +14,10 @@ The new look draws the props with the shared list page's island (frontend/island
 shared charts island (core/chartprops.py, frontend/islands/charts.tsx), after the list; the classic look draws the same
 props on the server (inventory/feed_plan.html) and mounts the same charts island, so the two looks cannot say different
 things. The views (inventory/views.py) read the plan once per request and are read with the Storage page's right."""
-import csv
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
-from django.http import HttpResponse
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
@@ -296,14 +294,14 @@ def sites_of(plan):
     return sorted({line.site for line in plan.lines}, key=lambda site: site.name)
 
 
-def page_props(request, plan, lines, sites, chosen, csv_url):
+def page_props(request, plan, lines, sites, chosen, files):
     """The feed plan's props: the site filter, the notices, the lines, a row per site and feed (`lines`, of `plan`)."""
     filters = [L.choice('site', _('Site'), chosen, [('', _('All sites'))] + [(site.pk, site.name) for site in sites])]
     site_id = next((site.pk for site in sites if str(site.pk) == chosen), None)
     said = notices(request, plan, site_id)
     said.insert(0, L.notice('file', 'neutral', _('Every day of every row is in the file.'),
-                            link=(csv_url, _('Download every day (CSV)')),
-                            more=[(reverse('inventory:storage'), _('Storage')),
+                            link=(files['csv'], _('Download every day (CSV)')),
+                            more=[(files['excel'], str(words.FOR_EXCEL)), (reverse('inventory:storage'), _('Storage')),
                                   (reverse('farm:productionplan_list'), _('Production plans'))]))
     return L.page_props(
         request, label=_('Feed plan'), columns=columns(), rows=[row(line) for line in lines], filters=filters,
@@ -362,10 +360,11 @@ def days_rows(line):
         else None) for each in line.days]
 
 
-def line_props(request, plan, line, title, csv_url):
+def line_props(request, plan, line, title, files):
     """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock."""
-    said = [L.notice('file', 'neutral', _('Every day is in the file.'), link=(csv_url, _('Download every day (CSV)')),
-                     more=[(f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
+    said = [L.notice('file', 'neutral', _('Every day is in the file.'), link=(files['csv'], _('Download every day (CSV)')),
+                     more=[(files['excel'], str(words.FOR_EXCEL)),
+                           (f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
                             _('Back to the feed plan'))])]
     said += notices(request, plan, line.site.pk)
     summary = L.section('summary', _('Feed plan'), columns(), [row(line, href=False)])
@@ -385,20 +384,15 @@ def _plain(value, places=3):
     return '' if value is None else f'{Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP):f}'
 
 
-def csv_response(lines, name):
-    """Every day of these rows as a file: English column names, a decimal point, ISO dates, whatever the reader's
-    language, for a spreadsheet or a program."""
-    response = HttpResponse(content_type='text/csv; charset=utf-8',
-                            headers={'Content-Disposition': f'attachment; filename="{name}"'})
-    writer = csv.writer(response)
-    writer.writerow(COLUMNS)
-    for line in lines:
-        lead = line.lead
-        for each in line.days:
-            writer.writerow([csvfile.guarded(cell) for cell in (
-                line.site.name, line.feed.code, line.feed.name, each.day.isoformat(), _plain(each.need_kg),
-                _plain(each.stock_kg), _plain(line.on_hand), _plain(line.reorder_kg),
-                '' if lead.days is None else lead.days, lead.source,
-                line.runs_out.isoformat() if line.runs_out else '',
-                line.order_by.isoformat() if line.order_by else '', line.status)])
-    return response
+def file_response(lines, name, excel=False):
+    """Every day of these rows as a file: English column names, ISO dates; `excel`, the one a spreadsheet of the reader's
+    language opens (core.csvfile.answer)."""
+    return csvfile.answer([COLUMNS, *(_file_row(line, each) for line in lines for each in line.days)], name, excel)
+
+
+def _file_row(line, each):
+    lead = line.lead
+    return (csvfile.Name(line.site.name), csvfile.Name(line.feed.code), csvfile.Name(line.feed.name), each.day.isoformat(),
+            _plain(each.need_kg), _plain(each.stock_kg), _plain(line.on_hand), _plain(line.reorder_kg),
+            '' if lead.days is None else lead.days, lead.source, line.runs_out.isoformat() if line.runs_out else '',
+            line.order_by.isoformat() if line.order_by else '', line.status)

@@ -599,6 +599,17 @@ class TemperatureProfileTests(PlanTestCase):
                       ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})
                                .context['objects'][0]['forecast_said']['lines']))
 
+    def test_the_file_for_a_spreadsheet_of_the_readers_language(self):
+        """HRP-C4: the same days with a comma for the decimals and a semicolon between the cells, in Norwegian and Turkish."""
+        plain = self.file(unit=self.t1)
+        for language in ('nb', 'tr'):
+            response = self.client.get(self.growth_url(self.t1), {'format': 'excel'}, headers={'accept-language': language})
+            rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig')), delimiter=';'))
+            self.assertEqual([[cell.replace(',', '.') for cell in row] for row in rows], plain)
+            self.assertEqual(rows[1][1], '40,0000')
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(self.growth_url(self.t1), {'ui': look}), 'format=excel')
+
     def test_a_profiles_name_is_no_formula_in_the_file(self):
         """HRP-C5: the temperature's source is the profile's name, as somebody typed it."""
         self.assign_profile(self.profile_through_its_pages('=HYPERLINK("http://x")', [('0', '10'), ('100', '12')]), unit=self.t1)

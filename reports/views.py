@@ -213,13 +213,15 @@ def correct(request, pk):
 
 @permission_required('reports.view_report', raise_exception=True)
 def export(request, pk, fmt):
-    """The report as CSV, or as JSON in the shape of Mattilsynet's reporting API for the kinds it takes."""
+    """The report as CSV, as the same rows for a spreadsheet of the reader's language (`excel`), or as JSON in the shape of Mattilsynet's reporting API for the kinds it takes."""
     report = _report(pk)
     content, filed = _content(report, request.user)
     name = f'{report.kind}-{report.site.code if report.site else report.facility.approval_number}-' \
            f'{report.period.key if report.period else report.occurred_on}{"" if filed else "-not-filed"}'
     if fmt == 'csv':
         response = HttpResponse(exports.csv_text(report, content), content_type='text/csv; charset=utf-8')
+    elif fmt == 'excel':
+        response = HttpResponse(exports.excel_text(report, content), content_type='text/csv; charset=utf-8')
     elif fmt == 'json':
         shaped = exports.api_json(report, content)
         if shaped is None:
@@ -229,7 +231,8 @@ def export(request, pk, fmt):
                                 content_type='application/json; charset=utf-8')
     else:
         raise Http404
-    response['Content-Disposition'] = content_disposition_header(True, f'{name}.{fmt}')
+    response['Content-Disposition'] = content_disposition_header(
+        True, f'{name}-excel.csv' if fmt == 'excel' else f'{name}.{fmt}')
     response['X-Content-SHA256'] = compute.content_hash(content)       # the content the file was made from
     if fmt == 'json':
         response['X-Api-Method'], response['X-Api-Path'] = call['method'], call['path']

@@ -48,7 +48,7 @@
 {% if filed %}{% trans "As filed" as part %}{% else %}{% trans "As the records give it now" as part %}{% endif %}{% plate part span=12 %}
   {% include "reports/_figures.html" %}
   <p class="panel-help">
-    <a href="{{ print_url }}">{% trans "Print" %}</a> · <a href="{{ export_urls.csv }}">{% trans "CSV" %}</a>
+    <a href="{{ print_url }}">{% trans "Print" %}</a> · <a href="{{ export_urls.csv }}">{% trans "CSV" %}</a> · <a href="{{ export_urls.excel }}">{% trans "For Excel" %}</a>
     {% if has_api %} · <a href="{{ export_urls.json }}">{% trans "JSON for Mattilsynet’s reporting API" %}</a>{% endif %}
   </p>
 {% endplate %}

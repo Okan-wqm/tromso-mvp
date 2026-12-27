@@ -3718,7 +3718,7 @@ from the Storage overview and from Production plans. Computed on read, once per 
 - **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
   out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
   `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
-  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`). A feed at a site
+  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`; `?format=excel` for a spreadsheet of the reader's language, `core/csvfile.py`). A feed at a site
   (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
   plans linked), every day's need and projected stock, its chart and its file. The props are made once
   (`inventory/feed_plan_page.py`) and drawn by the shared list page in the new look and by the server in the classic.
@@ -3828,7 +3828,7 @@ Nothing is stored.
 **Growth plan** (`/operations/production-plans/growth/<unit>/<batch>/`, the row's link; the production plans' Read) is
 the batch's curve: a row a week and the last day (date, average, fish, biomass, feed that day and to date, eaten,
 uneaten, the FCR in force with the economic one, the temperature) and **every day as a file** (`?format=csv`: English
-column names, a decimal point, ISO dates; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
+column names, a decimal point, ISO dates; `?format=excel`, the same for a spreadsheet of the reader's language, `core/csvfile.py`; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
 stay in the unit (its stocking, each weighing) with the estimate the weighing replaced, the difference in g and %, the
 realised bFCR since the previous point against the expected FCR on the feed given, and what the plan said for that
 day. **Plan from** chooses the start: today's estimate, or a measured point (`?from=<day>`), from which the plan is
@@ -5494,7 +5494,8 @@ the planned slaughter, which are filed within or before theirs) is warned of on 
 ended" in the log; the due list keeps it, with the day it was filed, until its correction is filed after the period ended. A **correction** has no deadline of its own: whether the report came in time is the first filing's.
 
 **Exports** (Read): a printable page, CSV (section, the authority's field name, value; text guarded against spreadsheet formulas,
-numbers left numbers, a negative one too) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting
+numbers left numbers, a negative one too), the same rows **for Excel** (HRP-15: `core.csvfile.for_excel`, a byte order mark, and in
+Norwegian and Turkish a semicolon between the cells and a comma for the decimals; the CSV is a program's and is the same in every language) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting
 API**, validated in the tests against its OpenAPI. They are built from the frozen content once the report is filed, else from
 the records now, and say which.
 
@@ -9197,7 +9198,7 @@ runs the server:
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
 | `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
-| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file, `?format=excel` for a spreadsheet |
 | `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |

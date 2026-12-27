@@ -147,18 +147,18 @@ def drawer(request, unit, stock):
 def production_plan(request, unit_pk, batch_pk):
     """Operations › Harvest › Production plans › Growth plan: a batch in a unit, its plan ahead from today's estimate or
     (`?from=` a day) from a measured point, the measured weights beside it, the plan drawn (with the plan re-anchored at
-    each measured point: the segments), and every day as a file (`?format=csv`). Read with the production plans' right.
+    each measured point: the segments), and every day as a file (`?format=csv`, `excel`). Read with the production plans' right.
     The page's words and the file are farm/harvest/plan_page.py's, its charts farm/harvest/plan_charts.py's."""
     from . import plan_page
     unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=unit_pk)
-    as_file = request.GET.get('format') == 'csv'
+    as_file = request.GET.get('format') in ('csv', 'excel')
     found = forecast.plan_of(unit, batch_pk, read_day(request.GET.get('from', '')), segments=not as_file)
     if found is None:
         raise Http404
     batch = found.batch
     target_g = found.forecast.curve.target_g
     if as_file:
-        return plan_page.csv_response(unit, batch, found)
+        return plan_page.file_response(unit, batch, found, excel=request.GET['format'] == 'excel')
     place = navigation.place(TARGETS)
     url = reverse('farm:production_plan', args=[unit.pk, batch.pk])
     kept = {'from': found.chosen.day.isoformat()} if found.chosen is not None else {}
@@ -166,7 +166,8 @@ def production_plan(request, unit_pk, batch_pk):
         'title': _('Growth plan · %(unit)s · %(batch)s') % {'unit': unit.code, 'batch': batch.code},
         'eyebrow': f'{place.section.label} · {place.group.label} · {place.entry.label}',
         'unit': unit, 'batch': batch, 'target_g': target_g, 'plan': found, 'url': url,
-        'csv_url': f"{url}?{urlencode({**kept, 'format': 'csv'})}", 'back_url': reverse('farm:productionplan_list'),
+        'csv_url': f"{url}?{urlencode({**kept, 'format': 'csv'})}",
+        'excel_url': f"{url}?{urlencode({**kept, 'format': 'excel'})}", 'back_url': reverse('farm:productionplan_list'),
         'tabs': tabs(request, 'targets'),
     }
     context['props'] = plan_page.props(request, context)

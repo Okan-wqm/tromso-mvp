@@ -517,6 +517,20 @@ class PageTests(FeedPlanWorld, TestCase):
         self.assertEqual({row[2] for row in named}, {"'=1+0"})
         self.assertIn('-11.000', [row[5] for row in named])
 
+    def test_the_file_for_a_spreadsheet_of_the_readers_language(self):
+        """HRP-C4: beside the program's file, on both pages."""
+        norwegian = {'accept-language': 'nb'}
+        for page in (self.url, reverse('inventory:feed_plan_line', args=[self.tromso.pk, Feed.objects.get(code='GR-6').pk])):
+            for look in ('classic', 'next'):
+                self.assertContains(self.client.get(page, {'ui': look}), 'format=excel')
+            response = self.client.get(page, {'format': 'excel'}, headers=norwegian)
+            self.assertIn('-excel.csv', response['Content-Disposition'])
+            text = response.content.decode()
+            self.assertTrue(text.startswith('\ufeffsite;feed_code;feed;date;need_kg;'))
+            rows = list(csv.reader(io.StringIO(text), delimiter=';'))
+            self.assertIn((self.ahead(1).isoformat(), '11,000', '-11,000'),
+                          [(row[3], row[4], row[5]) for row in rows if row[1] == 'GR-6'])
+
     def test_a_feed_at_a_site_shows_its_eaters_its_days_and_its_chart(self):
         url = reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.f2.pk])
         growth = reverse('farm:production_plan', args=[self.t4.pk, self.c.pk])

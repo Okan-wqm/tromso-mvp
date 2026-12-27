@@ -5,12 +5,14 @@ is filed, else the content the records give now (the page says which). The field
 authority writes them."""
 import csv
 import io
+import re
 
 from django.utils.translation import gettext
 
 from core import csvfile
 
 from .kinds import ReportKind
+from .labels import names
 
 # The reports Mattilsynet's reporting API takes: the kinds `api_json` builds.
 API_KINDS = (ReportKind.SEA_LICE, ReportKind.SMOLT, ReportKind.CLEANER_FISH, ReportKind.SLAUGHTER_PLANNED)
@@ -186,15 +188,32 @@ def api_json(report, content):
     return None
 
 
+HEADER = ('section', 'field', 'value')
+PART = re.compile(r'[.\[\]]+')
+
+
 def csv_text(report, content):
     """The report as CSV: one row per field, `section,field,value`; free text guarded against spreadsheet formulas,
     numbers left as numbers, a negative one too (core.csvfile.guarded)."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator='\n')
-    writer.writerow(['section', 'field', 'value'])
+    writer.writerow(HEADER)
     for section, field, value in rows(report, content):
         writer.writerow([section, field, csvfile.guarded(value)])
     return out.getvalue()
+
+
+def excel_text(report, content):
+    """The same rows as a file to open in a spreadsheet of the reader's language (core.csvfile.for_excel); what names (an
+    organisation number, a unit's number) is no figure there. The API's shape has its figures as numbers, so its texts name;
+    the content of a kind without one keeps its decimals as text, and labels.names tells the two apart."""
+    shaped = report.kind in API_KINDS
+
+    def cell(section, field, value):
+        parts = [part for part in PART.split(f'{section}.{field}') if part]
+        return csvfile.Name(value) if isinstance(value, str) and (shaped or names(parts)) else value
+    return csvfile.for_excel([HEADER, *((section, field, cell(section, field, value))
+                                        for section, field, value in rows(report, content))])
 
 
 def rows(report, content):

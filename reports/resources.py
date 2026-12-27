@@ -277,7 +277,7 @@ class ReportResource(Resource):
             'corrections': report.corrections.filter(is_deleted=False).order_by('created_at'),
             'can_submit': report.submitted_at is None and request.user.has_perm(cls.perm('change')),
             'can_correct': report.submitted_at is not None and request.user.has_perm(cls.perm('add')),
-            'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'json')},
+            'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'excel', 'json')},
             'print_url': reverse('reports:report_print', args=[report.pk]),
             'has_api': report.kind in exports.API_KINDS,
         }

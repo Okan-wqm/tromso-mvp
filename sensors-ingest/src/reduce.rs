@@ -82,6 +82,19 @@ impl State {
         self.arrived = Some(ts);
         ts
     }
+
+    /// The value of the newest sample the channel took, stored or not, when the state still holds it: a bad one within
+    /// the deadband of the stored bad one leaves only its time.
+    pub fn newest(&self) -> Option<f64> {
+        let high = self.high_ts?;
+        if self.last_value_ts == Some(high) {
+            self.last_value
+        } else if self.anchor_ts == Some(high) {
+            self.anchor_value
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

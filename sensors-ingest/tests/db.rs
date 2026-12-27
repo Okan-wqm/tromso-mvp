@@ -52,6 +52,7 @@ fn msg(fx: &Fx, t: Ts, body: serde_json::Value) -> Msg {
         topic: "zz/plc".into(),
         payload: serde_json::to_vec(&body).unwrap(),
         received_at: t,
+        retained: false,
     }
 }
 
@@ -210,12 +211,14 @@ async fn a_batch_commits_readings_states_devices_dead_letters_and_status_and_a_r
             topic: "zz/plc".into(),
             payload: b"{bad".to_vec(),
             received_at: t,
+            retained: false,
         }])
         .chain([Msg {
             connection_id: s.fx.connection,
             topic: "zz/none".into(),
             payload: b"{}".to_vec(),
             received_at: t,
+            retained: false,
         }])
         .collect();
     let committed = db::load_states(&c, &cfg.channel_nos()).await.unwrap();
@@ -352,6 +355,7 @@ async fn the_dead_letter_flood_is_capped_and_readings_never_are() {
             topic: "zz/plc".into(),
             payload: format!("junk {i}").into_bytes(),
             received_at: t,
+            retained: false,
         })
         .collect();
     msgs.extend((0..30).map(|i| {
@@ -598,6 +602,7 @@ async fn a_resolved_dead_letter_opens_again_when_its_message_comes_back_later() 
         topic: "zz/plc".into(),
         payload: b"{bad".to_vec(),
         received_at: at,
+        retained: false,
     };
     let out = |msgs: Vec<Msg>| pipeline::process(&cfg, &HashMap::new(), &mut DeadLimiter::new(100), &msgs);
     db::write_batch(&mut c, &out(vec![bad(t)]), &status(&s.fx)).await.unwrap();

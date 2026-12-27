@@ -357,14 +357,14 @@ pub enum Ctl {
 }
 
 /// The envelope of a PUBLISH received on connection `link` of connection `id`, and how it arrived (packet id when
-/// QoS 1, DUP). The topic is moved out and the PUBLISH dropped; the payload is copied to its own length: it is a slice
+/// QoS 1, DUP); whether it is the broker's stored copy goes with the message. The topic is moved out and the PUBLISH dropped; the payload is copied to its own length: it is a slice
 /// of the connection's read buffer, which a kept PUBLISH would pin and hold twice (REVIEW-impl-5 I5-1), and which
 /// taking the slice over would keep whole when it is the buffer's last holder (REVIEW-impl-6 I6-1: `Vec::from(Bytes)`
 /// then adopts the whole allocation). The acknowledgement keeps only what a PUBACK needs.
 fn envelope(id: Uuid, generation: u64, link: u64, ctl: &UnboundedSender<Ctl>, p: Publish) -> (Envelope, Arrival) {
-    let Publish { qos, topic, pkid, payload, dup, .. } = p;
+    let Publish { qos, topic, pkid, payload, dup, retain, .. } = p;
     let qos0 = qos == QoS::AtMostOnce;
-    let msg = Msg { connection_id: id, topic, payload: payload.to_vec(), received_at: Ts::now() };
+    let msg = Msg { connection_id: id, topic, payload: payload.to_vec(), received_at: Ts::now(), retained: retain };
     drop(payload);
     let ack: Option<Box<dyn Acker>> =
         if qos0 { None } else { Some(Box::new(MqttAck { ctl: ctl.clone(), link, pkid, qos })) };
@@ -740,6 +740,7 @@ mod tests {
                 topic: "t".into(),
                 payload: vec![b'x'; len],
                 received_at: Ts::now(),
+                retained: false,
             },
             ack: if qos0 { None } else { Some(Box::new(Count(acks.clone()))) },
             kept: None,

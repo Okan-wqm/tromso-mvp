@@ -91,6 +91,7 @@ impl Harness {
             topic: topic.into(),
             payload: serde_json::to_vec(&body).unwrap(),
             received_at: t,
+            retained: false,
         };
         let ack = TestAck { id, log: self.log.clone(), shared: self.shared.clone() };
         self.tx
@@ -339,6 +340,7 @@ async fn a_restarted_ingest_continues_exactly_where_the_committed_state_left() {
             topic: "zz/plc".into(),
             payload: serde_json::to_vec(&body(*t, *v)).unwrap(),
             received_at: *t,
+            retained: false,
         })
         .collect();
     let out = pipeline::process(&cfg, &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
@@ -425,6 +427,7 @@ impl Harness {
             topic: "zz/plc".into(),
             payload: serde_json::to_vec(&body(t, value)).unwrap(),
             received_at: t,
+            retained: false,
         };
         let kept = Some(Kept::new(Some(self.shared.clone())));
         self.tx.send(Envelope { generation, qos0: false, msg, ack: None, kept, room: None }).await.unwrap();

@@ -98,7 +98,9 @@ Primary key `(channel_no, ts)`: write with `INSERT ... ON CONFLICT DO NOTHING` W
 key is the only unique index, so the effect is the same; a target would need SELECT on the key columns, which the role
 does not have), so a redelivered message is not stored twice. That holds for a device's own time: a message dated by its
 arrival (flag 2 or 4) that comes again after it was stored (the ingest died between the COMMIT and the PUBACK) has a new
-arrival and is a second row. Two different messages that arrive in the same microsecond are two rows, a microsecond
+arrival and is a second row. The broker's stored copy of a retained message (sent again at every reconnect) without a
+usable time of its own is never a row and moves no state: the value the channel took last is counted in
+`ignored_total`, any other is a dead letter `missing_time`. Two different messages that arrive in the same microsecond are two rows, a microsecond
 apart: nothing is lost to the key. **Late rows and any row older than 13 days are written ONE
 PER STATEMENT**: TimescaleDB 2.17.2 silently drops the rest of a multi-row `INSERT ... ON CONFLICT DO NOTHING` once one
 row conflicts inside a compressed chunk (`sensors/tests/test_timescale.py` `CompressedChunkInsertTests` pins it). The run
@@ -126,7 +128,8 @@ foreign key. The ingest never updates or deletes a reading.
   fixture and seeds) gives `fresh_heartbeats`, which has no database default (`IngestSqlTests` reads those statements).
 - `sensors_device_state` (device_id pk): `last_message_at`, `last_seq`, `accepted_total`, `late_total`, `dead_total`,
   `ignored_total` (counters default 0; ignored counts duplicates: a sample at exactly the channel's newest time writes
-  nothing).
+  nothing, nor does the broker's stored copy of its newest value). `last_message_at` is when the newest message came
+  that was not such a stored copy: a copy does not say that its device is there.
 - `sensors_ingest_status` (connection_id pk): `heartbeat_at` NOT NULL, `version` (default ''), `connected`
   (default false), `queue_depth` (default 0, never negative), `last_commit_at`, `qos0_dropped` (QoS 0 messages dropped
   on a full queue) and `poison_total` (messages the database refused, also dead-lettered `bad_value`), both default 0;
@@ -152,7 +155,8 @@ foreign key. The ingest never updates or deletes a reading.
   last_at = EXCLUDED.last_at`. Beyond 1000 new rows per connection and hour, further distinct messages are counted on
   the row with `payload_sha256 = 'overflow'` (empty payload), but never a `too_old` one: it holds readings, so each
   keeps its own row and its whole message however many come (`pipeline::holds_readings`; no reading is ever lost).
-  Readings are never capped. Django deletes rows older than 90 days (`manage.py sensors_housekeeping`), but never a
+  Readings are never capped. A retained copy without a usable time (`missing_time`: the reading is real, its moment
+  unknown) keeps its own row too, cut at 4096 bytes as the other reasons are. Django deletes rows older than 90 days (`manage.py sensors_housekeeping`), but never a
   `too_old` one: kept for ever. With one subscription per device topic, `no_route` cannot occur (a message on a topic
   no device has never reaches the ingest); the reason stays for a wider subscription later.
 

@@ -7,7 +7,7 @@ Definitions (stock-db §4), for a unit u today:
 - fish N = the sum of its live lines; biomass B = the fold's grams / 1000 (kg); average = B × 1000 / N (g);
 - density = B / V, V the water volume, else the volume (m³); capacity = 100 × B / max biomass (%);
 - days stocked = today − the start of the current stay of its batches (the earliest);
-- survival = 100 × (1 − deaths / fish in), losses = deaths + culls, both over the current stay
+- survival = 100 × (1 − deaths / fish in, as the recounts since corrected them), losses = deaths + culls, both over the current stay
   (owner decision Q2: survival counts deaths only): "Survival here"; and the batch's own since it was stocked, in every
   unit, 100 × (1 − its deaths / its fish stocked) (7-G2: "Batch survival", BatchLife; since the takeover for an
   opening balance), never made with lines the person may not see;
@@ -28,7 +28,7 @@ from django.db.models import Count, F, IntegerField, Max, Min, Q, Sum, Value
 from core import sealing
 from farm.models import Batch, Site, StockMovement, StockOperation, Tank
 from farm.models.feeding import FeedTarget
-from farm.models.stock import MovementKind
+from farm.models.stock import AdjustmentReason, MovementKind
 
 from .dates import local_today
 from .fold import Line, Op, Share, fold
@@ -441,8 +441,9 @@ class BatchShare:
 
 @dataclass(frozen=True)
 class BatchLife:
-    """A batch since it was stocked, in every unit it was in (7-G2): the fish stocked (an opening balance's, taken over),
-    those that died (deaths only, owner decision Q2), its first stocking's day (an opening balance's takeover day: the
+    """A batch since it was stocked, in every unit it was in (7-G2): the fish stocked (an opening balance's, taken over)
+    as every recount since corrected them (`stocked`: a stay's fish that came in are counted so too, STK-9), those that
+    died (deaths only, owner decision Q2), its first stocking's day (an opening balance's takeover day: the
     deaths before it are not known, `opening`), and whether the person looking may read every line of it (`seen`, asked
     of LinesSeen when a figure first needs it; None: every line): a batch figure is never made with lines hidden from
     them (a death in a confidential trial's tank), it is not shown."""
@@ -520,6 +521,8 @@ def batch_lives(lines, batch_ids, reads=None):
             life[0] += line.count_delta
             if life[2] is None or line.op.date < life[2]:
                 life[2], life[3] = line.op.date, line.op.stocked_on is not None
+        elif line.reason == AdjustmentReason.COUNT_CORRECTION:
+            life[0] += line.count_delta
         elif line.kind == MovementKind.MORTALITY:
             life[1] -= line.count_delta
     return {batch_id: BatchLife(stocked, deaths, since, opening, batch_id, reads)

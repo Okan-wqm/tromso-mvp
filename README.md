@@ -651,8 +651,8 @@ fish recaptured: a count adjustment of the reason escape with its record, from w
 escape from several units is recorded for each); **count correction** (REVIEW-06-08 M3: a recount, at a vaccination or by
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
-correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, survival and
-mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error", fish
+correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, no
+death is added or taken away, no escape notice starts, and the monthly biomass report counts it as its "counting error", fish
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
 the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
 an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
@@ -882,7 +882,9 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
   beside the book (the last harvest is never refused); grading in one transaction, as a weighing.
 - One date rule and one void for every operation; the server's reasons reach the person; dialogs in
   the person's language; the drawer's "Stock this unit" knows its unit.
-- Days stocked, survival and losses per unit over its current stay; survival counts deaths only, losses
+- Days stocked, survival and losses per unit over its current stay; survival is of the fish that came in as every
+  recount since corrected them, fewer as well as more, in the unit and in the batch alike (audit STK-9: a recount of +80
+  and one of -80 moved it, and a batch's could read below zero); it counts deaths only, losses
   deaths and culls (owner decision Q2). Capacity and density computed on every read.
 - **Batch survival** (7-G2, `read.BatchLife`): the batch since it was stocked, in every unit it was in, 100 × (1 − its
   deaths ÷ its fish stocked), deaths only; for fish taken over by an opening balance since the takeover (their earlier

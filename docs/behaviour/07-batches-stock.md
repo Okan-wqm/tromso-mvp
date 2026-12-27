@@ -159,7 +159,8 @@ Computed on read, never stored (farm/stock/read.py:1-17; farm/stock/fold.py:1-24
 - average = B × 1000 / N;
 - **density = B / water volume (else volume)** (farm/stock/read.py:622-635);
 - **capacity = 100 × B / max biomass** (farm/stock/read.py:638-644);
-- **survival = 100 × (1 − deaths / fish in)** over the current stay, "Survival here"; culls are not deaths (owner decision
+- **survival = 100 × (1 − deaths / fish in)** over the current stay (fish in: as every recount since corrected them,
+  fewer or more; so are the batch's fish stocked below, audit STK-9), "Survival here"; culls are not deaths (owner decision
   Q2) (farm/stock/read.py `BatchShare.survival`, `UnitStock.survival`); never shown, nor the stay's losses, to a person
   who may not read every line of the stay (a death in a trial tank's past cell: "part of this stay is in confidential
   work", `BatchShare.stay_seen`; core-fixes-4 REVIEW-1 M5, experiments/tests/test_batch_survival_sealed.py);

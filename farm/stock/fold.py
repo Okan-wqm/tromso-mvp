@@ -31,7 +31,7 @@ from datetime import date
 from decimal import Decimal
 from itertools import groupby
 
-from farm.models.stock import MovementKind, OperationKind
+from farm.models.stock import AdjustmentReason, MovementKind, OperationKind
 
 ZERO = Decimal(0)
 
@@ -60,7 +60,7 @@ class Line:
     # A weighed total beside the book (dead fish, a harvest's catch): never in the fold, read by the
     # feeding walk for the biomass removed.
     measured_weight_kg: Decimal = None
-    # The line's reason (a mortality's cause, a cull's reason): never in the fold, read by the reports.
+    # The line's reason (a mortality's cause, a cull's reason): read by the reports; the fold reads a recount's alone.
     reason: str = ''
     # Its batch is of a cleaner-fish species (D-1): never in the fold, read by the feeding walk, which feeds the
     # cleaner fish and the production fish of a unit apart.
@@ -215,6 +215,8 @@ def fold(lines, observe=None, *, before=None, on_line=None):
                     share.deaths -= k
                 elif line.kind == MovementKind.CULL:
                     share.culls -= k
+                elif line.reason == AdjustmentReason.COUNT_CORRECTION:
+                    share.fish_in += k          # a recount says how many fish came in, fewer as well as more (STK-9)
                 elif line.kind == MovementKind.TRANSFER_OUT:
                     moved[line.pair] = out
                     measured[line.pair] = ((op.date, False) if op.kind == OperationKind.GRADING

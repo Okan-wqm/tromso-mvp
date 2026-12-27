@@ -146,6 +146,13 @@ a farm's user (a `restic forget` with that user must be refused) and write the r
 
 Onto a new or rebuilt server, or into a throwaway server to test (do this at installation and then on schedule).
 
+**On the farm's own server, in place of its database** (nothing newer than a dump is left; else "Restore to a moment"
+keeps more): a new database numbers its WAL from the start again and cannot archive over the old one's, so nothing
+would be backed up (`pg_stat_archiver`: `failed_count` grows, the backup turns unhealthy). Ship first
+(`agent.sh ship`), then `dc down` and remove BOTH volumes, `docker volume rm <project>_pgdata <project>_wal-archive`;
+the snapshots keep the old WAL. After step 6, at once, `agent.sh now`: the new database's first base backup, which the
+loop would otherwise take only when the old one's 7 days are over.
+
 1. Install the server as in [install.md](install.md) steps 1 to 5, with the **same** `restic_password` and
    `backup.env` (from the owner's safe) and the same `COMPOSE_PROJECT_NAME`, or set `RESTORE_FROM_HOST_TAG` to the
    original's name.

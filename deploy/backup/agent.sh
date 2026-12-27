@@ -386,7 +386,10 @@ prepare_pitr() {
     # Recovery refuses a server with fewer connections than the one the WAL came from: the farm's server sets it on
     # its command line (DB_MAX_CONNECTIONS in farm.env, 100), which the base backup does not carry.
     echo "max_connections = $(num DB_MAX_CONNECTIONS 100)"
-    if [ -n "$target" ]; then echo "recovery_target_time = '$target'"; echo "recovery_target_action = 'promote'"; fi
+    # Said without a target too ('': to the end): a base backup of a server that once went back to a moment carries that
+    # moment in this file, and would stop at it again, every later row left out without a word.
+    echo "recovery_target_time = '$target'"
+    echo "recovery_target_action = 'promote'"
   } >> "$pgdata/postgresql.auto.conf"
   log "data folder $pgdata ready: start the database image on it; it replays the WAL of $waldir${target:+ up to $target} and opens"
 }

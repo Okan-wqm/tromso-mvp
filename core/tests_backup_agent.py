@@ -1,10 +1,11 @@
-"""The backup agent (deploy/backup/agent.sh) when the disk it writes to is full, on stand-ins for the database's own tools
-and restic: what a failed dump leaves behind, and that it is tried again. A full disk is what a farm's server runs
+"""The backup agent (deploy/backup/agent.sh), on stand-ins for the database's own tools and restic. When the disk it
+writes to is full: what a failed dump leaves behind, and that it is tried again. A full disk is what a farm's server runs
 into sooner or later, and the go-live stack never does (deploy/ci/stack.sh runs the same script on a real server). The
 marks are what the loop goes by: on a full disk a mark is made with no text in it, and its file's own time counts."""
 import os
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -37,7 +38,7 @@ mkdir "$dir" && echo 'the first part of a base backup' > "$dir/base.tar.gz"
 QUARTER = 900                                       # a failed job is tried again after 15 minutes
 
 
-class FullDiskTests(SimpleTestCase):
+class AgentCase(SimpleTestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
@@ -62,6 +63,8 @@ class FullDiskTests(SimpleTestCase):
         return subprocess.run(['timeout', str(seconds), 'sh', str(self.agent), *args], env={**self.env, **env},
                               capture_output=True, text=True, timeout=seconds + 60)
 
+
+class FullDiskTests(AgentCase):
     def mark(self, name, text='', ago=0):
         """A mark as a full disk leaves it (no text), or with its text, made `ago` seconds ago."""
         path = self.state / name
@@ -126,3 +129,24 @@ class FullDiskTests(SimpleTestCase):
         self.run_agent('run', seconds=3)
         self.assertFalse(any(path.exists() for path in left))
         self.assertEqual(len(self.finished()), 1)
+
+
+class RestoreToAMomentTests(AgentCase):
+    def test_a_restore_goes_to_its_own_moment_never_to_an_earlier_restores(self):
+        """docs/ops/upgrade.md: going back leaves the moment in the data folder's settings, and every base backup after it
+        carries them. A later restore to the end of the WAL would stop at that moment, without a word."""
+        base = self.dir / 'basebackup'
+        base.mkdir()
+        (self.dir / 'postgresql.auto.conf').write_text("recovery_target_time = '2026-11-23 09:55:00+00'\n", encoding='utf-8')
+        with tarfile.open(base / 'base.tar.gz', 'w:gz') as tar:
+            tar.add(self.dir / 'postgresql.auto.conf', 'postgresql.auto.conf')
+        with tarfile.open(base / 'pg_wal.tar.gz', 'w:gz'):
+            pass
+        for target in ('', '2026-12-24 08:00:00+00'):
+            with self.subTest(target=target):
+                data = self.dir / f'data{len(target)}'
+                done = self.run_agent('prepare-pitr', str(base), str(self.dir / 'wal'), str(data), *([target] if target else []))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                settings_ = (data / 'postgresql.auto.conf').read_text(encoding='utf-8').splitlines()
+                said = [line for line in settings_ if line.startswith('recovery_target_time')]
+                self.assertEqual(said[-1], f"recovery_target_time = '{target}'")      # the last one counts

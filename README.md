@@ -4391,12 +4391,21 @@ corrected temperature or a backdated transfer changes it at once:
     long a reading stands, the days that cap an assumption, the tolerance), registered in the withdrawal gate: a
     change goes through the guard and asks when it would free fish held today.
 
-  With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed). **A
+  With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed), **a unit
+  nothing was measured in that day included**: it counts as a day with nothing measured does, at the species' assumed
+  temperature under the batch's cap and under its own (the unit's own water in the 7 days before the gap of ITS days
+  without a measurement, and on the first day after it), or at 0 °C when the species has none. Until 27.12.2026 such a
+  unit was left out before the lowest was taken: 500 fish moved from a tank at 14 °C to one nobody measured went on
+  counting at 14 °C, so measuring less ended a withdrawal earlier and the fish could go to food (WAT-3;
+  `farm/tests/test_split_batch_water.py`). The text says it ("On 6 days not every unit of these fish was measured: the
+  lowest counts, and that was a unit without a measurement. Record the water temperature in every unit they are in."). A
+  farm that measures one cage of many sees later ends until every cage of the batch is measured, has a probe or shares a
+  loop, or the species has an assumed temperature. **A
   daily mean of 0 °C or below adds nothing**: the sum never goes down. **Every end says how many days came from each
   source** ("Days counted: 12 days measured by the sensors, 3 days from water samples, 2 days without a measurement, 1
   sensor day not closed yet, 5 days projected."). The daily mean of a probe day is weighted by time and so is not the
   mean the sensor charts show for the same day (theirs is weighted by messages). Not reached by today, the rest is
-  projected at the mean of the last 7 measured days within 30 ("about"); with none measured, at the species' assumed
+  projected at the mean of what the last 7 measured days within 30 counted ("about"); with none measured, at the species' assumed
   temperature when it has one ("Projected at the assumed 8.0 °C ... no water temperature was measured in the last 30
   days"), else, or at a projection of 0 °C or below, the end is unknown ("record the water temperature").
   **At a landing that changes this rule** the ends are measured, not trusted: `manage.py withdrawal_ends dump` with the

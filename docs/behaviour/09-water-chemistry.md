@@ -121,6 +121,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
 - A past day with nothing measured counts at **the species' assumed water temperature**, never above the coldest
   daily mean of the 7 days before the gap (and the first day measured after it); 0 °C when the species has none
   (farm/water/degree_days.py:24-31).
+- A batch in several units takes the lowest unit's, and a unit nothing was measured in that day is one of them: it counts
+  at the assumed temperature under its own cap too, or at 0 °C, and the text says so (WAT-3, 27.12.2026: before, it was
+  left out, and an end could come too early).
 - A daily mean of 0 °C or below adds nothing; every sum says its sources (farm/water/degree_days.py:33-38). Walked
   in chapter 10: past days at the assumed temperature, under the cap, and days ahead projected.
 

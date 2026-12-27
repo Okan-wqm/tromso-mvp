@@ -3709,7 +3709,8 @@ acknowledgements (`harvests`; the data-layering audit, L-12).
 **Harvest plan** (`/operations/harvest-plan/`): planned harvests (to a slaughter facility) and planned
 transports (to another unit) of one batch's fish in one unit on a day, optionally at a time on the site's clock (REVIEW-06-08
 L9: the fast is counted to it, below; shown under the date in both looks), with the fish and round kilos meant, the
-transport and vessel and notes. The kind is chosen once; the batches follow the unit and the facilities the
+transport and vessel and notes, and for a harvest optionally the **slaughter day**, when the fish wait in the wellboat or the
+slaughterhouse's pens: the planned-slaughter notice reports it (12a-G1; never before the day the fish leave). The kind is chosen once; the batches follow the unit and the facilities the
 batch's species. The **status is derived**, never set: cancelled when it has a reason ("Cancelled because";
 clearing it plans it again), done when the operation that fulfils it counts, overdue when its day has passed,
 planned otherwise. **Record harvest / Record transfer** on an open item opens the stock's dialog started from
@@ -5284,7 +5285,10 @@ with its deadline and an **Overdue** mark. A site that holds fish and has no rep
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
-recorded with no plan at all each owe their week, and a week that has passed stays owed, with its deadline and an Overdue
+recorded with no plan at all each owe their week. A plan counts on its slaughter day (the day the fish leave when none is
+given), and once its harvest is recorded on the day and at the facility of the record (12a-G3); the harvests of a unit deleted
+since still count (HRP-5). A slaughter planned after the deadline keeps it: the row and the report say "planned after the
+deadline: notify now, and expect Mattilsynet to ask why", and the filing is recorded as late (§ 9a has no exception, LAW-5). A week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
@@ -5395,8 +5399,8 @@ the records now, and say which.
   (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest, the live fish moved to another
   site, the losses by cause and the feed; the day the site was left fallow. Broodstock at sea is warned that the season it was put
   out in and the permit it is reported for (§ 44 second paragraph) have no field yet.
-- *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility (a
-  cancelled one is left out), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
+- *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility, on the
+  day each counts (above; a cancelled one is left out; a correction may say that none was slaughtered), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
   Purchasing › Suppliers), never by a farm whose fish it slaughters.
 
 **`manage.py check_reports`** checks every report from scratch (a filed one has its content and the content its hash, a draft has

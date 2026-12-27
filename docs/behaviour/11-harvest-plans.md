@@ -57,8 +57,8 @@ logistics (config/navigation.py:215-218).
   moved (farm/resources/harvest_plan.py:133-147).
 - **Recorded from a plan**, the dialog starts from it: on the planned day, or today when it is done before it; the
   plan's fish, facility, transport and vessel; the leg to the destination unit (farm/forms/stock.py:612-628, 735-739;
-  farm/stock/views.py:550-551). A harvest recorded on another week or at another facility than planned is said, never
-  refused: it stays in the planned-slaughter notice of the plan's week (farm/forms/stock.py:742-759).
+  farm/stock/views.py:550-551). A harvest recorded on another day or at another facility than planned is said, never
+  refused: the planned-slaughter notice counts it as it was recorded (farm/forms/stock.py, `handling`).
 
 ### The harvest
 - **Count and kilos**: at most the fish the book holds; the fish leave the book at the batch's average in the unit, and

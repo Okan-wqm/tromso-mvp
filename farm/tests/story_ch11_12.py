@@ -10,6 +10,8 @@ from django.urls import reverse
 
 from core.tests_e2e_story import _saved, flashed, form_on
 
+from reports.compute.slaughter import WEEKDAYS
+
 from .story_ch04_05 import _sent
 from .story_ch09_10 import WaterHealthStory
 
@@ -162,8 +164,9 @@ class HarvestReportStory(WaterHealthStory):
         # year 2026 is not over yet, so nothing is due for it); a land site owes no sea-lice report, so none is due for
         # chapter 10's lice week at North (one started by hand is not refused: 12a-G7). The planned harvest of chapter 11
         # now owes Test Slaughter AS's planned-slaughter notice for week 51 (14-20.12): due by the earlier of Thursday of
-        # the week before (10.12) and the day its fish start fasting (the 48 hours before 17.12: 15.12), but never before
-        # the day the plan was agreed, read as the day it was entered (today, 15.12): 15.12, not overdue yet.
+        # the week before (10.12) and the day its fish start fasting (the 48 hours before 17.12: 15.12): 10.12. The plan
+        # was entered today, 15.12: the notice is late from the start, and its row says why (LAW-5: § 9a has no exception
+        # for a slaughter agreed after the Thursday).
         edit = reverse('farm:site_edit', args=[north.pk])
         _saved(t, admin.post(edit, {**form_on(admin.get(edit), 'name'), 'production_form': 'matfisk',
                                     'reports_from': '2026-11-01'}))
@@ -172,11 +175,12 @@ class HarvestReportStory(WaterHealthStory):
         t.assertFalse([row for row in listed['due'] if row.kind == 'sea_lice'])
         (owed,) = [row for row in listed['due'] if row.kind == 'slaughter_planned']
         t.assertEqual((owed.place, owed.period.key, owed.deadline, owed.overdue),
-                      (slaughter, '2026-W51', date(2026, 12, 15), False))
+                      (slaughter, '2026-W51', date(2026, 12, 10), True))
+        t.assertEqual(owed.note, 'TT-01 planned after the deadline of 10.12.2026: notify now, and expect Mattilsynet to ask why')
 
         # 12a.3 The notice started from its due row: a draft, computed from the harvest plan whenever it is shown. The
-        # harvest recorded from the plan stays the plan's: 5.5 kg planned for Thursday at North, salmon, reported as a
-        # whole number, 6 kg, though the fish left on Tuesday (12a-G3, decided: the harvest's day). It cannot be filed
+        # harvest recorded from the plan is its plan's, on the day it was recorded: 5.5 kg planned for Thursday, gone on
+        # Tuesday, at North, salmon, reported as a whole number, 6 kg on Tuesday (12a-G3). It cannot be filed
         # yet: the facility has no company that files for it, and North has neither its organisation number nor its
         # lokalitetsnummer.
         start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
@@ -185,8 +189,8 @@ class HarvestReportStory(WaterHealthStory):
         shown = admin.get(reverse('reports:report_detail', args=[notice.pk])).context
         t.assertEqual(notice.period_start, date(2026, 12, 14))
         locality = shown['content']['localities'][str(north.pk)]
-        t.assertEqual((shown['content']['facility']['approval_number'], locality['species']['SAL']['thursday']),
-                      ('M123', 6))
+        t.assertEqual((shown['content']['facility']['approval_number'], locality['species']['SAL']),
+                      ('M123', {**dict.fromkeys(WEEKDAYS), 'tuesday': 6}))
         t.assertTrue(any('has no company that files for it' in problem for problem in shown['problems']),
                      shown['problems'])
         t.assertIn(f'{north} has no organisation number (Facility › Sites, its Reports tab).', shown['problems'])
@@ -194,7 +198,7 @@ class HarvestReportStory(WaterHealthStory):
 
         # 12a.3b A second harvest, of 50 of TT-01's fish, planned today for Tuesday 22.12 (week 52), 4.5 kg. Its notice is
         # due by Thursday of the week before, 17.12: earlier than the first day of its fast (20.12, the 48 hours before
-        # 22.12) and later than the day it was agreed (today). Its draft says Tuesday 5 kg: 4.5 rounded half up (half to
+        # 22.12). Its draft says Tuesday 5 kg: 4.5 rounded half up (half to
         # even would say 4).
         plan_new = f"{reverse('farm:handlingplanitem_create')}?kind=harvest&unit={tank.pk}&batch={f['batch'].pk}"
         _saved(t, admin.post(plan_new, {**form_on(admin.get(plan_new), 'date'), 'date': '2026-12-22',
@@ -256,13 +260,13 @@ class HarvestReportStory(WaterHealthStory):
         # 12a.6 Rights: the operator's role does not reach the reports.
         t.assertEqual(f['operator_browser'].get(reports).status_code, 403)
 
-        # 12a.7 Wednesday 16.12: the planned-slaughter notice of week 51, due 15.12 and still a draft, is overdue; week
+        # 12a.7 Wednesday 16.12: the planned-slaughter notice of week 51, due 10.12 and still a draft, is overdue; week
         # 52's, due 17.12, is not.
         self.travel(datetime(2026, 12, 16, 7, 0, tzinfo=UTC))
         self.signs_in_again()                  # more than 8 hours since the last page (core-fixes-4's 7-G9)
         owed = {row.period.key: (row.deadline, row.overdue) for row in admin.get(reports).context['due']
                 if row.kind == 'slaughter_planned'}
-        t.assertEqual(owed, {'2026-W51': (date(2026, 12, 15), True), '2026-W52': (date(2026, 12, 17), False)})
+        t.assertEqual(owed, {'2026-W51': (date(2026, 12, 10), True), '2026-W52': (date(2026, 12, 17), False)})
 
         f.update(slaughter_notice=Report.objects.get(kind='slaughter_planned', period_start=date(2026, 12, 14)),
                  suspected=suspected, disease_notice=notice)

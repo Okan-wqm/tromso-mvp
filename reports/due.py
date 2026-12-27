@@ -10,7 +10,7 @@ and an overdue mark. Slaughter is owed per slaughter facility and week from the 
 records of it with no filed notice. Every date is a calendar day in Europe/Oslo, whatever clock a site keeps.
 
 Nothing here computes a figure of a report: that is reports/compute; this decides only which reports exist to be started."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 
@@ -24,9 +24,9 @@ from django.utils import formats
 from django.utils.translation import gettext as _, gettext_lazy
 
 from farm.models import (
-    Batch, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, Site, SlaughterFacility, StockMovement, Tank,
+    Batch, EscapeRecord, HarvestRecord, HealthEvent, Site, SlaughterFacility, StockMovement, Tank,
 )
-from farm.models.harvest import FacilityStatus, PlanKind
+from farm.models.harvest import FacilityStatus
 from farm.models.species import SALMONID_CODES
 from farm.stock.read import Presence
 
@@ -340,16 +340,16 @@ def _slaughter(today, existing, rows):
     """A planned slaughter per facility and week, from the first week the site reports (its reports-from date): the duty
     arises from the harvest, planned or done (restkontrollforskriften § 9a), so a harvest that was never planned owes it
     too, and a week stays owed after it has passed until the notice is filed or a person closes it with a reason."""
-    weeks = {}
-    # Open or done: a plan whose harvest was voided is planned again and still owed.
-    plans = (HandlingPlanItem.objects.filter(kind=PlanKind.HARVEST, cancelled_reason='', facility__isnull=False)
-             .select_related('facility', 'unit__production_department__site'))
-    for item in plans:
+    weeks, planned = {}, {}
+    # Open or done, where it counts (slaughter.placed): a plan whose harvest was voided is planned again and still owed.
+    for item in compute.slaughter.plans():
         site = item.unit.production_department.site
-        if site is None or site.reports_from is None or item.date < site.reports_from:
+        facility, day = compute.slaughter.placed(item)
+        if site is None or site.reports_from is None or day < site.reports_from:
             continue
-        key = (item.facility_id, periods.Period.of(periods.WEEK, item.date))
-        weeks[key] = item.facility
+        key = (facility.pk, periods.Period.of(periods.WEEK, day))
+        weeks[key] = facility
+        planned.setdefault(key, []).append(item)
     lines = Prefetch('operation__movements', StockMovement.objects.select_related(
         'unit__production_department__site').order_by('id'))
     records = list(HarvestRecord.objects.select_related('facility', 'operation').prefetch_related(lines))
@@ -362,10 +362,10 @@ def _slaughter(today, existing, rows):
         if site is None or site.reports_from is None or record.operation.date < site.reports_from:
             continue
         weeks.setdefault((record.facility_id, periods.Period.of(periods.WEEK, record.operation.date)), record.facility)
-    for (_facility_id, period), facility in weeks.items():
+    for (facility_id, period), facility in weeks.items():
         row = _row(ReportKind.SLAUGHTER_PLANNED, facility, period, today, existing)
         if row is not None:
-            rows.append(row)
+            rows.append(replace(row, note=compute.slaughter.planned_late(planned.get((facility_id, period), ()), row.deadline)))
 
 
 def _escapes(today, existing, rows):
@@ -428,8 +428,9 @@ def no_longer_match(today=None):
     correction window (core.platform) cannot change and is not read again, a notice (it has no period) always is.
 
     A notice of a health event is listed when what it says of the event changed, not when the event's row did: closing the
-    event is the normal end of every one, and changes nothing that was told. So such a notice whose rows changed, and only
-    it, is computed again (services.differences, as its page does)."""
+    event is the normal end of every one, and changes nothing that was told. A planned slaughter likewise: deleting the unit
+    its harvest emptied changes no figure of it (HRP-5). So such a report whose rows changed, and only it, is computed again
+    (services.differences, as its page does)."""
     from .services import differences
     today = today or periods.oslo_today()
     recent = today - timedelta(days=correction_window_days())
@@ -446,7 +447,7 @@ def no_longer_match(today=None):
         scope = compute.scope(report, version=report.snapshot.scope_version)       # as it was filed
         if compute.fingerprint(scope) == report.snapshot.sources_fingerprint:
             continue
-        if report.kind in HEALTH_EVENT_KINDS:
+        if report.kind in (*HEALTH_EVENT_KINDS, ReportKind.SLAUGHTER_PLANNED):
             now = differences(report)
             if not (now['figures'] or now['identity']):
                 continue

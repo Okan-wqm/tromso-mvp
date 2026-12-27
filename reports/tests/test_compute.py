@@ -280,7 +280,7 @@ class PlannedSlaughterTests(ReportTestCase):
     def test_a_plan_without_kilos_keeps_it_from_being_ready(self):
         self.plan(day(11, 17), None, planned_count=100)
         problems = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, WEEK_47)).problems
-        self.assertEqual(problems, ['The planned harvest of M-01 on 2026-11-17 has no planned kilos (Operations › '
+        self.assertEqual(problems, ['The planned harvest of M-01 on 17.11.2026 has no planned kilos (Operations › '
                                     'Harvest › Harvest plan).'])
 
     def test_the_deadline_is_thursday_before_or_when_the_fish_start_fasting(self):

@@ -9,7 +9,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from core.models import AuditLog
-from farm.models import HandlingPlanItem
+from farm.models import HandlingPlanItem, Tank
 from farm.stock import services as stock
 from farm.tests.helpers import make_facility, role
 
@@ -77,7 +77,7 @@ class SlaughterDutyTests(DueTestCase):
         locality, = result.content['localities'].values()
         self.assertEqual(locality['species']['SAL']['wednesday'], 800)               # 200 fish weighed 800 kg
         self.assertEqual(result.content['items'], [str(operation.pk)])
-        self.assertIn('The harvest of M-01 on 2026-10-21 was not planned: its weighed kilos are reported, late.',
+        self.assertIn('The harvest of M-01 on 21.10.2026 was not planned: its weighed kilos are reported, late.',
                       result.warnings)
         before = compute.fingerprint(compute.scope(report))
         stock.void(self.user, operation, 'Entered twice')
@@ -145,9 +145,9 @@ class ClosureTests(DueTestCase):
 
 
 class PlannedAndDoneTests(DueTestCase):
-    """One planned-vs-done rule (audit F-085, F-227, F-238): a harvest recorded from a plan is that plan's in the
-    planned-slaughter report, whatever its own day and facility; it is counted once, as planned, and never again as
-    "not planned" in the week or at the facility it was really done; both reports say where it went."""
+    """One planned-vs-done rule (audit F-085, F-227, F-238; 12a-G3): a harvest recorded from a plan counts once, as planned,
+    on the day and at the facility it was recorded with, never again as "not planned" nor on the plan's day; both reports say
+    where it went."""
 
     def setUp(self):
         super().setUp()
@@ -168,27 +168,82 @@ class PlannedAndDoneTests(DueTestCase):
 
     def test_a_harvest_done_a_week_later_is_the_plans_and_counted_once(self):
         operation = self.harvest(date(2026, 10, 27), self.facility)                 # week 44, planned for week 43
-        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W43')])
+        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W44')])
         planned = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, Period(WEEK, date(2026, 10, 19))))
-        self.assertEqual(planned.content['items'], [str(self.item.pk)])
-        self.assertIn('The planned harvest of M-01 on 2026-10-20 was recorded on 2026-10-27 at Fjord Slakteri: it is '
-                      'reported here as planned; correct the notice if it was filed.', planned.warnings)
-        done = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, Period(WEEK, date(2026, 10, 26))))
-        self.assertEqual(done.content['items'], [])
+        self.assertEqual(planned.content['items'], [])
+        self.assertIn('The harvest of M-01 planned for 20.10.2026 was recorded on 27.10.2026 to Fjord Slakteri: it is '
+                      'reported there, not here.', planned.warnings)
+        self.assertEqual(self.tuesday(done := self.of_week(date(2026, 10, 26))), 2500)
+        self.assertEqual(done.content['items'], [str(self.item.pk)])
         self.assertNotIn(str(operation.pk), done.content['items'])
-        self.assertIn('The harvest of M-01 on 2026-10-27 is the plan of 2026-10-20 at Fjord Slakteri: it is reported '
-                      'with that plan, not here.', done.warnings)
+        self.assertIn('The harvest of M-01 on 27.10.2026 was planned for 20.10.2026 to Fjord Slakteri: it is reported as it '
+                      'was recorded; correct a notice filed before with the planned day.', done.warnings)
         self.assertFalse([text for text in done.warnings if 'was not planned' in text])
+
+    def of_week(self, monday, **fields):
+        return compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, Period(WEEK, monday), **fields))
+
+    def tuesday(self, result):
+        locality, = result.content['localities'].values()
+        return locality['species']['SAL']['tuesday']
+
+    def test_a_harvest_on_another_day_of_the_same_week_is_reported_on_it(self):
+        """12a-G3: planned for Tuesday, gone on Thursday: the notice says Thursday."""
+        self.harvest(date(2026, 10, 22), self.facility)
+        result = self.of_week(date(2026, 10, 19))
+        locality, = result.content['localities'].values()
+        self.assertEqual(locality['species']['SAL'], {**dict.fromkeys(slaughter.WEEKDAYS), 'thursday': 2500})
+
+    def test_the_slaughter_day_a_plan_gives_is_the_day_reported(self):
+        """12a-G1: the fish leave on Sunday and wait in the pens until Tuesday of the next week."""
+        HandlingPlanItem.objects.filter(pk=self.item.pk).update(date=date(2026, 10, 18), slaughter_on=date(2026, 10, 20))
+        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W43')])
+        self.assertEqual(self.tuesday(self.of_week(date(2026, 10, 19))), 2500)
+        self.assertEqual(self.of_week(date(2026, 10, 12)).content['localities'], {})
+        self.harvest(date(2026, 10, 18), self.facility)                                # recorded: the same slaughter day
+        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W43')])
+        self.assertEqual(self.tuesday(self.of_week(date(2026, 10, 19))), 2500)
+        with self.assertRaises(IntegrityError), transaction.atomic():                  # never before they leave
+            HandlingPlanItem.objects.filter(pk=self.item.pk).update(slaughter_on=date(2026, 10, 17))
+
+    def test_a_correction_of_a_notice_can_say_nothing_was_slaughtered_that_week(self):
+        week = Period(WEEK, date(2026, 10, 19))
+        self.report(Report.Kind.SLAUGHTER_PLANNED, week)
+        report = Report.objects.get(period_start=week.start)
+        self.harvest(date(2026, 10, 27), self.facility)
+        nothing = 'No harvest to this facility is planned in the week.'
+        self.assertIn(nothing, compute.compute(report).problems)
+        report.corrects_id = report.pk                                                 # as a correction of it reads
+        result = compute.compute(report)
+        self.assertNotIn(nothing, result.problems)
+        self.assertIn(nothing, result.warnings)
+
+    def test_deleting_the_emptied_unit_leaves_its_done_harvests_and_hides_its_open_plans(self):
+        """HRP-5: a deleted unit's plans went out of the report, also of a filed one, while the harvest still counted."""
+        self.harvest(date(2026, 10, 20), self.facility)
+        later = HandlingPlanItem.objects.create(kind='harvest', date=date(2026, 10, 21), unit=self.m1, batch=self.batch,
+                                                planned_kg=Decimal(300), facility=self.facility, created_by=self.user)
+        week = Period(WEEK, date(2026, 10, 19))
+        report = self.report(Report.Kind.SLAUGHTER_PLANNED, week)
+        self.assertEqual(set(compute.compute(report).content['items']), {str(self.item.pk), str(later.pk)})
+        before = compute.deadline(report)
+        Tank.objects.filter(pk=self.m1.pk).update(is_deleted=True)
+        result = compute.compute(report)
+        self.assertEqual(result.content['items'], [str(self.item.pk)])
+        self.assertEqual(self.tuesday(result), 2500)
+        self.assertFalse([text for text in result.warnings if 'was not planned' in text])
+        self.assertEqual(compute.deadline(report), before)
+        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W43')])
 
     def test_a_harvest_sent_to_another_facility_is_the_plans_and_counted_once(self):
         self.harvest(date(2026, 10, 20), self.other)
-        self.assertEqual(self.rows(), [('Fjord Slakteri', '2026-W43')])
-        week = Period(WEEK, date(2026, 10, 19))
-        planned = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, week))
-        self.assertIn('The planned harvest of M-01 on 2026-10-20 was recorded on 2026-10-20 at Kyst Slakteri: it is '
-                      'reported here as planned; correct the notice if it was filed.', planned.warnings)
-        elsewhere = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, week, facility=self.other))
-        self.assertEqual(elsewhere.content['items'], [])
+        self.assertEqual(self.rows(), [('Kyst Slakteri', '2026-W43')])
+        planned = self.of_week(date(2026, 10, 19))
+        self.assertEqual(planned.content['items'], [])
+        self.assertIn('The harvest of M-01 planned for 20.10.2026 was recorded on 20.10.2026 to Kyst Slakteri: it is reported '
+                      'there, not here.', planned.warnings)
+        elsewhere = self.of_week(date(2026, 10, 19), facility=self.other)
+        self.assertEqual(elsewhere.content['items'], [str(self.item.pk)])
 
     def test_the_rule_is_one_function(self):
         operation = self.harvest(date(2026, 10, 27), self.facility)

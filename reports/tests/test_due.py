@@ -155,16 +155,23 @@ class NoticesTests(DueTestCase):
         self.assertEqual(rows[1].start_query, {'kind': 'slaughter_planned', 'facility': self.facility.pk,
                                                 'period': '2026-W45'})
 
-    def test_a_slaughter_agreed_after_its_deadline_is_owed_from_the_day_it_was_agreed(self):
+    def test_a_slaughter_planned_after_its_deadline_is_late_and_says_so(self):
+        """LAW-5: § 9a gives Thursday 24:00 and no exception for a slaughter agreed after it."""
         batch = self.stock(self.m1, 1000, '4000', day(10, 1))
         item = HandlingPlanItem.objects.create(kind='harvest', date=date(2026, 11, 5), unit=self.m1, batch=batch,
                                                planned_kg=Decimal(2500), facility=self.facility, created_by=self.user)
-        HandlingPlanItem.objects.filter(pk=item.pk).update(created_at=datetime(2026, 11, 2, 9, 0, tzinfo=utc.utc))
+        HandlingPlanItem.objects.filter(pk=item.pk).update(created_at=datetime(2026, 10, 29, 9, 0, tzinfo=utc.utc))
         row, = self.rows(ReportKind.SLAUGHTER_PLANNED)
-        self.assertEqual((row.deadline, row.overdue), (date(2026, 11, 2), True))      # Thursday 29 October had passed
+        self.assertEqual((row.deadline, row.overdue, row.note), (date(2026, 10, 29), True, ''))     # planned in time
         HandlingPlanItem.objects.filter(pk=item.pk).update(created_at=datetime(2026, 11, 3, 9, 0, tzinfo=utc.utc))
         row, = self.rows(ReportKind.SLAUGHTER_PLANNED)
-        self.assertEqual((row.deadline, row.overdue), (date(2026, 11, 3), False))     # agreed today: due today
+        said = ('M-01 planned after the deadline of 29.10.2026: notify now, and expect Mattilsynet to ask why')
+        self.assertEqual((row.deadline, row.overdue, row.note), (date(2026, 10, 29), True, said))   # today: late already
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('reports:report_list'), {'ui': look}), said)
+        report = self.report(ReportKind.SLAUGHTER_PLANNED, row.period)
+        self.assertIn(f'{said}.', compute.compute(report).warnings)
+        self.assertTrue(compute.filed_late(report, datetime(2026, 11, 3, 9, 30, tzinfo=utc.utc)))
 
     def test_an_escape_and_a_listed_disease_are_owed_until_a_notice_is_filed(self):
         batch = self.stock(self.m1, 3000, '200', day(9, 25))

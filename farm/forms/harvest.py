@@ -124,7 +124,7 @@ class ProductionPlanForm(TabbedForm):
 # ---- planned harvests and transports ------------------------------------------------------------------
 PLAN_ITEM_TABS = [
     ('plan', _('Plan'), ['kind', 'date', 'time', 'unit', 'batch', 'planned_count', 'planned_kg', 'facility',
-                         'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
+                         'slaughter_on', 'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
 ]
 FROM_ADDRESS = ('kind', 'unit', 'batch', 'date', 'planned_count', 'planned_kg')
 
@@ -153,11 +153,14 @@ class HandlingPlanItemForm(TabbedForm):
             'planned_count': _('Optional: how many fish.'),
             'planned_kg': _('Optional: their round (live) weight, in kg.'),
             'transport': _('Optional: the wellboat or haulage company.'),
+            'slaughter_on': _('Optional: when the fish wait in the wellboat or the slaughterhouse’s pens before they are '
+                              'slaughtered. The planned-slaughter notice reports this day; without it, the day they leave '
+                              'the unit.'),
             'cancelled_reason': _('Fill it in to cancel the plan; clear it to plan it again.'),
             'time': _('Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without '
                       'it, to the start of the day, and the fish fast longer by the hours before the handling.'),
         }
-        widgets = {'date': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+        widgets = {'date': DATE, 'slaughter_on': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
                    'planned_kg': forms.TextInput(attrs=DECIMAL),
                    'vessel': forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}),
                    'notes': forms.Textarea(attrs={'rows': 3})}
@@ -170,7 +173,7 @@ class HandlingPlanItemForm(TabbedForm):
         if kind == PlanKind.HARVEST:
             del self.fields['destination_unit']
         else:
-            del self.fields['facility']
+            del self.fields['facility'], self.fields['slaughter_on']
         stock = stock_read.stock_of(list(Tank.objects.all()))
         units = Tank.objects.filter(pk__in=list(stock)) | Tank.objects.filter(pk=item.unit_id)
         self.fields['unit'].queryset = units.order_by('code')

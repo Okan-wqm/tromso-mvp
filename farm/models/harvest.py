@@ -282,6 +282,9 @@ class HandlingPlanItem(AuditedModel):
     # The time of the handling on the site's clock (REVIEW-06-08 L9): its fast is counted to it; without one, to the start
     # of its day (farm.handling.fasting.handling_moment).
     time = models.TimeField(_('Time'), null=True, blank=True)
+    # The day the fish are slaughtered, when they wait in a wellboat or the slaughterhouse's pens (12a-G1); without one, the
+    # day they leave the unit. The planned-slaughter report counts the plan on it (reports.compute.slaughter.placed).
+    slaughter_on = models.DateField(_('Slaughter day'), null=True, blank=True)
     unit = models.ForeignKey(Tank, on_delete=models.DO_NOTHING, related_name='plan_items', verbose_name=_('Unit'))
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name='plan_items', verbose_name=_('Batch'))
     planned_count = models.PositiveIntegerField(_('Planned fish'), null=True, blank=True,
@@ -326,6 +329,10 @@ class HandlingPlanItem(AuditedModel):
             models.CheckConstraint(condition=~Q(destination_unit=models.F('unit')),
                                    name='chk_handling_plan_items_other_unit',
                                    violation_error_message=_('The fish go to another unit.')),
+            models.CheckConstraint(
+                condition=Q(slaughter_on__isnull=True) | Q(kind=PlanKind.HARVEST, slaughter_on__gte=models.F('date')),
+                name='chk_handling_plan_items_slaughter',
+                violation_error_message=_('The fish are slaughtered on the day they leave the unit or after it.')),
             # One live item per operation: an operation fulfils one plan.
             models.UniqueConstraint(fields=['operation'], condition=Q(is_deleted=False, operation__isnull=False),
                                     name='uq_handling_plan_items_operation'),

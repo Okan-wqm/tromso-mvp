@@ -97,6 +97,7 @@ class WithdrawalWordsMigrationTests(MigrationTestCase):
 
         self.migrate(BEFORE)
         self.migrate(AFTER)
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())        # today's pages read later columns
 
         self.assertEqual(AuditLog._base_manager.count(), entries)                    # nothing added, nothing removed
         for entry in (on_operation, on_medicine, on_species):

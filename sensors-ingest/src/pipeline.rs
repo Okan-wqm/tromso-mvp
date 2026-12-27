@@ -7,6 +7,7 @@ use crate::calib;
 use crate::config::Config;
 use crate::decode::decode;
 use crate::model::DeadReason;
+use crate::quality::{CLOCK_SUSPECT, RECEIVE_TIME, SIMULATED};
 use crate::reduce::{self, Row, Sample, State};
 use crate::timerule::{self, Limits};
 use crate::ts::Ts;
@@ -35,6 +36,11 @@ pub struct Msg {
     pub topic: String,
     pub payload: Vec<u8>,
     pub received_at: Ts,
+    /// The broker's stored copy, sent at a subscription (the PUBLISH's RETAIN flag; a message forwarded as it is
+    /// published has none). How old it is nobody says, and it comes again at every reconnect.
+    pub retained: bool,
+    /// It may have waited at the broker (`mqtt::Backlog`): it came on a resumed session before its backlog was read.
+    pub waited: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -125,12 +131,12 @@ impl Batch<'_> {
         self.out.states.entry(channel_no).or_insert_with(|| committed.get(&channel_no).cloned().unwrap_or_default())
     }
 
-    fn dead_letter(&mut self, lim: &mut DeadLimiter, m: &Msg, device_id: Option<Uuid>, reason: DeadReason) {
+    /// One dead letter of `m`; without a limiter it keeps a row of its own however many came before it.
+    fn dead_letter(&mut self, lim: Option<&mut DeadLimiter>, m: &Msg, device_id: Option<Uuid>, reason: DeadReason) {
         let whole = holds_readings(reason);
-        let sha = if whole {
-            sha256_hex(&m.payload)
-        } else {
-            lim.key(m.connection_id, &m.topic, reason, sha256_hex(&m.payload), m.received_at)
+        let sha = match lim {
+            Some(lim) if !whole => lim.key(m.connection_id, &m.topic, reason, sha256_hex(&m.payload), m.received_at),
+            _ => sha256_hex(&m.payload),
         };
         let overflow = sha == OVERFLOW;
         // the column holds 255 characters; MQTT allows 65535 bytes
@@ -165,12 +171,12 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
     let mut b = Batch { committed, out: Output::default(), dead: BTreeMap::new() };
     for m in msgs {
         let Some(dev) = cfg.route(m.connection_id, &m.topic) else {
-            b.dead_letter(limiter, m, None, DeadReason::NoRoute);
+            b.dead_letter(Some(&mut *limiter), m, None, DeadReason::NoRoute);
             continue;
         };
         let decoded = decode(&dev.format, &dev.maps, &m.payload);
         let mut faults: Vec<DeadReason> = decoded.faults.clone();
-        let (mut used, mut late, mut duplicate) = (false, false, false);
+        let (mut used, mut late, mut duplicate, mut unplaced) = (false, false, false, false);
         let received_at = m.received_at.trunc_micros();
         for raw in &decoded.samples {
             let Some(ch) = dev.channels.iter().find(|c| c.channel_no == raw.channel_no) else { continue };
@@ -181,13 +187,38 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
                     continue;
                 }
             };
+            let by_arrival = time_q & (RECEIVE_TIME | CLOCK_SUSPECT) != 0;
             let Some(value) = calib::apply(&ch.epochs, ts, raw.value) else {
                 faults.push(DeadReason::BadValue);
                 continue;
             };
-            let simulated = if dev.simulated { crate::quality::SIMULATED } else { 0 };
+            // The broker's stored copy, without a time to place it by: it is no new measurement. Either it is the value
+            // the channel took last, or nothing here says what it is (the broker queues no QoS 0 message for an ingest
+            // that is off, and keeps nothing for a new session: then this copy is the only one).
+            if m.retained && by_arrival {
+                let newest = b.out.states.get(&ch.channel_no).or_else(|| committed.get(&ch.channel_no));
+                if newest.and_then(State::newest) == Some(value) {
+                    duplicate = true;
+                } else {
+                    unplaced = true;
+                    faults.push(DeadReason::MissingTime);
+                }
+                continue;
+            }
+            let simulated = if dev.simulated { SIMULATED } else { 0 };
             let quality = time_q | simulated | calib::judge(value, ch.range, ch.maintenance);
-            let step = reduce::step(&ch.policy, b.state(ch.channel_no), Sample { ts, value, quality, received_at });
+            let state = b.state(ch.channel_no);
+            let (ts, received_at) = if by_arrival {
+                let at = state.arrival(ts);
+                (at, at)
+            } else {
+                (ts, received_at)
+            };
+            let step = reduce::step(
+                &ch.policy,
+                state,
+                Sample { ts, value, quality, received_at, waited: m.waited && by_arrival },
+            );
             used = true;
             late |= step.late && !step.duplicate;
             duplicate |= step.duplicate;
@@ -196,10 +227,16 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
         faults.sort();
         faults.dedup();
         for r in &faults {
+            // a reading nobody could place is never folded into the `overflow` row, which has no payload: a broker keeps
+            // one copy a topic, so they are few
+            let limiter = (!(unplaced && *r == DeadReason::MissingTime)).then_some(&mut *limiter);
             b.dead_letter(limiter, m, Some(dev.device_id), *r);
         }
         let d = b.out.devices.entry(dev.device_id).or_default();
-        d.last_message_at = Some(d.last_message_at.map_or(received_at, |t| t.max(received_at)));
+        if !m.retained {
+            // a stored copy does not say that its device is there
+            d.last_message_at = Some(d.last_message_at.map_or(received_at, |t| t.max(received_at)));
+        }
         if decoded.seq.is_some() {
             d.last_seq = decoded.seq;
         }
@@ -216,12 +253,11 @@ pub fn process(cfg: &Config, committed: &HashMap<i32, State>, limiter: &mut Dead
 /// and must stay visible) and the device's dead counter.
 pub fn poison(cfg: &Config, m: &Msg) -> Output {
     let device_id = cfg.route(m.connection_id, &m.topic).map(|d| d.device_id);
-    let mut lim = DeadLimiter::new(1);
     let mut b = Batch { committed: &HashMap::new(), out: Output::default(), dead: BTreeMap::new() };
-    b.dead_letter(&mut lim, m, device_id, DeadReason::BadValue);
+    b.dead_letter(None, m, device_id, DeadReason::BadValue);
     if let Some(id) = device_id {
-        let at = m.received_at.trunc_micros();
-        b.out.devices.insert(id, DeviceDelta { last_message_at: Some(at), dead: 1, ..DeviceDelta::default() });
+        let last_message_at = (!m.retained).then(|| m.received_at.trunc_micros());
+        b.out.devices.insert(id, DeviceDelta { last_message_at, dead: 1, ..DeviceDelta::default() });
     }
     b.out.dead = b.dead.into_values().collect();
     b.out
@@ -237,7 +273,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use crate::config::{build, tests as cfgt};
-    use crate::quality::{CLOCK_SUSPECT, HEARTBEAT, LATE, MAINTENANCE, OUT_OF_RANGE, RECEIVE_TIME};
+    use crate::quality::{HEARTBEAT, LATE, MAINTENANCE, OUT_OF_RANGE};
     use crate::ts::Duration;
 
     fn now() -> Ts {
@@ -265,6 +301,8 @@ mod tests {
             topic: "farm/plc".into(),
             payload: serde_json::to_vec(&body).unwrap(),
             received_at: at,
+            retained: false,
+            waited: false,
         }
     }
     fn iso(t: Ts) -> String {
@@ -361,12 +399,202 @@ mod tests {
         assert_eq!(out.readings[0].row.ts, now() + Duration::microseconds(1234));
     }
 
+    /// One device without a time path, one channel, reduction all.
+    fn undated() -> Config {
+        let mut r = cfgt::row(1, 10, "farm/plc", 1);
+        r.time_path = String::new();
+        (r.reduction, r.deadband) = ("all".into(), 0.0);
+        build(cfgt::contract(), vec![r]).unwrap()
+    }
+
+    /// What the database would hold: the first row of a key stays, a second one is dropped.
+    fn stored(outs: &[Output]) -> Vec<f64> {
+        let mut rows = BTreeMap::new();
+        for r in outs.iter().flat_map(|o| &o.readings) {
+            rows.entry((r.channel_no, r.row.ts)).or_insert(r.row.value);
+        }
+        rows.into_values().collect()
+    }
+
+    // ING-V1: a backlog comes off the broker faster than a microsecond a message, so two messages were read at one
+    // instant, and the second was taken for a duplicate of the first: no row, no dead letter, acknowledged.
+    #[test]
+    fn messages_without_a_device_time_read_in_the_same_microsecond_are_each_a_reading() {
+        let msgs: Vec<Msg> = (0..5).map(|i| msg(serde_json::json!({"v1": i}), now())).collect();
+        let out = process(&undated(), &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+        assert_eq!(stored(std::slice::from_ref(&out)), vec![0.0, 1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(out.readings.iter().map(|r| r.row.quality).collect::<Vec<_>>(), vec![RECEIVE_TIME; 5]);
+        assert_eq!(out.readings[4].row.ts, now() + Duration::microseconds(4), "a microsecond apart, in their order");
+        assert_eq!((out.devices[&dev()].accepted, out.devices[&dev()].ignored), (5, 0));
+        assert_eq!(out.states[&1].last_value, Some(4.0));
+    }
+
+    #[test]
+    fn messages_of_a_clock_far_ahead_read_in_the_same_microsecond_are_each_a_reading() {
+        let ahead = iso(now() + Duration::days(3650));
+        let msgs: Vec<Msg> = (0..3).map(|i| msg(serde_json::json!({"ts": ahead, "v1": i, "v2": i}), now())).collect();
+        let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+        let all: Vec<f64> = out.readings.iter().filter(|r| r.channel_no == 2).map(|r| r.row.value).collect();
+        assert_eq!(all, vec![0.0, 1.0, 2.0]);
+        assert_eq!(out.devices[&dev()].ignored, 0);
+    }
+
+    #[test]
+    fn suppressed_messages_read_in_the_same_microsecond_are_each_counted_in_the_run() {
+        let mut r = cfgt::row(1, 10, "farm/plc", 1);
+        r.time_path = String::new();
+        let c = build(cfgt::contract(), vec![r]).unwrap();
+        let msgs: Vec<Msg> = (0..4).map(|_| msg(serde_json::json!({"v1": 7.0}), now())).collect();
+        let out = process(&c, &HashMap::new(), &mut DeadLimiter::new(10), &msgs);
+        assert_eq!((out.readings.len(), out.states[&1].run_n), (1, 3));
+    }
+
+    // Behind the channel's newest time (the server's clock was set back, or the device's own times ran up to the skew
+    // ahead) they take the late path, where a second row of one microsecond would be refused by the key: also across
+    // two batches, the first of which is committed.
+    #[test]
+    fn late_messages_read_in_the_same_microsecond_are_each_a_reading_across_batches_too() {
+        let c = undated();
+        let first = process(
+            &c,
+            &HashMap::new(),
+            &mut DeadLimiter::new(10),
+            &[msg(serde_json::json!({"v1": 9.0}), now() + Duration::minutes(10))],
+        );
+        let at = |v: f64| msg(serde_json::json!({"v1": v}), now());
+        let a =
+            process(&c, &first.states.clone().into_iter().collect(), &mut DeadLimiter::new(10), &[at(1.0), at(2.0)]);
+        let b = process(&c, &a.states.clone().into_iter().collect(), &mut DeadLimiter::new(10), &[at(3.0), at(4.0)]);
+        assert!(a.readings.iter().chain(&b.readings).all(|r| r.row.quality == RECEIVE_TIME | LATE));
+        assert_eq!(stored(&[first, a, b]), vec![1.0, 2.0, 3.0, 4.0, 9.0]);
+    }
+
+    fn copy(body: serde_json::Value, at: Ts) -> Msg {
+        Msg { retained: true, ..msg(body, at) }
+    }
+
+    /// The states after `outs`, as the next batch reads them.
+    fn committed(out: &Output) -> HashMap<i32, State> {
+        out.states.clone().into_iter().collect()
+    }
+
+    // ING-1: at every reconnect the broker sends its stored copy of a retained message again. Without a time of its own
+    // it read as a new measurement of a probe that may be dead for weeks.
+    #[test]
+    fn a_retained_copy_of_the_newest_value_writes_nothing_and_is_counted_ignored() {
+        for (c, body) in [
+            (undated(), serde_json::json!({"v1": 7.0})),
+            (cfg(), serde_json::json!({"ts": iso(now() + Duration::days(3650)), "v1": 7.0, "v2": 7.0})),
+        ] {
+            let live = process(&c, &HashMap::new(), &mut DeadLimiter::new(10), &[msg(body.clone(), now())]);
+            let later = now() + Duration::hours(3);
+            let again = process(&c, &committed(&live), &mut DeadLimiter::new(10), &[copy(body, later)]);
+            assert!(again.readings.is_empty() && again.dead.is_empty(), "{:?}", again.dead);
+            assert!(again.states.is_empty(), "nothing of the channel moves: not the value, not its freshness");
+            assert_eq!(again.devices[&dev()], DeviceDelta { ignored: 1, ..DeviceDelta::default() });
+        }
+    }
+
+    #[test]
+    fn a_retained_copy_of_the_newest_value_is_known_when_that_was_suppressed_or_bad() {
+        let mut r = cfgt::row(1, 10, "farm/plc", 1);
+        r.time_path = String::new();
+        let c = build(cfgt::contract(), vec![r]).unwrap();
+        for newest in [7.001, 99.0] {
+            let v = |x: f64| serde_json::json!({"v1": x});
+            let sent = [msg(v(7.0), now()), msg(v(newest), now() + Duration::seconds(5))];
+            let live = process(&c, &HashMap::new(), &mut DeadLimiter::new(10), &sent);
+            let at = now() + Duration::hours(3);
+            let again = process(&c, &committed(&live), &mut DeadLimiter::new(10), &[copy(v(newest), at)]);
+            assert_eq!((again.readings.len(), again.dead.len(), again.devices[&dev()].ignored), (0, 0, 1), "{newest}");
+        }
+    }
+
+    // ING-6: what waited at the broker comes at the reconnect as if it were sent now. It is stored as ever, and says
+    // nothing about the channel being alive; a device's own time says how old a reading is, whatever it waited.
+    #[test]
+    fn a_message_that_waited_is_stored_and_does_not_make_its_channel_look_alive() {
+        let later = now() + Duration::hours(3);
+        let waited = |body| Msg { waited: true, ..msg(body, later) };
+        let v = |x: f64| serde_json::json!({"v1": x});
+        let live = process(&undated(), &HashMap::new(), &mut DeadLimiter::new(10), &[msg(v(7.0), now())]);
+        let out = process(&undated(), &committed(&live), &mut DeadLimiter::new(10), &[waited(v(8.0)), waited(v(9.0))]);
+        assert_eq!(stored(std::slice::from_ref(&out)), vec![8.0, 9.0]);
+        let st = &out.states[&1];
+        assert_eq!((st.last_value, st.last_value_ts), (Some(9.0), Some(later + Duration::microseconds(1))));
+        assert_eq!(st.last_good_at, live.states[&1].last_good_at, "the last one known to be new");
+        let first = process(&undated(), &HashMap::new(), &mut DeadLimiter::new(10), &[waited(v(8.0))]);
+        assert_eq!(first.states[&1].last_good_at, None);
+        let next = process(&undated(), &committed(&out), &mut DeadLimiter::new(10), &[msg(v(9.5), later)]);
+        assert!(next.states[&1].last_good_at >= Some(later), "the first live one is good now");
+        let dated = serde_json::json!({"ts": iso(now()), "v1": 8.0});
+        let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &[waited(dated)]);
+        assert_eq!((out.states[&1].last_good_at, out.states[&1].last_value_ts), (Some(later), Some(now())));
+    }
+
+    // The broker's stored copy is the only one of a QoS 0 message published while the ingest was off, and of any when
+    // the session is new: its value is kept where a person sees it, without a place on the time axis nobody knows.
+    #[test]
+    fn a_retained_copy_of_another_value_is_a_dead_letter_beyond_the_cap_and_never_a_reading() {
+        let live = process(
+            &undated(),
+            &HashMap::new(),
+            &mut DeadLimiter::new(1),
+            &[msg(serde_json::json!({"v1": 7.0}), now())],
+        );
+        let at = now() + Duration::hours(3);
+        for states in [committed(&live), HashMap::new()] {
+            let mut full = DeadLimiter::new(0);
+            let out = process(&undated(), &states, &mut full, &[copy(serde_json::json!({"v1": 5.2}), at)]);
+            assert!(out.readings.is_empty() && out.states.is_empty());
+            let [d] = out.dead.as_slice() else { panic!("{:?}", out.dead) };
+            assert_eq!((d.reason, d.payload.as_slice(), d.count), (DeadReason::MissingTime, &b"{\"v1\":5.2}"[..], 1));
+            assert_eq!((d.payload_sha256.len(), d.device_id), (64, Some(dev())), "a row of its own, however many came");
+            assert_eq!(out.devices[&dev()], DeviceDelta { dead: 1, ..DeviceDelta::default() });
+        }
+    }
+
+    // With a time of the device's own the copy is what it always was: a duplicate, a late row or a newer reading.
+    #[test]
+    fn a_retained_copy_with_a_device_time_is_judged_by_that_time() {
+        let at = |m: i64| iso(now() + Duration::minutes(m));
+        let live = process(
+            &cfg(),
+            &HashMap::new(),
+            &mut DeadLimiter::new(10),
+            &[msg(serde_json::json!({"ts": at(0), "v1": 7.0}), now())],
+        );
+        let run = |m: i64, v: f64| {
+            let body = serde_json::json!({"ts": at(m), "v1": v});
+            let received = now() + Duration::hours(3);
+            process(&cfg(), &committed(&live), &mut DeadLimiter::new(10), &[copy(body, received)])
+        };
+        let (same, older, newer) = (run(0, 7.0), run(-5, 6.0), run(5, 8.0));
+        assert_eq!((same.readings.len(), same.devices[&dev()].ignored), (0, 1));
+        assert_eq!((older.readings[0].row.value, older.readings[0].row.quality & LATE), (13.0, LATE));
+        assert_eq!((newer.readings[0].row.value, newer.states[&1].last_value), (17.0, Some(17.0)));
+        assert!([same, older, newer].iter().all(|o| o.devices[&dev()].last_message_at.is_none() && o.dead.is_empty()));
+    }
+
     #[test]
     fn unrouted_and_undecodable_messages_are_dead_letters_with_hash_and_capped_payload() {
         let big = vec![b'x'; 5000];
-        let m1 = Msg { connection_id: conn(), topic: "nobody/here".into(), payload: big.clone(), received_at: now() };
-        let m2 =
-            Msg { connection_id: conn(), topic: "farm/plc".into(), payload: b"{oops".to_vec(), received_at: now() };
+        let m1 = Msg {
+            connection_id: conn(),
+            topic: "nobody/here".into(),
+            payload: big.clone(),
+            received_at: now(),
+            retained: false,
+            waited: false,
+        };
+        let m2 = Msg {
+            connection_id: conn(),
+            topic: "farm/plc".into(),
+            payload: b"{oops".to_vec(),
+            received_at: now(),
+            retained: false,
+            waited: false,
+        };
         let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &[m1, m2]);
         assert!(out.readings.is_empty());
         let nr = out.dead.iter().find(|d| d.reason == DeadReason::NoRoute).unwrap();
@@ -383,7 +611,14 @@ mod tests {
     fn a_dead_letter_topic_is_cut_to_the_column_width() {
         // MQTT topics may be 65535 bytes; the column holds 255 characters: a longer one would refuse the batch
         let long: String = "ø".repeat(300);
-        let m = Msg { connection_id: conn(), topic: long, payload: b"{}".to_vec(), received_at: now() };
+        let m = Msg {
+            connection_id: conn(),
+            topic: long,
+            payload: b"{}".to_vec(),
+            received_at: now(),
+            retained: false,
+            waited: false,
+        };
         let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &[m]);
         assert_eq!(out.dead[0].topic.chars().count(), 255);
         assert_eq!(out.dead[0].reason, DeadReason::NoRoute);
@@ -391,8 +626,14 @@ mod tests {
 
     #[test]
     fn the_same_dead_message_twice_in_a_batch_is_one_row_counted_twice() {
-        let m =
-            Msg { connection_id: conn(), topic: "farm/plc".into(), payload: b"garbage".to_vec(), received_at: now() };
+        let m = Msg {
+            connection_id: conn(),
+            topic: "farm/plc".into(),
+            payload: b"garbage".to_vec(),
+            received_at: now(),
+            retained: false,
+            waited: false,
+        };
         let mut m2 = m.clone();
         m2.received_at = now() + Duration::seconds(1);
         let out = process(&cfg(), &HashMap::new(), &mut DeadLimiter::new(10), &[m, m2]);
@@ -411,6 +652,8 @@ mod tests {
                 topic: "farm/plc".into(),
                 payload: format!("junk {i}").into_bytes(),
                 received_at: now(),
+                retained: false,
+                waited: false,
             })
             .collect();
         let mut lim = DeadLimiter::new(10);
@@ -446,6 +689,8 @@ mod tests {
                 topic: "farm/plc".into(),
                 payload: format!("junk {i}").into_bytes(),
                 received_at: now(),
+                retained: false,
+                waited: false,
             })
             .collect();
         let mut lim = DeadLimiter::new(10);

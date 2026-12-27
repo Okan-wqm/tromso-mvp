@@ -386,7 +386,7 @@ for _name, _value in (('ACCOUNT_LINK_HOURS', PASSWORD_RESET_TIMEOUT), ('EMAIL_TI
 #   - the origins a form may be posted from (CSRF) are DJANGO_CSRF_TRUSTED_ORIGINS (comma separated) or, unset, the
 #     public address; each must be https (core.E008).
 # The production server runs `check --deploy --fail-level WARNING` before it starts (deploy/web/gunicorn.conf.py), so
-# an unsafe value stops it: a missing or development key, `*` among the hosts (core.E011), no own digest key (core.E009),
+# an unsafe value stops it: a missing or development key, `*` among the hosts (core.E012), no own digest key (core.E009),
 # an http public address (core.E004). The policy above (SECURE_CSP) is the same in both.
 _production = not DEBUG
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if _production else None
@@ -398,6 +398,10 @@ SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if _pro
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', '1') == '1'
 SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', '0') == '1'
 SILENCED_SYSTEM_CHECKS = [] if SECURE_HSTS_PRELOAD else ['security.W021']
+# Where the stack's proxy listens, as the release step is told it (deploy/compose.yml): an address anyone may reach is
+# refused (core/checks.py, core.E011) unless the farm's own file accepts it by name.
+PROXY_BINDS = {name: os.environ[name] for name in ('HTTPS_BIND', 'HTTP_BIND') if os.environ.get(name)}
+PUBLIC_ACCESS_ACCEPTED = os.environ.get('PUBLIC_ACCESS_ACCEPTED', '0') == '1'
 CSRF_TRUSTED_ORIGINS = [origin.strip().rstrip('/') for origin in
                         os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
 if not CSRF_TRUSTED_ORIGINS and _production and PUBLIC_BASE_URL:

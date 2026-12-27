@@ -15,7 +15,7 @@ factor required there. Public HTTPS (C) is not for this console.
 | | B. WireGuard (recommended) | A. Cloudflare Tunnel + Access (option) | C. Public HTTPS (not recommended) |
 |---|---|---|---|
 | Open inbound port | 51820/udp | none (`cloudflared` dials out) | 443, 80 |
-| `HTTPS_BIND` / `HTTP_BIND` | the server's VPN address | 127.0.0.1 (the default) | 0.0.0.0 |
+| `HTTPS_BIND` / `HTTP_BIND` | the server's VPN address | 127.0.0.1 (the default) | 0.0.0.0, with `PUBLIC_ACCESS_ACCEPTED=1` |
 | Who reaches the sign-in page | only devices with a VPN key | only people Access lets through, **with a second factor** | everyone on the internet |
 | `PROXY_ADMIN_ALLOW` (`/admin/`) | the VPN range (`10.8.0.0/24`) | `all`, Access's second factor in front | 127.0.0.1/32 (nobody) |
 | TLS ends at | the farm's proxy | Cloudflare, then again at the farm's proxy | the farm's proxy |
@@ -64,7 +64,11 @@ Cloudflare (a Cloudflare outage must raise it).
 
 ### C. Public HTTPS (not recommended)
 
-The sign-in page faces the internet with a password as its only factor. If ever chosen: Let's Encrypt (DNS-01), the
+The sign-in page faces the internet with a password as its only factor. The release step therefore refuses an
+`HTTPS_BIND` or `HTTP_BIND` that is `0.0.0.0`, `::` or a public address (`core.E011`), and nothing starts, unless
+`farm.env` says `PUBLIC_ACCESS_ACCEPTED=1`. It cannot see a provider that forwards a public address to the server's own
+private one: the `nmap` check below does. If ever chosen: `PUBLIC_ACCESS_ACCEPTED=1` with the reason in the farm's
+record, Let's Encrypt (DNS-01), the
 proxy's rate limits, `PROXY_ADMIN_ALLOW` left at 127.0.0.1/32, and an allowlist of the farm's fixed addresses in the
 `DOCKER-USER` chain (ufw does not see published ports: [install.md](install.md)).
 

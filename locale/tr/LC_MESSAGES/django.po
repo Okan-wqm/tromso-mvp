@@ -3162,13 +3162,19 @@ msgstr ""
 msgid ""
 "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones "
 "per connection and hour the rest are counted on one row, but never one refused as too old: it "
-"holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are "
-"never refused for the dead letters’ sake. The others are kept 90 days."
+"holds readings, keeps its whole message on a row of its own and is kept for ever. A value the "
+"broker had stored (a retained message) that comes without a time of its own is here too, on its "
+"own row, unless it is the channel’s newest value: nobody knows when it was measured, so it is not"
+" a reading. Readings are never refused for the dead letters’ sake. All but the ones refused as "
+"too old are deleted 90 days after they last came."
 msgstr ""
 "Veri alımının saklayamadığı bir mesaj, kaç kez geldiğiyle birlikte burada tutulur. Bağlantı "
 "başına saatte 1000 yeni mesajdan sonrası tek bir satırda sayılır, ama fazla eski diye reddedilen "
 "bir mesaj asla: o okumalar taşır, mesajın tamamını kendi satırında tutar ve sonsuza dek saklanır."
-" Okumalar, kaydedilemeyen mesajlar yüzünden asla reddedilmez. Diğerleri 90 gün saklanır."
+" Broker’ın sakladığı (retained) ve kendi zamanı olmadan gelen bir değer de, kanalın en yeni "
+"değeri değilse, kendi satırında buradadır: ne zaman ölçüldüğünü kimse bilmez, bu yüzden bir okuma"
+" değildir. Okumalar, kaydedilemeyen mesajlar yüzünden asla reddedilmez. Fazla eski diye "
+"reddedilenler dışında hepsi, son gelişlerinden 90 gün sonra silinir."
 
 msgid "A monthly task repeats on a day of the month; the others on none."
 msgstr "Aylık bir görev ayın bir gününde yinelenir; diğerleri hiçbirinde."
@@ -3199,6 +3205,12 @@ msgstr "Bir not en çok %(count)d karakterdir."
 
 msgid "A notice is filed at once: it has no later deadline."
 msgstr "Bildirim hemen verilir: daha sonraki bir son tarihi yoktur."
+
+msgid "A number of at most 1,000,000,000,000 in size."
+msgstr "Büyüklüğü en çok 1.000.000.000.000 olan bir sayı."
+
+msgid "A number other than 0, from 0.000000000001 to 1,000,000,000,000 in size."
+msgstr "0’dan farklı bir sayı, büyüklüğü 0,000000000001 ile 1.000.000.000.000 arasında."
 
 #, python-format
 msgid ""
@@ -3853,6 +3865,13 @@ msgid ""
 msgstr ""
 "Aralık dışındaki bir değer saklanır, işaretlenir ve hiçbir yerde kullanılmaz. Yeni bir kanalda "
 "boş: parametrenin alabileceği değerler."
+
+msgid ""
+"A value that waited at the broker, or here for the database, without a time of its own is stale: "
+"it came now, but nobody knows when it was measured."
+msgstr ""
+"Broker’da ya da burada veritabanı için beklemiş, kendi zamanı olmayan bir değer eskidir: şimdi "
+"geldi, ama ne zaman ölçüldüğünü kimse bilmiyor."
 
 msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "Uyarı ya da kritik bir değer alarm açar (Şirket › Alarmlar)."
@@ -18289,9 +18308,6 @@ msgstr ""
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Balıklar devir gününde ya da öncesinde stoklanmıştır."
 
-msgid "The gain is a number other than 0."
-msgstr "Kazanç, 0 dışında bir sayıdır."
-
 msgid "The global rule is never deleted: every unit must get a template. Change its template instead."
 msgstr "Genel kural asla silinmez: her birimin bir şablonu olmalı. Bunun yerine şablonunu değiştirin."
 
@@ -19645,9 +19661,6 @@ msgstr ""
 msgid "The uneaten share of the feed is between 0 and 50 %%."
 msgstr "Yemin yenmeyen payı %%0 ile %%50 arasındadır."
 
-msgid "The unit factor is a number other than 0."
-msgstr "Birim çarpanı, 0 dışında bir sayıdır."
-
 msgid "The unit the instrument sends, when it differs from the quantity’s."
 msgstr "Parametreninkinden farklıysa cihazın gönderdiği birim."
 
@@ -20069,6 +20082,23 @@ msgstr ""
 "metnin söylediğiyle listelenir; bilinmeyenler doğrulanmadı olarak işaretlenir ve kuruma sorular "
 "kaydındaki bir soruya dayanır. Altinn’de veya kurumun söylediği gibi bildirin ve burada "
 "yaptığınızı kaydedin."
+
+#, python-format
+msgid ""
+"These channels have no item name, so a list of items gives them nothing: %(channels)s. Retire "
+"them, save this, then give each its item name and set it active again."
+msgstr ""
+"Bu kanalların öğe adı yok, bu yüzden bir öğe listesi onlara hiçbir şey vermez: %(channels)s. "
+"Onları kullanımdan kaldırın, bunu kaydedin, sonra her birine öğe adını verip yeniden etkin yapın."
+
+#, python-format
+msgid ""
+"These channels have no value path, so one object gives them nothing: %(channels)s. Retire them, "
+"save this, then give each its value path and set it active again."
+msgstr ""
+"Bu kanalların değer yolu yok, bu yüzden tek bir nesne onlara hiçbir şey vermez: %(channels)s. "
+"Onları kullanımdan kaldırın, bunu kaydedin, sonra her birine değer yolunu verip yeniden etkin "
+"yapın."
 
 msgid "These days are all weekends or holidays: nothing would be charged."
 msgstr "Bu günlerin hepsi hafta sonu ya da tatil: hiçbir şey sayılmaz."

@@ -142,6 +142,11 @@ services:
       <<: *app-environment
       DB_USER: balik_owner
       DB_PASSWORD_FILE: /run/secrets/db_owner_password
+      # Where the proxy below listens: the deploy check refuses an address anyone may reach (core.E011) unless farm.env
+      # accepts it, before the proxy is started on it.
+      HTTPS_BIND: ${HTTPS_BIND:-127.0.0.1}
+      HTTP_BIND: ${HTTP_BIND:-127.0.0.1}
+      PUBLIC_ACCESS_ACCEPTED: ${PUBLIC_ACCESS_ACCEPTED:-0}
     secrets: [django_secret_key, django_audit_digest_key, db_owner_password, email_password]
     # The first to mount them, so both volumes start owned by the web image's user (a volume takes its first
     # container's folder): static for the files below, media for the web server's uploads.

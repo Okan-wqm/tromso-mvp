@@ -19,7 +19,7 @@
   </select>
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
-<p class="panel-help">{% trans "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole message on a row of its own and is kept for ever. Readings are never refused for the dead letters’ sake. The others are kept 90 days." %}</p>
+<p class="panel-help">{% trans "A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole message on a row of its own and is kept for ever. A value the broker had stored (a retained message) that comes without a time of its own is here too, on its own row, unless it is the channel’s newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came." %}</p>
 {% if rows %}
 <div class="table-wrap">
   <table class="data-table">

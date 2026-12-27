@@ -23,8 +23,8 @@ from farm.water.parameters import PH
 from core.widgets import MomentInput
 
 from . import bindings, quantities
-from .models import (AlarmRule, Binding, Calibration, Channel, Connection, Credential, Device, PayloadFormat, Shape,
-                     TimeUnit)
+from .models import (AlarmRule, Binding, Calibration, Channel, ChannelStatus, Connection, Credential, Device,
+                     PayloadFormat, Shape, TimeUnit)
 from .models.alarm import DEFAULT_FIXED
 
 DECIMAL = {'inputmode': 'decimal'}
@@ -63,6 +63,32 @@ FORMAT_TABS = [
 ]
 
 
+# How a channel finds its value in a message of each shape: the field that says it, and the one that has no meaning
+# there. A channel without its field is not read (sensors-ingest/src/config.rs `check` leaves it out): the channel's
+# own form asks for it, and the forms that put another shape under a channel refuse to leave one without (`unread`).
+READ_BY = {
+    Shape.OBJECT: ('value_path', gettext_lazy('Give the value’s path: the device’s payload format is one object.'),
+                   'item_name', gettext_lazy('No item name: the device’s payload format is one object.')),
+    Shape.ARRAY: ('item_name', gettext_lazy('Give the item’s name: the device’s payload format is a list of items.'),
+                  'value_path', gettext_lazy('No value path: the device’s payload format is a list of items.')),
+}
+
+
+def unread(shape, channels):
+    """Why a payload format of this shape may not come under these channels: the ones in use it would not be read for,
+    named with their devices; None when there is none."""
+    channels = channels.exclude(state=ChannelStatus.RETIRED).filter(**{READ_BY[shape][0]: ''})
+    names = ', '.join(f'{channel.device.code} {channel.code}'
+                      for channel in channels.select_related('device').order_by('device__code', 'code'))
+    if not names:
+        return None
+    if shape == Shape.ARRAY:
+        return _('These channels have no item name, so a list of items gives them nothing: %(channels)s. Retire them, '
+                 'save this, then give each its item name and set it active again.') % {'channels': names}
+    return _('These channels have no value path, so one object gives them nothing: %(channels)s. Retire them, save '
+             'this, then give each its value path and set it active again.') % {'channels': names}
+
+
 class PayloadFormatForm(TabbedForm):
     tabs = FORMAT_TABS
 
@@ -79,6 +105,15 @@ class PayloadFormatForm(TabbedForm):
             'name_key': gettext_lazy('A list of items: the key of an item that names its channel, e.g. n.'),
             'value_key': gettext_lazy('A list of items: the key of an item’s value, e.g. v.'),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('shape') and 'shape' in self.changed_data and not self.instance._state.adding:
+            why = unread(cleaned['shape'], Channel.objects.filter(device__payload_format=self.instance,
+                                                                  device__is_deleted=False))
+            if why:
+                self.add_error('shape', why)
+        return cleaned
 
 
 DEVICE_TABS = [
@@ -139,6 +174,10 @@ class DeviceForm(CodedFormMixin, TabbedForm):
                     'Channel %(code)s stores at least every %(heartbeat)d seconds, more often than the device would send: '
                     'lengthen its heartbeat first.') % {'code': channel.code, 'heartbeat': channel.heartbeat_s})
                 break
+        if payload_format and 'payload_format' in self.changed_data and not self.instance._state.adding:
+            why = unread(payload_format.shape, self.instance.channels.all())
+            if why:
+                self.add_error('payload_format', why)
         return cleaned
 
 
@@ -315,15 +354,11 @@ class ChannelForm(CodedFormMixin, TabbedForm):
             self.add_error('heartbeat_s', _('A heartbeat of %(heartbeat)d seconds is shorter than the %(interval)d '
                                             'seconds the device sends every.') % {
                 'heartbeat': heartbeat, 'interval': device.expected_interval_s})
-        shape = device.payload_format.shape
-        if shape == Shape.OBJECT and not cleaned.get('value_path'):
-            self.add_error('value_path', _('Give the value’s path: the device’s payload format is one object.'))
-        if shape == Shape.OBJECT and cleaned.get('item_name'):
-            self.add_error('item_name', _('No item name: the device’s payload format is one object.'))
-        if shape == Shape.ARRAY and not cleaned.get('item_name'):
-            self.add_error('item_name', _('Give the item’s name: the device’s payload format is a list of items.'))
-        if shape == Shape.ARRAY and cleaned.get('value_path'):
-            self.add_error('value_path', _('No value path: the device’s payload format is a list of items.'))
+        needed, give, unused, none = READ_BY[device.payload_format.shape]
+        if not cleaned.get(needed):
+            self.add_error(needed, give)
+        if cleaned.get(unused):
+            self.add_error(unused, none)
 
 
 class SiteClockDateTimeField(forms.DateTimeField):

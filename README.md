@@ -1491,11 +1491,14 @@ in `status` and `point_status`) makes it critical: the Small and Big cards, the 
 it holds), the water page's row (in both looks; a unit's row is the point that stands for it, `read.anchors`: its middle point,
 else an outlet, review 6, M2), Production units and the production overview say "Critical, no recent data" with that
 sentence. The alarms say it too, once per unit: a silent oxygen probe is its default "No fresh value" rule's critical
-alarm (Sensors); a typed oxygen sample grown old, or a unit with no oxygen probe watched by a "No fresh value" rule, is a
+alarm (Sensors); a typed oxygen sample grown old, or a unit whose oxygen no open critical of a sensor rule speaks for, is a
 critical alarm of the alarm system, "T-01: Dissolved oxygen (mg/L O₂): no recent data, 1 day old" (`alarms/sources.py`
-`_silent_subjects`, subject `system:unit:<unit>:no_fresh_oxygen`), never a second one beside the probe's where a rule
-that raises a critical at the channel's freshness covers it (`sensors.alarms.watched`; a farm's own warning or delayed
-rule, or the default lowered to a warning, never makes the critical wait or weaken: review 6, M1); it ends once the oxygen is fresh again, or "no fish in the unit any more". **Fish present
+`_silent_subjects`, subject `system:unit:<unit>:no_fresh_oxygen`), never raised beside the probe's own critical while that
+one IS open (`_silence_said`): a rule that only could raise one leaves it to the alarm system (a farm's own warning or
+delayed rule, the default lowered to a warning: review 6, M1; a rule raised back to critical, or a probe bound a moment
+ago that never sent: audit of 2026-12-26, ALM-1 and ALM-V1). Once open it ends only when the oxygen is fresh again, or
+"no fish in the unit any more", never because another alarm opened (`alarms/tests/test_critical_stays.py` keeps the table
+of every change that touches a silent probe). **Fish present
 guard** (the coordinator's call of 2026-11-23, against false alarms): all of it only where the unit holds fish; a fallow
 or empty unit stays grey "no recent data" and raises no alarm, and so do the sensors' default "No fresh value" rules
 (they hold only where their place's water concerns fish, `farm.water.read.with_fish`; a farm's own rule holds whatever

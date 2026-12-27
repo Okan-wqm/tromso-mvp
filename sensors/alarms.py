@@ -16,7 +16,8 @@ A pH channel's readings from before its pH scale was changed (`Channel.ph_scale_
 not compare a value with one of them, and a time above or below does not read them (the review of the water-chemistry
 audit of 2026-11-19, C1: the same water, 7.95 total then 8.08 NBS, read as a move of 0.13).
 An event opens once per rule and channel (a unique index), keeps its furthest value, and closes when the rule no longer
-holds.
+holds. A rule raised to critical while its event is open as a warning closes that event and opens another in the same
+pass, so the critical is raised and its people are told; a rule lowered leaves the open critical until it is over.
 
 An alarm belongs to the place (owner rule A1, portable sensors): only a channel bound now is checked, and with what it
 measured while bound there (`Binding.took`): a value from its previous place or from while it was out of the water does
@@ -101,6 +102,13 @@ def _further(rule, peak, value):
     return min(peak, value) if rule.kind == AlarmKind.LOW else max(peak, value)
 
 
+def _raised_since(rule, event):
+    """Whether the rule was raised to critical after the event opened: its alarm still says a warning (alarms/sources.py
+    `mirror` reads the severity once, when the alarm opens; an event with no alarm yet gets the rule's own)."""
+    alarm = getattr(event, 'alarm', None)
+    return alarm is not None and rule.severity == Severity.CRITICAL and alarm.severity != Severity.CRITICAL
+
+
 def _aside():
     """(quantities, channel ids) where the default "No fresh value" rule stands aside: a farm's own active "No fresh
     value" rule covers them, of the whole quantity or of the channel (the review of 2026-11-23, F4: one silent probe is
@@ -174,7 +182,7 @@ def evaluate(now=None, oxygen=None):
         known = oxygen.known() if rule.is_default and rule.quantity in OXYGEN and channels else None
         with transaction.atomic():
             open_events = {event.channel_no: event for event in AlarmEvent.objects.select_for_update(of=('self',))
-                           .filter(rule=rule, closed_at__isnull=True).select_related('binding')}
+                           .filter(rule=rule, closed_at__isnull=True).select_related('binding', 'alarm')}
             by_number = {channel.channel_no: channel for channel in channels}
             for number, event in list(open_events.items()):
                 channel = by_number.get(number)
@@ -192,6 +200,10 @@ def evaluate(now=None, oxygen=None):
                                       binding)
                 holds = holds and (fished is None or place_of(binding) in fished) and (
                     known is None or place_of(binding) not in known)
+                if holds and event is not None and _raised_since(rule, event):
+                    close(event, now)
+                    closed_count += 1
+                    event = None
                 if holds and event is None:
                     AlarmEvent.objects.create(rule=rule, channel_no=channel.channel_no, binding=binding, opened_at=now,
                                               peak=value)
@@ -259,33 +271,6 @@ def place_of(binding):
     return (water_read.EQUIPMENT, binding.equipment_id)
 
 
-def watched(codes, now=None):
-    """The places (`place_of`) where an active channel of a quantity of `codes` on an active device is bound now and a
-    rule that will itself raise a CRITICAL at the channel's freshness covers it: an active "No fresh value" rule, the
-    channel's own or its quantity's, critical, with no time past the freshness (`for_s` 0), and not a default standing
-    aside for a farm's own rule (`_aside`). A probe there that stops sending is that rule's to say, so the alarm system
-    raises no second alarm for the unit's water beside it (alarms/sources.py, the oxygen of a unit with fish that has no
-    fresh value: critical, owner decision of 2026-11-23). A farm's own warning or delayed rule, or the default lowered to
-    a warning, never makes the critical wait or weaken (review 6 of fresh-rule, M1). Four queries."""
-    now = now or timezone.now()
-    rules = AlarmRule.objects.filter(kind=AlarmKind.NO_DATA, is_active=True, severity=Severity.CRITICAL, for_s=0)
-    aside_quantities, aside_channels = _aside()
-    by_quantity = {(quantity, is_default) for quantity, is_default in
-                   rules.filter(channel__isnull=True).values_list('quantity', 'is_default')}
-    by_channel = set(rules.filter(channel__isnull=False).values_list('channel_id', flat=True))
-
-    def speaks(channel):
-        if channel.pk in by_channel or (channel.quantity, False) in by_quantity:
-            return True
-        return ((channel.quantity, True) in by_quantity and channel.quantity not in aside_quantities
-                and channel.pk not in aside_channels)
-
-    return {place_of(binding) for binding in Binding.objects.visible().at(now).filter(
-                channel__quantity__in=list(codes), channel__state=ChannelStatus.ACTIVE, channel__device__is_active=True)
-            .select_related('channel')
-            if speaks(binding.channel)}
-
-
 def close(event, at):
     """Closes an open event at `at` (never before it opened)."""
     event.closed_at = max(at, event.opened_at)
@@ -303,9 +288,8 @@ def uncovered():
     active "No fresh value" rule covers, its own or its quantity's (a default rule switched off, with its reason): a probe
     of theirs that stops sending raises no alarm of its own. The dissolved oxygen's are not listed: where such a probe
     stops, a unit with fish whose oxygen then has no fresh value is a critical alarm of the alarm system all the same,
-    unless a critical rule at the freshness says it (`watched`: a warning or delayed rule, or none, leaves it to the
-    alarm system; alarms/sources.py; review 2 of the branch, R5; review 6, M1). The system check sensors.W001 and the Alarm rules page list them.
-    Two queries."""
+    unless a sensor rule's critical about it is open (alarms/sources.py `_silent_subjects`; review 2 of the branch, R5;
+    review 6, M1). The system check sensors.W001 and the Alarm rules page list them. Two queries."""
     rules = AlarmRule.objects.filter(kind=AlarmKind.NO_DATA, is_active=True)
     quantities_covered = set(rules.filter(channel__isnull=True).values_list('quantity', flat=True))
     return list(Channel.objects.filter(quantity__in=[code for code in quantities.JUDGED_CODES if code not in OXYGEN],

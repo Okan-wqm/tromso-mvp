@@ -50,7 +50,7 @@ from farm.water import judge as water_judge, messages as water_messages, paramet
 from farm.water.read import LIMITED, OXYGEN
 from farm.water.evaluate import ALERTS, RANK, Status, judge, judge_range, worst
 from sensors import alarms as sensor_alarms, clock as sensor_clock
-from sensors.models import AlarmEvent, Binding, Channel, Device
+from sensors.models import AlarmEvent, AlarmKind, Binding, Channel, Device
 
 from . import clock, services
 from .place import UNIT_PREFIXES, bound, names_unit, unit_of_key, unit_subject, water_key, water_key_parts
@@ -852,22 +852,30 @@ def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels
     quantity) is a CRITICAL alarm of the alarm system, one per unit (subject `system:unit:<unit>:no_fresh_oxygen`), on
     the unit's site: "<unit>: Dissolved oxygen (mg/L O₂): no recent data, 3 hours old". Its on-delay runs from when the
     oxygen stopped being fresh (read.Silence.since). It stands aside, so one problem is one alarm:
-    - where an oxygen probe is bound to the unit's water (its own points or its system's) and a "No fresh value" rule
-      that raises a critical at the freshness covers it (sensors.alarms.watched; never a warning or delayed rule, nor
-      a default standing aside for one: review 6 of the branch, M1): that rule's alarm says it;
+    - while a sensor rule's critical "No fresh value" alarm about an oxygen probe of the unit's water (its own points or
+      its system's) IS open (`_silence_said`): that alarm says it. A rule that only could raise one says nothing yet: a
+      warning or delayed rule, a rule raised to critical while its warning is open, a probe bound a moment ago that never
+      sent (audit ALM-1, ALM-V1). The pass mirrors the sensor rules first, so there is no moment without either;
     - while the CRITICAL level of the water limits holds or is open on the unit's oxygen (`oxygen_levels`: an old
       oxygen value past its critical limit keeps that level, an alarm of its own; review 2 of the branch, R4 p5). An old
       value only past its warning limit is a warning level, so the critical stays here (review 3, N1).
-    It ends "restored" once the oxygen is fresh again (or something else says it), "no fish in the unit any more" once
+    It stands aside when it would be raised, never once it is open: an alarm of the unit's oxygen ends when the oxygen is
+    known again, not because another alarm opened beside it (its people would read "Restored" of a silent tank).
+    It ends "restored" once the oxygen is fresh again, "no fish in the unit any more" once
     the unit holds none, and never on a pass that could not read the unit or the live values."""
     oxygen = (parameters.OXYGEN_MG_L, parameters.OXYGEN_PCT)
-    watched = sensor_alarms.watched(oxygen, now)
+    said = _silence_said(oxygen)
+    already = set(AlarmSubjectState.objects.filter(key__in=[f'system:{unit_subject(unit.pk, NO_FRESH_OXYGEN)}'
+                                                           for unit in units], open_alarm__isnull=False)
+                  .values_list('key', flat=True))
     subjects = []
     for unit in units:
         found = found_water.get(unit.pk)
         looked = found is not None and unit.pk not in unevaluated
         silence = found.silent_oxygen if looked else None
-        holds = silence is not None and not (found.targets & watched) and str(unit.pk) not in oxygen_levels
+        holds = silence is not None and (
+            f'system:{unit_subject(unit.pk, NO_FRESH_OXYGEN)}' in already
+            or not (found.targets & said) and str(unit.pk) not in oxygen_levels)
         summary = ''
         if holds:
             with audit.source_language():
@@ -880,6 +888,15 @@ def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels
             subject.structural = ClearCause.STRUCTURAL
         subjects.append(subject)
     return subjects + _probe_subjects(oxygen_pass or sensor_alarms.OxygenPass(now), failed, now)
+
+
+def _silence_said(codes):
+    """The places (sensors.alarms.place_of) a sensor rule's CRITICAL "No fresh value" alarm about a probe of a quantity of
+    `codes` is open for now. One query."""
+    return {sensor_alarms.place_of(alarm.sensor_event.binding) for alarm in Alarm.objects.filter(
+                OPEN, source=Source.SENSOR_RULE, severity=Severity.CRITICAL, sensor_event__closed_at__isnull=True,
+                sensor_event__rule__kind=AlarmKind.NO_DATA, sensor_event__binding__isnull=False,
+                sensor_event__binding__channel__quantity__in=list(codes)).select_related('sensor_event__binding')}
 
 
 PROBE_PREFIX = f'{OXYGEN_PROBE_SILENT}:'

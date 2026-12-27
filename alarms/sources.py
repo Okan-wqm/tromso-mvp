@@ -42,7 +42,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from core import audit, sealing
-from farm.models import Tank, WaterLimit
+from farm.models import SamplingPoint, Tank, WaterLimit
 from farm.stock import read as stock_read
 from farm.templatetags.water import figure_past
 from farm.models.water_point import site_of
@@ -136,31 +136,35 @@ UNJUDGED = (Status.NO_LIMIT, Status.NOT_MEASURED)
 
 
 def _summary(point, reading, unit=None):
-    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)', in English at rest. A reading without a value of its own that
-    another fresh value judged (`decided`) names that value; a refused one judged on its limits' basis says "at least"
-    before it, as the page does; one whose status the unit's own stale value keeps says "last own value …, measure this
-    unit" (read.last_own)."""
+    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)', in English at rest: the value that decided the level and the point
+    it was measured at (`Reading.worse`: another value of the unit's water judged worse than the one shown, audit UI-V2;
+    a reading without a value of its own), never a healthy figure beside "critical". A refused one judged on its limits'
+    basis says "at least" before it, as the page does; one whose status the unit's own stale value keeps says "last own
+    value …, measure this unit" (read.last_own)."""
+    shown = reading.worse or reading
+    if reading.worse is not None:
+        at = shown.point if isinstance(shown.point, SamplingPoint) else None
+        point = at if at is None or not shown.sample.live or water_read.bound_at(shown) == at.pk else None
     owner = point.owner if point is not None else None
     with audit.source_language():
         label = str(parameters.get(reading.code).label)
         status = str(Status(reading.judged).label).lower()
-        shown = reading if reading.value is not None else reading.worse
         value = figure_past(shown) or shown.value        # a value judged past a bound says the decimals that prove it
-        if reading.value is not None and reading.refused and reading.derived:   # its limits' basis alone (F3-5)
+        if shown.refused and shown.derived:                                     # its limits' basis alone (F3-5)
             value = _('at least %(value)s') % {'value': value}
-        elif shown is reading and reading.bounds is not None and reading.bounds_why:
+        elif shown.bounds is not None and shown.bounds_why:
             # known only within bounds (an NH₃ whose salinity is not known): never its least as the value (R5-6)
             value = (f"{_('at least %(value)s') % {'value': value}} "
-                     f"({water_messages.judged_within(reading.bounds, reading.parameter.decimals, 'mg/L')})")
-        through = reading.through
-        if shown is reading and through is not None and (through.value is not None or through.bounds is not None):
+                     f"({water_messages.judged_within(shown.bounds, shown.parameter.decimals, 'mg/L')})")
+        through = shown.through
+        if through is not None and (through.value is not None or through.bounds is not None):
             # judged in its other unit (read.Context.judge): its figure, or its range within bounds (reviews 3 and 4, nits)
             unit_said = 'mg/L' if through.code == parameters.OXYGEN_MG_L else '%'
             value = (f'{value} ({figure_past(through) or through.value} {unit_said})' if through.value is not None else
                      f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})')
-        if shown is reading and reading.may_be:
-            status = str(water_messages.may_be_worse(reading.judged, reading.may_be, (reading.through or reading).bounds_for))
-        if point is None:                       # a unit read at its system's probes, no point anywhere (M1)
+        if shown.may_be:
+            status = str(water_messages.may_be_worse(shown.judged, shown.may_be, (shown.through or shown).bounds_for))
+        if point is None:                       # its system's own probes, which hang at no point (M1)
             said = f'{unit.code}, from its system: {label} {value} ({status})'
         else:
             said = f'{getattr(owner, "code", owner)} · {point.name}: {label} {value} ({status})'

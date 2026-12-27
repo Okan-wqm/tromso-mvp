@@ -179,7 +179,7 @@ class RefusalTests(SimpleTestCase):
         unsafe = run(start, DB_NAME='postgres', **{**PRODUCTION, 'DJANGO_ALLOWED_HOSTS': '*'})
         self.assertNotEqual(unsafe.returncode, 0)
         self.assertIn('The deploy check refused to start the server', unsafe.stderr)
-        self.assertIn('core.E011', unsafe.stderr)
+        self.assertIn('core.E012', unsafe.stderr)
         safe = run(start, DB_NAME='postgres', **PRODUCTION)
         self.assertEqual(safe.returncode, 0, safe.stdout + safe.stderr)
 

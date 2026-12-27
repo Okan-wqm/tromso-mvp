@@ -70,9 +70,10 @@ function shown(control: Control): string {
   return control.value;
 }
 
-// Not a part of what a form asks: the choices of a select, what a form says about itself or its last sending, and a figure
-// worked out from what is typed (data-worked-out: a weighing's estimate).
-const ASIDE = 'template, script, style, option, textarea, .errorlist, .form-error, [role="alert"], [role="status"], [data-worked-out]';
+// Not a part of what a form asks: the choices of a select, what a form says about itself or its last sending, whether a box
+// may stay empty (the new look's mark after a label), and a figure worked out from what is typed (data-worked-out: a
+// weighing's estimate).
+const ASIDE = 'template, script, style, option, textarea, .errorlist, .form-error, .ui-field-mark, [role="alert"], [role="status"], [data-worked-out]';
 
 /** The words in sight of `root`, without the asides. */
 function said(root: Element): string {

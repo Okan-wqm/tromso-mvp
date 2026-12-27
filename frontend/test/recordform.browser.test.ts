@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import type { Browser, Page } from 'playwright-core';
 
 import { BROWSERS, FIREFOXES, browser as launch, firefoxBrowser, skipWithout } from './browsers.js';
-import { axe, islandPage, serve, watchCsp } from './island-page.js';
+import { axe, islandPage, serve, TEXTS, watchCsp } from './island-page.js';
 
 const skipWithoutFirefox = () => (skipWithout(FIREFOXES) === false ? false : 'no Firefox on this machine');
 
@@ -39,7 +39,7 @@ const PROPS = {
 // travels hidden, as a create dialog's does.
 const TOKEN = '6f1c2e0a-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
 const weighing = (extra: Record<string, unknown> = {}) => ({
-  ...PROPS, updating: 'Updating…', ...extra,
+  ...PROPS, ...extra,
   form: { ...PROPS.form, hidden: [...PROPS.form.hidden, { name: 'token', value: TOKEN, kind: 'hidden' }],
     tabs: [{ key: 'weighing', label: 'Weighing', help: null, hasErrors: false, fieldsets: [{ label: '', help: null, fields: [
     { ...field('sample_count', 'Fish weighed', 'number'), widget: { kind: 'number', name: 'sample_count', value: '', attrs: { 'data-refresh': '_draft' } } },
@@ -56,17 +56,29 @@ const design = () => ({
     ] }] }],
 });
 
+/** The page the server answers a draft with: the same form, every field holding what was sent. */
+function echo(props: unknown, body: URLSearchParams): string {
+  const walk = (at: unknown): unknown => {
+    if (Array.isArray(at)) return at.map(walk);
+    if (!at || typeof at !== 'object') return at;
+    const copy = Object.fromEntries(Object.entries(at).map(([key, value]) => [key, walk(value)]));
+    if (typeof copy['name'] === 'string' && 'value' in copy && 'kind' in copy && body.has(copy['name'])) copy['value'] = body.get(copy['name']);
+    return copy;
+  };
+  return islandPage('recordform', walk(props), 'industry', 'en', 'Sampling weigh-in');
+}
+
 interface Submitted { draft: boolean; submitter: string | null }
 
 /** The page of `props` in `engine` (`touch`: a phone's screen, taps), every POST the server got kept (`posted`), and every
- * submit the page fired logged (`submits`: a draft's, with its marker, or a press's, with its submitter): what the gate
- * decided, seen before the browser and the server decide anything (review D4-2). The log is kept here, in the test, as
+ * sending the page started logged (`submits`: a draft's, a request of the page with its marker, or a press's, a submit with
+ * its submitter): what the gate decided, seen before the browser and the server decide anything (review D4-2). The log is kept here, in the test, as
  * each submit fires (a binding the page calls), so a page that navigated away has not taken it along (review D5-3); the
  * page keeps its own copy too (`__submits`), for a test that must read it in the middle of a task. */
-async function opened(engine: Browser, props: unknown, touch = false) {
+async function opened(engine: Browser, props: unknown, touch = false, drawn = (html: string) => html) {
   const posted: string[] = [];
   const logged: Submitted[] = [];
-  const server = await serve((theme, language) => islandPage('recordform', props, theme, language, 'Sampling weigh-in'), posted);
+  const server = await serve((theme, language) => islandPage('recordform', props, theme, language, 'Sampling weigh-in'), posted, (body) => drawn(echo(props, body)));
   const where = server.address();
   const context = await engine.newContext({ viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: touch });
   await context.exposeBinding('__submitted', (_source, entry: Submitted) => { logged.push(entry); });
@@ -74,12 +86,17 @@ async function opened(engine: Browser, props: unknown, touch = false) {
   await tab.addInitScript(() => {
     const log: Submitted[] = [];
     (window as unknown as { __submits: typeof log }).__submits = log;
-    document.addEventListener('submit', (event) => {
-      const form = event.target as HTMLFormElement;
-      const entry = { draft: Boolean(form.querySelector('input[data-draft]')), submitter: (event as SubmitEvent).submitter?.textContent ?? null };
+    const keep = (entry: Submitted) => {
       log.push(entry);
       void (window as unknown as { __submitted: (each: Submitted) => Promise<void> }).__submitted(entry);
-    }, true);
+    };
+    document.addEventListener('submit', (event) => { keep({ draft: false, submitter: (event as SubmitEvent).submitter?.textContent ?? null }); }, true);
+    const { fetch } = window;
+    window.fetch = (...request) => {
+      const body = request[1]?.body;
+      if (body instanceof FormData && body.has('_draft')) keep({ draft: true, submitter: null });
+      return fetch(...request);
+    };
   });
   await tab.goto(`http://127.0.0.1:${typeof where === 'object' && where ? where.port : 0}/page/industry/en`);
   await tab.waitForSelector('[data-island="recordform"][data-mounted] form');
@@ -128,7 +145,7 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
     const page = await opened(engine, weighing());
     try {
       await typed(page.tab, 'input[name="avg_weight_g"]', '60.5');
-      void page.tab.keyboard.press('Tab').catch(() => undefined);     // not awaited: the draft navigates
+      await page.tab.keyboard.press('Tab');
       await drafted(page.posted);
       assert.ok(page.submits().some((each) => each.draft), 'the page fired the draft');
     } finally {
@@ -152,7 +169,7 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       }
     });
   }
-  await t.test(`${name}: Save held down 150 ms right after typing a refresh field: no draft submit fires under it (D4-2)`, async () => {
+  await t.test(`${name}: Save held down 150 ms right after typing a refresh field: no draft starts under it (D4-2)`, async () => {
     const page = await opened(engine, weighing());
     try {
       await typed(page.tab, 'input[name="avg_weight_g"]', '62');
@@ -178,13 +195,12 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
         button.dispatchEvent(new PointerEvent('pointerup', { ...touch, button: 0 }));
         setTimeout(() => {
           field.blur();                     // the focus leaves the field: its change
-          // what the page sent at that moment: a draft submit here is the race (it may lose or win against the click)
-          const raced = (window as unknown as { __submits: { draft: boolean }[] }).__submits.some((each) => each.draft);
           button.click();                   // the tap's click
-          done(raced);
+          // what the page sent at that moment: a draft here is the race (it may lose or win against the click)
+          done((window as unknown as { __submits: { draft: boolean }[] }).__submits.some((each) => each.draft));
         }, 30);
       }));
-      assert.equal(drafting, false, 'no draft submit fired between the touch and its click');
+      assert.equal(drafting, false, 'no draft started between the touch and its click');
       const bodies = await saved(page.posted);
       assert.deepEqual(bodies.filter((body) => body.includes('_draft=')), [], `no draft: ${bodies.join(' | ')}`);
       assert.match(bodies.at(-1) ?? '', /avg_weight_g=66/);
@@ -213,19 +229,18 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
       await page.close();
     }
   });
-  await t.test(`${name}: Save pressed while a draft loads (the draft started before, by Tab) saves; the draft gives way (D4-3)`, async () => {
+  await t.test(`${name}: Save pressed while a draft loads (the draft started before, by Tab) waits for it and saves once (D4-3)`, async () => {
     const page = await opened(engine, weighing());
     try {
-      const box = await page.tab.locator('button[type="submit"]').boundingBox();
-      if (!box) throw new Error('no submit');
       await typed(page.tab, 'input[name="avg_weight_g"]', '64');
-      void page.tab.keyboard.press('Tab').catch(() => undefined);     // the draft starts; not awaited, the page navigates
-      await drafted(page.posted);                       // at the server, answered two seconds late: still loading
-      // a click by raw input: the page cannot be read while its draft navigates
-      await page.tab.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.tab.keyboard.press('Tab');
+      await drafted(page.posted);                       // at the server, answered two seconds late
+      await humanPress(page.tab, 'button[type="submit"]');
+      await humanPress(page.tab, 'button[type="submit"]');
       const bodies = await saved(page.posted);
-      assert.doesNotMatch(bodies.at(-1) ?? '', /_draft=/, `the last body is the save: ${bodies.join(' | ')}`);
-      assert.match(bodies.at(-1) ?? '', /avg_weight_g=64/);
+      assert.equal(bodies.length, 2, `the draft, then one save: ${bodies.join(' | ')}`);
+      assert.doesNotMatch(bodies[1] ?? '', /_draft=/);
+      assert.match(bodies[1] ?? '', /avg_weight_g=64/);
       await page.tab.waitForSelector('#posted', { timeout: 5000 });
     } finally {
       await page.close();
@@ -250,7 +265,7 @@ async function savesWin(t: TestContext, engine: Browser, name: string) {
 }
 
 /** What the gate decides at each of its edges, in the page (a press's events dispatched in the order the edge needs, the
- * form's sending held so the page stays): a draft held while a press lasts (`held`), a draft in the form (`sent`). Each
+ * form's sending held so the page stays): a draft held while a press lasts (`held`), a draft on its way (`sent`). Each
  * edge is pinned by a mutation that turns its subtest red (review D5-4): a pointer cancelled ends the press at once, Enter's
  * keyup ends it, a lost keyup ends it after a second, an Enter that composes (an IME) and a press of another button or
  * pointer are no press, and a new press is not ended by the fallback of the one before (D5-6). */
@@ -282,7 +297,10 @@ async function gateParts(t: TestContext, engine: Browser, name: string) {
             field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }));
           } else if (step === 'enter up') field.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
           else if (step.startsWith('wait ')) await new Promise((done) => setTimeout(done, Number(step.slice(5))));
-          else seen.push({ held: form.dataset.held !== undefined, sent: Boolean(form.querySelector('input[data-draft]')) });
+          else {
+            await new Promise((done) => setTimeout(done, 20));      // a change settles first (redraw.ts)
+            seen.push({ held: form.dataset.held !== undefined, sent: form.dataset.drafting !== undefined });
+          }
         }
         return seen;
       }, steps);
@@ -392,7 +410,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       }
     });
 
-    await t.test('back from a draft refresh the field that changed has the focus; a switched-off submit cannot be pressed', async () => {
+    await t.test('a whole page that answers a draft gives the field that changed the focus; a switched-off submit cannot be pressed', async () => {
       const page = await opened(browser, weighing({ focus: 'avg_weight_g', submitDisabled: true }));
       try {
         await page.tab.waitForFunction(() => document.activeElement?.getAttribute('name') === 'avg_weight_g', undefined, { timeout: 5000 });
@@ -402,29 +420,77 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       }
     });
 
-    await t.test('a draft closes the fields, says it is updating, never closes a button or the way back; Esc or history opens them', async () => {
+    await t.test('while a draft is out the fields stay open, it is said, and what is typed stays in its box with the focus and the caret (UI-2)', async () => {
       const page = await opened(browser, weighing());
       try {
-        await page.tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
-        await page.tab.fill('input[name="sample_count"]', '20');
-        await page.tab.press('input[name="sample_count"]', 'Tab');
-        await page.tab.waitForFunction(() => Boolean(document.querySelector('input[name="sample_count"]')?.closest('[inert]')), undefined, { timeout: 5000 });
-        assert.equal(await inert(page.tab, 'button[type="submit"]'), false, 'the submit stays pressable');
-        assert.equal(await inert(page.tab, 'a[href="/tasks/"]'), false, 'Cancel stays a way back');
-        assert.equal(await page.tab.evaluate(() => (document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled), false,
-          'a draft does not switch the submit off');
+        await typed(page.tab, 'input[name="sample_count"]', '20');
+        await page.tab.keyboard.press('Tab');
+        await drafted(page.posted);
+        assert.equal(await inert(page.tab, 'input[name="avg_weight_g"]'), false, 'the next box is open');
         assert.equal(await page.tab.locator('[role="status"]:has-text("Updating…")').count(), 1, 'said, politely, while it loads');
-        await page.tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-        assert.equal(await inert(page.tab, 'input[name="sample_count"]'), false, 'back from history: open');
-        assert.equal(await page.tab.locator('input[name="_draft"]').count(), 0);
+        await page.tab.locator('input[name="avg_weight_g"]').selectText();
+        await page.tab.keyboard.type('195');
+        await page.tab.keyboard.press('ArrowLeft');
+        await page.tab.waitForSelector('form:not([data-drafting])', { timeout: 5000 });
+        await page.tab.keyboard.type('.');
+        assert.deepEqual([await page.tab.inputValue('[name="sample_count"]'), await page.tab.inputValue('[name="avg_weight_g"]')], ['20', '19.5']);
+        assert.equal(await page.tab.evaluate(() => document.activeElement?.getAttribute('name')), 'avg_weight_g');
         assert.equal(await page.tab.locator('[role="status"]:has-text("Updating…")').count(), 0);
-        // a draft the person stops (Esc: the load is stopped, no page comes) opens the fields again
-        await page.tab.fill('input[name="sample_count"]', '21');
-        await page.tab.press('input[name="sample_count"]', 'Tab');
-        await page.tab.waitForFunction(() => Boolean(document.querySelector('input[name="sample_count"]')?.closest('[inert]')), undefined, { timeout: 5000 });
-        await page.tab.keyboard.press('Escape');
-        await page.tab.waitForFunction(() => !document.querySelector('input[name="sample_count"]')?.closest('[inert]'), undefined, { timeout: 5000 });
-        assert.equal(await page.tab.locator('input[name="_draft"]').count(), 0);
+        assert.equal(await page.tab.locator('[role="alert"]').count(), 0);
+        assert.equal(page.posted.length, 1, page.posted.join(' | '));
+        await page.tab.keyboard.press('Tab');       // left now: the box that draws the form asks for it with what was typed
+        const deadline = Date.now() + 5000;
+        while (page.posted.length < 2 && Date.now() < deadline) await pause(50);
+        assert.match(page.posted[1] ?? '', /avg_weight_g=19\.5.*_draft=avg_weight_g/);
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('a box the draft makes required keeps what is typed: the mark after its label is not what it is', async () => {
+      const optional: unknown = JSON.parse(JSON.stringify(weighing()).replaceAll('"required":true', '"required":false'));
+      const page = await opened(browser, optional, false, (html) => html.replaceAll('"required":false', '"required":true'));
+      try {
+        assert.equal(await page.tab.locator('label:has-text("Average weight") .ui-field-mark').count(), 1, 'optional at first');
+        await typed(page.tab, 'input[name="sample_count"]', '20');
+        await page.tab.keyboard.press('Tab');
+        await page.tab.locator('input[name="avg_weight_g"]').selectText();
+        await page.tab.keyboard.type('195');
+        await page.tab.waitForSelector('form[data-drafting]', { state: 'detached' });
+        assert.equal(await page.tab.locator('label:has-text("Average weight") .ui-field-mark').count(), 0, 'drawn as required');
+        assert.equal(await page.tab.inputValue('[name="avg_weight_g"]'), '195');
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('back from history nothing waits for a draft any more', async () => {
+      const page = await opened(browser, weighing());
+      try {
+        await typed(page.tab, 'input[name="sample_count"]', '20');
+        await page.tab.keyboard.press('Tab');
+        await drafted(page.posted);
+        await page.tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+        await page.tab.waitForSelector('form:not([data-drafting])', { timeout: 1000 });
+        assert.equal(await page.tab.inputValue('[name="sample_count"]'), '20');
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('a draft without an answer keeps the form, says so, and Save asks for it first', async () => {
+      const page = await opened(browser, weighing());
+      try {
+        await page.tab.route('**/*', (route) => route.request().method() === 'POST' ? route.abort() : route.continue());
+        await typed(page.tab, 'input[name="sample_count"]', '20');
+        await page.tab.keyboard.press('Tab');
+        await page.tab.waitForSelector(`[role="alert"]:has-text("${TEXTS.undrawn}")`, { timeout: 5000 });
+        assert.equal(await page.tab.inputValue('[name="sample_count"]'), '20');
+        await page.tab.unroute('**/*');
+        await humanPress(page.tab, 'button[type="submit"]');
+        const bodies = await saved(page.posted);
+        assert.deepEqual(bodies.map((body) => body.includes('_draft=')), [true, false], bodies.join(' | '));
+        assert.match(bodies[1] ?? '', /sample_count=20/);
       } finally {
         await page.close();
       }
@@ -433,14 +499,30 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
     await t.test('a draft is sent once however often its field says it changed', async () => {
       const page = await opened(browser, weighing());
       try {
-        await page.tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
         await page.tab.evaluate(() => {
           const input = document.querySelector('input[name="sample_count"]') as HTMLInputElement;
           input.value = '5';
           input.dispatchEvent(new Event('change', { bubbles: true }));
           input.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        assert.equal(await page.tab.locator('input[name="_draft"]').count(), 1);
+        await page.tab.waitForSelector('form:not([data-drafting])', { timeout: 5000 });
+        await pause(300);
+        assert.equal(page.posted.length, 1, page.posted.join(' | '));
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('a form of its own drawn again leaves the page\'s other form as it was typed', async () => {
+      const page = await opened(browser, design());
+      try {
+        await page.tab.locator('input[name="avg_weight_g"]').selectText();
+        await page.tab.keyboard.type('71');
+        await typed(page.tab, 'input[name="factors-0-name"]', 'Diet');
+        await page.tab.keyboard.press('Tab');
+        await page.tab.waitForSelector('form[action="/design"][data-drafting]', { timeout: 5000 });
+        await page.tab.waitForSelector('form[action="/design"]:not([data-drafting])', { timeout: 5000 });
+        assert.deepEqual([await page.tab.inputValue('[name="avg_weight_g"]'), await page.tab.inputValue('[name="factors-0-name"]')], ['71', 'Diet']);
       } finally {
         await page.close();
       }
@@ -482,24 +564,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       }
     });
 
-    await t.test('Esc stops a draft that is really loading: the page stays the form, its fields open again (D4-2)', async () => {
-      const page = await opened(browser, weighing());
-      try {
-        await page.tab.fill('input[name="sample_count"]', '20');
-        // not awaited: Playwright would wait for the navigation the Tab starts, until the draft's page came
-        void page.tab.press('input[name="sample_count"]', 'Tab').catch(() => undefined);
-        // the draft is at the server, which answers it two seconds late (the page cannot be read while it navigates)
-        await drafted(page.posted);
-        await page.tab.keyboard.press('Escape');
-        await pause(3000);
-        assert.equal(await page.tab.locator('#posted').count(), 0, 'the draft\'s page never came: the load was stopped');
-        assert.equal(await inert(page.tab, 'input[name="sample_count"]'), false, 'the fields are open');
-      } finally {
-        await page.close();
-      }
-    });
-
-    await t.test('a tap on Save right after typing a refresh field (a phone, a tablet): no draft submit fires (D4-1)', async () => {
+    await t.test('a tap on Save right after typing a refresh field (a phone, a tablet): no draft starts (D4-1)', async () => {
       const page = await opened(browser, weighing(), true);
       try {
         await typed(page.tab, 'input[name="avg_weight_g"]', '65');
@@ -507,7 +572,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
         const bodies = await saved(page.posted);
         // the page's submits as they fired, kept by the test (the page has navigated away since)
         assert.ok(page.submits().length, 'the tap submitted');
-        assert.deepEqual(page.submits().filter((each) => each.draft), [], 'no draft submit in the page');
+        assert.deepEqual(page.submits().filter((each) => each.draft), [], 'no draft in the page');
         assert.deepEqual(bodies.filter((body) => body.includes('_draft=')), [], `no draft reached the server: ${bodies.join(' | ')}`);
         assert.match(bodies.at(-1) ?? '', /avg_weight_g=65/);
       } finally {

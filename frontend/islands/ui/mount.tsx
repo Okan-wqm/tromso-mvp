@@ -12,7 +12,7 @@ import { I18nProvider } from 'react-aria-components';
 export const PRESSABLE_STYLE_ID = 'react-aria-pressable-style';
 
 export function readProps<P>(root: HTMLElement): P {
-  const block = root.dataset.props ? document.getElementById(root.dataset.props) : null;
+  const block = root.dataset.props ? root.ownerDocument.getElementById(root.dataset.props) : null;
   if (!block || block.getAttribute('type') !== 'application/json') {
     throw new Error(`island ${root.dataset.island ?? '?'}: its props block ${root.dataset.props ?? '(none)'} is missing`);
   }

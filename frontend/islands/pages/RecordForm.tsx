@@ -2,16 +2,19 @@
 // form as core/formpayload.py gives it, drawn field by field with the library's form components, its tabs, the History
 // tab of an existing record and its delete link. It posts the same names to the same address; the server is the only
 // validator and its errors come back in the next payload. Two behaviours of the old page are kept: a field whose value
-// changes the form (`data-refresh`) posts the form again with the draft marker, and a select whose options belong to
+// changes the form (`data-refresh`) asks the server for the form again as a draft, drawn in place while the person goes on
+// (frontend/redraw.ts), and a select whose options belong to
 // another field's value (`data-depends-on`) offers only those. A tab with a form template of its own adds its panels
 // (core/formpanels.py): tabs of their own before History, or more on one of the record's tabs after the record's form,
 // each a list saved apart (its own form), a table, finished charts (loaded only on a page that has them: a feeding table's
 // values over the weight), help, a one-button form or a link; and a refused save may ask the withdrawal guard's question
 // above the form (QuestionBox).
 import { type FocusEvent, type FormEvent, Fragment, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { FormWords } from '../ui/Field.js';
 import { tidy } from '../../date-input.js';
+import { DRAFT } from '../../redraw.js';
 import {
   Acknowledge, AuditItem, Button, Checkbox, CheckboxGroup, Chip, type ChipKind, EmptyState, FileField, FixedField, type IconName,
   LinkButton, LinkList, List, ListCellView, type ListColumn, ListItem, type ListRow, LoadingState, Notice, PermissionMatrix, RadioGroup,
@@ -72,12 +75,11 @@ export interface RecordFormProps {
   /** what a dialog says after its fields and rows, before its submit (what the fields will do: Move device's landing),
    * in a polite live region a draft's answer fills */
   after?: Block[];
-  /** the field to give the focus to: the one whose change asked for the draft refresh this page answers */
+  /** the field to give the focus to: the one whose change asked for the draft this whole page answers (a draft drawn in place
+   * leaves the focus where the person is) */
   focus?: string | null;
   /** the submit is switched off: the dialog says why (an experiment's design with errors cannot start) */
   submitDisabled?: boolean;
-  /** what the form says while a draft refresh loads (Updating…) */
-  updating?: string;
   /** what the form says when Esc stopped its save (it may already be recorded) */
   stopped?: string;
 }
@@ -232,14 +234,14 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
 
 /** The browser's own change event under the returned element (a box left with a new value, a choice made), not React's
  * onChange (each key typed): a draft refresh waits until the field is done, as the old page's (components.ts) does. */
-function useChange(handler: (target: HTMLInputElement | HTMLSelectElement) => void) {
+function useChange(handler: (target: HTMLInputElement | HTMLSelectElement, trusted: boolean) => void) {
   const holder = useRef<HTMLDivElement>(null);
   const latest = useRef(handler);
   latest.current = handler;
   useEffect(() => {
     const node = holder.current;
     if (!node) return undefined;
-    const listen = (event: Event) => latest.current(event.target as HTMLInputElement | HTMLSelectElement);
+    const listen = (event: Event) => latest.current(event.target as HTMLInputElement | HTMLSelectElement, event.isTrusted);
     node.addEventListener('change', listen);
     return () => node.removeEventListener('change', listen);
   }, []);
@@ -325,24 +327,32 @@ function GridOf({ part, optional }: { part: GridPart; optional: string }) {
 }
 
 /** A form of its own on the record's page (a feeding table, an experiment's design or places), saved as a whole. A field
- * that changes the form itself (data-refresh: the temperature columns, a factor's name) posts it again with the draft
- * marker, nothing saved, as the old page does. */
-function OwnForm({ block, csrfToken, optional }: { block: FormBlock; csrfToken: string; optional: string }) {
+ * that changes the form itself (data-refresh: the temperature columns, a factor's name) asks for it again as a draft,
+ * nothing saved; only this form of the page is drawn again (its fields made anew by `turn`: what the server answered is what
+ * they hold). */
+function OwnForm({ block: given, csrfToken, optional }: { block: FormBlock; csrfToken: string; optional: string }) {
+  const [{ block, turn }, draw] = useState({ block: given, turn: 0 });
+  const redrawn = (props: unknown): boolean => {
+    const next = ((props as RecordFormProps).panels ?? []).flatMap((panel) => panel.blocks)
+      .find((each): each is FormBlock => each.kind === 'form' && each.action === given.action);
+    if (next) flushSync(() => draw((was) => ({ block: next, turn: was.turn + 1 })));
+    return Boolean(next);
+  };
   // the fields that change the form itself, by name, with their marker (the widget's data-refresh: the field components
   // draw no data attribute of their own)
   const refresh = new Map(block.parts.flatMap((part) => (part.kind === 'fields' ? part.fields
     : part.kind === 'grid' ? part.rows.flatMap((row) => row.cells.flat()) : []))
     .filter((field) => field.widget.attrs['data-refresh']).map((field) => [field.widget.name, String(field.widget.attrs['data-refresh'])]));
-  const holder = useChange((target) => {
+  const holder = useChange((target, trusted) => {
     const marker = refresh.get(target.name);
-    if (marker && target.form) sendDraft(target.form, marker, target.name);
+    if (marker && target.form) sendDraft(target.form, marker, target.name, trusted);
   });
   return (
     <ServerForm action={block.action} csrfToken={csrfToken} label={block.label} formErrors={block.errors} noValidate
-      actions={<>{block.actions.map(buttonOf)}</>}>
+      redrawn={redrawn} actions={<>{block.actions.map(buttonOf)}</>}>
       {block.hidden.map((hidden) => <input key={hidden.name} type="hidden" name={hidden.name} value={str(hidden.value)} />)}
       <div className="ui-form-own" data-wide="" ref={holder} onBlur={tidied}>
-        {block.parts.map((part, index) => {
+        <Fragment key={turn}>{block.parts.map((part, index) => {
           switch (part.kind) {
             case 'fields':
               return <div key={index} className="ui-form-grid">{part.fields.map((field) => <FieldOf key={field.name} field={field} optional={optional} source={() => undefined} />)}</div>;
@@ -357,7 +367,7 @@ function OwnForm({ block, csrfToken, optional }: { block: FormBlock; csrfToken: 
             default:
               return null;
           }
-        })}
+        })}</Fragment>
       </div>
     </ServerForm>
   );
@@ -426,24 +436,43 @@ function PanelBlocks({ panel, label, csrfToken, optional }: { panel: Panel; labe
   return <div className="ui-form-panel">{panel.blocks.map((block, index) => <BlockOf key={`${block.kind}-${index}`} block={block} label={label} csrfToken={csrfToken} optional={optional} />)}</div>;
 }
 
-export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
-  question, panels = [], intro = [], danger = false, grid = null, last = [], after = [], focus = null, submitDisabled = false, updating, stopped }: RecordFormProps) {
+/** The record's form page. A draft of the record's form draws that form again in place (`turn` counts them); the page's other
+ * forms (its panels), its history and its delete link stay as they are, with what was typed in them. */
+export function RecordForm(given: RecordFormProps) {
+  const [{ props, turn }, draw] = useState({ props: given, turn: 0 });
+  const redrawn = (next: unknown): boolean => {
+    const answer = next as RecordFormProps;
+    if (answer.form?.action !== props.form.action) return false;
+    flushSync(() => draw((was) => ({ turn: was.turn + 1, props: { ...answer, csrfToken: was.props.csrfToken, focus: null,
+      ...(was.props.panels ? { panels: was.props.panels } : {}), history: was.props.history, delete: was.props.delete } })));
+    return true;
+  };
+  return <FormPage {...props} turn={turn} redrawn={redrawn} />;
+}
+
+function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
+  question, panels = [], intro = [], danger = false, grid = null, last = [], after = [], focus = null, submitDisabled = false, stopped,
+  turn, redrawn }: RecordFormProps & { turn: number; redrawn: (props: unknown) => boolean }) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
     if (field.widget.kind === 'select') initialValues[field.widget.name] = options(field.widget).find((option) => option.selected)?.value ?? '';
   }
-  const [values, setValues] = useState(initialValues);
+  // the choices made since the form was drawn; one drawn again starts from the server's answer
+  const [chosen, choose] = useState({ turn, values: initialValues });
+  const values = chosen.turn === turn ? chosen.values : initialValues;
   const refresh = new Set(fields.filter((field) => field.widget.attrs['data-refresh']).map((field) => field.widget.name));
   const changed = (event: FormEvent<HTMLDivElement>) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
-    if (target.name && target instanceof HTMLSelectElement) setValues((was) => ({ ...was, [target.name]: target.value }));
+    if (!target.name || !(target instanceof HTMLSelectElement)) return;
+    const { name, value } = target;
+    choose((was) => ({ turn, values: { ...(was.turn === turn ? was.values : initialValues), [name]: value } }));
   };
   // The old page's draft refresh (TabbedForm.refresh_on): the form again with what was entered, nothing saved.
-  const holder = useChange((target) => {
-    if (target.name && refresh.has(target.name) && target.form) sendDraft(target.form, '_draft', target.name);
+  const holder = useChange((target, trusted) => {
+    if (target.name && refresh.has(target.name) && target.form) sendDraft(target.form, DRAFT, target.name, trusted);
   });
-  // Back from a draft refresh: the field that changed has the focus again, as the classic dialog gave it back.
+  // A whole page that answers a draft (the server had something else to say than the form): the field that changed has the focus.
   useEffect(() => {
     if (focus) holder.current?.closest('form')?.querySelector<HTMLElement>(`[name="${CSS.escape(focus)}"]`)?.focus();
   }, [focus, holder]);
@@ -511,25 +540,26 @@ export function RecordForm({ form, csrfToken, submit, cancel, optional, tabsLabe
     ...(each.hasErrors ? { count: <Chip kind="critical">!</Chip> } : {}) })));
   const recordTabs = new Set(form.tabs.map((tab) => tab.key));
   const opened = (key: string | null | undefined) => (key && items.some((item) => item.id === key) ? key : undefined);
-  const [selected, select] = useState(form.tabs.find((tab) => tab.hasErrors)?.key ?? own.find((each) => each.hasErrors)?.key
-    ?? opened(openTab) ?? items[0]?.id ?? '');
+  const first = opened(openTab) ?? items[0]?.id ?? '';
+  const [wanted, select] = useState(form.tabs.find((tab) => tab.hasErrors)?.key ?? own.find((each) => each.hasErrors)?.key ?? first);
+  const selected = opened(wanted) ?? first;       // a form drawn again may have dropped the tab in sight
   const tabbed = items.length > 1;
   const recordForm = (body: ReactNode) => (
     <ServerForm action={form.action} csrfToken={csrfToken} formErrors={form.errors} label={submit} multipart={form.multipart} noValidate
-      updating={updating} stopped={stopped} actions={<>
+      redrawn={redrawn} stopped={stopped} actions={<>
         {remove ? <LinkButton href={remove.href} variant="danger-text">{remove.label}</LinkButton> : null}
         <LinkButton href={cancel.href}>{cancel.label}</LinkButton>
         <Button variant={danger ? 'danger' : 'primary'} type="submit" isDisabled={submitDisabled}>{submit}</Button>
       </>}>
-      {form.hidden.map((hidden) => <input key={hidden.name} type="hidden" name={hidden.name} value={str(hidden.value)} />)}
-      {intro.length ? <div data-wide=""><PanelBlocks panel={{ key: 'intro', label: null, tab: null, hasErrors: false, blocks: intro }}
+      {form.hidden.map((hidden) => <input key={`${hidden.name}-${turn}`} type="hidden" name={hidden.name} value={str(hidden.value)} />)}
+      {intro.length ? <div data-wide="" data-worked-out=""><PanelBlocks panel={{ key: 'intro', label: null, tab: null, hasErrors: false, blocks: intro }}
         label={submit} csrfToken={csrfToken} optional={optional} /></div> : null}
-      {question ? <div data-wide=""><QuestionBox question={question} /></div> : null}
-      <div className="ui-form-body" data-wide="" ref={holder} onChange={changed} onBlur={left}>{body}</div>
-      {grid ? <div data-wide=""><GridOf part={grid} optional={optional} /></div> : null}
+      {question ? <div key={`question-${turn}`} data-wide=""><QuestionBox question={question} /></div> : null}
+      <div className="ui-form-body" data-wide="" ref={holder} onChange={changed} onBlur={left}><Fragment key={turn}>{body}</Fragment></div>
+      {grid ? <div key={`grid-${turn}`} data-wide=""><GridOf part={grid} optional={optional} /></div> : null}
       {after.length ? <div data-wide="" aria-live="polite">{said ? <PanelBlocks panel={{ key: 'after', label: null, tab: null, hasErrors: false, blocks: after }}
         label={submit} csrfToken={csrfToken} optional={optional} /> : null}</div> : null}
-      {last.length ? <div className="ui-form-grid" data-wide="">{last.map(fieldOf)}</div> : null}
+      {last.length ? <div key={`last-${turn}`} className="ui-form-grid" data-wide="">{last.map(fieldOf)}</div> : null}
     </ServerForm>
   );
   // more on a record's tab: in sight while that tab is (every tab's while there are no tabs)

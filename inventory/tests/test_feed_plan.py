@@ -928,6 +928,19 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
             self.assertEqual(planned, store, user.username)
             self.assertEqual(store[(self.tromso.pk, self.f2.pk)], D(95))
 
+    def test_a_plan_of_confidential_work_moves_fish_in_the_systems_need_only(self):
+        """11-G6: A's transport from T-02 into the work's T-04 is the work's plan. The system counts its fish on in T-04; the
+        planner's reading keeps them in T-02 and names neither the plan nor the unit; the signed line makes up the kilos."""
+        HandlingPlanItem.objects.filter(unit=self.t2).update(destination_unit=self.t4, planned_count=500, date=self.ahead(3))
+        coming = [stay for stay in feed_plan.need().stays if stay.departure is not None]
+        self.assertEqual([(stay.unit, stay.batch, stay.fish) for stay in coming], [(self.t4, self.a, 500)])
+        page = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'})
+        self.assertNotContains(page, 'planned to')
+        self.assertNotContains(page, 'T-04')
+        for line in page.context['lines']:
+            self.assertEqual(sum((eater.kg for eater in line.eaters), D(0)) + line.hidden_kg, line.need_kg,
+                             (line.site.name, line.feed.name))
+
     def test_the_eaters_and_the_signed_line_add_up_to_the_need_of_every_row(self):
         # Review REVIEW-6 F6-2, the coordinator's call: one signed line, the row's need less its eaters' kilos,
         # whichever way confidential work makes them differ, so the eaters and the line always add up to the need.

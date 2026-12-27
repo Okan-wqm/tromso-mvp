@@ -186,8 +186,9 @@ def notices(request, plan, site_id=None):
         said.append(L.notice('incomplete', 'critical', ngettext(
             'The need of %(count)d batch in a unit is not counted to its horizon:',
             'The need of %(count)d batches in units is not counted to their horizon:', len(gaps)) % {'count': len(gaps)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {stay.why}' for stay in gaps]))
-    untargeted = [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None]
+            items=[f'{stay.label}: {stay.why}' for stay in gaps]))
+    untargeted = [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None
+                  and stay.departure is None]
     if untargeted:
         link = None
         if request.user.has_perm(SET_TARGET):
@@ -197,14 +198,14 @@ def notices(request, plan, site_id=None):
             '%(count)d batches in units have no target weight: each counted over %(days)s, today the first.',
             len(untargeted))
             % {'count': len(untargeted), 'days': days_text(plan.need.default_days)},
-            link=link, items=[f'{stay.unit.code} · {stay.batch.code}' for stay in untargeted]))
+            link=link, items=[stay.label for stay in untargeted]))
     short = [stay for stay in stays if stay.short_of_target]
     if short:
         said.append(L.notice('short', 'warning', ngettext(
             '%(count)d batch in a unit does not reach its target within the production plans’ horizon: counted to '
             'its end.', '%(count)d batches in units do not reach their target within the production plans’ horizon: '
             'counted to its end.', len(short)) % {'count': len(short)},
-            items=[f'{stay.unit.code} · {stay.batch.code}' for stay in short]))
+            items=[stay.label for stay in short]))
     # a plan read at a stand-in temperature, or at a measured one held that is not fresh, is said wherever its feed is
     # planned (the owner's rule, 2026-12-01). Of the person's own reading only, at the temperature they may read: of
     # confidential work they are not in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice
@@ -215,7 +216,7 @@ def notices(request, plan, site_id=None):
             '%(count)d batch in a unit is planned at a temperature not measured now:',
             '%(count)d batches in units are planned at a temperature not measured now:', len(standing))
             % {'count': len(standing)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]))
+            items=[f'{stay.label}: {temperature_note(stay)}' for stay in standing]))
     # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
     # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
     outside = [(stay, note) for stay, note in zip(stays, outside_notes(request.user, stays)) if note]
@@ -224,13 +225,21 @@ def notices(request, plan, site_id=None):
             '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
             '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
             'table:', len(outside)) % {'count': len(outside)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {note}' for stay, note in outside]))
+            items=[f'{stay.label}: {note}' for stay, note in outside]))
+    for key, kind, title, of in (
+            ('departures', 'info', _('Fish planned to leave are counted to that day, and a transport’s fish where they go:'),
+             lambda planned: [each.said for each in planned.departures]),
+            ('plans-not-counted', 'warning', _('Planned harvests and transports this plan cannot count:'),
+             lambda planned: planned.not_counted)):
+        items = [f'{stay.label}: {text}' for stay in stays if stay.planned is not None for text in of(stay.planned)]
+        if items:
+            said.append(L.notice(key, kind, title, items=items))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(
             'The safety margin of %(count)d batch in a unit is cut short:',
             'The safety margin of %(count)d batches in units is cut short:', len(margin)) % {'count': len(margin)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {stay.margin_why}' for stay in margin]))
+            items=[f'{stay.label}: {stay.margin_why}' for stay in margin]))
     return said
 
 
@@ -311,7 +320,7 @@ def eaters_section(request, line):
     for eater in line.eaters:
         stay = eater.stay
         cells = {
-            'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if figures else None,
+            'unit': L.cell(stay.label, href=growth_url(stay) if figures and stay.departure is None else None,
                            strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay)]),
             'until': L.cell(_day(stay.end)), 'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
             'kg': L.cell(quantity(eater.kg), strong=True)}
@@ -324,7 +333,7 @@ def eaters_section(request, line):
                       if stay.reached else target_text(stay.target_g) if stay.target_g is not None else _('No target'))
             cells.update({'fish': L.cell(fish(stay.fish)), 'weight': L.cell(grams(stay.weight_g)),
                           'target': L.cell(target)})
-        rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', cells))
+        rows.append(L.row('-'.join(map(str, stay.key)), cells))
     if line.hidden_kg:                 # the owner's one line of kilos (2026-12-03), signed: nothing else
         hidden = {'unit': L.cell(_('Difference from confidential work'), strong=True,
                                  sub=[_('The need here less the batches named above: what confidential work you may '

@@ -68,6 +68,17 @@ class Part:
     share: object
     forecast: object
     row: dict
+    departure: object = None      # the planned transport that brings the fish (forecast.Departure): not in the unit yet
+
+    @property
+    def key(self):
+        return f'{self.unit.pk}-{self.departure.item.pk}' if self.departure is not None else str(self.unit.pk)
+
+    @property
+    def label(self):
+        if self.departure is None:
+            return self.unit.code
+        return _('%(unit)s from %(date)s') % {'unit': self.unit.code, 'date': _day(self.departure.day)}
 
     @property
     def points(self):
@@ -89,6 +100,8 @@ class Part:
             return _('to the target on %(date)s') % {'date': _day(forecast.day)}
         if not points:
             return _('none planned: %(why)s') % {'why': self.why}
+        if forecast.curve.emptied is not None:
+            return _('up to %(date)s, when the last of its fish are planned to leave') % {'date': _day(points[-1].day)}
         if forecast.curve.why:
             return _('up to %(date)s, where its plan stops: %(why)s') % {'date': _day(points[-1].day), 'why': self.why}
         return _('over the horizon, to %(date)s') % {'date': _day(points[-1].day)}
@@ -118,6 +131,8 @@ def parts(request, batch):
         row = share_row(request, unit, share, plan, None, None, None)
         row['forecast'] = planned
         made.append(Part(unit, share, planned, _plan_date(row)))
+        # the fish of its planned transports, in the units they go to (11-G6)
+        made += [Part(arrival.unit, None, arrival.forecast, {}, arrival.departure) for arrival in planned.arrivals]
     return made, plan
 
 
@@ -175,13 +190,13 @@ def charts(batch, made, plan):
     for index, part in enumerate(made):
         colour, style = _colour(index)
         rows = plan_charts.days(part.forecast) if part.forecast.planned else []
-        units.append(C.series(f'unit-{part.unit.pk}', part.unit.code, colour, style,
+        units.append(C.series(f'unit-{part.key}', part.label, colour, style,
                               [(plan_charts.x_of(row, zone), row.values['average_weight_g']) for row in rows]))
         weights += [float(row.values['average_weight_g']) for row in rows]
-        keys.append(C.key(part.unit.code, colour, style))
+        keys.append(C.key(part.label, colour, style))
         if part.forecast.reached and rows:
             markers.append((at(part.forecast.day) + plan_charts.HALF_DAY, _('%(unit)s reaches the target on %(date)s') % {
-                'unit': part.unit.code, 'date': _day(part.forecast.day)}, False))
+                'unit': part.label, 'date': _day(part.forecast.day)}, False))
     guides = [(target, _('Target %(target)s') % {'target': grams(target)})] if target is not None else []
     place = f'{batch.code}'
     empty = str(words.NO_DAY_IS_PLANNED)
@@ -193,7 +208,7 @@ def charts(batch, made, plan):
                      axis=C.time_axis(zone, daily=True), unit='g', value_pattern=C.pattern(_('%(value)s g')),
                      decimals=weight_decimals(min(weights)) if weights else 1, series=units, keys=keys, guides=guides,
                      markers=markers, empty=empty,
-                     said=[(part.unit.code, f'{grams(part.forecast.now_g)} → {_reached(part)}') for part in made],
+                     said=[(part.label, f'{grams(part.forecast.now_g)} → {_reached(part)}') for part in made],
                      caption=' '.join(each for each in (
                          str(_('Every line is the plan ahead from today’s estimate, by the protocol and the temperature '
                                'profile in force for the batch in that unit; without one, the unit’s measured '
@@ -242,7 +257,7 @@ def charts(batch, made, plan):
     for part in made[:MAX_SMALL]:
         drawn = plan_charts.growth_chart(forecasts.Plan(part.forecast, (), None, part.forecast.start, batch), part.unit,
                                          batch, target)
-        small.append({**drawn, 'key': f'growth-{part.unit.pk}', 'span': 6, 'title': part.unit.code})
+        small.append({**drawn, 'key': f'growth-{part.key}', 'span': 6, 'title': part.label})
     items = [growth, feed, to_date_chart, *small]
     times = [x for item in items for x in item['times']]
     for item in items:
@@ -274,7 +289,7 @@ def _uses_cell(part, outside=''):
     return L.cell(feed_kg(sum((use.kg for use in uses), 0)) if uses else DASH, sub=[part.covers(), *(
         _('%(feed)s: %(kilos)s, %(first)s–%(last)s') % {'feed': use.feed.name, 'kilos': feed_kg(use.kg),
                                                        'first': _day(use.first), 'last': _day(use.last)}
-        for use in uses), *sources, *outside], alert=L.chip('warning', note) if note else None)
+        for use in uses), *sources, *forecast.departures_said, *outside], alert=L.chip('warning', note) if note else None)
 
 
 def _at_stand_in(made):
@@ -296,7 +311,7 @@ def _covers(made, plan):
         if plan is not None else _('over the horizon'))
     short = [part for part in made if not (part.forecast.reached and part.points)
              and (plan is not None or not part.points or part.forecast.curve.why)]
-    return '; '.join([str(said), *(f'{part.unit.code}: {part.covers()}' for part in short)])
+    return '; '.join([str(said), *(f'{part.label}: {part.covers()}' for part in short)])
 
 
 def survival_said(life):
@@ -327,19 +342,21 @@ def props(request, context):
     # the days fed outside the table as said to the reader (REVIEW-2 of core-fixes-4+5, pre-landing M1): one question
     said = forecasts.outside_words(request.user, [part.forecast for part in made])
     for part, outside in zip(made, said):
-        actions = [L.link(part.row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
-        if part.row['plan_harvest_url']:
+        actions = ([L.link(part.row['growth_url'], str(words.GROWTH_PLAN), 'chart-line', labelled=True)]
+                   if part.departure is None else [])
+        if part.row.get('plan_harvest_url'):
             actions.append(L.link(part.row['plan_harvest_url'], str(words.PLAN_HARVEST), 'calendar', labelled=True))
-        rows.append(L.row(f'unit-{part.unit.pk}', {
-            'unit': L.cell(part.unit.code, strong=True, sub=[str(part.unit.production_department)]),
-            'fish': L.cell(fish(part.share.count)), 'now': L.cell(grams(part.forecast.now_g)),
-            'reached': L.cell(_reached(part)), 'expected': L.cell(_day(part.row['expected'])),
+        rows.append(L.row(f'unit-{part.key}', {
+            'unit': L.cell(part.label, strong=True, sub=[str(part.unit.production_department)]),
+            'fish': L.cell(fish(part.share.count if part.share is not None else round(part.forecast.fish))), 'now': L.cell(grams(part.forecast.now_g)),
+            'reached': L.cell(_reached(part)), 'expected': L.cell(_day(part.row.get('expected'))),
             'feed': _uses_cell(part, outside)}, actions))
     if batch is not None and made:
-        count = sum(part.share.count for part in made)
+        here = [part for part in made if part.departure is None]
+        count = sum(part.share.count for part in here)
         lines.append(ngettext('%(batch)s is in %(units)d unit with %(fish)s fish.',
-                              '%(batch)s is in %(units)d units with %(fish)s fish.', len(made)) % {
-            'batch': batch.code, 'units': len(made), 'fish': fish(count)})
+                              '%(batch)s is in %(units)d units with %(fish)s fish.', len(here)) % {
+            'batch': batch.code, 'units': len(here), 'fish': fish(count)})
         lines.append(survival_said(made[0].share.batch_life))
         if plan is None:
             lines.append(str(words.NO_TARGET_THE_PLANS_RUN_THEIR_HORIZON))
@@ -362,7 +379,7 @@ def props(request, context):
             for use in uses], lines=[] if uses else [str(words.NO_DAY_IS_PLANNED)]))
     empty = str(words.CHOOSE_A_BATCH) if batch is None else str(words.THE_BATCH_IS_IN_NO_UNIT_NOW)
     # the units planned at a stand-in temperature, as a warning above the page (REVIEW-6 N-2)
-    standing_in = [part.unit.code for part in made if part.forecast.stand_in is not None] if batch is not None else []
+    standing_in = [part.label for part in made if part.forecast.stand_in is not None] if batch is not None else []
     warned = [L.notice('stand-in', 'warning', _('Planned at a stand-in temperature, nothing measured: %(units)s — record a '
                                                   'temperature.') % {'units': ', '.join(standing_in)})] if standing_in else []
     notices = warned + [L.notice('back', 'neutral', str(words.THE_BATCH_PLAN_SAYS),

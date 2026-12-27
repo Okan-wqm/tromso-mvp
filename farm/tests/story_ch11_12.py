@@ -318,13 +318,13 @@ class HarvestReportStory(WaterHealthStory):
         # 0.3005689 × 0.95 ÷ 380 = 0.7514 g, to 56.3585 g; and so on each day, 95 % eaten, FCR 1.00. 17.12: 10.2543 °C,
         # 57.1217 g; 18.12: 57.8969 g; 19.12: 58.6843 g. 20, 21 and 22.12 are the fast of the harvest planned for 22.12
         # (48 hours before its day, and the day itself): no feed, no growth. 23.12: 59.4841 g, the target reached. Feed to
-        # it 0.3006 + 0.3053 + 0.3101 + 0.3150 + 0.3199 = 1.5508 kg; FCR on feed given and economic FCR 1 ÷ 0.95 = 1.0526
+        # it 0.3006 + 0.3053 + 0.3101 + 0.3150 + 0.2778 (330 fish: 50 leave on 22.12, 11-G6) = 1.5087 kg; FCR on feed given and economic FCR 1 ÷ 0.95 = 1.0526
         # (no deaths expected). Plan harvest starts on that day: 380 fish × 59 g = 22.420 kg.
         row = row_of(tank)
         forecast = row['forecast']
         t.assertEqual((forecast.day, round(forecast.curve.feed_kg, 4), round(forecast.curve.economic_fcr, 4),
                        round(forecast.curve.fcr_on_feed_given, 4)),
-                      (date(2026, 12, 23), D('1.5508'), D('1.0526'), D('1.0526')))
+                      (date(2026, 12, 23), D('1.5087'), D('1.0526'), D('1.0526')))
         t.assertEqual(row['forecast_said']['lines'][0], 'target on 23.12.2026, on the temperature profile Test salmon water')
         t.assertEqual((row['prefill']['planned_count'], row['prefill']['planned_kg']), (380, D('22.420')))
         t.assertIn('date=2026-12-23', row['plan_harvest_url'])       # inside the bath's withdrawal (11-G5)
@@ -358,9 +358,9 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual((line.on_hand, line.runs_out, line.order_by, line.lead.days, line.status, line.expired_kg,
                        line.expiring[1]),
                       (D('2089.682'), None, None, 3, 'warning', D(20), date(2026, 12, 20)))
-        # counted for 380 fish after 22.12, though 50 are planned to leave that day (11-G6)
+        # the 50 fish planned to leave on 22.12 are not fed after it (11-G6): 5.0474 less 50/380 of the 3.8165 kg from 23.12 on
         (eater,) = [each for each in line.eaters if each.stay.unit == tank]
-        t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('5.0474'), date(2026, 12, 16), date(2027, 1, 2)))
+        t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('4.5452'), date(2026, 12, 16), date(2027, 1, 2)))
         t.assertEqual({each.stay.unit for each in line.eaters}, {tank, tt03})
         drill = reverse('inventory:feed_plan_line', args=[north.pk, f['grower'].pk])
         t.assertEqual(admin.get(drill).context['line'].on_hand, D('2089.682'))

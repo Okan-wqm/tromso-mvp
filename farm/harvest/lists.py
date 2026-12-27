@@ -173,6 +173,8 @@ def forecast_said(forecast, outside=''):
     if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)
         said['lines'].append(str(forecast.stand_in_note))
         said['warn'] = True
+    said['lines'] += forecast.departures_said                # fish planned to leave, and plans not counted (11-G6)
+    said['warn'] = said['warn'] or bool(forecast.not_counted)
     if outside:                                             # its estimate counted feed outside the table (8-G1)
         said['lines'].append(outside)
         said['warn'] = True

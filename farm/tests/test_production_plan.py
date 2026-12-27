@@ -1117,8 +1117,8 @@ class ReviewOneTests(PlanTestCase):
         self.assertTrue(statements <= {'SELECT', 'SAVEPOINT', 'RELEASE'}, statements)
         self.assertEqual(sorted(found), sorted([
             'unit_id', 'unit', 'batch_id', 'batch', 'start_day', 'start_weight_g', 'start_fish', 'horizon_days',
-            'as_recorded', 'target_g', 'target_day', 'why', 'feed_kg', 'eaten_kg', 'uneaten_kg', 'fcr_on_feed_given',
-            'economic_fcr', 'protocols', 'temperature_profiles', 'temperature_held_c', 'history_from', 'days', 'measured']))
+            'as_recorded', 'target_g', 'target_day', 'why', 'planned_departures', 'feed_kg', 'eaten_kg', 'uneaten_kg',
+            'fcr_on_feed_given', 'economic_fcr', 'protocols', 'temperature_profiles', 'temperature_held_c', 'history_from', 'days', 'measured']))
         self.assertEqual(sorted(found['days'][0]), sorted([
             'day', 'weight_g', 'fish', 'biomass_kg', 'feed_kg', 'eaten_kg', 'uneaten_kg', 'growth_kg',
             'feed_to_date_kg', 'fcr', 'uneaten_pct', 'temperature_c', 'temperature_source', 'fasting']))

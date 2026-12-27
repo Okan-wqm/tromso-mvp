@@ -126,6 +126,7 @@ def lines(unit, batch, target_g, found):
             said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
                           'default temperature for rations (Platform settings).') % {
                 'temperature': celsius(stand_in.value_c)})
+    said += forecast.departures_said                                     # the fish open plans take away (11-G6)
     said += [ProfileGap(profile).why() for profile in forecast.gaps]     # a profile in force without points, read past
     if forecast.as_recorded:
         said.append(_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '

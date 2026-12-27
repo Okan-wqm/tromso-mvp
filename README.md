@@ -3633,6 +3633,9 @@ from the Storage overview and from Production plans. Computed on read, once per 
   measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere;
   the page names the batches planned at such a stand-in (or at a measured temperature that is not fresh) on a notice
   and with a warning on their line (the owner's rule, 2026-12-01), but for confidential work (below).
+  Fish an open plan takes away (11-G6) are counted to the end of its day; a transport's are counted on from the next, a
+  line of their own in the unit they go to, on that site's stock ("planned to come on ..."). A plan of confidential work
+  moves its fish in the system's need only.
   A plan that stops before its target (no protocol, a weight outside the bands, a profile's temperature outside the
   table from tomorrow) is counted to its stop and listed with the projection's reason; its rows are warned.
 - **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
@@ -3785,7 +3788,9 @@ longer in stock follow. **The estimated weight now** is the feeding protocols' e
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
 temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
 band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
-transport gives no feed and no growth, and the first day of a fast that starts inside it is given the share of its
+transport gives no feed and no growth; the fish an open plan takes away leave at the end of its day, and a transport's go
+on in the unit they go to (`Forecast.departures`, `arrivals`; 11-G6), while a plan that is overdue, gives no number of fish or
+has no destination yet keeps them, and the pages say so (a plan from a past start keeps every fish); the first day of a fast that starts inside it is given the share of its
 ration before the fast's start (`Basis.day_sfr_pct`, `farm/tests/test_fast_first_day.py`); no protocol, a weight outside the bands or a temperature outside the table stops
 it with the reason, never a default rate, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
 730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the

@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
@@ -5,9 +7,11 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.core.exceptions import PermissionDenied
 from django.db import DataError, OperationalError
-from django.urls import Resolver404, resolve
+from django.http import HttpResponseRedirect
+from django.urls import Resolver404, resolve, reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 from django.views.defaults import bad_request
 
@@ -19,8 +23,8 @@ from . import navigation, platform
 SIGNED_IN, USED, WORKED = 'session_signed_in', 'session_used', 'session_worked'
 POLL = 'X-Poll'                 # the header frontend/poll.ts sends with a poll: no use of the session
 # A form sent after its session ended (REVIEW-1 M6): the sign-in page and the first page after it say it was not saved.
-# A mark in the session (the moment it was made, and whose form it was), never in an address (REVIEW-2 L2), dropped after
-# UNSAVED_MINUTES.
+# A mark in the session (the moment it was made, whose form it was, and the page it was sent from), never in an address
+# (REVIEW-2 L2), dropped after UNSAVED_MINUTES.
 UNSAVED = 'unsaved'
 UNSAVED_MINUTES = 30
 # Who signed in last on this browser, as a cookie that outlives the session (a keyed hash of their id, never the id):
@@ -31,6 +35,18 @@ SIGNED_IN_AS = 'signed_in_as'
 def signed_in_as(user):
     """The browser's mark of `user` (SIGNED_IN_AS): a keyed hash of their id."""
     return salted_hmac('core.middleware.signed_in_as', str(user.pk), algorithm='sha256').hexdigest()
+
+
+def sent_from(request):
+    """The page a request came from, by its Referer: its address within this site; None for another site's, for none, and
+    for the request's own address."""
+    referer = request.headers.get('Referer', '')
+    if not url_has_allowed_host_and_scheme(referer, {request.get_host()}, require_https=request.is_secure()):
+        return None
+    page = urlsplit(referer)
+    if page.path == request.path or not page.path.startswith('/'):
+        return None
+    return '/' + page.path.lstrip('/\\') + (f'?{page.query}' if page.query else '')
 
 
 def renew_seconds():
@@ -158,10 +174,11 @@ class _Said:
 
 
 def _mark(session):
-    """(the moment, whose form) of the session's mark, or None (none, or one of another shape: dropped)."""
+    """(the moment, whose form, the page it was sent from or None) of the session's mark, or None (none, or one of
+    another shape: dropped). A mark a server before COR-1 made has no page."""
     marked = session.get(UNSAVED)
-    if isinstance(marked, list) and len(marked) == 2:
-        return marked
+    if isinstance(marked, list) and len(marked) in (2, 3):
+        return [*marked, None][:3]
     if marked is not None:
         del session[UNSAVED]
     return None
@@ -178,7 +195,10 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     page, a reload, or any address typed say nothing (REVIEW-2 L2: the mark lived in the address, so after the meal was
     entered again and saved, Back said "NOT saved" again and invited a second meal). It is for the person whose form it
     was, the one last signed in on the browser (SIGNED_IN_AS): someone else signing in there is never told, and the mark
-    goes (REVIEW-2 NIT A)."""
+    goes (REVIEW-2 NIT A).
+
+    A button's own address (Clock in, Acknowledge) only takes a form sent, so the way back to it was an empty page
+    (405, COR-1): the person is taken to the page that held the button, which says the notice, or to the overview."""
 
     # Forms that save nothing the person entered: Sign out.
     SAVES_NOTHING = frozenset({'logout'})
@@ -195,7 +215,7 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
         marked = _mark(request.session)
         if marked is None:
             return None
-        when, whose = marked
+        when, whose, _page = marked
         if timezone.now().timestamp() - when > UNSAVED_MINUTES * 60:
             del request.session[UNSAVED]
             return None
@@ -210,17 +230,41 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
     def handle_no_permission(self, request, view_func):
         response = super().handle_no_permission(request, view_func)
         if request.method not in ('GET', 'HEAD', 'OPTIONS') and not self.saves_nothing(request):
-            request.session[UNSAVED] = [timezone.now().timestamp(), request.COOKIES.get(SIGNED_IN_AS, '')]
+            request.session[UNSAVED] = [timezone.now().timestamp(), request.COOKIES.get(SIGNED_IN_AS, ''),
+                                        sent_from(request)]
         return response
 
     def process_response(self, request, response):
         """A sign-in's answer tells the browser who signed in (SIGNED_IN_AS; `signed_in`), for as long as a session may
-        last."""
+        last. An empty answer to a person who opened a button's address is the page to go to instead (`page_for`)."""
+        if response.status_code == 405:
+            page = self.page_for(request)
+            if page:
+                response = HttpResponseRedirect(page)
         mine = getattr(request, 'signed_in_as', None)
         if mine and request.COOKIES.get(SIGNED_IN_AS) != mine:
             response.set_cookie(SIGNED_IN_AS, mine, max_age=settings.SESSION_MAX_DAYS * 24 * 60 * 60, httponly=True,
                                 secure=settings.SESSION_COOKIE_SECURE, samesite='Lax')
         return response
+
+    @staticmethod
+    def page_for(request):
+        """Where a signed-in person goes from an address that only takes a form sent: back to the page their unsaved form
+        was sent from, else to the overview; never to the same address again. Only when the browser opens it as a page:
+        the way back of a sign-in, or an address typed or kept (the browser says so: Sec-Fetch-Dest). A poll, a dialog's
+        request and a script's keep the plain refusal."""
+        user = getattr(request, 'user', None)
+        if request.method != 'GET' or user is None or not user.is_authenticated \
+                or request.headers.get(POLL) or request.headers.get('X-Modal'):
+            return None
+        marked = _mark(request.session)
+        if marked is None and request.headers.get('Sec-Fetch-Dest') != 'document':
+            return None
+        home = reverse('home')
+        page = marked[2] if marked else None
+        if not page or urlsplit(page).path == request.path:
+            page = home
+        return page if urlsplit(page).path != request.path else None
 
     def saves_nothing(self, request):
         try:
@@ -284,7 +328,8 @@ CROSSED = {'40P01', '40001'}
 class CrossedWritesMiddleware:
     """The backstop of the lock order (core.softdelete, LOCK ORDER): a write the database aborted for another one at the
     same moment rolled back whole, so nothing was saved; the person is told to send it again and comes back to the page
-    they sent it from, instead of a server error. Any other database error stays a fault."""
+    they sent it from (a button's own address, Complete or Clock in, is no page: COR-9), instead of a server error. Any
+    other database error stays a fault."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -299,4 +344,4 @@ class CrossedWritesMiddleware:
             return None
         from .crud import done
         messages.error(request, gettext('Someone else saved at the same moment: nothing was saved. Send it again.'))
-        return done(request, request.get_full_path())
+        return done(request, sent_from(request) or request.get_full_path())

@@ -96,3 +96,22 @@ class CrossedWritesTests(TransactionTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'Someone else saved at the same moment: nothing was saved. Send it again.')
         self.assertEqual(Site.objects.get().name, 'Bergen')
+
+    def test_a_button_comes_back_to_the_page_that_held_it(self):
+        """COR-9: a button's address only takes a form sent; the person was led there, to an empty page (405), and the
+        sentence waited for some later page."""
+        from unittest import mock
+
+        import psycopg
+        from django.db import OperationalError
+
+        def aborted(*args, **kwargs):
+            raise OperationalError('deadlock') from psycopg.errors.DeadlockDetected('deadlock detected')
+        client = Client()
+        client.force_login(self.user)
+        held = reverse('hr:production_attendancerecord_list')
+        with mock.patch('hr.services.clock_in', aborted):
+            response = client.post(reverse('hr:production_punch', args=['in']), follow=True,
+                                   headers={'referer': f'http://testserver{held}'})
+        self.assertEqual([where for where, _ in response.redirect_chain], [held])
+        self.assertContains(response, 'Someone else saved at the same moment: nothing was saved. Send it again.')

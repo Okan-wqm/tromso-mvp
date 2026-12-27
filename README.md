@@ -6990,7 +6990,11 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped. It is for the
   person whose form it was (NIT A): a sign-in tells the browser who signed in (the cookie `signed_in_as`, a keyed hash
   of their id, kept as long as a session may last), the mark names them, and anyone else signing in on that browser is
-  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
+  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). **A button's own address** (Clock in,
+  Acknowledge, Start a task) only takes a form sent, so the way back to it was an empty page (COR-1): the mark also holds
+  the page the button was on (`sent_from`, this site's own addresses only), and the person is taken there, or to the
+  overview; an address of that kind typed or kept in the browser opens the overview, while a poll, a dialog and a
+  script's request keep the plain refusal (405). Open: the form itself is not kept across the sign-in (a short-lived copy
   for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
   given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
@@ -8553,8 +8557,8 @@ up (production departments, then sites: a unit's save, `Tank._lock_place`). A de
 deepest first and the record last (`lock_along`), a restore the same, so a department deleted while one of its units
 is saved waits for the save instead of deadlocking (merge review, finding 1). A cycle no write can foresee is still
 failed by the database, whole: a deadlock or a serialization failure on a write comes back as "Someone else saved at
-the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`), never a
-server error.
+the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`; for a
+button, the page that held it), never a server error.
 
 **A NUL character**, which PostgreSQL's text cannot hold, never fails a page (`core.middleware.NulMiddleware`): in an
 address (`?q=%00`) it is dropped before anything reads the address, a cookie that holds one is taken as not given, a form

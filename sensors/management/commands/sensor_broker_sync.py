@@ -8,7 +8,7 @@ credentials and topics reach Mosquitto, so the database stays the only source of
 
 A user name is written once: with a credential named as a connection or as a line of `--extra`, Mosquitto would take the
 later line and lock the other out, so nothing is written and the credential is named (`refuse_shared`; the database
-refuses the first since sensors/0023, and knows nothing of the second).
+refuses the first itself (trg_sensors_broker_user_once), and knows nothing of the second).
 
 By default both go to SENSORS_BROKER_AUTH_DIR, which the broker container mounts at /mosquitto/auth; its entrypoint
 reloads them within 5 s (sensors-ingest/mosquitto, spike S0f: connected clients stay, a removed or rotated credential is

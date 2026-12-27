@@ -1,5 +1,5 @@
 """One broker user name, one side (MON-4): a gateway's credential never takes the ingest service's own name, nor a
-connection a gateway's, by the page, past it, or when a deleted one comes back (sensors 0023); a clash from before is
+connection a gateway's, by the page, past it, or when a deleted one comes back; a clash from before is
 kept and said by the migration, and `sensor_broker_sync` writes no file while a credential has a connection's name or
 one of the operations' own lines."""
 import tempfile
@@ -84,7 +84,7 @@ class OneCommandTests(SensorsCase):
 
 
 class ClashSaidByTheMigrationTests(MigrationTestCase):
-    """sensors 0023 on rows: a clash already there is named and kept, and the rows of both sides stay as they were."""
+    """The migration on rows: a clash already there is named and kept, and the rows of both sides stay as they were."""
 
     def test_a_clash_already_there_is_kept_and_said(self):
         executor = MigrationExecutor(connection)

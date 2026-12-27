@@ -40,10 +40,12 @@ class BindingWordsTests(ReadCase):
 
     def test_an_end_before_the_start(self):
         before = self.stored()
-        for language in ('en', 'nb', 'tr'):
+        for language, words in (('en', 'The end comes after the start.'), ('nb', 'Slutten kommer etter starten.'),
+                                ('tr', 'Bitiş, başlangıçtan sonra gelir.')):
             self.client.cookies['django_language'] = language
-            text = self.said(self.ends(self.first, self.begin - timedelta(days=1)))
-            self.assertIn('valid_to', text)
+            response = self.ends(self.first, self.begin - timedelta(days=1))
+            self.said(response)
+            self.assertEqual(response.context['form'].errors, {'valid_to': [words]})
         self.assertEqual(self.stored(), before)
 
     def test_a_move_into_a_time_the_channel_was_elsewhere(self):

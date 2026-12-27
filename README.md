@@ -1426,7 +1426,7 @@ board is refused) and one activity-log entry. Tables `monitor_boards` and `monit
 hold is a constraint (the name, the modes, the refresh range, one card per unit and board). A board holds only live units: the
 form offers live units, and a unit that is deleted keeps its row (a configuration, not history), its card hidden by the live join
 and back when the unit is restored; saving the list drops the row. There is no position: cards go in the farm's one order. A
-board is deleted and restored like any record (nothing depends on it). Its **Wall screen** tab says which screen the board is shown on (a
+board is deleted and restored like any record (nothing depends on it); a wall that still shows a deleted board says so. Its **Wall screen** tab says which screen the board is shown on (a
 standard screen: 24″, 27″, 32″, 34″ and 49″ monitors, 55″ and 65″ TVs, or another screen with its diagonal typed) and
 from how far it is read (0.5 to 20 m; the owner's presets 1, 2, 3, 5 m in the help) (frontend-redesign CONSENSUS §9). With
 both, a wall of fitted cards never sets its type smaller than can be read from there: a state's word subtends at least
@@ -5815,7 +5815,7 @@ What works:
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
-  limit bands for a person who may read the water, the channel's newest value with its freshness, whether the drawn
+  limit bands for a person who may read the water, the place's value now with its freshness (below), whether the drawn
   values come from the live demo's channels ("Simulated values", `sensors/demo.py` `demo_channels`), and with
   `compare=<place>` and `compare_quantity` a second chart read on exactly the same window; each bucket's sum adds its
   rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
@@ -6171,7 +6171,9 @@ the device.
 - `manage.py sensor_broker_sync [--passwd PATH] [--acl PATH] [--extra OPS_LINES] [--check]` writes Mosquitto's files from
   the credentials and devices (atomic replace; by default into `SENSORS_BROKER_AUTH_DIR`, `.sensors/broker-auth`), then
   `docker compose kill -s HUP mosquitto` makes the broker read them. Replacing a credential's secret (Credentials, Replace the secret)
-  shows the new secret once; the broker takes it at the next sync.
+  shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
+  a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
+  before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point

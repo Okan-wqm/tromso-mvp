@@ -15,7 +15,7 @@ class Credential(AuditedModel):
     format, sensors/credentials.py). One gateway may publish for many devices. The secret is made on the server, shown
     once and never stored; the hash is not on any form, so the activity log never holds it, and the database viewer
     masks it. The broker's passwd and acl files are written from these rows by `manage.py sensor_broker_sync`. Its user
-    name is never a connection's (`clean`; the database's trg_sensors_broker_user_once, sensors 0023)."""
+    name is never a connection's (`clean`; the database's trg_sensors_broker_user_once)."""
 
     username = models.CharField(_('User name'), max_length=100)
     password_hash = models.CharField(_('Password hash'), max_length=255, editable=False)

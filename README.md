@@ -6881,7 +6881,7 @@ from which device, how late) is logged. The server side is built; the push trans
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
   Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
-  water alarm at their own points (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
+  alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
   for (blind, no limit, over capacity, weigh now), and nothing is promised.
 - **A clock set back** (audit of 2026-12-26, ALM-4). A time the alarms stamped more than 10 s ahead of the clock is one a
   fast clock wrote (`core.elapsed.since`, `ahead`): the wait counted from it is over, so an escalation, a retry, a raise

@@ -43,7 +43,7 @@ def units_note(user):
     """What the Alarms page says of the units that need a look on the Monitoring screen, from the strip's own reading
     (alarms.read.attention, in core.ui.attention_words: no second judgement), so a person who comes from a red strip
     never finds an empty page: {'text', 'status', 'url' (Monitoring, '' for a person who may not open it), 'unalarmed'
-    (how many of them have critical or warning water and no open water alarm at their own points: Attention.unalarmed;
+    (how many of them have critical or warning water and no open alarm of their own of that level: Attention.unalarmed;
     nothing is said of the rungs the engine never raises an alarm for)}; {'failed': True} when the reading fails
     (logged); None when no unit needs a look."""
     from core import ui

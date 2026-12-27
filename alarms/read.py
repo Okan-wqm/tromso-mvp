@@ -5,6 +5,7 @@ import logging
 from dataclasses import dataclass
 
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from core import elapsed
@@ -196,8 +197,8 @@ class Attention:
     be read at all (each read on its own, as the engine does), whose feeding could not be read (unless their water is
     critical), or whose state could not be worked out: never counted as fine. `units`: (unit id, rung) of each
     stocked unit, for a caller (and the tests) to compare with the cards. `unalarmed`: the stocked units whose water is
-    critical or past a warning (the rungs the engine raises a water alarm for) with no open water alarm at their own
-    points; nothing is said of a rung the engine never raises an alarm for (blind, no limit, over capacity, weigh now)."""
+    critical or past a warning (the rungs the engine raises a water alarm for) with no open alarm of their own of that
+    level: a critical one needs a critical, whatever warning is open about it; nothing is said of a rung the engine never raises an alarm for (blind, no limit, over capacity, weigh now)."""
     alarms: int = 0
     alarms_critical: int = 0
     farm_wide: int = 0
@@ -228,10 +229,10 @@ CACHE_KEY = 'alarms.read.attention'
 
 
 def open_alarms():
-    """[(site id or None, severity, unit id of its point or None)] of the open alarms (not cleared: listing('open')'s rule,
-    without its annotations). A water alarm's point is the unit's own middle point (alarms/sources.py), so its unit is
-    the unit it is about."""
-    return list(Alarm.objects.filter(OPEN).values_list('site_id', 'severity', 'point__unit_id'))
+    """[(site id or None, severity, the unit it is about or None)] of the open alarms (not cleared: listing('open')'s rule,
+    without its annotations): the unit it kept when it opened (alarms/place.py; a unit read at its system has no point of
+    its own), else its point's (audit of 2026-12-26, ALM-6)."""
+    return list(Alarm.objects.filter(OPEN).values_list('site_id', 'severity', Coalesce('unit_id', 'point__unit_id')))
 
 
 def _each(what, units, read):
@@ -272,7 +273,7 @@ def _unit_feeding(units, held):
 
 
 def snapshot(now=None):
-    """(open alarms, [(unit id, site id, rung, whether its water is critical or past a warning)] of every stocked unit): what `attention` counts, read once. Without `now`
+    """(open alarms, [(unit id, site id, rung, its water's level: 'critical', 'warning' or '')] of every stocked unit): what `attention` counts, read once. Without `now`
     it is kept for settings.ATTENTION_CACHE_SECONDS, so a farm's open pages ask the database once in that time, not
     once each. It is read through the sealed managers (the units, the alarms), so it is kept per what the person reads
     (core.sealing.reach_key: one copy for everyone from whom nothing is hidden, one per set of hidden work): a count
@@ -324,7 +325,7 @@ def _snapshot(now):
 
 
 def _rung(unit, own, water, feeding, failed, unfed, now):
-    """(the rung of one stocked unit, whether its water is critical or past a warning: what the engine raises a water alarm
+    """(the rung of one stocked unit, its water's level 'critical', 'warning' or '': what the engine raises a water alarm
     for). The rung is monitoring.read.upper_state's, OK below it, or UNREADABLE: its water could not be read, its feeding
     could not be read and its water is not critical, or working it out raised (logged). Each unit on its own, so one never
     hides the others and the strip never answers 500 for one."""
@@ -332,17 +333,17 @@ def _rung(unit, own, water, feeding, failed, unfed, now):
     from monitoring import read as monitoring_read
 
     if unit.pk in failed:
-        return UNREADABLE, False
+        return UNREADABLE, ''
     try:
         rungs = monitoring_read.water_rungs(monitoring_read.middle_of(water.get(unit.pk, ())), now)
-        watered = bool(rungs.critical or rungs.warning)
+        watered = 'critical' if rungs.critical else 'warning' if rungs.warning else ''
         if unit.pk in unfed and not rungs.critical:
             return UNREADABLE, watered
         drift = monitoring_read.weigh(monitoring_read.lines_of(own, feeding.get(unit.pk), local_today(unit)))
         state = monitoring_read.upper_state(rungs, own is not None and own.over_capacity, drift)
     except Exception:
         logger.exception('The state of unit %s could not be worked out.', unit)
-        return UNREADABLE, False
+        return UNREADABLE, ''
     return (state.key if state is not None else monitoring_read.OK), watered
 
 
@@ -351,11 +352,12 @@ def _count(alarms, rungs, site=None, every=True):
     here = [severity for each, severity, _unit in alarms if keep(each) or each is None]
     mine = [(unit, rung) for unit, each, rung, _watered in rungs if keep(each)]
     keys = [rung for _unit, rung in mine]
-    alarmed = {unit for _each, _severity, unit in alarms if unit is not None}
+    alarmed = {(unit, severity) for _each, severity, unit in alarms if unit is not None}
     return Attention(alarms=len(here), alarms_critical=here.count('critical'),
                      farm_wide=sum(1 for each, _severity, _unit in alarms if each is None),
                      unalarmed=sum(1 for unit, each, _rung, watered in rungs
-                                   if keep(each) and watered and unit not in alarmed),
+                                   if keep(each) and watered and (unit, 'critical') not in alarmed
+                                   and not (watered == 'warning' and (unit, watered) in alarmed)),
                      critical=keys.count('critical'), warning=keys.count('warning'), blind=keys.count('blind'),
                      unjudged=keys.count('unjudged'), unreadable=keys.count(UNREADABLE), units=tuple(mine))
 

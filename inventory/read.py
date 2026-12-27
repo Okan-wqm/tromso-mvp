@@ -2,7 +2,8 @@
 pages show, all computed on read from the live lines and the feeding records; nothing is stored.
 
 - on hand: what a bucket (a lot in a location) holds at the end of its site's today;
-- days of cover = feed on hand at a site ÷ the kilos fed a day there over the last WEEK days;
+- days of cover = feed on hand at a site ÷ the kilos fed a day there over the last WEEK days, or over the days since the
+  feed was first given there when it is newer (INV-V4: a feed started today read 7 times too much);
 - low stock: on hand of an item in a location below its reorder level (owner decision Q-S4);
 - over capacity: on hand of the items counted in a location's capacity unit above its capacity (Q-S2);
 - expiring: lots with stock whose expiry is within the platform setting's days (core.platform.expiry_warning_days, 30
@@ -16,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import Q, Sum
 
 from core import sealing
 from core.platform import expiry_warning_days
@@ -54,6 +55,7 @@ def _written(rows, written, prefix=''):
     return rows.filter(**{f'{prefix}created_at__lt': written})
 
 
+@sealing.reads_as_system('the store')    # the book: every count, whoever looks (counts are never hidden)
 def _counts(also=None, written=None):
     """The live counts, and the operation `also` (a void's, voided meanwhile) when it is one; `written`: see
     `_written`."""
@@ -67,6 +69,7 @@ def _places():
             for pk, site_id, code in StorageLocation.all_objects.values_list('pk', 'site_id', 'code')}
 
 
+@sealing.reads_as_system('the store')    # the book: every line, a taking for confidential work too (SPEC 2.8a)
 def _lines(items=None, exclude_op=None, also=None, written=None):
     """{item id: [fold.Line]} of the live operations (and of `also`, a void's, voided meanwhile; `written`: see
     `_written`)."""
@@ -182,7 +185,7 @@ class Bucket:
     item: InventoryItem
     quantity: Decimal
     last_movement: object = None
-    cost: tuple = None          # (unit cost, currency) or None
+    cost: dict = None           # {currency: what a kilo or litre of the lot cost in it} (costs), or None
 
     @property
     def site(self):
@@ -190,11 +193,15 @@ class Bucket:
 
     @property
     def value(self):
-        return None if self.cost is None else self.quantity * self.cost[0]
+        """{currency: what is here cost}, or None when the lot was delivered without a cost."""
+        return None if self.cost is None else {currency: self.quantity * cost for currency, cost in self.cost.items()}
 
 
+@sealing.reads_as_system('the store')    # the value of the stock: every delivered line (deliveries are never hidden)
 def costs():
-    """{lot id: (unit cost, currency)}: the delivered lines' average cost in the currency of the latest one."""
+    """{lot id: {currency: cost}}: what one unit of the lot cost, the average of its lines delivered with a cost. A lot bought
+    in two currencies has both, each over the whole lot (100 kg at 10 NOK and 100 kg at 1 EUR: 5 NOK and 0.50 EUR a kg), never
+    one for all of it (5-G5: 150 kg of it read 150 EUR). The currency of the latest delivery first."""
     found = {}
     rows = (InventoryLine.objects.filter(operation__is_deleted=False, unit_cost__isnull=False)
             .order_by('operation__date', 'id').values_list('lot_id', 'quantity', 'unit_cost', 'currency'))
@@ -202,10 +209,11 @@ def costs():
     for lot_id, quantity, unit_cost, currency in rows:
         by_lot[lot_id].append((quantity, unit_cost, currency))
     for lot_id, entries in by_lot.items():
-        currency = entries[-1][2]
-        same = [(quantity, cost) for quantity, cost, money in entries if money == currency]
-        total = sum((quantity for quantity, _cost in same), ZERO)
-        found[lot_id] = (sum((quantity * cost for quantity, cost in same), ZERO) / total, currency)
+        total = sum((quantity for quantity, _cost, _currency in entries), ZERO)
+        paid = dict.fromkeys((currency for _quantity, _cost, currency in reversed(entries)), ZERO)
+        for quantity, cost, currency in entries:
+            paid[currency] += quantity * cost
+        found[lot_id] = {currency: money / total for currency, money in paid.items()}
     return found
 
 
@@ -325,6 +333,7 @@ class SiteItem:
     item: InventoryItem
     on_hand: Decimal = ZERO
     fed_week: Decimal = ZERO
+    fed_days: int = WEEK        # the days `fed_week` is spread over: those since its first feeding here, 1 to WEEK
     uncovered: Decimal = ZERO
     uncovered_since: object = None
     expired_used: Decimal = ZERO
@@ -333,7 +342,7 @@ class SiteItem:
     def cover_days(self):
         if not self.fed_week:
             return None
-        return self.on_hand / (self.fed_week / WEEK)
+        return self.on_hand / (self.fed_week / self.fed_days)
 
 
 @dataclass
@@ -355,6 +364,7 @@ class Overview:
     expiring: list = field(default_factory=list)       # Bucket rows
     expiring_days: int = 0                             # the setting the expiring list was read with
     expired: list = field(default_factory=list)        # Bucket rows
+    stranded: list = field(default_factory=list)       # Bucket rows: stock the book has in a deleted location
     values: dict = field(default_factory=dict)         # site -> {currency: value}
 
 
@@ -378,10 +388,17 @@ def overview():
             found.expired.append(row)
         elif expiry is not None and expiry <= today + timedelta(days=found.expiring_days):
             found.expiring.append(row)
+        if row.location.is_deleted and row.quantity > 0:
+            found.stranded.append(row)
         if row.value is not None:
             money = found.values.setdefault(row.site, defaultdict(lambda: ZERO))
-            money[row.cost[1]] += row.value
+            for currency, value in row.value.items():
+                money[currency] += value
+    first_fed = {}          # (site id, item id) -> the first day it was fed there: every feeding is drawn or uncovered
     for item_id, fold in folded.items():
+        for site_id, day in [(site_id, day) for site_id, day, _kg in fold.uncovered] + [
+                (draw.site, draw.day) for draw in fold.draws]:
+            first_fed[(site_id, item_id)] = min(day, first_fed.get((site_id, item_id), day))
         for site_id, day, kilos in fold.uncovered:
             site = site_rows[site_id]
             if day >= site_earliest(site):
@@ -402,19 +419,24 @@ def overview():
                 held.since = min(held.since, day)
         found.undelivered += short.values()
     found.undelivered.sort(key=lambda row: (row.site.name, str(row.feed)))
+    # What a site needs has a row when none of it is left too (INV-2: its last kilo gone, the warning went with the row):
+    # an item with a reorder level there, and a feed of the store fed there this week. A row for all it ever held would
+    # stay for ever.
+    for level in ReorderLevel.objects.filter(location__is_deleted=False).select_related('location__site'):
+        entry(level.location.site, items[level.item_id])
+    by_feed = {item.feed_id: item for item in items.values() if item.feed_id}
     # The week's feeding of each (site, feed), each site on its own clock: one query over the widest of the weeks (the
     # data-layering audit, L-12: it was one query per site and item).
-    fed = [record for record in per.values() if record.item.feed_id]
-    if fed:
-        week_of = {record.site.pk: site_today(record.site) for record in fed}
-        given = defaultdict(lambda: ZERO)
-        for row in feeding_days(feed_ids={record.item.feed_id for record in fed},
-                                first=min(week_of.values()) - timedelta(days=WEEK - 1), last=max(week_of.values())):
-            today = week_of.get(row[SITE])
-            if today is not None and today - timedelta(days=WEEK - 1) <= row['date'] <= today:
-                given[(row[SITE], row['feed_id'])] += row['kg']
-        for record in fed:
-            record.fed_week = given[(record.site.pk, record.item.feed_id)]
+    if by_feed:
+        week_of = {pk: site_today(site) for pk, site in site_rows.items()}
+        for row in feeding_days(feed_ids=set(by_feed), first=min(week_of.values()) - timedelta(days=WEEK - 1),
+                                last=max(week_of.values())):
+            today = week_of[row[SITE]]
+            if today - timedelta(days=WEEK - 1) <= row['date'] <= today and row['kg']:
+                item = by_feed[row['feed_id']]
+                record = entry(site_rows[row[SITE]], item)
+                record.fed_week += row['kg']
+                record.fed_days = min(WEEK, (today - first_fed.get((row[SITE], item.pk), today)).days + 1)
     found.site_items = sorted(per.values(), key=lambda record: (record.site.name, str(record.item)))
     held = defaultdict(lambda: ZERO)
     for row in rows:
@@ -491,11 +513,48 @@ def item_sites(item):
     return list(Site.all_objects.filter(pk__in=ids).order_by('name'))
 
 
+def _takings_at(rows):
+    """{(day, location id, lot id): quantity taken} of the live takings' lines `rows` (a queryset of InventoryLine)."""
+    return {(row['operation__date'], row['location'], row['lot']): -row['total']
+            for row in rows.filter(operation__is_deleted=False, operation__draw__isnull=False)
+            .values('operation__date', 'location', 'lot').annotate(total=Sum('quantity')).order_by()}
+
+
+@sealing.reads_as_system('the store')     # the takings of every work: what the person may not see is the difference
+def _all_takings_at(**where):
+    return _takings_at(InventoryLine.objects.filter(**where))
+
+
+def hidden_takings(**where):
+    """{(day, location id, lot id): quantity} of the live takings for confidential work hidden from the person looking,
+    filtered by `where` (InventoryLine lookups): the system's live takings less the person's (SPEC 7.2; L2). THE one place
+    a hidden quantity reaches a person, as one anonymous amount per day, location and lot: the farm's stock figure, never
+    who, when in the day, for which treatment or units."""
+    seen = _takings_at(InventoryLine.objects.filter(**where))
+    hidden = {}
+    for key, quantity in _all_takings_at(**where).items():
+        rest = quantity - seen.get(key, ZERO)
+        if rest > 0:
+            hidden[key] = rest
+    return hidden
+
+
+def anonymous_rows(hidden):
+    """The anonymous rows of `hidden` (hidden_takings), newest first: {'anonymous': True, 'date', 'location', 'lot',
+    'quantity', 'unit'}, the location and the lot read as stored (they are the farm's)."""
+    locations = StorageLocation.all_objects.select_related('site').in_bulk({key[1] for key in hidden})
+    lots = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk({key[2] for key in hidden})
+    rows = [{'anonymous': True, 'date': day, 'location': locations[location], 'lot': lots[lot], 'quantity': quantity,
+             'unit': lots[lot].item.get_unit_display()} for (day, location, lot), quantity in hidden.items()]
+    return sorted(rows, key=lambda row: (row['date'], row['location'].code, row['lot'].number), reverse=True)
+
+
 def lot_trace(lot):
     """The lot's lines, oldest first, with their operation, and the feeding drawn from it per site and day
     (an estimate: a feeding record names no lot)."""
     lines = list(InventoryLine.objects.filter(lot=lot).select_related(
-        'operation__supplier', 'operation__created_by', 'operation__deleted_by', 'location__site')
+        'operation__supplier', 'operation__created_by', 'operation__deleted_by', 'location__site', 'lot__item__feed',
+        'lot__item__medicine')       # each line names its lot and item: read with it, never a statement per line
         .order_by('operation__date', 'operation__created_at', 'id'))
     fold = folds([lot.item])[lot.item_id]
     draws = defaultdict(lambda: ZERO)
@@ -511,14 +570,20 @@ def lot_trace(lot):
 def count_variances(operation):
     """[(lot, book, counted, difference)] of a count: the book just before it (what happened before it that day, the
     feeding given before it included), every lot it lists or the book had there (none that was and stays 0)."""
-    items = InventoryItem.all_objects.filter(lots__lines__location=operation.location_id).distinct()
-    found = []
+    return variances_of([operation])[operation.pk]
+
+
+def variances_of(operations):
+    """{count id: its rows, as `count_variances` gives them} of these counts, the store folded once for them all (the
+    Counts tab: a page of 20 folded it 20 times, INV-4)."""
+    found = {operation.pk: [] for operation in operations}
+    items = InventoryItem.all_objects.filter(
+        lots__lines__location__in={operation.location_id for operation in operations}).distinct()
     for fold in folds(items).values():
         for variance in fold.variances:
-            if variance.op.id == operation.pk and (variance.book or variance.counted):
-                found.append(variance)
+            if variance.op.id in found and (variance.book or variance.counted):
+                found[variance.op.id].append(variance)
     lots = InventoryLot.all_objects.select_related('item__feed', 'item__medicine').in_bulk(
-        [variance.bucket[1] for variance in found])
-    rows = [(lots[variance.bucket[1]], variance.book, variance.counted, variance.difference) for variance in found]
-    rows.sort(key=lambda row: (str(row[0].item), row[0].number))
-    return rows
+        {variance.bucket[1] for rows in found.values() for variance in rows})
+    return {pk: sorted(((lots[variance.bucket[1]], variance.book, variance.counted, variance.difference) for variance in rows),
+                       key=lambda row: (str(row[0].item), row[0].number)) for pk, rows in found.items()}

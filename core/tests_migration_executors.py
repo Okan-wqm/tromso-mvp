@@ -32,6 +32,7 @@ EXECUTED = {
     ('farm', '0056_row_versions'): 'farm/tests/test_migration_row_versions.py',
     ('farm', '0063_feeding_entered_again'): 'inventory/tests/test_migration_place.py',
     ('farm', '0064_plan_time_fast_maximum'): 'farm/tests/test_migration_fast_maximum.py',
+    ('farm', '0066_withdrawal_words_sealed'): 'farm/tests/test_migration_withdrawal_words.py',
     ('inventory', '0004_place_existing'): 'inventory/tests/test_migration_place.py',
     ('alarms', '0007_subjects_by_unit'): 'alarms/tests/test_migration_subjects.py',
     ('alarms', '0023_alarm_place'): 'alarms/tests/test_migration_place.py',

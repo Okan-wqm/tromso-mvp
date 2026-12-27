@@ -17,7 +17,7 @@ from farm.feeding import services as feeding_services
 from farm.health import services as health_services
 from farm.models import Medicine, Tank
 from farm.stock import services as stock_services
-from farm.tests.helpers import may_record, role
+from farm.tests.helpers import brought, may_record, role
 from farm.tests.test_health import event_data
 from farm.water import services as water_services
 from tasks import services as task_services
@@ -116,7 +116,7 @@ class TokenTests(MonitoringCase):
             ('a water void', lambda: water_services.void(self.user, sample, 'Wrong point')),
             ('a treatment', lambda: health_services.record_treatment(
                 self.user, units=[self.t1], method='bath', reason='sea_lice', start_date=self.day(1),
-                end_date=self.day(1), medicine=medicine)),
+                end_date=self.day(1), medicine=medicine, **brought())),
             ('a sea-lice count', lice),
             ('a health event', lambda: self.client.post(reverse('farm:healthevent_create'), event_data(
                 self.bergen, date=self.day(1).isoformat(), units=[str(self.t1.pk)]))),

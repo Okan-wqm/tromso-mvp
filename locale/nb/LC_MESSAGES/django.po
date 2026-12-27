@@ -31,6 +31,10 @@ msgid "%(alarms)s; and %(more)d more, see the alarm list"
 msgstr "%(alarms)s; og %(more)d til, se alarmlisten"
 
 #, python-format
+msgid "%(amount)s %(unit)s from the store: %(takings)s"
+msgstr "%(amount)s %(unit)s fra lageret: %(takings)s"
+
+#, python-format
 msgid "%(batch)s has no fish at %(place)s now."
 msgstr "%(batch)s har ingen fisk i %(place)s nå."
 
@@ -80,6 +84,34 @@ msgid ""
 msgstr ""
 "%(batch)s i %(unit)s venter på slakt sammen med %(with)s, den tilbakeholdte fisken den er slått "
 "sammen med i %(where)s: %(end)s. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined with,"
+" and the end of that withdrawal is not known. %(withdrawal)s"
+msgstr ""
+"%(batch)s i %(unit)s venter på slakt sammen med %(with)s, den tilbakeholdte fisken den er slått "
+"sammen med, og slutten på den tilbakeholdelsestiden er ikke kjent. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with %(with)s, the held fish it is combined with:"
+" %(end)s. %(withdrawal)s"
+msgstr ""
+"%(batch)s i %(unit)s venter på slakt sammen med %(with)s, den tilbakeholdte fisken den er slått "
+"sammen med: %(end)s. %(withdrawal)s"
+
+#, python-format
+msgid ""
+"%(batch)s in %(unit)s will wait for the harvest with held fish, and the end of that withdrawal is"
+" not known. %(withdrawal)s"
+msgstr ""
+"%(batch)s i %(unit)s venter på slakt sammen med tilbakeholdt fisk, og slutten på den "
+"tilbakeholdelsestiden er ikke kjent. %(withdrawal)s"
+
+#, python-format
+msgid "%(batch)s in %(unit)s will wait for the harvest with held fish: %(end)s. %(withdrawal)s"
+msgstr "%(batch)s i %(unit)s venter på slakt sammen med tilbakeholdt fisk: %(end)s. %(withdrawal)s"
 
 #, python-format
 msgid ""
@@ -192,8 +224,8 @@ msgid "%(code)s · %(name)s (loop)"
 msgstr "%(code)s · %(name)s (kretsløp)"
 
 #, python-format
-msgid "%(cost)s each"
-msgstr "%(cost)s per stk."
+msgid "%(cost)s per %(unit)s"
+msgstr "%(cost)s per %(unit)s"
 
 #. Translators: %(name)s is the kind of record in the singular, %(plural)s in the plural.
 #, python-format
@@ -565,6 +597,12 @@ msgid "%(count)d treatment"
 msgid_plural "%(count)d treatments"
 msgstr[0] "%(count)d behandling"
 msgstr[1] "%(count)d behandlinger"
+
+#, python-format
+msgid "%(count)d treatment names it as the supplier of its medicine: keep “%(category)s” ticked."
+msgid_plural "%(count)d treatments name it as the supplier of their medicine: keep “%(category)s” ticked."
+msgstr[0] "%(count)d behandling oppgir den som leverandør av legemiddelet: behold «%(category)s» avkrysset."
+msgstr[1] "%(count)d behandlinger oppgir den som leverandør av legemiddelet: behold «%(category)s» avkrysset."
 
 #, python-format
 msgid "%(count)d treatment names it: keep “%(category)s” ticked."
@@ -1039,6 +1077,14 @@ msgid "%(females)s adult female · %(mobile)s mobile · %(attached)s attached li
 msgstr "%(females)s voksne hunnlus · %(mobile)s bevegelige · %(attached)s fastsittende lus per fisk"
 
 #, python-format
+msgid ""
+"%(field)s is already recorded: a treatment’s recorded details are not changed; void it and record"
+" it again."
+msgstr ""
+"%(field)s er allerede registrert: en behandlings registrerte opplysninger endres ikke; annuller "
+"den og registrer den på nytt."
+
+#, python-format
 msgid "%(field)s “%(record)s” is deleted."
 msgstr "%(field)s «%(record)s» er slettet."
 
@@ -1179,8 +1225,24 @@ msgid "%(item)s in %(location)s (%(site)s): %(held)s, below the reorder level of
 msgstr "%(item)s i %(location)s (%(site)s): %(held)s, under bestillingspunktet på %(level)s."
 
 #, python-format
+msgid ""
+"%(item)s is a medicated feed: without its lot number and expiry date (%(lot)s) a recalled lot "
+"cannot be traced to the fish that ate it."
+msgstr ""
+"%(item)s er et medisinfôr: uten partinummer og utløpsdato (%(lot)s) kan et tilbakekalt parti ikke"
+" spores til fisken som har spist det."
+
+#, python-format
 msgid "%(item)s, lot %(lot)s"
 msgstr "%(item)s, parti %(lot)s"
+
+#, python-format
+msgid "%(item)s, lot %(lot)s (%(quantity)s %(unit)s)"
+msgstr "%(item)s, parti %(lot)s (%(quantity)s %(unit)s)"
+
+#, python-format
+msgid "%(item)s, lot %(lot)s, expired on %(date)s, before this delivery."
+msgstr "%(item)s, parti %(lot)s, gikk ut %(date)s, før dette varemottaket."
 
 #, python-format
 msgid "%(kilos)s at a stand-in temperature"
@@ -1410,6 +1472,18 @@ msgid "%(medicine)s (medicine)"
 msgstr "%(medicine)s (legemiddel)"
 
 #, python-format
+msgid "%(medicine)s for %(units)s"
+msgstr "%(medicine)s til %(units)s"
+
+#, python-format
+msgid "%(medicine)s for %(units)s, %(first)s to %(last)s"
+msgstr "%(medicine)s til %(units)s, %(first)s til %(last)s"
+
+#, python-format
+msgid "%(medicine)s for %(units)s, %(first)s to %(last)s."
+msgstr "%(medicine)s til %(units)s, %(first)s til %(last)s."
+
+#, python-format
 msgid "%(medicine)s has no strength (Reference data › Medicines)."
 msgstr "%(medicine)s har ingen styrke (Referansedata › Legemidler)."
 
@@ -1444,6 +1518,10 @@ msgstr "%(medicine)s har fått to enheter: oppgi én."
 #, python-format
 msgid "%(medicine)s is inactive: a new treatment takes an active medicine."
 msgstr "%(medicine)s er inaktivt: en ny behandling bruker et aktivt legemiddel."
+
+#, python-format
+msgid "%(medicine)s is not in stock: receive a delivery first."
+msgstr "%(medicine)s er ikke på lager: ta imot en levering først."
 
 #, python-format
 msgid "%(medicine)s, %(method)s from %(start)s to %(end)s."
@@ -1621,6 +1699,10 @@ msgid ""
 msgstr ""
 "%(probe)s: oksygensonden er stille; oksygenet måles på annen måte (for hånd eller med en annen "
 "sonde)."
+
+#, python-format
+msgid "%(product)s (retired, %(unit)s)"
+msgstr "%(product)s (utgått, %(unit)s)"
 
 #, python-format
 msgid "%(protocol)s, assigned to %(unit)s, is for %(protocol_species)s; these fish are %(species)s."
@@ -1845,6 +1927,10 @@ msgstr "%(summary)s (avsluttet %(cleared)s)"
 #, python-format
 msgid "%(supplier)s is deleted."
 msgstr "%(supplier)s er slettet."
+
+#, python-format
+msgid "%(supplier)s is marked “%(status)s” (Purchasing › Suppliers)."
+msgstr "%(supplier)s er merket «%(status)s» (Innkjøp › Leverandører)."
 
 #, python-format
 msgid "%(supplier)s is not a supplier of %(category)s (Purchasing › Suppliers)."
@@ -2660,9 +2746,11 @@ msgid "A correction of it has been started: discard that first."
 msgstr "En korrigering av den er startet: forkast den først."
 
 msgid ""
-"A count sets what a location holds at the end of its day; the difference from the book is shown "
-"here."
-msgstr "En telling setter hva en lagerplass har ved dagens slutt; avviket fra registeret vises her."
+"A count sets what a location holds at its time; the difference from the book just before it is "
+"shown here."
+msgstr ""
+"En telling setter hva en lagerplass har på tellingens klokkeslett; avviket fra registeret rett "
+"før vises her."
 
 msgid ""
 "A credential is the name and secret a device or gateway signs in to the broker with. The secret "
@@ -2821,6 +2909,15 @@ msgstr[1] "En fôrautomat har høyst %(num)d kalibreringer."
 msgid "A feeding can still be recorded."
 msgstr "En fôring kan likevel registreres."
 
+#, python-format
+msgid "A feeding names no storage location: this is what was fed at %(site)s, the site of %(location)s."
+msgstr ""
+"En fôring oppgir ingen lagerplass: dette er det som ble fôret på %(site)s, lokaliteten til "
+"%(location)s."
+
+msgid "A feeding names no supplier, so none is listed."
+msgstr "En fôring oppgir ingen leverandør, så ingen er listet."
+
 msgid ""
 "A feeding record names no lot: the book draws the site's lots first expired first out, so this is"
 " an estimate."
@@ -2876,6 +2973,14 @@ msgstr ""
 msgid "A harvest goes to a slaughter facility, a transport to a unit."
 msgstr "En høsting går til et slakteri, en transport til en enhet."
 
+#, python-format
+msgid ""
+"A harvest in confidential work that is not shared with you lies inside this withdrawal (%(end)s):"
+" medicated fish may have gone to food."
+msgstr ""
+"En slakting i konfidensielt arbeid som ikke er delt med deg, ligger innenfor denne "
+"tilbakeholdelsestiden (%(end)s): medisinert fisk kan ha gått til mat."
+
 msgid "A harvest is recorded from its unit’s drawer on Production units, or from its plan."
 msgstr "En høsting registreres fra enhetens panel under Produksjonsenheter, eller fra planen."
 
@@ -2895,6 +3000,9 @@ msgstr "En jobb som kommer igjen: hver dag, på valgte ukedager eller på en dag
 
 msgid "A keep-alive from 5 to 600 seconds."
 msgstr "En keep-alive fra 5 til 600 sekunder."
+
+msgid "A label with a month only (EXP 03/2027): its last day, 31.03.2027."
+msgstr "En etikett med bare måned (EXP 03/2027): den siste dagen i måneden, 31.03.2027."
 
 #, python-format
 msgid "A last day older than %(date)s cannot be changed."
@@ -2946,6 +3054,14 @@ msgid ""
 msgstr ""
 "En listeført sykdom er mistenkt eller bekreftet, og Mattilsynet er ikke varslet: varsle straks "
 "(dyrehelseforskriften § 7), og registrer deretter innsendingen av varselet."
+
+#, python-format
+msgid ""
+"A live delivery in confidential work that is not shared with you lies inside this withdrawal "
+"(%(end)s): medicated fish sold alive may have been eaten."
+msgstr ""
+"En levende levering i konfidensielt arbeid som ikke er delt med deg, ligger innenfor denne "
+"tilbakeholdelsestiden (%(end)s): medisinert fisk som ble solgt levende, kan ha blitt spist."
 
 #, python-format
 msgid "A location has at most %(num)d reorder level."
@@ -3456,6 +3572,13 @@ msgid "A supplier of veterinary and fish health services (Purchasing › Supplie
 msgstr "En leverandør av veterinær- og fiskehelsetjenester (Innkjøp › Leverandører)."
 
 msgid ""
+"A supplier on hold or blocked is not bought from. Tick it when the goods were taken in all the "
+"same (the activity log marks it critical)."
+msgstr ""
+"Det kjøpes ikke fra en leverandør som er suspendert eller sperret. Kryss av når varene likevel "
+"ble tatt imot (aktivitetsloggen merker det som kritisk)."
+
+msgid ""
 "A suspicion of resistance to a treatment against lice in the week (lakselusforskriften § 10 e): "
 "the substance and why it is suspected. Saved separately from the report."
 msgstr ""
@@ -3476,6 +3599,21 @@ msgstr "Et system blir værende på lokaliteten det ble opprettet på."
 #, python-format
 msgid "A table has at most %(count)d temperature columns."
 msgstr "En tabell har høyst %(count)d temperaturkolonner."
+
+msgid ""
+"A taking for a treatment is entered again as a taking for the same treatment, or for the one "
+"recorded in its place."
+msgstr ""
+"Et uttak til en behandling registreres på nytt som et uttak til den samme behandlingen, eller til"
+" den som er registrert i stedet."
+
+#, python-format
+msgid ""
+"A taking for confidential work of %(date)s from %(location)s would be left without its stock: "
+"only %(available)s %(unit)s of %(item)s, lot %(lot)s, would be there. Correct this one."
+msgstr ""
+"Et uttak til konfidensielt arbeid fra %(location)s %(date)s ville stått uten beholdning: bare "
+"%(available)s %(unit)s %(item)s, parti %(lot)s, ville vært der. Rett denne."
 
 msgid "A tank or a system was booked by another experiment meanwhile: look at the places and try again."
 msgstr ""
@@ -3568,6 +3706,9 @@ msgstr ""
 "En behandling med det holder fisken tilbake med ukjent slutt, i høyst det antall dager som er "
 "satt i Plattforminnstillinger (180 om det ikke er endret) etter siste dag; deretter er de fri. "
 "Legg inn tilbakeholdelsestiden før det."
+
+msgid "A treatment without a medicine has no medicine to come from anywhere."
+msgstr "En behandling uten legemiddel har ikke noe legemiddel som kommer fra noe sted."
 
 msgid "A treatment without a medicine names none."
 msgstr "En behandling uten legemiddel oppgir ingen."
@@ -5393,6 +5534,16 @@ msgstr ""
 "lokalitet som deles med en matfisktillatelse oppgir hvilken tillatelse rapporten gjelder "
 "(akvakulturdriftsforskriften § 44 andre ledd): denne rapporten har ennå ikke noe felt for det."
 
+#, python-format
+msgid "Brought by %(supplier)s"
+msgstr "Levert av %(supplier)s"
+
+msgid "Brought for this treatment"
+msgstr "Skaffet til denne behandlingen"
+
+msgid "Brought; supplier not recorded"
+msgstr "Skaffet; leverandør ikke registrert"
+
 msgid "Browser default"
 msgstr "Nettleserens standard"
 
@@ -5407,6 +5558,15 @@ msgstr "Av"
 
 msgid "By hand"
 msgstr "Manuelt"
+
+#, python-format
+msgid ""
+"By the book %(location)s (%(site)s) holds %(held)s of %(item)s, lot %(lot)s, and %(location)s is "
+"deleted. Ask the platform admin to restore it, then count, move or write off what is there."
+msgstr ""
+"Ifølge registeret har %(location)s (%(site)s) %(held)s %(item)s, parti %(lot)s, og %(location)s "
+"er slettet. Be plattformadministratoren om å gjenopprette den, og tell, flytt eller kasser det "
+"som er der."
 
 msgid "By unit and day"
 msgstr "Per enhet og dag"
@@ -5839,6 +5999,13 @@ msgid ""
 msgstr ""
 "Kontroller ledningsevnen: den gir over 30 ganger de ionene hardheten og alkaliniteten står for "
 "(tilsatt salt, eller mS/cm skrevet som µS/cm?)."
+
+msgid ""
+"Check the date on the bag or box first. Tick it when the goods were taken in all the same (the "
+"activity log marks it critical), and write off what is not to be used."
+msgstr ""
+"Kontroller først datoen på sekken eller esken. Kryss av når varene likevel ble tatt imot "
+"(aktivitetsloggen merker det som kritisk), og kasser det som ikke skal brukes."
 
 msgid ""
 "Check the salinity: the conductivity is that of sea water of 5 ‰ or more (PSS-78) on a water "
@@ -6284,6 +6451,9 @@ msgstr "Fullfør"
 msgid "Complete task"
 msgstr "Fullfør oppgaven"
 
+msgid "Complete the paperwork"
+msgstr "Fullfør papirarbeidet"
+
 msgid "Completed"
 msgstr "Fullført"
 
@@ -6538,12 +6708,12 @@ msgstr ""
 
 msgid ""
 "Count everything in the location. A count is what it holds at its time, and the book shown is the"
-" book then: every lot listed must be filled in, 0 when none is left; anything else the book has "
-"there counts as 0."
+" book then: every lot listed must be filled in, 0 when none is left. A lot that reached the book "
+"meanwhile is asked for before the count is recorded."
 msgstr ""
 "Tell alt på lagerplassen. En telling er det som er der på tellingens klokkeslett, og registeret "
-"som vises er registeret da: hvert parti på listen må fylles ut, 0 når ingenting er igjen; alt "
-"annet registeret har der regnes som 0."
+"som vises er registeret da: hvert parti på listen må fylles ut, 0 når ingenting er igjen. Et "
+"parti som i mellomtiden har kommet inn i registeret, blir det spurt om før tellingen registreres."
 
 #, python-format
 msgid "Count of %(location)s on %(date)s recorded."
@@ -6824,8 +6994,10 @@ msgstr "Dager dekning"
 
 msgid ""
 "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 "
-"days."
-msgstr "Dager dekning: beholdningen på lokaliteten delt på kiloene fôret der per dag de siste 7 dagene."
+"days, or since the feed was first given there when that is later."
+msgstr ""
+"Dager dekning: beholdningen på lokaliteten delt på kiloene fôret der per dag de siste 7 dagene, "
+"eller siden fôret først ble gitt der når det er senere."
 
 msgid "Days planned in one go on the shift schedule"
 msgstr "Dager planlagt på én gang i vaktplanen"
@@ -7221,6 +7393,9 @@ msgstr "Django-modell"
 
 msgid "Document"
 msgstr "Dokument"
+
+msgid "Document number"
+msgstr "Dokumentnummer"
 
 msgid "Done"
 msgstr "Utført"
@@ -8080,8 +8255,15 @@ msgstr "Forsøk"
 msgid "Expired"
 msgstr "Utløpt"
 
+msgid "Expired lot, accepted"
+msgstr "Utgått parti, godtatt"
+
 msgid "Expired lots with stock"
 msgstr "Utløpte partier med beholdning"
+
+#, python-format
+msgid "Expired, never given: %(lots)s."
+msgstr "Utløpt, gis aldri: %(lots)s."
 
 #, python-format
 msgid "Expires on %(date)s."
@@ -8551,6 +8733,13 @@ msgstr "Fyll ut fôringstabellen først: en protokoll uten tabell kan ikke være
 
 msgid "Fill it in to cancel the plan; clear it to plan it again."
 msgstr "Fyll ut for å avlyse planen; tøm for å planlegge den igjen."
+
+msgid ""
+"Fill them in above when the bag or the delivery note has them. Tick it only when neither does "
+"(the activity log marks it critical)."
+msgstr ""
+"Fyll dem ut over når de står på sekken eller følgeseddelen. Kryss av bare når ingen av dem har "
+"dem (aktivitetsloggen merker det som kritisk)."
 
 #, python-format
 msgid "Filled in from the species catalogue: %(values)s."
@@ -9062,6 +9251,9 @@ msgstr "Fra 1 sekund til 1 døgn (86400 sekunder)."
 msgid "From 5 to 600 seconds."
 msgstr "Fra 5 til 600 sekunder."
 
+msgid "From a blocked or suspended supplier, accepted"
+msgstr "Fra en sperret eller suspendert leverandør, godtatt"
+
 msgid "From a saturometer (total dissolved gas)."
 msgstr "Fra et saturometer (total løst gass)."
 
@@ -9087,12 +9279,24 @@ msgstr "Fra den 16. enheten gjentas linjene: kortene viser hver enhet."
 msgid "From the backup or the system’s channel"
 msgstr "Fra reserven eller systemets kanal"
 
+msgid "From the farm’s store"
+msgstr "Fra anleggets lager"
+
 msgid "From the floor to the rim."
 msgstr "Fra bunnen til kanten."
 
 #, python-format
 msgid "From the plan of %(date)s: it is linked to the plan when it is recorded."
 msgstr "Fra planen for %(date)s: den knyttes til planen når den registreres."
+
+msgid ""
+"From the store: its amount is what is taken from the store, after saving. Brought for this "
+"treatment: say who supplied it. Not said: the treatment is saved and marked until the paperwork "
+"is completed."
+msgstr ""
+"Fra lageret: mengden er det som tas ut av lageret, etter lagring. Skaffet til denne behandlingen:"
+" oppgi hvem som leverte det. Ikke oppgitt: behandlingen lagres og merkes til papirarbeidet er "
+"fullført."
 
 msgid "From the water surface to the bottom of the net."
 msgstr "Fra vannflaten til bunnen av nota."
@@ -9644,6 +9848,22 @@ msgstr ""
 
 #, python-format
 msgid ""
+"Held today by a medicine withdrawal of %(batch)s (%(end)s): this harvest is dated %(day)s, before"
+" it, and is asked about and logged as critical."
+msgstr ""
+"Holdt tilbake i dag av en tilbakeholdelsestid for %(batch)s (%(end)s): denne slaktingen er datert"
+" %(day)s, før den, og blir spurt om og logget som kritisk."
+
+#, python-format
+msgid ""
+"Held today by a medicine withdrawal of %(batch)s (%(end)s): this live delivery is dated %(day)s, "
+"before it, and is asked about and logged as critical."
+msgstr ""
+"Holdt tilbake i dag av en tilbakeholdelsestid for %(batch)s (%(end)s): denne levende leveringen "
+"er datert %(day)s, før den, og blir spurt om og logget som kritisk."
+
+#, python-format
+msgid ""
 "Held without an end by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: "
 "the end it had was unknown and is kept. The floor is lifted by the platform’s administrator, who "
 "answers the withdrawal question first."
@@ -10099,6 +10319,9 @@ msgstr ""
 "Under vedlikehold lagres verdiene, merkes og brukes ingen steder; når det er utfaset, lyttes det "
 "ikke til dem."
 
+msgid "In medicated feed"
+msgstr "I medisinfôr"
+
 msgid "In progress"
 msgstr "Pågår"
 
@@ -10386,6 +10609,9 @@ msgid ""
 msgstr ""
 "Den slutter å telle: de siste verdiene og statusene regnes ut igjen uten den. For å rette en "
 "prøve, annuller den og legg den inn på nytt."
+
+msgid "It was already entered again."
+msgstr "Den er allerede registrert på nytt."
 
 msgid "It was answered on or after the day it was asked."
 msgstr "Det ble besvart samme dag som det ble stilt eller senere."
@@ -11030,6 +11256,14 @@ msgid "Lot"
 msgstr "Parti"
 
 #, python-format
+msgid "Lot %(lot)s is of %(other)s, not of %(medicine)s."
+msgstr "Parti %(lot)s er av %(other)s, ikke av %(medicine)s."
+
+#, python-format
+msgid "Lot %(lot)s of %(item)s expired on %(date)s: an expired medicine is never given. Write it off."
+msgstr "Parti %(lot)s av %(item)s gikk ut %(date)s: et utløpt legemiddel gis aldri. Kasser det."
+
+#, python-format
 msgid "Lot %(lot)s of %(item)s in %(location)s is listed twice."
 msgstr "Parti %(lot)s av %(item)s på %(location)s er oppført to ganger."
 
@@ -11050,6 +11284,9 @@ msgstr "Parti på lagerplass"
 
 msgid "Lot number"
 msgstr "Partinummer"
+
+msgid "Lot numbers"
+msgstr "Partinumre"
 
 msgid "Low"
 msgstr "Lav"
@@ -11284,6 +11521,9 @@ msgstr ""
 "Medisinfôret %(feed)s ble gitt i %(unit)s %(date)s, og ingen fôrbehandling dekker den dagen: "
 "slutten på tilbakeholdelsestiden er ukjent. Registrer behandlingen under Helse › Behandlinger."
 
+msgid "Medicated feed without its lot number or expiry, accepted"
+msgstr "Medisinfôr uten partinummer eller utløpsdato, godtatt"
+
 msgid "Medicinal"
 msgstr "Medikamentell"
 
@@ -11292,6 +11532,14 @@ msgstr "Legemiddel"
 
 msgid "Medicine cabinet"
 msgstr "Medisinskap"
+
+#, python-format
+msgid ""
+"Medicine was taken from the store for this treatment on %(date)s, after the new last day: void "
+"that issue first (Operations › Storage › Movements)."
+msgstr ""
+"Legemiddel ble tatt ut fra lageret til denne behandlingen %(date)s, etter den nye siste dagen: "
+"annuller det uttaket først (Drift › Lager › Bevegelser)."
 
 msgid "Medicine withdrawal"
 msgstr "Tilbakeholdelsestid"
@@ -12775,6 +13023,9 @@ msgstr ""
 msgid "Not suitable for harvest — medicine withdrawal of %(batch)s: %(end)s."
 msgstr "Ikke egnet for høsting — tilbakeholdelsestid for %(batch)s: %(end)s."
 
+msgid "Not taken from the store yet"
+msgstr "Ikke tatt ut fra lageret ennå"
+
 msgid "Not updated: the alarms cannot be read"
 msgstr "Ikke oppdatert: alarmene kan ikke leses"
 
@@ -12838,7 +13089,7 @@ msgid "Nothing is filled in for a missing value."
 msgstr "Ingenting fylles inn for en manglende verdi."
 
 msgid "Nothing is in stock: receive a delivery first."
-msgstr "Ingen beholdning: ta imot et varemottak først."
+msgstr "Ingen beholdning: registrer et varemottak først."
 
 msgid "Nothing is owed there: it was filed, closed already or is not due."
 msgstr "Ingenting skal sendes der: det er sendt inn, allerede lukket eller ikke aktuelt."
@@ -13305,6 +13556,12 @@ msgstr "Bare en aktiv protokoll kan tildeles; denne har status %(status)s."
 msgid "Only an active temperature profile can be assigned; this one is %(status)s."
 msgstr "Bare en aktiv temperaturprofil kan tildeles; denne er %(status)s."
 
+msgid "Only an in-feed treatment is given in medicated feed."
+msgstr "Bare en behandling i fôr gis i medisinfôr."
+
+msgid "Only an issue that is not a taking is entered again here."
+msgstr "Her registreres bare et uttak som ikke er til en behandling på nytt."
+
 msgid "Only an open task can be started."
 msgstr "Bare en åpen oppgave kan startes."
 
@@ -13367,6 +13624,13 @@ msgstr ""
 
 msgid "Only warnings and criticals"
 msgstr "Bare advarsler og kritiske"
+
+msgid ""
+"Only what is missing is filled in here: a detail already recorded is not changed (void the "
+"treatment and record it again)."
+msgstr ""
+"Her fylles bare det som mangler: en opplysning som allerede er registrert endres ikke (annuller "
+"behandlingen og registrer den på nytt)."
 
 msgid ""
 "Only when an order of this feed takes another number of days to arrive than its manufacturer’s "
@@ -13893,6 +14157,12 @@ msgstr "Panel"
 
 msgid "Panels"
 msgstr "Paneler"
+
+msgid "Paperwork missing"
+msgstr "Papirarbeid mangler"
+
+msgid "Paperwork warnings acknowledged"
+msgstr "Advarsler om papirarbeid bekreftet"
 
 msgid "Parameter"
 msgstr "Parameter"
@@ -14770,6 +15040,9 @@ msgstr "Registrer helsehendelse"
 
 msgid "Record id"
 msgstr "Post-ID"
+
+msgid "Record it from this supplier all the same"
+msgstr "Registrer det fra denne leverandøren likevel"
 
 msgid "Record meal"
 msgstr "Registrer måltid"
@@ -15898,6 +16171,9 @@ msgstr "Velg hvordan det gis"
 msgid "Select one"
 msgstr "Velg en"
 
+msgid "Select where it came from"
+msgstr "Velg hvor det kom fra"
+
 msgid "Semi-automatic feeder"
 msgstr "Halvautomatisk fôrautomat"
 
@@ -16791,6 +17067,9 @@ msgstr ""
 "Erstattet resultat: %(status)s %(value)s ved %(point)s %(time)s, erstattet av %(newer)s "
 "%(newer_time)s; om det ble lagt inn for sent, kunne ikke kontrolleres."
 
+msgid "Supplied by"
+msgstr "Levert av"
+
 msgid "Supplier"
 msgstr "Leverandør"
 
@@ -16899,6 +17178,12 @@ msgstr "Tabell"
 msgid "Table sections"
 msgstr "Tabellseksjoner"
 
+msgid "Take from the store"
+msgstr "Ta ut fra lageret"
+
+msgid "Taken for confidential work"
+msgstr "Tatt ut til konfidensielt arbeid"
+
 msgid "Taken out"
 msgstr "Tatt ut"
 
@@ -16908,6 +17193,11 @@ msgstr "Overtatt: satt ut %(date)s"
 
 msgid "Takeover day"
 msgstr "Overtakelsesdag"
+
+msgid ""
+"Taking for a treatment is done from the treatment (Operations › Health › Treatments, Take from "
+"the store)."
+msgstr "Uttak til en behandling gjøres fra behandlingen (Drift › Helse › Behandlinger, Ta ut fra lageret)."
 
 msgid "Tank"
 msgstr "Kar"
@@ -17107,8 +17397,9 @@ msgid ""
 "%(available)s %(unit)s of %(item)s, lot %(lot)s, would be there. Void that operation first, or "
 "correct this one."
 msgstr ""
-"%(operation)s fra %(location)s %(date)s ville stått uten beholdning: bare %(available)s %(unit)s "
-"%(item)s, parti %(lot)s, ville vært der. Annuller den operasjonen først, eller rett denne."
+"Operasjonen %(operation)s fra %(location)s %(date)s ville stått uten beholdning: bare "
+"%(available)s %(unit)s %(item)s, parti %(lot)s, ville vært der. Annuller den operasjonen først, "
+"eller rett denne."
 
 #, python-format
 msgid ""
@@ -17269,8 +17560,15 @@ msgstr ""
 "Mengden ved en medisinsk behandling er mengden brukt av produktet; Mattilsynet ber om mengden "
 "virkestoff: bekreft hva de vil ha."
 
-msgid "The amount of the medicine used, as the lice report asks for it."
-msgstr "Mengden legemiddel som ble brukt, slik luserapporten ber om den."
+msgid "The amount of a medicine from the store is what is taken from the store: leave it empty."
+msgstr "Mengden av et legemiddel fra lageret er det som tas ut av lageret: la feltet stå tomt."
+
+msgid ""
+"The amount of the medicine used, as the lice report asks for it; empty for a medicine from the "
+"store (what is taken from the store)."
+msgstr ""
+"Mengden legemiddel som er brukt, slik luserapporten ber om den; tom for et legemiddel fra lageret"
+" (det som tas ut av lageret)."
 
 msgid "The annual duties of each site"
 msgstr "Hver lokalitets årlige plikter"
@@ -17320,6 +17618,10 @@ msgstr "Bitene i en sensoravlesnings kvalitet, og hvilke av dem som gjør en avl
 
 msgid "The board lists the units with fish, from Production units."
 msgstr "Tavlen viser enhetene med fisk, fra Produksjonsenheter."
+
+#, python-format
+msgid "The book also has %(lots)s in %(location)s: count it too, 0 when none is left."
+msgstr "Registeret har også %(lots)s på %(location)s: tell det også, 0 når ingenting er igjen."
 
 msgid "The book has nothing in this location at that time."
 msgstr "Registeret har ingenting på denne lagerplassen på det klokkeslettet."
@@ -17600,6 +17902,9 @@ msgstr ""
 " er driftens egen antakelse: en lav verdi er det forsiktige valget. Tom: en slik dag telles som 0"
 " °C. 0 til 40 °C."
 
+msgid "The delivery note or invoice the medicine came with."
+msgstr "Følgeseddelen eller fakturaen legemiddelet kom med."
+
 msgid "The department this one belongs to in the organisation chart; none for a top-level one."
 msgstr "Avdelingen denne hører under i organisasjonskartet; ingen for en på øverste nivå."
 
@@ -17641,6 +17946,14 @@ msgstr "Apparatets tid lå i fremtiden: tiden er når meldingen ble mottatt."
 
 msgid "The device was removed or deactivated"
 msgstr "Enheten ble fjernet eller deaktivert"
+
+#, python-format
+msgid ""
+"The dialog did not show the lots of %(location)s yet, so nothing was recorded. It does now: fill "
+"it in."
+msgstr ""
+"Dialogen viste ennå ikke partiene på %(location)s, så ingenting ble registrert. Nå gjør den det: "
+"fyll den ut."
 
 msgid "The diet has no unit: its levels are protocols."
 msgstr "Fôrregimet har ingen enhet: nivåene er protokoller."
@@ -17720,6 +18033,9 @@ msgstr ""
 
 msgid "The experiment is not running: only a running experiment has tanks to release or replace."
 msgstr "Forsøket pågår ikke: bare et pågående forsøk har kar å frigi eller bytte ut."
+
+msgid "The expired lot was taken in"
+msgstr "Det utgåtte partiet ble tatt imot"
 
 #, python-format
 msgid "The factor name %(name)s is too long."
@@ -17910,6 +18226,14 @@ msgstr ""
 #, python-format
 msgid "The fish of %(tank)s are not weighed on day 0: the baseline of their feed conversion is missing."
 msgstr "Fisken i %(tank)s er ikke veid på dag 0: grunnlaget for fôrutnyttelsen deres mangler."
+
+#, python-format
+msgid ""
+"The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule "
+"asks for %(asked)s."
+msgstr ""
+"Fisken ble sist fôret i konfidensielt arbeid som ikke er delt med deg: regelen for %(kind)s "
+"krever %(asked)s."
 
 msgid "The fish were stocked on or before the takeover day."
 msgstr "Fisken ble satt ut på eller før overtakelsesdagen."
@@ -18177,6 +18501,9 @@ msgstr "Den lengste sultingen må være lengre enn sultingen regelen krever."
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr "Tapet er bekreftet: hjerteslaget og oversikten er stille til innhentingstjenesten taper flere."
 
+msgid "The lot numbers on the packs, when known."
+msgstr "Partinumrene på pakningene, når de er kjent."
+
 msgid "The lower weight must be below the upper weight."
 msgstr "Den nedre vekten må være under den øvre vekten."
 
@@ -18185,6 +18512,16 @@ msgstr "E-postserveren ble ikke ferdig i tide: e-posten kan likevel ha gått ut.
 
 msgid "The mail server took no message."
 msgstr "E-postserveren tok ikke imot meldingen."
+
+msgid "The medicated feed came without its lot number or expiry"
+msgstr "Medisinfôret kom uten partinummer eller utløpsdato"
+
+#, python-format
+msgid "The medicine is taken on a day of the course: %(first)s to %(last)s."
+msgstr "Legemiddelet tas ut på en dag i behandlingsforløpet: %(first)s til %(last)s."
+
+msgid "The medicine of this treatment was not from the store."
+msgstr "Legemiddelet til denne behandlingen kom ikke fra lageret."
 
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Legemidlene og vaksinene anlegget bruker, med tilbakeholdelsestiden før høsting."
@@ -18389,6 +18726,10 @@ msgstr "Sidene i tidsskriftet eller boka, f.eks. 45–67."
 
 msgid "The pages your role opens are in the menu."
 msgstr "Sidene rollen din gir tilgang til, står i menyen."
+
+#, python-format
+msgid "The paperwork of the treatment of %(date)s is completed."
+msgstr "Papirarbeidet for behandlingen %(date)s er fullført."
 
 msgid "The parent equipment is on another site."
 msgstr "Det overordnede utstyret er på en annen lokalitet."
@@ -18854,6 +19195,23 @@ msgstr "Sensorregelen slår ikke lenger til"
 msgid "The sensors at %(place)s: those there now first, then those there before."
 msgstr "Sensorene ved %(place)s: først de som er der nå, så de som var der før."
 
+msgid ""
+"The server cannot be reached or cannot answer, so the form still shows what belongs to the "
+"earlier choice. It can be saved once it is drawn again."
+msgstr ""
+"Serveren kan ikke nås eller kan ikke svare, så skjemaet viser fortsatt det som hører til det "
+"forrige valget. Det kan lagres når det er tegnet på nytt."
+
+msgid "The server cannot be reached or cannot answer. Check the connection and try again."
+msgstr "Serveren kan ikke nås eller kan ikke svare. Kontroller tilkoblingen og prøv igjen."
+
+msgid ""
+"The server cannot be reached or could not answer, so it is not certain that this was saved. Look "
+"for the record before you save it again."
+msgstr ""
+"Serveren kan ikke nås eller kunne ikke svare, så det er ikke sikkert at dette ble lagret. Se "
+"etter registreringen før du lagrer på nytt."
+
 #, python-format
 msgid ""
 "The share of the feed given that the fish do not eat, 0 to 50 %%; a band may have its own. Empty:"
@@ -19048,6 +19406,16 @@ msgstr ""
 "den på nytt."
 
 #, python-format
+msgid "The store’s record of %(product)s changed meanwhile: send it again."
+msgstr "Lagerets oppføring av %(product)s ble endret i mellomtiden: send det på nytt."
+
+msgid "The store’s records are not available."
+msgstr "Lagerets oppføringer er ikke tilgjengelige."
+
+msgid "The supplier, the lots and the document are of a medicine brought for this treatment."
+msgstr "Leverandøren, partiene og dokumentet hører til et legemiddel skaffet til denne behandlingen."
+
+#, python-format
 msgid "The system belongs to another production department: %(department)s."
 msgstr "Systemet hører til en annen produksjonsavdeling: %(department)s."
 
@@ -19188,6 +19556,14 @@ msgstr ""
 #, python-format
 msgid "The treatment of %(date)s has no amount used (Operations › Health): the report asks for it."
 msgstr "Behandlingen %(date)s har ingen brukt mengde (Drift › Helse): rapporten spør om det."
+
+#, python-format
+msgid ""
+"The treatment of %(date)s has taken nothing from the store yet (Operations › Health): the report "
+"asks for the amount used."
+msgstr ""
+"Behandlingen %(date)s har ikke tatt ut noe fra lageret ennå (Drift › Helse): rapporten ber om "
+"mengden som er brukt."
 
 #, python-format
 msgid "The treatment of %(date)s in %(unit)s would have no fish: void it first."
@@ -19499,6 +19875,22 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The withdrawal is of %(held)s, whose held fish shared a unit with the fish delivered: the fish of"
+" one unit cannot be told apart."
+msgstr ""
+"Tilbakeholdelsestiden gjelder %(held)s, hvis tilbakeholdte fisk delte en enhet med fisken som ble"
+" levert: fisk i samme enhet kan ikke skilles fra hverandre."
+
+#, python-format
+msgid ""
+"The withdrawal is of %(held)s, whose held fish shared a unit with the fish harvested: the fish of"
+" one unit cannot be told apart."
+msgstr ""
+"Tilbakeholdelsestiden gjelder %(held)s, hvis tilbakeholdte fisk delte en enhet med fisken som ble"
+" høstet: fisk i samme enhet kan ikke skilles fra hverandre."
+
+#, python-format
+msgid ""
 "The withdrawal is of %(held)s: the fish delivered shared %(unit)s with %(with)s before, and the "
 "fish of one unit cannot be told apart."
 msgstr ""
@@ -19642,6 +20034,15 @@ msgstr ""
 "Disse fiskene kan ikke høstes til mat: %(withdrawals)s Velg «Destruert» eller «Ensilasje» som "
 "hvor fisken går, eller høst dem til mat når tilbakeholdelsestiden er over."
 
+msgid ""
+"These fish cannot be harvested for food: the medicine withdrawal was not checked (the health "
+"records are not in yet). Choose \"Destroyed\" or \"Ensilage\" as where the fish go, or harvest "
+"them for food once it can be checked."
+msgstr ""
+"Disse fiskene kan ikke høstes til mat: tilbakeholdelsestiden ble ikke kontrollert "
+"(helseregistreringene er ikke på plass ennå). Velg «Destruert» eller «Ensilasje» som hvor fisken "
+"går, eller høst dem til mat når den kan kontrolleres."
+
 #, python-format
 msgid ""
 "These fish of %(batch)s weigh as much as the book holds for %(unit)s on %(date)s, or more: weigh "
@@ -19659,12 +20060,23 @@ msgid "These fish shared %(unit)s with %(batch)s, which waits with %(source)s (%
 msgstr "Denne fisken delte %(unit)s med %(batch)s, som venter sammen med %(source)s (%(how)s)."
 
 #, python-format
+msgid "These fish shared a unit with %(batch)s, which waits with %(source)s."
+msgstr "Denne fisken delte en enhet med %(batch)s, som venter sammen med %(source)s."
+
+#, python-format
+msgid "These fish shared a unit with %(batch)s."
+msgstr "Denne fisken delte en enhet med %(batch)s."
+
+#, python-format
 msgid "These fish were given the medicated feed in %(units)s."
 msgstr "Denne fisken fikk medisinfôret i %(units)s."
 
 #, python-format
 msgid "These fish were treated in %(units)s."
 msgstr "Denne fisken ble behandlet i %(units)s."
+
+msgid "These warnings name confidential work that is not shared with you."
+msgstr "Disse advarslene nevner konfidensielt arbeid som ikke er delt med deg."
 
 msgid ""
 "They keep the link, but it does not count while this is deleted; restoring it brings the link "
@@ -19862,6 +20274,9 @@ msgstr "Dette varselet er ikke ditt."
 msgid "This operation is already voided."
 msgstr "Denne operasjonen er allerede annullert."
 
+msgid "This operation is not shown to you."
+msgstr "Denne operasjonen vises ikke for deg."
+
 msgid "This owner already has a point with this name."
 msgstr "Denne eieren har allerede et punkt med dette navnet."
 
@@ -20003,8 +20418,26 @@ msgstr ""
 "Dette tidspunktet forekommer to ganger på lokalitetens klokke (klokken stilles tilbake): velg et "
 "annet."
 
+msgid "This treatment is not shown to you."
+msgstr "Denne behandlingen vises ikke for deg."
+
 msgid "This treatment is voided."
 msgstr "Denne behandlingen er annullert."
+
+#, python-format
+msgid ""
+"This treatment took %(amount)s %(unit)s of %(medicine)s from the store (%(takings)s): void that "
+"issue first (Operations › Storage › Movements), then the treatment."
+msgstr ""
+"Denne behandlingen tok %(amount)s %(unit)s %(medicine)s fra lageret (%(takings)s): annuller det "
+"uttaket først (Drift › Lager › Bevegelser), deretter behandlingen."
+
+msgid ""
+"This treatment took medicine from the store: void that issue first (Operations › Storage › "
+"Movements), then the treatment."
+msgstr ""
+"Denne behandlingen tok legemiddel fra lageret: annuller det uttaket først (Drift › Lager › "
+"Bevegelser), deretter behandlingen."
 
 msgid "This type has no technical specifications."
 msgstr "Denne typen har ingen tekniske spesifikasjoner."
@@ -20323,11 +20756,17 @@ msgstr "Behandling: %(method)s"
 msgid "Treatments"
 msgstr "Behandlinger"
 
+msgid "Treatments in confidential work you are not part of are shown as amounts only."
+msgstr "Behandlinger i konfidensielt arbeid du ikke er med i, vises bare som mengder."
+
 msgid "Treatments, last 90 days"
 msgstr "Behandlinger, siste 90 dager"
 
 msgid "Trend"
 msgstr "Trend"
+
+msgid "Try again"
+msgstr "Prøv igjen"
 
 msgid "Try another search."
 msgstr "Prøv et annet søk."
@@ -20776,6 +21215,9 @@ msgstr "Annullert"
 msgid "Voided by"
 msgstr "Annullert av"
 
+msgid "Voided feedings are not listed here: see the feeding records."
+msgstr "Annullerte fôringer er ikke listet her: se fôringsregistreringene."
+
 msgid "Voltage"
 msgstr "Spenning"
 
@@ -20787,6 +21229,9 @@ msgstr "Volum (m³)"
 
 msgid "Volunteer"
 msgstr "Frivillig"
+
+msgid "Waiting for their medicine from the store"
+msgstr "Venter på legemiddelet sitt fra lageret"
 
 msgid "Wall"
 msgstr "Veggskjerm"
@@ -21301,6 +21746,15 @@ msgstr "Hvor jobben gjøres: en hel lokalitet, en produksjonsavdeling, et system
 msgid "Where the knowledge comes from: every entry has exactly one source."
 msgstr "Hvor kunnskapen kommer fra: hver oppføring har nøyaktig én kilde."
 
+msgid "Where the medicine came from"
+msgstr "Hvor legemiddelet kom fra"
+
+msgid "Where the medicine came from is not said: the treatment is saved and marked until it is completed."
+msgstr "Hvor legemiddelet kom fra er ikke oppgitt: behandlingen lagres og merkes til det er fullført."
+
+msgid "Where the medicine came from was not recorded"
+msgstr "Hvor legemiddelet kom fra er ikke registrert"
+
 msgid ""
 "Where the salt in its water comes from. Fresh water with salt added (NaCl, for smolt or against "
 "disease) is worked out without sea water’s ions; fresh water with sea water or a sea-salt mix "
@@ -21439,6 +21893,9 @@ msgstr ""
 
 msgid "Who sold the fish?"
 msgstr "Hvem solgte fisken?"
+
+msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
+msgstr "Hvem som leverte det er ikke oppgitt: behandlingen lagres og merkes til det er fullført."
 
 msgid "Whole batch"
 msgstr "Hele fiskegruppen"
@@ -21900,6 +22357,9 @@ msgstr "en sjølokalitet med laksefisk (plikten følger fisken, ikke produksjons
 
 msgid "a site with cleaner-fish broodstock"
 msgstr "en lokalitet med rensefiskstamfisk"
+
+msgid "a treatment"
+msgstr "en behandling"
 
 msgid "a unit or a loop"
 msgstr "en enhet eller en sløyfe"
@@ -22394,6 +22854,10 @@ msgstr "apparater"
 
 msgid "document"
 msgstr "dokument"
+
+#, python-format
+msgid "document %(reference)s"
+msgstr "dokument %(reference)s"
 
 msgid "document page"
 msgstr "dokumentside"
@@ -23133,8 +23597,20 @@ msgstr "parti"
 msgid "lot %(lot)s"
 msgstr "parti %(lot)s"
 
+#, python-format
+msgid "lot %(lot)s (%(location)s, %(date)s)"
+msgstr "parti %(lot)s (%(location)s, %(date)s)"
+
+#, python-format
+msgid "lot %(lot)s on %(date)s in %(location)s"
+msgstr "parti %(lot)s %(date)s i %(location)s"
+
 msgid "lots"
 msgstr "partier"
+
+#, python-format
+msgid "lots: %(lots)s"
+msgstr "partier: %(lots)s"
 
 msgid "mL per fish"
 msgstr "mL per fisk"
@@ -23503,6 +23979,13 @@ msgstr "åpningsbalanser"
 
 msgid "optional"
 msgstr "valgfritt"
+
+#. Translators: under a feed's days of cover, when it was first fed at the site less than a week ago.
+#, python-format
+msgid "over %(days)s day, since it was first fed"
+msgid_plural "over %(days)s days, since it was first fed"
+msgstr[0] "over %(days)s dag, siden det først ble gitt"
+msgstr[1] "over %(days)s dager, siden det først ble gitt"
 
 msgid "over the horizon"
 msgstr "over horisonten"
@@ -23968,6 +24451,12 @@ msgstr "systemer"
 msgid "t"
 msgstr "t"
 
+msgid "taking for a treatment"
+msgstr "uttak til en behandling"
+
+msgid "takings for treatments"
+msgstr "uttak til behandlinger"
+
 #, python-format
 msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "målet nås %(date)s, ved %(temperature)s °C holdt fast"
@@ -24177,6 +24666,11 @@ msgstr "enhetssensor"
 msgid "unit, %(age)s ago"
 msgstr "enhet, %(age)s siden"
 
+msgid "units"
+msgstr "enheter"
+
+#. Translators: things counted, after a number: 500 units.
+msgctxt "quantity"
 msgid "units"
 msgstr "enheter"
 

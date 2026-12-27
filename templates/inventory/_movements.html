@@ -37,6 +37,7 @@
   </form>
 </div>
 {% if feeding_rows is not None %}
+{% for note in feeding_notes %}<p class="panel-help">{{ note }}</p>{% endfor %}
 {% if not feeding_rows %}
 <div class="empty">{% include "icons/_icon.html" with name="clipboard-list" %}<h2>{% trans "No feeding recorded for these filters." %}</h2></div>
 {% else %}
@@ -61,17 +62,24 @@
   <table class="data-table">
     <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Operation" %}</th><th scope="col">{% trans "Lines" %}</th><th scope="col">{% trans "Supplier" %}</th><th scope="col">{% trans "Recorded by" %}</th><th scope="col">{% trans "Notes" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>
-      {% for row in operations %}{% with operation=row.operation %}
+      {% for row in operations %}{% with operation=row.operation %}{% if row.anonymous %}
+      <tr data-anonymous>
+        <td class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</td>
+        <td>{% trans "Taken for confidential work" %}</td>
+        <td><ul class="op-lines"><li>{{ row.location.code }} · {{ row.lot.item }} · {% blocktrans trimmed with lot=row.lot %}lot {{ lot }}{% endblocktrans %}: {{ row.quantity|quantity:row.unit }}</li></ul></td>
+        <td>—</td><td>—</td><td>—</td><td></td>
+      </tr>
+      {% else %}
       <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
         <td class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}{% if row.time %}<span class="row-sub">{{ row.time }}</span>{% endif %}</td>
         <td>{{ operation.get_kind_display }}{% if operation.reason %}<span class="row-sub">{{ operation.reason_label }}</span>{% endif %}{% if operation.location %}<span class="row-sub">{{ operation.location.code }}</span>{% endif %}</td>
         <td><ul class="op-lines">{% for line in row.lines %}<li>{% include "inventory/_line.html" %}</li>{% empty %}<li>{% trans "Nothing found" %}</li>{% endfor %}</ul></td>
         <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="row-sub">{{ operation.reference }}</span>{% endif %}</td>
         <td>{{ operation.created_by.get_username|default:"system" }}<span class="row-sub">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
-        <td>{{ operation.notes }}{% if operation.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
+        <td>{{ operation.notes }}{% for said in operation.accepted %}<span class="row-sub">{{ said }}</span>{% endfor %}{% if operation.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
         <td>{% if row.void_url %}<a class="op-void" href="{{ row.void_url }}" data-modal>{% trans "Void" %}</a>{% elif operation.is_deleted %}<span class="badge badge-voided">{% trans "Voided" %}</span>{% if row.again_url %} <a class="op-again" href="{{ row.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
       </tr>
-      {% endwith %}{% endfor %}
+      {% endif %}{% endwith %}{% endfor %}
     </tbody>
   </table>
 </div>

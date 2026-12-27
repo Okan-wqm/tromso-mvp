@@ -6,6 +6,7 @@ from core.models import AuditLog
 
 from ..health import lice, services
 from ..models import HandlingAcknowledgement
+from .helpers import brought
 from .test_health import HealthTestCase
 
 WARNING = ('Salmosan vet. is a sea-lice medicine, given here for “Other parasites (e.g. AGD)”: the weekly sea-lice '
@@ -13,11 +14,14 @@ WARNING = ('Salmosan vet. is a sea-lice medicine, given here for “Other parasi
 
 
 class LiceMedicineReasonTests(HealthTestCase):
+
     def test_a_lice_medicine_given_for_another_reason_warns_and_goes_on_past_the_box(self):
         bath = self.medicine(days=7)
         refused = self.refused(self.treat, bath, 1, 1, reason='parasites')
         self.assertEqual(refused, {'handling_ack': ['Tick the box to go on despite these warnings.']})
-        checked = services.handling([self.t1], self.day(1), 'bath', bath, reason='parasites')
+        said = brought()                    # as the helper's treatments are: brought, the supplier said
+        checked = services.handling([self.t1], self.day(1), 'bath', bath, reason='parasites',
+                                    source=said['medicine_source'], supplier=said['outside_supplier'])
         self.assertEqual(checked.messages(), [WARNING])
         self.treat(bath, 1, 1, reason='parasites', handling_ack=checked.fingerprint)
         log = AuditLog.objects.get(entity_type='treatment', action='create')

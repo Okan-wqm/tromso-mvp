@@ -36,13 +36,13 @@
     <tbody>
       {% for row in rows %}{% with bucket=row.bucket %}
       <tr>
-        <td><span class="row-title">{{ bucket.location.code }}</span><span class="row-sub">{{ bucket.location.name }} · {{ bucket.site.name }}</span></td>
+        <td><span class="row-title">{{ bucket.location.code }}</span><span class="row-sub">{{ bucket.location.name }} · {{ bucket.site.name }}{% if bucket.location.is_deleted %} · {% trans "Deleted" %}{% endif %}</span></td>
         <td><a href="{{ row.item_url }}">{{ bucket.item }}</a></td>
         <td><a href="{{ row.lot_url }}">{{ bucket.lot }}</a></td>
         <td class="nowrap">{% if bucket.lot.expiry_date %}{{ bucket.lot.expiry_date|date:"DATE_FORMAT" }}{% if row.expired %} <span class="badge badge-closed">{% trans "Expired" %}</span>{% endif %}{% else %}—{% endif %}</td>
         <td class="num">{{ bucket.quantity|quantity:bucket.item.get_unit_display }}</td>
         <td class="nowrap">{% if bucket.last_movement %}{{ bucket.last_movement|date:"DATE_FORMAT" }}{% else %}—{% endif %}</td>
-        <td class="num">{% if bucket.value is not None %}{{ bucket.value|money:bucket.cost.1 }}{% else %}—{% endif %}</td>
+        <td class="num">{% for currency, value in bucket.value.items %}{% if not forloop.first %} · {% endif %}{{ value|money:currency }}{% empty %}—{% endfor %}</td>
         <td class="row-actions">{% for url, label in row.actions %}<a class="op-void" href="{{ url }}" data-modal>{{ label }}</a>{% endfor %}</td>
       </tr>
       {% endwith %}{% endfor %}

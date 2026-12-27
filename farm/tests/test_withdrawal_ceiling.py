@@ -27,7 +27,7 @@ from ..handling import check
 from ..health import withdrawal
 from ..models import Feed, HandlingAcknowledgement, WithdrawalAcknowledgement
 from ..stock import services as stock_services
-from .helpers import correction_window, going_on, may_record, role
+from .helpers import correction_window, going_on, logged, may_record, role
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 
@@ -294,7 +294,7 @@ class CeilingMadeLongerTests(SettingTestCase):
             [('harvested', self.o.pk, harvest.pk, 'platform settings', f'treatment:{self.course.pk}'),
              ('held', self.o.pk, None, 'platform settings', f'treatment:{self.course.pk}')])
         entry = AuditLog.objects.get(entity_type='platform settings', severity='critical')
-        said = entry.changes['Withdrawal warnings acknowledged'][1]
+        said = logged(entry, 'Withdrawal warnings acknowledged')
         self.assertIn('lies inside this withdrawal (end unknown)', said)
         self.assertIn(self.again(self.o, 'T-02'), said)
         out = self.command()

@@ -26,7 +26,7 @@ from ..models import (
 )
 from ..models.site import zone_of
 from ..stock import integrity, services
-from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, point_of, role
+from .helpers import WINDOW_WAY_OUT, correction_window, logged, make_facility, point_of, role
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
 from farm import withdrawal_gate
@@ -51,14 +51,16 @@ def provider(*blocks):
 
 
 class HarvestTestCase(FeedingTestCase):
-    """10,000 salmon of 50 g in T-01 (500 kg), stocked 20 days ago; the starting rules of migration 0017."""
+    """10,000 salmon of 50 g in T-01 (500 kg), stocked 20 days ago; the starting rules of migration 0017. A health provider
+    that holds nothing (`provider()`): with none registered a harvest for food is refused, the withdrawal not checked
+    (core-fixes-6a-2 B5); the tests of that case say `no_provider()` themselves."""
 
     def setUp(self):
         super().setUp()
         self.user.groups.add(role('Harvest keeper', *HARVEST_KEEPER))
         self.facility = make_facility()
         self.boat = Supplier.objects.create(name='Brønnbåt AS', code='BB', supplies=['transport'])
-        patcher = no_provider()
+        patcher = provider()
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -164,8 +166,9 @@ class FastingTests(HarvestTestCase):
 
 class WithdrawalTests(HarvestTestCase):
     def test_with_no_provider_it_is_not_checked_and_said(self):
-        result = self.assess()
-        self.assertIsNone(withdrawal.blocks(self.t1, self.today))
+        with no_provider():
+            result = self.assess()
+            self.assertIsNone(withdrawal.blocks(self.t1, self.today))
         self.assertIn('Medicine withdrawal not checked: the health records are not in yet.', result.notes)
         self.assertEqual(result.warnings, [])
 
@@ -248,8 +251,8 @@ class AcknowledgementTests(HarvestTestCase):
         self.assertEqual((rows[0].kind, rows[0].operation.created_by), ('harvest', self.user))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn('Not suitable for harvest — medicine withdrawal of', entry.changes['Handling warnings acknowledged'][1])
-        self.assertIn('the harvest rule asks for 72 h.', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn('Not suitable for harvest — medicine withdrawal of', logged(entry, 'Handling warnings acknowledged'))
+        self.assertIn('the harvest rule asks for 72 h.', logged(entry, 'Handling warnings acknowledged'))
         stocked = AuditLog.objects.get(entity_type='stock operation', action='create', changes__Operation=[
             None, {'msgid': 'Stocking'}])
         self.assertEqual(stocked.severity, 'normal')
@@ -370,7 +373,7 @@ class HarvestRecordTests(HarvestTestCase):
         form = self.client.get(url)
         self.assertContains(form, 'Round weight (kg)')
         self.assertEqual(list(form.context['form'].fields['facility'].queryset), [self.facility])
-        self.assertContains(form, 'Medicine withdrawal not checked: the health records are not in yet.')
+        self.assertContains(form, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(),
                 'count': '10000', 'measured_weight_kg': '520', 'facility': str(self.facility.pk),
                 'transport': str(self.boat.pk), 'vessel': 'MS Ronja', 'notes': ''}
@@ -747,8 +750,8 @@ class PurgingTests(PurgingBase):
                          ('fasting', Decimal('78.0'), None, Decimal('33.0'), Decimal('60.0'), 'harvest'))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn('33 degree-days before', entry.changes['Handling warnings acknowledged'][1])
-        self.assertIn('the harvest rule asks for 60 degree-days.', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn('33 degree-days before', logged(entry, 'Handling warnings acknowledged'))
+        self.assertIn('the harvest rule asks for 60 degree-days.', logged(entry, 'Handling warnings acknowledged'))
 
     def test_the_shape_of_a_fasting_row_with_degree_days_is_a_database_check(self):
         operation = self.harvest()

@@ -20,8 +20,9 @@ NARRATIVE = ('what_happened', 'cause', 'fish_dead', 'fish_injured', 'fish_involv
 
 def event(report):
     """An event notice (a disease or a welfare event): the narrative as the person wrote it and, when it is about a
-    health event, what the health records say of it (its day, diagnosis, units and the deaths recorded under it)."""
-    problems = []
+    health event, what the health records say of it (its day, diagnosis, units and the deaths recorded under it, and
+    that it was voided when it was: said only then, so a filed notice of a live event reads as it was filed)."""
+    problems, warnings = [], []
     content = {'kind': report.kind, 'occurred_on': report.occurred_on.isoformat() if report.occurred_on else None,
                'identity': identity(report.site, problems),
                'found_at': report.found_at.isoformat() if report.found_at else None,
@@ -33,13 +34,22 @@ def event(report):
             'id': str(event.pk), 'date': event.date.isoformat(), 'diagnosis': event.diagnosis or None,
             'confirmation': event.confirmation or None, 'deaths': event.deaths,
             'units': sorted(unit_number(unit) for unit in event.units.all())}
+        if event.is_deleted:
+            content['health_event']['voided'] = True
+            _voided(report, _('The health event was voided: the health records no longer say it happened.'), problems, warnings)
     if report.escape_id:
-        content['escape'] = _escape(report.escape, problems)
+        content['escape'] = _escape(report, problems, warnings)
     if not report.what_happened.strip():
         problems.append(_('Say what happened.'))
     if report.found_at is None and not report.escape_id:       # an escape has its day and time on its record
         problems.append(_('Say when it was found.'))
-    return Result(content, problems, [], event_scope(report))
+    return Result(content, problems, warnings, event_scope(report))
+
+
+def _voided(report, said, problems, warnings):
+    """The record a notice is about was voided: a notice of it is not ready, and the correction of a filed one, which is
+    how the authority is told so, is filed with it said as a warning."""
+    (warnings if report.corrects_id else problems).append(said)
 
 
 def event_scope(report):
@@ -55,15 +65,16 @@ def event_scope(report):
     return scope
 
 
-def _escape(escape, problems):
+def _escape(report, problems, warnings):
     """What the escape record and its line say of the fish that escaped: the day (and time found), the unit, the species,
     the fish and their average weight (the fold's), the cause, their health status and the fish recaptured."""
+    escape = report.escape
     operation = StockOperation.all_objects.get(pk=escape.operation_id)
     line = operation.movements.select_related('unit', 'batch__species').get()
     moved = next((item for item in read.movements([line.unit], operation.date, operation.date)
                   if item.line_id == line.pk), None)         # none once the escape is voided
     if operation.is_deleted:
-        problems.append(_('The escape was voided: the stock no longer says these fish escaped.'))
+        _voided(report, _('The escape was voided: the stock no longer says these fish escaped.'), problems, warnings)
     fish = -line.count_delta
     found = {
         'id': str(operation.pk), 'date': operation.date.isoformat(),

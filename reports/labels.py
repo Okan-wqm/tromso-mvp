@@ -126,6 +126,7 @@ FIELDS = {
     'unaccounted': _('Unaccounted for'),
     'unit': _('Unit'),
     'value': _('Value'),
+    'voided': _('Voided'),
     'volume_m3': _('Volume (m³)'),
     'week': _('Week'),
     'wet_kg': _('Wet feed (kg)'),

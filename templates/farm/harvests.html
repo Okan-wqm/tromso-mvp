@@ -48,7 +48,7 @@
   </form>
 </div>
 
-<p class="units-count">{{ count_line }}{% if grand %} · {% blocktrans trimmed with weighed=grand.weighed_kg|tonnes book=grand.book_kg|tonnes %}{{ weighed }} round weight, {{ book }} in the book{% endblocktrans %}{% endif %}</p>
+<p class="units-count">{{ count_line }}{% if grand %} · {% blocktrans trimmed with weighed=grand.weighed_kg|tonnes book=grand.book_kg|tonnes %}{{ weighed }} round weight, {{ book }} in the book{% endblocktrans %}{% endif %}{% if grand_not_food %} · {% blocktrans trimmed with weighed=grand_not_food.weighed_kg|tonnes %}{{ weighed }} not for food{% endblocktrans %}{% endif %}</p>
 
 {% if not rows %}
 <div class="empty">

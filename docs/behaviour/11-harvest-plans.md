@@ -147,7 +147,7 @@ recorded.
   29.12.2026. …", 11-G4). Recorded as **Destroyed, not for food**: asked first in one box, the withdrawal and the fast
   ("Fed on the day of the handling itself …"); ticked, it goes, its log entry critical. The plan is done (**100** fish, **5.8 kg**); TT-01 holds **380**.
 - **Harvested**: the 100 fish left the book at 55 g, **5.5 kg**; weighed **5.8**, **0.3 kg** more, 0.3 ÷ 5.5 =
-  **5.45 %** of the book.
+  **5.45 %** of the book. They were destroyed, so the list adds them up as **not for food**, apart from any harvest for food.
 - **Rights**: the operator's role reaches neither Harvested nor the harvest plan (403).
 - **Both looks and three languages**: Harvested, the harvest plan, the slaughter facilities, the production plans,
   TT-01's growth plan and the feed plan drawn with what the walk left on them, and their menu words, in English,

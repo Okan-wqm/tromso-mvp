@@ -83,8 +83,8 @@ def _harvest_row(row):
 
 
 def _total_row(total):
-    return L.row(f'total-{total.label}', {
-        'label': L.cell(total.label, strong=True),
+    return L.row(f'total-{total.label}' + ('' if total.for_food else '-not-food'), {
+        'label': L.cell(total.label, strong=True, sub=() if total.for_food else [str(words.NOT_FOR_FOOD)]),
         'harvests': L.cell(total.harvests), 'fish': L.cell(fish(total.fish)),
         'round': L.cell(kilos(total.weighed_kg)), 'average': L.cell(grams(total.avg_weight_g)),
         'book': L.cell(kilos(total.book_kg)),
@@ -101,6 +101,8 @@ def harvests_props(request, context):
     grand = context['grand']
     said = context['count_line'] + (' · ' + _('%(weighed)s round weight, %(book)s in the book') % {
         'weighed': tonnes(grand.weighed_kg), 'book': tonnes(grand.book_kg)} if grand else '')
+    if context['grand_not_food']:
+        said += ' · ' + _('%(weighed)s not for food') % {'weighed': tonnes(context['grand_not_food'].weighed_kg)}
     totals = [L.column('harvests', str(words.HARVESTS), numeric=True), L.column('fish', str(words.FISH), numeric=True),
               L.column('round', str(words.ROUND_WEIGHT), numeric=True), L.column('average', str(words.AVG_WEIGHT), numeric=True),
               L.column('book', str(words.BOOK), numeric=True), L.column('difference', str(words.DIFFERENCE), numeric=True)]

@@ -14,6 +14,7 @@ from typing import NamedTuple
 from django.utils.translation import gettext as _
 
 from farm.handling.fasting import fast_of
+from farm.harvest.read import not_for_food
 from farm.models import HandlingPlanItem, Site, SlaughterFacility, StockMovement, StockOperation, Tank
 from farm.models.stock import OperationKind
 
@@ -37,12 +38,27 @@ class Entry(NamedTuple):
 
 
 def items_of(facility, period):
-    """The planned harvests to the facility in the week, not cancelled, live (a deleted unit hides its items)."""
-    return list(HandlingPlanItem.objects.filter(kind=HandlingPlanItem.Kind.HARVEST, facility=facility,
-                                                date__gte=period.start, date__lte=period.end, cancelled_reason='')
-                .select_related('unit__production_department__site', 'batch__species',
-                                'operation__harvest_record__facility')
-                .order_by('date', 'created_at'))
+    """The planned harvests to the facility in the week, not cancelled, live (a deleted unit hides its items), but for those
+    whose fish were destroyed or sent to ensilage when it came to it (`wasted_of`)."""
+    return _planned(facility, period)[0]
+
+
+def _planned(facility, period):
+    """(the week's planned harvests, those of them whose fish did not go to food)."""
+    items = list(HandlingPlanItem.objects.filter(kind=HandlingPlanItem.Kind.HARVEST, facility=facility,
+                                                 date__gte=period.start, date__lte=period.end, cancelled_reason='')
+                 .select_related('unit__production_department__site', 'batch__species',
+                                 'operation__harvest_record__facility')
+                 .order_by('date', 'created_at'))
+    wasted = wasted_of(items)
+    return [item for item in items if item not in wasted], wasted
+
+
+def wasted_of(items):
+    """Those of `items` (plan items) recorded as a harvest whose fish were destroyed or sent to ensilage: the report is
+    about fish slaughtered to be eaten, so nothing of them is in it, nor owed for them (reports/due.py; HRP-3)."""
+    found = not_for_food(item.operation_id for item in items if item.done)
+    return [item for item in items if item.operation_id in found]
 
 
 def plans_of(operation_ids):
@@ -67,14 +83,26 @@ def moved(item, period):
 
 
 def _harvests_of(facility, period):
-    return StockOperation.objects.filter(kind=OperationKind.HARVEST, harvest_record__facility=facility,
-                                         date__gte=period.start, date__lte=period.end).order_by('date', 'created_at')
+    """The harvests for food to the facility in the week: the rule is about fish slaughtered to be eaten, so one whose fish
+    were destroyed or sent to ensilage is not in it (HRP-3)."""
+    found = list(StockOperation.objects.filter(kind=OperationKind.HARVEST, harvest_record__facility=facility,
+                                               date__gte=period.start, date__lte=period.end).order_by('date', 'created_at'))
+    wasted = not_for_food(operation.pk for operation in found)
+    return [operation for operation in found if operation.pk not in wasted]
+
+
+def _wasted_warnings(facility, period, warnings):
+    """The plans of the week whose fish were destroyed or sent to ensilage: said, since a notice that was filed holds them."""
+    for item in _planned(facility, period)[1]:
+        warnings.append(_('The fish of the planned harvest of %(unit)s on %(date)s did not go to food (destroyed or '
+                          'ensilage): it is not in this report; correct the notice if it was filed.') % {
+            'unit': item.unit.code, 'date': item.date.isoformat()})
 
 
 def unplanned_of(facility, period):
     """The harvests to the facility in the week that fulfil no plan (plans_of): the fish went and nobody planned them
     (the duty arises from the harvest, § 9a), read from the harvest's own weighed kilos."""
-    operations = list(_harvests_of(facility, period))
+    operations = _harvests_of(facility, period)
     planned = plans_of(operation.pk for operation in operations)
     found = []
     for operation in (each for each in operations if each.pk not in planned):
@@ -101,7 +129,7 @@ def _moved_warnings(facility, period, warnings):
                               'is reported here as planned; correct the notice if it was filed.') % {
                 'unit': item.unit.code, 'planned': item.date.isoformat(), 'date': item.operation.date.isoformat(),
                 'facility': record.facility.name if record is not None else '–'})
-    operations = list(_harvests_of(facility, period))
+    operations = _harvests_of(facility, period)
     planned = plans_of(operation.pk for operation in operations)
     for operation in operations:
         item = planned.get(operation.pk)
@@ -116,6 +144,7 @@ def compute(facility, period):
     problems, warnings = [], []
     items = entries_of(facility, period)
     _moved_warnings(facility, period, warnings)
+    _wasted_warnings(facility, period, warnings)
     sites = {}
     planned = defaultdict(lambda: ZERO)
     for item in items:

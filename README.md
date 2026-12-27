@@ -4418,7 +4418,8 @@ corrected temperature or a backdated transfer changes it at once:
     a period; the comparison with the day's samples is what catches a probe that reads wrong.
   - **The tables start empty**: probe days count from the first day the job closes. History comes only from a guarded
     action of a person (`manage.py probe_days backfill`, from the readings and the bindings as they stand then, each
-    row marked backfilled), which asks the withdrawal question first; a closed day is corrected the same way
+    row marked backfilled), which asks the withdrawal question first, for the fish of every unit the days count for (a
+    loop probe's are its other tanks' too: `services.units_reached`, WAT-V2); a closed day is corrected the same way
     (`probe_days correct`: the row is voided with who, when and why, and worked out again). Both tables and the
     floors are registered whole in the withdrawal gate (`farm/withdrawal_gate.py`): no write of them outside the guard.
   - **A day a probe is still expected for is not closed yet**: a past day after the last one the job closed, at a

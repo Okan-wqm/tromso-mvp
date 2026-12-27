@@ -2019,10 +2019,14 @@ def guarded_units(user, unit_ids, first, write, seen=None, record_of=None):
     from (a feed's type, a species' assumed temperature, a sampling point): those fish are locked as a stock operation
     locks them, and the write goes through the guard. Such a record is not dated: the guard reads from the day it
     reaches those fish (`first`; None: the day the first of them came into a unit), however long ago, so that every
-    recorded harvest the write puts inside a withdrawal is asked about (verification V-6)."""
+    recorded harvest the write puts inside a withdrawal is asked about (verification V-6).
+
+    In a transaction of its own (inside the caller's, when there is one): the locks need one, and a caller without
+    (`manage.py probe_days backfill`) failed with nothing written and no way to go on (WAT-V1, 27.12.2026)."""
     from farm.stock.services import lock_fish
-    units, batch_ids = lock_fish(set(unit_ids), first) if unit_ids else ({}, set())
-    today = earliest_today(units.values())
-    if first is None and batch_ids:
-        first = min(began for (_unit, batch_id), (began, _ended) in stock_read.spans().items() if batch_id in batch_ids)
-    return guarded(user, batch_ids, today, write, seen=seen, back=first, record_of=record_of)
+    with transaction.atomic():
+        units, batch_ids = lock_fish(set(unit_ids), first) if unit_ids else ({}, set())
+        today = earliest_today(units.values())
+        if first is None and batch_ids:
+            first = min(began for (_unit, batch_id), (began, _ended) in stock_read.spans().items() if batch_id in batch_ids)
+        return guarded(user, batch_ids, today, write, seen=seen, back=first, record_of=record_of)

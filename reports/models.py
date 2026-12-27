@@ -302,13 +302,20 @@ class ReportSnapshot(models.Model):
 
 class QuestionStatus(models.TextChoices):
     OPEN = 'open', _('Open')
-    ANSWERED = 'answered', _('Answered')
+    ANSWERED = 'answered', _('Answered: as the report does')
+    DIFFERS = 'differs', _('Answered: differently')
+
+
+# The questions a person confirms by hand at every filing that rests on them: the open ones, and those the authority answered
+# differently from what the report does, until the report is changed (HRP-C6).
+ASKED_AT_FILING = (QuestionStatus.OPEN, QuestionStatus.DIFFERS)
 
 
 class OpenQuestion(AuditedModel):
     """A question only the authority can answer, on which a rule of a report rests (docs/regulatory-reports.md, section 7):
     the owner's work list for Mattilsynet, Fiskeridirektoratet or the county. While it is open the report rule it affects is
-    unverified and the pages say so; the answer, who asked and when are kept here."""
+    unverified and the pages say so; the answer, who asked and when are kept here, and whether it is what the report does:
+    one answered differently is asked at every filing like an open one (ASKED_AT_FILING)."""
 
     code = models.CharField(_('Number'), max_length=10)
     question = models.CharField(_('Question'), max_length=1000)
@@ -330,7 +337,8 @@ class OpenQuestion(AuditedModel):
                                     violation_error_message=_('Another question has this number.')),
             models.CheckConstraint(condition=Q(status__in=QuestionStatus.values), name='chk_open_questions_status'),
             models.CheckConstraint(
-                condition=Q(status=QuestionStatus.ANSWERED, answer__gt='', answered_on__isnull=False)
+                condition=Q(status__in=(QuestionStatus.ANSWERED, QuestionStatus.DIFFERS), answer__gt='',
+                            answered_on__isnull=False)
                 | Q(status=QuestionStatus.OPEN, answered_on__isnull=True),
                 name='chk_open_questions_answer',
                 violation_error_message=_('An answered question has its answer and the day it came; an open one has '
@@ -343,6 +351,13 @@ class OpenQuestion(AuditedModel):
 
     def __str__(self):
         return f'{self.code} · {self.question[:60]}'
+
+    def asked(self):
+        """The question as a filing asks it to be confirmed; with the answer when it is not what the report does."""
+        if self.status != QuestionStatus.DIFFERS:
+            return self.question
+        return gettext('%(question)s The authority answered differently from what the report does: %(answer)s') % {
+            'question': self.question, 'answer': self.answer}
 
 
 class OutsideDuty(models.TextChoices):

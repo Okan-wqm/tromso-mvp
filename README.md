@@ -5327,7 +5327,8 @@ clock (Facility › Sites) and stored as the moment it was; the browser's zone i
 **A value the authority has not confirmed** (the amount of a lice treatment, the type of a medicated feed or an injection: questions
 Q1 and Q2 of the register Production › Reports › Questions for the authority) is shown with its question on the report's
 page, and the filing is refused until the person confirms it was checked by hand; the confirmation is logged. Answering the
-question in the register lifts it.
+question in the register lifts it when the answer is what the report does ("Answered: as the report does"); one "Answered: differently"
+is asked at every filing, with the answer beside it, until the report is changed.
 
 **Filed late.** Recording a filing stores the deadline and whether it came after it (the day in Oslo); the report and the list say
 "Filed 2 days after its deadline" and a notice, filed at once, is never late. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at

@@ -163,6 +163,8 @@ class OpenQuestionForm(TabbedForm):
                    'answered_on': DayInput()}
         help_texts = {'affects': _('Which rule of which report rests on the answer, e.g. “the sea-lice report, the amount '
                                    'of an active substance”.'),
+                      'status': _('“Answered: differently”: the report does something else than the authority answered. It is '
+                                  'then asked at every filing, as an open one is, until the report is changed.'),
                       'answer': _('What the authority said, and where (the mail, the page). Needed to mark it answered.')}
 
 

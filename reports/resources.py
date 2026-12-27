@@ -20,7 +20,7 @@ from .forms import (
     UnitAnswerFormSet,
 )
 from .kinds import EVENTS, SCHEDULED, URGENT, ReportKind
-from .models import OpenQuestion, QuestionStatus, Report
+from .models import ASKED_AT_FILING, OpenQuestion, QuestionStatus, Report
 
 STATUSES = [('draft', _('Draft')), ('filed', _('Filed'))]
 
@@ -131,7 +131,7 @@ class OpenQuestionResource(Resource):
     # The new look (core/listprops.py): the classic list's words (reports/open_question_list.html), its rows as the island's.
     search_placeholder = _('Search by number, question or answer')
     empty_text = _('No question for the authority is recorded.')
-    STATUS_CHIPS = {QuestionStatus.OPEN: 'accent', QuestionStatus.ANSWERED: 'ok'}
+    STATUS_CHIPS = {QuestionStatus.OPEN: 'accent', QuestionStatus.ANSWERED: 'ok', QuestionStatus.DIFFERS: 'warning'}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -283,7 +283,7 @@ class ReportResource(Resource):
         if extras['can_submit']:
             extras['preview_hash'] = compute.content_hash(result.content)
             extras['open_questions'] = list(OpenQuestion.objects.filter(code__in=result.questions,
-                                                                       status=QuestionStatus.OPEN))
+                                                                       status__in=ASKED_AT_FILING))
             extras['submit_form'] = SubmitForm(initial={
                 'submitted_at': timezone.localtime(timezone.now(), periods.OSLO).replace(
                     tzinfo=None, second=0, microsecond=0), 'version': report.version,

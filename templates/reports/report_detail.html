@@ -66,7 +66,7 @@
     {% notice "warning" role="alert" %}
       <strong>{% trans "Not confirmed by the authority" %}</strong>
       {% for question in open_questions %}
-      <label class="check-row"><input type="checkbox" name="acknowledged" value="{{ question.code }}"> <span><strong>{{ question.code }}</strong> · {{ question.question }} {% trans "I checked this by hand." %}</span></label>
+      <label class="check-row"><input type="checkbox" name="acknowledged" value="{{ question.code }}"> <span><strong>{{ question.code }}</strong> · {{ question.asked }} {% trans "I checked this by hand." %}</span></label>
       {% endfor %}
       <p class="panel-help">{% trans "The question is in the register of questions for the authority. Recording the filing is refused until you confirm it, and your confirmation is logged." %}</p>
     {% endnotice %}

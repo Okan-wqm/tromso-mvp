@@ -31,6 +31,10 @@ class CoreConfig(AppConfig):
         numbers.install()
         # The rows about another record (by its entity type and id) are hidden with it (core.sealing ABOUT).
         from . import audit, sealing
+        # What the log says about the accounts and the roles (addresses, who holds what, where a link went) is for who
+        # manages them, the platform admin (0-G12), under every name their rows have (audit.entity_types: a role's are 'role').
+        for entity_type, perm in (('user', 'auth.view_user'), ('role', 'auth.view_group'), ('group', 'auth.view_group')):
+            audit.restrict(entity_type, perm)
         from .models import AccessEvent, AuditLog, DetachedLink, EntryKey
         for model in (AuditLog, AccessEvent, EntryKey, DetachedLink):
             sealing.declare(model, mode=sealing.ABOUT, rows=audit.sealed_out)

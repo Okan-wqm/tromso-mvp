@@ -6303,7 +6303,8 @@ reads that run over several days). A manager without a role, or a role without a
 themselves. The Departments page counts, per department, the people placed there today that the viewer may reach.
 
 The activity log shows the employees and their placements only to holders of Everyone (`core.audit.restrict`); a lead
-who reads the log sees everything else but not the people.
+who reads the log sees everything else but not the people. The rows about the accounts and the roles
+(addresses, who holds what, where a link was sent) are shown to the platform admin only (`core/apps.py`).
 
 ### Time & shifts › Scheduling settings (`/hr/settings/scheduling/`), Shifts and Holidays
 

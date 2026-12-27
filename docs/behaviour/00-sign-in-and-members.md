@@ -129,8 +129,8 @@ The log is append-only (a database trigger), with two owner-approved exceptions 
 transaction: `manage.py erase_stranger_address` rewrites the Email, Sent to and Link sent to values of user entries on a
 stranger's request (core/erasure.py:10, 519-546), and migration core 0011 (`core/migrations/_private.py`) converted
 personal values to private ones. Both touch this chapter's own entries. Who reads them: every holder of Activity log:
-Read, the users' and roles' entries (addresses, roles, "Sent to") included; only HR's people entries are restricted
-(hr/apps.py:13-14; GAPS 0-G12).
+Read, except the users' and the roles' entries (addresses, roles, "Sent to"), which are the platform admin's
+(`audit.restrict`, core/apps.py; 0-G12), and HR's people entries, for holders of Everyone (hr/apps.py).
 
 | Event | Entry | Code |
 |---|---|---|
@@ -191,7 +191,7 @@ Severity: **high** = a real farm can be hurt by it before go-live; **medium** = 
 | 0-G8 | closed (core-fixes-4) | **No idle session time-out**: Django's two weeks. A shared tablet on the floor stayed signed in as its last person, and records were written under that person's name for up to 14 days (a VPN does not help here). Now a session ends 8 hours after its last use (a shift) and 14 days after its sign-in whatever the use (REVIEW-06-08 M4); a tablet used by several people in one shift still writes under whoever signed in last: signing out between people stays a farm rule (2FA and per-person devices, 0-G1, are the stronger answer). | config/settings.py `SESSION_IDLE_MINUTES`, `SESSION_MAX_DAYS`; core/middleware.py `SessionTimeMiddleware` |
 | 0-G9 | low | **The invite/member flow IS built** (the catalogue plan's note "invite/member flow not built" is out of date): create user → invitation mail → set password → sign in, resend, reset, deactivate, all walked in step 0.4-0.9. What is not built: self sign-up, an invitation that expires into a visible state other than the row's text, and an invitation by a non-admin (a team lead cannot invite their own staff). | core/resources.py:58-217; F:/dev/balik-notes/plan/BEHAVIOUR-CATALOGUE.md:11 |
 | 0-G10 | closed | New look: the Users and Roles lists and the password pages were classic bodies in the new frame; newlook-reads-admin (main 92250002) drew them in the new look. | core/tests_newlook_coverage.py (`GAPS`) |
-| 0-G12 | low | **User and role entries of the activity log are readable by every holder of Activity log: Read**: e-mail addresses, roles, "Sent to", "Link sent to". Only HR's people entries are restricted. | hr/apps.py:13-14, core/audit.py:31-50 |
+| 0-G12 | closed (audit) | User and role entries of the activity log (e-mail addresses, roles, "Sent to", "Link sent to") were readable by every holder of Activity log: Read. They are the platform admin's now. | core/apps.py, core/tests_scope.py `RestrictedLogTests` |
 | 0-G13 | low | **A password reset request leaves no row in the activity log**; only the account_mails row and the server's log say it, and the eventual "Password set". | core/accountmail.py:572-585 |
 | 0-G14 | low | **A password change or reset ends every other session of the account** (Django's session hash), which is right but not catalogued before nor asserted: the story checks only that the changing browser stays signed in. | Django `update_session_auth_hash` |
 | 0-G15 | low | **The password change page has no proxy rate limit** (the sign-in, reset and admin pages do): someone holding a stolen session may guess the old password without limit. | deploy/proxy/templates/farm.conf.template:100-120 |

@@ -203,6 +203,8 @@ class AlarmClearance(models.Model):
         verbose_name = _('alarm clearance')
         verbose_name_plural = _('alarm clearances')
         constraints = [models.CheckConstraint(condition=Q(cause__in=ClearCause.values), name='chk_alarm_clearances_cause')]
+        # Every pass asks for the criticals cleared lately that nobody was told of (alarms/engine.py `_untold`, ALM-V2).
+        indexes = [models.Index(fields=['cleared_at'], name='ix_alarm_clearances_cleared_at')]
 
     def __str__(self):
         return f'{self.alarm} · {self.cleared_at:%Y-%m-%d %H:%M}'

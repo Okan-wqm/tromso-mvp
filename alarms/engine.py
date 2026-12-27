@@ -24,7 +24,7 @@ from core import elapsed
 from farm.water import freshness
 from sensors import alarms as sensor_alarms
 
-from . import read, routing, rules as alarm_rules, services, sources
+from . import outbox, read, routing, rules as alarm_rules, services, sources
 from .models import OPEN, Acknowledgement, Alarm, Escalation, Notification, NotificationKind, Severity, Source
 
 logger = logging.getLogger(__name__)
@@ -150,9 +150,22 @@ def _step(name, summary, work):
         summary.failed_steps.append(name)
 
 
+def _untold(now):
+    """The criticals that came and went before a notification of them was written: the notify step was failing, or the
+    worker died between recording and notifying (audit of 2026-12-26, ALM-V2: "never dropped" held only from the
+    notification on). Those cleared within the time a critical is still told on its own (outbox.SUMMARY_AFTER), once:
+    their notification says "Critical, now cleared". Not the alarm system's word that alarms reach nobody, over by
+    then: the alarms it was about are told themselves."""
+    return list(Alarm.objects.filter(severity=Severity.CRITICAL, clearance__cleared_at__gte=now - outbox.SUMMARY_AFTER)
+                .exclude(source=Source.SYSTEM, parameter__in=(routing.UNREACHED, routing.NO_RULES, routing.NO_CHANNEL))
+                .filter(~Exists(Notification.objects.filter(alarm=OuterRef('pk'))),
+                        ~Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
+                .select_related('point').order_by('opened_at', 'id'))
+
+
 def notify(now, summary, rules):
     """The pass's notify step: the open, unacknowledged alarms routed to their people and reminded (`_route`,
-    `_remind`), the snoozed ones held. It reads the open alarms (alarms.models OPEN) and the acknowledgements of those,
+    `_remind`), the snoozed ones held, and the criticals that cleared untold (`_untold`). It reads the open alarms (alarms.models OPEN) and the acknowledgements of those,
     each by its key, never every alarm, clearance and acknowledgement ever recorded (review 1, F1)."""
     # A warning waits for its critical while that is open, acknowledged or not (audit of 2026-12-26, ALM-9: an answered
     # critical sent its own warning at once).
@@ -163,7 +176,7 @@ def notify(now, summary, rules):
     snoozed = read.snoozes(ids, now)               # raised and kept, never notified nor escalated while snoozed
     ended = read.ended(ids, now)
     told = [alarm for alarm in waiting if alarm.pk not in snoozed]
-    _route(told, now, summary, rules, {alarm_id: row.ends_at() for alarm_id, row in ended.items()})
+    _route(told + _untold(now), now, summary, rules, {alarm_id: row.ends_at() for alarm_id, row in ended.items()})
     _remind(told, now, summary, ended)
 
 

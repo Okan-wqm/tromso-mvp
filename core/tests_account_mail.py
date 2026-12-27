@@ -1022,6 +1022,30 @@ class PasswordSetTests(AccountMailCase):
         self.set_password(link_in(mail.outbox[-1]))
         self.assertNotIn('Changed by the person', row_of(self.users(), 'kari'))
 
+    def test_the_persons_page_lists_their_mails_a_reset_nobody_signed_in_asked_for_included(self):
+        """0-G13: a password reset asked for left nothing a platform admin could see."""
+        kari, sent = self.invite()
+        self.set_password(link_in(sent))
+        self.client.logout()
+        before = AuditLog.objects.count()
+        self.client.post(reverse('password_reset'), {'email': 'kari@example.com'})
+        self.assertEqual(AuditLog.objects.count(), before)                # anybody outside can ask: the log is not theirs to fill
+        AccountMail.objects.create(user=kari, kind='reset', address='erased@invalid', error=accountmail.INTERRUPTED)
+        self.client.force_login(self.admin)
+        page = reverse('core:user_edit', args=[kari.pk])
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                shown = self.client.get(page, {'ui': look})
+                for words in ('Emails about the password', 'Password reset', 'Invitation', 'kari@example.com', 'Sent ',
+                              'Someone at the sign-in page', 'Erased on request', 'Not sent: '):
+                    self.assertContains(shown, words)
+                self.assertNotContains(shown, 'erased@invalid')
+                self.assertNotContains(self.client.get(reverse('core:user_create')), 'Emails about the password')
+                self.assertContains(self.client.get(reverse('core:user_edit', args=[self.admin.pk])),
+                                    'No email was sent to this person.')
+        self.assertEqual([row['kind'] for row in self.client.get(page, {'ui': 'classic'}).context['account_mails']],
+                         ['Password reset', 'Password reset', 'Invitation'])
+
     def test_an_account_made_on_the_command_line_says_only_the_change(self):
         self.client.force_login(self.admin)
         self.client.post(reverse('password_change'), {'old_password': 'eski-sifre-123',

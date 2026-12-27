@@ -7053,6 +7053,8 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   not sent" with the reason (the mail server's own words, or that the sending was interrupted), "Not invited yet",
   or "Password set", with when and through which link when it was set through one ("through the link sent to
   wrong@…, which is not this account's address now" tells a link used before a mistyped address was put right).
+  The person's page has a tab **Sign-in** with the mails about their password (the resets asked for at the sign-in page
+  too, which leave no row in the activity log: anybody could fill it).
   While the password is not set, the row has **Send invitation (again)** (POST `/users/<id>/invite/`, the platform
   admin only, never to someone who has set a password, is inactive, has no address or has an invitation under way).
   The activity log and the person's History tab have a row for every invitation (Invited: by whom, when, to which

@@ -1,0 +1,18 @@
+{% extends "crud/form.html" %}
+{% load i18n %}
+{# A person's page adds the Sign-in tab: the mails about their password (core.resources.UserResource.edit_extras). #}
+{% block extra_tabs %}{% if object %}<button type="button" role="tab" class="ui-tab" data-tab="sign-in">{% trans "Sign-in" %}</button>{% endif %}{% endblock %}
+{% block extra_panels %}{% if object %}
+<section class="tab-panel" role="tabpanel" data-panel="sign-in">
+  <h3 class="panel-title">{% trans "Emails about the password" %}</h3>
+  <p class="panel-help">{{ resource.mails_help }}</p>
+  {% if account_mails %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{% trans "When" %}</th><th scope="col">{% trans "Kind" %}</th><th scope="col">{% trans "To" %}</th><th scope="col">{% trans "Asked for by" %}</th><th scope="col">{% trans "Outcome" %}</th></tr></thead>
+      <tbody>{% for mail in account_mails %}<tr><td class="nowrap">{{ mail.when }}</td><td>{{ mail.kind }}</td><td>{{ mail.to }}</td><td>{{ mail.by }}</td><td>{% if mail.failed %}<span class="badge badge-critical">{{ mail.outcome }}</span>{% else %}{{ mail.outcome }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<p class="panel-help">{% trans "No email was sent to this person." %}</p>{% endif %}
+</section>
+{% endif %}{% endblock %}

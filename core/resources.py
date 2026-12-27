@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 from django.urls import path, reverse
 from django.utils.translation import gettext, gettext_lazy as _
 
-from . import access, accountmail, audit, listprops as L
+from . import access, accountmail, audit, formpanels, listprops as L
 from .crud import Resource, ResourceView, done, tab_fields
 from .forms import PlatformSettingsForm, RoleForm, User, UserForm
 from .language import account_language
@@ -183,6 +183,33 @@ class UserResource(Resource):
     @classmethod
     def form(cls, request, *args, **kwargs):
         return cls.form_class(*args, editor=request.user, **kwargs)
+
+    # The person's page adds a tab, Sign-in: the mails that led to their password (0-G13).
+    form_template = 'core/user_form.html'
+    next_extras = frozenset({'account_mails'})
+    mails_help = _('The invitations and password resets sent to this person, the newest first (at most 20). A reset that '
+                   'the person did not ask for means that somebody knows the address.')
+
+    @classmethod
+    def edit_extras(cls, request, person):
+        from .templatetags.accounts import mail_rows
+        accountmail.sweep_before_reading()
+        return {**super().edit_extras(request, person), 'account_mails': mail_rows(person)}
+
+    @classmethod
+    def next_panels(cls, view, form, person, extra):
+        """core/user_form.html in the new look: the Sign-in tab."""
+        if person is None or person.pk is None:
+            return []
+        columns = [L.column('when', _('When')), L.column('kind', _('Kind')), L.column('to', _('To')),
+                   L.column('by', _('Asked for by')), L.column('outcome', _('Outcome'))]
+        rows = [L.row(mail['key'], {**{key: L.cell(mail[key]) for key in ('when', 'kind', 'to', 'by')},
+                                    'outcome': L.cell(chip=L.chip('critical', mail['outcome'])) if mail['failed']
+                                    else L.cell(mail['outcome'])}) for mail in extra['account_mails']]
+        return [formpanels.panel('sign-in', _('Sign-in'), [
+            formpanels.heading(_('Emails about the password')), formpanels.help_text(cls.mails_help),
+            formpanels.table(_('Emails about the password'), columns, rows) if rows
+            else formpanels.help_text(gettext('No email was sent to this person.'))])]
 
     @classmethod
     def snapshot(cls, user):

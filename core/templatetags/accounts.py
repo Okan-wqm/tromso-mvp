@@ -68,3 +68,26 @@ def said(standing):
                                       'no longer works.') % {'when': when(mail.sent_at), 'address': mail.address}}
     return {'chip': '', 'text': _('Invitation sent %(when)s to %(address)s. Password not set yet.')
             % {'when': when(mail.sent_at), 'address': mail.address}}
+
+
+MAILS_SHOWN = 20
+
+
+def mail_rows(person):
+    """The account e-mails of a person as their page lists them, newest first (at most MAILS_SHOWN): each {'key', 'when',
+    'kind', 'to', 'by', 'outcome', 'failed'} in words. A reset is asked for by whoever is at the sign-in page: it leaves no
+    row in the activity log, which anybody outside could then fill (0-G13), so it is seen here."""
+    from ..formprops import when
+    rows = []
+    for mail in person.account_mails.select_related('requested_by')[:MAILS_SHOWN]:
+        became = accountmail.state(mail)
+        rows.append({
+            'key': mail.pk, 'when': when(mail.created_at), 'kind': str(mail.get_kind_display()),
+            'to': _('Erased on request') if mail.address == accountmail.ERASED_ADDRESS else mail.address,
+            'by': mail.requested_by.get_username() if mail.requested_by else (
+                _('Someone at the sign-in page') if mail.kind == accountmail.RESET else '—'),
+            'outcome': _('Sent %(when)s') % {'when': when(mail.sent_at)} if became == accountmail.SENT
+            else _('Not sent: %(reason)s') % {'reason': accountmail.shown_reason(mail)} if became == accountmail.FAILED
+            else _('Being sent'),
+            'failed': became == accountmail.FAILED})
+    return rows

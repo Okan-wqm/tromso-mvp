@@ -65,3 +65,19 @@ class CardSaysTests(MonitoringCase):
         said = [row.arrived for column in render.water_rows(card) for row in column]
         at = card.middle_water.get('oxygen_mg_l').at.astimezone(ZoneInfo('America/Santiago'))
         self.assertTrue(said and all(f'{at:%H:%M}' in each for each in said), said)
+
+
+class TemplateTests(MonitoringCase):
+    def copy(self, template):
+        return self.client.post(reverse('monitoring:cardtemplate_copy', args=[template.pk]))
+
+    def test_a_long_name_is_cut_to_fit_and_every_copy_has_its_own(self):
+        self.as_person('designer', 'view_cardtemplate', 'add_cardtemplate', 'change_cardtemplate')
+        for length in (93, 100):
+            template = CardTemplate.objects.create(name='N' * length, layout=builtin.DETAILED_LAYOUT, schema_version=1)
+            for _press in range(11):
+                self.assertEqual(self.copy(template).status_code, 302)
+        names = list(CardTemplate.objects.filter(name__startswith='NNN').values_list('name', flat=True))
+        self.assertEqual((len(names), len(set(names)), max(map(len, names))), (24, 24, 100))
+        self.assertIn('N' * 93 + ' (copy)', names)
+        self.assertIn('N' * 92 + '… (copy)', names)

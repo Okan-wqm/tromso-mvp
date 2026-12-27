@@ -61,12 +61,14 @@ fish out of the company (with who received them, DeliveryRecord), an escape (a c
 EscapeRecord) and a count correction (a count adjustment of the reason count_correction, fewer or more fish than the
 book with the reason the person gives: REVIEW-06-08 M3); each is voidable."""
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, atomic, audit, sealing
@@ -346,6 +348,13 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             # every weighing line says how it was measured: by hand unless the entry names another source
             manual = WeightSource.manual() if any(entry.kind == MovementKind.WEIGHING and entry.weight_source is None
                                                   for entry in entries) else None
+            # the status each unit is moved from by this operation (`_follow_status`), kept on its first line there
+            fish_in = Counter()
+            for entry in entries:
+                fish_in[entry.unit.pk] += entry.count_delta
+            left = {pk: (unit.status, unit.status_reason) for pk, unit in units.items()
+                    if _moved_to(unit, before.get(pk, 0), before.get(pk, 0) + fish_in[pk]) is not None}
+            stands = [left.pop(entry.unit.pk, ('', '')) for entry in entries]
             written = StockMovement.objects.bulk_create([
                 StockMovement(operation=operation, batch=batches[entry.batch.pk], unit=units[entry.unit.pk],
                               kind=entry.kind, count_delta=entry.count_delta, avg_weight_g=entry.avg_weight_g,
@@ -353,8 +362,8 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                               size_class=entry.size_class, sample_count=entry.sample_count,
                               sample_weight_kg=entry.sample_weight_kg,
                               weight_source=(entry.weight_source or manual) if entry.kind == MovementKind.WEIGHING
-                              else None)
-                for entry in entries])
+                              else None, status_before=status, status_reason_before=reason)
+                for entry, (status, reason) in zip(entries, stands)])
             refuse_withheld(user, list(units), [(StockMovement, [line.pk for line in written])])
             # A recount's own checks read the book of its day: only once the guard of rows dated inside a cell has passed
             # (REVIEW-2 H1), on the book without it
@@ -399,7 +408,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large)
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
-            _follow_status(user, units, before)
+            _follow_status(user, units, before, operation)
             return operation
 
         # A stock operation moves fish into or out of a course's units and days, or voids them: through the withdrawal
@@ -1021,31 +1030,64 @@ def _explain(error, new_op_id, user=None):
         'The stock of %(batch)s in %(unit)s does not add up on %(date)s.') % params})
 
 
-def _follow_status(user, units, before):
-    """Step 6: a unit that got fish while it had none becomes active: from preparing or fallow by an
-    arrival, from any status that holds no fish when a void brings its fish back (the harvest that
-    emptied it into cleaning, say). One that lost its last fish becomes fallow (from active) or is to be
-    cleaned (from harvesting or quarantine); maintenance stays."""
+def _moved_to(unit, was, now):
+    """The status a stock operation gives a unit whose fish went from `was` to `now`, or None (it stays): active when it
+    got fish while it had none, from any status that holds no fish; fallow (from active) or to be cleaned (from
+    harvesting or quarantine) when it lost its last ones; maintenance stays."""
+    if not was and now and unit.status in NEEDS_NO_FISH:
+        return Status.ACTIVE
+    return EMPTIED.get(unit.status) if was and not now else None
+
+
+def _moved_back(operation, unit, was, now):
+    """(the status, its reason) a unit goes back to when `operation` is voided, or None (it stays): the status an
+    operation had moved it from, as that operation's line keeps it (`StockMovement.status_before`, STK-7). Fish that come
+    back find the unit as it was before the last of them left it, whether this operation or another took them (in
+    quarantine with its reason, being harvested; a void made it active, its quarantine gone unsaid). A unit this
+    operation stocked, empty again, is what it was before (being prepared; it read fallow). Where no line says (a record
+    older than the rule, a status changed by a person since), the rule of any stock operation (`_moved_to`)."""
+    status = _moved_to(unit, was, now)
+    if status is None:
+        return None
+    if now:
+        said = Q(operation=operation) | Q(operation__is_deleted=False), Q(status_before__in=list(EMPTIED))
+    elif unit.status == Status.ACTIVE:
+        said = Q(operation=operation), Q(status_before__in=NEEDS_NO_FISH)
+    else:
+        return status, ''
+    with sealing.system('the stock void: the status its unit was moved from, as stored'):
+        line = StockMovement.objects.filter(*said, unit=unit).order_by('-pk').first()
+    return (line.status_before, line.status_reason_before) if line is not None else (status, '')
+
+
+def _follow_status(user, units, before, operation, void=False):
+    """Step 6: each unit's status follows its fish (`_moved_to`; of a void, `_moved_back`), its entry in the activity log
+    saying which stock operation moved it (7-G8). A deleted unit gets no fish back."""
     after = read.unit_counts(list(units))
     for unit in units.values():
         was, now = before.get(unit.pk, 0), after.get(unit.pk, 0)
         if now > 0 and unit.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('%(unit)s is deleted and would hold fish again: restore it '
                                                        'first.') % {'unit': unit.code}})
-        status = None
-        if not was and now and unit.status in NEEDS_NO_FISH:
-            status = Status.ACTIVE
-        elif was and not now:
-            status = EMPTIED.get(unit.status)
-        if status is None:
+        if void:
+            moved = _moved_back(operation, unit, was, now)
+        else:
+            status = _moved_to(unit, was, now)
+            moved = (status, '') if status is not None else None
+        if moved is None:
             continue
         with audit.source_language():
             old = audit.snapshot(unit, ['status', 'status_reason'])
-            unit.status = status
+            unit.status, reason = moved
             unit.updated_by = user
             unit.version += 1
-            unit.save()
-            audit.record_update(user, unit, old, audit.snapshot(unit, ['status', 'status_reason']))
+            unit.save()                                 # a new status clears the reason of the old one (Tank.save)
+            if reason:
+                unit.status_reason = reason
+                unit.save(update_fields=['status_reason'])
+            by = str(_('Voided stock operation') if void else _('Stock operation'))
+            audit.record_update(user, unit, old, {**audit.snapshot(unit, ['status', 'status_reason']),
+                                                  by: label(operation)})
 
 
 def _describe(line):
@@ -1509,7 +1551,7 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
 
             voided(user, operation, reason, sites_of(units.values()), label(operation, lines), check=check,
                    noted=lambda: answered)
-            _follow_status(user, units, before)
+            _follow_status(user, units, before, operation, void=True)
             if operation.kind == OperationKind.INPUT:
                 for batch in batches.values():
                     batch.soft_delete(user)

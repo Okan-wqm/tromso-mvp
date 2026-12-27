@@ -769,6 +769,12 @@ put right at 16:00. The voided operation in the drawer has **Enter again**: its 
 its day the new record keeps its place (`StockOperation.replaces`, once, and `place`). On another day it is a new entry.
 The voided one stays in the history with who and why; the activity log says "Entered again in place of".
 
+**A void puts the unit's status back** (audit STK-7): an operation keeps the status it moved its unit from, with that
+status' reason, on its line (`StockMovement.status_before`), and fish that come back find the unit so: in quarantine
+with its reason, being harvested, being prepared. What a person set since stays where fish may be in it. A record older
+than the rule makes the unit active or fallow, as before. The unit's activity log names the stock operation that moved
+its status (7-G8).
+
 **A record of a day the unit held fish can be entered once the unit is empty** (flow fault S-04): the dialogs gate on
 the record's own day inside the correction window, never on the fish in the unit today. A dialog of a unit offers the
 batches in it now and those that left it on a day that may still be dated (`farm.stock.read.left_within`, `PastShare`:

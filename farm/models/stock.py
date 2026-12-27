@@ -24,7 +24,7 @@ from core.sealing import SealedMixin
 from .site import Site
 from .species import Species
 from .supplier import Supplier, SupplierLink, SupplyCategory
-from .tank import ON_A_SITE, Tank, on_a_site
+from .tank import ON_A_SITE, Status as UnitStatus, Tank, on_a_site
 
 
 # ---- the choices ---------------------------------------------------------------------------------
@@ -511,6 +511,10 @@ class StockMovement(models.Model):
     # How a weighing's average was measured (reference data): every weighing line has one, no other line does.
     weight_source = models.ForeignKey(WeightSource, null=True, blank=True, on_delete=models.PROTECT,
                                       related_name='weighings', verbose_name=_('Weight source'))
+    # The status the operation moved the unit from, with its reason, on its first line there; '' when it moved none (or was
+    # recorded before this was kept): what a void puts back (farm.stock.services `_moved_back`, STK-7).
+    status_before = models.CharField(_('Unit status before'), max_length=20, blank=True, choices=UnitStatus.choices)
+    status_reason_before = models.CharField(_('Reason for the status before'), max_length=500, blank=True)
 
     objects = SealedManager()
 
@@ -541,6 +545,7 @@ class StockMovement(models.Model):
             _check('weight_source', Q(kind=MovementKind.WEIGHING, weight_source__isnull=False)
                    | (~Q(kind=MovementKind.WEIGHING) & Q(weight_source__isnull=True))),
             _check('sample', _sample_rule()),
+            _check('status_before', Q(status_before='', status_reason_before='') | Q(status_before__in=UnitStatus.values)),
             models.UniqueConstraint(fields=['operation', 'unit', 'batch', 'kind', 'pair'], nulls_distinct=False,
                                     name='uq_stock_movements_line'),
         ]

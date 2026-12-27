@@ -40,9 +40,9 @@
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="due-title">{% trans "Reports and notices due" %}</h2></div>
   <ul class="ui-list" role="list">
     {% for row in due %}<li class="ui-list-item"{% if row.overdue %} data-status="critical"{% endif %}>
-      <span class="ui-list-main"><span>{{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.event }}{% endif %}
+      <span class="ui-list-main"><span>{{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.event }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}
       · {% if row.deadline %}{{ row.deadline|date:"DATE_FORMAT" }}{% else %}{% trans "at once" %}{% endif %}</span>
-      <span class="ui-cell-sub">{% if row.report %}<a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif start_url %}<a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
+      <span class="ui-cell-sub">{% if row.report %}<a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif row.corrects and start_url %}<form method="post" action="{% url 'reports:report_correct' row.corrects.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Start a correction" %}</button></form>{% elif start_url %}<a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
       {% if can_change and row.period %}· <a href="{% url 'reports:due_close' %}?{{ row.start_query|urlencode_query }}">{% trans "Close without filing" %}</a>{% endif %}</span></span>
       {% if row.overdue %}<span class="ui-list-meta">{% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="critical" text=overdue %}</span>{% endif %}
     </li>{% endfor %}

@@ -29,7 +29,7 @@ from farm.models.harvest import FacilityStatus, PlanKind
 from farm.models.species import SALMONID_CODES
 from farm.stock.read import Presence
 
-from . import compute, periods
+from . import compute, health, periods
 from .kinds import EVENTS, KINDS, PERIODIC, ReportKind
 from . import duties
 from .models import DueClosure, OutsideDutyDone, Report
@@ -43,7 +43,8 @@ ANY, SALMONID, CLEANER, PRODUCTION = 'any', 'salmonid', 'cleaner', 'production'
 class DueRow:
     """One report owed: its kind, for whom (a site, a slaughter facility), the period (None for a notice), the deadline
     (None for a notice, which is filed at once), whether the deadline has passed, the draft already started (or None), and
-    the health event or escape a notice is about."""
+    the health event or escape a notice is about. `corrects`: the filed notice that no longer tells what is owed (its
+    correction is what is owed, not a new report), and `note` says why."""
     kind: str
     place: object
     period: object = None
@@ -51,6 +52,8 @@ class DueRow:
     overdue: bool = False
     report: object = None
     event: object = None
+    corrects: object = None
+    note: str = ''
 
     @property
     def start_query(self):
@@ -364,14 +367,19 @@ def _escapes(today, existing, rows):
 
 def _diseases(today, existing, rows):
     """A health event of a listed disease, suspected or confirmed, since its site's reports-from date with no filed notice
-    (the health records' own rule, farm/health/notices.py: asked once for all the events)."""
+    of that disease (the health records' own rule, farm/health/notices.py: asked once for all the events). When its notice was
+    filed with another diagnosis, what is owed is the correction of it: a second notice of an event is refused."""
     events = list(HealthEvent.objects.filter(diagnosis__in=diseases.NOTIFIABLE).select_related('site'))
-    for event in notices.pending(events) or []:
-        if event.site.reports_from is None or event.date < event.site.reports_from:
-            continue
-        row = _row(ReportKind.DISEASE, event.site, None, today, existing, event)
-        if row is not None:
-            rows.append(row)
+    pending = [event for event in notices.pending(events) or []
+               if event.site.reports_from is not None and event.date >= event.site.reports_from]
+    if not pending:
+        return
+    told, standing = notices.told(pending), health.standing_notices(pending)
+    for event in pending:
+        report = standing.get(event.pk)
+        filed = report is not None and report.submitted_at is not None
+        rows.append(DueRow(ReportKind.DISEASE, event.site, None, None, False, None if filed else report, event,
+                           corrects=report if filed else None, note=notices.told_otherwise(told, event)))
 
 
 REASSESS_DAYS = 14          # dyrehelseforskriften § 7 second paragraph: a new assessment within 14 days

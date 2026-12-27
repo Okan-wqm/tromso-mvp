@@ -961,7 +961,10 @@ class NoticesRegistryTests(HealthTestCase):
 
     def provider(self, *told):
         return mock.patch.object(notices, '_providers', [FakeNotices({
-            event.pk: notices.Notified(self.told_at, 'AR-1') for event in told})])
+            event.pk: self.notified(event) for event in told})])
+
+    def notified(self, event):
+        return notices.Notified(self.told_at, 'AR-1', frozenset({event.diagnosis}))
 
     def test_with_no_provider_nothing_is_checked(self):
         with mock.patch.object(notices, '_providers', []):
@@ -975,7 +978,7 @@ class NoticesRegistryTests(HealthTestCase):
     def test_the_events_of_a_listed_disease_not_yet_told_are_pending_and_a_void_or_a_sea_lice_count_is_not(self):
         with self.provider(self.isa):
             self.assertEqual(notices.pending([self.pd, self.isa, self.lice]), [self.pd])
-            self.assertEqual(notices.told([self.pd, self.isa]), {self.isa.pk: notices.Notified(self.told_at, 'AR-1')})
+            self.assertEqual(notices.told([self.pd, self.isa]), {self.isa.pk: self.notified(self.isa)})
             self.pd.is_deleted = True
             self.assertEqual(notices.pending([self.pd]), [])
             self.pd.is_deleted = False
@@ -987,6 +990,22 @@ class NoticesRegistryTests(HealthTestCase):
         earlier = FakeNotices({self.pd.pk: notices.Notified(self.told_at, 'AR-1')})
         with mock.patch.object(notices, '_providers', [later, earlier]):
             self.assertEqual(notices.told([self.pd])[self.pd.pk].reference, 'AR-1')
+
+    def test_a_notice_tells_of_the_diagnosis_it_named(self):
+        """HLT-1: a notice of another diagnosis, or of none, leaves the event pending; what any provider told counts."""
+        of = lambda *codes: FakeNotices({self.pd.pk: notices.Notified(self.told_at, 'AR-1', frozenset(codes))})  # noqa: E731
+        for providers, pending in (([of('pd')], []), ([of('bkd')], [self.pd]), ([of()], [self.pd]),
+                                   ([of('bkd'), of('pd')], []), ([of('bkd', 'pd')], [])):
+            with self.subTest(providers), mock.patch.object(notices, '_providers', providers):
+                self.assertEqual(notices.pending([self.pd]), pending)
+        with mock.patch.object(notices, '_providers', [of('bkd')]):
+            day = self.told_at.strftime('%d.%m.%Y')
+            self.assertEqual(notices.told_otherwise(notices.told([self.pd]), self.pd),
+                             f'told as Bacterial kidney disease (BKD) on {day}; now Pancreas disease (PD)')
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('farm:healthevent_list'), {'ui': look})
+                self.assertContains(page, 'Notify at once')
+                self.assertContains(page, f'told as Bacterial kidney disease (BKD) on {day}; now Pancreas disease (PD)')
 
     def test_the_list_offers_the_notice_and_shows_when_it_was_filed(self):
         with self.provider(self.isa):

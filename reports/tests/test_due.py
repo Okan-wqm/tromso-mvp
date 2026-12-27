@@ -30,7 +30,8 @@ def filed(kind, site=None, period=None, facility=None, **fields):
               **fields}
     report = Report.objects.create(kind=kind, site=site, facility=facility, period_start=period.start if period else None,
                                    **values)
-    content = {'kind': kind}
+    event = fields.get('health_event')                  # a notice tells of the diagnosis it names (HLT-1)
+    content = {'kind': kind, **({'health_event': {'id': str(event.pk), 'diagnosis': event.diagnosis or None}} if event else {})}
     ReportSnapshot.objects.create(report=report, format_version=compute.FORMAT_VERSION, content=content,
                                   content_sha256=compute.content_hash(content),
                                   sources_fingerprint=hashlib.sha256(b'x').hexdigest())

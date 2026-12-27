@@ -4513,7 +4513,11 @@ That Mattilsynet was told is not a field of the event: it is the filing of a dis
 health records read through a registry (`farm/health/notices.py`). A notifiable diagnosis, suspected or confirmed, that no
 filed notice tells Mattilsynet of raises the red **Notify Mattilsynet** banner on the list and in the unit's drawer, with a link
 to start the notice filled in from the event for people who may (§ 7: at once, already on suspicion; sea lice are reported
-weekly with the counts instead); the list's Mattilsynet column shows when it was told. With no notices registered it says
+weekly with the counts instead); the list's Mattilsynet column shows when it was told. A notice tells of the **diagnosis it
+named** as it was filed last, not of the event for ever: when the event's diagnosis becomes another listed disease (BKD told,
+then ISA), or the notice filed named none, the banner, the row, the drawer and the reports' due list ask again and say what was
+told ("told as … on …; now …"), and the way leads to the notice the event has, its draft or the filed one to correct (a second
+disease notice of one event is refused). With no notices registered it says
 nothing about it, never "not notified". A mortality or a cull may be recorded under an event (the dialogs offer
 the events of the unit's site that concern it, open or closed within the backdating window, to people who may
 read them; `StockOperation.health_event`, a database check

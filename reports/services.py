@@ -1,7 +1,7 @@
 """The two acts on a report that are not edits of its form: recording that it was filed, which freezes its content,
 and starting a correction of a filed one. Each locks the report, checks it, writes and logs in one transaction."""
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
@@ -41,6 +41,18 @@ ROW_FIELDS = {
 
 def _refuse(message):
     raise ValidationError({NON_FIELD_ERRORS: [message]})
+
+
+def _save_once(row, constraint, said):
+    """Stores a new row of which there is one: a second person's, at the same moment, passes every check and is refused by
+    the database's `constraint`; they are told `said`, as the one who comes a moment later is (HRP-C1)."""
+    try:
+        with transaction.atomic():
+            row.save()
+    except IntegrityError as error:
+        if getattr(getattr(error.__cause__, 'diag', None), 'constraint_name', '') == constraint:
+            _refuse(said)
+        raise
 
 
 def submit(user, report, *, submitted_at, channel, reference, version, content_sha256, acknowledged=(),
@@ -151,7 +163,7 @@ def close_due(user, *, kind, place, period, reason):
         closure = DueClosure(kind=kind, period_start=period.start, reason=reason.strip(), closed_by=user,
                              **{'facility' if kind == 'slaughter_planned' else 'site': place})
         closure.full_clean()
-        closure.save()
+        _save_once(closure, 'uq_due_closures_period', _('This report is closed already.'))
         with audit.source_language():
             audit.record_create(user, closure, {
                 str(_('Report')): audit.message(closure.get_kind_display()), str(_('Site')): closure.site and str(closure.site),
@@ -203,7 +215,7 @@ def record_duty_done(user, *, duty, site, year, done_on, reference=''):
         record = OutsideDutyDone(duty=duty, site=site, year=year, done_on=done_on, reference=reference.strip(),
                                  recorded_by=user)
         record.full_clean()
-        record.save()
+        _save_once(record, 'uq_duties_done_year', _('This duty is recorded as done for this site and year.'))
         with audit.source_language():
             audit.record_create(user, record, {
                 str(_('Duty')): audit.message(record.get_duty_display()), str(_('Site')): str(site),

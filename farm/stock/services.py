@@ -64,7 +64,7 @@ from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
@@ -917,6 +917,15 @@ def _size_message(unit, day, mix):
         'light': mix.lightest.text, 'ratio': number(mix.ratio_shown, 2), 'limit': times(mix.limit)}
 
 
+def _above(value, limit):
+    """`value`, which is above `limit`, as a whole number, or with the fewest decimals that show it above, rounded up
+    (STK-13: "5,000 kg, 100 % of its max biomass (5,000 kg)" of 0.1 kg too much)."""
+    if number(value) != number(limit):
+        return number(value)
+    step = next((step for step in (Decimal('0.1'), Decimal('0.01')) if value - limit >= step), Decimal('0.001'))
+    return number(value.quantize(step, rounding=ROUND_UP), -step.as_tuple().exponent)
+
+
 def _capacity_message(unit, day, kilos, anchor=''):
     """The capacity question; `anchor`: the kilos are the estimate's, not the book's (REVIEW-06-08 M2), and that is the
     measured point it runs from (farm.feeding.read.anchor_of: never "the last weighing" of fish never weighed)."""
@@ -926,8 +935,9 @@ def _capacity_message(unit, day, kilos, anchor=''):
             _('%(unit)s would hold %(kilos)s kg on %(date)s, %(percent)s %% of its max biomass (%(max)s kg at '
               '%(density)s kg/m³). Tick the box below to stock it anyway.'))
     return text % {
-        'unit': unit.code, 'date': shown_date(day), 'kilos': number(kilos), 'anchor': anchor,
-        'percent': number(100 * kilos / unit.max_biomass_kg), 'max': number(unit.max_biomass_kg),
+        'unit': unit.code, 'date': shown_date(day), 'kilos': _above(kilos, unit.max_biomass_kg),
+        'anchor': anchor, 'percent': number(100 * kilos / unit.max_biomass_kg)
+        if number(kilos) != number(unit.max_biomass_kg) else _above(100 * kilos / unit.max_biomass_kg, 100), 'max': number(unit.max_biomass_kg),
         'density': number(unit.max_density_kg_m3, 2)}
 
 

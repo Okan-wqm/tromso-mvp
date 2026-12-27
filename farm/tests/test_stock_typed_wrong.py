@@ -81,3 +81,18 @@ class OutOfTheColumnTests(TypedWrongCase):
             [said] = answer.context['form'].errors['sample_weight_kg']
             self.assertIn(f'make an average of {grams} g each: check the number of fish and their weight.', said)
         self.assertFalse(self.recorded().exists())
+
+
+class WhatIsOverTests(StockTestCase):
+    """Audit STK-13: 0.1 kg above a full unit was asked about as "5,000 kg, 100 % of its max biomass (5,000 kg)"."""
+
+    def asked(self, count, weight):
+        [said] = self.refused(self.stock, self.t2, count=count, weight=weight)['over_capacity_ack']
+        return said
+
+    def test_the_question_shows_what_is_over(self):
+        self.assertIn('would hold 5,000.1 kg', self.asked(50001, '100'))
+        self.assertIn(', 100.002 % of its max biomass (5,000 kg at', self.asked(50001, '100'))
+        self.assertIn('would hold 5,000.001 kg', self.asked(5000001, '1'))
+        self.assertIn('would hold 5,001 kg', self.asked(50010, '100'))
+        self.stock(self.t2, count=50000, weight='100')              # exactly full: nothing asked

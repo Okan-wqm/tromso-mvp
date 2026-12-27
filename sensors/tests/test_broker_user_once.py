@@ -88,7 +88,7 @@ class ClashSaidByTheMigrationTests(MigrationTestCase):
 
     def test_a_clash_already_there_is_kept_and_said(self):
         executor = MigrationExecutor(connection)
-        executor.migrate([('sensors', '0022_kept_loss_acks')])
+        executor.migrate([('sensors', '0023_conversion_sizes')])
         Site.objects.create(name='Bergen', code='BG')
         make_connection()
         for name in ('ingest', 'gateway-1'):

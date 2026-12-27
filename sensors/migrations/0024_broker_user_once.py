@@ -59,7 +59,7 @@ def say_clashes(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('sensors', '0022_kept_loss_acks'),
+        ('sensors', '0023_conversion_sizes'),
     ]
 
     operations = [

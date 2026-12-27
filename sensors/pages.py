@@ -70,7 +70,9 @@ def live_props(request, rows):
         'fresh', 'neutral', _('A value is fresh while both its own time on the device and its arrival here are no older '
                               'than its channel’s own number of heartbeats (3 unless the channel is set otherwise). A '
                               'stale value is not used for a unit’s water: the next source counts (its system’s sensor, '
-                              'then the latest sample).'))], empty=_('No channel is listened to yet.'))
+                              'then the latest sample).') + ' '
+        + _('A value that waited at the broker, or here for the database, without a time of its own is stale: it came '
+            'now, but nobody knows when it was measured.'))], empty=_('No channel is listened to yet.'))
 
 
 def _by_device(rows):
@@ -119,10 +121,12 @@ def dead_letters_props(request, rows, *, page, reasons, reason, show, pager_quer
     filters = [L.choice('reason', _('Reason'), reason, [('', _('Every reason')), *reasons]),
                L.choice('show', _('Show'), show, [('', _('Open ones')), ('all', _('Resolved ones too'))])]
     notice = L.notice('kept', 'neutral', _(
-        'A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per connection '
-        'and hour the rest are counted on one row, but never one refused as too old: it holds readings, keeps its whole '
-        'message on a row of its own and is kept for ever. Readings are never refused for the dead letters’ sake. The '
-        'others are kept 90 days.'))
+        'A message the ingest could not store is kept here with how often it came. Beyond 1000 new ones per '
+        'connection and hour the rest are counted on one row, but never one refused as too old: it holds readings, '
+        'keeps its whole message on a row of its own and is kept for ever. A value the broker had stored (a retained '
+        'message) that comes without a time of its own is here too, on its own row, unless it is the channel’s '
+        'newest value: nobody knows when it was measured, so it is not a reading. Readings are never refused for the '
+        'dead letters’ sake. All but the ones refused as too old are deleted 90 days after they last came.'))
     return page_props(request, label=_('Dead letters'), columns=columns, rows=table, filters=filters, notices=[notice],
                       empty=_('No dead letters.'), page=page, pager_query=pager_query)
 

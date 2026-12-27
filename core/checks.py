@@ -1,3 +1,4 @@
+import ipaddress
 import os
 from urllib.parse import urlsplit
 
@@ -215,7 +216,29 @@ def production_settings(app_configs, **kwargs):
             hint='Set DJANGO_AUDIT_DIGEST_KEY (or DJANGO_AUDIT_DIGEST_KEY_FILE) to a random value of its own before '
                  'real data is written, and keep it with the backups (README, Security in the pages).',
             id='core.E009'))
+    if not settings.PUBLIC_ACCESS_ACCEPTED:
+        public = [f'{name}={value}' for name, value in settings.PROXY_BINDS.items() if _anyone_may_reach(value)]
+        if public:
+            found.append(Error(
+                f'The console would listen where anyone on the internet may reach it: {", ".join(public)}. Its sign-in '
+                'has a password and nothing more, no second factor and no lockout, and the host\'s firewall does not '
+                'close a port Docker publishes.',
+                hint='Set HTTPS_BIND and HTTP_BIND in farm.env to 127.0.0.1 or the server\'s VPN address '
+                     '(docs/ops/access.md). If the farm means it, with an allowlist in front: PUBLIC_ACCESS_ACCEPTED=1 '
+                     'in farm.env.',
+                id='core.E011'))
     return found
+
+
+def _anyone_may_reach(bind):
+    """Whether a port published on this address is open to more than the server, its VPN and its local network: every
+    address of the host (0.0.0.0, ::), a public one, or a text that is no address, which says nothing of who reaches it."""
+    try:
+        address = ipaddress.ip_address(bind.strip().removeprefix('[').removesuffix(']'))
+    except ValueError:
+        return True
+    address = getattr(address, 'ipv4_mapped', None) or address
+    return address.is_unspecified or address.is_global
 
 
 @register(Tags.database)

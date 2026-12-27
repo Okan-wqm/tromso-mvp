@@ -208,9 +208,7 @@ const refreshing = new Map<HTMLFormElement, string>();
 
 function sendDraft(form: HTMLFormElement, marker: string, name: string): void {
   if (modal?.holds(form)) {
-    const data = new FormData(form);
-    data.set(marker, name);
-    void modal.load(form.action, { method: 'POST', body: data }).then(() => modal?.focus(name));
+    void modal.send(form, marker, name);
     return;
   }
   const input = document.createElement('input');
@@ -305,9 +303,15 @@ function init(root: Element | Document): void {
 }
 
 // ---- dialog --------------------------------------------------------------------------------
+const DRAFT_WAIT = 30_000;   // ms a draft may take before the dialog says it did not come
+
 class Modal {
   private readonly content: HTMLElement;
   private changed = false;   // something was saved while open: reload the page on close
+  private out: '' | 'draft' | 'save' = '';   // the form sent and not answered; a lost draft stays out until it is drawn
+  private asked = 0;         // the number of the last request: an earlier one's answer is not drawn
+  private owed: (() => void) | null = null;   // the draft of a field changed while a save was out
+  private said: HTMLElement | null = null;    // what was said above the form's buttons
 
   constructor(private readonly dialog: HTMLDialogElement) {
     this.content = required<HTMLElement>(dialog, '[data-modal-content]');
@@ -317,7 +321,7 @@ class Modal {
       const opener = target.closest<HTMLAnchorElement>('a[data-modal]');
       if (opener && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
-        void this.load(opener.href);
+        if (this.out !== 'save') void this.load(opener.href);   // the answer to a save is shown first
         return;
       }
       if (target.closest('[data-modal-close]') && this.dialog.contains(target)) {
@@ -329,7 +333,7 @@ class Modal {
       const form = event.target as HTMLFormElement;
       if (form.method.toLowerCase() !== 'post') return;
       event.preventDefault();
-      void this.load(form.action, { method: 'POST', body: new FormData(form) });
+      void this.send(form);
     });
     dialog.addEventListener('click', (event) => {
       // A click on the backdrop. The dialog says closedby="any" (app_base.html), which closes it so where the browser
@@ -338,45 +342,126 @@ class Modal {
       if (event.target === dialog) dialog.close();
     });
     dialog.addEventListener('close', () => {
+      if (this.out === 'draft') {   // a draft nobody waits for: its answer must not open the dialog again
+        this.asked += 1;
+        this.out = '';
+      }
+      this.owed = null;
       this.content.replaceChildren();
       if (this.changed) window.location.reload();
       this.changed = false;
     });
   }
 
-  async load(url: string, options: RequestInit = {}): Promise<void> {
-    const response = await fetch(url, { ...options, credentials: 'same-origin', headers: { 'X-Modal': '1' } });
+  // Sends the dialog's form: to save it, or as a draft (data-refresh: the `marker`, naming the field changed). One at a
+  // time: nothing is saved while a draft is out or lost, because the form still shows what belongs to the earlier choice
+  // (INV-V1: figures typed for one location's lots were recorded as another's). A later draft replaces an earlier one.
+  // When no answer comes the form stays as typed and says so.
+  async send(form: HTMLFormElement, marker = '', name = ''): Promise<void> {
+    if (this.out === 'save') {
+      if (marker) this.owed = () => { void this.send(form, marker, name); };
+      return;
+    }
+    if (this.out === 'draft' && !marker) return;
+    const data = new FormData(form);
+    if (marker) data.set(marker, name);
+    this.out = marker ? 'draft' : 'save';
+    this.owed = null;
+    this.said?.remove();
+    const buttons = [...form.querySelectorAll<HTMLButtonElement>('button:not([type="button"]):enabled')];
+    buttons.forEach((button) => { button.disabled = true; });
+    const options: RequestInit = { method: 'POST', body: data };
+    if (marker) options.signal = AbortSignal.timeout(DRAFT_WAIT);
+    const answer = await this.load(form.action, options, () => {
+      if (marker) {
+        this.say('undrawn', form, () => { void this.send(form, marker, name); });
+        return;
+      }
+      this.out = '';
+      buttons.forEach((button) => { button.disabled = false; });
+      this.say('unsaved', form);
+      this.owed?.();
+    });
+    if (answer && marker) this.focus(name);
+  }
+
+  // Draws the answer to a request in the dialog. True when it was drawn; when the server could not be reached or could not
+  // answer, `lost` says it (by default the dialog does); the answer to a request that is no longer the last is dropped.
+  async load(url: string, options: RequestInit = {}, lost = (): void => this.say('unanswered')): Promise<boolean> {
+    const asked = ++this.asked;
+    let response: Response | null = null;
+    let text = '';
+    try {
+      response = await fetch(url, { ...options, credentials: 'same-origin', headers: { 'X-Modal': '1' } });
+      text = await response.text();
+    } catch {
+      response = null;   // no connection, or the draft's time is up
+    }
+    if (asked !== this.asked) return false;
+    if (!response || response.status >= 500) {
+      lost();
+      return false;
+    }
+    this.out = '';
     if (response.redirected && new URL(response.url).pathname.startsWith('/accounts/login')) {
       window.location.assign(response.url);   // signed out meanwhile
-      return;
+      return false;
     }
     const redirectTo = response.headers.get('X-Modal-Redirect');
     if (redirectTo) {
       window.location.assign(redirectTo);
-      return;
+      return false;
     }
     const next = response.headers.get('X-Modal-Load');
     if (next) {
       this.changed = true;
-      await this.load(next);
-      return;
+      return this.load(next);
     }
     if (response.status === 403) {
-      const message = document.createElement('p');
-      message.className = 'form-error';
-      message.textContent = label(this.dialog, 'forbidden');   // translated by the server
-      const body = document.createElement('div');
-      body.className = 'modal-body';
-      body.append(message);
-      this.content.replaceChildren(body);
-    } else {
-      this.content.innerHTML = await response.text();
+      this.say('forbidden');
+      return true;
     }
+    this.content.innerHTML = text;
+    this.show();
+    return true;
+  }
+
+  private show(): void {
     init(this.content);
     if (!this.dialog.open) this.dialog.showModal();
     this.content
       .querySelector<HTMLElement>('.has-error input, .has-error select, input:not([type="hidden"]), select, textarea, button')
       ?.focus();
+  }
+
+  // One of the texts the server translated onto the dialog (app_base.html): above the buttons of `form` while the dialog
+  // still shows it, else as the dialog's whole content; `again` offers to ask once more.
+  private say(key: string, form?: HTMLFormElement, again?: () => void): void {
+    const message = document.createElement('p');
+    message.className = 'form-error';
+    message.setAttribute('role', 'alert');
+    message.textContent = label(this.dialog, key);
+    if (!form?.isConnected) {
+      const body = document.createElement('div');
+      body.className = 'modal-body';
+      body.append(message);
+      this.out = '';
+      this.content.replaceChildren(body);
+      this.show();
+      return;
+    }
+    if (again) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-ghost';
+      button.textContent = label(this.dialog, 'retry');
+      button.addEventListener('click', again);
+      message.append(' ', button);
+    }
+    this.said = message;
+    const actions = form.querySelector('.form-actions');
+    if (actions) actions.before(message);
+    else form.append(message);
   }
 
   holds(element: Element): boolean {

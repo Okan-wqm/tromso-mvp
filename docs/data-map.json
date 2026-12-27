@@ -3941,6 +3941,7 @@
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "messaging/tests/test_services.py",
+        "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
@@ -12597,6 +12598,7 @@
         "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_gate.py",
         "inventory/tests/test_migration_place.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "reports/tests/test_compute.py",
@@ -13334,10 +13336,12 @@
         "messaging/tests/test_pages.py",
         "messaging/tests/test_services.py",
         "inventory/tests/helpers.py",
+        "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_undelivered_feed.py",
@@ -16612,6 +16616,7 @@
         "inventory/tests/test_medicine_midnight.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py",
+        "inventory/tests/test_words.py",
         "reports/tests/test_lice.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_read.py",
@@ -24601,6 +24606,7 @@
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
         "inventory/tests/test_migration_place.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_access.py",
@@ -33197,6 +33203,7 @@
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_treatment_draws.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py",
@@ -33603,7 +33610,8 @@
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
-        "inventory/tests/test_services.py"
+        "inventory/tests/test_services.py",
+        "inventory/tests/test_words.py"
       ]
     },
     {
@@ -33908,6 +33916,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
+        "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_draw_sealing.py",
@@ -34236,6 +34245,45 @@
           "on_form": [],
           "how": "system",
           "why": "not editable: set by the code"
+        },
+        {
+          "name": "supplier_ack",
+          "field": "supplier_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ReceiptForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "expired_ack",
+          "field": "expired_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ReceiptForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "no_lot_ack",
+          "field": "no_lot_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ReceiptForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -34265,6 +34313,12 @@
         },
         {
           "name": "chk_inventory_operations_count_location",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_inventory_operations_acks_on_receipt",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -34384,7 +34438,10 @@
             "side": "",
             "replaces": "",
             "supplier": "",
-            "reference": ""
+            "reference": "",
+            "supplier_ack": "",
+            "expired_ack": "",
+            "no_lot_ack": ""
           }
         },
         {
@@ -34486,11 +34543,14 @@
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
+        "inventory/tests/test_count_complete.py",
+        "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_place.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
         "experiments/tests/test_confidential.py"
@@ -34702,6 +34762,7 @@
         "core/test_world.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
+        "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py"
       ]
     },

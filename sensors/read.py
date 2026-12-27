@@ -30,6 +30,7 @@ its own (and the system's when it is a system's middle point); a piece of equipm
 readings taken while a channel was bound there, at every tier: on a rollup's tiers the whole buckets of a binding come
 from the rollup and the parts of a bucket it only partly holds (a move, a device taken out, a window's edge) from the
 readings (`parts_of`), so a bucket that holds a move is shared by the two places."""
+import math
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone as dt_timezone
@@ -78,7 +79,7 @@ class State:
     channel_no: int
     value: float | None
     at: datetime | None            # the device time of the value
-    good_at: datetime | None       # when the last good value was received
+    good_at: datetime | None       # when the last good value known to be new was received (a waited one is not)
     seen_at: datetime | None
     quality: int | None
     fresh_s: int
@@ -101,6 +102,22 @@ class State:
             return False
         return self.now - self.fresh_from <= timedelta(seconds=self.fresh_s)
 
+    @property
+    def fresh_for(self):
+        """The seconds the value stays fresh after its device time, for a reader that counts from there (the farm's water,
+        through sensors/provider.py): `fresh_s`, less what `fresh_from` lies before the device time (a clock ahead, a
+        message that waited at the broker), never more. Without a good receipt it never was fresh."""
+        if self.fresh_from is None:
+            return -self.fresh_s
+        return math.floor(self.fresh_s - (self.at - self.fresh_from).total_seconds())
+
+    @classmethod
+    def of(cls, channel_no, row, fresh_s, now):
+        """The state of a channel from its `sensors_channel_state` row (None: the ingest has not written it yet)."""
+        return cls(channel_no, getattr(row, 'last_value', None), getattr(row, 'last_value_ts', None),
+                   getattr(row, 'last_good_at', None), getattr(row, 'last_seen_at', None),
+                   getattr(row, 'last_quality', None), fresh_s, now)
+
     def taken_at(self, binding):
         """The state as the binding's place may read it: itself when its value was taken while the channel was bound
         there (`Binding.took`), else the same without a value: a probe's value from its previous place, or from the air
@@ -114,13 +131,7 @@ def latest(channel_nos, now=None):
     channel_nos = list(channel_nos)
     fresh = dict(Channel.all_objects.filter(channel_no__in=channel_nos).values_list('channel_no', 'fresh_s'))
     states = ChannelState.objects.in_bulk(channel_nos)
-    found = {}
-    for number in channel_nos:
-        state = states.get(number)
-        found[number] = State(number, getattr(state, 'last_value', None), getattr(state, 'last_value_ts', None),
-                              getattr(state, 'last_good_at', None), getattr(state, 'last_seen_at', None),
-                              getattr(state, 'last_quality', None), fresh.get(number, 0), now)
-    return found
+    return {number: State.of(number, states.get(number), fresh.get(number, 0), now) for number in channel_nos}
 
 
 def value_at(channel_no, moment, since=None):

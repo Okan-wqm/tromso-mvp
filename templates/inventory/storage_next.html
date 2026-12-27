@@ -23,6 +23,9 @@
 {% for row in s.undelivered %}
 <div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} <a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a></div></div>
 {% endfor %}
+{% for row in s.stranded %}
+<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with held=row.quantity|quantity:row.item.get_unit_display item=row.item lot=row.lot location=row.location.code site=row.site.name %}By the book {{ location }} ({{ site }}) holds {{ held }} of {{ item }}, lot {{ lot }}, and {{ location }} is deleted. Ask the platform admin to restore it, then count, move or write off what is there.{% endblocktrans %}</div></div>
+{% endfor %}
 {% if not s.site_items and not s.low %}
 <div class="ui-empty"><p class="ui-empty-title">{% trans "Nothing in the store yet" %}</p><p class="ui-empty-text">{% trans "Record a delivery to put feed into a storage location (Company › Facility › Storage locations). The feed fed is read from the feeding records." %}</p></div>
 {% else %}
@@ -50,13 +53,13 @@
           <td><a href="{% url 'inventory:item' record.item.pk %}?site={{ record.site.pk }}">{{ record.item }}</a></td>
           <td class="num">{{ record.on_hand|quantity:record.item.get_unit_display }}</td>
           <td class="num">{% if record.fed_week %}{{ record.fed_week|quantity }}{% else %}—{% endif %}</td>
-          <td class="num">{{ record.cover_days|days }}</td>
+          <td class="num">{{ record.cover_days|days }}{% with base=record|cover_base %}{% if base %}<span class="ui-cell-sub">{{ base }}</span>{% endif %}{% endwith %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <div class="ui-table-foot">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days." %} {% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></div>
+  <div class="ui-table-foot">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days, or since the feed was first given there when that is later." %} {% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></div>
 </section>
 {% if s.values %}
 <section class="ui-plate" data-span="4" aria-labelledby="value-title">
@@ -129,13 +132,13 @@
       <tbody>
         {% for row in rows %}{% with bucket=row.bucket %}
         <tr{% if row.expired %} data-status="critical"{% endif %}>
-          <th scope="row"><span class="ui-cell-strong">{{ bucket.location.code }}</span><span class="ui-cell-sub">{{ bucket.location.name }} · {{ bucket.site.name }}</span></th>
+          <th scope="row"><span class="ui-cell-strong">{{ bucket.location.code }}</span>{% if bucket.location.is_deleted %} {% trans "Deleted" as deleted %}{% include "ui/_chip.html" with kind="warning" text=deleted %}{% endif %}<span class="ui-cell-sub">{{ bucket.location.name }} · {{ bucket.site.name }}</span></th>
           <td><a href="{{ row.item_url }}">{{ bucket.item }}</a></td>
           <td><a href="{{ row.lot_url }}">{{ bucket.lot }}</a></td>
           <td class="nowrap">{% if bucket.lot.expiry_date %}{{ bucket.lot.expiry_date|date:"DATE_FORMAT" }}{% if row.expired %} {% trans "Expired" as expired %}{% include "ui/_chip.html" with kind="critical" text=expired %}{% endif %}{% else %}—{% endif %}</td>
           <td class="num">{{ bucket.quantity|quantity:bucket.item.get_unit_display }}</td>
           <td class="nowrap">{% if bucket.last_movement %}{{ bucket.last_movement|date:"DATE_FORMAT" }}{% else %}—{% endif %}</td>
-          <td class="num">{% if bucket.value is not None %}{{ bucket.value|money:bucket.cost.1 }}{% else %}—{% endif %}</td>
+          <td class="num">{% for currency, value in bucket.value.items %}{% if not forloop.first %} · {% endif %}{{ value|money:currency }}{% empty %}—{% endfor %}</td>
           <td class="ui-actions"><div class="ui-row-actions">{% for url, label in row.actions %}<a class="ui-btn" data-variant="link" href="{{ url }}">{{ label }}</a>{% endfor %}</div></td>
         </tr>
         {% endwith %}{% endfor %}
@@ -181,6 +184,7 @@
   </form>
 </div>
 {% if feeding_rows is not None %}
+{% for note in feeding_notes %}<p class="ui-cell-sub">{{ note }}</p>{% endfor %}
 {% if not feeding_rows %}
 <div class="ui-empty"><p class="ui-empty-title">{% trans "No feeding recorded for these filters." %}</p></div>
 {% else %}
@@ -224,7 +228,7 @@
           <td>{% for line in row.lines %}<span class="ui-cell-sub">{% include "inventory/_line.html" %}</span>{% empty %}<span class="ui-cell-sub">{% trans "Nothing found" %}</span>{% endfor %}</td>
           <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="ui-cell-sub">{{ operation.reference }}</span>{% endif %}</td>
           <td>{{ operation.created_by.get_username|default:"system" }}<span class="ui-cell-sub">{{ operation.created_at|company_clock|date:"DATETIME_FORMAT" }}</span></td>
-          <td>{{ operation.notes }}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
+          <td>{{ operation.notes }}{% for said in operation.accepted %}<span class="ui-cell-sub">{{ said }}</span>{% endfor %}{% if operation.is_deleted %}<span class="ui-cell-sub">{% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
           <td class="ui-actions">{% if row.void_url %}<a class="ui-btn" data-variant="link" href="{{ row.void_url }}">{% trans "Void" %}</a>{% elif operation.is_deleted %}{% trans "Voided" as voided %}{% include "ui/_chip.html" with kind="neutral" text=voided %}{% if row.again_url %} <a class="ui-btn" data-variant="link" href="{{ row.again_url }}">{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
         </tr>
         {% endif %}{% endwith %}{% endfor %}
@@ -241,7 +245,7 @@
 {% if not counts %}
 <div class="ui-empty">
   <p class="ui-empty-title">{% trans "No count recorded yet" %}</p>
-  <p class="ui-empty-text">{% trans "A count sets what a location holds at the end of its day; the difference from the book is shown here." %}</p>
+  <p class="ui-empty-text">{% trans "A count sets what a location holds at its time; the difference from the book just before it is shown here." %}</p>
 </div>
 {% else %}
 <div class="ui-plates">

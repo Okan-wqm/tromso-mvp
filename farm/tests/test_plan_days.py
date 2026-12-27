@@ -1,0 +1,93 @@
+"""The day a harvest or a transport is offered and recorded on: a plan recorded late starts on today (11-G2), and a harvest is
+never planned unseen before the fish may be harvested (11-G5)."""
+
+from django.urls import reverse
+
+from core.crud import DRAFT
+
+from ..handling.withdrawal import WithdrawalBlock
+from ..models import HandlingPlanItem, ProductionPlan
+from ..stock.dates import shown_date
+from .test_harvest import HarvestTestCase, no_provider, provider
+from .test_protocols import ProtocolTestCase
+
+
+class RecordedLateTests(HarvestTestCase):
+    def test_a_plan_that_slipped_is_recorded_on_today_with_its_day_beside(self):
+        for kind, fields in (('harvest', {'facility': self.facility}), ('transfer', {'destination_unit': self.t2})):
+            for days_ago in (2, -3):
+                with self.subTest(kind=kind, days_ago=days_ago):
+                    item = HandlingPlanItem.objects.create(kind='harvest' if kind == 'harvest' else 'transport', unit=self.t1,
+                                                           batch=self.batch, date=self.day(days_ago), **fields)
+                    form = self.client.get(reverse(f'farm:stock_{kind}', args=[self.t1.pk]), {'plan': item.pk}).context['form']
+                    self.assertEqual(form['date'].value(), self.today)
+                    self.assertEqual(form['date'].help_text, f'Planned for {shown_date(item.date)}.')
+
+    def test_the_fast_is_checked_on_the_day_it_happens(self):
+        """Planned for two days ago, fed yesterday: on the plan's day the fish had fasted; today they have not."""
+        self.fed(9)
+        self.fed(1)
+        item = HandlingPlanItem.objects.create(kind='harvest', unit=self.t1, batch=self.batch, date=self.day(2),
+                                               facility=self.facility)
+        url = reverse('farm:stock_harvest', args=[self.t1.pk])
+        warned = self.client.get(url, {'plan': item.pk}).context['form'].handling.warnings
+        self.assertEqual([warning.warning for warning in warned], ['fasting'])
+        self.assertEqual(self.assess(days_ago=2).warnings, [])
+
+
+class PlannedInsideAWithdrawalTests(HarvestTestCase):
+    def setUp(self):
+        super().setUp()
+        ProductionPlan.objects.create(batch=self.batch, target_weight_g=55)
+        ProtocolTestCase.assign(self, ProtocolTestCase.make_protocol(self, bands=((0, None, None),), columns=('10',),
+                                                                     sfr=(('1.00',),)), unit=self.t1)
+        ProtocolTestCase.water(self, '10')                                      # the target is reached in 9 days
+        self.create = reverse('farm:handlingplanitem_create')
+
+    def held(self, until):
+        return provider(WithdrawalBlock(self.batch, until, False, '', None))
+
+    def offered(self):
+        """(the day Production plans offers, the batch plan's, the day the form opens on and its note)."""
+        row = self.client.get(reverse('farm:productionplan_list')).context['objects'][0]
+        part, = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk}).context['parts']
+        form = self.client.get(row['plan_harvest_url']).context['form']
+        return row['prefill'].get('date'), part.row['prefill'].get('date'), form['date'].value(), form['date'].help_text
+
+    def test_plan_harvest_offers_the_later_of_the_target_and_the_withdrawals_end(self):
+        target, later = self.day(-9).isoformat(), self.day(-20)
+        self.assertEqual(self.offered(), (target, target, target, ''))
+        with self.held(self.day(-4)):                                           # over before the target
+            self.assertEqual(self.offered()[:3], (target, target, target))
+        with self.held(later):
+            self.assertEqual(self.offered(), (later.isoformat(), later.isoformat(), later.isoformat(), ''))
+
+    def test_with_an_end_not_known_no_day_is_offered_and_the_form_says_why(self):
+        with self.held(None):
+            listed, batch, day, said = self.offered()
+        self.assertEqual((listed, batch, day), (None, None, None))
+        self.assertEqual(said, 'Earliest suitable harvest date: not known. Medicine withdrawal decides: end unknown.')
+
+    def test_a_plan_inside_a_withdrawal_is_said_on_the_form_and_saved(self):
+        until, inside = self.day(-20), self.day(-5)
+        said = (f'The fish are still in a medicine withdrawal on {shown_date(inside)} ({self.batch.code}: harvest from '
+                f'{shown_date(until)}): a harvest for food is refused then.')
+        data = {'kind': 'harvest', 'date': inside.isoformat(), 'unit': str(self.t1.pk), 'batch': str(self.batch.pk),
+                'facility': str(self.facility.pk), 'planned_count': '100'}
+        with self.held(until):
+            for look in ('classic', 'next'):
+                drafted = self.client.post(f'{self.create}?ui={look}', {**data, DRAFT: '1'})
+                self.assertContains(drafted, said)
+            saved = self.client.post(self.create, data, follow=True)
+        item = HandlingPlanItem.objects.get()
+        self.assertEqual(item.date, inside)
+        self.assertIn(said, [str(message) for message in saved.context['messages']])
+
+    def test_a_withdrawal_that_is_not_checked_is_said(self):
+        with no_provider():
+            self.assertEqual(self.offered()[3], 'The medicine withdrawal is not checked.')
+
+    def test_a_transport_moves_live_fish_and_is_not_asked(self):
+        with self.held(self.day(-20)):
+            form = self.client.get(self.create, {'kind': 'transport', 'unit': self.t1.pk, 'batch': self.batch.pk}).context['form']
+        self.assertEqual((form['date'].value(), form['date'].help_text), (self.today, ''))

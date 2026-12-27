@@ -10,6 +10,7 @@ page of computed rows.
   "Plan harvest" starts a planned harvest of the share at the target weight, on that day."""
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -63,6 +64,13 @@ class HandlingPlanItemResource(FromAddress, Resource):
     def form(cls, request, *args, **kwargs):
         """The form handed who writes it: its day is asked of the seal as them (core-fixes-6a-2 B3)."""
         return super().form(request, *args, editor=request.user, **kwargs)
+
+    @classmethod
+    def after_commit(cls, request, item, created):
+        """A harvest planned inside a medicine withdrawal, or where none is checked, is saved and said (11-G5)."""
+        said = check.plan_text(item.unit, item.date) if item.kind == PlanKind.HARVEST and item.is_open else ''
+        if said:
+            messages.warning(request, said)
 
     @classmethod
     def queryset(cls):
@@ -259,9 +267,19 @@ def share_row(request, unit, share, plan, fed, withdrawal, earliest):
 
 
 def _plan_date(row):
-    """A planned harvest starts on the day the target is reached, else on the batch's expected harvest."""
-    reached = row.get('forecast') is not None and row['forecast'].reached
-    if reached and row.get('plan_harvest_url'):
-        prefill = {**row['prefill'], 'date': row['forecast'].day.isoformat()}
-        row['plan_harvest_url'] = f'{reverse("farm:handlingplanitem_create")}?{urlencode(prefill)}'
+    """A planned harvest starts on the day the target is reached, else on the batch's expected harvest, and never before the
+    fish may be harvested (`earliest`: their medicine withdrawal, their purge; 11-G5). With an end that is not known no day
+    is offered: the plan's form says why (HandlingPlanItemForm)."""
+    if not row.get('plan_harvest_url'):
+        return row
+    prefill, earliest = dict(row['prefill']), row['earliest']
+    if row.get('forecast') is not None and row['forecast'].reached:
+        prefill['date'] = row['forecast'].day.isoformat()
+    if earliest is not None and earliest.decides:
+        if earliest.day is None:
+            prefill.pop('date', None)
+        else:
+            prefill['date'] = max(prefill.get('date', ''), earliest.day.isoformat())
+    row['prefill'] = prefill
+    row['plan_harvest_url'] = f'{reverse("farm:handlingplanitem_create")}?{urlencode(prefill)}'
     return row

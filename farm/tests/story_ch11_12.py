@@ -48,12 +48,13 @@ class HarvestReportStory(WaterHealthStory):
         # Its fast ran to the day planned and stops there: today TT-02 has a ration again (11-G1).
         _response, _row, share = self.board(tt02)
         t.assertIsNotNone(share.ration_kg)
-        # The dialog opened from the plan starts from it: the planned day (10.12, before today; 11-G2, decided: today) and
-        # the leg to TT-03.
+        # The dialog opened from the plan starts from it: the leg to TT-03, on today, the planned day (10.12) named beside
+        # it (11-G2).
         page = admin.get(row['record_url'])
         sent = _sent(page, 'token')
-        t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('10.12.2026', str(tt03.pk),
+        t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('15.12.2026', str(tt03.pk),
                                                                                str(transport.pk)))
+        t.assertEqual(str(page.context['form'].fields['date'].help_text), 'Planned for 10.12.2026.')
         # It happens today: all 300 fish. TT-03's fish are held by the antibacterial until 20.12 (harvest from 21.12; chapter 10); TT-02's are
         # not: the move puts held and free fish together, so the withdrawal guard asks first. Ticked, it goes; the
         # plan is done, planned against actual: 300 fish, 300 × 60 g = 18 kg of the book.
@@ -319,7 +320,7 @@ class HarvestReportStory(WaterHealthStory):
         # 57.1217 g; 18.12: 57.8969 g; 19.12: 58.6843 g. 20, 21 and 22.12 are the fast of the harvest planned for 22.12
         # (48 hours before its day, and the day itself): no feed, no growth. 23.12: 59.4841 g, the target reached. Feed to
         # it 0.3006 + 0.3053 + 0.3101 + 0.3150 + 0.2778 (330 fish: 50 leave on 22.12, 11-G6) = 1.5087 kg; FCR on feed given and economic FCR 1 ÷ 0.95 = 1.0526
-        # (no deaths expected). Plan harvest starts on that day: 380 fish × 59 g = 22.420 kg.
+        # (no deaths expected). Plan harvest offers 29.12, when the bath's withdrawal is over: 380 fish × 59 g = 22.420 kg.
         row = row_of(tank)
         forecast = row['forecast']
         t.assertEqual((forecast.day, round(forecast.curve.feed_kg, 4), round(forecast.curve.economic_fcr, 4),
@@ -327,7 +328,8 @@ class HarvestReportStory(WaterHealthStory):
                       (date(2026, 12, 23), D('1.5087'), D('1.0526'), D('1.0526')))
         t.assertEqual(row['forecast_said']['lines'][0], 'target on 23.12.2026, on the temperature profile Test salmon water')
         t.assertEqual((row['prefill']['planned_count'], row['prefill']['planned_kg']), (380, D('22.420')))
-        t.assertIn('date=2026-12-23', row['plan_harvest_url'])       # inside the bath's withdrawal (11-G5)
+        # the target is reached inside the bath's withdrawal: offered from the day the fish may be harvested (11-G5)
+        t.assertIn('date=2026-12-29', row['plan_harvest_url'])
         # TT-03's fish of the batch are past 59 g already (200 at 75 g and 300 at 60 g in the book): target reached.
         t.assertTrue(row_of(tt03)['forecast_said']['reached_already'])
         # the feed plan's line under the list, for who may read the store

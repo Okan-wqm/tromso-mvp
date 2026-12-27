@@ -3768,7 +3768,8 @@ slaughterhouse's pens: the planned-slaughter notice reports it (12a-G1; never be
 batch's species. The **status is derived**, never set: cancelled when it has a reason ("Cancelled because";
 clearing it plans it again), done when the operation that fulfils it counts, overdue when its day has passed,
 planned otherwise. **Record harvest / Record transfer** on an open item opens the stock's dialog started from
-it (unit, batch, date, fish, facility, transport, vessel, the destination unit) and the service links the
+it (unit, batch, fish, facility, transport, vessel, the destination unit), on today with the planned day named beside it
+(11-G2), and the service links the
 operation to the item in the same transaction; it is refused for a deleted or cancelled item, one recorded
 already, another kind of operation or other fish. Voiding that operation plans the item again with nothing to
 change. Planned against actual: the fish and kilos of the linked operation (a harvest's round kilos, a
@@ -3782,7 +3783,9 @@ never refused for lacking one (the source's HRV-05).
 fish, book average and when it was weighed, its **target weight** (one live plan per batch; "Set target" or the
 weight, to edit), the batch's expected harvest (entered at stocking: one fact, one place), when the fish were
 last fed and a medicine withdrawal; **Plan harvest** starts a planned harvest of the share at the target weight
-(fish = the share's count, round kilos = fish × target, on the day the target is reached). Plans of batches no
+(fish = the share's count, round kilos = fish × target, on the day the target is reached or, later, the first day the
+fish may be harvested; no day when their withdrawal's end is not known; a plan inside a withdrawal, or where none is
+checked, is saved and said, 11-G5). Plans of batches no
 longer in stock follow. **The estimated weight now** is the feeding protocols' estimate (Operations › Feeding);
 **the plan ahead** walks it forward a day at a time (`farm/harvest/forecast.py`, on `growth.curve`): each day the
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the

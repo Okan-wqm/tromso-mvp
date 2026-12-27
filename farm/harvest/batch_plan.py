@@ -24,6 +24,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import chartprops as C, listprops as L, platform
 
 from .. import words
+from ..handling import check
 from ..models import ProductionPlan, Tank
 from ..models.site import zone_of
 from ..stock import read as stock_read
@@ -123,12 +124,15 @@ def parts(request, batch):
     plan = ProductionPlan.objects.filter(batch=batch).first()
     found = forecasts.forecasts(shares, {batch.pk: plan.target_weight_g} if plan is not None else {},
                                 untargeted_days=platform.plan_horizon_days())
+    held = check.holding_of([unit for unit, _share in shares])
+    earliest = check.earliest_of([(unit, batch) for unit, _share in shares], holding=held)
     made = []
     for unit, share in shares:
         planned = found.get((unit.pk, batch.pk))
         if planned is None:
             continue
-        row = share_row(request, unit, share, plan, None, None, None)
+        row = share_row(request, unit, share, plan, None, None if held is None else held[unit.pk],
+                        earliest[(unit.pk, batch.pk)])
         row['forecast'] = planned
         made.append(Part(unit, share, planned, _plan_date(row)))
         # the fish of its planned transports, in the units they go to (11-G6)

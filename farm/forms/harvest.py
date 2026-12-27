@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import TabbedForm, tab_fields
 from core.widgets import DependentSelect
 
+from ..handling import check
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
 from ..models.stock import on_a_closed_site, on_an_open_site
@@ -142,7 +143,7 @@ class HandlingPlanItemForm(TabbedForm):
 
     tabs = PLAN_ITEM_TABS
     fixed_after_creation = ('kind',)
-    refresh_on = ('kind',)
+    refresh_on = ('kind', 'unit', 'batch', 'date')     # the day's note reads them (`_day`)
 
     class Meta:
         model = HandlingPlanItem
@@ -219,8 +220,29 @@ class HandlingPlanItemForm(TabbedForm):
             self.fields['destination_unit'].empty_label = _('Not chosen yet')
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
-        if not self.is_bound and item._state.adding and item.date is None:
-            self.initial.setdefault('date', local_today())
+        self._day(kind)
+
+    def _day(self, kind):
+        """The plan's day: a new one starts on the first day from today a harvest of these fish is suitable (11-G5), on none
+        when the end of their withdrawal is not known; beside it, what the medicine withdrawal says of the day it has."""
+        item = self.instance
+        unit, batch = self.current('unit'), self.current('batch')
+        harvest = kind == PlanKind.HARVEST and unit is not None
+        said = []
+        if not self.is_bound and item._state.adding and item.date is None and 'date' not in self.initial:
+            today = local_today(unit) if unit is not None else local_today()
+            earliest = check.earliest(unit, batch) if harvest and batch is not None else None
+            if earliest is None or not earliest.decides:
+                self.initial['date'] = today
+            else:
+                said.append(earliest.text())
+                if earliest.day is not None:
+                    self.initial['date'] = max(earliest.day, today)
+        day = self.current('date')
+        if harvest and day is not None:
+            said.append(check.plan_text(unit, day))
+        # on the field and on its drawn copy: `current` has drawn it already
+        self.fields['date'].help_text = self['date'].help_text = ' '.join(str(text) for text in said if text)
 
     def clean_cancelled_reason(self):
         return self.cleaned_data['cancelled_reason'].strip()

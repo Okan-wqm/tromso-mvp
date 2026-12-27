@@ -97,7 +97,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   farm/water/messages.py:526-534).
 - **Which worked-out value stands for a point and a place** (NH₃-N, NH₄-N: the newest fresh evidence, values of the
   same minute, a late result, a stale value held) is one pure judge (farm/water/judge.py:1-37); a measured value is
-  chosen by the water's one rule (`read.choose`, owner rule A9). Not walked.
+  chosen by the water's one rule (`read.choose`, owner rule A9). Not walked. Of two samples of one minute at
+  one point the newest entered is shown and the worst of them decides the status, in any order of entry (UI-V1,
+  27.12.2026: `read.worst_of_minute`; before, the later entry hid a critical one).
 - **Worked out on read, never stored**: the un-ionised ammonia NH₃-N (which takes limits) and NH₄-N, from the TAN, pH,
   temperature and salinity of the same sample (farm/water/parameters.py:129-150). Not walked.
 - The page counts the critical and the warning **points** (farm/water/views.py:223-227).

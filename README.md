@@ -5790,6 +5790,13 @@ system's, each judged for the unit's fish; never an inlet's, never a stale one) 
 decides it, the reading says so beside the value on the water page and the card: "system sensor #1 reads 3.00
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
 readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
+**Two samples of one minute at one point** count alike, whatever the order they were entered in (UI-V1, 27.12.2026: the
+later entry used to stand alone, so a typed 4.3 mg/L was hidden from the state, the pages and the alarm by an 8.6 of the
+same minute entered after it): the value shown stays the newest entered, the status is the worst of that minute's (stale
+ones among themselves, `read.worst_of_minute`; the minute is the judge's, `judge.minute`), and the reading says "Another
+sample of 27.12.2026 21:06 at TT-01 › Middle reads 4.30: of one minute the worst counts, until the wrong one is voided or
+a later sample comes". `newest_manuals` reads the rest of the minute in one query more, only where a newest sample shares
+its minute.
 **Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
 status another fresh value decided keeps its OWN colour (the judgement worst_fresh found on it before the deciding value
 overwrote it: `Reading.own_judged`), and beside it

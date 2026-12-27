@@ -30,7 +30,8 @@ The functions, by what they answer:
 
 - The latest value is per parameter, not per sample: a later sample without DO never hides a critical
   DO (the source read the newest row, WQ-04). One grouped query finds, per point, the newest live sample
-  of each parameter within WINDOW; a second fetches those samples. Oxygen in mg/L and in % are one
+  of each parameter within WINDOW; a second fetches those samples. Of two samples of one point and one minute the
+  worst counts, whichever was entered last (`worst_of_minute`), as for a worked-out value (farm/water/judge.py). Oxygen in mg/L and in % are one
   reading: the newest sample with either gives both, one entered and the other worked out.
 - A unit's water is its middle point's: its own values first; only when it has no fresh value of a parameter of its
   own does its system's fresh value stand in (owner rule A9: the system's sensor or a sample of its loop). Its
@@ -71,6 +72,7 @@ from decimal import ROUND_FLOOR, Decimal
 from functools import partial
 
 from django.contrib.postgres.aggregates import ArrayAgg
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Count, F, Func, Q, UUIDField, Window
 from django.db.models.functions import RowNumber
@@ -361,9 +363,9 @@ def assumed_salinity_at(point):
     return assumed_salinities([point])[point.pk]
 
 
-class First(Func):
-    """The first element of an array, e.g. of an ordered ARRAY_AGG."""
-    template = '(%(expressions)s)[1]'
+class FirstTwo(Func):
+    """The first two elements of an array (fewer where it has fewer), e.g. of an ordered ARRAY_AGG."""
+    template = '(%(expressions)s)[1:2]'
 
 
 # ---- the points of a unit's water ------------------------------------------------------------------------
@@ -589,11 +591,13 @@ class Worked:
 
 
 class Manual(dict):
-    """A point's latest readings ({code: Reading}, `_manual`), and `worked`: {worked-out code: [Reading]} of every value
-    the judge judges at the point, the place's candidates of it (`_resolve`)."""
+    """A point's latest readings ({code: Reading}, `_manual`), and the others the place must hear of (`_resolve`):
+    `peers`: {measured code: [Reading]} of the other samples of its newest one's MINUTE (judge.minute), newest first;
+    `worked`: {worked-out code: [Reading]} of every value the judge judges at the point."""
 
-    def __init__(self, readings, worked):
+    def __init__(self, readings, peers, worked):
         super().__init__(readings)
+        self.peers = peers
         self.worked = worked
 
 
@@ -887,8 +891,9 @@ class Reading:
     limits: list = field(default_factory=list)
     judged: str = Status.NOT_MEASURED
     uncovered: tuple = ()          # the species it concerns that no limit row judges it for
-    worse: object = None           # the worse fresh value that decided its status (worst_fresh), else None
-    own_judged: str = ''           # its OWN judgement where `worse` decided its status (worst_fresh), else empty
+    # The worse value that decided its status, a fresh one (worst_fresh) or another of its minute (worst_of_minute), or None
+    worse: object = None
+    own_judged: str = ''           # its OWN judgement where `worse` decided its status, else empty
     # The place's other values that take part in its status (latest: fresh, or ahead of the clock within the ingest
     # contract's hour), each judged for its fish: what an alarm on the reading clears only past (alarms/sources.py).
     deciding: tuple = ()
@@ -2301,7 +2306,8 @@ def _local_day(sample):
 
 # ---- the latest values ------------------------------------------------------------------------------------
 def _newest_ids(points, since, until=None):
-    """{point id: {slot: sample id}}: per point, the newest live sample of each slot within the window (up to `until`)."""
+    """{point id: {slot: [sample id]}}: per point, the newest live samples of each slot within the window (up to `until`),
+    newest first: the newest and the one before it, which says whether the newest's minute has another."""
     found = {}
     if not points:
         return found
@@ -2309,9 +2315,8 @@ def _newest_ids(points, since, until=None):
     if until is not None:
         rows = rows.filter(measured_at__lte=until)
     rows = (rows.values('point_id')
-            .annotate(**{f'newest_{slot}': First(ArrayAgg('id', filter=condition,
-                                                           order_by=ORDER_BY),
-                                                  output_field=UUIDField())
+            .annotate(**{f'newest_{slot}': FirstTwo(ArrayAgg('id', filter=condition, order_by=ORDER_BY),
+                                                    output_field=ArrayField(UUIDField()))
                          for slot, condition in SLOTS.items()}))
     for row in rows:
         found[row['point_id']] = {slot: row[f'newest_{slot}'] for slot in SLOTS if row[f'newest_{slot}']}
@@ -2320,30 +2325,58 @@ def _newest_ids(points, since, until=None):
 
 def newest_manuals(points, since, until, context):
     """`manual(point)`: {code: Reading} of each point's newest samples (`_manual`), the samples read once for all of
-    `points` (`_newest_ids`, one query, then one for the samples). THE one source of a read's samples, for `latest` and
-    for `late_results_of` (review 13, R13-1)."""
+    `points` (`_newest_ids`, one query, then one for the samples; a third, `_of_the_minutes`, only where a newest sample
+    shares its minute with another). THE one source of a read's samples, for `latest` and for `late_results_of` (review
+    13, R13-1)."""
     ids = _newest_ids(points, since, until=until)
     samples = WaterMeasurement.objects.select_related(*POINT_RELATED).in_bulk(
-        {sample_id for slots in ids.values() for sample_id in slots.values()})
+        {sample_id for slots in ids.values() for newest_two in slots.values() for sample_id in newest_two})
+    shared = {(point_id, judge.minute(samples[newest_two[0]].measured_at))
+              for point_id, slots in ids.items() for newest_two in slots.values()
+              if len({judge.minute(samples[sample_id].measured_at) for sample_id in newest_two}) < len(newest_two)}
+    minutes = _of_the_minutes(shared, until)
     manuals = {}
 
     def manual(point):
         if point.pk not in manuals:
-            manuals[point.pk] = _manual(point, ids, samples, context)
+            manuals[point.pk] = _manual(point, ids, samples, minutes, context)
         return manuals[point.pk]
 
     return manual
 
 
-def _manual(point, newest, samples, context):
-    """{code: Reading} of the point's latest samples: each slot's newest sample with what follows from it."""
-    found = {}
-    for slot, sample_id in newest.get(point.pk, {}).items():
+def _of_the_minutes(shared, until):
+    """{(point id, minute): [sample]}: the live samples of each (point id, minute) of `shared` (up to `until`), newest
+    first in the one ORDER. One query, none for none: a farm rarely measures one thing twice at one point in a minute."""
+    found = defaultdict(list)
+    if shared:
+        wanted = Q()
+        for point_id, start in shared:
+            wanted |= Q(point_id=point_id, measured_at__gte=start, measured_at__lt=start + timedelta(minutes=1))
+        rows = WaterMeasurement.objects.filter(wanted)
+        for sample in (rows if until is None else rows.filter(measured_at__lte=until)).select_related(
+                *POINT_RELATED).order_by(*ORDER_BY):
+            found[(sample.point_id, judge.minute(sample.measured_at))].append(sample)
+    return found
+
+
+def _manual(point, newest, samples, minutes, context):
+    """A `Manual`: {code: Reading} of the point's latest samples, each slot's newest sample with what follows from it, and
+    the readings of the other samples of its minute (`minutes`, `_of_the_minutes`): two values of one minute are two
+    readings of one water, and which was entered last says nothing of which is right (`worst_of_minute`)."""
+    found, peers = {}, defaultdict(list)
+    for slot, (sample_id, *_before) in newest.get(point.pk, {}).items():
         readings = context.readings(samples[sample_id])
         codes = {OXYGEN: (OXYGEN_MG_L, OXYGEN_PCT), TAN: (TAN, NH3_N.code, NH4_N.code)}.get(slot, (slot,))
         for code in codes:
             if code in readings:
                 found[code] = readings[code]
+        for other in minutes.get((point.pk, judge.minute(samples[sample_id].measured_at)), ()):
+            if other.pk != sample_id:
+                readings = context.readings(other)
+                for code in codes:
+                    if code not in DERIVED and code in readings:
+                        peers[code].append(readings[code])
     # The worked-out codes are the judge's (farm/water/judge.py): the readings of the sample its verdict SHOWS at the point
     # (the shell picks nothing), and every value it judges there, the place's candidates (`Manual.worked`).
     for code in DERIVED:
@@ -2352,7 +2385,7 @@ def _manual(point, newest, samples, context):
     shown = verdicts[NH3_N.code].shown
     if shown is not None:
         found.update(context.readings_of(point, shown.key))
-    return Manual(found, {code: [record.key for record in verdicts[code].judged] for code in DERIVED})
+    return Manual(found, peers, {code: [record.key for record in verdicts[code].judged] for code in DERIVED})
 
 
 def _live(targets, answer):
@@ -2419,7 +2452,7 @@ def _fresh_live(live, now):
 def _candidates(code, live, fresh_live, manuals, context):
     """[Reading] of `code` in one tier, in the order a tie goes: its sensors' values (`live`), the value worked out from
     the tier's fresh sensor values (the other oxygen unit: only from fresh ones), and its points' latest samples
-    (`manuals`, one {code: Reading} per point)."""
+    (`manuals`, one `Manual` per point), each followed by the others of its minute."""
     found = [reading_of(code, each) for each in live.get(code, [])]
     other = parameters.SAME_QUANTITY.get(code)
     if other and fresh_live.get(other) is not None and fresh_live.get(parameters.TEMPERATURE) is not None:
@@ -2435,7 +2468,9 @@ def _candidates(code, live, fresh_live, manuals, context):
                                                         *([conductivity] if conductivity else [])]))
         if worked.get(code) is not None and worked[code].value is not None:
             found.append(worked[code])
-    found += [manual[code] for manual in manuals if manual.get(code) is not None]
+    for manual in manuals:
+        if manual.get(code) is not None:
+            found += [manual[code], *manual.peers.get(code, ())]
     return found
 
 
@@ -2797,7 +2832,9 @@ def latest(points, now=None, at=None, own=None, units=()):
                     shown_here = choose([here], moment, lambda each: each.fresh(moment))
                     if shown_here is not None:
                         point_water.measured += [(each.status, each.judged) for each in map(judged, [
-                            shown_here, *(each for each in here if each is not shown_here and each.fresh(moment))])]
+                            shown_here, *(each for each in here if each is not shown_here
+                                          and (each.fresh(moment) or same_minute(each, shown_here)))])]
+                    worst_of_minute(reading, [judged(each) for each in found if same_minute(each, chosen[code])])
                 reading.deciding = tuple(deciding)
                 worst_fresh(reading, deciding, moment)    # COMPUTED FOR THE PLACE the point stands for
                 if where.for_unit and code not in DERIVED and reading.point is not None and reading.point.pk not in own_ids:
@@ -2945,6 +2982,9 @@ def last_own(reading, own, now):
     level the unit's own value holds) and says it: `last_own`, `worse` (the value that decides), and the note "last own
     value …, no recent data: measure this unit" (messages.last_own). A fresh own value ends it (A9 shows it)."""
     newest_own = max(own, key=lambda each: each.at, default=None)
+    if newest_own is not None:                      # (of one minute, the worst: `worst_of_minute`)
+        newest_own = min([newest_own, *(each for each in own if same_minute(each, newest_own))],
+                         key=lambda each: RANK[each.judged])
     if (newest_own is None or newest_own.fresh(now) or newest_own.judged not in ALERTS
             or RANK[newest_own.judged] >= RANK[reading.judged]):
         return reading
@@ -3218,15 +3258,57 @@ def live_worked_at(points, places, standing, context, now, manual):
         found[point.pk] = [reading] if reading is not None and reading.value is not None and reading.fresh(now) else []
     return found
 
+def same_minute(reading, other):
+    """Whether two readings are stored samples' of one point and one minute (judge.minute, the one definition): two
+    values of one water, whatever order they were entered in."""
+    return (reading is not other and reading.sample.sample is not None and other.sample.sample is not None
+            and reading.point.pk == other.point.pk and judge.minute(reading.at) == judge.minute(other.at))
+
+
+def worst_of_minute(reading, others):
+    """The worst of a minute counts, for a measured value as the judge has it for a worked-out one (judge.point_verdict:
+    the audit's UI-V1, 26.12.2026): of two samples taken at one point in the same minute (`others`: the other ones,
+    judged for the place's fish) the one entered last is shown, and before, an 8.6 mg/L entered after a 4.3 hid it from the
+    state, the pages and the alarm. When another is worse the reading takes its judgement, fresh or old (an old critical
+    value is never forgotten, whichever was entered last), and says what ends it: a later sample, or the wrong one
+    voided."""
+    worse = _worst_alert_of(reading, others)
+    if worse is None:
+        return reading
+    said = _('Another sample of %(time)s at %(point)s reads %(value)s: of one minute the worst counts, until the wrong '
+             'one is voided or a later sample comes.') % {
+        'time': local_time(worse.at, worse.point).strftime('%d.%m.%Y %H:%M'), 'point': worse.point,
+        'value': said_value(worse)}
+    return _decided_by(reading, worse, said, fresh=reading.status != Status.STALE)
+
+
+def _worst_alert_of(reading, others):
+    """The worst of `others` judged a critical or a warning worse than the reading, or None. Only a value with a figure
+    decides (review 3, R3-4: a figure-less one would read "None")."""
+    return min((each for each in others if each.value is not None and each.judged in ALERTS
+                and RANK[each.judged] < RANK[reading.judged]),
+               key=lambda each: RANK[each.judged], default=None)
+
+
+def _decided_by(reading, worse, said, fresh=True):
+    """The reading judged as `worse` is, saying so; not `fresh`: it stays an old value (Status.STALE), with that
+    judgement."""
+    # (what its own value says, before anything else decided: the card's tile keeps its colour)
+    reading.own_judged = reading.own_judged or str(reading.judged)
+    reading.judged = worse.judged
+    if fresh:
+        reading.status = worse.judged
+    reading.worse = worse
+    reading.note = f'{reading.note} {said}' if reading.note else said
+    return reading
+
+
 def worst_fresh(reading, others, now=None):
     """Owner decision 2026-11-08 (the second cross review's P2): the value shown is A9's choice, but the status, and so
     the alarm, is the worst of every fresh value the place has (`others`: its own points' and its system's, judged for its
     fish). When another fresh value is worse, the reading takes its judgement and says which value decided it, so danger
     is never hidden behind a newer or nearer OK value."""
-    # Only a value with a figure decides (review 3, R3-4: a figure-less one would read "None").
-    worse = min((each for each in others if each.value is not None and each.judged in ALERTS
-                 and RANK[each.judged] < RANK[reading.judged]),
-                key=lambda each: RANK[each.judged], default=None)
+    worse = _worst_alert_of(reading, others)
     if worse is None:
         return reading
     source = origin_text(worse)
@@ -3238,11 +3320,7 @@ def worst_fresh(reading, others, now=None):
     if now is not None and ahead(worse.at, now):
         said = '{} {}'.format(said, _('The device clock is ahead by %(minutes)d min.') % {
             'minutes': int((worse.at - now).total_seconds() // 60)})
-    reading.own_judged = str(reading.judged)              # (what its own value says: the card's tile keeps its colour)
-    reading.judged = reading.status = worse.judged
-    reading.worse = worse
-    reading.note = f'{reading.note} {said}' if reading.note else said
-    return reading
+    return _decided_by(reading, worse, said)
 
 
 def crossed(reading):

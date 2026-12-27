@@ -202,6 +202,44 @@ def as_viewer(user):
         _current.reset(token)
 
 
+@contextmanager
+def as_nobody():
+    """Reads inside this block as a viewer nobody has granted anything (an anonymous visitor, `_reach_of_nobody`): every
+    piece of confidential work hidden, Oversee too. What anybody may read: the words a stored text keeps for a reader
+    who may not read what its writer read (core.audit.sealed)."""
+    from django.contrib.auth.models import AnonymousUser
+    with as_viewer(AnonymousUser()):
+        yield
+
+
+# ---- the records words name (core.audit.sealed: words stored now, read later by whoever opens the log) ------------
+_naming = contextvars.ContextVar('sealing_naming', default=None)
+
+
+@contextmanager
+def naming():
+    """Collects the records of sealed models that the words built inside the block name (`name`): {(model label, field):
+    set of values}. Words stored to be read later by others (the activity log's warnings gone past, core.audit.sealed)
+    are judged when they are read by the records they named, so whatever builds such words through the seal (a unit's
+    code said through its sealed manager, a course's words through `hidden_among` of the course) names the records here
+    as it goes, whoever is looking (the system too: its words name everything)."""
+    found = {}
+    token = _naming.set(found)
+    try:
+        yield found
+    finally:
+        _naming.reset(token)
+
+
+def name(model, values, field='pk'):
+    """Notes that the words being built name the rows of `model` whose `field` holds one of `values` (a code said, a
+    record's words); nothing when no `naming` block is open."""
+    found = _naming.get()
+    if found is not None:
+        found.setdefault((model._meta.label, field), set()).update(str(value) for value in values
+                                                                   if value not in (None, ''))
+
+
 def capture():
     """The current reading context, to carry into a generator that runs after the request (a streamed export)."""
     return _current.get()
@@ -1091,7 +1129,7 @@ def hidden_among(model, ids):
     return set() if rows is None else set(rows.filter(pk__in=ids).values_list('pk', flat=True))
 
 
-def hidden_places(model, places, part=None):
+def hidden_places(model, places, part=None, own=False):
     """THE seal's rule asked of rows not written yet (core-fixes-6 A1, the write paths' primitive): the places among
     `places` on which a row of `model` would be hidden from whoever is looking. A place is (unit id, day) for a model
     dated by a day (a stock line, a feeding, a sea-lice count), or (unit id, (first, last)) for one that spans days (a
@@ -1103,14 +1141,18 @@ def hidden_places(model, places, part=None):
     seal's rule for a farm fact (a holder of Oversee sees it) and its days' rule (`_day_filter`: a day inside a cell's
     days, a span that meets them); empty for the system, for a person from whom nothing is hidden and for a holder of
     Oversee, with no statement. Only a model sealed by its unit and its day (a date, or two) is asked: any other seal
-    raises, never answers "shown" (fail closed)."""
+    raises, never answers "shown" (fail closed). `own`: a model sealed by its unit and its day and also with its parents
+    (`via`: a plan of a harvest with its batch, its destination and the operation that fulfils it) is answered for its
+    unit and its day, for a write whose parents are its writer's own choices among what they may see (a form's choices
+    are read through the sealed managers): the caller answers for the parents (core-fixes-6a-2 B3)."""
     places = list(dict.fromkeys(places))
     seal = seal_of(model)
     if seal is None or not seal.filters:
         return set()
     spans = isinstance(seal.day, tuple)
     days = seal.day if spans else (seal.day,)
-    if (not _paths(seal.unit) or seal.system or seal.work is not None or seal.via or seal.any_of or seal.hidden_with
+    if (not _paths(seal.unit) or seal.system or seal.work is not None or (seal.via and not own) or seal.any_of
+            or seal.hidden_with
             or seal.day is None or any(not isinstance(_field_path(model, path)[-1], models.DateField)
                                        or isinstance(_field_path(model, path)[-1], models.DateTimeField)
                                        for path in days)):

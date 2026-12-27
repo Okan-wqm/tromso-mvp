@@ -40,7 +40,8 @@ transaction: the stock service runs it after its locks (a feeding of the unit ta
   complete, and which of the two decides. Built from the two parts above, nothing stored; a planned date before it is
   a warning on the same terms as the parts', never a block.
 
-Nothing is blocked (owner decision). The dialogs offer one box for every warning shown; it carries the
+Nothing is blocked (owner decision), but a harvest for food inside a medicine withdrawal, or with the withdrawal not
+checked (11-G4; farm.stock.services.refuse_food). The dialogs offer one box for every warning shown; it carries the
 warnings' fingerprint, so a save whose warnings changed meanwhile (a feeding recorded, a treatment entered,
 another date) is asked again. Going on writes one HandlingAcknowledgement per warning (`acknowledge`) and the
 operation's activity-log entry is critical."""
@@ -55,10 +56,10 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
-from farm.models import Batch, HandlingAcknowledgement, Treatment
+from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
-from core import elapsed
+from core import audit, elapsed, sealing
 from farm.stock.dates import local_today, start_of
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
@@ -139,6 +140,18 @@ def fed_at(fed, unit):
     return at
 
 
+def _fed_hidden(record):
+    """Whether the feeding a fast counts from is hidden from whoever is looking (core.sealing.hidden_among, once a
+    request): its words name it (core.sealing.naming), whoever is looking, so words stored with it are judged by it."""
+    sealing.name(FeedingRecord, [record.pk])
+    if sealing.who() is None or not any(sealing.reach().hidden.values()):
+        return False
+    known = sealing.memo(('fast feedings hidden',), dict)
+    if record.pk not in known:
+        known[record.pk] = bool(sealing.hidden_among(FeedingRecord, [record.pk]))
+    return known[record.pk]
+
+
 @dataclass(frozen=True)
 class HandlingWarning:
     """One warning of the check (the contract's Warning; named so as not to hide Python's own Warning)."""
@@ -154,6 +167,9 @@ class HandlingWarning:
     accrual: object = None               # how they were found (farm.water.degree_days.Accrual)
     shared: bool = False                 # a withdrawal: the unit holds fish of other batches beside the held one
     fed: object = None                   # a fast: the feeding it counts from (farm.feeding.read.LastFed), for the words
+    # A withdrawal that holds the unit's fish TODAY, asked of a harvest (a live delivery) dated before it, on a day no
+    # block held them (core-fixes-6a-2 B6): asked and logged as critical, never refused (`held_today`).
+    held_today: bool = False
 
     @property
     def required_hours(self):
@@ -168,12 +184,22 @@ class HandlingWarning:
         if self.warning == AcknowledgedWarning.WITHDRAWAL:
             block = self.block
             shared = ':shared' if self.shared else ''
-            return f'withdrawal:{block.batch.pk}:{block.until}:{block.approximate}:{block.reason}{shared}'
+            today = ':today' if self.held_today else ''
+            return f'withdrawal:{block.batch.pk}:{block.until}:{block.approximate}:{block.reason}{shared}{today}'
         return (f'fasting:{self.rule.pk}:{self.required_hours}:{self.required_degree_days}:{self.fasted_degree_days}:'
                 f'{self.last_fed_at.isoformat()}')
 
     def message(self):
         """The warning in the person's language (the activity log builds it in English)."""
+        if self.warning == AcknowledgedWarning.WITHDRAWAL and self.held_today:
+            params = {'batch': self.block.batch.code, 'end': end_text(self.block.until, self.block.approximate, self.kind),
+                      'day': _date(self.day)}
+            text = (_('Held today by a medicine withdrawal of %(batch)s (%(end)s): this harvest is dated %(day)s, before '
+                      'it, and is asked about and logged as critical.') if self.kind == WITHDRAWAL_KIND else
+                    _('Held today by a medicine withdrawal of %(batch)s (%(end)s): this live delivery is dated %(day)s, '
+                      'before it, and is asked about and logged as critical.')) % params
+            reason = self.block.said()
+            return f'{text} {reason}' if reason else text
         if self.warning == AcknowledgedWarning.WITHDRAWAL:
             text = withdrawal_text(self.block, self.kind)
             if self.shared and self.kind != WITHDRAWAL_KIND:          # a live delivery: no harvest to speak of
@@ -182,9 +208,15 @@ class HandlingWarning:
             elif self.shared:
                 text += ' ' + _('It holds every fish in %(unit)s: the fish of different batches in one unit cannot be '
                                 'told apart at a harvest.') % {'unit': self.unit.code}
-            return f'{text} {self.block.reason}' if self.block.reason else text
+            reason = self.block.said()             # for whoever is looking now: its words are stored too (B1)
+            return f'{text} {reason}' if reason else text
         params = {'day': _date(self.day), 'kind': str(HandlingKind(self.kind).label).lower(),
                   'asked': asks_text(self.required_hours, self.required_degree_days)}
+        if self.fed is not None and _fed_hidden(self.fed.record):
+            # A feeding the person may not read (in a cell): when and where it was given is the cell's. The words of a
+            # fast are stored with the operation (core.audit.sealed) and read later by people who may not read it.
+            return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
+                     'asks for %(asked)s.') % params
         if self.fed is not None and self.fed.record.date >= self.day:
             # Fed on the handling's own day: the handling has no time, so no fast is counted, and the sentence does not
             # say "0.0 h before" a day the feeding is on, nor name a moment after it (M-05).
@@ -213,6 +245,9 @@ class Assessment:
     warnings: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     earliest: object = None              # a harvest's Earliest (the latest of its batches)
+    # Whether a medicine withdrawal was asked of the fish (a harvest, a live delivery) and could be: False when no provider
+    # is registered (the health records not in), which refuses a harvest for food (core-fixes-6a-2 B5: it failed open).
+    withdrawal_checked: bool = True
 
     @property
     def fingerprint(self):
@@ -341,6 +376,7 @@ def _withdrawal(result):
     unit, day = result.unit, result.day
     found = _in_force(unit, day, result.batch)
     if found is None:
+        result.withdrawal_checked = False
         result.notes.append(_('Medicine withdrawal not checked: the health records are not in yet.'))
         return
     blocks, beside = found
@@ -358,6 +394,14 @@ def _withdrawal(result):
     result.notes.extend(cleaner_text(unit, block, result.kind) for block in latest.values())
     if not blocks and not beside:
         result.notes.append(_('No medicine withdrawal in force.'))
+    today = local_today(unit)
+    if not blocks and day < today:
+        # Dated before a withdrawal that holds the unit's fish today (a harvest for food refused today, entered again
+        # dated the day before the course, or a late entry that looks the same): asked, and logged as critical when gone
+        # on with; never refused (core-fixes-6a-2 B6, REVIEW-1 of core-fixes-6a L7).
+        held, _beside = _in_force(unit, today, result.batch)
+        result.warnings.extend(HandlingWarning(AcknowledgedWarning.WITHDRAWAL, result.kind, unit, day, block=block,
+                                               held_today=True) for block in held)
 
 
 def _fasting(result, batches, at=None):
@@ -647,7 +691,9 @@ def second_person_must_approve(user, kinds, record):
 
 def acknowledge(record, assessment):
     """Stores the warnings a person went on past, one row each, with what they were shown, on the stock
-    operation or the treatment (`record`) they were given for."""
+    operation or the treatment (`record`) they were given for. A withdrawal's row keeps its source by its key and what
+    holds the fish in the words anybody may read (core.audit.said_by_nobody): the words the person was shown are the
+    record's log entry's, sealed with what they name (core.audit.sealed; REVIEW-1 of core-fixes-6a, M2)."""
     link = {'treatment': record} if isinstance(record, Treatment) else {'operation': record}
     rows = []
     for warning in assessment.warnings:
@@ -655,7 +701,8 @@ def acknowledge(record, assessment):
             block = warning.block
             rows.append(HandlingAcknowledgement(
                 **link, warning=warning.warning, withdrawal_until=block.until,
-                withdrawal_approximate=block.approximate, withdrawal_reason=block.reason[:500], batch=block.batch,
+                withdrawal_approximate=block.approximate,
+                withdrawal_reason=audit.said_by_nobody(block.said)[:500], batch=block.batch,
                 withdrawal_source=withdrawal.source_key(block.source)))
         else:
             rows.append(HandlingAcknowledgement(

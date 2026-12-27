@@ -24,7 +24,7 @@ from ..models.handling import HandlingKind
 from ..models.stock import OperationKind
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import going_on, make_facility, may_record, role
+from .helpers import brought, going_on, make_facility, may_record, role
 from .test_cleaner_fish import CleanerFishTestCase
 from .test_harvest import HARVEST_KEEPER
 
@@ -46,7 +46,7 @@ class CleanerWithdrawalTestCase(CleanerFishTestCase):
         may_record(self.user, 'add_treatment')  # the treatment service asks (L-6)
         self.treatment = health_services.record_treatment(
             self.user, units=[self.cage2], method='bath', reason='sea_lice', start_date=self.day(3),
-            end_date=self.day(3), medicine=bath)
+            end_date=self.day(3), medicine=bath, **brought())
         self.until = self.day(-5)
 
     def join(self, batch, count=200):

@@ -50,6 +50,10 @@ logistics (config/navigation.py:215-218).
 - A new or moved plan names fish that are in the unit now, a day inside the backdating window, and a facility that is
   active and takes the batch's species; a done plan cannot be cancelled ("void the operation that recorded it first")
   (farm/models/harvest.py:337-361, 125-130).
+- **A plan of a unit on a day its writer may not read is refused**, first: the stock's guard sentence (core-fixes-6a-2
+  B3: a plan dated inside a past trial cell's days, written through the tab, vanished for its writer). A day ahead is
+  never asked, so a plan on a unit booked to a trial later is not refused, and a booking is never told (it is hidden
+  from them once written: core-fixes-6 plan S6). farm/forms/harvest.py `HandlingPlanItemForm.clean`.
 - **Its row** says the fast it asks of its unit, the withdrawal in force on its day (the unit's, of every batch in it),
   and for a harvest the earliest suitable day; an open plan of fish still in the unit offers "Record harvest" or "Record
   transfer" (farm/resources/harvest_plan.py:113-130).
@@ -68,7 +72,7 @@ logistics (config/navigation.py:215-218).
 - **Where they went**: the facility is required (active, taking the species); the transport supplier and the wellboat
   are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
   (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm). Not for food, the dialog requires **why** (sorted
-  out at the slaughterhouse, or a cull reason; `loss_reason`, farm 0066): from January 2027 they are reported as a loss
+  out at the slaughterhouse, or a cull reason; `loss_reason`, farm 0068): from January 2027 they are reported as a loss
   with its cause. The Harvested list says it under where they went.
 - **The handling check** (chapter 7's shared check, kind harvest): the medicine withdrawal of every batch in the unit
   ("Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from about 29.12.2026."), and the fast of the
@@ -77,7 +81,12 @@ logistics (config/navigation.py:215-218).
   whatever is ticked ("These fish cannot be harvested for food: Not suitable for harvest — medicine withdrawal of
   B-2026-001: harvest from about 29.12.2026. Choose "Destroyed" or "Ensilage" as where the fish go, or harvest them for
   food once the withdrawal has ended."); a harvest not for food is asked and goes ahead past the box (11-G4;
-  farm/stock/services.py `refuse_food`; farm/handling/check.py:1-48).
+  farm/stock/services.py `refuse_food`; farm/handling/check.py:1-48). With no withdrawal provider registered (the health
+  records not in) a harvest for food is refused as well: the withdrawal was not checked (core-fixes-6a-2 B5). A harvest
+  or a live delivery dated before today, on a day no withdrawal held the unit's fish, of fish a withdrawal holds TODAY
+  is asked ("Held today by a medicine withdrawal of B-2026-001 (…): this harvest is dated …, before it, and is asked
+  about and logged as critical."), stored and logged as critical, never refused: a harvest for food refused today and
+  entered again dated the day before the course looks like a late entry (core-fixes-6a-2 B6).
 - **The earliest suitable day**: the later of the withdrawal's end and the first day the purge can be complete, and
   which of the two decides (farm/handling/check.py:40-44, 421-437).
 - **The withdrawal guard** leaves the harvest it records to its own handling check (farm/health/withdrawal.py:1492).

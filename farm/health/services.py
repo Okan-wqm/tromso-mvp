@@ -20,7 +20,12 @@ Before a treatment the fish fast (the shared handling check, farm/handling/check
 withdrawal is no reason to warn before one): every unit is checked on the first day, except for medicated feed,
 which is the feeding itself. Too short a fast is a warning; the person goes on by acknowledging the warnings they
 were shown, which are stored on the treatment (HandlingAcknowledgement) and make its log entry critical (owner
-decision: warn, never block)."""
+decision: warn, never block).
+
+Where the medicine came from (plan/medicine-stock/SPEC.md 2.5, 4.1, 4.7; H1, N1) is asked with no default: a source
+not said, or a medicine brought with no supplier, is a warning gone past with the same box, logged critical, and the
+treatment is marked until Complete the paperwork fills what is missing; it never refuses a treatment (no record would
+be no withdrawal). What contradicts itself is refused (farm.models.health.source_errors, the database's checks)."""
 import hashlib
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -30,17 +35,23 @@ from decimal import Decimal
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, audit
+from core import access, audit, sealing
 from core.models import AuditLog, EntryKey
+from core.softdelete import reaches_hidden
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import lice, read as health_read, withdrawal
+from farm.health import lice, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, StockOperation, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
-from farm.models.health import MEDICINAL, PLANNED_DAYS, TreatmentMethod, TreatmentReason
+from farm.models.health import (
+    MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, AmountUnit, MedicineSource, TreatmentMethod,
+    TreatmentReason,
+    source_errors,
+)
 from farm.stock.dates import check_date, earliest, earliest_today, shown_date, sites_of
 from farm.stock.services import AlreadyRecorded, lock_fish, locked, refuse_withheld, voided
 from farm.water.degree_days import MISSING
@@ -48,7 +59,8 @@ from farm.water.degree_days import MISSING
 # The fields the activity log shows for a new treatment and a new lice count.
 TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                     'amount_value', 'amount_unit', 'bath_minutes', 'prescribed_by', 'prescription_ref', 'vet',
-                    'health_event', 'notes']
+                    'health_event', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference',
+                    'notes']
 COUNT_FIELDS = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
 # The methods that have a bath time.
 BATHS = (TreatmentMethod.BATH, TreatmentMethod.DIP, TreatmentMethod.FRESHWATER)
@@ -142,6 +154,7 @@ class TreatmentHandling:
     the withdrawal guard's, asked through its own box (farm.health.withdrawal.guarded)."""
     assessments: list = field(default_factory=list)
     reported: list = field(default_factory=list)
+    paperwork: list = field(default_factory=list)
 
     @property
     def handling_warnings(self):
@@ -149,7 +162,7 @@ class TreatmentHandling:
 
     @property
     def warnings(self):
-        return self.handling_warnings + self.reported
+        return self.handling_warnings + self.reported + self.paperwork
 
     @property
     def notes(self):
@@ -160,7 +173,7 @@ class TreatmentHandling:
     @property
     def fingerprint(self):
         keys = [f'{assessment.unit.pk}:{assessment.fingerprint}' for assessment in self.assessments
-                if assessment.warnings] + [found.key() for found in self.reported]
+                if assessment.warnings] + [found.key() for found in self.reported + self.paperwork]
         return hashlib.sha256('|'.join(keys).encode()).hexdigest()[:20] if keys else ''
 
     def messages(self):
@@ -192,17 +205,46 @@ class LeftOutOfLiceReport:
             'medicine': self.medicine, 'reason': TreatmentReason(self.reason).label}
 
 
-def handling(units, day, method, medicine=None, reason=None):
+@dataclass(frozen=True)
+class MissingPaperwork:
+    """A detail of where a treatment's medicine came from that is not said (plan/medicine-stock/SPEC.md 4.1, 5.9; H1):
+    the source, or who supplied a medicine brought for the treatment. A warning gone past with the dialog's box, never a
+    refusal: the treatment is saved (its withdrawal counts), its log entry is critical, and it is marked until Complete
+    the paperwork fills the detail (farm.health.read.missing_paperwork)."""
+    field: str                              # medicine_source or outside_supplier
+    medicine: Medicine
+
+    warning = ''                             # not a handling warning: nothing is stored but the log entry
+
+    def key(self):
+        return f'paperwork:{self.field}:{self.medicine.pk}'
+
+    def message(self):
+        if self.field == 'medicine_source':
+            return _('Where the medicine came from is not said: the treatment is saved and marked until it is '
+                     'completed.')
+        return _('Who supplied it is not said: the treatment is saved and marked until it is completed.')
+
+
+def paperwork(medicine, source, supplier):
+    """[MissingPaperwork] of a treatment with `medicine` from `source` brought from `supplier`, by the one rule of what
+    is missing (farm.health.read.missing_details, which the treatment's marker reads too)."""
+    return [MissingPaperwork(name, medicine) for name in health_read.missing_details(medicine, source, supplier)]
+
+
+def handling(units, day, method, medicine=None, reason=None, source='', supplier=None):
     """What a treatment of `units` from `day` with `medicine` for `reason` asks before it is saved (TreatmentHandling):
-    the fast before it (nothing for medicated feed, which is the feeding itself) and whether the weekly sea-lice report
-    leaves it out; no fast before a day is chosen."""
+    the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly sea-lice report
+    leaves it out, and the paperwork not said of where its medicine came from (`source`, `supplier`); no fast before a
+    day is chosen."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
+    missing = paperwork(medicine if method in MEDICINAL else None, source, supplier)
     if day is None or not units or method == TreatmentMethod.IN_FEED:
-        return TreatmentHandling(reported=reported)
-    return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported)
+        return TreatmentHandling(reported=reported, paperwork=missing)
+    return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing)
 
 
 def _lock_fish(unit_ids, first):
@@ -240,10 +282,13 @@ EVENTS = {'view': 'farm.view_healthevent', 'add': 'farm.add_healthevent', 'delet
 def record_treatment(user, *, units, method, reason, start_date, end_date, medicine=None, dose_value=None,
                      dose_unit='', amount_value=None, amount_unit='', bath_minutes=None, prescribed_by='',
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
-                     withdrawal_ack=None):
+                     withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
+                     outside_reference=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
-    `handling_ack` is the fingerprint of the handling warnings the person went on past. The withdrawal it creates goes
-    through the withdrawal guard (harvests already recorded inside it are asked about)."""
+    `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork
+    of where the medicine came from: `medicine_source`, and for one brought for the treatment `outside_supplier`,
+    `outside_lots`, `outside_reference`). The withdrawal it creates goes through the withdrawal guard (harvests already
+    recorded inside it are asked about)."""
     access.require(user, TREATMENTS['add'])
     if not units:
         raise ValidationError({'units': _('Choose the units that were treated.')})
@@ -252,7 +297,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
     with transaction.atomic():
         # first, before anything of its days is read: "… holds no fish on …" and the fast of a day inside a cell the
         # person may not read are the cell's (core-fixes-6 A1)
-        refuse_withheld(user, units, dated=(Treatment, (start_date, end_date)), message=WITHHELD)
+        refuse_withheld(user, [unit.pk for unit in units], dated=(Treatment, (start_date, end_date)), message=WITHHELD)
         locked_units, batch_ids = _lock_fish([unit.pk for unit in units], start_date)
         _already(Treatment, token)
         for unit in locked_units:
@@ -273,7 +318,12 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         for unit in sorted(locked_units, key=lambda item: item.code):
             if not _has_fish(unit, start_date, 'treatment'):
                 raise ValidationError({'units': _no_fish(unit, start_date)})
-        checked = handling(locked_units, start_date, method, medicine, reason)
+        outside = {'outside_supplier': outside_supplier, 'outside_lots': outside_lots.strip(),
+                   'outside_reference': outside_reference.strip()}
+        refused = source_errors(method, medicine_source, amount_value, amount_unit, outside)
+        if refused:
+            raise ValidationError(refused)
+        checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
@@ -281,7 +331,8 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
                 dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
-                vet=vet, health_event=health_event, notes=notes.strip(), created_by=user, updated_by=user)
+                vet=vet, health_event=health_event, medicine_source=medicine_source, **outside, notes=notes.strip(),
+                created_by=user, updated_by=user)
             treatment.full_clean()
             treatment.save()
             if token is not None:
@@ -301,14 +352,60 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
 
 
 def _acknowledged(values, checked):
-    """Adds the warnings gone past to the log entry's values, in English; whether there were handling warnings among
-    them (the entry is then critical)."""
-    handling_warnings = [warning.message() for warning in checked.handling_warnings]
+    """Adds the warnings gone past to the log entry's values, in English; whether there were handling or paperwork
+    warnings among them (the entry is then critical: H1, a treatment saved past missing paperwork)."""
+    handling_warnings = checked.handling_warnings
     if handling_warnings:
-        values[str(gettext_lazy('Handling warnings acknowledged'))] = ' '.join(handling_warnings)
+        # stored with the records the words name (a fast's feeding), said to each reader when read (core.audit.sealed)
+        values[str(gettext_lazy('Handling warnings acknowledged'))] = audit.sealed(
+            lambda: ' '.join(warning.message() for warning in checked.handling_warnings))
     if checked.reported:
         values[str(gettext_lazy('Warnings acknowledged'))] = ' '.join(warning.message() for warning in checked.reported)
-    return bool(handling_warnings)
+    if checked.paperwork:
+        values[str(gettext_lazy('Paperwork warnings acknowledged'))] = ' '.join(
+            warning.message() for warning in checked.paperwork)
+    return bool(handling_warnings or checked.paperwork)
+
+
+def taken_said(takings, each):
+    """What a treatment took from the store, in the person's words (SPEC 4.4, 4.5): (its total, its unit, each taking
+    said by `each`, a text with %(lot)s, %(date)s and %(location)s, joined); `takings`: farm.health.store.Taking."""
+    from farm.templatetags.feeding import amount
+    total = sum((taking.quantity for taking in takings), Decimal(0))
+    unit = str(AmountUnit(health_read.STORE_UNITS[takings[0].unit]).label)
+    said = '; '.join(each % {'lot': taking.lot or '-', 'date': shown_date(taking.day), 'location': taking.location}
+                     for taking in takings)
+    return amount(total), unit, said
+
+
+def _takings_hold(treatment, end_date=None):
+    """A store treatment's live takings hold it (SPEC 4.4, 5.8): it is not voided while one exists, nor its last day
+    (`end_date`) moved before one; void the issue first. Read under the treatment's lock, as the system (a taking the
+    person may not see holds it too). With no store registered the answer is unknown: refused, never "nothing taken"."""
+    if treatment.medicine_source != MedicineSource.STORE:
+        return
+    try:
+        days = store.provider().live_draw_days(treatment.pk)
+    except store.StoreUnavailable as error:
+        raise ValidationError({NON_FIELD_ERRORS: str(error)}) from None
+    if end_date is not None:
+        later = [day for day in days if day > end_date]
+        if later:
+            raise ValidationError({'end_date': _(
+                'Medicine was taken from the store for this treatment on %(date)s, after the new last day: void that '
+                'issue first (Operations › Storage › Movements).') % {'date': shown_date(max(later))}})
+        return
+    if days:
+        takings = store.provider().draws_of([treatment.pk]).get(treatment.pk, [])
+        if not takings:
+            raise ValidationError({NON_FIELD_ERRORS: _(
+                'This treatment took medicine from the store: void that issue first (Operations › Storage › '
+                'Movements), then the treatment.')})
+        shown, unit, said = taken_said(takings, _('lot %(lot)s on %(date)s in %(location)s'))
+        raise ValidationError({NON_FIELD_ERRORS: _(
+            'This treatment took %(amount)s %(unit)s of %(medicine)s from the store (%(takings)s): void that issue '
+            'first (Operations › Storage › Movements), then the treatment.') % {
+            'amount': shown, 'unit': unit, 'medicine': treatment.medicine, 'takings': said}})
 
 
 def _treatment_fish(treatment_id, first):
@@ -333,6 +430,7 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         units = list(treatment.units.select_related('production_department__site'))
         if treatment.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
+        _takings_hold(treatment, end_date)
         _check_last_day(treatment.start_date, end_date, units)
         first = max(earliest(unit) for unit in units)
         if min(end_date, treatment.end_date) < first:
@@ -366,9 +464,66 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
         treatment = (Treatment.all_objects.select_for_update(of=('self',)).select_related('medicine')
                      .get(pk=treatment.pk))
         units = list(treatment.units.select_related('production_department__site'))
+        if not treatment.is_deleted:
+            _takings_hold(treatment)
 
         def write():
             voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+            return treatment
+
+        return withdrawal.guarded(user, batch_ids, _today(units), write, seen=withdrawal_ack)
+
+
+def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=None, outside_lots='',
+                       outside_reference='', withdrawal_ack=None):
+    """Complete the paperwork (plan/medicine-stock/SPEC.md 4.7; N1): the details of where a treatment's medicine came
+    from that were not said when it was saved past their warning, filled in later with Treatments: Edit. It fills empty
+    fields only: the source is set only from blank, and a value already recorded is never changed nor cleared (void the
+    treatment and record it again), so no taking from the store ends on a treatment whose source is not the store. The
+    completed record is held to the same rules as a new one (source_errors). Refused for a voided treatment; logged
+    with the old and new values. A write of a treatment goes through the withdrawal guard (the gate counts every one);
+    these fields change no withdrawal, so it asks nothing."""
+    access.require(user, TREATMENTS['change'])
+    given = {'medicine_source': medicine_source or '', 'outside_supplier': outside_supplier,
+             'outside_lots': (outside_lots or '').strip(), 'outside_reference': (outside_reference or '').strip()}
+    with transaction.atomic():
+        start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
+        refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD)
+        _units, batch_ids = _treatment_fish(treatment.pk, start)
+        treatment = Treatment.all_objects.select_for_update(of=('self',)).get(pk=treatment.pk)
+        units = list(treatment.units.select_related('production_department__site'))
+        if treatment.is_deleted:
+            raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
+        changes = {}
+        for name, value in given.items():
+            if value in (None, ''):
+                continue
+            stored = getattr(treatment, name)
+            if stored in (None, ''):
+                changes[name] = value
+            elif stored != value:
+                raise ValidationError({name: _('%(field)s is already recorded: a treatment’s recorded details are not '
+                                               'changed; void it and record it again.') % {
+                    'field': capfirst(Treatment._meta.get_field(name).verbose_name)}})
+        outside = {name: changes.get(name, getattr(treatment, name)) for name in OUTSIDE_FIELDS}
+        refused = source_errors(treatment.method, changes.get('medicine_source', treatment.medicine_source),
+                                treatment.amount_value, treatment.amount_unit, outside)
+        if refused:
+            raise ValidationError(refused)
+        if not changes:
+            return treatment
+
+        def write():
+            with audit.source_language():
+                before = audit.snapshot(treatment, list(PAPERWORK_FIELDS))
+                for name, value in changes.items():
+                    setattr(treatment, name, value)
+                treatment.clean_fields(exclude=[each.name for each in Treatment._meta.fields if each.name not in changes])
+                treatment.updated_by = user
+                treatment.version += 1
+                treatment.save(update_fields=[*changes, 'updated_by', 'version', 'updated_at'])
+                audit.record_update(user, treatment, before, audit.snapshot(treatment, list(PAPERWORK_FIELDS)),
+                                    label=treatment_label(treatment, units))
             return treatment
 
         return withdrawal.guarded(user, batch_ids, _today(units), write, seen=withdrawal_ack)
@@ -381,7 +536,7 @@ def record_lice_count(user, *, unit, day, fish_counted, adult_females, mobile, a
     access.require(user, COUNTS['add'])
     with transaction.atomic():
         # first, before anything of the day is read (core-fixes-6 A1)
-        refuse_withheld(user, [unit], dated=(LiceCount, day), message=WITHHELD)
+        refuse_withheld(user, [unit.pk], dated=(LiceCount, day), message=WITHHELD)
         unit = locked(Tank, {unit.pk})[unit.pk]
         _already(LiceCount, token)
         if unit.is_deleted:
@@ -416,19 +571,27 @@ def void_lice_count(user, count, reason):
 # ---- health events ------------------------------------------------------------------------------------
 def void_event(user, event, reason):
     """A health event recorded by mistake stops counting, with its reason. Refused while a live treatment or
-    stock operation names it (void or re-record those first), and outside the site's backdating window."""
+    stock operation names it (void or re-record those first), and outside the site's backdating window. Whether one
+    names it is read as the system, so a record the person may not read holds the event all the same (a course of a
+    trial naming an event of an open tank: read through the sealed managers, it let the void through, REVIEW-1 of
+    core-fixes-6a, its fix-round check); how many is said as the person may read them, and with no number when they
+    may read none of them (the delete plan's rule, core.softdelete.held)."""
     access.require(user, EVENTS['delete'])
     with transaction.atomic():
         refuse_withheld(user, list(HealthEvent.units.through.objects.filter(healthevent_id=event.pk)
                                    .values_list('tank_id', flat=True)), [(HealthEvent, [event.pk])], message=WITHHELD)
         event = HealthEvent.all_objects.select_for_update(of=('self',)).select_related('site').get(pk=event.pk)
-        operations = StockOperation.objects.filter(health_event=event).count()
-        treatments = Treatment.objects.filter(health_event=event).count()
-        if operations or treatments:
+        naming = (StockOperation.objects.filter(health_event=event), Treatment.objects.filter(health_event=event))
+        with sealing.system('the void of a health event: every record that names it, as stored'):
+            every = sum(rows.count() for rows in naming)
+        if every:
+            seen = sum(rows.count() for rows in naming)          # as the person
+            if not seen:
+                raise ValidationError({NON_FIELD_ERRORS: reaches_hidden()})
             raise ValidationError({NON_FIELD_ERRORS: ngettext(
                 '%(count)d record names this event (mortality, cull or treatment): void it first.',
                 '%(count)d records name this event (mortality, cull or treatment): void them first.',
-                operations + treatments) % {'count': operations + treatments}})
+                seen) % {'count': seen}})
         voided(user, event, reason, [event.site], event_label(event))
         return event
 

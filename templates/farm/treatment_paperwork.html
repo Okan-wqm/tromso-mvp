@@ -1,0 +1,4 @@
+{% extends "farm/health_form.html" %}
+{% load i18n health %}
+{# Complete the paperwork of a treatment (farm.health.views.complete_paperwork): the details of where its medicine came from that are still missing, and only those. #}
+{% block intro %}{% include "farm/_paperwork_intro.html" %}{% endblock %}

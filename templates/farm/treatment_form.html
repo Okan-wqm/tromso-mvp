@@ -28,6 +28,15 @@
   </div>
 </fieldset>
 <fieldset class="form-fieldset">
+  <legend>{{ fw.where_the_medicine_came_from }}</legend>
+  <div class="form-grid">
+    {% with field=form.medicine_source %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.outside_supplier %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.outside_lots %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.outside_reference %}{% include "registration/_field.html" %}{% endwith %}
+  </div>
+</fieldset>
+<fieldset class="form-fieldset">
   <legend>{{ fw.prescription }}</legend>
   <div class="form-grid">
     {% with field=form.prescribed_by %}{% include "registration/_field.html" %}{% endwith %}

@@ -25,7 +25,7 @@ from ..health import withdrawal
 from ..models import Batch, Feed, HandlingAcknowledgement, StockOperation, WithdrawalAcknowledgement
 from ..stock import integrity, read as stock_read, services as stock_services
 from ..stock.dates import shown_date
-from .helpers import correction_window, may_record
+from .helpers import correction_window, logged, may_record
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 
@@ -72,7 +72,7 @@ class SaidAtTheMoveTests(CombinedTestCase):
         entry = AuditLog.objects.get(entity_type='stock operation', action='update', entity_id=str(operation.pk),
                                      severity='critical')
         self.assertIn(self.sentence(self.b, 'T-02', self.a, 'T-02'),
-                      entry.changes['Withdrawal warnings acknowledged'][1])
+                      logged(entry, 'Withdrawal warnings acknowledged'))
         self.assertEqual([held.until for held in self.held(self.t2)], [self.until])     # the move is allowed
 
     def test_fish_that_are_not_held_moved_in_beside_held_fish_ask(self):
@@ -204,7 +204,7 @@ class WholeSentenceTests(CombinedTestCase):
         said = change.messages()
         said += [row.withdrawal_reason for row in HandlingAcknowledgement.objects.all()]
         said += [row.reason for row in WithdrawalAcknowledgement.objects.all()]
-        said += [entry.changes['Withdrawal warnings acknowledged'][1]
+        said += [logged(entry, 'Withdrawal warnings acknowledged')
                  for entry in AuditLog.objects.filter(severity='critical')
                  if 'Withdrawal warnings acknowledged' in entry.changes]
         self.assertGreaterEqual(len(said), 3)
@@ -226,7 +226,7 @@ class WholeSentenceTests(CombinedTestCase):
                     f'{shown_date(self.until)}. Salmosan vet., bath from ')
         self.assertIn(sentence, change.messages()[0])
         self.assertIn(sentence, HandlingAcknowledgement.objects.get().withdrawal_reason)
-        self.assertIn(sentence, AuditLog.objects.get(severity='critical').changes['Withdrawal warnings acknowledged'][1])
+        self.assertIn(sentence, logged(AuditLog.objects.get(severity='critical'), 'Withdrawal warnings acknowledged'))
 
     def test_a_batch_stocked_into_the_treated_tank_on_a_course_day_waits_with_the_fish_treated_there(self):
         change = self.whole(self.stock_into, self.t1, days_ago=6)

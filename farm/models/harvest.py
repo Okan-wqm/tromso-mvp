@@ -184,7 +184,7 @@ class HarvestRecord(models.Model):
     # Where the fish go: food unless the person said destroyed or ensilage (11-G4; farm 0065).
     purpose = models.CharField(_('Where the fish go'), max_length=12, choices=HarvestPurpose.choices,
                                default=HarvestPurpose.FOOD)
-    # Why, when it is not for food: from January 2027 they are reported as a loss with its cause (farm 0066). Empty for
+    # Why, when it is not for food: from January 2027 they are reported as a loss with its cause (farm 0068). Empty for
     # food, and for a harvest not for food recorded before it was asked for: the report says so, never guesses one.
     loss_reason = models.CharField(_('Why they do not go to food'), max_length=20, blank=True,
                                    choices=HarvestLossReason.choices)

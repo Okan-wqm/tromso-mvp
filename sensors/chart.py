@@ -147,7 +147,7 @@ def _at(chart, moment):
 
 
 def _amount(chart, value):
-    return f'{formats.number_format(value, chart.quantity.decimals)} {chart.quantity.unit}'.strip()
+    return f'{messages.rounded(value, chart.quantity.decimals)} {chart.quantity.unit}'.strip()
 
 
 def gap_text(chart):

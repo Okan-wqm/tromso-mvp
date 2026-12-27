@@ -2161,8 +2161,8 @@ class Context:
         solubility = Decimal(chemistry.oxygen_solubility(float(temperature), float(salinity), pressure))
         # What the value was worked out from, said beside it (owner, 2026-11-07): the temperature, salinity and pressure.
         note = _('Worked out from %(temperature)s °C, %(salinity)s ‰ and %(pressure)s atm.') % {
-            'temperature': number_format(temperature, 1), 'salinity': number_format(salinity, 1),
-            'pressure': number_format(pressure, 3)}
+            'temperature': messages.rounded(temperature, 1), 'salinity': messages.rounded(salinity, 1),
+            'pressure': messages.rounded(pressure, 3)}
         if altitude is None:
             note = f'{note} {_("At sea-level pressure: the site has no altitude.")}'
         note = ' '.join([note, *self._basis_said(observation), *self._salinity_said(salinity, source),

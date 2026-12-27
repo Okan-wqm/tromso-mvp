@@ -45,6 +45,7 @@ from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
 from . import calculation, messages as words, parameters, read, services
 from .evaluate import ALERTS, Status
+from .messages import rounded
 from .parameters import MEASURED, NH3_N
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -623,9 +624,9 @@ def range_deffeyes(user, owner, start, end):
             'scale': deffeyes_scale(chart['isolines'], box),
             'said': [[str(words['water']), str(_('pH %(ph)s, DIC %(dic)s mmol/L, alkalinity %(alkalinity)s meq/L, CO₂ '
                                                   '%(co2)s mg/L') % {
-                'ph': formats.number_format(newest.point.ph, 2), 'dic': formats.number_format(newest.point.dic, 3),
-                'alkalinity': formats.number_format(newest.point.alkalinity_meq, 3),
-                'co2': formats.number_format(newest.point.co2_mg_l, 1)})]]
+                'ph': rounded(newest.point.ph, 2), 'dic': rounded(newest.point.dic, 3),
+                'alkalinity': rounded(newest.point.alkalinity_meq, 3),
+                'co2': rounded(newest.point.co2_mg_l, 1)})]]
                     + ([[str(_('No diagram')), str(stale)]] if stale else []),
             'words': {key: str(value) for key, value in words.items()}}
 

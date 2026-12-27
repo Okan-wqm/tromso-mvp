@@ -546,8 +546,13 @@ class CalculatorPageTests(TestCase):
         # with no answer (WAT-2): the server's words, hidden until then, and what components.css hides meanwhile
         self.assertRegex(html, r'role="status"><p class="notice notice-warning" data-live-late hidden>These results are of '
                                r'the values before your last change')
-        for hidden in ('class="calc-card calc-recipes"', 'class="calc-report"', 'data-layer="dosing"'):
-            self.assertIn(hidden, fragment)
+        # (the chart draws a dosing layer for one or two reagents ticked, never for the four of this query)
+        doses = self.client.get(self.results_url, self.query(reagents=['nahco3', 'naoh'])).content.decode()
+        css = (Path(__file__).resolve().parents[2] / 'static' / 'css' / 'components.css').read_text(encoding='utf-8')
+        for hidden, rule in (('class="calc-card calc-recipes"', '.calc-recipes'), ('class="calc-report"', '.calc-report'),
+                             ('data-layer="dosing"', '[data-layer="dosing"]')):
+            self.assertIn(hidden, doses)
+            self.assertRegex(css, r'\[data-live-state="late"\][^{]*' + re.escape(rule))
         poll = (Path(__file__).resolve().parents[2] / 'frontend' / 'poll.ts').read_text(encoding='utf-8')
         components = (Path(__file__).resolve().parents[2] / 'frontend' / 'components.ts').read_text(encoding='utf-8')
         for selector in ("'form[data-live]'", "'[data-live-part]'", "'[data-error-for]'", "'[data-autosubmit]'", "'[data-live-late]'",

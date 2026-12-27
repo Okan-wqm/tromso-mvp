@@ -15,6 +15,7 @@ from core.island_props import keep, render_island
 from core.test_world import MOMENT, world
 from core.testing import FrozenClock
 
+from .. import withdrawal_gate
 from ..models import SamplingPoint, System
 from ..water.views import history_url
 
@@ -82,12 +83,14 @@ class SystemWaterNextTests(FrozenClock, TestCase):
             return [(place['kind'], any(chart['quantity']['code'] == 'conductivity_us_cm' and not chart['empty']
                                         for chart in place['charts'])) for place in data['places']]
         points = SamplingPoint.objects.filter(system=self.system)
-        points.update(is_active=False)
+        with withdrawal_gate.opened('test fixture: a system from before every system had a loop point'):
+            points.update(is_active=False)
         self.assertEqual(places(), [])                                      # nothing bound: nothing invented
         bindings.move(self.admin, channel, since, system=self.system)
         insert(channel.channel_no, [(since + timedelta(minutes=minute), 410.0) for minute in range(5, 65)])
         self.assertEqual(places(), [('system', True)])
-        points.update(is_active=True)
+        with withdrawal_gate.opened('test fixture: its loop point again'):
+            points.update(is_active=True)
         self.assertEqual(places(), [('middle', True)])                     # through the loop's point, once
 
     def test_it_needs_the_right_to_read_the_water(self):

@@ -487,7 +487,8 @@ class ChartAndCalculatorTakeTheRuleTests(SourcesCase):
         self.assertEqual(analysis.equilibria.water_origin, 'salt_added')
         said = chemistry.water_equilibria(12.0, 10.0, 90.0, conductivity_25_us_cm=17000.0, water_origin='salt_added')
         self.assertAlmostEqual(analysis.dic, said.dic(90 / chemistry.MG_CACO3_PER_MEQ, 7.2), places=9)
-        form = self.client.get(reverse('farm:water_calculator'), {'point': f'tank:{self.t1.pk}'}).context['form']
+        form = self.client.get(reverse('farm:water_calculator'), {'point': f'tank:{self.t1.pk}'},
+                               follow=True).context['form']            # (the values go into the address)
         self.assertEqual((form.data['water_origin'], D(form.data['salinity_ppt'])), ('salt_added', D('10.0')))
 
 

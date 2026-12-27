@@ -146,6 +146,8 @@ WORKSPACES = [
                 Entry(_('Regulatory reports'), 'reports:report_list', 'file-text', 'reports.view_report'),
                 Entry(_('Questions for the authority'), 'reports:openquestion_list', 'list-checks',
                       'reports.view_openquestion'),
+                Entry(_('Causes of loss'), 'reports:lossplacement_list', 'list-checks', 'reports.view_lossplacement'),
+                Entry(_('Loss categories'), 'reports:losscategory_list', 'list-checks', 'reports.view_losscategory'),
             ]),
         ]),
         # Messages between the people running production, direct and in channels; their AI assistants join the

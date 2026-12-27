@@ -1,0 +1,38 @@
+{% extends "crud/list.html" %}
+{% load i18n %}
+{% comment %} Production › Reports › Causes of loss (reports.resources.LossPlacementResource): per cause recorded here, the
+   authority's category it is reported under from January 2027; one without a category is "not placed".{% endcomment %}
+{% block search_placeholder %}{% trans "Search by category or reason" %}{% endblock %}
+{% block filters %}
+<form method="get" class="toolbar-filter">
+  {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+  <label class="sr-only" for="placed-filter">{% trans "Placed" %}</label>
+  <select id="placed-filter" name="placed" data-autosubmit>
+    <option value="">{% trans "All causes" %}</option>
+    {% for value, label in placed %}<option value="{{ value }}"{% if chosen_placed == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
+</form>
+{% endblock %}
+{% block notice %}<p class="panel-help">{{ how }}</p>{% endblock %}
+{% block empty_text %}{% trans "One row per cause is made by the platform; it is changed, never added or deleted." %}{% endblock %}
+{% block items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th scope="col">{% trans "Cause" %}</th><th scope="col">{% trans "Recorded as" %}</th><th scope="col">{% trans "The authority’s category" %}</th><th scope="col">{% trans "Why this category" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for row in objects %}
+      <tr>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:lossplacement_edit' row.pk %}" data-modal>{{ row.cause_label }}</a>{% else %}<span class="row-title">{{ row.cause_label }}</span>{% endif %}</td>
+        <td>{{ row.get_kind_display }}</td>
+        <td>{% if row.category %}{{ row.category }}{% else %}<span class="warn-text">{% trans "Not placed" %}</span>{% endif %}</td>
+        <td>{{ row.basis|default:"—" }}</td>
+        <td class="row-actions">{% if can_change %}<a class="icon-button" href="{% url 'reports:lossplacement_edit' row.pk %}" data-modal title="{% blocktrans with name=row %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=row %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

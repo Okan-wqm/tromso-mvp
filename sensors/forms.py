@@ -503,6 +503,12 @@ class BindingForm(TabbedForm):
         value = self.cleaned_data.get('valid_to')
         if value is not None and value > timezone.now():
             raise ValidationError(_('A binding cannot end in the future.'))
+        # only what the person changes: an end that stays as the page showed it is not questioned (its note is edited)
+        was = self.initial.get('valid_to')
+        shown = (was, was and was.replace(microsecond=0), was and was.replace(second=0, microsecond=0))
+        refusal = '' if value in shown else bindings.end_refusal(self.instance, value)
+        if refusal:
+            raise ValidationError(refusal)
         return value
 
 

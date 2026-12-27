@@ -1119,13 +1119,9 @@ def label(operation, lines=None):
     lines = lines if lines is not None else list(operation.movements.select_related('unit', 'batch'))
     codes = list(dict.fromkeys(line.unit.code for line in lines))
     batches = ', '.join(dict.fromkeys(line.batch.code for line in lines))
-    if operation.escape is not None:
-        kind = _('Escape')
-    elif any(line.reason == AdjustmentReason.COUNT_CORRECTION for line in lines):
-        kind = _('Count correction')          # a recount (REVIEW-06-08 M3): searchable as what it is
-    else:
+    with audit.source_language():
         kind = operation.kind_label()
-    head, tail = f'{audit.english(kind)} · ', f' · {batches} · {operation.date.isoformat()}'
+    head, tail = f'{kind} · ', f' · {batches} · {operation.date.isoformat()}'
     units = ', '.join(codes)
     room = audit.LABEL_LENGTH - len(head) - len(tail)
     if len(units) > room:                      # a stocking into many tanks: the first ones, then an ellipsis, never a failed write

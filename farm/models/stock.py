@@ -391,18 +391,22 @@ class StockOperation(AuditedModel):
         return getattr(self, 'opening_balance', None)
 
     def kind_label(self):
-        """Its kind as a list names it: a stocking with an opening balance is an opening balance."""
-        return gettext('Opening balance') if self.opening is not None else self.get_kind_display()
+        """Its name wherever it is said, a list, its void's question and message, the activity log (STK-11): a stocking
+        with an opening balance is an opening balance, a count adjustment with an escape record an escape, any other a
+        count correction (the write path takes no third)."""
+        if self.opening is not None:
+            return gettext('Opening balance')
+        if self.kind == OperationKind.ADJUSTMENT:
+            return gettext('Escape') if self.escape is not None else gettext('Count correction')
+        return self.get_kind_display()
 
     def __str__(self):
-        if self.opening is not None:
-            return f'{gettext("Opening balance")} {self.date.isoformat()}'
         if self.escape is not None:
             line = next(iter(self.movements.all()), None)
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
                     'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': self.date.isoformat()}
-        return f'{self.get_kind_display()} {self.date.isoformat()}'
+        return f'{self.kind_label()} {self.date.isoformat()}'
 
 
 def _sign_rule():

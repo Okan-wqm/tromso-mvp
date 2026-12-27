@@ -657,7 +657,7 @@ def void_operation(request, pk):
                 form.add_service_error(error)
             else:
                 messages.success(request, _('%(operation)s of %(date)s voided.') % {
-                    'operation': operation.get_kind_display(), 'date': services.shown_date(operation.date)})
+                    'operation': operation.kind_label(), 'date': services.shown_date(operation.date)})
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': StockVoidForm()})

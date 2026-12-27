@@ -53,6 +53,7 @@ import threading
 import time
 import urllib.request
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -60,6 +61,8 @@ from django.db import InterfaceError, OperationalError, connection
 from django.db.models import F
 from django.db.models.functions import Now
 from django.utils import timezone
+
+from core import elapsed
 
 from . import changes as changes_, engine, outbox, services, watch
 from .models import AlarmWorkerStatus, WorkerState
@@ -325,8 +328,9 @@ class Worker:
             return False
         self._session()
         before = watch.state(self.name)
-        if before.row is not None and before.age is not None and before.age.total_seconds() > self.timing.stale_after:
-            self._unchecked = (before.row.last_pass_at, before.row.db_now)
+        if before.age is not None and elapsed.since(before.row.last_pass_at, before.row.db_now) > timedelta(
+                seconds=self.timing.stale_after):
+            self._unchecked = (min(before.row.last_pass_at, before.row.db_now), before.row.db_now)
             logger.warning('The alarm worker %r takes over after %.0f s with no alarm pass.', self.name,
                            before.age.total_seconds())
         services.worker_running(

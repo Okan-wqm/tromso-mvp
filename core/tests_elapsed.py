@@ -299,3 +299,22 @@ class ElapsedTests(SimpleTestCase):
             elapsed.between(datetime(2027, 3, 27), at(date(2027, 3, 29), 0, OSLO))
         with self.assertRaises(ValueError):
             elapsed.shifted(datetime(2027, 3, 27), timedelta(hours=1))
+
+
+class SinceTests(SimpleTestCase):
+    """How long ago the platform stamped a time (`elapsed.since`): one ahead of its clock is longer ago than any wait
+    (audit of 2026-12-26, ALM-4), but for the skew between two clocks."""
+
+    def test_a_time_ahead_of_the_clock_is_longer_ago_than_any_wait(self):
+        now = datetime(2027, 3, 28, 1, tzinfo=UTC)
+        for seconds, found in ((-30, timedelta(seconds=30)), (0, timedelta()), (10, timedelta(seconds=-10)),
+                               (11, timedelta.max), (3600, timedelta.max)):
+            with self.subTest(seconds=seconds):
+                moment = now + timedelta(seconds=seconds)
+                self.assertEqual(elapsed.since(moment, now), found)
+                self.assertEqual(elapsed.ahead(moment, now), seconds > 10)
+
+    def test_it_is_real_time_over_the_clock_change(self):
+        oslo = ZoneInfo('Europe/Oslo')
+        self.assertEqual(elapsed.since(datetime(2027, 3, 28, 1, 30, tzinfo=oslo), datetime(2027, 3, 28, 3, 30, tzinfo=oslo)),
+                         timedelta(hours=1))

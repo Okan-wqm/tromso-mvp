@@ -7,8 +7,10 @@ from dataclasses import dataclass
 from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.utils import timezone
 
+from core import elapsed
+
 from .models import (OPEN, Acknowledgement, Alarm, AlarmClearance, AlarmShelve, Channel, DeliveryAttempt, Escalation,
-                     Notification, OutboxEntry, Outcome, RecipientRule)
+                     Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
 from .rules import current as current_rules
 from .transports import connected_channels
 
@@ -98,9 +100,13 @@ def acknowledgeable(user, alarms):
 
 
 def _in_force(now):
-    """The snoozes in force at `now`: begun, not past their `until`, not ended by then."""
+    """The snoozes in force at `now`: begun, not past their `until`, not ended by then. One stamped ahead of the clock,
+    which was set back since, has ended (`ended`): how much of it is left is not known, and it never comes into force
+    again when the clock reaches it (its people were told it ended before it "began": ALM-4)."""
     return (Q(shelved_at__lte=now, until__gt=now)
-            & ~Q(pk__in=AlarmShelve.objects.filter(end__ended_at__lte=now).values('pk')))
+            & ~Q(pk__in=AlarmShelve.objects.filter(end__ended_at__lte=now).values('pk'))
+            & ~Exists(Notification.objects.filter(shelve=OuterRef('pk'), kind=NotificationKind.RESUMED,
+                                                  queued_at__lt=OuterRef('shelved_at'))))
 
 
 def snoozes(alarm_ids, now):
@@ -110,10 +116,11 @@ def snoozes(alarm_ids, now):
 
 
 def ended(alarm_ids, now):
-    """{alarm id: its last snooze that has ended by `now`} (its time out, or ended early)."""
+    """{alarm id: its last snooze that has ended by `now`} (its time out, ended early, or stamped ahead of a clock set
+    back since: `_in_force`)."""
     found = {}
-    for row in AlarmShelve.objects.filter(alarm__in=alarm_ids, shelved_at__lte=now).select_related('end'):
-        if row.ends_at() <= now and (row.alarm_id not in found or row.ends_at() > found[row.alarm_id].ends_at()):
+    for row in AlarmShelve.objects.filter(alarm__in=alarm_ids).select_related('end'):
+        if (row.ends_at() <= now or elapsed.ahead(row.shelved_at, now)) and (row.alarm_id not in found or row.ends_at() > found[row.alarm_id].ends_at()):
             found[row.alarm_id] = row
     return found
 

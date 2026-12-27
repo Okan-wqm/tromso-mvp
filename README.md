@@ -6883,6 +6883,11 @@ from which device, how late) is logged. The server side is built; the push trans
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   water alarm at their own points (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
   for (blind, no limit, over capacity, weigh now), and nothing is promised.
+- **A clock set back** (audit of 2026-12-26, ALM-4). A time the alarms stamped more than 10 s ahead of the clock is one a
+  fast clock wrote (`core.elapsed.since`, `ahead`): the wait counted from it is over, so an escalation, a retry, a raise
+  and "cannot be delivered" go at the first pass after the clock is right, and a worker whose last pass is still to come
+  reads as not checking. An off-delay begins again (an alarm never ends sooner for it). A snooze by the fast clock has
+  ended: its people are told the alarm is still open, and it does not come into force when the clock reaches it.
 - **The pass** (`alarms/engine.py`) checks the sensor rules and the water limits, queues and escalates. Each step
   (sensor rules, sensor events, water, device clocks, notify, and the supervision last) runs in its own transaction under
   one advisory lock, so two passes never queue twice and a failing step rolls back alone, logged and said in the pass's

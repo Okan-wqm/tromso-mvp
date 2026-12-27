@@ -20,6 +20,7 @@ from django.db import connection, transaction
 from django.db.models import Exists, Max, OuterRef
 from django.utils import timezone
 
+from core import elapsed
 from farm.water import freshness
 from sensors import alarms as sensor_alarms
 
@@ -80,8 +81,8 @@ def _route(alarms, now, summary, rules, resumed=None):
                     first.setdefault(key, now)
                     queued.append(Notification(alarm=alarm, recipient=user, channel=channel, level=level, rule=rule,
                                                queued_at=now))
-            if key in first and now - max(first[key], resumed.get(alarm.pk, first[key])) < rules.escalation_after(
-                    alarm.severity):
+            if key in first and min(elapsed.since(first[key], now), elapsed.since(resumed.get(alarm.pk, first[key]), now)
+                                    ) < rules.escalation_after(alarm.severity):
                 break
             following = router.next_level(alarm, level)
             if following is None:

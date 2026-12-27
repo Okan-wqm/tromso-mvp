@@ -41,7 +41,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from core import audit, sealing
+from core import audit, elapsed, sealing
 from farm.models import SamplingPoint, Tank, WaterLimit
 from farm.stock import read as stock_read
 from farm.templatetags.water import figure_past
@@ -299,8 +299,8 @@ def advance(state, holds, clear_ok, bad_at, severity, rules, now, structural=Fal
         state.last_bad_at = max(filter(None, (state.last_bad_at, bad_at)))
         if state.open_alarm_id is None:
             state.pending_since = state.pending_since or bad_at
-            step.raise_alarm = now - state.pending_since >= (on_delay if on_delay is not None
-                                                             else rules.on_delay(severity))
+            step.raise_alarm = elapsed.since(state.pending_since, now) >= (on_delay if on_delay is not None
+                                                                           else rules.on_delay(severity))
         return step
     state.pending_since = None
     if state.open_alarm_id is None:
@@ -308,7 +308,8 @@ def advance(state, holds, clear_ok, bad_at, severity, rules, now, structural=Fal
     if structural:
         step.clear_cause = ClearCause.STRUCTURAL
     elif clear_ok:
-        state.clear_since = state.clear_since or now
+        # A clear time ahead of a clock set back since (ALM-4): the off-delay begins again, never skipped.
+        state.clear_since = now if state.clear_since is None or elapsed.ahead(state.clear_since, now) else state.clear_since
         if now - state.clear_since >= rules.off_delay(severity):
             step.clear_cause = ClearCause.RETURNED
     else:
@@ -411,7 +412,7 @@ def untold(rules, now):
     if not connected_channels():
         return []
     since = now - rules.escalation_after(Severity.CRITICAL)
-    return [alarm for alarm in _unreached(own=True) if alarm.opened_at < since]
+    return [alarm for alarm in _unreached(own=True) if alarm.opened_at < since or elapsed.ahead(alarm.opened_at, now)]
 
 
 def _ended(prefix, subjects, now, severity, clear_ok=True):

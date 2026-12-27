@@ -58,10 +58,11 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import connection
-from django.db.models import Count, Exists, Max, Min, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, Min, OuterRef, Q, Subquery
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
+from core import elapsed
 from sensors.models.alarm import Severity
 
 from . import floods, read, rules as alarm_rules, services
@@ -175,10 +176,17 @@ def _open_critical(row):
     return row.alarm.severity == Severity.CRITICAL and not row.cleared and not row.acknowledged
 
 
+def _failures(notification):
+    """The times of a notification's failed attempts, the last written first (never the latest time: a clock set back
+    leaves one ahead of the clock, ALM-4)."""
+    return DeliveryAttempt.objects.filter(notification=notification, outcome=Outcome.FAILED).order_by('-pk').values_list(
+        'attempted_at', flat=True)[:1]
+
+
 def _annotated(rows):
     return list(rows.annotate(
         failures=Count('attempts', filter=Q(attempts__outcome=Outcome.FAILED)),
-        last_failed_at=Max('attempts__attempted_at', filter=Q(attempts__outcome=Outcome.FAILED)),
+        last_failed_at=Subquery(_failures(OuterRef('pk'))),
         cleared=_cleared(),
         cleared_at=Subquery(AlarmClearance.objects.filter(alarm=OuterRef('alarm')).values('cleared_at')[:1]),
         acknowledged=Exists(Acknowledgement.objects.filter(alarm=OuterRef('alarm'))))
@@ -224,21 +232,23 @@ def retry_wait(notification, rules):
 
 def is_due(notification, rules, now):
     """Whether a notification of the backlog is tried now: never tried, or its retry wait has passed since it failed."""
-    return notification.last_failed_at is None or now - notification.last_failed_at >= retry_wait(notification, rules)
+    return (notification.last_failed_at is None
+            or elapsed.since(notification.last_failed_at, now) >= retry_wait(notification, rules))
 
 
 def undeliverable(rows, rules, now, snoozed=()):
     """The critical notifications of unacknowledged, unsnoozed alarms (open or cleared) that have failed and waited longer
     than their severity's escalation time (nobody is reached about them, nor would the next level be)."""
     return [row for row in rows if _persists(row) and row.failures and row.alarm_id not in snoozed
-            and now - row.queued_at > rules.escalation_after(row.alarm.severity)]
+            and elapsed.since(row.queued_at, now) > rules.escalation_after(row.alarm.severity)]
 
 
 def stuck(rules, now):
     """`undeliverable` read on its own, for the pass's supervision: only the critical notifications of the queue that
     have failed and wait longer than the escalation time are read, however long the queue (R4, R5)."""
     since = now - rules.escalation_after(Severity.CRITICAL)
-    rows = _annotated(_queued().filter(alarm__severity=Severity.CRITICAL, queued_at__lt=since).filter(
+    rows = _annotated(_queued().filter(alarm__severity=Severity.CRITICAL).filter(
+        Q(queued_at__lt=since) | Q(queued_at__gt=now + elapsed.AHEAD),
         Exists(DeliveryAttempt.objects.filter(notification=OuterRef('pk'), outcome=Outcome.FAILED))))
     return undeliverable(rows, rules, now, read.snoozes({row.alarm_id for row in rows}, now))
 
@@ -517,8 +527,8 @@ def _failed(notification, error, rules, now):
         attempts = DeliveryAttempt.objects.filter(notification=notification)
         if attempts.filter(outcome__in=[Outcome.SENT, Outcome.GROUPED]).exists():
             return
-        last = attempts.filter(outcome=Outcome.FAILED).aggregate(at=Max('attempted_at'))['at']
-        if last is None or now - last >= rules.retry_after(notification.alarm.severity):
+        last = _failures(notification).first()
+        if last is None or elapsed.since(last, now) >= rules.retry_after(notification.alarm.severity):
             services.attempt(notification, Failed(f'not sent: {type(error).__name__}: {error}'), now)
     except Exception:
         logger.exception('The failure of notification %s could not be written.', notification.pk)

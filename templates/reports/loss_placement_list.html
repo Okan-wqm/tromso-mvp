@@ -11,14 +11,14 @@
     <option value="">{% trans "All causes" %}</option>
     {% for value, label in placed %}<option value="{{ value }}"{% if chosen_placed == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
+  <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
 {% block notice %}<p class="panel-help">{{ how }}</p>{% endblock %}
 {% block empty_text %}{% trans "One row per cause is made by the platform; it is changed, never added or deleted." %}{% endblock %}
 {% block items %}
-<div class="table-wrap">
-  <table class="data-table">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
       <tr><th scope="col">{% trans "Cause" %}</th><th scope="col">{% trans "Recorded as" %}</th><th scope="col">{% trans "The authority’s category" %}</th><th scope="col">{% trans "Why this category" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
     </thead>

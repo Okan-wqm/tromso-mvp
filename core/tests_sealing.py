@@ -240,8 +240,8 @@ SYSTEM_CALLS = {
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
-    'alarms/sources.py:_unreached': 'the alarm system supervises itself: how many critical alarms were told to nobody '
-                                    '(a count, no alarm named)',
+    'alarms/sources.py:_unreached': 'the alarm system supervises itself: the critical alarms told to nobody (each an '
+                                    'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '

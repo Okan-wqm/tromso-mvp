@@ -5309,10 +5309,16 @@ history. An alarm that names no place must be declared farm-wide by its producer
 where no rule names a person who may see a sealed alarm, its keepers are told (the experiment's lead and the Oversee
 holders of the cells of its opening day, read on each cell's site's clock; on a level whose rule names those on shift,
 the keepers on shift first), each on one channel that can leave: the level's first connected rule channel, else the
-first connected channel. A critical alarm nobody was told of at its current level raises the alarm system's own
-critical alarm ("one or more critical alarms reached nobody", no count), which names none of them and goes to the rules' people
-and every Oversee holder, each on the rule's channel and on every connected channel besides (the alarm that says
-notifications cannot leave is never sent only on the channel that cannot). Once a transport is connected only a notification on a connected
+first connected channel. Each critical alarm nobody was told of at its current level raises a critical alarm of the
+alarm system of its own ("a critical alarm reached nobody at its level", subject `system:alarms_unreached:<alarm id>`),
+which names nothing of it and goes to the rules' people and every Oversee holder, each on the rule's channel and on every
+connected channel besides (the alarm that says notifications cannot leave is never sent only on the channel that
+cannot); when those rules name only the people on shift and nobody is, to everybody they name. It was one alarm for the
+whole farm, so a second critical nobody heard of was never said while the first one's was open (audit of 2026-12-26,
+ALM-2, HR-V1); many at once reach a person as a flood. A notification to a person since deactivated is not telling
+(it leaves the queue, said why). When even that alarm told nobody for longer than the critical escalation time (no rule
+names anyone, nobody holds Oversee), it is counted with the undeliverable notifications on the worker's row, so the
+pages' notice, the health check and the dead man say it, once a channel is connected. Once a transport is connected only a notification on a connected
 channel counts as telling; while none is, the alarm system raises its own standing "no notification channel is
 connected" instead, and the net counts only who was queued. While no recipient rule is active at all, it raises "no
 alarm recipient rule is active" (the coordinator's decisions of 2026-11-26, reviews 3 and 4). Which channels are
@@ -5338,8 +5344,9 @@ cell's site's clock (`core.sealing._cell_day` and `day_on`). The attention count
 - A write made by a database trigger or outside the platform is not seen by the request that is running (review S3).
 - alarms 0023 places an alarm whose summary names a unit code several units of its site have had nowhere, and counts it
   in its log entry (review 3, S7): it fails open for those old, closed alarms.
-- The alarm "N critical alarm(s) reached nobody" is seen by everyone its rules reach: an outsider who sees it and no such
-  alarm on their own list learns that a hidden critical alarm is open (review 3, S8): safety over secrecy.
+- The alarm "A critical alarm reached nobody" is seen by everyone its rules reach: an outsider who sees it and no such
+  alarm on their own list learns that a hidden critical alarm is open, and by their number how many (review 3, S8):
+  safety over secrecy.
 - A sensor rule and its channel stay sealed by the channel's history (any binding ever on a cell), while their events
   and alarms are sealed by their own place: after a probe moves from a sealed tank to an open one, the open tank's people
   get its alarms but cannot open the rule that raises them (review 3, S9).
@@ -6791,7 +6798,8 @@ from which device, how late) is logged. The server side is built; the push trans
   went while the push service failed is told once it answers, "Critical, now cleared"). Once its alarm is acknowledged
   it has its delivery attempts like a warning's, which are tried their retry time apart and then failed (its alarm's
   page says so). A critical notification of an unacknowledged alarm (open or cleared) that has failed for longer than
-  the escalation time cannot be delivered: a critical alarm of the alarm system says so ("notifications_undeliverable"; a snoozed alarm's never counts), and the pages' notice and the
+  the escalation time cannot be delivered: a critical alarm of the alarm system says so, one per such alarm
+  ("notifications_undeliverable"; a snoozed alarm's never counts, nor its own), and the pages' notice and the
   health check too. **A critical is never behind a round of warnings** (F5): a round ends at `ALARM_WORKER_SEND_ROUND`
   (5 s), and before a warning's group when a critical was queued since it began; the next round, a tick later, starts
   with it (a critical that joins the queue during the round, whatever time it is stamped with). A round sends the

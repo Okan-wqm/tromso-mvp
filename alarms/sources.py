@@ -373,14 +373,16 @@ def settle(subjects, now, rules):
     return len(raises), len(clears)
 
 
-def _unreached():
-    """How many open critical alarms, not acknowledged, nobody was told of at their CURRENT level (the highest it has
-    escalated to, 0 before any; review 3, S1): an alarm on confidential work whose rules and keepers name nobody who may
-    see it, an alarm no rule reaches. Once a channel is connected, only a notification on a connected channel counts
-    (S3: one waiting on an unconnected channel reaches nobody); while none is, the alarm system says that alone
-    (NO_CHANNEL) and this counts who was queued at all (review 4, R3), so it still shows a sealed alarm that reached
-    nobody who may see it. The alarm saying so names none of them (they may be sealed). Counted on a farm with no
-    recipient rule too (S2): its Oversee holders are told."""
+def _unreached(own=False):
+    """The open critical alarms, not acknowledged, nobody was told of at their CURRENT level (the highest it has
+    escalated to, 0 before any; review 3, S1), oldest first: an alarm on confidential work whose rules and keepers name
+    nobody who may see it, an alarm no rule reaches, one told only to people since deactivated (audit of 2026-12-26,
+    ALM-11). Once a channel is connected, only a notification on a connected channel counts (S3: one waiting on an
+    unconnected channel reaches nobody); while none is, the alarm system says that alone (NO_CHANNEL) and this reads who
+    was queued at all (review 4, R3), so it still shows a sealed alarm that reached nobody who may see it. The alarm
+    saying so names none of them (they may be sealed). Read on a farm with no recipient rule too (S2): its Oversee
+    holders are told. `own`: of the alarms that say so and their like (TO_OVERSEERS) instead, which nothing else says
+    (`untold`)."""
     from django.db.models import Exists, Max, OuterRef, Subquery
     from django.db.models.functions import Coalesce
 
@@ -390,12 +392,46 @@ def _unreached():
     with sealing.system('the alarm system supervises itself: the critical alarms told to nobody'):
         level = Coalesce(Subquery(Escalation.objects.filter(alarm=OuterRef('pk')).order_by().values('alarm')
                                   .annotate(top=Max('level')).values('top')[:1]), 0)
-        told = Notification.objects.filter(alarm=OuterRef('pk'), level=OuterRef('current'))
+        told = Notification.objects.filter(alarm=OuterRef('pk'), level=OuterRef('current'), recipient__is_active=True)
         if connected:
             told = told.filter(channel__in=connected)
-        return (Alarm.objects.filter(OPEN, severity=Severity.CRITICAL).exclude(parameter__in=TO_OVERSEERS)
-                .exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
-                .annotate(current=level).exclude(Exists(told)).count())
+        about = Q(source=Source.SYSTEM, parameter__in=TO_OVERSEERS)
+        return list(Alarm.objects.filter(OPEN, about if own else ~about, severity=Severity.CRITICAL)
+                    .exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
+                    .annotate(current=level).exclude(Exists(told)).order_by('opened_at', 'id'))
+
+
+def untold(rules, now):
+    """The alarm system's own critical alarms about who it reached (TO_OVERSEERS) that told nobody themselves for longer
+    than the escalation time: no rule names anyone and nobody holds Oversee, or their only people were deactivated. No
+    alarm can say it, so the worker's row counts them with the undeliverable ones: the pages' notice, the health check
+    and the dead man say it (audit of 2026-12-26, ALM-2). Only while a channel is connected: without one no alarm leaves
+    the system, which its standing alarm (NO_CHANNEL) says."""
+    from .transports import connected_channels
+    if not connected_channels():
+        return []
+    since = now - rules.escalation_after(Severity.CRITICAL)
+    return [alarm for alarm in _unreached(own=True) if alarm.opened_at < since]
+
+
+def _ended(prefix, subjects, now, severity, clear_ok=True):
+    """A subject that no longer holds for each open alarm of the kind whose key begins with `prefix` and that no subject
+    of the pass names any more: it ends "Restored" (while `clear_ok`)."""
+    named = {subject.key for subject in subjects}
+    return [Subject(key, False, clear_ok, now, severity, None, cause=ClearCause.RESTORED)
+            for key in AlarmSubjectState.objects.filter(key__startswith=f'system:{prefix}', open_alarm__isnull=False)
+            .values_list('key', flat=True) if key not in named]
+
+
+def _each(kind, alarms, now):
+    """One critical subject of the alarm system per alarm it is about, `system:<kind>:<alarm id>` ({alarm id: the text}),
+    and the end of the ones it no longer names (the one subject the kind had for the whole farm before too): a second
+    critical nobody hears of is a new alarm with its own messages, whatever became of the first one's (audit of
+    2026-12-26, ALM-2: one subject for all stayed silent about every later one). Many at once reach a person as a flood
+    (alarms/floods.py)."""
+    subjects = [system_subject(f'{kind}:{pk}', True, Severity.CRITICAL, text, now, parameter=kind, farm_wide=True)
+                for pk, text in alarms.items()]
+    return subjects + _ended(kind, subjects, now, Severity.CRITICAL)
 
 
 def system_subject(name, holds, severity, summary, now, *, parameter=None, where=None, bad_at=None, clear_ok=None,
@@ -917,11 +953,10 @@ def _probe_subjects(oxygen_pass, failed, now):
     this one ends "restored", as it does once the probe sends again, is moved or taken out (its open row is visited
     though the probe is no longer listed); never on a pass that could not read the live values."""
     probes, known = oxygen_pass.probes(), oxygen_pass.known()          # read once in the pass (`OxygenPass`)
-    subjects, seen = [], set()
+    subjects = []
     for place, bindings in probes.items():
         for binding in bindings:
             channel = binding.channel
-            seen.add(f'system:{PROBE_PREFIX}{channel.channel_no}')
             holds = place in known
             summary = ''
             if holds:
@@ -934,11 +969,7 @@ def _probe_subjects(oxygen_pass, failed, now):
                 parameter=OXYGEN_PROBE_SILENT, clear_ok=not failed and not holds, place=bound(binding),
                 farm_wide=not any(bound(binding)),          # a probe bound to equipment: plant, no unit or system
                 where={'site': channel.device.site, 'production_department': _department_at(binding)} if holds else None))
-    for key in AlarmSubjectState.objects.filter(key__startswith=f'system:{PROBE_PREFIX}',
-                                                open_alarm__isnull=False).values_list('key', flat=True):
-        if key not in seen:
-            subjects.append(Subject(key, False, not failed, now, Severity.WARNING, None, cause=ClearCause.RESTORED))
-    return subjects
+    return subjects + _ended(PROBE_PREFIX, subjects, now, Severity.WARNING, clear_ok=not failed)
 
 
 def _oxygen_levels(subjects):
@@ -1047,6 +1078,8 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     """The alarm system's own subjects at the end of a pass (EEMUA 191: the alarm system supervises itself):
     - a step of the pass that failed (`steps`, their names; `failed_steps`, those that failed) is a critical system alarm
       from the pass it fails in until it passes again (cross review F3);
+    - each critical alarm nobody was told of (`_unreached`), and each whose notifications cannot be delivered
+      (outbox.stuck), is a critical alarm of its own (`_each`), until somebody was;
     - a severity whose rule row is missing (alarms.rules: the safest values stand in, cross review F6) is a critical
       configuration alarm until the row is back;
     - `unchecked` (from, to): the alarm worker's first pass after a stretch with no pass (it was stopped, killed or could
@@ -1064,12 +1097,12 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     subjects = [system_subject(ALARM_RULES, bool(rules.missing), Severity.CRITICAL, _text(_(
         'The alarm rules are incomplete (no rule row for: %(severities)s): the safest values are used until the rows '
         'are restored.'), severities=missing or '-'), now, farm_wide=True)]
-    unreached = _unreached()
-    # No count in the text (review 4, R3; review 3, S8): everyone the rules reach sees this alarm.
-    subjects.append(system_subject(UNREACHED, bool(unreached), Severity.CRITICAL, _text(_(
-        'One or more critical alarms reached nobody at their level: no recipient rule names a person who may see them, '
-        'or their notifications cannot leave. A person who holds Oversee sees them on Alarms: tell the people who keep '
-        'those fish.')), now, farm_wide=True))
+    # Nothing of the alarm in the text (review 4, R3; review 3, S8): everyone the rules reach sees this one.
+    unreached = _text(_(
+        'A critical alarm reached nobody at its level: no recipient rule names a person who may see it, or its '
+        'notifications cannot leave. A person who holds Oversee sees it on Alarms: tell the people who keep those '
+        'fish.'))
+    subjects += _each(UNREACHED, {alarm.pk: unreached for alarm in _unreached()}, now)
     from .transports import connected_channels
     subjects.append(system_subject(NO_CHANNEL, not connected_channels(), Severity.CRITICAL, _text(_(
         'No notification channel is connected: no alarm leaves this system. Every alarm is shown on the pages only, '
@@ -1081,11 +1114,15 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
                                            'recipient rules (Company › Alarms › Alarm recipients).')), now,
                                    farm_wide=True))
     from . import outbox
-    stuck = outbox.stuck(rules, now)
-    subjects.append(system_subject(UNDELIVERABLE, bool(stuck), Severity.CRITICAL, _text(_(
-        '%(count)d critical notification(s) cannot be delivered, the oldest queued %(since)s: the people of those '
-        'alarms are not reached, nor would the next level be. Look at the alarms and tell them another way.'),
-        count=len(stuck), since=_clock(min((row.queued_at for row in stuck), default=now))), now, farm_wide=True))
+    stuck = {}
+    for row in outbox.stuck(rules, now):
+        # Never one about itself: its own notifications fail the same way, and each would raise the next one.
+        if not (row.alarm.source == Source.SYSTEM and row.alarm.parameter == UNDELIVERABLE):
+            stuck.setdefault(row.alarm_id, []).append(row.queued_at)
+    subjects += _each(UNDELIVERABLE, {pk: _text(_(
+        'The notifications of a critical alarm cannot be delivered (%(count)d, the oldest queued %(since)s): its people '
+        'are not reached, nor would the next level be. Look at the alarms and tell them another way.'),
+        count=len(queued), since=_clock(min(queued))) for pk, queued in stuck.items()}, now)
     start, end = unchecked or (now, now)
     subjects.append(system_subject(ALARMS_UNCHECKED, unchecked is not None, Severity.CRITICAL, _text(_(
         'The alarms were not checked from %(start)s to %(end)s (the alarm worker was not running): no alarm was raised '

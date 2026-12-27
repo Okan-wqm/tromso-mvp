@@ -20,8 +20,9 @@ manage.py run_alarms after its one pass.
 - **Said when it cannot be delivered.** A critical notification of an unacknowledged alarm (open or cleared) that has
   failed and waited longer than its severity's escalation time is undeliverable: the round counts them
   (`Delivery.undeliverable`,
-  on the worker's row), the pages' notice and the health check say so (alarms/watch.py), and the pass raises a critical
-  alarm of the alarm system (`undeliverable`, sources.supervise).
+  on the worker's row, with the alarm system's own alarms that told nobody: sources.untold), the pages' notice and the
+  health check say so (alarms/watch.py), and the pass raises a critical alarm of the alarm system for each such alarm
+  (`stuck`, sources.supervise).
 - **A critical is never behind a round of warnings** (F5). A round sends the criticals' groups first, then the summaries
   of old cleared criticals (D8c), then the warnings' groups. It ends at its deadline (`round_seconds`), and before each
   warning's group it looks whether a critical was queued since it began: then it ends, and the next round, a tick
@@ -66,6 +67,7 @@ from sensors.models.alarm import Severity
 from . import floods, read, rules as alarm_rules, services
 from .models import (RANK, Acknowledgement, AlarmClearance, DeliveryAttempt, Notification, NotificationKind,
                      Outcome, OutboxEntry)
+from .sources import untold
 from .transports import Failed, Flood, Sent, connected_channels, transport_for
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,7 @@ GIVE_UP_CHUNK = 100
 SUMMARY_AFTER = timedelta(hours=24)
 FIRST_TRY = 'not sent: its alarm had cleared before the first attempt'
 STALE_WORD = 'not sent: its alarm has cleared, so the word about its snooze is no longer true'
+LEFT = 'not sent: this person is no longer active'
 
 
 @dataclass
@@ -98,7 +101,9 @@ class Delivery:
     deferred: int = 0           # left for the next round: its deadline came, or a critical was queued meanwhile
     backlog: int = 0            # all the notifications still to be sent when the round began
     oldest: datetime | None = field(default=None)
-    undeliverable: int = 0      # critical ones of open, unacknowledged alarms failing longer than the escalation time
+    # critical ones of open, unacknowledged alarms failing longer than the escalation time, and the alarm system's own
+    # alarms about who it reached that told nobody for that long (sources.untold)
+    undeliverable: int = 0
     undeliverable_since: datetime | None = field(default=None)
 
     def __str__(self):
@@ -145,9 +150,16 @@ def _stale_word():
     return Q(_cleared()) & ~Q(kind=NotificationKind.ALARM)
 
 
+def _left():
+    """The notification of a person deactivated since it was queued: never handed to a transport, nor tried for ever and
+    said undeliverable; a critical they alone were told of has then reached nobody (sources._unreached; audit of
+    2026-12-26, ALM-11)."""
+    return Q(recipient__is_active=False)
+
+
 def _late():
-    """Either: given up, said why, a chunk a round after the round's sending."""
-    return _late_warning() | _stale_word()
+    """Any of them: given up, said why, a chunk a round after the round's sending."""
+    return _late_warning() | _stale_word() | _left()
 
 
 def _late_warnings():
@@ -434,7 +446,8 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     if spent:
         services.give_up(spent)
     snoozed = read.snoozes({row.alarm_id for row in live}, began)
-    stuck_rows = undeliverable(live, rules, began, snoozed)
+    stuck_since = [row.queued_at for row in undeliverable(live, rules, began, snoozed)] + [
+        alarm.opened_at for alarm in untold(rules, began)]
     summaries = defaultdict(list)
     for row in [row for row in live if _summary_due(row, began)]:
         summaries[(row.recipient_id, row.channel)].append(row)
@@ -442,8 +455,8 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     delivery = Delivery(backlog=len(live) + elsewhere['count'], waiting=elsewhere['count'],
                         oldest=min([row.queued_at for row in live] + ([elsewhere['oldest']] if elsewhere['oldest'] else []),
                                    default=None),
-                        given_up=len(spent), undeliverable=len(stuck_rows),
-                        undeliverable_since=min((row.queued_at for row in stuck_rows), default=None))
+                        given_up=len(spent), undeliverable=len(stuck_since),
+                        undeliverable_since=min(stuck_since, default=None))
     groups, transports = defaultdict(list), {}
     for notification in live:
         try:
@@ -487,7 +500,7 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     if stop is None or not stop():
         # After the sending, never before it: one chunk of the warnings whose alarm cleared before they were ever
         # tried (R4), so a backlog of them never delays a critical; the next round takes the next chunk.
-        for rows, why in ((_late_warnings(), FIRST_TRY), (_stale_words(), STALE_WORD)):
+        for rows, why in ((_queued().filter(_left()), LEFT), (_late_warnings(), FIRST_TRY), (_stale_words(), STALE_WORD)):
             late = list(rows.select_related('alarm', 'recipient').order_by('pk')[:GIVE_UP_CHUNK])
             if late:
                 services.give_up_said(late, why, moment())

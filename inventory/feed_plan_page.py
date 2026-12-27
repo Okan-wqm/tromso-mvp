@@ -102,6 +102,8 @@ def temperature_sources(stay):
     said = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in planned.profiles]
     if planned.held is not None:
         said.append(f'{celsius(planned.temperature_c)}, {words.MEASURED_HELD}')
+    if planned.today_at is not None:
+        said.append(f"{celsius(planned.today_at.value_c)}, {_('measured')}")
     return said
 
 

@@ -287,6 +287,8 @@ def _uses_cell(part, outside=''):
     sources = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in forecast.profiles]
     if forecast.held is not None:
         sources.append(f'{celsius(forecast.temperature_c)}, {words.MEASURED_HELD}')
+    if forecast.today_at is not None:
+        sources.append(f"{celsius(forecast.today_at.value_c)}, {_('measured')}")
     note = forecast.stand_in_note or str(forecast.stale)
     # the estimate the unit's plan starts from counted feed given outside the table (8-G1)
     outside = [outside] if outside else []

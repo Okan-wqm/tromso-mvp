@@ -150,6 +150,8 @@ class Forecast:
     profiles: tuple = ()
     horizon_days: int = None
     held: object = None           # the temperature held (feeding.temperature.Temperature), with its age: never silent
+    # today's measured temperature, for a plan that read no other (one that ends today: HRP-8): nothing is held
+    today_at: object = None
     protocols: tuple = ()         # the feeding protocols its days read, in the order first read
     as_recorded: bool = False     # a plan from a past start: as it stood that day
     # a plan from a start before the rows were kept in every version (core.versions): the day their keeping began
@@ -182,8 +184,9 @@ class Forecast:
 
     @property
     def stale(self):
-        """What to say when the temperature held is not fresh ('' when it is, or when none is held)."""
-        return self.held.warning if self.held is not None and self.planned else ''
+        """What to say when the temperature held, or the one today is read at, is not fresh ('' when it is, or with none)."""
+        read = self.held or self.today_at
+        return read.warning if read is not None and self.planned else ''
 
     @property
     def day(self):
@@ -276,7 +279,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
         raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
     past = start < today and not arriving
     then = policy.temperature(unit.pk, start) if past else None
-    held, profiles, protocols, stand_ins, gaps = [], [], [], [], []
+    held, todays, profiles, protocols, stand_ins, gaps = [], [], [], [], [], []
     boards_today = start == today and estimate is not None and estimate.calculated_kg is not None
     going, departures, kept = leaving.of(unit, batch, today) if leaving is not None else (None, [], ())
 
@@ -313,8 +316,8 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
                 stand_ins.append(read)
         else:
             source = None
-            if not held and not board:
-                held.append(read)
+            if not (todays if board else held):
+                (todays if board else held).append(read)
         # the day's SFR, of the share of the day before a fast that starts inside it (ration.Basis.day_sfr_pct)
         return growth.Terms(basis.day_sfr_pct, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month, read.value_c,
                             temperature_from=source, feed=basis.band.feed)
@@ -330,7 +333,8 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
         curve, arrivals = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days), ()
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
                     tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps),
-                    departures=tuple(departures), arrivals=arrivals, not_counted=kept)
+                    departures=tuple(departures), arrivals=arrivals, not_counted=kept,
+                    today_at=todays[0] if todays and not (held or profiles or stand_ins) else None)
 
 
 def outside_words(user, forecasts):

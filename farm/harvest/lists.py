@@ -161,6 +161,9 @@ def forecast_said(forecast, outside=''):
                        if forecast.stand_in.kind == SPECIES_OPTIMUM else
                        _('target on %(date)s, at %(temperature)s °C, the default temperature for rations')) % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.stand_in.value_c, '1')}
+        elif forecast.today_at is not None:             # it ends today: no later day, so nothing is held (HRP-8)
+            reached = _('target on %(date)s, at today’s measured %(temperature)s °C') % {
+                'date': _day(forecast.day), 'temperature': floatformat(forecast.today_at.value_c, '1')}
         else:
             reached = _('target on %(date)s, at %(temperature)s °C held') % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.temperature_c, '1')}

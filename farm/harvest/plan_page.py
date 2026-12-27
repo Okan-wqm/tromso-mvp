@@ -118,6 +118,10 @@ def lines(unit, batch, target_g, found):
             said.append(_('Every day without a temperature profile at %(temperature)s, the unit’s latest measured '
                           'temperature at the start, held.') % {'temperature': celsius(forecast.temperature_c)})
             said.append(forecast.stale)             # "Based on the temperature from … (N days old)", or nothing
+        if forecast.today_at is not None:
+            said.append(_('Today at the unit’s measured %(temperature)s, as the meal board feeds it.') % {
+                'temperature': celsius(forecast.today_at.value_c)})
+            said.append(forecast.stale)
         stand_in = forecast.stand_in
         if stand_in is not None and stand_in.kind == SPECIES_OPTIMUM:
             said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '

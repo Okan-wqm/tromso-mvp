@@ -5819,7 +5819,8 @@ What works:
   `compare=<place>` and `compare_quantity` a second chart read on exactly the same window; each bucket's sum adds its
   rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
   own, as the water pages say it: `sensors/templatetags/sensors.py` `measured`, also the alarm thresholds and peaks; its
-  age, fresh or stale, where it is bound),
+  age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
+  "Nothing measured here yet"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
   person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
@@ -6077,7 +6078,17 @@ the device.
   minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
   rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
   (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
-  (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
+  (`read.parts_of`). **A reading belongs to where the probe was at its time, and a place has one order of its probes**:
+  its tier (a unit's own points, then its system), the point (the middle first), primary before backup
+  (`read.order_of`). In each hour (five minutes on the finer tiers) the first probe in that order with a clean reading
+  speaks, every stay of it is merged, and the buckets drawn are made of those hours (`read.place_rows`, the one
+  statement the charts, their CSV, the Deffeyes trail and the alarms' salted-water history read), so a day in which a
+  probe was replaced, lifted or died keeps every reading of the rest of it. Values on two pH scales are never one mean.
+  A bucket that holds a reading of a backup, another point or the system is marked; what another place measured beside
+  the line is said under the chart with its lowest and highest ("Drawn: Middle. Also measured, not drawn: Bottom drain,
+  4.0 mg/L to 4.2 mg/L."), since a unit is judged by the worst fresh value of its places. "Now" is of the probe bound
+  there now, and only a value it took there (`read.now_of`). Within one hour a later probe does not fill the minutes
+  after the first one stopped: those are shaded as "No value" (a finer window draws them). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
   compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days, so no
   reading stays out of a rollup for more than a day. A day with no change there costs it nothing (35 ms); a write
   there costs the whole time span the write touched, for every channel: the rollups log the span of a transaction's

@@ -31,6 +31,8 @@ def live_props(request, rows):
     def state(row):
         if row['channel'].state == 'maintenance':
             return L.cell(chip=L.chip('neutral', _('Maintenance')))
+        if row['elsewhere']:
+            return L.cell(_('Nothing measured here yet'))
         if row['state'].value is None:
             return L.cell(_('No value yet'))
         return L.cell(chip=L.chip('ok', _('Fresh')) if row['state'].fresh else L.chip('stale', _('Stale')))

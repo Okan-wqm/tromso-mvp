@@ -27,8 +27,11 @@ FIELDS = {
     'before_count': _('Done before the count'),
     'biomass_kg': _('Biomass (kg)'),
     'cages': _('Cages'),
+    'categories': _('Loss categories'),
+    'category': _('Category'),
     'cause': _('Cause'),
     'closing': _('Closing'),
+    'cohorts': _('Fish by species and year class'),
     'combination': _('Combination'),
     'condition': _('Condition'),
     'confirmation': _('Confirmation'),
@@ -76,6 +79,7 @@ FIELDS = {
     'lines': _('Records read'),
     'lokalitetsnummer': _('Lokalitetsnummer'),
     'losses': _('Lost'),
+    'lost': _('Lost'),
     'measured_avg_g': _('Measured average weight (g)'),
     'measured_on': _('Measured on'),
     'measures': _('Measures taken'),
@@ -90,6 +94,7 @@ FIELDS = {
     'net': _('Net'),
     'number': _('Unit number'),
     'occurred_on': _('Happened on'),
+    'official_code': _('The authority’s code'),
     'opening': _('Opening'),
     'organisation_number': _('Organisation number'),
     'origin': _('Origin'),
@@ -125,6 +130,7 @@ FIELDS = {
     'type': _('Type'),
     'unaccounted': _('Unaccounted for'),
     'unit': _('Unit'),
+    'unplaced': _('Lost, without a category'),
     'value': _('Value'),
     'volume_m3': _('Volume (m³)'),
     'week': _('Week'),
@@ -137,6 +143,17 @@ FIELDS = {
 RECORDS = {'units': _('Unit %(name)s'), 'localities': _('Site %(name)s')}
 # The same keys when they hold a plain list (a health event's units by number): the list's own words.
 GROUPS = {'units': _('Units'), 'localities': _('Sites')}
+# A key whose children are figures named by data (the month's days, reports/compute/daily.py): how a child is named, given
+# the content and its key. The key itself is said before them, but for the days' own ("05.01.2027 · Unit K-01 · SAL 2026").
+NAMED = {
+    'days': lambda content, key: shown(key),
+    'cohorts': lambda content, key: key,
+    'categories': lambda content, key: content['categories'][key]['category'],
+    'lost': lambda content, key: content['categories'][key]['category'],
+    'unplaced': lambda content, key: cause_words(key),
+}
+# What has a table of its own on both report pages (reports/_daily.html), left out of the outline.
+TABLED = {'days', 'categories'}
 # The days of a week the planned slaughter gives its kilos by (reports/compute/slaughter.py WEEKDAYS).
 FIELDS.update({'monday': _('Monday'), 'tuesday': _('Tuesday'), 'wednesday': _('Wednesday'), 'thursday': _('Thursday'),
                'friday': _('Friday'), 'saturday': _('Saturday'), 'sunday': _('Sunday')})
@@ -145,13 +162,14 @@ SILENT = {'identity'}
 # Keys the computation writes that are not content (a wrapper of its own reading).
 NOT_CONTENT = {'content'}
 # What the page's own heading already says, left out of the figures.
-HEADED = {'kind', 'period', 'identity'}
+HEADED = {'kind', 'period', 'identity'} | TABLED
 # Coded values the computation writes, said in words: a batch's biomass basis (reports/compute/biomass.py) and a loss's
 # cause. Free text (an escape's cause, a notice's narrative) is the person's own and shown as written.
 CODES = {
     'method': {'book': _('Last weighing'), 'projected': _('Projected from the feeding since the last weighing'),
                'book_stale': _('Last weighing, none recent')},
-    'loss_cause': {'dead': _('Dead'), 'escape': _('Escape'), 'counting_error': _('Counting error'), 'other': _('Other')},
+    'loss_cause': {'dead': _('Dead'), 'escape': _('Escape'), 'counting_error': _('Counting error'), 'other': _('Other'),
+                   'discarded': _('Discarded')},
 }
 
 
@@ -189,7 +207,11 @@ def _words(parts, content):
     words, node, parent = [], content, None
     for index, part in enumerate(parts):
         child, last = _child(node, part), index == len(parts) - 1
-        if parent in RECORDS:
+        if parent in NAMED and isinstance(node, dict) and part in node:
+            words.append(NAMED[parent](content, part))
+        elif part in ('days', 'cohorts') and not last:
+            pass                                                  # said by its children
+        elif parent in RECORDS:
             words.append(str(RECORDS[parent] % {'name': _name(child, part)}))
         elif isinstance(node, list):
             words.append(f'#{int(part) + 1}' if part.isdigit() else part)
@@ -203,16 +225,49 @@ def _words(parts, content):
     return ' · '.join(words)
 
 
+def cause_words(key):
+    """A cause as the days key it (reports.compute.daily: "mortality stress", what it was recorded as and the cause)."""
+    from .models import LossPlacement
+    kind, _space, cause = key.partition(' ')
+    return str(LossPlacement(kind=kind, cause=cause)) if cause else gettext('Harvested, not for food, no reason given')
+
+
+def daily(content):
+    """The days of a monthly report from January 2027 as both report pages show them: {'lost': [(the category, its code,
+    fish)] of the month, 'unplaced': [(the cause, fish)], 'adjusted': the count adjustments' net, 'units': [{'number',
+    'rows': [{'day', 'cohort', 'fish', 'avg_weight_g', 'method', 'lost': [(category, fish)], 'unplaced', 'adjusted'}]}]}.
+    Added up from the content alone, so a filed report's are what was filed."""
+    categories = content.get('categories', {})
+    lost, unplaced, adjusted, units = {}, {}, 0, {}
+    for day, held in sorted(content.get('days', {}).items()):
+        for unit_id, unit in held['units'].items():
+            rows = units.setdefault(unit_id, {'number': unit['number'], 'rows': []})['rows']
+            for cohort, row in sorted(unit['cohorts'].items()):
+                for total, part in ((lost, row.get('lost', {})), (unplaced, row.get('unplaced', {}))):
+                    for key, fish in part.items():
+                        total[key] = total.get(key, 0) + fish
+                adjusted += row.get('adjusted', 0)
+                rows.append({**row, 'day': day, 'cohort': cohort,
+                             'lost': sorted((categories[key]['category'], fish) for key, fish in row.get('lost', {}).items()),
+                             'unplaced': [(cause_words(key), fish) for key, fish in sorted(row.get('unplaced', {}).items())]})
+    return {'lost': sorted(((categories[key]['category'], categories[key]['official_code'], fish)
+                            for key, fish in lost.items()), key=lambda row: row[0]),
+            'unplaced': [(cause_words(key), fish) for key, fish in sorted(unplaced.items())], 'adjusted': adjusted,
+            'units': sorted(units.values(), key=lambda unit: unit['number'])}
+
+
 def describe(path, *contents):
     """The words for `path`, read in the first of `contents` that has it (what was filed, else what the records give now)."""
     parts = [part for part in path.strip('/').split('/') if part]
-    content = next((item for item in contents if _reaches(item, parts)), contents[0] if contents else {})
+    # the figure itself first (a loss under a category only the records of now have is named by them), else where it stood
+    content = next((item for reach in (parts, parts[:-1]) for item in contents if _reaches(item, reach)),
+                   contents[0] if contents else {})
     return _words(parts, content)
 
 
 def _reaches(content, parts):
     node = content
-    for part in parts[:-1]:
+    for part in parts:
         node = _child(node, part)
         if node is None:
             return False

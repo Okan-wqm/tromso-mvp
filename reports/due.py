@@ -25,7 +25,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from farm.models import (
     Batch, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, Site, SlaughterFacility, StockMovement, Tank,
 )
-from farm.models.harvest import FacilityStatus, PlanKind
+from farm.models.harvest import NOT_FOR_FOOD, FacilityStatus, PlanKind
 from farm.models.species import SALMONID_CODES
 from farm.stock.read import Presence
 
@@ -322,9 +322,12 @@ def _slaughter(today, existing, rows):
     too, and a week stays owed after it has passed until the notice is filed or a person closes it with a reason."""
     weeks = {}
     # Open or done: a plan whose harvest was voided is planned again and still owed.
-    plans = (HandlingPlanItem.objects.filter(kind=PlanKind.HARVEST, cancelled_reason='', facility__isnull=False)
-             .select_related('facility', 'unit__production_department__site'))
+    plans = list(HandlingPlanItem.objects.filter(kind=PlanKind.HARVEST, cancelled_reason='', facility__isnull=False)
+                 .select_related('facility', 'operation', 'unit__production_department__site'))
+    wasted = {item.pk for item in compute.slaughter.wasted_of(plans)}      # destroyed or ensiled: no slaughter to report
     for item in plans:
+        if item.pk in wasted:
+            continue
         site = item.unit.production_department.site
         if site is None or site.reports_from is None or item.date < site.reports_from:
             continue
@@ -335,7 +338,7 @@ def _slaughter(today, existing, rows):
     records = list(HarvestRecord.objects.select_related('facility', 'operation').prefetch_related(lines))
     from_plans = compute.slaughter.plans_of(record.operation_id for record in records)   # owed with their plan
     for record in records:
-        if record.operation_id in from_plans:
+        if record.operation_id in from_plans or record.purpose in NOT_FOR_FOOD:
             continue
         first = next(iter(record.operation.movements.all()), None)
         site = first.unit.production_department.site if first is not None else None

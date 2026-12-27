@@ -1,34 +1,45 @@
 """The monthly biomass report to Fiskeridirektoratet (akvakulturdriftsforskriften § 44; docs/regulatory-reports.md 1.5,
 2.5): for each production unit in operation, the fish stocked, the stock at the month's end with its biomass, the
-harvest, the live fish moved to another site, the losses by cause and the feed; and the day the site was left
+harvest for food, the live fish moved to another site, the losses by cause and the feed; and the day the site was left
 fallow. Cleaner fish are not in it (§ 3 h applies to them neither § 44 c nor d; they have their own report, D-2).
 Fiskeridirektoratet's form is to be confirmed (D-12); the cause names are its statistics' (D-15, unverified).
+
+From January 2027 the losses are reported per day, unit and cohort in new categories, with the fish of every day
+(DAILY_LOSSES_FROM, reports/compute/daily.py); a period before it keeps the form it had, and a filed one stays as filed.
 
 The biomass at the month's end (D-7): the book (the last measured average) when the unit was weighed in the
 REPORT_RECENT_WEIGHING_DAYS before the month's end; else the feeding projection when it has no blind day since its
 last measured point; else the book, marked stale. Each batch's basis is filed with its figure."""
+from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.db.models import Q
+from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding import read as feeding_read
+from farm.harvest.read import not_for_food
 from farm.models import (
     Batch, DeliveryRecord, Feed, FeedingRecord, ProtocolAssignment, Site, Tank, TemperatureProfile,
     TemperatureProfileAssignment, TemperatureProfilePoint,
 )
 from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import read
+from farm.stock.dates import site_today
 
+from ..kinds import DAILY_LOSSES_FROM
 from ..models import HarvestCondition
-from . import stock
+from . import daily, stock
 from .common import OutsideWarning, Result, identity, species_code, taken_over, text, unit_number, year_class
 
 ZERO = Decimal(0)
 
-# Fiskeridirektoratet's loss causes (its biomass statistics, D-15): what each line of ours goes to.
-DEAD, ESCAPE, COUNTING, OTHER = 'dead', 'escape', 'counting_error', 'other'
+# Fiskeridirektoratet's loss causes (its biomass statistics, D-15): what each line of ours goes to. Fish harvested but
+# destroyed or sent to ensilage are its "utkast": its form's own words are "Antall kasserte fisk" (FisketapPrMerd.utkast,
+# OpenAPI read 26.12.2026); that they belong there and not elsewhere is open question T3.
+DEAD, ESCAPE, COUNTING, OTHER, DISCARDED = 'dead', 'escape', 'counting_error', 'other', 'discarded'
 ADJUSTMENT_CAUSE = {
     AdjustmentReason.ESCAPE: ESCAPE,
     AdjustmentReason.COUNT_CORRECTION: COUNTING,
@@ -49,6 +60,8 @@ def is_production(batch):
 def loss_cause(line):
     if line.kind in (MovementKind.MORTALITY, MovementKind.CULL):
         return DEAD
+    if line.kind == MovementKind.HARVEST:               # not for food: only those reach here
+        return DISCARDED
     return ADJUSTMENT_CAUSE.get(line.reason, OTHER)
 
 
@@ -69,6 +82,7 @@ def compute(site, period, report=None):
     feeds = Feed.all_objects.in_bulk({feed_id for _unit, _batch, feed_id in fed})
     deliveries = DeliveryRecord.all_objects.in_bulk({line.operation_id for line in lines
                                                      if line.kind == MovementKind.DELIVERY})
+    wasted = not_for_food(line.operation_id for line in lines if line.kind == MovementKind.HARVEST)
     reduced = set(report.unit_answers.filter(reduced_capacity=True).values_list('unit_id', flat=True)
                   ) if report else set()
 
@@ -95,7 +109,7 @@ def compute(site, period, report=None):
             if line.kind == MovementKind.INPUT or (line.kind == MovementKind.TRANSFER_IN and other_site != site):
                 row['stocked'].append({'species': code, 'year_class': batch_year, 'fish': line.count,
                                        'from_lokalitetsnummer': other_site.lokalitetsnummer if other_site else None})
-            elif line.kind == MovementKind.HARVEST:
+            elif line.kind == MovementKind.HARVEST and line.operation_id not in wasted:
                 row['harvested'].append({'species': code, 'fish': -line.count, 'slaughter_weight_kg': text(
                     line.kilos, 1), 'condition': HARVEST_CONDITION})
             elif line.kind == MovementKind.DELIVERY:
@@ -104,7 +118,7 @@ def compute(site, period, report=None):
             elif line.kind == MovementKind.TRANSFER_OUT and other_site != site:
                 row['moved_out'].append({'species': code, 'fish': -line.count, 'kg': text(line.kilos, 1),
                                          'to_lokalitetsnummer': other_site.lokalitetsnummer if other_site else None})
-            elif line.kind in (MovementKind.MORTALITY, MovementKind.CULL, MovementKind.ADJUSTMENT):
+            elif line.kind in (MovementKind.MORTALITY, MovementKind.CULL, MovementKind.ADJUSTMENT, MovementKind.HARVEST):
                 row['losses'].append({'species': code, 'cause': loss_cause(line), 'fish': -line.count,
                                       'kg': text(line.kilos if line.count < 0 else -(line.kilos or ZERO), 1)})
         for share in production(closing, unit.pk):
@@ -126,13 +140,50 @@ def compute(site, period, report=None):
         'kind': 'biomass', 'period': period.key, 'identity': identity(site, problems), 'units': rows,
         'fallow_since': _fallow_since(units, closing, period),
     }
+    questions = []
+    if period.start >= DAILY_LOSSES_FROM:
+        _add_days(content, site, period, in_operation, lines, batches, wasted, questions, problems, warnings)
+    if wasted:
+        questions.append(daily.NOT_FOOD)
+        warnings.append(_('Harvested in the month and then destroyed or sent to ensilage: %(fish)d fish. They are reported as '
+                          'lost, not as harvested (question T3).') % {
+            'fish': -sum(line.count for line in lines if line.operation_id in wasted and line.kind == MovementKind.HARVEST)})
     warnings.append(_('Fiskeridirektoratet’s current form is to be confirmed with Fiskeridirektoratet before relying '
                       'on this layout (D-12).'))
     if site.production_form == Site.ProductionForm.STAMFISK:
         warnings.append(_('Broodstock of salmon, trout and rainbow trout at sea state whether they were put out in spring '
                           'or autumn, and a site shared with a food-fish permit says which permit the report is for '
                           '(akvakulturdriftsforskriften § 44 second paragraph): this report has no field for it yet.'))
-    return Result(content, problems, warnings, scope(site, period, units), outside=outside)
+    return Result(content, problems, warnings, scope(site, period, units), questions=questions, outside=outside)
+
+
+def _add_days(content, site, period, units, lines, batches, wasted, questions, problems, warnings):
+    """From January 2027 (LAW-1): the fish and the losses of every day (reports.compute.daily), in place of the month's
+    losses by the earlier form's causes. A month that is not over has the days up to the site's today and is not ready: the
+    authority takes a figure for every day."""
+    last = min(period.end, site_today(site))
+    if last < period.end:
+        problems.append(_('The month is not over: the days after %(day)s are not in the report yet.') % {
+            'day': formats.date_format(last, 'DATE_FORMAT')})
+    held = {day: {unit_id: production for unit_id, shares in found.items()
+                  if (production := [share for share in shares if is_production(share.batch)])}
+            for day, found in stock.each_day(units, period.start - timedelta(days=1), last).items()}
+    for unit in content['units'].values():
+        del unit['losses']
+    daily.add(content, units=units, lines=lines, batches=batches, not_food=wasted, held=held,
+              figures=_each_day(units, held), questions=questions, problems=problems, warnings=warnings)
+
+
+def _each_day(units, held):
+    """{(day, unit id, batch id): figure} by the D-7 rule of each day of `held` (stock.each_day), the feeding projection
+    walked once for all of them. The last day of the month's is the month-end stock's own figure."""
+    pairs = [(unit_id, day) for day, found in held.items() for unit_id in found]
+    if not pairs:
+        return {}
+    projection = feeding_read.estimated({unit_id for unit_id, _day in pairs}, pairs)
+    return {(day, *key): figure for day, found in held.items() for key, figure in _biomass(
+        units, {unit_id: SimpleNamespace(shares=shares) for unit_id, shares in found.items()}, SimpleNamespace(end=day),
+        [], projection=projection).items()}
 
 
 # The version of the rows scope() reads (reports.compute.SCOPE_VERSIONS): 2 adds the temperature profiles, which cap the
@@ -169,8 +220,9 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
     ]
 
 
-def _biomass(units, closing, period, warnings, counted=None):
-    """{(unit id, batch id): {'grams', 'basis'}} at the month's end by the D-7 rule."""
+def _biomass(units, closing, period, warnings, counted=None, projection=None):
+    """{(unit id, batch id): {'grams', 'basis'}} at the month's end by the D-7 rule (or, with a day as `period.end` and the
+    `projection` of many days, at that day's)."""
     recent = settings.REPORT_RECENT_WEIGHING_DAYS
     shares = [(unit.pk, share) for unit in units for share in (closing[unit.pk].shares if unit.pk in closing else [])
               if is_production(share.batch)]
@@ -181,7 +233,8 @@ def _biomass(units, closing, period, warnings, counted=None):
     # the estimate every figure of the stock reads (REVIEW-1 of core-fixes-5, L8: projection.ShareDay.capped_factor, whose
     # growth never goes above the day's ration at any temperature), so the report's biomass and a unit's density agree.
     unit_ids = {unit_id for unit_id, _share in shares}
-    projection = feeding_read.estimated(unit_ids, [(unit_id, period.end) for unit_id in unit_ids])
+    if projection is None:
+        projection = feeding_read.estimated(unit_ids, [(unit_id, period.end) for unit_id in unit_ids])
     found = {}
     for unit_id, share in shares:
         day = projection.days.get((unit_id, period.end))

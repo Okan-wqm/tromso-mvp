@@ -32,6 +32,7 @@
   </tbody>
 </table></div>
 {% endfor %}
+{% if "days" in content %}{% include "reports/_daily.html" %}{% endif %}
 {% elif content.kind == "slaughter_planned" %}
 <p class="panel-help">{{ content.facility.name }} ({{ content.facility.approval_number }})</p>
 {% for locality in content.localities.values %}

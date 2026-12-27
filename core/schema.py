@@ -123,7 +123,7 @@ class Schema:
 
     @staticmethod
     def _json_value(entry, value):
-        if value in (None, '', [], False):
+        if value is None or value is False or value == '' or value == []:       # not `in`: 0 is a value, and 0 == False
             return None
         if isinstance(value, Decimal):
             return int(value) if value == value.to_integral_value() else float(value)

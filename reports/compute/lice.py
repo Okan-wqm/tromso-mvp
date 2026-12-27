@@ -6,12 +6,15 @@ given before the count, which treatments were given together, the suspicions of 
 Read from the health records through their own reads (farm/health/read.py `lice_weeks`) and the stock ledger. The
 report also compares the cages counted with the cages that held salmonids that week and does not call itself ready
 while one that was due a count has none ("Snitt fra telling i alle merder"): a cage is due when 7 days have passed
-since its last count (14 below 4 °C; none for broodstock below 4 °C, nor when every fish of the site is planned for
-slaughter within 14 days of the day it fell due, § 6). A week in which no count fell due is filed without counts."""
-from datetime import datetime, time, timedelta
+since its last count, or since its fish came when they were never counted (14 below 4 °C; none for broodstock below 4 °C,
+nor when every fish of the site is planned for slaughter within 14 days of the day it fell due, § 6). A count is of the
+fish that were in the cage: a cage emptied and restocked starts again. A week in which no count fell due is filed without
+counts."""
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Max, Q
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from farm.health import lice as health_lice, read as health_read
@@ -100,7 +103,7 @@ def compute(site, period, report):
     problems, warnings = [], []
     units = stock.site_units(site)
     salmonids = set(Species.all_objects.filter(official_code__in=SALMONID_CODES).values_list('pk', flat=True))
-    held, holders = _held(units, period, salmonids)
+    held = _held(units, period, salmonids)
     if not held:
         problems.append(_('No unit of the site held salmonids in the week: the report has nothing to file.'))
     temperature, samples = sea_temperature(site, period, problems)
@@ -108,7 +111,7 @@ def compute(site, period, report):
         warnings.append(_('%(site)s keeps another clock than Oslo’s: the week and its samples are the site’s, the '
                           'authority’s week is Oslo’s.') % {'site': site})
     counts = _counts(site, units, period, problems, warnings)
-    _coverage(site, units, held, counts, temperature, period, problems, warnings)
+    _coverage(site, units, held, _stays(held, period, salmonids), counts, temperature, period, problems, warnings)
     treatments = _treatments(site, units, report, counts, problems, warnings, period, salmonids)
     _left_out_warnings(site, period, warnings)
     content = {
@@ -178,20 +181,46 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
 
 # ---- which cages held salmonids ---------------------------------------------------------------------------
 def _held(units, period, salmonids):
-    """({unit id: the first day of its salmonids' stay as far as known}, the units): the cages that held salmonids on
-    any day of the week."""
+    """The ids of the cages that held salmonids on any day of the week."""
     opening, closing, lines = read.in_period(units, period.start, period.end)
     species = dict(Batch.all_objects.filter(pk__in={line.batch_id for line in lines}).values_list('pk', 'species_id'))
-    held = {}
-    for found in (opening, closing):
-        for unit_id, unit_stock in found.items():
-            for share in unit_stock.shares:
-                if share.batch.species_id in salmonids:
-                    held[unit_id] = min(held.get(unit_id, share.since), share.since)
-    for line in lines:
-        if line.count > 0 and species[line.batch_id] in salmonids:
-            held[line.unit_id] = min(held.get(line.unit_id, line.date), line.date)
-    return held, {unit.pk: unit for unit in units if unit.pk in held}
+    held = {unit_id for found in (opening, closing) for unit_id, unit_stock in found.items()
+            if any(share.batch.species_id in salmonids for share in unit_stock.shares)}
+    return held | {line.unit_id for line in lines if line.count > 0 and species[line.batch_id] in salmonids}
+
+
+@dataclass(frozen=True)
+class Stay:
+    """Salmonids in a cage without a break (farm.stock.read.Presence.stays): what a lice count is of, and the next one is
+    reckoned from. `counted`: the days they were counted up to the week's end, oldest first."""
+    unit_id: object
+    first: date             # the first day they were in the cage
+    last: date              # the last; None while they are
+    taken_over: bool        # they came with an opening balance: the farm had them before its records began here
+    counted: tuple
+
+
+def _stays(held, period, salmonids):
+    """The stays of salmonids in the cages `held` that touch the week. Their first day is the ledger's (an opening balance:
+    the day it was taken over, never its batch's stocking date, which is before the book had any fish). A cage can have
+    two in a week: its fish left and others came. A count on the day fish left is of them, although others came that day."""
+    presence = read.Presence.of_units(held)
+    batches = set(Batch.all_objects.filter(pk__in={batch_id for _unit_id, batch_id in presence.timelines},
+                                           species_id__in=salmonids).values_list('pk', flat=True))
+    openings = set(read.live_lines().filter(unit_id__in=held, operation__opening_balance__isnull=False)
+                   .values_list('unit_id', 'operation__date'))
+    counted = {}
+    for unit_id, day in LiceCount.objects.filter(unit__in=held, date__lte=period.end).order_by('date').values_list(
+            'unit_id', 'date'):
+        counted.setdefault(unit_id, []).append(day)
+    found = []
+    for unit_id in held:
+        for first, last in presence.stays(unit_id, batches):
+            left = last + timedelta(days=1) if last is not None else None       # the day they left
+            if first <= period.end and (left is None or left >= period.start):
+                found.append(Stay(unit_id, first, last, (unit_id, first) in openings, tuple(
+                    day for day in counted.get(unit_id, ()) if first <= day and (left is None or day <= left))))
+    return found
 
 
 # ---- the counts ---------------------------------------------------------------------------------------------
@@ -222,33 +251,40 @@ def _counts(site, units, period, problems, warnings):
     return {'content': content, 'units': {count.unit_id for count in the_week.counts}, 'week': the_week}
 
 
-def _coverage(site, units, held, counts, temperature, period, problems, warnings):
-    """A cage that held salmonids and was due a count has one, unless an exception of § 6 holds."""
-    last = dict(LiceCount.objects.filter(unit__in=held, date__lt=period.start).values('unit_id')
-                .annotate(last=Max('date')).values_list('unit_id', 'last'))
+def _coverage(site, units, held, stays, counts, temperature, period, problems, warnings):
+    """A cage that held salmonids and was due a count has one, unless an exception of § 6 holds: 7 days (14 below 4 °C)
+    after the last count of the fish in it, or after they came when they were never counted. Fish that had left by the day
+    their count fell due (harvested, culled or moved out before it) owe none."""
     interval = timedelta(days=COLD_DAYS if temperature is not None and temperature < COLD else WARM_DAYS)
     names = {unit.pk: unit for unit in units}
-    due = {}
-    for unit_id, first in held.items():
-        if unit_id in counts['units']:
-            counted = {count.unit_id: count.date for count in counts['week'].counts}[unit_id]
-            if unit_id in last and counted - last[unit_id] > interval:
+    due, unknown = {}, False
+    for stay in sorted(stays, key=lambda stay: (names[stay.unit_id].code, stay.first)):
+        before = [day for day in stay.counted if day < period.start]
+        in_week = [day for day in stay.counted if day >= period.start]
+        if in_week:
+            if before and in_week[0] - before[-1] > interval:
                 warnings.append(_('%(unit)s was counted on %(date)s and before that on %(last)s: the regulation asks for '
                                   'a count at least every %(days)d days (§ 6).') % {
-                    'unit': names[unit_id].code, 'date': counted.isoformat(), 'last': last[unit_id].isoformat(),
+                    'unit': names[stay.unit_id].code, 'date': in_week[0].isoformat(), 'last': before[-1].isoformat(),
                     'days': interval.days})
             continue
-        day = last.get(unit_id, first) + interval
+        day = (before[-1] if before else stay.first) + interval
         if day <= period.end:
-            due[unit_id] = day
-    # A cage with no production fish left on the day its count fell due (harvested, culled or moved out before it)
-    # has none to count.
+            if stay.last is None or day <= stay.last:
+                due[stay.unit_id] = day         # one a cage: a second stay's falls due 7 days after it began, past the week
+        elif stay.taken_over and not before:
+            unknown = True
+            warnings.append(_('The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been '
+                              'counted since. Counts taken before that day are not in the system, so whether one fell '
+                              'due in this week is not known here: check it.') % {
+                'unit': names[stay.unit_id].code, 'date': stay.first.isoformat()})
     fish_on = {day: {unit_id: unit_stock.count for unit_id, unit_stock in read.stock_on(units, day).items()}
                for day in set(due.values())}
-    due = {unit_id: day for unit_id, day in due.items() if fish_on[day].get(unit_id, 0) > 0}
     if not due:
         if counts['content'] is None:
-            warnings.append(_('No count fell due in the week: it is filed with the temperature and without counts.'))
+            warnings.append(_('By the records here no count fell due in the week: it is filed with the temperature and '
+                              'without counts.') if unknown else
+                            _('No count fell due in the week: it is filed with the temperature and without counts.'))
         return
     if site.production_form == Site.ProductionForm.STAMFISK and temperature is not None and temperature < COLD:
         return                                  # broodstock below 4 °C is not counted

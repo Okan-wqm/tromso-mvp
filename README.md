@@ -5368,7 +5368,10 @@ the records now, and say which.
 - *Sea lice*: the week's counts per cage and the site's average per stage (the mean of the cages' averages, as the regulation
   says), the cages that held salmonids and were due a count (7 days, 14 below 4 °C; none for broodstock below 4 °C, nor when every
   fish is planned for slaughter within 14 days of the day the count fell due, whether the harvest is still planned or already
-  recorded (a plan whose harvest was voided is open again); a cage with no production fish left on that day needs none), the sea temperature (the mean of the week's samples at the site's depth points of
+  recorded (a plan whose harvest was voided is open again); a cage with no production fish left on that day needs none). The days
+  run from the last count of the fish that are in the cage, or from the day they came when they were never counted: a cage
+  emptied and restocked starts again, and fish taken over with an opening balance are due 7 days after the takeover (until then
+  the report says that whether a count fell due before it is not known here); the sea temperature (the mean of the week's samples at the site's depth points of
   3 m, from Water chemistry), the week's lice treatments with substance, strength and amount from their records (the amount is
   the product's: Mattilsynet's § 10 c asks for the active substance's, so the report says to confirm which it wants). A
   treatment of the week with a sea-lice medicine recorded for another reason is not in it, and the report warns of each one

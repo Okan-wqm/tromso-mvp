@@ -344,6 +344,13 @@ class StockOperation(AuditedModel):
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='stock_operations', verbose_name=_('Health event'))
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of a voided operation (`replaces`, once), as a feeding and a movement of the store are: on
+    # its day it keeps that one's place in the order of the day (`place`: the order of entry it keeps, that one's first
+    # line), so what was recorded after it that day is read after it still (STK-3). None: its own first line.
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='entered_again_as', editable=False,
+                                    verbose_name=_('Entered again in place of'))
+    place = models.BigIntegerField(_('Order of entry kept'), null=True, blank=True, editable=False)
 
     class Meta:
         db_table = 'stock_operations'
@@ -368,6 +375,8 @@ class StockOperation(AuditedModel):
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),
                 name='chk_stock_operations_health_event',
             ),
+            models.CheckConstraint(condition=Q(place__isnull=True) | Q(replaces__isnull=False),
+                                   name='chk_stock_operations_place'),
         ]
         indexes = [models.Index(fields=['date'])]
 

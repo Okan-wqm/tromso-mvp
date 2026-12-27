@@ -20,8 +20,8 @@ from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Sp
 from ..models.handling import HandlingKind
 from ..models.harvest import HarvestPurpose, offered_facilities
 from ..models.stock import (
-    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason, WeightSource,
-    arrivals_from, arriving,
+    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, StockOperation, TransferReason,
+    WeightSource, arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
 from ..stock import read as stock_read, services
@@ -91,6 +91,16 @@ class ServiceErrors:
             name = self.service_fields.get(key, key)
             shown_apart = name in (NON_FIELD_ERRORS, 'withdrawal_ack')          # the box is the question's own
             self.add_error(name if name in self.fields and not shown_apart else None, messages)
+
+
+class EnteredAgain:
+    """A dialog that can enter a voided operation again in its place (farm/stock/again.py): the voided one's id travels
+    hidden, and the service keeps its place in the order of the day (services `_entered_again`)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['replaces'] = forms.ModelChoiceField(
+            queryset=StockOperation.all_objects.filter(is_deleted=True), required=False, widget=forms.HiddenInput)
 
 
 def acknowledgement():
@@ -202,7 +212,7 @@ class HandlingChecked:
         return self._handling
 
 
-class OperationForm(ServiceErrors, forms.Form):
+class OperationForm(EnteredAgain, ServiceErrors, forms.Form):
     """An operation on the fish of one unit: the batch (to choose when the unit holds more than one), the
     date (the farm's today by default) and notes."""
 
@@ -211,7 +221,8 @@ class OperationForm(ServiceErrors, forms.Form):
     date = forms.DateField(label=_('Date'), widget=DATE)
     notes = forms.CharField(label=_('Notes'), max_length=2000, required=False, widget=NOTES)
 
-    service_fields = {'unit': NON_FIELD_ERRORS, 'species': NON_FIELD_ERRORS, 'destinations': NON_FIELD_ERRORS}
+    service_fields = {'unit': NON_FIELD_ERRORS, 'species': NON_FIELD_ERRORS, 'destinations': NON_FIELD_ERRORS,
+                      'replaces': NON_FIELD_ERRORS}
     rows = None          # the formset of the units the fish go into, for a transfer or a grading
     rows_label = ''
     # Fields whose change renders the dialog again from what was entered, saving nothing (data-refresh; a weighing
@@ -298,7 +309,7 @@ class MortalityForm(OperationForm):
         return services.record_mortality(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], cause=data['cause'],
             measured_weight_kg=data['measured_weight_kg'], notes=data['notes'],
-            health_event=data.get('health_event'), token=data['token'],
+            health_event=data.get('health_event'), replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -332,7 +343,7 @@ class CullForm(OperationForm):
         data = self.cleaned_data
         return services.record_cull(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], reason=data['reason'],
-            notes=data['notes'], health_event=data.get('health_event'), token=data['token'],
+            notes=data['notes'], health_event=data.get('health_event'), replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -386,7 +397,7 @@ class WeighingForm(OperationForm):
         return services.record_weighing(
             user, unit=self.unit, batch=data['batch'], day=data['date'], avg_weight_g=data['avg_weight_g'],
             sample_count=data['sample_count'], sample_weight_kg=data['sample_weight_kg'], notes=data['notes'],
-            token=data['token'],
+            replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], source=data.get('weight_source'))
 
 
@@ -404,7 +415,7 @@ class SupplierChoice(forms.ModelChoiceField):
         return f'{supplier} · {supplier.get_status_display()}'
 
 
-class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
+class BatchInputForm(Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm):
     """A new batch: who the fish are and where they come from, how many arrive at what average weight;
     the units they go into are rows below it (InputLineFormSet), whose fish must add up to the fish
     arriving (the source never checked, STK-05)."""
@@ -420,7 +431,7 @@ class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
 
     ack_fields = ('over_capacity_ack', 'size_mix_ack')
     service_fields = {'date': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
-                      'count': NON_FIELD_ERRORS}
+                      'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
     class Meta:
         model = Batch
@@ -488,7 +499,7 @@ class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], year_class=data['year_class'], ack=data['over_capacity_ack'],
-            size_mix_ack=data['size_mix_ack'], token=data['token'],
+            size_mix_ack=data['size_mix_ack'], replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -505,7 +516,7 @@ class OpeningBalanceForm(BatchInputForm):
                                            'delivery note.'))
 
     service_fields = {'date': 'day', 'stocked_on': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
-                      'count': NON_FIELD_ERRORS}
+                      'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
     field_order = ['species', 'input_stage', 'input_date', 'year_class', 'day', 'count', 'avg_weight_g', 'document',
                    'origin', 'provenance', 'supplier', 'supplier_batch_ref', 'strain', 'name', 'expected_harvest_date',
                    'notes', 'over_capacity_ack', 'size_mix_ack']
@@ -532,7 +543,7 @@ class OpeningBalanceForm(BatchInputForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            token=data['token'])
+            replaces=data['replaces'], token=data['token'])
 
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
@@ -661,7 +672,7 @@ class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
             legs=[(row['unit'], row['count']) for row in rows], reason=data['reason'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
-            token=data['token'],
+            replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -691,7 +702,7 @@ class GradingForm(HandlingChecked, Acknowledged, OperationForm):
             outputs=[(row['unit'], row['count'], row['avg_weight_g'], row['size_class'].strip()) for row in rows],
             remainder_avg_weight_g=data['remainder_avg_weight_g'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
-            token=data['token'],
+            replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -778,7 +789,7 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'],
             measured_weight_kg=data['measured_weight_kg'], facility=data['facility'], transport=data['transport'],
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
-            handling_ack=data['handling_ack'], plan_item=data['plan_item'], token=data['token'],
+            handling_ack=data['handling_ack'], plan_item=data['plan_item'], replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'])
 
 
@@ -807,7 +818,7 @@ class EscapeForm(OperationForm):
         return services.record_escape(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], cause=data['cause'],
             suspected=data['suspected'], found_time=data['found_time'], health_status=data['health_status'],
-            recaptured=data['recaptured'], notes=data['notes'], token=data['token'],
+            recaptured=data['recaptured'], notes=data['notes'], replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -842,7 +853,7 @@ class CountCorrectionForm(Acknowledged, OperationForm):
         return services.record_count_correction(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count_delta=delta, reason=data['reason'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], large_count_ack=data['large_count_ack'],
-            token=data['token'], withdrawal_ack=data['withdrawal_ack'])
+            replaces=data['replaces'], token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
 class DeliveryForm(HandlingChecked, OperationForm):
@@ -871,7 +882,7 @@ class DeliveryForm(HandlingChecked, OperationForm):
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'],
             destination=data['destination'], destination_site_number=data['destination_site_number'],
             measured_weight_kg=data['measured_weight_kg'], handling_ack=data['handling_ack'], notes=data['notes'],
-            token=data['token'],
+            replaces=data['replaces'], token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 

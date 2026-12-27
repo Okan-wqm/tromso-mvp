@@ -44,7 +44,7 @@ from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tan
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
-from . import read, services
+from . import again, read, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -59,16 +59,18 @@ def _params(request):
     return {key: request.GET.get(key, '').strip() for key in (*FILTERS, 'unit')}
 
 
-def page_url(params, **changes):
-    """The page with these filters (and drawer), one or more of them changed; empty ones left out."""
-    merged = {**params, **changes}
-    query = urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'unit')})
-    return reverse('farm:production_units') + (f'?{query}' if query else '')
+def _kept(params, **changes):
+    return {key: value for key, value in {**params, **changes}.items() if value and key in (*FILTERS, 'unit')}
 
 
 def _query(params, **changes):
-    merged = {**params, **changes}
-    return urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'unit')})
+    return urlencode(_kept(params, **changes))
+
+
+def page_url(params, **changes):
+    """The page with these filters (and drawer), one or more of them changed; empty ones left out."""
+    query = _query(params, **changes)
+    return reverse('farm:production_units') + (f'?{query}' if query else '')
 
 
 def _place():
@@ -227,9 +229,14 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
                    if feeding else {})
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
     history = []
+    # a voided one is entered again in its place (farm/stock/again.py), while its day may still be dated
+    entered_again = again.links([operation for operation in operations if operation.date >= earliest],
+                                _kept(params, unit=str(unit.pk)),
+                                request.user.has_perm(services.OPENING_PERM)) if can_record and not sealed else {}
     for operation in operations:
         lines = list(operation.movements.all())
         history.append({
+            'again_url': entered_again.get(operation.pk, ''),
             'operation': operation, 'lines': lines, 'record': getattr(operation, 'harvest_record', None),
             'escape': getattr(operation, 'escape_record', None),
             'delivery': getattr(operation, 'delivery_record', None),
@@ -345,9 +352,13 @@ def stock_input(request):
                                                                        back_url=_back(request)), refused=True)
     form = BatchInputForm(unit=preselected)
     initial = [{'unit': preselected.pk}] if preselected and takes_fish(preselected) else []
+    replaced = again.asked(request, 'input')
+    if replaced is not None:
+        said, initial = again.initial(replaced)
+        form.initial.update(said)
     rows = InputLineFormSet(initial=initial, **kwargs)
     return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
-                                                                   back_url=_back(request)))
+                                                                   replaced=replaced, back_url=_back(request)))
 
 
 def _is_uuid(value):
@@ -494,7 +505,8 @@ def _plan(request, unit, form_class):
 def record_operation(request, pk, kind):
     """An operation on the fish of one unit: mortality, a weighing, a transfer or split, a grading, a cull,
     a harvest. A transfer and a grading list the units the fish go into as rows (any unit that takes
-    fish but this one). A harvest or a transfer recorded from a plan (`?plan=`) starts from it and fulfils it."""
+    fish but this one). A harvest or a transfer recorded from a plan (`?plan=`) starts from it and fulfils it. One that
+    enters a voided operation again (`?replaces=`, farm/stock/again.py) starts from what that one said."""
     if kind not in OPERATIONS:
         raise Http404
     unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=pk)
@@ -507,8 +519,9 @@ def record_operation(request, pk, kind):
     if form_class is HarvestForm:
         present = [share for share in present if not share.cleaner]      # cleaner fish are culled, not harvested
     plan = _plan(request, unit, form_class)
+    replaced = again.asked(request, kind, unit)
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       window_days=correction_window_days())
+                       replaced=replaced, window_days=correction_window_days())
     if not present:
         # No fish now and none on a day that may still be dated: said, on a GET and on a POST alike (a POST saves
         # nothing, and says so with a refusal's status).
@@ -549,6 +562,9 @@ def record_operation(request, pk, kind):
         form.initial['batch'] = request.GET['batch']
     planned_leg = plan is not None and plan.destination_unit_id
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
+    if replaced is not None:
+        said, initial = again.initial(replaced)         # what the voided one said, to be put right
+        form.initial.update(said)
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                               'estimate': _estimate(unit, form, request.user)})

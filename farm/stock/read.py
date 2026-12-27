@@ -59,19 +59,20 @@ def ledger(batch_ids, include_op=None):
     with sealing.system('the stock fold'):
         rows = list(StockMovement.objects.filter(live, batch_id__in=batch_ids).annotate(
             opening=_column('opening_balances', 'operation__opening_balance'),
-            empties=_column('harvest_emptied', 'operation__harvest_record__emptied')).values_list(
+            empties=_column('harvest_emptied', 'operation__harvest_record__emptied'),
+            place=_column('stock_entered_again', 'operation__place')).values_list(
             'id', 'operation_id', 'operation__kind', 'operation__date', 'unit_id', 'batch_id', 'kind', 'count_delta',
             'avg_weight_g', 'pair', 'measured_weight_kg', 'reason', 'batch__species__cleaner_fish_type',
-            'opening', 'batch__input_date', 'empties'))
+            'opening', 'batch__input_date', 'empties', 'place'))
     first = {}
     for row in rows:
         first[row[1]] = min(first.get(row[1], row[0]), row[0])
     ops = {}
     lines = []
     for line_id, op_id, op_kind, op_date, unit_id, batch_id, kind, delta, weight, pair, measured, reason, cleaner, \
-            opening, stocked_on, empties in rows:
-        op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, first[op_id], stocked_on if opening else None,
-                                      bool(empties)))
+            opening, stocked_on, empties, place in rows:
+        op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, (place or first[op_id], first[op_id]),
+                                      stocked_on if opening else None, bool(empties)))
         lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner)))
     return lines
 

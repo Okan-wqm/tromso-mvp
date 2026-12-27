@@ -2,8 +2,9 @@
 
 The count of a batch in a unit is the sum of its lines; the biomass needs the order of events, so it is
 this one function over the lines, ordered by the operation's date, then by the order the operations
-were entered (the first line id of each), and inside an operation removals first, then weighings,
-then arrivals. Nothing here touches the database: the stock service, the page and check_stock all
+were entered (the first line id of each; one entered again in place of a voided one, on its day, keeps that
+one's: a correction never moves what was recorded after it, STK-3), and inside an operation removals first,
+then weighings, then arrivals. Nothing here touches the database: the stock service, the page and check_stock all
 fold the same way, and the feeding walk (farm/feeding/fold.py) reads the same fold through its hooks.
 
 The rules (the source got each of these wrong somewhere, STK-14, STK-24, STK-29):
@@ -41,7 +42,7 @@ class Op:
     id: object
     kind: str
     date: date
-    seq: int          # its first line id: the order of entry, which orders operations within a day
+    seq: object       # the order of entry, which orders operations within a day: (the place it keeps, its first line id)
     stocked_on: date = None   # an opening balance's: its batch's real stocking date, before the operation's own day
     empties: bool = False     # a harvest that emptied its unit of the batch, as the person said (HarvestRecord.emptied)
 

@@ -761,6 +761,14 @@ and the message names that grading or harvest, its day and what to do: void it f
 never makes a weight up: in a ledger that holds such a grading already, the fish it did not weigh keep the average the
 book had. `check_stock` names such an operation; it stops no other record of its fish.
 
+**A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
+time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day
+and was read after what had happened since: fish moved at 11:00 kept the weight from before a weighing of 08:00 that was
+put right at 16:00. The voided operation in the drawer has **Enter again**: its dialog opens with everything it said
+(every operation of the unit, a stocking and an opening balance too; a plan it had fulfilled is offered again), and on
+its day the new record keeps its place (`StockOperation.replaces`, once, and `place`). On another day it is a new entry.
+The voided one stays in the history with who and why; the activity log says "Entered again in place of".
+
 **A record of a day the unit held fish can be entered once the unit is empty** (flow fault S-04): the dialogs gate on
 the record's own day inside the correction window, never on the fish in the unit today. A dialog of a unit offers the
 batches in it now and those that left it on a day that may still be dated (`farm.stock.read.left_within`, `PastShare`:

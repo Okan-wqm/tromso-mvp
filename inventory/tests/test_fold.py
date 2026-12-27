@@ -1,12 +1,13 @@
 """The store's book without a database (inventory/fold.py), with worked numbers: first expired first out over
 two lots, expired lots last, feeding beyond the book and what fixes it, departures before the feeding's
-estimate, a count at the end of its day, a whole-location count, a transfer between sites."""
-from datetime import date
+estimate, a count at its time in its day, a whole-location count, a transfer between sites."""
+import random
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from django.test import SimpleTestCase
 
-from ..fold import Folded, Line, Lot, Op, Place, physical
+from ..fold import Draw, Folded, Line, Lot, Op, Place, physical
 
 D = Decimal
 
@@ -296,3 +297,90 @@ class OldLedgerTwoZonesTests(SimpleTestCase):
         self.assertEqual((new.balance(('FAR', 'C'), day), [v.difference for v in new.variances]),
                          (old.balance(('FAR', 'C'), day), [v.difference for v in old.variances]))
         self.assertEqual(old.balance(('FAR', 'C'), day), 50)
+
+
+class Plain(Folded):
+    """The feeding draw written the plain way: every feeding sorts its site's buckets and adds up what was drawn before.
+    The reading `Folded` must keep while it keeps running totals, one order a site and no spent bucket (INV-4)."""
+
+    def __init__(self, *args, **kwargs):
+        self.given = []                   # (bucket, segment, day, kg)
+        super().__init__(*args, **kwargs)
+
+    def _drawn_in(self, bucket, index, until):
+        return sum((kg for drawn, segment, day, kg in self.given
+                    if (drawn, segment) == (bucket, index) and day <= until), D(0))
+
+    def _feed(self, site, day, kilos, at=None):
+        def order(bucket):
+            lot = self.lots[bucket[1]]
+            return (lot.expiry is not None and lot.expiry < day, lot.expiry is None, lot.expiry or date.max,
+                    self.first_arrival.get(lot.id, date.max), lot.number, self.places[bucket[0]].code)
+        left = kilos
+        for bucket in sorted((bucket for bucket in self.segments if self.places[bucket[0]].site == site), key=order):
+            index, segment = self._segment(bucket, day, at=at)
+            point = segment and segment.index(day)
+            if point is None:
+                continue
+            take = min(segment.floor[point] - self._drawn_in(bucket, index, day), left)
+            if take > 0:
+                self.given.append((bucket, index, day, take))
+                self.draws.append(Draw(day, site, bucket, take, order(bucket)[0]))
+                left -= take
+        if left > 0:
+            self.uncovered.append((site, day, left))
+
+
+class FastDrawTests(SimpleTestCase):
+    """INV-4: a year of feeding was folded in the square of its records (the Counts tab took minutes); the fast draw gives
+    every figure of the plain one, on random ledgers of two sites with counts, feedings with and without a time, expired
+    lots, transfers and shortfalls."""
+
+    def ledger(self, rng):
+        start, days = datetime(2026, 11, 1, tzinfo=timezone.utc), rng.randint(3, 25)
+
+        def moment():
+            return start + timedelta(days=rng.randrange(days), hours=rng.choice((0, 6, 8, 10, 10, 18)))
+        places = {f'P{n}': Place(f'P{n}', rng.choice(('S1', 'S2')), f'C{9 - n}') for n in range(rng.randint(1, 4))}
+        lots = {f'L{n}': Lot(f'L{n}', rng.choice(('', f'N{n}')), rng.choice((None, nov(rng.randint(1, 28))))) for n in range(rng.randint(1, 5))}
+        lines, counts = [], []
+        for entered in range(rng.randint(1, 30)):
+            at, kind = moment(), rng.choice(('in', 'in', 'out', 'transfer', 'count'))
+            place, lot, kilos = rng.choice(list(places)), rng.choice(list(lots)), D(rng.randint(1, 400)) / rng.choice((1, 10))
+            op = Op(entered, kind, at.date(), (at, entered), place if kind == 'count' else None, at, rng.random() < .1)
+            moves = {'in': [(lot, place, 'in', kilos)], 'out': [(lot, place, 'out', -kilos)],
+                     'transfer': [(lot, place, 'transfer_out', -kilos), (lot, rng.choice(list(places)), 'transfer_in', kilos)],
+                     'count': [(found, place, 'count', rng.choice((D(0), kilos))) for found in rng.sample(list(lots), rng.randint(0, len(lots)))]}
+            counts += [op] * (kind == 'count')
+            lines += [Line(len(lines) + place_in, op, *move) for place_in, move in enumerate(moves[kind])]
+        feeding = [(rng.choice(('S1', 'S2')), at.date(), rng.choice((None, (at, at))), D(rng.randint(1, 900)) / 10)
+                   for at in (moment() for _ in range(rng.randint(0, 50)))]
+        return lines, counts, feeding, lots, places
+
+    def test_every_figure_of_the_plain_draw(self):
+        rng = random.Random(20261226)
+        drawn = 0
+        for number in range(400):
+            rows = self.ledger(rng)
+            fast, plain = Folded(*rows), Plain(*rows)
+            drawn += len(fast.draws)
+            with self.subTest(ledger=number):
+                self.assertEqual((fast.draws, fast.uncovered, fast.variances), (plain.draws, plain.uncovered, plain.variances))
+                self.assertEqual([fast.on_hand(nov(day)) for day in range(1, 29)], [plain.on_hand(nov(day)) for day in range(1, 29)])
+        self.assertGreater(drawn, 2000)                  # the ledgers do feed
+
+    def test_a_feeding_sorts_nothing_and_adds_nothing_up_again(self):
+        """Work kept in proportion to the records: a spent lot is never asked again, a site is put in order once."""
+        ledger = Ledger()
+        for number in range(200):
+            ledger.lots[f'X{number}'] = Lot(f'X{number}', f'X-{number:03}', nov(28))
+            ledger.receive(nov(1), 1, f'X{number}')
+        asked = []
+
+        class Counted(Folded):
+            def _segment(self, bucket, *args, **kwargs):
+                asked.append(bucket)
+                return super()._segment(bucket, *args, **kwargs)
+        fold = Counted(ledger.lines, [], [('S1', nov(2), None, D(1)) for _ in range(200)], ledger.lots, ledger.places)
+        self.assertEqual((len(fold.draws), fold.uncovered), (200, []))
+        self.assertLess(len(asked), 1000)                # was 200 x 200 / 2

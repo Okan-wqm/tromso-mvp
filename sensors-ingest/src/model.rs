@@ -2,16 +2,18 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Shape {
+    #[default]
     Object,
     Array,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TimeUnit {
+    #[default]
     Iso8601,
     EpochS,
     EpochMs,
@@ -19,7 +21,7 @@ pub enum TimeUnit {
 
 /// How a device's message is laid out (`sensors_payload_format`). Paths are JSON pointers (RFC 6901); blank means
 /// "not configured".
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Format {
     pub shape: Shape,
     #[serde(default)]

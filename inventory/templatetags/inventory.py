@@ -3,11 +3,13 @@ filters, farm/templatetags, do the same): a quantity to the gram with its unit, 
 currency, days of cover, a dash for a value there is none of."""
 from django import template
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from farm.templatetags.feeding import amount, exact
 from farm.templatetags.stock import DASH, number
 
 from ..models import Unit
+from ..read import WEEK
 
 register = template.Library()
 
@@ -52,6 +54,17 @@ def days(value):
         return DASH
     # Translators: days of cover, e.g. 12.5 days.
     return _('%(value)s days') % {'value': number(value, 1)}
+
+
+@register.filter
+def cover_base(record):
+    """What a site's days of cover are counted over when it is less than the week (inventory.read.SiteItem): over 2 days,
+    since it was first fed here."""
+    if record.cover_days is None or record.fed_days >= WEEK:
+        return ''
+    # Translators: under a feed's days of cover, when it was first fed at the site less than a week ago.
+    return ngettext('over %(days)s day, since it was first fed', 'over %(days)s days, since it was first fed',
+                    record.fed_days) % {'days': record.fed_days}
 
 
 @register.filter

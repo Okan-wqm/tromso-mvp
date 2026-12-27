@@ -1,6 +1,6 @@
 -- The farm database's roles (docs/ops/database-roles.md). Run once, by the database image's first start
--- (deploy/db/init/100-balik-roles.sh), as the superuser, in the farm's database; and by deploy/scripts/restore.sh on
--- the server a backup is restored to. Each password is the first line of its Docker secret: nothing is typed here.
+-- (deploy/db/init/100-balik-roles.sh), as the superuser, in the farm's database; the same on the server a backup is
+-- restored to (docs/ops/backup-and-restore.md, step 2). Each password is the first line of its Docker secret: nothing is typed here.
 --
 --   balik_owner     owns the database, its schema and every table: the release step migrates as it. Not a superuser,
 --                   may not create roles or databases.

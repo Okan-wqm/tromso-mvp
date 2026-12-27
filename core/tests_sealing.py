@@ -668,17 +668,17 @@ SEALED_JOINS = {
     # The store (medicine stock SPEC 2.8a): its book's joins count every line, as the book does (a stock figure); its
     # pages' and the hook's joins start from operations or lines through their sealed manager.
     **_joins('inventory/read.py:book_at', ('lots__lines__location',), STORE_BOOK),
-    **_joins('inventory/read.py:count_variances', ('lots__lines__location',), STORE_BOOK),
     **_joins('inventory/read.py:holds_stock', ('lots__lines__location',), STORE_BOOK),
-    **_joins('inventory/services.py:_check_timeline', ('lines__lot__item__in',), STORE_BOOK),
+    **_joins('inventory/read.py:variances_of', ('lots__lines__location__in',), STORE_BOOK),
+    **_joins('inventory/services.py:_check_timeline', ('counts', 'lines__operation'),
+             'the deleted locations of the one operation being voided, which the person sees: its own lines or its count'),
     **_joins('inventory/services.py:_items_at', ('lots__lines__location',),
              'the items a count locks: every item the location’s lines hold, as the book does'),
     **_joins('inventory/read.py:placed_after', ('lines__location',), f'an operation’s own lines: {SAME_SEAL}'),
     **_joins('inventory/services.py:_placed', ('replaced_by__isnull',),
              'the day’s counts and whether each was entered again: a count is entered again only by a count, '
              'never hidden'),
-    **_joins('inventory/views.py:_movements', ('lines__isnull', 'lines__location', 'lines__location__site',
-                                               'lines__lot__item'), f'an operation’s own lines: {SAME_SEAL}'),
+    **_joins('inventory/views.py:_movements', ('lines__isnull', 'lines__lot__item'), f'an operation’s own lines: {SAME_SEAL}'),
     **_joins('inventory/views.py:_movements', ('inventory_operations__isnull',),
              'the suppliers of the store’s operations: a taking, the one hidden operation, has no supplier'),
     **_joins('inventory/read.py:_takings_at', ('operation__draw__isnull',),

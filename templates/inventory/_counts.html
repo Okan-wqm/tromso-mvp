@@ -1,12 +1,12 @@
 {% load i18n inventory dates %}
 {% comment %} The Counts tab: each count of a location, newest first, with its variance per lot worked out on read
-   against the book at the end of its day (never stored), who counted, and Void while allowed.{% endcomment %}
+   against the book just before it, at its time (never stored), who counted, and Void while allowed.{% endcomment %}
 {% if count_url %}<div class="toolbar"><a class="button button-inline" href="{{ count_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{% trans "Count a location" %}</a></div>{% endif %}
 {% if not counts %}
 <div class="empty">
   {% include "icons/_icon.html" with name="clipboard-list" %}
   <h2>{% trans "No count recorded yet" %}</h2>
-  <p>{% trans "A count sets what a location holds at the end of its day; the difference from the book is shown here." %}</p>
+  <p>{% trans "A count sets what a location holds at its time; the difference from the book just before it is shown here." %}</p>
 </div>
 {% else %}
 {% for entry in counts %}{% with operation=entry.operation %}

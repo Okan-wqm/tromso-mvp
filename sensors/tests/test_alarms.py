@@ -237,11 +237,19 @@ class PlaceTests(AlarmCase):
 
     def test_the_time_above_counts_only_the_readings_taken_there(self):
         AlarmRule.objects.create(kind='high', severity='warning', channel=self.orp, threshold=400, for_s=600)
-        self.readings(self.orp, [(500, 300), (200, 450), (5, 460)])     # 300 was taken before it came here
-        self.place(timezone.now() - timedelta(seconds=300))
+        self.readings(self.orp, [(720, 300), (680, 450), (200, 450), (5, 460)])     # 300 was taken before it came here
+        self.place(timezone.now() - timedelta(seconds=700))
         self.state(self.orp, 460)
         alarms.evaluate()
         self.assertEqual(AlarmEvent.objects.count(), 1)
+
+    def test_a_probe_placed_less_than_the_time_ago_has_not_been_above_for_it(self):
+        AlarmRule.objects.create(kind='high', severity='warning', channel=self.orp, threshold=400, for_s=600)
+        self.readings(self.orp, [(720, 450), (200, 450), (5, 460)])                 # 450 at 720 s: at another place
+        self.place(timezone.now() - timedelta(seconds=300))
+        self.state(self.orp, 460)
+        alarms.evaluate()
+        self.assertFalse(AlarmEvent.objects.exists())
 
 
 class PhScaleRateTests(AlarmCase):

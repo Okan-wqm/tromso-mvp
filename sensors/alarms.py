@@ -9,9 +9,12 @@ Per active rule and each channel it covers (its channel, or every active channel
   moment its place shows "no recent data", whatever its pH scale, and only where its place's water concerns fish
   (owner decision of 2026-11-23: a fallow or empty unit raises no alarm; farm.water.read.with_fish);
 - device offline: the channel's device sent nothing for three of its intervals;
-- above / below: every clean value of the last `for_s` seconds (and the current one) past the threshold; the event
-  closes when the value is back past the threshold by the hysteresis;
-- rate: the value moved more than the threshold since the value `for_s` seconds ago.
+- above / below: the value has been past the threshold for `for_s` seconds. A channel's value is a step function of its
+  clean readings by device time (a deadband channel stores one only when it moved or its heartbeat came), so the value
+  standing `for_s` seconds ago, every reading since and the current value are past (`_past_for`); no reading that old at
+  the place: not yet. The event closes when the value is back past the threshold by the hysteresis;
+- rate: the value moved more than the threshold since the value `for_s` seconds ago (none when that one is older than
+  the time and the channel's freshness: a move across an outage is no rate).
 A pH channel's readings from before its pH scale was changed (`Channel.ph_scale_from`) are on another scale: a rate does
 not compare a value with one of them, and a time above or below does not read them (the review of the water-chemistry
 audit of 2026-11-19, C1: the same water, 7.95 total then 8.08 NBS, read as a move of 0.13).
@@ -46,12 +49,28 @@ def _channels(rule):
                 .select_related('device'))
 
 
-def _extremes(channel_no, since):
-    """(lowest, highest) of the clean readings since a moment; (None, None) without one."""
+def _extremes(channel_no, after, until):
+    """(lowest, highest) of the clean readings after a moment and up to another; (None, None) without one."""
     with connection.cursor() as cursor:
-        cursor.execute(f'SELECT min(value), max(value) FROM sensors_reading WHERE channel_no = %s AND ts >= %s '
-                       f'AND (quality & {BAD_MASK}) = 0', [channel_no, since])
+        cursor.execute(f'SELECT min(value), max(value) FROM sensors_reading WHERE channel_no = %s AND ts > %s '
+                       f'AND ts <= %s AND (quality & {BAD_MASK}) = 0', [channel_no, after, until])
         return cursor.fetchone()
+
+
+def _past(rule, value):
+    """Whether a value is past an above or below rule's threshold."""
+    return value > rule.threshold if rule.kind == AlarmKind.HIGH else value < rule.threshold
+
+
+def _past_for(rule, channel_no, now, floor):
+    """Whether the channel's readings say its value has been past the threshold for the rule's time (the audit of
+    2026-12-26, ALM-3 and MON-5): the one standing `for_s` seconds ago (none before `floor`, when the channel came to its
+    place or its pH scale changed) and every clean one since, a late one at its own time; one stamped ahead of `now` is
+    not used. Readings `for_s` apart or more count as past between two that are: the safer side of a gap."""
+    begin = now - timedelta(seconds=rule.for_s)
+    standing = read.value_at(channel_no, begin, since=floor)
+    return (standing is not None and _past(rule, standing[1])
+            and all(value is None or _past(rule, value) for value in _extremes(channel_no, begin, now)))
 
 
 def _there(state, binding):
@@ -77,8 +96,10 @@ def _holds(rule, channel, state, online, now, opened, binding):
         return opened, value                    # nothing new to judge: an open event stays as it is
     scale_from = channel.ph_scale_from if channel.quantity == PH else None
     if rule.kind == AlarmKind.RATE:
-        # the value then, taken while bound here (`since`: the binding's start, a lower time bound for the look-up)
-        before = read.value_at(channel.channel_no, now - timedelta(seconds=rule.for_s), since=binding.valid_from)
+        # the value then, taken while bound here and still fresh then (`since`, a lower time bound for the look-up)
+        then = now - timedelta(seconds=rule.for_s)
+        before = read.value_at(channel.channel_no, then,
+                               since=max(binding.valid_from, then - timedelta(seconds=state.fresh_s)))
         if before is not None and scale_from is not None and before[0] < scale_from:
             before = None                       # on the scale before the change: no change of the water to compare
         return before is not None and binding.took(before[0]) and abs(value - before[1]) > rule.threshold, value
@@ -86,11 +107,9 @@ def _holds(rule, channel, state, online, now, opened, binding):
     if opened:
         limit = rule.threshold - rule.hysteresis if high else rule.threshold + rule.hysteresis
         return (value > limit) if high else (value < limit), value
-    past = value > rule.threshold if high else value < rule.threshold
+    past = _past(rule, value)
     if past and rule.for_s:
-        low, top = _extremes(channel.channel_no, max(filter(None, (now - timedelta(seconds=rule.for_s),
-                                                                   binding.valid_from, scale_from))))
-        past = (low is not None and low > rule.threshold) if high else (top is not None and top < rule.threshold)
+        past = _past_for(rule, channel.channel_no, now, max(filter(None, (binding.valid_from, scale_from))))
     return past, value
 
 

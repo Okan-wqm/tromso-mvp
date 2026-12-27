@@ -320,12 +320,13 @@ def delete_outcome(obj, plan):
              'its history, and it can be restored from the admin.')
 
 
-def delete_payload(obj, plan, name, *, action, cancel):
+def delete_payload(obj, plan, name, *, action, cancel, losing=()):
     """The delete confirmation (crud/confirm_delete.html) as the native dialog draws it: the question, what is in the way,
     what goes with the record, what loses its link, what is kept and what stays linked, and what deleting does (said by
     `delete_outcome`, for both looks). Every sentence is a msgid the classic page says too, said here in the request's
     language: the dialog adds no text of its own. `version` is what the delete posts back (core.confirmed.confirmation).
-    `plan` is core.softdelete.plan_delete's (None for a record erased outright)."""
+    `plan` is core.softdelete.plan_delete's (None for a record erased outright: `losing` names what loses it,
+    core.crud.Resource.losing)."""
     from django.utils.translation import gettext as _
 
     def records(items):
@@ -340,7 +341,14 @@ def delete_payload(obj, plan, name, *, action, cancel):
              'outcome': delete_outcome(obj, plan),
              # the record as the person confirms it: a delete of one changed since is refused (core.crud.DeleteView)
              'version': confirmation(obj, plan)}
+
+    def detached(groups):
+        return [{'kind': 'detached', 'count': len(group['records']), 'records': records(group['records']),
+                 'title': _('%(label)s that lose their %(link)s') % {'label': group['label'], 'link': group['link']},
+                 'note': None} for group in groups]
+
     if plan is None:
+        found['groups'] = detached(losing)
         return found
     if plan.blockers:
         found['blocked'] = {'title': _('This %(name)s cannot be deleted yet.') % {'name': name},
@@ -348,11 +356,7 @@ def delete_payload(obj, plan, name, *, action, cancel):
     for group in plan.deleted_groups():
         found['groups'].append({'kind': 'deleted', 'count': len(group['records']), 'records': records(group['records']),
                                 'title': _('%(label)s deleted with it') % {'label': group['label']}, 'note': None})
-    for group in plan.detached_groups():
-        found['groups'].append({'kind': 'detached', 'count': len(group['records']), 'records': records(group['records']),
-                                'title': _('%(label)s that lose their %(link)s') % {'label': group['label'],
-                                                                                     'link': group['link']},
-                                'note': None})
+    found['groups'] += detached(plan.detached_groups())
     for group in plan.kept_groups():
         found['groups'].append({'kind': 'kept', 'count': group['count'], 'records': [],
                                 'title': _('%(label)s kept with it') % {'label': group['label']},

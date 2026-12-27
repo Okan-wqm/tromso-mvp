@@ -47,6 +47,25 @@ class RoleResource(Resource):
         }
 
     @classmethod
+    def losing(cls, role):
+        """Who loses the role with its delete, named on the confirmation (0-G6: it said nothing of them)."""
+        holders = list(role.user_set.order_by('username'))
+        return [{'label': _('Users'), 'link': cls.name, 'records': holders}] if holders else []
+
+    @classmethod
+    def erase(cls, request, role):
+        """Takes the role off its people, each with a row of their own in the log (their History, as an edit of their roles),
+        and names them on the role's delete entry."""
+        holders = list(role.user_set.order_by('username'))
+        with audit.source_language():
+            for person in holders:
+                before = audit.snapshot(person, ['groups'], UserForm.Meta.labels)
+                person.groups.remove(role)
+                audit.record_update(request.user, person, before, audit.snapshot(person, ['groups'], UserForm.Meta.labels),
+                                    entity_type=UserResource.entity_type())
+            return {str(_('Users')): [', '.join(person.get_username() for person in holders), None]} if holders else None
+
+    @classmethod
     def snapshot(cls, role):
         """The name, and the permissions as the matrix reads them ('Sites: read, create; ...')."""
         values = audit.snapshot(role, ['name'], RoleForm.Meta.labels)

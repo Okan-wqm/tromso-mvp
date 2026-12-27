@@ -298,6 +298,45 @@ class AdminPageTests(AdminTestCase):
         self.assertContains(self.client.get(reverse('core:group_list')), 'Sites: read; Activity log: read')
 
 
+class DeletedRoleTests(AdminTestCase):
+    """0-G6: a role's delete took it off its people without a word: the confirmation named nobody, and neither the log nor a
+    person's History said that they had lost it."""
+
+    def setUp(self):
+        super().setUp()
+        self.role, self.other = Group.objects.create(name='Feeder'), Group.objects.create(name='Vet')
+        self.kari, self.ola = (get_user_model().objects.create_user(name, f'{name}@example.com', 'x') for name in ('kari', 'ola'))
+        self.kari.groups.set([self.role, self.other])
+        self.ola.groups.set([self.role])
+        self.url = reverse('core:group_delete', args=[self.role.pk])
+
+    def test_the_confirmation_names_who_loses_the_role_in_both_looks(self):
+        for look in ('classic', 'next'):
+            page = self.client.get(self.url, {'ui': look})
+            for words in ('Users that lose their role', 'kari', 'ola'):
+                self.assertContains(page, words, msg_prefix=look)
+        spare = Group.objects.create(name='Spare')
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('core:group_delete', args=[spare.pk]), {'ui': look})
+            self.assertNotContains(page, 'that lose their', msg_prefix=look)
+
+    def test_the_log_says_who_lost_it_on_the_role_and_on_each_person(self):
+        delete_confirmed(self.client, self.url, headers={'Accept-Language': 'nb'})
+        self.assertEqual(list(self.kari.groups.all()), [self.other])
+        self.assertEqual(AuditLog.objects.get(entity_type='role', action='delete').changes, {'Users': ['kari, ola', None]})
+        self.assertEqual({row.entity_label: row.changes for row in AuditLog.objects.filter(entity_type='user', action='update')},
+                         {'kari': {'Roles': ['Feeder, Vet', 'Vet']}, 'ola': {'Roles': ['Feeder', None]}})
+        history = self.client.get(reverse('core:user_edit', args=[self.kari.pk])).context['history']
+        self.assertEqual(history[0].changes, {'Roles': ['Feeder, Vet', 'Vet']})
+
+    def test_a_role_an_alarm_rule_names_stays_with_its_people_and_logs_nothing(self):
+        from django.db.models import ProtectedError
+        with mock.patch.object(Group, 'delete', side_effect=ProtectedError('held', {self.other})):
+            delete_confirmed(self.client, self.url)
+        self.assertEqual(set(self.role.user_set.all()), {self.kari, self.ola})
+        self.assertFalse(AuditLog.objects.filter(entity_type__in=['user', 'role']).exists())
+
+
 class RoleTests(AdminTestCase):
     def test_role_create_read_edit_delete(self):
         # Create

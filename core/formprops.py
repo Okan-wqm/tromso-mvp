@@ -109,9 +109,9 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
     }
 
 
-def confirm_delete_props(request, obj, plan, *, name, action, cancel):
+def confirm_delete_props(request, obj, plan, *, name, action, cancel, losing=()):
     from django.middleware.csrf import get_token
-    return {**delete_payload(obj, plan, name, action=action, cancel=cancel), 'csrfToken': get_token(request)}
+    return {**delete_payload(obj, plan, name, action=action, cancel=cancel, losing=losing), 'csrfToken': get_token(request)}
 
 
 def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=None, leave_out=(), question=None,

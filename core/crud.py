@@ -747,6 +747,18 @@ class Resource:
         return objects.filter(matching(query, *cls.search_fields))
 
     @classmethod
+    def losing(cls, obj):
+        """For a tab whose records are erased outright (no delete plan): the records that lose this one with its delete, for
+        the confirmation to name: [{'label', 'link', 'records'}] (a role's holders: "Users that lose their role")."""
+        return []
+
+    @classmethod
+    def erase(cls, request, obj):
+        """For such a tab, inside the delete's transaction before the record goes: takes it off what holds it, writing each
+        one's own log entry; returns the changes of the record's own delete entry, or None."""
+        return None
+
+    @classmethod
     def filter_list(cls, request, objects):
         """Narrows the list by the tab's own filters; returns the objects and context for the filter bar."""
         return objects, {}
@@ -1229,12 +1241,14 @@ class DeleteView(ResourceView):
     def get(self, request, pk):
         obj = self.get_object(pk)
         plan = plan_delete(obj) if isinstance(obj, AuditedModel) else None
+        losing = self.resource.losing(obj) if plan is None else []
         if not is_modal(request) and is_next(request):
             return render_page(request, 'crud/confirm_delete_next.html', self.context(
                 object=obj, props=formprops.confirm_delete_props(request, obj, plan, name=self.resource.name,
-                                                                 action=request.path, cancel=self.url('list'))))
+                                                                 action=request.path, cancel=self.url('list'),
+                                                                 losing=losing)))
         return render_page(request, 'crud/confirm_delete.html', self.context(
-            object=obj, plan=plan, outcome=formpayload.delete_outcome(obj, plan), version=confirmation(obj, plan)))
+            object=obj, plan=plan, losing=losing, outcome=formpayload.delete_outcome(obj, plan), version=confirmation(obj, plan)))
 
     def post(self, request, pk):
         """The delete, refused in one order on every tab: the scope (a record the person does not reach is a 404), the
@@ -1294,7 +1308,7 @@ class DeleteView(ResourceView):
                 try:
                     with transaction.atomic():
                         # Logged first: a hard delete clears the object's primary key.
-                        audit.record_delete(request.user, obj, entity_type=r.entity_type())
+                        audit.record_delete(request.user, obj, r.erase(request, obj), entity_type=r.entity_type())
                         obj.delete()
                 except models.ProtectedError as error:
                     # A record that keeps pointing at it (a role an alarm recipient rule names) holds it: said, not a 500.

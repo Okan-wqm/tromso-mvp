@@ -180,7 +180,7 @@ def compute(facility, period, correction=False):
         'facility': {'name': facility.name, 'approval_number': facility.approval_number, 'organisation_number': filer},
         'localities': localities, 'items': [item.id for item in items],
     }
-    return Result(content, problems, warnings, scope(facility, period, items))
+    return Result(content, problems, warnings, scope(facility, period))
 
 
 # The version of the rows scope() reads (reports.compute.SCOPE_VERSIONS): 2 adds the harvests the plans were recorded as

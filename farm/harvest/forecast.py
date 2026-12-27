@@ -332,7 +332,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     else:
         curve, arrivals = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days), ()
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
-                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps),
+                    protocols=tuple(protocols), as_recorded=past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps),
                     departures=tuple(departures), arrivals=arrivals, not_counted=kept,
                     today_at=todays[0] if todays and not (held or profiles or stand_ins) else None)
 

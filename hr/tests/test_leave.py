@@ -207,6 +207,20 @@ class FilingTests(LeaveTestCase):
         self.client.post(reverse('hr:production_leaverequest_create'), data)
         self.assertEqual(LeaveRequest.objects.count(), 1)
 
+    def test_a_double_press_files_once_and_never_says_it_clashes_with_itself(self):
+        """COR-V1: the first sending filed while the second is being checked, or after its checks: the service refused
+        the second as overlapping leave, the one it had just filed."""
+        from core.tests_entry_key import both_at_once
+        self.client.force_login(self.ann_user)
+        url = reverse('hr:production_leaverequest_create')
+        for day, after in (('2026-03-09', False), ('2026-03-10', True)):
+            with self.subTest(after=after):
+                data = {'employee': str(self.in_a.pk), 'leave_type': str(self.annual.pk), 'first_day': day, 'last_day': day,
+                        'reason': '', 'entry_key': str(self.client.get(url).context['form']['entry_key'].value())}
+                second, first = both_at_once(self.client, url, data, after=after)
+                self.assertEqual((second.status_code, second.get('Location')), (302, first['Location']))
+                self.assertEqual(LeaveRequest.objects.filter(first_day=day).count(), 1)
+
     def test_the_form_refuses_what_cannot_be_charged_or_clashes_or_goes_over_the_allowance(self):
         errors = self.file(self.ann_user, self.in_a, TUESDAY, MONDAY).context['form'].errors
         self.assertIn('last_day', errors)

@@ -956,7 +956,11 @@ class CreateView(FormView):
         # record (a code taken).
         sent = form.sent_before()
         if sent is None and not form.is_valid():
-            return self.page(form)
+            # Asked again: sent twice at once (a double press), the first sending saved while this one was checked, and
+            # what the checks refuse (the code taken) is the record it has just made (COR-V1).
+            sent = form.sent_before()
+            if sent is None:
+                return self.page(form)
         if sent is None:
             try:
                 with transaction.atomic():
@@ -988,10 +992,13 @@ class CreateView(FormView):
                     return self.refused(form)
             except ValidationError as error:
                 # Its key stands for a record of another kind (EntryKey.note), the service refused it, or a rule
-                # `after_save` checks under its lock refused it: nothing was written.
-                refusal_on_form(form, error)
-                form.instance._state.adding = True
-                return self.refused(form)
+                # `after_save` checks under its lock refused it: nothing was written. Unless it is this form's own first
+                # sending, saved meanwhile, that is in the way (COR-V1).
+                sent = form.sent_before()
+                if sent is None:
+                    refusal_on_form(form, error)
+                    form.instance._state.adding = True
+                    return self.refused(form)
             else:
                 r.after_commit(request, obj, created=True)
                 # Translators: %(name)s is the kind of record, capitalised (e.g. Site); %(object)s is the record.

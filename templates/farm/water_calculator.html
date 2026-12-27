@@ -24,7 +24,7 @@
   {{ form.loaded }}{{ form.ph_loaded }}{{ form.phosphate_loaded }}
   <div class="calc-values-plate ui-marks">
   <section class="calc-source" aria-label="{% trans "Where the values come from" %}">
-    {% if UI_NEXT %}<h2 class="calc-plate-title">{% trans "Values" %}</h2>{% endif %}
+    <h2 class="{% if UI_NEXT %}calc-plate-title{% else %}sr-only{% endif %}">{% trans "Values" %}</h2>
     <div class="calc-source-pick field">
       <label for="{{ form.point.id_for_label }}">{{ form.point.label }}</label>
       {{ form.point }}

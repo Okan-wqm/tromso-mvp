@@ -233,7 +233,7 @@ function Water(props: WaterProps) {
           {props.places.map((each) => {
             const point = props.places.length > 1 ? each.point : null;
             return [
-              ...(point ? [<h2 key={`${each.point}-head`} className="ui-plates-head">{point}</h2>] : []),
+              <h2 key={`${each.point}-head`} className={point ? 'ui-plates-head' : 'sr-only'}>{each.point}</h2>,
               ...each.charts.map((chart) => <ParameterChart key={`${each.point}-${chart.quantity.code}`} chart={chart}
                 point={point} props={props} markers={markers} />),
               ...Object.entries(each.worked).map(([code, item]) => <WorkedChart key={`${each.point}-${code}`} code={code}

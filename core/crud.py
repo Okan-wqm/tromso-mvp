@@ -43,6 +43,7 @@ from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
+from django.utils.crypto import salted_hmac
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
@@ -122,6 +123,9 @@ DRAFT = '_draft'
 # The hidden field of a new-record form that keys it (not a secret): the same form sent twice (a double click, a
 # retried request) creates one record (core.models.EntryKey). The form carries it hidden (TabbedForm).
 ENTRY_KEY = 'entry_key'
+# The hidden field of an edit form on a record without a version (a person's account, a role): the mark of what the form
+# showed (TabbedForm.mark), so an edit that crossed another one is refused there too (UpdateView).
+SHOWN = 'shown_mark'
 
 
 @dataclass(frozen=True)
@@ -187,7 +191,10 @@ class TabbedForm(BoundedModelForm):
     pond does not have); the tabs then show the fields it kept, and a heading left without fields goes.
 
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
-    (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView)."""
+    (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
+
+    An edit form carries the record's version; a record that has none (Django's own accounts and roles) carries the
+    `mark()` of what the form showed instead (SHOWN)."""
 
     tabs = []
     fixed_after_creation = ()
@@ -210,6 +217,20 @@ class TabbedForm(BoundedModelForm):
             self.initial['version'] = self.instance.version
         if self.instance._state.adding:
             self.fields[ENTRY_KEY] = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4, required=False)
+        elif 'version' not in self.fields:
+            # worked out when the page draws it: the form's own __init__ goes on after this one
+            self.fields[SHOWN] = forms.CharField(widget=forms.HiddenInput, initial=self.mark, required=False)
+
+    def mark(self):
+        """A digest of what the form shows of its record as stored, field by field (the groups of a person, the
+        permissions of a role, a language kept elsewhere): never a figure the page does not show (a password, a last
+        sign-in). The order rows come in is no difference."""
+        shown = {}
+        for name in tab_fields(self.tabs):
+            if name in self.fields:
+                value = self.fields[name].prepare_value(super().get_initial_for_field(self.fields[name], name))
+                shown[name] = sorted(map(str, value)) if isinstance(value, (list, tuple, set)) else str(value)
+        return salted_hmac('core.crud.shown', repr(sorted(shown.items())), algorithm='sha256').hexdigest()
 
     def get_initial_for_field(self, field, field_name):
         """A draft starts from the values it carries; a field it does not carry, or one that cannot be
@@ -1065,12 +1086,12 @@ def differing(resource, request, form, stored, leave_out=None):
     unbound on it (its initial from the record and from the form's own __init__), never a hidden copy of a first value
     the page may post. Only the fields the page draws count (a tabbed form's tabs: a field in its Meta that no tab draws
     posts nothing, review R8-3); a field the unbound form does not have counts as differing. Never the form's bookkeeping
-    (its version, its key); `leave_out(name, field)`: more fields not to count."""
+    (its version or its mark, its key); `leave_out(name, field)`: more fields not to count."""
     shown = resource.form(request, instance=stored)
     tabs = getattr(form, 'tabs', None)
     drawn = set(tab_fields(tabs)) if tabs else None
     return [name for name, field in form.fields.items()
-            if name not in ('version', ENTRY_KEY) and (drawn is None or name in drawn)
+            if name not in ('version', ENTRY_KEY, SHOWN) and (drawn is None or name in drawn)
             and not (leave_out and leave_out(name, field))
             and (name not in shown.fields
                  or field.has_changed(shown.get_initial_for_field(shown.fields[name], name), form[name].data))]
@@ -1129,6 +1150,12 @@ class UpdateView(FormView):
                         # would still say is said (Resource.unchanged)
                         r.unchanged(request, form, current)
                         return current
+                    # A record without a version (an account, a role) says by the form's mark whether it is still what
+                    # the person saw: saved over, a role a colleague had just given was gone without a word (0-G5). A
+                    # sending without a mark is let through.
+                    shown = form.cleaned_data.get(SHOWN)
+                    if shown and shown != r.form(request, instance=current).mark():
+                        raise Crossed
                     if r.service_writes:
                         return r.change_record(request, form, current)
                     before = r.recorded(current)

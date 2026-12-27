@@ -8315,7 +8315,10 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   activity log's entries of that record), and the form says whether this sending holds what the page showed for the
   stored record (the fields its tabs draw; a list of links compared as text): then "Already saved", else their earlier
   save was recorded and this one was not; someone else's change in between is someone else's (`UpdateView.crossed`,
-  `resent_unchanged`, `own_changes_since`). An edit page's save writes nothing when nothing changed, whether the tab or
+  `resent_unchanged`, `own_changes_since`). A person's account and a role have no version (Django's own tables): their
+  edit form carries a mark of what it showed instead, the groups, the permissions and the language included
+  (`core.crud.TabbedForm.mark`, compared under the record's lock), so an admin whose page was open since before no longer
+  takes away a role a colleague has just given (0-G5, `core/tests_shown_mark.py`). An edit page's save writes nothing when nothing changed, whether the tab or
   its service writes the record (a person, a leave request, a punch, a planned day), so its steps leave their entries
   (`core.tests_noop_edits` walks every edit page with a record in the test world, the few it cannot reach named with why), and a person's placement saved alone is logged on the person too.
   Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an

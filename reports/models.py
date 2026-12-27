@@ -51,9 +51,23 @@ MONTHLY = tuple(kind for kind in PERIODIC if KINDS[kind].grain == periods.MONTH)
 YEARLY = tuple(kind for kind in PERIODIC if KINDS[kind].grain == periods.YEAR)
 
 
-def _check(name, condition, message=None):
-    return models.CheckConstraint(condition=condition, name=f'chk_regulatory_reports_{name}',
-                                  **({'violation_error_message': message} if message else {}))
+class PeriodStartCheck(models.CheckConstraint):
+    """A check of the day a period starts on. A notice has none: the database passes such a row, and asked in Python with a
+    NULL that has no type it logs an error and checks nothing, so it is not asked (HRP-C9). In the migrations and the database it
+    is the plain check it was."""
+
+    def deconstruct(self):
+        _path, args, kwargs = super().deconstruct()
+        return 'django.db.models.CheckConstraint', args, kwargs
+
+    def validate(self, model, instance, *args, **kwargs):
+        if instance.period_start is not None:
+            super().validate(model, instance, *args, **kwargs)
+
+
+def _check(name, condition, message=None, kind=models.CheckConstraint):
+    return kind(condition=condition, name=f'chk_regulatory_reports_{name}',
+                **({'violation_error_message': message} if message else {}))
 
 
 class Report(AuditedModel):
@@ -134,9 +148,9 @@ class Report(AuditedModel):
             _check('when', Q(kind__in=PERIODIC, period_start__isnull=False, occurred_on__isnull=True)
                    | Q(kind__in=EVENTS, period_start__isnull=True),
                    _('A report is for a period, a notice for an event.')),
-            _check('week', ~Q(kind__in=WEEKLY) | Q(period_start__iso_week_day=1)),
-            _check('month', ~Q(kind__in=MONTHLY) | Q(period_start__day=1)),
-            _check('year', ~Q(kind__in=YEARLY) | Q(period_start__day=1, period_start__month=1)),
+            _check('week', ~Q(kind__in=WEEKLY) | Q(period_start__iso_week_day=1), kind=PeriodStartCheck),
+            _check('month', ~Q(kind__in=MONTHLY) | Q(period_start__day=1), kind=PeriodStartCheck),
+            _check('year', ~Q(kind__in=YEARLY) | Q(period_start__day=1, period_start__month=1), kind=PeriodStartCheck),
             _check('site_notice', ~Q(kind__in=SITE_NOTICES) | Q(occurred_on__isnull=False)),
             _check('escape', Q(kind=ReportKind.ESCAPE, escape__isnull=False)
                    | (~Q(kind=ReportKind.ESCAPE) & Q(escape__isnull=True)),

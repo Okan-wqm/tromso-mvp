@@ -205,7 +205,7 @@ def run_once(now=None, outside=None, unchecked=None):
     # The silent oxygen probes and where the oxygen is known all the same: read once, for the sensor rules and the
     # alarm system's warnings of this pass (sensors.alarms.OxygenPass).
     oxygen = sensor_alarms.OxygenPass(now)
-    steps = [('sensor rules', lambda: sensor_alarms.evaluate(now, oxygen)),
+    steps = [('sensor rules', lambda: sensor_alarms.evaluate(now, oxygen, rules.off_delay)),
              ('sensor events', lambda: count(sources.sensor_events())),
              ('water', lambda: count(sources.water(now, rules, oxygen))),
              ('device clocks', lambda: count(sources.device_clocks(now, rules))),

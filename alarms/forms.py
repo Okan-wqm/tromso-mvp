@@ -64,8 +64,8 @@ class SeverityPolicyForm(TabbedForm):
         help_texts = {
             'on_delay_seconds': _('How long the condition must hold, counted from the first value past the limit, before '
                                   'the alarm is raised. 0: at once.'),
-            'off_delay_seconds': _('How long the value must be back inside the limit, by the deadband, before the alarm '
-                                   'clears.'),
+            'off_delay_seconds': _('How long the value must be back inside the limit, by the deadband, or a sensor alarm '
+                                   'rule be over, before the alarm clears.'),
             'escalation_minutes': _('How long the people notified at one level have to acknowledge before the next level '
                                     'is notified.'),
             'delivery_attempts': _('How many times a failing transport is tried with one notification.'),

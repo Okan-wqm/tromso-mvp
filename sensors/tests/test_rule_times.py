@@ -222,3 +222,40 @@ class UnstoredCrossingTests(Times):
             self.live(second, 8)
             alarms.evaluate(self.at(second))
             self.assertEqual(self.opened(), open_, second)
+
+
+class ClearingTests(Times):
+    """An event closes once its rule has been over for its severity's "Clear after" (audit of 2026-12-26, section D)."""
+
+    def go(self, second, value, delay=30):
+        self.live(second, value)
+        alarms.evaluate(self.at(second), off_delay=lambda severity: {'critical': timedelta(seconds=delay)}[severity])
+        return self.opened()
+
+    def test_a_value_on_its_threshold_is_one_alarm_that_ends_after_the_delay(self):
+        self.rule(0, threshold=50)
+        for second in range(0, 200, 5):
+            self.assertTrue(self.go(second, 49.9 if second % 10 == 0 else 50.1), second)
+        self.assertEqual(AlarmEvent.objects.count(), 1)
+        self.assertTrue(self.go(220, 60))                            # over since 195 s
+        self.assertFalse(self.go(225, 60))
+        self.assertEqual(AlarmEvent.objects.get().closed_at, self.at(225))
+
+    def test_it_opens_at_once_and_closes_at_once_when_the_rule_says_no_delay(self):
+        self.rule(0, threshold=50)
+        self.assertTrue(self.go(0, 40, delay=0))
+        self.assertFalse(self.go(5, 60, delay=0))
+        self.assertTrue(self.go(10, 40, delay=0))
+
+    def test_a_device_switched_off_waits_for_nothing(self):
+        self.rule(0, threshold=50)
+        self.assertTrue(self.go(0, 40))
+        type(self.device).objects.filter(pk=self.device.pk).update(is_active=False)
+        self.assertFalse(self.go(5, 40))
+
+    def test_a_clock_set_back_begins_the_wait_again(self):
+        self.rule(0, threshold=50)
+        self.go(0, 40)
+        self.assertTrue(self.go(3600, 60))                           # an hour fast: over since then
+        self.assertTrue(self.go(5, 60))
+        self.assertFalse(self.go(35, 60))

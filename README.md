@@ -6669,6 +6669,9 @@ from which device, how late) is logged. The server side is built; the push trans
   own, restored when they answer (defect 3). A clearance says why. The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
+  A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.alarms._over_for`,
+  `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
+  alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the
   escalation time and the delivery attempts (Alarm severity rules, one row each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
   30 s, 30 min, 5), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze

@@ -35,6 +35,7 @@ from datetime import timedelta
 from django.db import connection, transaction
 from django.utils import timezone
 
+from core import elapsed
 from farm.water import parameters as water_parameters, read as water_read, sources as water_sources
 from farm.water.parameters import PH
 
@@ -216,9 +217,22 @@ class OxygenPass:
         return self._known
 
 
-def evaluate(now=None, oxygen=None):
+def _over_for(event, now, delay):
+    """Whether an open event's rule has not held on any pass for `delay`: since the first pass that saw it over, kept on the
+    event (from `now` again when that lies ahead of a clock set back since: core.elapsed)."""
+    if event.clear_since is None or elapsed.ahead(event.clear_since, now):
+        event.clear_since = now
+        if delay:
+            event.save(update_fields=['clear_since'])
+    return now - event.clear_since >= delay
+
+
+def evaluate(now=None, oxygen=None, off_delay=None):
     """Checks every active rule now, after closing the events of the rules switched off (`close_switched_off`); returns
-    how many events opened and closed. `oxygen`: the pass's OxygenPass (one made here without it)."""
+    how many events opened and closed. `oxygen`: the pass's OxygenPass (one made here without it). `off_delay(severity)`:
+    how long a rule must be over before its event closes (the severity's "Clear after", alarms.rules: what the pass and
+    check_sensors give; without it at once), so a value on its threshold is one alarm, not one every few seconds (audit of
+    2026-12-26, section D). Opening never waits for it, nor does an event whose place, fish, device or rule is gone."""
     now = now or timezone.now()
     oxygen = oxygen or OxygenPass(now)
     opened_count = 0
@@ -265,8 +279,8 @@ def evaluate(now=None, oxygen=None):
                 state = _there(states[channel.channel_no], binding)
                 holds, value = _holds(rule, channel, state, online[channel.device_id].online, now, event is not None,
                                       binding, watches)
-                holds = holds and (fished is None or place_of(binding) in fished) and (
-                    known is None or place_of(binding) not in known)
+                fishless = fished is not None and place_of(binding) not in fished
+                holds = holds and not fishless and (known is None or place_of(binding) not in known)
                 if holds and event is not None and _raised_since(rule, event):
                     close(event, now)
                     closed_count += 1
@@ -276,9 +290,10 @@ def evaluate(now=None, oxygen=None):
                                               peak=value)
                     opened_count += 1
                 elif holds:
-                    event.peak = _further(rule, event, value)
-                    event.save(update_fields=['peak'])
-                elif event is not None:
+                    event.peak, event.clear_since = _further(rule, event, value), None
+                    event.save(update_fields=['peak', 'clear_since'])
+                elif event is not None and (fishless or _over_for(
+                        event, now, off_delay(rule.severity) if off_delay is not None else timedelta())):
                     close(event, now)
                     closed_count += 1
     return opened_count, closed_count

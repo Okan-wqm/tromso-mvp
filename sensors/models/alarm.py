@@ -128,6 +128,8 @@ class AlarmEvent(models.Model):
     opened_at = models.DateTimeField(_('Opened at'))
     closed_at = models.DateTimeField(_('Closed at'), null=True, blank=True)
     peak = models.FloatField(_('Furthest value'), null=True, blank=True)
+    # Open, its rule no longer holding since this pass: it closes once that has lasted its severity's "Clear after".
+    clear_since = models.DateTimeField(_('Over since'), null=True, blank=True)
 
     objects = SealedManager()
 

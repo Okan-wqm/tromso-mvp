@@ -92,6 +92,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
                                       scope_version=compute.scope_version(current.kind))
         current.deadline_on = compute.deadline(current)
         current.filed_late = (periods.oslo_today(submitted_at) > current.deadline_on) if current.deadline_on else False
+        early = compute.before_its_end(current.kind, current.period, submitted_at)
         current.submitted_at, current.submitted_by = submitted_at, user
         current.channel, current.reference = channel, reference.strip()
         current.authority_id = authority_id.strip()
@@ -110,6 +111,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
                                                                             current.deadline_on.isoformat()],
                 str(Report._meta.get_field('filed_late').verbose_name): [None, audit.message(
                     _('Yes') if current.filed_late else _('No'))],
+                **({str(_('Filed before the period ended')): [None, audit.message(_('Yes'))]} if early else {}),
                 **({str(_('Not ready when filed')): [None, ' '.join(logged)]} if logged else {}),
                 **({str(_('Open questions acknowledged')): [None, '; '.join(
                     f'{question.code}: {question.question}' for question in unconfirmed)]} if unconfirmed else {}),

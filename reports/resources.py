@@ -268,6 +268,7 @@ class ReportResource(Resource):
             'filed': filed,
             'deadline': deadline,
             'overdue': deadline is not None and report.submitted_at is None and periods.oslo_today() > deadline,
+            'filed_early': bool(filed) and compute.before_its_end(report.kind, report.period, report.submitted_at),
             'differences': services.differences(report) if filed else None,
             'corrections': report.corrections.filter(is_deleted=False).order_by('created_at'),
             'can_submit': report.submitted_at is None and request.user.has_perm(cls.perm('change')),

@@ -1,9 +1,11 @@
 """Each kind of report's computation from the farm's records (one module per kind) and the one entry point the pages,
 the exports, the filing and the "still matches?" check all call, so they cannot disagree."""
+from django.utils import formats
 from django.utils.translation import gettext as _
 
 from core import sealing
 
+from .. import periods
 from ..kinds import KINDS, ReportKind
 from . import biomass, cleaner, lice, notices, slaughter, smolt
 from .common import FORMAT_VERSION, Result, content_hash, fingerprint, flatten  # noqa: F401
@@ -61,6 +63,17 @@ def scope(report, version=None):
     return SCOPE[report.kind](report, version or scope_version(report.kind))
 
 
+# The kinds filed while their period runs, as their rules ask: the lice week and the planned slaughter.
+FILED_WITHIN = (ReportKind.SEA_LICE, ReportKind.SLAUGHTER_PLANNED)
+
+
+def before_its_end(kind, period, moment=None):
+    """Whether a report of `kind` for `period` filed at `moment` (default: now) is filed before the period is over (the day in
+    Oslo), so that its figures cannot be whole: such a filing is warned of, logged, and leaves the report owed until it is
+    corrected (HRP-9). Never one of FILED_WITHIN, nor a notice."""
+    return period is not None and kind not in FILED_WITHIN and periods.oslo_today(moment) <= period.end
+
+
 def compute(report):
     """The report's Result as the records give it now, with the contact person the authority can ask (every report
     names one, Mattilsynet's `kontaktperson`). Read as the system: a legal figure counts every unit, a sealed
@@ -71,6 +84,10 @@ def compute(report):
                                  'phone': report.contact_phone}
     if not all(value.strip() for value in result.content['contact'].values()):
         result.problems.append(_('Give the contact person’s name, e-mail and telephone (the Contact person tab).'))
+    if report.submitted_at is None and before_its_end(report.kind, report.period):
+        result.warnings.append(_('%(period)s is not over before the end of %(day)s: what is recorded after this moment is '
+                                 'not in the report. Filed now, it stays owed until it is corrected.') % {
+            'period': report.period.label(), 'day': formats.date_format(report.period.end, 'DATE_FORMAT')})
     return result
 
 

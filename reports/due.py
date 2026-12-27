@@ -20,6 +20,7 @@ from core import sealing
 from core.platform import correction_window_days
 
 from farm.health import diseases, notices
+from django.utils import formats
 from django.utils.translation import gettext as _, gettext_lazy
 
 from farm.models import (
@@ -164,9 +165,17 @@ def due(today=None):
 
 
 class Existing(dict):
-    """The reports started, by key, and the keys a person closed with a reason (DueClosure): neither is owed."""
+    """The reports started, by key, their corrections, and the keys a person closed with a reason (DueClosure)."""
     closed = frozenset()
     done = {}
+    corrections = {}
+
+    def standing(self, report):
+        """(what was filed last, the draft after it) of the report and its corrections; None for the one there is not."""
+        filed = None
+        while report is not None and report.submitted_at is not None:
+            filed, report = report, self.corrections.get(report.pk)
+        return filed, report
 
 
 def _existing():
@@ -176,7 +185,11 @@ def _existing():
                   for record in OutsideDutyDone.objects.select_related('recorded_by')}
     index.closed = frozenset((closure.kind, closure.site_id, closure.facility_id, closure.period_start, None)
                              for closure in DueClosure.objects.all())
-    for report in Report.objects.filter(corrects__isnull=True):
+    index.corrections = {}
+    for report in Report.objects.all():
+        if report.corrects_id is not None:
+            index.corrections[report.corrects_id] = report
+            continue
         key = (report.kind, report.site_id, report.facility_id, report.period_start,
                report.health_event_id or report.escape_id)
         index[key] = report
@@ -184,15 +197,19 @@ def _existing():
 
 
 def _row(kind, place, period, today, existing, event=None):
-    """The row of a report owed, or None when it was filed already."""
+    """The row of a report owed, or None when it was filed already. One filed before its period was over is owed until it is
+    corrected (compute.before_its_end)."""
     key = (kind, place.pk if isinstance(place, Site) else None,
            place.pk if kind == ReportKind.SLAUGHTER_PLANNED else None, period.start if period else None,
            event.pk if event is not None else None)
-    report = existing.get(key)
-    if report is not None and report.submitted_at is not None or key in existing.closed:
+    filed, draft = existing.standing(existing.get(key))
+    if key in existing.closed or filed is not None and not compute.before_its_end(kind, period, filed.submitted_at):
         return None
     deadline = compute.deadline_of(kind, place, period)          # the one deadline (F-101)
-    return DueRow(kind, place, period, deadline, deadline is not None and today > deadline, report, event)
+    return DueRow(kind, place, period, deadline, deadline is not None and today > deadline, draft, event,
+                  corrects=filed if draft is None else None,
+                  note=_('filed on %(day)s, before the period was over') % {'day': formats.date_format(
+                      periods.oslo_today(filed.submitted_at), 'DATE_FORMAT')} if filed is not None else '')
 
 
 def _site(site, today, existing, found):

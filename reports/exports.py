@@ -8,7 +8,7 @@ import io
 
 from django.utils.translation import gettext
 
-from core.dbgrid import formula_safe
+from core import csvfile
 
 from .kinds import ReportKind
 
@@ -188,12 +188,12 @@ def api_json(report, content):
 
 def csv_text(report, content):
     """The report as CSV: one row per field, `section,field,value`; free text guarded against spreadsheet formulas,
-    numbers left as numbers."""
+    numbers left as numbers, a negative one too (core.csvfile.guarded)."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator='\n')
     writer.writerow(['section', 'field', 'value'])
     for section, field, value in rows(report, content):
-        writer.writerow([section, field, formula_safe(value) if isinstance(value, str) else value])
+        writer.writerow([section, field, csvfile.guarded(value)])
     return out.getvalue()
 
 

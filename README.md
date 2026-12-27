@@ -5494,7 +5494,7 @@ the planned slaughter, which are filed within or before theirs) is warned of on 
 ended" in the log; the due list keeps it, with the day it was filed, until its correction is filed after the period ended. A **correction** has no deadline of its own: whether the report came in time is the first filing's.
 
 **Exports** (Read): a printable page, CSV (section, the authority's field name, value; text guarded against spreadsheet formulas,
-numbers left numbers) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting
+numbers left numbers, a negative one too) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting
 API**, validated in the tests against its OpenAPI. They are built from the frozen content once the report is filed, else from
 the records now, and say which.
 

@@ -108,13 +108,13 @@
    ],
    "rows": [
     {
-     "key": "4e086d13-3f5c-406f-9767-8305bf88dfad",
+     "key": "073ddcfc-479b-497e-a557-d592248f6900",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/4e086d13-3f5c-406f-9767-8305bf88dfad/",
+       "href": "/operations/tasks/recurring/073ddcfc-479b-497e-a557-d592248f6900/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -177,7 +177,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/4e086d13-3f5c-406f-9767-8305bf88dfad/delete/",
+       "href": "/operations/tasks/recurring/073ddcfc-479b-497e-a557-d592248f6900/delete/",
        "label": "Delete Test filter wash",
        "icon": "trash",
        "danger": true
@@ -185,13 +185,13 @@
      ]
     },
     {
-     "key": "6126ce90-a860-4132-b1a4-23950d8127bc",
+     "key": "51ac224d-a2d3-4125-b73b-3eb1bdc2ee96",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/6126ce90-a860-4132-b1a4-23950d8127bc/",
+       "href": "/operations/tasks/recurring/51ac224d-a2d3-4125-b73b-3eb1bdc2ee96/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -255,7 +255,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/6126ce90-a860-4132-b1a4-23950d8127bc/delete/",
+       "href": "/operations/tasks/recurring/51ac224d-a2d3-4125-b73b-3eb1bdc2ee96/delete/",
        "label": "Delete Test oxygen round",
        "icon": "trash",
        "danger": true
@@ -263,13 +263,13 @@
      ]
     },
     {
-     "key": "d7283089-f48a-4803-89a9-f4a07a87b02c",
+     "key": "3c61097f-4a09-47ff-bd25-c6834c0ed641",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/d7283089-f48a-4803-89a9-f4a07a87b02c/",
+       "href": "/operations/tasks/recurring/3c61097f-4a09-47ff-bd25-c6834c0ed641/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -332,7 +332,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/d7283089-f48a-4803-89a9-f4a07a87b02c/delete/",
+       "href": "/operations/tasks/recurring/3c61097f-4a09-47ff-bd25-c6834c0ed641/delete/",
        "label": "Delete Test round",
        "icon": "trash",
        "danger": true
@@ -1428,13 +1428,505 @@
      ]
     },
     {
-     "key": "4261f35a-9713-4bda-84d3-72c36639b68a",
+     "key": "fd7b9e58-812a-4295-a1d1-c105fa65cd1c",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T1",
+       "href": "/authority-questions/fd7b9e58-812a-4295-a1d1-c105fa65cd1c/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Which category takes a dead fish whose cause is unknown, or stress, starvation, cannibalism or a genetic cause? And a fish culled at grading because it is small, deformed or grows poorly?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: a loss whose cause is not in the categories (LAW-1)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Open"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/fd7b9e58-812a-4295-a1d1-c105fa65cd1c/",
+       "label": "Edit T1",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/fd7b9e58-812a-4295-a1d1-c105fa65cd1c/delete/",
+       "label": "Delete T1",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "eec847f9-e3f8-48d9-9e36-0ebfc360f78f",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T2",
+       "href": "/authority-questions/eec847f9-e3f8-48d9-9e36-0ebfc360f78f/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Under tap, or elsewhere, does a farm report fish a recount or an emptied unit found missing (before: tellefeil and uforklarlig), and fish found above the book?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: count corrections and unaccounted fish (LAW-1)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Open"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/eec847f9-e3f8-48d9-9e36-0ebfc360f78f/",
+       "label": "Edit T2",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/eec847f9-e3f8-48d9-9e36-0ebfc360f78f/delete/",
+       "label": "Delete T2",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "faae6195-64e2-4ab0-be41-5c3716ede5b3",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T3",
+       "href": "/authority-questions/faae6195-64e2-4ab0-be41-5c3716ede5b3/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Are whole batches slaughtered and then destroyed or ensiled “avliving” with their cause, or “utkast slakteri”? In the form before January 2027, are they “utkast” (antall kasserte fisk)?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass: fish harvested and then destroyed or ensiled (HRP-3)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Open"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/faae6195-64e2-4ab0-be41-5c3716ede5b3/",
+       "label": "Edit T3",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/faae6195-64e2-4ab0-be41-5c3716ede5b3/delete/",
+       "label": "Delete T3",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "a150e288-9e90-4985-a146-12dc800c8da7",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T4",
+       "href": "/authority-questions/a150e288-9e90-4985-a146-12dc800c8da7/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "From January 2027, is the earlier monthly form (stock, harvest, feed) still filed beside the daily losses and holdings, or do “tap” and “beholdning” replace it?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: which form (LAW-1, D-12)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Open"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/a150e288-9e90-4985-a146-12dc800c8da7/",
+       "label": "Edit T4",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/a150e288-9e90-4985-a146-12dc800c8da7/delete/",
+       "label": "Delete T4",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "07d8f2d4-8918-4ea7-bc39-3d570d37cf29",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T5",
+       "href": "/authority-questions/07d8f2d4-8918-4ea7-bc39-3d570d37cf29/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Do hatcheries and other land sites, and the cleaner fish of a sea site, report losses and holdings per day too?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: land sites, hatcheries and cleaner fish (LAW-1)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Open"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/07d8f2d4-8918-4ea7-bc39-3d570d37cf29/",
+       "label": "Edit T5",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/07d8f2d4-8918-4ea7-bc39-3d570d37cf29/delete/",
+       "label": "Delete T5",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "58374856-7cbc-4b28-99b8-11923ab956c8",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T6",
+       "href": "/authority-questions/58374856-7cbc-4b28-99b8-11923ab956c8/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "May the average weight of a day be the farm’s estimate from its feeding between two weighings, as the biomass at the month’s end is?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: the average weight of a day (D-7)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Open"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/58374856-7cbc-4b28-99b8-11923ab956c8/",
+       "label": "Edit T6",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/58374856-7cbc-4b28-99b8-11923ab956c8/delete/",
+       "label": "Delete T6",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/4261f35a-9713-4bda-84d3-72c36639b68a/",
+       "href": "/authority-questions/5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1495,14 +1987,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/4261f35a-9713-4bda-84d3-72c36639b68a/",
+       "href": "/authority-questions/5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3/",
        "label": "Edit TQ1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/4261f35a-9713-4bda-84d3-72c36639b68a/delete/",
+       "href": "/authority-questions/5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3/delete/",
        "label": "Delete TQ1",
        "icon": "trash",
        "danger": true
@@ -1510,13 +2002,13 @@
      ]
     },
     {
-     "key": "a0da03b9-55b7-41bc-8320-5b56a919b1ab",
+     "key": "08477326-9b70-43a8-bc75-c9d58d024331",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/a0da03b9-55b7-41bc-8320-5b56a919b1ab/",
+       "href": "/authority-questions/08477326-9b70-43a8-bc75-c9d58d024331/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1581,14 +2073,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/a0da03b9-55b7-41bc-8320-5b56a919b1ab/",
+       "href": "/authority-questions/08477326-9b70-43a8-bc75-c9d58d024331/",
        "label": "Edit TQ2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/a0da03b9-55b7-41bc-8320-5b56a919b1ab/delete/",
+       "href": "/authority-questions/08477326-9b70-43a8-bc75-c9d58d024331/delete/",
        "label": "Delete TQ2",
        "icon": "trash",
        "danger": true
@@ -1678,7 +2170,7 @@
        "label": "All sites"
       },
       {
-       "value": "9c136109-16fa-4aea-9ca5-bb39905e6f60",
+       "value": "6ca97022-521f-4fc1-a179-479794cddc73",
        "label": "Test Site North"
       }
      ],
@@ -1695,11 +2187,11 @@
        "label": "All species"
       },
       {
-       "value": "4714b15f-d886-48f1-8d60-61821f0bcc26",
+       "value": "fbb89b41-2402-42c4-af8e-a70374a5bf51",
        "label": "Atlantic salmon"
       },
       {
-       "value": "9a9f2708-a7da-4577-a41c-3ed3c89a9098",
+       "value": "be986607-1809-4275-8991-b6cb774a7a16",
        "label": "Test rainbow trout"
       }
      ],
@@ -1766,13 +2258,13 @@
    ],
    "rows": [
     {
-     "key": "2968fada-0b78-48b4-bb94-ed3694573d0f",
+     "key": "c2750874-81fb-4155-8904-54e6ebd43653",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/2968fada-0b78-48b4-bb94-ed3694573d0f/view/",
+       "href": "/research/experiments/c2750874-81fb-4155-8904-54e6ebd43653/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1843,7 +2335,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/2968fada-0b78-48b4-bb94-ed3694573d0f/",
+       "href": "/research/experiments/c2750874-81fb-4155-8904-54e6ebd43653/",
        "label": "Edit Test started trial",
        "icon": "pencil",
        "danger": false
@@ -1851,13 +2343,13 @@
      ]
     },
     {
-     "key": "8b68c4e7-17db-40dc-99e7-8178abed4c9f",
+     "key": "afd12a54-9f9c-48c3-9bdb-230cdc7984af",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/view/",
+       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1928,14 +2420,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/",
+       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/",
        "label": "Edit Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/delete/",
+       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/delete/",
        "label": "Delete Test trial",
        "icon": "trash",
        "danger": true
@@ -1943,13 +2435,13 @@
      ]
     },
     {
-     "key": "af3fe669-bb99-40ac-bbd7-3eb68b9d1922",
+     "key": "5a2e264a-9b7a-410d-857a-b31bbb2bdd58",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/af3fe669-bb99-40ac-bbd7-3eb68b9d1922/view/",
+       "href": "/research/experiments/5a2e264a-9b7a-410d-857a-b31bbb2bdd58/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2020,14 +2512,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/af3fe669-bb99-40ac-bbd7-3eb68b9d1922/",
+       "href": "/research/experiments/5a2e264a-9b7a-410d-857a-b31bbb2bdd58/",
        "label": "Edit Test light trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/af3fe669-bb99-40ac-bbd7-3eb68b9d1922/delete/",
+       "href": "/research/experiments/5a2e264a-9b7a-410d-857a-b31bbb2bdd58/delete/",
        "label": "Delete Test light trial",
        "icon": "trash",
        "danger": true
@@ -2035,13 +2527,13 @@
      ]
     },
     {
-     "key": "ba2645f4-3dcb-4478-9f72-c8477cb6095d",
+     "key": "5420a1d2-d3f5-4b6e-a784-4a381844401f",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/view/",
+       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2112,14 +2604,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/",
+       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/",
        "label": "Edit Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/delete/",
+       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/delete/",
        "label": "Delete Test diet trial",
        "icon": "trash",
        "danger": true
@@ -2214,7 +2706,7 @@
        "label": "All sites"
       },
       {
-       "value": "9c136109-16fa-4aea-9ca5-bb39905e6f60",
+       "value": "6ca97022-521f-4fc1-a179-479794cddc73",
        "label": "Test Site North"
       }
      ],
@@ -2231,11 +2723,11 @@
        "label": "All species"
       },
       {
-       "value": "4714b15f-d886-48f1-8d60-61821f0bcc26",
+       "value": "fbb89b41-2402-42c4-af8e-a70374a5bf51",
        "label": "Atlantic salmon"
       },
       {
-       "value": "9a9f2708-a7da-4577-a41c-3ed3c89a9098",
+       "value": "be986607-1809-4275-8991-b6cb774a7a16",
        "label": "Test rainbow trout"
       }
      ],
@@ -2302,13 +2794,13 @@
    ],
    "rows": [
     {
-     "key": "8b68c4e7-17db-40dc-99e7-8178abed4c9f",
+     "key": "afd12a54-9f9c-48c3-9bdb-230cdc7984af",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/view/",
+       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2379,14 +2871,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/",
+       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/",
        "label": "Edit Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/delete/",
+       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/delete/",
        "label": "Delete Test trial",
        "icon": "trash",
        "danger": true
@@ -2394,13 +2886,13 @@
      ]
     },
     {
-     "key": "ba2645f4-3dcb-4478-9f72-c8477cb6095d",
+     "key": "5420a1d2-d3f5-4b6e-a784-4a381844401f",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/view/",
+       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2471,14 +2963,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/",
+       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/",
        "label": "Edit Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/delete/",
+       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/delete/",
        "label": "Delete Test diet trial",
        "icon": "trash",
        "danger": true
@@ -2573,7 +3065,7 @@
        "label": "All sites"
       },
       {
-       "value": "9c136109-16fa-4aea-9ca5-bb39905e6f60",
+       "value": "6ca97022-521f-4fc1-a179-479794cddc73",
        "label": "Test Site North"
       }
      ],
@@ -2590,11 +3082,11 @@
        "label": "All species"
       },
       {
-       "value": "4714b15f-d886-48f1-8d60-61821f0bcc26",
+       "value": "fbb89b41-2402-42c4-af8e-a70374a5bf51",
        "label": "Atlantic salmon"
       },
       {
-       "value": "9a9f2708-a7da-4577-a41c-3ed3c89a9098",
+       "value": "be986607-1809-4275-8991-b6cb774a7a16",
        "label": "Test rainbow trout"
       }
      ],
@@ -2661,13 +3153,13 @@
    ],
    "rows": [
     {
-     "key": "d3df92f4-5f05-4fbe-8035-8ae2dc858b14",
+     "key": "63b7c7b5-13ec-4d98-9d39-d00b235c45a8",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/d3df92f4-5f05-4fbe-8035-8ae2dc858b14/view/",
+       "href": "/research/experiments/63b7c7b5-13ec-4d98-9d39-d00b235c45a8/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2743,14 +3235,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/d3df92f4-5f05-4fbe-8035-8ae2dc858b14/",
+       "href": "/research/experiments/63b7c7b5-13ec-4d98-9d39-d00b235c45a8/",
        "label": "Edit Test design kept",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/d3df92f4-5f05-4fbe-8035-8ae2dc858b14/delete/",
+       "href": "/research/experiments/63b7c7b5-13ec-4d98-9d39-d00b235c45a8/delete/",
        "label": "Delete Test design kept",
        "icon": "trash",
        "danger": true

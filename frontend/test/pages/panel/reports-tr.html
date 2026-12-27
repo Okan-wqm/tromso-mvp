@@ -8,7 +8,7 @@
   <title>Yasal raporlar · Suderra</title>
   <script src="/static/js/nav-boot.js?v=1798405236"></script>
   <link rel="icon" href="/static/favicon.svg?v=1798402726" type="image/svg+xml">
-  <script type="importmap" nonce="edEW3WJDhU_Tl2HF8sh6pQ">{"imports": {"/static/js/announce.js": "/static/js/announce.js?v=1798405236", "/static/js/auth.js": "/static/js/auth.js?v=1798405236", "/static/js/cardfit.js": "/static/js/cardfit.js?v=1798405236", "/static/js/chartframe.js": "/static/js/chartframe.js?v=1798405236", "/static/js/collapse.js": "/static/js/collapse.js?v=1798405236", "/static/js/components.js": "/static/js/components.js?v=1798405236", "/static/js/date-input.js": "/static/js/date-input.js?v=1798405236", "/static/js/designer.js": "/static/js/designer.js?v=1798405236", "/static/js/dom.js": "/static/js/dom.js?v=1798405236", "/static/js/field-note.js": "/static/js/field-note.js?v=1798405236", "/static/js/grid/history.js": "/static/js/grid/history.js?v=1798405236", "/static/js/grid/keyboard.js": "/static/js/grid/keyboard.js?v=1798405236", "/static/js/grid/layout.js": "/static/js/grid/layout.js?v=1798405236", "/static/js/grid/types.js": "/static/js/grid/types.js?v=1798405236", "/static/js/nav-boot.js": "/static/js/nav-boot.js?v=1798405236", "/static/js/poll.js": "/static/js/poll.js?v=1798405236", "/static/js/roster.js": "/static/js/roster.js?v=1798405236", "/static/js/shell.js": "/static/js/shell.js?v=1798405236", "/static/js/strip.js": "/static/js/strip.js?v=1798405236", "/static/js/wall.js": "/static/js/wall.js?v=1798405236", "/static/js/wall/slots.js": "/static/js/wall/slots.js?v=1798405236", "/static/js/windows.js": "/static/js/windows.js?v=1798405236"}}</script>
+  <script type="importmap" nonce="m54iYkIGG9fdmWvEJ8WOXQ">{"imports": {"/static/js/announce.js": "/static/js/announce.js?v=1798405236", "/static/js/auth.js": "/static/js/auth.js?v=1798405236", "/static/js/cardfit.js": "/static/js/cardfit.js?v=1798405236", "/static/js/chartframe.js": "/static/js/chartframe.js?v=1798405236", "/static/js/collapse.js": "/static/js/collapse.js?v=1798405236", "/static/js/components.js": "/static/js/components.js?v=1798405236", "/static/js/date-input.js": "/static/js/date-input.js?v=1798405236", "/static/js/designer.js": "/static/js/designer.js?v=1798405236", "/static/js/dom.js": "/static/js/dom.js?v=1798405236", "/static/js/field-note.js": "/static/js/field-note.js?v=1798405236", "/static/js/grid/history.js": "/static/js/grid/history.js?v=1798405236", "/static/js/grid/keyboard.js": "/static/js/grid/keyboard.js?v=1798405236", "/static/js/grid/layout.js": "/static/js/grid/layout.js?v=1798405236", "/static/js/grid/types.js": "/static/js/grid/types.js?v=1798405236", "/static/js/nav-boot.js": "/static/js/nav-boot.js?v=1798405236", "/static/js/poll.js": "/static/js/poll.js?v=1798405236", "/static/js/roster.js": "/static/js/roster.js?v=1798405236", "/static/js/shell.js": "/static/js/shell.js?v=1798405236", "/static/js/strip.js": "/static/js/strip.js?v=1798405236", "/static/js/wall.js": "/static/js/wall.js?v=1798405236", "/static/js/wall/slots.js": "/static/js/wall/slots.js?v=1798405236", "/static/js/windows.js": "/static/js/windows.js?v=1798405236"}}</script>
   <link rel="stylesheet" href="/static/css/fonts.css?v=1798402726">
   <link rel="stylesheet" href="/static/css/tokens.css?v=1798405235">
   <link rel="stylesheet" href="/static/css/base.css?v=1798402726">
@@ -253,6 +253,20 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>
 </svg>
 <span class="rail-label">Kuruma sorular</span>
+          
+        </a>
+        
+        <a class="rail-link" href="/loss-causes/" title="Kayıp nedenleri" data-area="neutral">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>
+</svg>
+<span class="rail-label">Kayıp nedenleri</span>
+          
+        </a>
+        
+        <a class="rail-link" href="/loss-categories/" title="Kayıp kategorileri" data-area="neutral">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>
+</svg>
+<span class="rail-label">Kayıp kategorileri</span>
           
         </a>
         
@@ -570,7 +584,7 @@
 <label class="sr-only" for="list-search">Ara: yasal raporlar</label><input id="list-search" type="search" name="q" value="" placeholder="Saha, kesimhane veya makbuza göre ara"></div>
     <label><span class="sr-only">Saha</span><select name="site">
       <option value="">Tüm sahalar</option>
-      <option value="9c136109-16fa-4aea-9ca5-bb39905e6f60">Test Site North</option><option value="3d57fb33-4900-4b4e-aa9c-ded89d2211d8">Test Site South</option>
+      <option value="6ca97022-521f-4fc1-a179-479794cddc73">Test Site North</option><option value="89667af0-8562-4ab7-8d94-531b21d97d92">Test Site South</option>
     </select></label>
     <label><span class="sr-only">Durum</span><select name="status">
       <option value="">Tüm durumlar</option>
@@ -603,7 +617,7 @@ Yeni yasal rapor</a>
 
 <section class="ui-plate" data-span="12" aria-labelledby="setup-title">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="setup-title">Raporlar için kurulmamış</h2></div>
-  <ul class="ui-list" role="list"><li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="/sites/9c136109-16fa-4aea-9ca5-bb39905e6f60/">Test Site North (TSN)</a> · üretim biçimi yok, rapor başlangıç tarihi yok, Atlantic salmon (SAL) için resmî kod yok</span></span></li><li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="/sites/3d57fb33-4900-4b4e-aa9c-ded89d2211d8/">Test Site South (TSS)</a> · üretim biçimi yok, rapor başlangıç tarihi yok, Atlantic salmon (SAL) için resmî kod yok</span></span></li></ul>
+  <ul class="ui-list" role="list"><li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="/sites/6ca97022-521f-4fc1-a179-479794cddc73/">Test Site North (TSN)</a> · üretim biçimi yok, rapor başlangıç tarihi yok, Atlantic salmon (SAL) için resmî kod yok</span></span></li><li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="/sites/89667af0-8562-4ab7-8d94-531b21d97d92/">Test Site South (TSS)</a> · üretim biçimi yok, rapor başlangıç tarihi yok, Atlantic salmon (SAL) için resmî kod yok</span></span></li></ul>
 </section>
 
 
@@ -617,39 +631,39 @@ Yeni yasal rapor</a>
       <tbody>
         
         <tr>
-          <th scope="row"><span class="ui-cell-strong"><a href="/reports/dd774153-5bfa-4de4-9b5b-ef3e72657a8b/view/">Deniz biti</a></span><span class="ui-cell-sub">Test Site South (TSS)</span></th>
+          <th scope="row"><span class="ui-cell-strong"><a href="/reports/b75242b9-eeab-4e91-9a19-1f9d37ff3c23/view/">Deniz biti</a></span><span class="ui-cell-sub">Test Site South (TSS)</span></th>
           <td>2026 yılının 48. haftası</td>
           <td class="nowrap">01.12.2026</td>
           <td class="nowrap"><span class="ui-chip" data-status="note"><span>Taslak</span></span>
 </td>
           <td class="ui-actions"><div class="ui-row-actions">
-            <a class="icon-button" href="/reports/dd774153-5bfa-4de4-9b5b-ef3e72657a8b/" aria-label="Raporu düzenle" title="Raporu düzenle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>
+            <a class="icon-button" href="/reports/b75242b9-eeab-4e91-9a19-1f9d37ff3c23/" aria-label="Raporu düzenle" title="Raporu düzenle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>
 </svg>
 </a>
-            <a class="icon-button icon-button-danger" href="/reports/dd774153-5bfa-4de4-9b5b-ef3e72657a8b/delete/" aria-label="Taslağı at" title="Taslağı at"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            <a class="icon-button icon-button-danger" href="/reports/b75242b9-eeab-4e91-9a19-1f9d37ff3c23/delete/" aria-label="Taslağı at" title="Taslağı at"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
 </svg>
 </a>
           </div></td>
         </tr>
         
         <tr>
-          <th scope="row"><span class="ui-cell-strong"><a href="/reports/f5fb4bc2-9c35-4044-bb0f-cca6716c6861/view/">Aylık biyokütle</a></span><span class="ui-cell-sub">Test Site North (TSN)</span></th>
+          <th scope="row"><span class="ui-cell-strong"><a href="/reports/07488a81-8ad9-499d-b4d8-3b312ad381cb/view/">Aylık biyokütle</a></span><span class="ui-cell-sub">Test Site North (TSN)</span></th>
           <td>Kasım 2026</td>
           <td class="nowrap">07.12.2026</td>
           <td class="nowrap"><span class="ui-chip" data-status="note"><span>Taslak</span></span>
 </td>
           <td class="ui-actions"><div class="ui-row-actions">
-            <a class="icon-button" href="/reports/f5fb4bc2-9c35-4044-bb0f-cca6716c6861/" aria-label="Raporu düzenle" title="Raporu düzenle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>
+            <a class="icon-button" href="/reports/07488a81-8ad9-499d-b4d8-3b312ad381cb/" aria-label="Raporu düzenle" title="Raporu düzenle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>
 </svg>
 </a>
-            <a class="icon-button icon-button-danger" href="/reports/f5fb4bc2-9c35-4044-bb0f-cca6716c6861/delete/" aria-label="Taslağı at" title="Taslağı at"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            <a class="icon-button icon-button-danger" href="/reports/07488a81-8ad9-499d-b4d8-3b312ad381cb/delete/" aria-label="Taslağı at" title="Taslağı at"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
 </svg>
 </a>
           </div></td>
         </tr>
         
         <tr data-status="critical">
-          <th scope="row"><span class="ui-cell-strong"><a href="/reports/f782986c-de1b-4a10-82c4-64d9594df3be/view/">Aylık biyokütle</a></span><span class="ui-cell-sub">Test Site South (TSS)</span></th>
+          <th scope="row"><span class="ui-cell-strong"><a href="/reports/15eca99c-2c5b-4702-ad99-93ae17a606e9/view/">Aylık biyokütle</a></span><span class="ui-cell-sub">Test Site South (TSS)</span></th>
           <td>Ekim 2026</td>
           <td class="nowrap">07.11.2026 <span class="ui-chip" data-status="critical"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.86 2h8.28L22 7.86v8.28L16.14 22H7.86L2 16.14V7.86z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
 <span>Gecikmiş</span></span>
@@ -657,17 +671,17 @@ Yeni yasal rapor</a>
           <td class="nowrap"><span class="ui-chip" data-status="note"><span>Taslak</span></span>
 </td>
           <td class="ui-actions"><div class="ui-row-actions">
-            <a class="icon-button" href="/reports/f782986c-de1b-4a10-82c4-64d9594df3be/" aria-label="Raporu düzenle" title="Raporu düzenle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>
+            <a class="icon-button" href="/reports/15eca99c-2c5b-4702-ad99-93ae17a606e9/" aria-label="Raporu düzenle" title="Raporu düzenle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>
 </svg>
 </a>
-            <a class="icon-button icon-button-danger" href="/reports/f782986c-de1b-4a10-82c4-64d9594df3be/delete/" aria-label="Taslağı at" title="Taslağı at"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+            <a class="icon-button icon-button-danger" href="/reports/15eca99c-2c5b-4702-ad99-93ae17a606e9/delete/" aria-label="Taslağı at" title="Taslağı at"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
 </svg>
 </a>
           </div></td>
         </tr>
         
         <tr>
-          <th scope="row"><span class="ui-cell-strong"><a href="/reports/8dc0e900-c748-454f-8d65-db90b3706a35/view/">Aylık biyokütle</a></span><span class="ui-cell-sub">Test Site North (TSN)</span></th>
+          <th scope="row"><span class="ui-cell-strong"><a href="/reports/cecd5f5f-eec2-458c-966a-9ac87d1c1915/view/">Aylık biyokütle</a></span><span class="ui-cell-sub">Test Site North (TSN)</span></th>
           <td>Eylül 2026</td>
           <td class="nowrap">07.10.2026</td>
           <td class="nowrap"><span class="ui-chip" data-status="ok"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>

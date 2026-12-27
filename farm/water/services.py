@@ -782,6 +782,10 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
         hours, hold, _cap, _tolerance = platform.degree_day_rules()
 
         def write():
+            # The row locked after the fish, as `void` locks a sample: of two corrections at once the second waits, then
+            # finds it voided and is told so, never the database's refusal of a second live row (WAT-C1).
+            if ProbeDay.objects.select_for_update().get(pk=row.pk).voided_at is not None:
+                raise ValidationError({NON_FIELD_ERRORS: _('This probe day is already voided.')})
             row.voided_at, row.voided_by, row.void_reason = timezone.now(), user, reason
             row.save(update_fields=['voided_at', 'voided_by', 'void_reason'])
             made = [each for each in _probe_rows([(target, row.point, row.system, clock)], [row.day], hours, hold,

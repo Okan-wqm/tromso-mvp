@@ -123,6 +123,13 @@ td.invitation form { margin-top: .375rem; }
   max-width: 52rem;
   margin-top: .5rem;
 }
+/* What a form says about itself, above its buttons (frontend/redraw.ts), and that it is being drawn again: on the buttons'
+   free side, so that nothing moves under a finger on its way. */
+.form-notes:not(:empty) { display: grid; gap: .625rem; max-width: 52rem; margin-top: .75rem; }
+.form-notes .form-error { margin: 0; }
+.form-notes .form-error :is(p, ul) { margin: 0 0 .25rem; }
+.form-notes .form-error ul { padding-left: 1.125rem; }
+.form-actions > .form-status { order: -1; margin: 0; margin-right: auto; align-self: center; color: var(--text-3); }
 /* A tab saved on its own (a row list, the history) shows its own buttons only: the record form's go with its fields. */
 .record-form:has(> .tab-panel):not(:has(> .tab-panel:not([hidden]))) > .form-actions { display: none; }
 
@@ -248,6 +255,7 @@ div.choices label { display: inline-flex; align-items: center; gap: .375rem; fon
   .contact-row .field { grid-column: 1 / -1; }
   .form-actions { justify-content: stretch; }
   .form-actions > * { flex: 1 1 auto; justify-content: center; }
+  .form-actions > .form-status { order: 1; flex-basis: 100%; }
 }
 
 /* Filters (activity log) */

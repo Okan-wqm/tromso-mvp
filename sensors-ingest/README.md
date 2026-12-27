@@ -44,7 +44,7 @@ that names the wrong role never writes (the data-layering audit, L-14).
   every broker connection is up; the body has the counters (`sessions`: new broker sessions since the start, of
   every reader it ran: a reconnect or a restart of the readers each adds one; `resumed`: those the broker resumed;
   `parked`, `park_full`, `stripped`: kept messages not written yet, `kept_lost`: kept messages lost since the start, `stale_acks`, `qos0_dropped`) and commit percentiles. `POST /decode` with
-  `{format, channels, payload, received_at?}` returns what the ingest would decode (the payload-format page's test box).
+  `{format, channels, payload, received_at?}` returns what the ingest would decode, for a person at the container: no page asks it.
 - The broker reloads `passwd`/`acl` within 5 s of `manage.py sensor_broker_sync` rewriting them
   (mosquitto/entrypoint.sh). A TLS listener for field devices goes in `mosquitto/conf.d/tls.conf`.
 

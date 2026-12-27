@@ -166,8 +166,9 @@ loop would otherwise take only when the old one's 7 days are over.
    dc --profile ops run --rm restore fetch latest /backups/restore
    dc --profile ops run --rm --entrypoint sh restore -c 'ls -l /backups/restore/backups/dumps/'
    ```
-4. Restore it (as the superuser: `timescaledb_pre_restore()`, `pg_restore --exit-on-error`, `timescaledb_post_restore()`,
-   `ANALYZE`; refused unless the database is empty), then compare every table's row count with the backup's:
+4. Restore it (as the superuser: `timescaledb_pre_restore()`, `pg_restore`, `timescaledb_post_restore()`, `ANALYZE`; refused
+   unless the database is empty; any error of `pg_restore` stops it, but the one row of TimescaleDB's own that the
+   database's first start had already written), then compare every table's row count with the backup's:
    ```
    dc --profile ops run --rm restore restore-dump /backups/restore/backups/dumps/balik-<time>.dump
    dc --profile ops run --rm restore verify-counts /backups/restore/backups/dumps/balik-<time>.dump.counts

@@ -1,6 +1,6 @@
 //! The internal HTTP listener (plan S7c): `GET /healthz` for the container health check and the Sensors overview,
-//! `POST /decode` for the payload-format page's "test with a payload" box (decode plus the time rule; no database,
-//! no secrets). Bound inside the compose network only, never published.
+//! `POST /decode`: what one message gives with a payload format (decode plus the time rule; no database, no secrets), for a
+//! person at the container; no page asks it. Bound inside the compose network only, never published.
 
 use crate::config::Config;
 use crate::model::{ChannelMap, Format};

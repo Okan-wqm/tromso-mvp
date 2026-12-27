@@ -173,5 +173,5 @@ password is the file its connection's `secret_file` names under `/run/secrets` (
 ## Golden payload vectors
 
 `sensors/tests/vectors.json` (made by the ingest branch, shared): a payload format, channels, a message and what
-decoding gives. Django does not decode messages (no second decoder); its "test with a payload" box asks the ingest's
-`POST /decode`.
+decoding gives. Django does not decode messages (no second decoder), and no page tries a payload yet: the ingest's
+`POST /decode` answers inside its container only.

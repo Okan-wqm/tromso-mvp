@@ -39,7 +39,7 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, models, transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
@@ -48,6 +48,7 @@ from django.utils.translation import gettext as _
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, softdelete
 from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, own_save_crossed, unchanged
+from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
 from .softdelete import plan_delete
 from .ui import is_next
@@ -721,10 +722,7 @@ class Resource:
     def search(cls, objects, query):
         """The records that match what was typed in the list's search box: by default those with the
         text in one of `search_fields`. A tab with a better search (full text, ranked) overrides it."""
-        condition = Q()
-        for field in cls.search_fields:
-            condition |= Q(**{f'{field}__icontains': query})
-        return objects.filter(condition)
+        return objects.filter(matching(query, *cls.search_fields))
 
     @classmethod
     def filter_list(cls, request, objects):

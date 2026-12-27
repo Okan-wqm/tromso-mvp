@@ -12,6 +12,7 @@ from django.views import i18n
 
 from .dates import company_zone, read_day
 from . import accountmail, audit, sealing
+from .find import matching
 from .language import account_language, is_supported, save_account_language
 from .models import AuditLog
 
@@ -72,7 +73,7 @@ def activity_log(request):
     filters = {key: request.GET.get(key, '').strip()
                for key in ('q', 'user', 'type', 'action', 'severity', 'from', 'to')}
     if filters['q']:
-        entries = entries.filter(entity_label__icontains=filters['q'])
+        entries = entries.filter(matching(filters['q'], 'entity_label'))
     if filters['user']:
         entries = entries.filter(user_name=filters['user'])
     if filters['type']:

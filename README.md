@@ -8633,6 +8633,10 @@ What one tab needed and the next ones will too lives in `core/`:
   "Tanks, ponds & cages" lists units.
 - `Resource.search`: what the list's search box does; by default the text in one of `search_fields`, a
   full-text search where a tab needs one (the library, `knowledge/search.py`).
+- `core/find.py`: what a search counts as the same letters, one rule for every search box, in the database
+  (`matching(query, *fields)`) and over rows already read (`matches(query, *texts)`): capitals and small letters; İ, I, ı
+  and i (İzmir is found by izmir and by IZMIR); a letter typed in two parts (Å as A and a ring) or in another form (the ₂ of
+  CO₂). Other marks count: cift does not find çift. No code uses `icontains` (`core/tests_find.py`).
 - `Resource.detail_template`: a read page for one record (`<prefix>/<id>/view/`, `templates/crud/detail.html`)
   for everyone who may read the tab, with Edit and Delete for those who may; the edit form needs the change
   permission, so a reader would otherwise see only the list (a library document, a knowledge entry).

@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from core.dates import company_zone
+from core.find import matching
 from core.models import in_tree_order
 from core.navigation import Badge
 from farm.clocks import clocks
@@ -267,9 +268,8 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         people = people.filter(pk__in=Posting.objects.filter(
             scope.overlapping(days[0], days[-1]), **{field_name: department}).values('employee'))
     if query:
-        people = people.filter(Q(employee_number__icontains=query) | Q(first_name__icontains=query)
-                               | Q(last_name__icontains=query) | Q(user__username__icontains=query)
-                               | Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query))
+        people = people.filter(matching(query, 'employee_number', 'first_name', 'last_name', 'user__username',
+                                        'user__first_name', 'user__last_name'))
     people = people.select_related('user').order_by('last_name', 'first_name', 'employee_number')
     paginator = Paginator(people, per_page)
     shown = paginator.get_page(page)

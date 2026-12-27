@@ -11,7 +11,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.management import call_command
@@ -439,6 +439,10 @@ class InvitationRecordTests(AccountMailCase):
         role.permissions.set(access.permissions().filter(codename='view_auditlog'))
         reader.groups.add(role)
         self.client.force_login(reader)
+        # a role that reads the log sees no row about an account at all (0-G12: the matrix offers no Users: Read) ...
+        self.assertNotContains(self.client.get(reverse('core:activity_log')), 'Not sent')
+        # ... and a person given that right by hand sees the row, still without the server's words
+        role.permissions.add(Permission.objects.get(codename='view_user', content_type__app_label='auth'))
         log = self.client.get(reverse('core:activity_log'))
         self.assertEqual(log.status_code, 200)
         self.assertContains(log, 'Not sent')

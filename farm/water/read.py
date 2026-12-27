@@ -612,6 +612,11 @@ class Manual(dict):
         self.peers = peers
         self.worked = worked
 
+    def without(self, code):
+        """The same without the measured `code`: its reading and the others of its minute."""
+        return Manual(*({each: value for each, value in found.items() if each != code} for found in (self, self.peers)),
+                      self.worked)
+
 
 @dataclass(frozen=True)
 class SampleTemperature:
@@ -3520,8 +3525,7 @@ def _tier_inputs(where, answer, manual):
     system_manual = [manual(each) for each in where.system]
     if not where.system_salinity:
         system_live.pop(parameters.SALINITY, None)
-        system_manual = [Manual({code: reading for code, reading in found.items() if code != parameters.SALINITY},
-                                found.worked) for found in system_manual]
+        system_manual = [found.without(parameters.SALINITY) for found in system_manual]
     return _live(where.own_targets, answer), [manual(each) for each in where.own], system_live, system_manual
 
 

@@ -49,7 +49,10 @@ One row per (channel, calibration epoch) of the live, active configuration, colu
 | `is_simulated` | bool | the device is a simulator or a test device: store its values flagged 128 (used nowhere) |
 
 Read it by column name, ordered by `channel_no, valid_from NULLS FIRST`. Left out: deleted or retired channels, deleted
-or inactive devices and connections, deleted payload formats. No credential is in the view.
+or inactive devices and connections, deleted payload formats. No credential is in the view. A row the ingest cannot
+read by (a format that is a list with no `item_name`, one object with no `value_path`, a value it does not know) leaves
+out that channel, named in the log; the device's topic stays subscribed and what it sends is a dead letter
+`no_channel_match`.
 
 ## Change notification
 

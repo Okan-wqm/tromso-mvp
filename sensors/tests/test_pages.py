@@ -182,6 +182,35 @@ class DevicePageTests(PagesCase):
         self.assertContains(response, 'Times in whole seconds cannot tell apart messages sent every second')
 
     def test_the_interval_cannot_pass_a_channels_heartbeat(self):
+    def test_a_format_its_channels_are_not_read_by_is_refused_and_names_them(self):
+        """ING-3: a list of items is read by the channels' item names, one object by their value paths. A device moved to
+        the other kind, or the format under it changed, left every channel without its field: nothing was stored. The
+        way over is said: retire the channels, change it, give each its new field."""
+        items = PayloadFormat.objects.create(name='Items', shape='array', name_key='n', value_key='v')
+        other = make_device(self.connection, self.format, self.site, code='OTHER', topic='farm/other')
+        make_channel(other, 'ph', code='PH-9')
+        make_channel(other, 'oxygen_mg_l', code='OLD', state='retired')
+        as_list = {'shape': 'array', 'name_key': 'n', 'value_key': 'v'}
+        response = self.client.post(url('payloadformat', 'edit', self.format.pk),
+                                    self.posted('payloadformat', self.format, **as_list))
+        self.assertContains(response, 'These channels have no item name, so a list of items gives them nothing: '
+                                      f'OTHER PH-9, {self.device.code} TEMPERATURE-C. Retire them')
+        response = self.client.post(url('device', 'edit', other.pk), self.posted('device', other, payload_format=items.pk))
+        self.assertContains(response, 'gives them nothing: OTHER PH-9.')
+        self.format.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((self.format.shape, other.payload_format), ('object', self.format))
+        # nothing else of either is held up, and once the channels are retired the change goes through
+        renamed = self.client.post(url('payloadformat', 'edit', self.format.pk),
+                                   self.posted('payloadformat', self.format, name='One object'))
+        self.assertEqual(renamed.status_code, 302)
+        Channel.objects.filter(device=other).update(state='retired')
+        moved = self.client.post(url('device', 'edit', other.pk), self.posted('device', other, payload_format=items.pk))
+        self.assertEqual(moved.status_code, 302)
+        back = self.client.post(url('payloadformat', 'edit', items.pk),
+                                self.posted('payloadformat', items, shape='object', name_key='', value_key=''))
+        self.assertEqual(back.status_code, 302, 'its only channels are retired')
+
         response = self.client.post(url('device', 'edit', self.device.pk),
                                     self.posted('device', self.device, expected_interval_s='120'))
         self.assertContains(response, 'TEMPERATURE-C stores at least every 60 seconds')

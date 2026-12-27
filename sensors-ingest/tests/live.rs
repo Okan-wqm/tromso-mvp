@@ -386,6 +386,36 @@ async fn what_waited_out_a_database_outage_does_not_look_new() {
     assert!(after.0 > before.0 && after.1 == Some(4.0), "the next live one is new: {after:?}");
 }
 
+/// ING-3: a payload format that no longer fits a device's channels (one object made a list, say) once unsubscribed the
+/// device, and what it sent meanwhile was nowhere. Its topic stays: every message is a reading or a dead letter.
+#[tokio::test]
+async fn a_device_whose_format_does_not_fit_its_channels_keeps_its_topic() {
+    let _g = serial();
+    let Some(w) = world(&format!("ingest-live-format-{}", Uuid::new_v4())).await else { return };
+    let a = admin(&w.url).await;
+    let topic = format!("live/format-{}", Uuid::new_v4());
+    let ch = undated(&a, &w.fx, 1, &topic, "all", 0.0).await;
+    let format = Uuid::from_u128(0xF301);
+    let run = start(&w.url, &w.secrets.0);
+    let wait = std::time::Duration::from_secs(5); // the configuration is looked at every 2 s
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    publish(&w.host, &[value(&topic, 1)]).await;
+    let rows = format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch}");
+    assert_eq!(rows_until(&a, &rows, 1).await, 1);
+    let shape = "UPDATE sensors_payload_format SET shape = $1, name_key = $2, value_key = $3 WHERE id = $4";
+    a.execute(shape, &[&"array", &"n", &"v", &format]).await.unwrap();
+    tokio::time::sleep(wait).await;
+    publish(&w.host, &[value(&topic, 2), value(&topic, 3)]).await;
+    let dead = "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'no_channel_match'";
+    assert_eq!(rows_until(&a, dead, 2).await, 2);
+    a.execute(shape, &[&"object", &"", &"", &format]).await.unwrap();
+    tokio::time::sleep(wait).await;
+    publish(&w.host, &[value(&topic, 4)]).await;
+    assert_eq!(rows_until(&a, &rows, 2).await, 2);
+    run.stop().await;
+    assert_eq!((good(&a, ch).await.1, count(&a, dead).await), (Some(4.0), 2));
+}
+
 #[tokio::test]
 async fn a_new_device_is_subscribed_and_garbage_is_dead_lettered_without_a_restart() {
     let _g = serial();

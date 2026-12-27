@@ -48,6 +48,34 @@ class LinesTests(DueTestCase):
         self.assertEqual(self.lines(self.sea, date(2026, 10, 1))[0].status, duties.DUE_SOON)    # on the day itself
         self.assertEqual([line.year for line in self.lines(self.sea, date(2027, 2, 1))], [2026, 2027])
 
+    def test_a_site_owes_them_from_its_reports_from_date(self):
+        """D3: a site set up on 1 March 2027 did not owe October 2026 here."""
+        def of(reports_from, today=date(2027, 11, 3)):
+            self.sea.reports_from = reports_from
+            self.sea.save()
+            return [(line.year, line.status) for line in self.lines(self.sea, today)]
+        self.assertEqual(of(date(2026, 10, 1)), [(2026, duties.OVERDUE), (2027, duties.OVERDUE)])       # due on the day itself
+        self.assertEqual(of(date(2026, 10, 2)), [(2027, duties.OVERDUE)])
+        self.assertEqual(of(date(2027, 10, 2)), [])
+        self.assertEqual(of(None), [(2027, duties.UNCOUNTED)])
+        self.sea.reports_from = None
+        self.sea.save()
+        OutsideDutyDone.objects.create(duty='driftsplan', site=self.sea, year=2026, done_on=date(2026, 9, 1))
+        self.assertEqual([(line.year, line.status) for line in self.lines(self.sea, date(2027, 11, 3))],
+                         [(2026, duties.DONE), (2027, duties.UNCOUNTED)])
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('reports:outside_duties'), {'ui': look})
+            self.assertContains(page, 'Operating plan (driftsplan)')
+        OutsideDutyDone.objects.all().delete()
+        self.assertContains(self.client.get(reverse('reports:outside_duties')), 'Not counted: no reports-from date')
+
+    def test_the_recapture_says_whom_it_is_told_to(self):
+        """LAW-22: § 39 names Fiskeridirektoratet and the county governor; only the form is unknown."""
+        recapture = duties.BY_CODE['recapture']
+        self.assertIn('Fiskeridirektoratet', str(recapture.channel))
+        self.assertIn('Statsforvalteren', str(recapture.channel))
+        self.assertIn('§ 40', str(duties.BY_CODE['driftsplan'].basis))
+
 
 class RecordTests(DueTestCase):
     def setUp(self):

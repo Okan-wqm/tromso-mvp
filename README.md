@@ -5464,7 +5464,8 @@ ones too) and the lice coordination plan (§ 4, before 1 October each year, sea 
 reminder on the Reports page and the company overview; you file them in Altinn and record here when and with what reference. The page
 *Duties outside this system* lists them and the others (the land broodstock report of 15 July, recapture, executed slaughter, the county
 governor's report, the cleaner-fish broodstock report) with their deadline, channel, whom they bind by production form, a link to the text
-and what is not verified. Nothing is sent and no form is built for them.
+and what is not verified. Nothing is sent and no form is built for them. They are counted from the first 1 October on or after the
+site's reports-from date, as its reports are; a site with no such date has them listed as "Not counted: no reports-from date" (D3).
 
 **What you are about to record.** Before a filing is recorded, the report's page says "What you are about to record as filed", with
 the content hash and a link to the print page (the exact values to type, each figure named); every export

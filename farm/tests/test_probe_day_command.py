@@ -29,8 +29,8 @@ class BackfillRunsTests(TransactionTestCase):
         site = Site.objects.create(name='Bergen', code='BG', timezone='UTC')
         make_unit('T-50', ProductionDepartment.objects.create(site=site, name='Hall B', code='HB'))
         day, out = (timezone.now() - timedelta(days=3)).date().isoformat(), StringIO()
-        call_command('probe_days', 'backfill', units=['T-50'], first=day, last=day, by='root', reason='a probe since then',
-                     stdout=out)
+        call_command('probe_days', 'backfill', '--units', 'T-50', '--first', day, '--last', day, '--by', 'root',
+                     '--reason', 'a probe since then', stdout=out)
         self.assertIn('0 probe day rows written', out.getvalue())
 
 
@@ -68,26 +68,36 @@ class CorrectionTests(SourcesCase):
         real, met = withdrawal.guarded_units, []
 
         def the_other_one_first(*args, **kwargs):
-            if not met:                                  # the row was read; now the other person's goes through
-                met.append(services.correct_probe_day(self.user, self.probe_day, 'the other one'))
-            return real(*args, **kwargs)
+            if met:                                      # the other person's own guard is the real one
+                return real(*args, **kwargs)
+            met.append('the row was read; now the other person\'s goes through')
+            met.append(services.correct_probe_day(self.user, ProbeDay.objects.get(pk=self.probe_day.pk), 'the other one'))
+            try:
+                return real(*args, **kwargs)
+            finally:                                     # asked here: on one connection the refusal takes both back
+                met.append(ProbeDay.objects.get(voided_at=None))
 
         with mock.patch.object(services.withdrawal, 'guarded_units', the_other_one_first):
             with self.assertRaises(ValidationError) as refused:
                 services.correct_probe_day(self.user, self.probe_day, 'mine')
         self.assertEqual(refused.exception.messages, ['This probe day is already voided.'])
-        self.assertEqual(ProbeDay.objects.get(voided_at=None), met[0])
+        self.assertEqual(met[2], met[1])
+        self.assertNotEqual(met[1], self.probe_day)
 
     def test_a_refusal_is_said_in_words(self):
         may_record(self.user)
         today = timezone.now().date().isoformat()
-        ask = {'units': [self.t1.code], 'first': today, 'last': today, 'by': self.user.username, 'reason': 'x'}
+        ask = {'units': self.t1.code, 'first': today, 'last': today, 'by': self.user.username, 'reason': 'x'}
+
+        def run(given):                                  # as typed on the command line
+            call_command('probe_days', 'backfill', *(word for name, value in given.items() for word in (f'--{name}', value)),
+                         stdout=StringIO())
         for given, said in ((ask, 'Only days that are over can be backfilled.'),
                             ({**ask, 'reason': ' '}, 'Say why the probe days are backfilled.'),
                             ({**ask, 'first': self.day(1).isoformat(), 'last': self.day(2).isoformat()},
                              'Name the units and a first and a last day.')):
             with self.subTest(said), self.assertRaisesMessage(CommandError, said):
-                call_command('probe_days', 'backfill', stdout=StringIO(), **given)
+                run(given)
         nobody = get_user_model().objects.create_user('nobody', 'nobody@example.com', 'x')
         with self.assertRaisesMessage(CommandError, 'does not have the right'):
-            call_command('probe_days', 'backfill', stdout=StringIO(), **{**ask, 'by': nobody.username})
+            run({**ask, 'by': nobody.username})

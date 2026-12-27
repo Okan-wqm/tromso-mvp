@@ -19,7 +19,7 @@ D = Decimal
 class LimitZeroTests(WaterTestCase):
     def setUp(self):
         super().setUp()
-        self.user.groups.add(role('Sensor reader', 'sensors.view_reading'))
+        self.user.groups.add(role('Sensor reader', 'view_reading'))
         self.stock()
         self.sample(hours=1, temperature_c='12.0', ph='7.20', alkalinity_mg_l='90', tan_mg_l='0.500', salinity_ppt='0')
 
@@ -29,7 +29,7 @@ class LimitZeroTests(WaterTestCase):
             with self.subTest(code), self.assertRaises(ValidationError) as caught:
                 limit.clean()
             self.assertEqual(list(caught.exception.message_dict), ['critical_high'])
-            limit.critical_high, limit.warning_high = D('0.0100'), D(0)        # a warning above 0 draws no border
+            limit.critical_high, limit.warning_high = D(1), D(0)               # a warning above 0 draws no border
             limit.clean()
         WaterLimit(species=self.salmon, parameter='nitrite_n_mg_l', critical_high=D(0)).clean()
 
@@ -45,7 +45,7 @@ class LimitZeroTests(WaterTestCase):
                 url = reverse('farm:water_unit_chart', args=[self.t1.pk])
                 self.assertContains(self.client.get(url), 'so no border can be drawn')
                 self.assertEqual(self.client.get(url, {'view': 'history'}).status_code, 200)
-                page = self.client.get(reverse('farm:water_calculator'), {'point': f'tank:{self.t1.pk}'})
+                page = self.client.get(reverse('farm:water_calculator'), {'point': f'tank:{self.t1.pk}'}, follow=True)
                 self.assertContains(page, 'critical above 0: every water is above it')
                 local = [(self.now - timedelta(hours=hours)).strftime('%Y-%m-%dT%H:%M') for hours in (3, 0)]
                 frames = self.client.get(reverse('sensors:deffeyes_frames'), {

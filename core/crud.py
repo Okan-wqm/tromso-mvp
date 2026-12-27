@@ -994,6 +994,7 @@ class CreateView(FormView):
                         for field in ('created_by', 'updated_by'):
                             if hasattr(obj, field):
                                 setattr(obj, field, request.user)
+                        softdelete.lock_parents(obj)
                         obj.save()
                         form.note_sent(obj)
                         form.save_m2m()
@@ -1165,6 +1166,7 @@ class UpdateView(FormView):
                         obj.version = current.version + 1
                     if hasattr(obj, 'updated_by'):
                         obj.updated_by = request.user
+                    softdelete.lock_parents(obj, before=current)
                     try:
                         with transaction.atomic():
                             obj.save()

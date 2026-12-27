@@ -5,10 +5,13 @@ import threading
 import time as clock
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import connections, transaction
-from django.test import Client, TransactionTestCase
+from django.test import Client, SimpleTestCase, TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core import softdelete
 from ..models import ProductionDepartment, Site, Tank
 from .test_stock import make_unit
 from core.testing import delete_confirmed
@@ -66,6 +69,93 @@ class LockOrderTests(TransactionTestCase):
         self.assertEqual(Tank.all_objects.get(pk=self.unit.pk).notes, 'edited')
 
 
+class UnderAParentBeingDeletedTests(TransactionTestCase):
+    """COR-5: a record made, moved or brought back under a parent whose delete is under way waits for it and is refused; it
+    stayed live under the deleted parent, where no page shows it. Two connections: the delete holds its locks until the
+    other write waits for them (or, were it not to wait, is done)."""
+
+    serialized_rollback = True
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.site = Site.objects.create(name='Bergen', code='BG')
+        self.client.force_login(self.user)
+
+    def while_deleted(self, record, write):
+        """What `write()` answers while `record` is being deleted on another connection."""
+        locked, written, failed = threading.Event(), threading.Event(), []
+
+        def delete():
+            try:
+                with transaction.atomic():
+                    row = type(record).objects.select_for_update().get(pk=record.pk)
+                    softdelete.execute(softdelete.plan_delete(row), self.user)
+                    locked.set()
+                    for _tick in range(100):
+                        if written.wait(0.1) or self.someone_waits():
+                            break
+            except Exception as error:      # noqa: BLE001 - said by the assertion below
+                failed.append(error)
+                locked.set()
+            finally:
+                connections.close_all()
+        thread = threading.Thread(target=delete)
+        thread.start()
+        locked.wait(30)
+        try:
+            return write()
+        finally:
+            written.set()
+            thread.join(30)
+            self.assertEqual(failed, [])
+            self.assertTrue(type(record).all_objects.get(pk=record.pk).is_deleted)
+
+    @staticmethod
+    def someone_waits():
+        with connections['default'].cursor() as cursor:
+            cursor.execute("SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+            return cursor.fetchone() is not None
+
+    def test_a_department_made_in_a_site_being_deleted_is_refused_on_its_site(self):
+        page = self.while_deleted(self.site, lambda: self.client.post(
+            reverse('farm:productiondepartment_create'), {'name': 'Hall A', 'code': 'HA', 'site': str(self.site.pk),
+                                                          'type': 'grow_out', 'status': 'active'}))
+        self.assertEqual(page.status_code, 422, page.get('Location'))
+        self.assertEqual(page.context['form'].errors['site'], ['Site “Bergen (BG)” is deleted.'])
+        self.assertFalse(ProductionDepartment.objects.filter(code='HA').exists())
+
+    def test_a_department_moved_to_a_site_being_deleted_is_refused(self):
+        other = Site.objects.create(name='Tromsø', code='TO')
+        hall = ProductionDepartment.objects.create(site=other, name='Hall B', code='HB')
+        url = reverse('farm:productiondepartment_edit', args=[hall.pk])
+        form = self.client.get(url).context['form']
+        data = {name: value for name, value in ((field.html_name, field.value()) for field in form)
+                if value not in (None, False)}
+        page = self.while_deleted(self.site, lambda: self.client.post(url, {**data, 'site': str(self.site.pk)}))
+        self.assertEqual(page.status_code, 422, page.get('Location'))
+        self.assertIn('site', page.context['form'].errors)
+        hall.refresh_from_db()
+        self.assertEqual(hall.site, other)
+
+    def test_a_department_brought_back_into_a_site_being_deleted_is_refused(self):
+        hall = ProductionDepartment.objects.create(site=self.site, name='Hall B', code='HB')
+        with transaction.atomic():
+            softdelete.execute(softdelete.plan_delete(hall), self.user)
+
+        def restore():
+            with self.assertRaisesMessage(ValidationError, 'Site “Bergen (BG)” is deleted.'):
+                softdelete.restore(ProductionDepartment.all_objects.get(pk=hall.pk), self.user)
+        self.while_deleted(self.site, restore)
+        self.assertTrue(ProductionDepartment.all_objects.get(pk=hall.pk).is_deleted)
+
+    def test_an_edit_that_keeps_its_links_locks_no_parent(self):
+        """Every save of every tab would otherwise queue behind any other write of its site."""
+        hall = ProductionDepartment.objects.create(site=self.site, name='Hall B', code='HB')
+        with transaction.atomic(), CaptureQueriesContext(connections['default']) as ran:
+            softdelete.lock_parents(hall, before=ProductionDepartment.objects.get(pk=hall.pk))
+        self.assertFalse([query for query in ran.captured_queries if 'FOR NO KEY UPDATE' in query['sql']])
+
+
 class CrossedWritesTests(TransactionTestCase):
     """The backstop: a write the database aborted for another one at the same moment (a deadlock, a serialization
     failure) says "try again" and saves nothing, never a server error."""
@@ -115,3 +205,10 @@ class CrossedWritesTests(TransactionTestCase):
                                    headers={'referer': f'http://testserver{held}'})
         self.assertEqual([where for where, _ in response.redirect_chain], [held])
         self.assertContains(response, 'Someone else saved at the same moment: nothing was saved. Send it again.')
+
+
+class LockRankTests(SimpleTestCase):
+    def test_parents_are_locked_the_fish_first_then_from_the_unit_up_to_the_site(self):
+        from ..models import Batch, System
+        ranked = sorted((Site, System, Batch, ProductionDepartment, Tank), key=softdelete._lock_rank)
+        self.assertEqual(ranked, [Batch, Tank, System, ProductionDepartment, Site])

@@ -29,7 +29,7 @@ LEGACY_FORMAT = 0
 IDENTITY_LEAVES = labels.IDENTITY_LEAVES
 
 # The answers a correction starts from: the report's own (the row lists are copied too).
-CARRIED = ('contact_name', 'contact_email', 'contact_phone', *NARRATIVE, 'notes')
+CARRIED = ('contact_name', 'contact_email', 'contact_phone', *NARRATIVE, 'no_cleaner_feed', 'notes')
 ROW_LISTS = ('treatment_answers', 'resistance_suspicions', 'sensitivity_tests', 'unit_answers')
 ROW_FIELDS = {
     'treatment_answers': ('treatment_id', 'done_before_count', 'combination'),

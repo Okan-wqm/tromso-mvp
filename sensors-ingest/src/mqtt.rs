@@ -42,7 +42,8 @@ use crate::pipeline::Msg;
 use crate::service::{Acker, Envelope, Kept, Room, Shared};
 use crate::ts::Ts;
 use rumqttc::{
-    AsyncClient, Event, EventLoop, MqttOptions, Outgoing, Packet, Publish, QoS, TlsConfiguration, Transport,
+    AsyncClient, Event, EventLoop, MqttOptions, Outgoing, Packet, Publish, QoS, SubscribeFilter, SubscribeReasonCode,
+    TlsConfiguration, Transport,
 };
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::future::Future;
@@ -356,6 +357,8 @@ pub fn options(conn: &ConnCfg, password: Option<String>, queue_capacity: usize) 
 pub enum Ctl {
     /// The acknowledgement of a committed message: sent only if `link`, the connection it came on, is still current.
     Ack { link: u64, pkid: u16, qos: QoS },
+    /// The topics wanted from now on: new ones are subscribed, removed ones unsubscribed, on the live session.
+    Topics(BTreeSet<String>),
     /// The clean stop: after every acknowledgement asked before it.
     Disconnect,
 }
@@ -504,8 +507,6 @@ impl Backlog {
 pub struct Reader {
     pub connection_id: Uuid,
     pub session_key: (String, u16, bool, String, String, String, u16),
-    client: AsyncClient,
-    topics: Arc<Mutex<BTreeSet<String>>>,
     ctl: UnboundedSender<Ctl>,
     task: tokio::task::JoinHandle<()>,
 }
@@ -513,22 +514,7 @@ pub struct Reader {
 impl Reader {
     /// Subscribes to new topics and unsubscribes removed ones on the live session.
     pub fn update_topics(&self, wanted: &[String]) {
-        let wanted: BTreeSet<String> = wanted.iter().cloned().collect();
-        let mut cur = match self.topics.lock() {
-            Ok(g) => g,
-            Err(p) => p.into_inner(),
-        };
-        for t in wanted.difference(&cur) {
-            if let Err(e) = self.client.try_subscribe(t.clone(), QoS::AtLeastOnce) {
-                tracing::error!(error = %e, topic = %t, "subscribe not sent");
-            }
-        }
-        for t in cur.difference(&wanted) {
-            if let Err(e) = self.client.try_unsubscribe(t.clone()) {
-                tracing::error!(error = %e, topic = %t, "unsubscribe not sent");
-            }
-        }
-        *cur = wanted;
+        let _ = self.ctl.send(Ctl::Topics(wanted.iter().cloned().collect()));
     }
 
     /// Clean stop: a DISCONNECT sent after every acknowledgement asked before it (the broker keeps the session), then
@@ -566,7 +552,6 @@ fn tls(ca_file: &str) -> Result<Transport, String> {
 struct Ctx {
     id: Uuid,
     client: AsyncClient,
-    topics: Arc<Mutex<BTreeSet<String>>>,
     generation: u64,
     queue: Queue,
     shared: Arc<Shared>,
@@ -588,19 +573,11 @@ pub fn spawn(
         opts.set_transport(tls(ca_file)?);
     }
     let (client, el) = AsyncClient::new(opts, queue_capacity.saturating_mul(2).max(20_000));
-    let topics = Arc::new(Mutex::new(conn.topics().into_iter().collect::<BTreeSet<_>>()));
+    let topics = conn.topics().into_iter().collect();
     let (ctl, ctl_rx) = mpsc::unbounded_channel();
-    let ctx = Ctx {
-        id: conn.connection_id,
-        client: client.clone(),
-        topics: topics.clone(),
-        generation,
-        queue,
-        shared,
-        acks: ctl.clone(),
-    };
-    let task = tokio::spawn(read_loop(ctx, el, ctl_rx));
-    Ok(Reader { connection_id: conn.connection_id, session_key: conn.session_key(), client, topics, ctl, task })
+    let ctx = Ctx { id: conn.connection_id, client, generation, queue, shared, acks: ctl.clone() };
+    let task = tokio::spawn(read_loop(ctx, el, ctl_rx, topics));
+    Ok(Reader { connection_id: conn.connection_id, session_key: conn.session_key(), ctl, task })
 }
 
 fn set_connected(shared: &Shared, id: Uuid, up: bool) {
@@ -636,27 +613,25 @@ impl Drop for Gauge {
     }
 }
 
-/// Handles one request of the control channel on connection `link`; false once the channel is closed.
-fn control(c: Option<Ctl>, ctx: &Ctx, link: u64, disconnecting: &mut bool) -> bool {
+/// Handles one request of the control channel on the current connection; `open` is false once the channel is closed.
+fn control(c: Option<Ctl>, ctx: &Ctx, state: &mut Serving) {
     match c {
-        Some(Ctl::Ack { link: at, pkid, qos }) if at == link => {
+        Some(Ctl::Ack { link, pkid, qos }) if link == state.link => {
             if let Err(e) = ctx.client.try_ack(&ack_of(pkid, qos)) {
                 tracing::warn!(error = %e, pkid, "acknowledgement not sent (request channel full): the message stays unacknowledged on the broker until the next connection, which resends it");
             }
-            true
         }
         Some(Ctl::Ack { pkid, .. }) => {
             // an earlier connection's message: a resumed session resends it, a new one numbers from 1 again
             ctx.shared.stale_acks.fetch_add(1, Ordering::SeqCst);
             tracing::debug!(connection = %ctx.id, pkid, "acknowledgement of an earlier connection not sent");
-            true
         }
+        Some(Ctl::Topics(wanted)) => state.topics.change(&ctx.client, wanted),
         Some(Ctl::Disconnect) => {
-            *disconnecting = true;
+            state.disconnecting = true;
             let _ = ctx.client.try_disconnect();
-            true
         }
-        None => false,
+        None => state.open = false,
     }
 }
 
@@ -675,12 +650,13 @@ async fn alongside<T, M: Future<Output = Forwarded>>(
             biased;
             out = &mut work => return Some(out),
             _ = mover.as_mut() => return None,
-            c = ctl.recv(), if state.open => state.open = control(c, ctx, state.link, &mut state.disconnecting),
+            c = ctl.recv(), if state.open => control(c, ctx, state),
         }
     }
 }
 
 /// The reader's own state between polls.
+#[derive(Default)]
 struct Serving {
     /// the current broker connection: one more on every connection error, so an acknowledgement of an earlier one is
     /// never sent on it
@@ -689,6 +665,78 @@ struct Serving {
     disconnecting: bool,
     /// over the parked bound since it was last empty: one warning and one `park_full` an episode, not one a message
     at_bound: bool,
+    topics: Topics,
+}
+
+/// The subscriptions of a connection, and which topics each SUBSCRIBE asked for: its SUBACK answers topic by topic but
+/// names none (ING-10: a refused one was taken for a granted one, and the probe's silence for the probe's).
+#[derive(Debug, Default)]
+struct Topics {
+    wanted: BTreeSet<String>,
+    /// handed to rumqttc and not yet written, in their order
+    handed: VecDeque<Vec<String>>,
+    /// how many of them were handed over on a connection that failed since: rumqttc drops those for a new session
+    earlier: usize,
+    /// written on this connection and not yet answered, by packet id
+    sent: HashMap<u16, Vec<String>>,
+    up: bool,
+}
+
+impl Topics {
+    fn subscribe(&mut self, client: &AsyncClient, topics: Vec<String>) {
+        if topics.is_empty() {
+            return;
+        }
+        match client.try_subscribe_many(topics.iter().map(|t| SubscribeFilter::new(t.clone(), QoS::AtLeastOnce))) {
+            Ok(()) => self.handed.push_back(topics),
+            Err(e) => tracing::error!(error = %e, topics = topics.join(", "), "subscribe not sent"),
+        }
+    }
+
+    fn change(&mut self, client: &AsyncClient, wanted: BTreeSet<String>) {
+        self.subscribe(client, wanted.difference(&self.wanted).cloned().collect());
+        for t in self.wanted.difference(&wanted) {
+            if let Err(e) = client.try_unsubscribe(t.clone()) {
+                tracing::error!(error = %e, topic = %t, "unsubscribe not sent");
+            }
+        }
+        self.wanted = wanted;
+    }
+
+    /// A connection is up: everything wanted is subscribed on it.
+    fn connected(&mut self, client: &AsyncClient, resumed: bool) {
+        if !resumed {
+            self.handed.drain(..self.earlier.min(self.handed.len()));
+        }
+        (self.earlier, self.up) = (0, true);
+        self.sent.clear();
+        self.subscribe(client, self.wanted.iter().cloned().collect());
+    }
+
+    fn failed(&mut self) {
+        if std::mem::take(&mut self.up) {
+            self.earlier = self.handed.len();
+        }
+    }
+
+    fn written(&mut self, pkid: u16) {
+        self.sent.insert(pkid, self.handed.pop_front().unwrap_or_default());
+    }
+
+    /// The topics a SUBACK did not grant at QoS 1, each with the QoS it did grant (None: refused).
+    fn answered(&mut self, pkid: u16, codes: &[SubscribeReasonCode]) -> Vec<(String, Option<QoS>)> {
+        let topics = self.sent.remove(&pkid).filter(|t| t.len() == codes.len()).unwrap_or_default();
+        let named = topics.into_iter().map(Some).chain(std::iter::repeat(None));
+        let fell_short = codes.iter().zip(named).filter_map(|(code, topic)| {
+            let granted = match code {
+                SubscribeReasonCode::Success(QoS::AtMostOnce) => Some(QoS::AtMostOnce),
+                SubscribeReasonCode::Success(_) => return None,
+                SubscribeReasonCode::Failure => None,
+            };
+            Some((topic.unwrap_or_else(|| "(not known which)".into()), granted))
+        });
+        fell_short.collect()
+    }
 }
 
 /// What the parked bound's episode does at a turn of the reader's loop (`Serving::bound`).
@@ -725,14 +773,15 @@ fn ask(backlog: &mut Backlog, client: &AsyncClient) {
     }
 }
 
-async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>) {
+async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>, wanted: BTreeSet<String>) {
     let id = ctx.id;
     let mut backoff = Duration::from_millis(500);
     let parked = Parked::counted(ctx.shared.clone(), id);
     let mover = parked.run(&ctx.queue, &ctx.shared);
     tokio::pin!(mover);
     let mut gauge = Gauge { shared: ctx.shared.clone(), shown: 0 };
-    let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false };
+    let topics = Topics { wanted, ..Topics::default() };
+    let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false, topics };
     let mut backlog = Backlog::default();
     loop {
         gauge.set(parked.len());
@@ -754,9 +803,7 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
                         return;
                     }
                     _ = parked.less.notified() => {}
-                    c = ctl.recv(), if state.open => {
-                        state.open = control(c, &ctx, state.link, &mut state.disconnecting);
-                    }
+                    c = ctl.recv(), if state.open => control(c, &ctx, &mut state),
                 }
             }
             continue;
@@ -779,15 +826,19 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
                 set_connected(&ctx.shared, id, true);
                 backlog = Backlog::new(ack.session_present);
                 ask(&mut backlog, &ctx.client); // before the SUBSCRIBE: what that brings is no part of the backlog
-                let list: Vec<String> = match ctx.topics.lock() {
-                    Ok(g) => g.iter().cloned().collect(),
-                    Err(p) => p.into_inner().iter().cloned().collect(),
-                };
-                tracing::info!(connection = %id, session_present = ack.session_present, topics = list.len(), "connected to the broker");
-                if !list.is_empty() {
-                    let subs = list.into_iter().map(|t| rumqttc::SubscribeFilter::new(t, QoS::AtLeastOnce));
-                    if let Err(e) = ctx.client.try_subscribe_many(subs) {
-                        tracing::error!(connection = %id, error = %e, "subscribe not sent");
+                tracing::info!(connection = %id, session_present = ack.session_present, topics = state.topics.wanted.len(), "connected to the broker");
+                state.topics.connected(&ctx.client, ack.session_present);
+            }
+            Ok(Event::Outgoing(Outgoing::Subscribe(pkid))) => state.topics.written(pkid),
+            Ok(Event::Incoming(Packet::SubAck(ack))) => {
+                for (topic, granted) in state.topics.answered(ack.pkid, &ack.return_codes) {
+                    match granted {
+                        None => {
+                            tracing::error!(connection = %id, topic, "the broker refused the subscription: no message on this topic reaches the ingest")
+                        }
+                        Some(_) => {
+                            tracing::error!(connection = %id, topic, "the broker granted the subscription at QoS 0 only: what is sent on this topic while the ingest is away is lost")
+                        }
                     }
                 }
             }
@@ -821,6 +872,7 @@ async fn read_loop(ctx: Ctx, mut el: EventLoop, mut ctl: UnboundedReceiver<Ctl>)
             Ok(_) => ask(&mut backlog, &ctx.client), // a ping, say: asked again when there was no place for it before
             Err(e) => {
                 state.link = state.link.saturating_add(1);
+                state.topics.failed();
                 set_connected(&ctx.shared, id, false);
                 tracing::warn!(connection = %id, error = %e, retry_in_ms = backoff.as_millis() as u64, "broker connection failed");
                 let slept = alongside(tokio::time::sleep(backoff), mover.as_mut(), &mut ctl, &mut state, &ctx).await;
@@ -1230,7 +1282,7 @@ mod tests {
     fn the_parked_bound_is_counted_and_said_once_an_episode() {
         // REVIEW-impl-7 I7-3 (I6-5): over the bound, under it, over again: one episode until the list is seen empty;
         // then the next time over is a new one
-        let mut state = Serving { link: 0, open: true, disconnecting: false, at_bound: false };
+        let mut state = Serving { open: true, ..Serving::default() };
         let seen: Vec<Episode> =
             [(true, false), (true, false), (false, false), (true, false), (false, true), (false, true), (true, false)]
                 .into_iter()
@@ -1382,30 +1434,145 @@ mod tests {
         let (acks, _rx) = mpsc::unbounded_channel();
         let (q, _qrx) = queue(1, 1);
         let shared = Arc::new(Shared::default());
-        let ctx = Ctx {
-            id: Uuid::nil(),
-            client,
-            topics: Arc::new(Mutex::new(BTreeSet::new())),
-            generation: 0,
-            queue: q,
-            shared: shared.clone(),
-            acks,
-        };
-        let mut disconnecting = false;
-        assert!(control(Some(Ctl::Ack { link: 1, pkid: 7, qos: QoS::AtLeastOnce }), &ctx, 2, &mut disconnecting));
+        let ctx = Ctx { id: Uuid::nil(), client, generation: 0, queue: q, shared: shared.clone(), acks };
+        let mut state = Serving { link: 2, open: true, ..Serving::default() };
+        control(Some(Ctl::Ack { link: 1, pkid: 7, qos: QoS::AtLeastOnce }), &ctx, &mut state);
         assert_eq!(shared.stale_acks.load(Ordering::SeqCst), 1, "an earlier connection's: not sent");
         assert!(
             probe.try_subscribe("probe", QoS::AtMostOnce).is_ok(),
             "the channel was empty: nothing was handed over"
         );
         el.clean(); // empties the channel (keeping the probe in `pending`)
-        assert!(control(Some(Ctl::Ack { link: 2, pkid: 7, qos: QoS::AtLeastOnce }), &ctx, 2, &mut disconnecting));
+        control(Some(Ctl::Ack { link: 2, pkid: 7, qos: QoS::AtLeastOnce }), &ctx, &mut state);
         assert_eq!(shared.stale_acks.load(Ordering::SeqCst), 1);
         assert!(probe.try_subscribe("probe", QoS::AtMostOnce).is_err(), "the current one's PUBACK is in the channel");
-        assert!(!disconnecting);
-        assert!(control(Some(Ctl::Disconnect), &ctx, 2, &mut disconnecting));
-        assert!(disconnecting);
-        assert!(!control(None, &ctx, 2, &mut disconnecting));
+        assert!(state.open && !state.disconnecting);
+        control(Some(Ctl::Disconnect), &ctx, &mut state);
+        assert!(state.open && state.disconnecting);
+        control(None, &ctx, &mut state);
+        assert!(!state.open);
+    }
+
+    /// What the log says, for a test that looks at it.
+    #[derive(Clone, Default)]
+    struct Said(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Said {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // ING-10: a broker that refuses a subscription (0x80) or grants less than was asked says so in the SUBACK only. The
+    // broker here is a stand-in (Mosquitto's access file refuses the messages, never the subscription): it refuses
+    // farm/closed, grants farm/weak at QoS 0 and the rest as asked.
+    #[tokio::test]
+    async fn a_refused_subscription_is_said_with_its_topic() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 1024];
+            let _connect = s.read(&mut buf).await.unwrap();
+            s.write_all(&[0x20, 2, 0, 0]).await.unwrap();
+            let mut got: Vec<u8> = Vec::new();
+            loop {
+                let n = s.read(&mut buf).await.unwrap();
+                if n == 0 {
+                    return;
+                }
+                got.extend_from_slice(&buf[..n]);
+                while got.len() > 1 && got.len() >= 2 + usize::from(got[1]) {
+                    let packet: Vec<u8> = got.drain(..2 + usize::from(got[1])).collect();
+                    let (id, mut rest) = ([packet[2], packet[3]], &packet[4..]);
+                    if packet[0] != 0x82 {
+                        continue;
+                    }
+                    let mut answer = vec![0x90, 2, id[0], id[1]];
+                    while let [_, len, tail @ ..] = rest {
+                        let (topic, after) = tail.split_at(usize::from(*len));
+                        answer.push(match topic {
+                            b"farm/closed" => 0x80,
+                            b"farm/weak" => 0,
+                            _ => 1,
+                        });
+                        answer[1] += 1;
+                        rest = &after[1..];
+                    }
+                    s.write_all(&answer).await.unwrap();
+                }
+            }
+        });
+        let said = Said::default();
+        let to = said.clone();
+        let log = tracing_subscriber::fmt().with_ansi(false).with_writer(move || to.clone()).finish();
+        let _guard = tracing::subscriber::set_default(log); // this thread's, which runs the reader too
+        let conn = ConnCfg {
+            connection_id: Uuid::nil(),
+            host: "127.0.0.1".into(),
+            port,
+            use_tls: false,
+            username: String::new(),
+            secret_file: String::new(),
+            client_id: "t".into(),
+            keepalive_s: 30,
+            devices: vec![],
+        };
+        let (q, _rx) = queue(10, 100);
+        let reader = spawn(&conn, None, "", 0, q, Arc::new(Shared::default()), 10).unwrap();
+        let lines = |word: &str| -> Vec<String> {
+            let text = String::from_utf8(said.0.lock().unwrap().clone()).unwrap();
+            text.lines().filter(|l| l.contains("ERROR") && l.contains(word)).map(str::to_string).collect()
+        };
+        reader.update_topics(&["farm/open".into(), "farm/closed".into()]);
+        for wanted in ["farm/closed", "farm/weak"] {
+            for _ in 0..200 {
+                if !lines(wanted).is_empty() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            reader.update_topics(&["farm/open".into(), "farm/closed".into(), "farm/weak".into()]);
+        }
+        reader.abort();
+        assert!(lines("farm/closed").iter().all(|l| l.contains("refused the subscription")), "{:?}", lines("ERROR"));
+        assert_eq!((lines("farm/closed").is_empty(), lines("farm/open").len()), (false, 0));
+        assert!(lines("farm/weak").iter().any(|l| l.contains("QoS 0 only")), "{:?}", lines("ERROR"));
+    }
+
+    // Which topics a SUBACK answers: rumqttc drops what was handed to it on a connection that failed when the next one is
+    // a new session, and writes it when it is the old one.
+    #[test]
+    fn a_suback_is_read_against_the_topics_of_its_own_subscribe() {
+        use SubscribeReasonCode::{Failure, Success};
+        let (client, _el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 100);
+        let set = |t: &[&str]| t.iter().map(|t| (*t).to_string()).collect::<BTreeSet<_>>();
+        for resumed in [false, true] {
+            let mut t = Topics { wanted: set(&["a"]), ..Topics::default() };
+            t.connected(&client, false);
+            t.written(1);
+            assert_eq!(t.answered(1, &[Success(QoS::AtLeastOnce)]), vec![]);
+            t.change(&client, set(&["a", "b"])); // handed over, never written: the connection fails
+            t.failed();
+            t.change(&client, set(&["a", "b", "c"])); // while there is none
+            t.failed(); // a try that did not connect
+            t.connected(&client, resumed);
+            if resumed {
+                t.written(2);
+                assert_eq!(t.answered(2, &[Failure]), vec![("b".into(), None)]);
+            }
+            t.written(3);
+            t.written(4);
+            assert_eq!(t.answered(3, &[Failure]), vec![("c".into(), None)]);
+            let codes = [Success(QoS::AtLeastOnce), Success(QoS::AtMostOnce), Failure];
+            let short = vec![("b".into(), Some(QoS::AtMostOnce)), ("c".into(), None)];
+            assert_eq!(t.answered(4, &codes), short);
+            assert_eq!(t.answered(9, &[Failure]), vec![("(not known which)".to_string(), None)]);
+        }
     }
 
     #[test]

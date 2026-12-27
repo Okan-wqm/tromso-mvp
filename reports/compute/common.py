@@ -5,6 +5,7 @@ A computation reads the records through the farm's own reads (farm/stock/read.py
 recomputes a stock figure its own way. It returns the content (JSON-ready: codes and ids, never translated words;
 decimals as text), what keeps it from being ready (problems) and what the person should know (warnings), both in the
 reader's language and never frozen, and the scope it read, for the fingerprint."""
+import copy
 import hashlib
 import json
 from dataclasses import dataclass, field
@@ -26,6 +27,9 @@ class Result:
     warnings: list = field(default_factory=list)
     scope: list = field(default_factory=list)
     questions: list = field(default_factory=list)     # the numbers of the open questions (reports.OpenQuestion) it rests on
+    # {(unit key, index in its stock): the ids of the feedings} of each count of feeding days outside the feeding table
+    # in the content (basis.outside_days): what a draft says to a reader is judged by (`said_to`); never in the content
+    outside: dict = field(default_factory=dict)
 
     @property
     def ready(self):
@@ -53,6 +57,26 @@ class OutsideWarning(str):
         from farm.feeding.read import counts_shown
         [counted] = counts_shown(user, self.feedings)
         return str(self) if counted else NOT_COUNTED_WARNING
+
+
+def said_to(result, user):
+    """The content of a DRAFT as `user` may read it (core-fixes-6a-2 B7, REVIEW-1 of core-fixes-6a L6): a count of feeding
+    days outside the feeding table (basis.outside_days) is said as True ("Yes" on the page) to a reader who may not read
+    every feeding it counts (farm.feeding.read.counts_shown, the one rule of every such count), as the warning says it
+    without its number. A copy: what is computed, and filed, stays the system's (`result.content`). A filed report's
+    content is its snapshot, the system's for everyone (the bf41752f call)."""
+    if not result.outside:
+        return result.content
+    from farm.feeding.read import counts_shown
+    keys = list(result.outside)
+    shown = counts_shown(user, *(result.outside[key] for key in keys))
+    if all(shown):
+        return result.content
+    content = copy.deepcopy(result.content)
+    for (unit_key, index), counted in zip(keys, shown):
+        if not counted:
+            content['units'][unit_key]['stock'][index]['basis']['outside_days'] = True
+    return content
 
 
 NOT_COUNTED_WARNING = gettext_lazy('A batch’s projected biomass counts feed given in water outside the feeding '

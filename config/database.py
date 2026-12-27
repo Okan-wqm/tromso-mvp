@@ -48,7 +48,12 @@ VIEWER = Viewer(
             'core_row_versions': ('data',),
             # What a create form held when it was sent (core.already): digests of what people wrote, kept with the
             # form's key for ENTRY_KEY_SENT_DAYS; read only to answer the same form sent again (review D6-4).
-            'entry_keys': ('sent',)},
+            'entry_keys': ('sent',),
+            # What holds fish a person went on past, as words: rows written before core-fixes-6a-2 keep them as their
+            # writer saw them, a course of confidential work the reader may not read among them (REVIEW-1 of
+            # core-fixes-6a, M2); rows since keep the words anybody may read. What was shown is read on the activity
+            # log page, said for its reader (core.audit.sealed); the rows keep the withdrawal's source by its key.
+            'handling_acknowledgements': ('withdrawal_reason',), 'withdrawal_acknowledgements': ('reason',)},
     # One line per table where the model's docstring does not say it in the project's words.
     descriptions={
         'employees': _('The people of the company for HR: number, name (or the account that names them), type and the '

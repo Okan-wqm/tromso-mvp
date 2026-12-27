@@ -6,12 +6,13 @@
         {% for line in lines %}{% with operation=line.operation %}
         <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
           <td class="nowrap">{{ operation.date|date:"DATE_FORMAT" }}</td>
-          <td>{{ operation.get_kind_display }}{% if operation.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=operation.void_reason %}voided: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
+          <td>{{ operation.get_kind_display }}{% if line.taking %}<span class="row-sub">{% if line.treatment %}{% blocktrans trimmed with medicine=line.treatment.medicine units=line.treatment_units %}{{ medicine }} for {{ units }}{% endblocktrans %}{% else %}{% trans "a treatment" %}{% endif %}</span>{% endif %}{% if operation.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=operation.void_reason %}voided: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
           <td>{% include "inventory/_line.html" %}<span class="row-sub">{{ line.location.site.name }}</span></td>
           <td>{{ operation.supplier|default:"—" }}{% if operation.reference %}<span class="row-sub">{{ operation.reference }}</span>{% endif %}</td>
           <td>{{ operation.created_by.get_username|default:"system" }}</td>
         </tr>
         {% endwith %}{% endfor %}
+        {% for row in anonymous %}<tr data-anonymous><td class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</td><td>{% trans "Taken for confidential work" %}</td><td>{{ row.location.code }}: {{ row.quantity|quantity:row.unit }}<span class="row-sub">{{ row.location.site.name }}</span></td><td>—</td><td>—</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

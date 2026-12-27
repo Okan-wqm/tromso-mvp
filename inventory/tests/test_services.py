@@ -58,7 +58,7 @@ class LedgerTests(StoreTestCase):
 
         # A later issue from the silo needs the transfer: voiding it is refused, naming the issue.
         taken = services.issue(self.user, location=self.silo, lot=lot, day=self.day(4), quantity=D(200),
-                               reason='treatment')
+                               reason='samples')
         errors = self.refused(services.void, self.user, moved, 'wrong silo')
         self.assertIn('The issue of', errors['__all__'][0])
         self.assertIn('SI-1', errors['__all__'][0])
@@ -514,7 +514,8 @@ class OccurrenceTimeTests(StoreTestCase):
         services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(10), reason='samples',
                        replaces=issued)
         self.assertEqual(self.refused(services.issue, self.user, location=self.store, lot=lot, day=self.day(1),
-                                      quantity=D(10), reason='samples', replaces=issued), message)
+                                      quantity=D(10), reason='samples', replaces=issued),
+                         {'replaces': ['It was already entered again.']})
 
 
 class OldReadingTests(StoreTestCase):

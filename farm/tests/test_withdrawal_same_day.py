@@ -70,8 +70,10 @@ class PassingThroughTests(SharedUnitTestCase):
     def test_the_day_before_the_held_fish_came_the_unit_was_not_held(self):
         self.assertEqual(self.withdrawals()[1][0].block.batch, self.a)                    # today: beside B
         result = check.assess('harvest', self.t2, self.day(1), self.b)
-        self.assertEqual([each for each in result.warnings if each.warning == 'withdrawal'], [])
+        self.assertEqual([each for each in result.warnings if each.warning == 'withdrawal' and not each.held_today], [])
         self.assertIn('No medicine withdrawal in force.', result.notes)
+        # the fish of the unit are held today: a harvest dated the day before is asked of it (core-fixes-6a-2 B6)
+        self.assertEqual([each.block.batch for each in result.warnings if each.held_today], [self.a])
 
 
 class AnyMomentOfTheDayTests(SharedUnitTestCase):

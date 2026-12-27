@@ -6,7 +6,7 @@ from core import sealing
 
 from ..kinds import KINDS, ReportKind
 from . import biomass, cleaner, lice, notices, slaughter, smolt
-from .common import FORMAT_VERSION, Result, content_hash, fingerprint, flatten  # noqa: F401
+from .common import FORMAT_VERSION, Result, content_hash, fingerprint, flatten, said_to  # noqa: F401
 
 # The kinds whose computation is built; a report of another kind cannot be started yet.
 COMPUTE = {

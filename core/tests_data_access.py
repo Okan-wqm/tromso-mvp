@@ -147,9 +147,9 @@ READS_ALLOWED = {
     ('farm/harvest/views.py', 'Batch'): 3,
     ('farm/harvest/views.py', 'StockMovement'): 3,
     ('farm/health/read.py', 'StockMovement'): 5,
-    ('farm/health/services.py', 'StockOperation'): 2,
+    ('farm/health/services.py', 'StockOperation'): 1,
     ('farm/health/views.py', 'Batch'): 1,
-    ('farm/health/withdrawal.py', 'Batch'): 13,
+    ('farm/health/withdrawal.py', 'Batch'): 11,
     ('farm/health/withdrawal.py', 'FeedingRecord'): 4,
     ('farm/health/withdrawal.py', 'HandlingAcknowledgement'): 1,
     ('farm/health/withdrawal.py', 'StockMovement'): 6,
@@ -1005,7 +1005,8 @@ class OneWriterTests(SimpleTestCase):
         self.assertTrue({'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment', 'StockOperation',
                          'Task', 'Report'} <= names, names)
         self.assertEqual({model.__name__ for model in self.declared},
-                         {'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment'})
+                         {'AttendanceRecord', 'Employee', 'LeaveRequest', 'Posting', 'ShiftAssignment',
+                          'InventoryItem'})
 
     def test_a_declared_model_is_written_by_its_service(self):
         for model in self.declared:

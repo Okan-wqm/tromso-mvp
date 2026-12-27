@@ -9,8 +9,17 @@ This test enumerates them: every function of the farm's modules that asks a writ
 the write modules' (WRITE_MODULES) or a module named with why it writes no fish record of a day (OTHER_MODULES); in the
 write modules, every such function (and the helpers they hand their rows to) calls the guard before its first read of
 the book (BOOK_READS), or is named in EXEMPT with why. A new write path fails here until it does one or the other. The
-behaviour itself is walked in PastCellStayTests' world (experiments.tests.test_write_paths_sealed)."""
+behaviour itself is walked in PastCellStayTests' world (experiments.tests.test_write_paths_sealed).
+
+The crud tabs (core/crud.py) write their records past the write modules: every tab whose record is sealed by its unit and
+its day asks the guard of its day in its form's `clean`, handed the person writing by the tab (`Resource.form`,
+`editor=`), or is named in CRUD_EXEMPT with why (core-fixes-6a-2 B3: a health event or a plan written into a past cell's
+days by a person outside it; experiments.tests.test_crud_writes_sealed walks them). What this cannot see (REVIEW-1 of
+core-fixes-6a, L2): the order of reads across functions, a book read by a name not listed below, whether the `dated` day
+is the write's own, and how the guard's inputs were read (the guard takes unit ids and reads them as stored itself)."""
 import ast
+import inspect
+import textwrap
 from pathlib import Path
 
 from django.conf import settings
@@ -38,20 +47,37 @@ BOOK_NAMES = ('_has_fish', 'share_on', 'book_on', 'lock_fish', '_lock_fish', '_l
 DELEGATES = ('_commit', '_input')
 EXEMPT = {
     'farm/stock/services.py:correct_batch': 'a batch\'s year class and provenance: no day, no unit; the batch is '
-                                            'reached through its sealed manager (a batch with no line the person '
-                                            'reads does not exist for them)',
+                                            'asked of its sealed manager after its lock (a batch with no line the '
+                                            'person reads does not exist for them)',
     'farm/health/services.py:lift_floor': 'a withdrawal floor read through its sealed manager first (one the person '
                                           'may not read does not exist for them); it writes no record of a day',
     'farm/feeding/assignments.py:save': 'an assignment\'s days span a cell\'s with its batch\'s rows too (a `via` '
                                         'seal, which hidden_places does not answer): today\'s withheld units are '
                                         'refused first (`_refuse_withheld`), and nothing of a day is read before it; '
-                                        'the days of a past cell: core-fixes-6 plan W1',
+                                        'the days of a past cell: core-fixes-6 plan S11 (6b; W1 is water only)',
     'farm/water/services.py:record': 'a water sample: part water, a point\'s or a system\'s, dated by a moment on the '
                                      'cell\'s clock; core-fixes-6 plan W1 (the primitive\'s moment form)',
     'farm/water/services.py:record_round': 'water samples of a round: as `record` (plan W1)',
     'farm/water/services.py:void': 'a water sample\'s void: as `record` (plan W1)',
     'farm/water/services.py:backfill_probe_days': 'probe days closed again: part water, as `record` (plan W1)',
     'farm/water/services.py:correct_probe_day': 'a probe day corrected: part water, as `record` (plan W1)',
+}
+
+
+# Crud tabs of records sealed by their unit and their day that write through a service of their own, with why.
+ASSIGNMENTS = ('written through farm/feeding/assignments.py `save` (EXEMPT above): today’s withheld units refused '
+               'first; the days of a past cell, core-fixes-6 plan S11 (6b)')
+# A task or a series lies on a unit or a system (core.sealing.hidden_places answers a unit alone) and is planned work, its
+# day ahead as often as not; given to someone who may not see its place is plan W2.
+TASKS = ('a task or a series on a unit or a system, dated by its due day or its days: core-fixes-6 plan W2 (6b), with the '
+         'primitive’s system form of plan W1')
+CRUD_EXEMPT = {
+    'farm.resources.feeding_protocol.ProtocolAssignmentResource': ASSIGNMENTS,
+    'farm.resources.temperature_profile.ProfileAssignmentResource': ASSIGNMENTS,
+    'tasks.resources.TaskResource': TASKS,
+    'tasks.resources.TaskSeriesResource': TASKS,
+    'sensors.resources.BindingResource': 'a channel bound to a point of a unit or a system from a moment: part water, '
+                                         'core-fixes-6 plan W1 (the primitive’s moment and system form)',
 }
 
 
@@ -136,3 +162,27 @@ class WriteGuardTests(SimpleTestCase):
             self.assertTrue(reads)
             if guards:
                 self.assertGreater(min(guards), min(reads))
+
+    def test_every_crud_tab_of_a_record_sealed_by_its_unit_and_day_asks_the_guard(self):
+        from core import sealing
+        from core.crud import Resource
+        seen = set()
+        for tab in Resource.registry:
+            seal = sealing.seal_of(tab.model)
+            if seal is None or not seal.filters or not seal.unit or seal.day is None:
+                continue
+            key = f'{tab.__module__}.{tab.__name__}'
+            seen.add(key)
+            if key in CRUD_EXEMPT:
+                continue
+            with self.subTest(tab=key):
+                clean = tab.form_class.__dict__.get('clean')
+                self.assertIsNotNone(clean, f'{key}: its form has no clean of its own to ask the guard in')
+                function = ast.parse(textwrap.dedent(inspect.getsource(clean))).body[0]
+                asked = [call for _line, _column, owner, name, call in _calls(function)
+                         if name == 'refuse_withheld' and 'dated' in {keyword.arg for keyword in call.keywords}]
+                self.assertTrue(asked, f'{key}: its form never asks the guard of its day (refuse_withheld(..., dated=...))')
+                self.assertIn('editor=request.user', inspect.getsource(tab.form),
+                              f'{key}: the tab does not hand its form the person writing')
+        self.assertEqual(sorted(set(CRUD_EXEMPT) - seen), [], 'an exemption names no such tab')
+        self.assertGreaterEqual(len(seen), 4)

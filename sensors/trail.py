@@ -144,7 +144,8 @@ def trail(owner, start, end):
                 continue
             values[parameters.PH] = float(converted.value)
         water = (values[parameters.TEMPERATURE], values[parameters.SALINITY], values['alkalinity_mg_l'])
-        ions = {**{code: values.get(code) for code in IONS}, 'water_origin': origin}
+        ions = {**{code: values.get(code) for code in IONS}, 'water_origin': water_read.origin_with(by_rule[2] if by_rule is not None else '',
+                                                                                                    origin)}
         try:
             equilibria = chemistry.water_equilibria(*water, **ions)
         except (ValueError, ArithmeticError):       # the core refuses the water: the gate's words for it

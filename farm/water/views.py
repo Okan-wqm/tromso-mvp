@@ -328,7 +328,7 @@ def _calculator_data(query):
                 data[carried] = data[name]
             else:
                 data[carried] = ''                 # nothing loaded: what stands in the field was typed, with its scale
-        data['water_origin'] = calculation.origin_of(owner)       # the unit's (cross review F3)
+        data['water_origin'] = calculation.origin_offered(owner, offers)  # the unit's (cross review F3), as its reading's
     data['loaded'] = chosen
     return data, True
 
@@ -350,7 +350,7 @@ def _source(form, owner):
         rows.append({'label': field.label, 'value': value, 'decimals': field.decimal_places, 'offer': offer,
                      'changed': entered.get(name) != value,
                      # a limit of the fish, not a measured value (the new look puts these under a summary)
-                     'limit': offer.reading is None and name != 'altitude_m',
+                     'limit': name in calculation.FISH_FIELDS,
                      # a pH measured on another scale, a phosphate entered as PO₄: what was measured, and that the value
                      # here is the stored one (NBS, as P)
                      'measured': STORED[name](sample) if name in STORED and sample is not None else ''})

@@ -2416,7 +2416,9 @@ The judge's rule for each point (`judge.point_verdict`):
       salt is added continuously, set the unit's water origin" (R6-1: a trout tank given a salt bath nobody flagged, 58
       % at 12 °C with 17 000 µS/cm typed in that row is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
       added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
-      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
+      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning;
+      the chart, the calculator (its water origin is set to "salt added" with the values), the replay and the trail
+      take the same origin, `read.origin_with`: until 27.12.2026 they took the sea path, WAT-4);
     - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), a conductivity
       that proves salt applies to its own moment only (`read.conductivity_rule`, the owner's decision of 2026-12-01: a
       short salt bath in a fresh unit is a treatment, no water chemistry is needed for it; continuous salt addition is

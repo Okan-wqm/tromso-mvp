@@ -800,7 +800,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     manual = {code: WaterSeries(points, code, first - WINDOW, page_end) for code in REPLAY_INPUTS}
     assumed = calculation.assumed_salinity_of(target)
     limits = {name: float(offer.value) for name, offer in calculation.chart_limits(calculation.fish_limits(target)).items()}
-    water_origin = calculation.origin_of(target)  # one a page, as the unit's chart (round 2, R1)
+    water_origin = calculation.origin_of(target)  # its units', one a page (round 2, R1); each frame's by its salinity
     ph_origin = calculation.scale_origin_of(target)    # whether a pH on another scale is taken (read.scale_origin)
     found = Frames(target, start, end, step, tier, total, cursor, cursor + count if cursor + count < total else None)
     waters, own_probe = [], {}
@@ -867,7 +867,8 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 inputs[PH] = converted
         if not missing and not impossible:
             analysis, impossible = frame_analysis(
-                {**{code: item.value for code, item in inputs.items()}, 'water_origin': water_origin}, limits)
+                {**{code: item.value for code, item in inputs.items()}, 'water_origin': water_read.origin_with(
+                    found_rule[2] if found_rule is not None else '', water_origin)}, limits)
         waters.append((at, inputs, tuple(missing), impossible, analysis))
     analyses = [analysis for *_rest, analysis in waters]
     found.figures, indexes = page_figures(analyses)

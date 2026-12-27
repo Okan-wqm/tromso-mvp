@@ -193,6 +193,15 @@ PSS78_TOP = Decimal(42)
 DISAGREE_FLOOR, DISAGREE_SHARE = Decimal(1), Decimal('0.1')
 
 
+def origin_with(source, origin):
+    """THE water origin the equilibria of a water are worked out with: 'salt added' where its salinity is the one its own
+    conductivity proves in a unit taken as fresh water (`source`: a SalinityFound's, CONDUCTIVITY_SAYS_SALT; review 7,
+    R7-2: such salt was added there), else `origin`, its units' (`common_origin`). Asked by the reading, the chart, the
+    calculator, the trail and the replay, so all draw the water the reading was worked out with (WAT-4, 27.12.2026: the
+    four others took the sea path, up to 17 % less NH₃)."""
+    return Tank.WaterOrigin.SALT_ADDED.value if source == CONDUCTIVITY_SAYS_SALT else origin
+
+
 def by_a9(own, system, system_serves):
     """Owner rule A9 for a place's probe value (the trail's hour, the replay's frame: review 10, R10-5): its own probe's,
     else its system's where the system's salinity serves it (`Context.moment_probe` for the read)."""
@@ -1863,7 +1872,7 @@ class Context:
                 parameters.SALINITY: (salinity, salinity_until)}
         # A unit marked fresh whose own conductivity proves salt is one salt was added to: its NH₃ is worked out as salt
         # added water (formula 4's Rule S, the safe side: never below the value once it is marked so; review 7, R7-2).
-        origin = Tank.WaterOrigin.SALT_ADDED if source == CONDUCTIVITY_SAYS_SALT else None
+        origin = origin_with(source, None)
         found = self._ammonia_of(observation, {code: value for code, (value, _end) in used.items()}, origin, source)
         ends = {code: end if value is not None else None for code, (value, end) in used.items()}
         for reading in found.values():

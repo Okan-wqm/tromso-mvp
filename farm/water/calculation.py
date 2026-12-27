@@ -206,6 +206,7 @@ class Offer:
     reading: object = None             # read.Reading
     rows: tuple = ()                   # WaterLimit rows
     said: str = ''                     # where a value with no reading comes from (the salinity from the conductivity)
+    source: str = ''                   # a salinity's, by the read's rule (read.SalinityFound): what `origin_with` asks
 
 
 def _strictest(rows, bound, pick):
@@ -230,7 +231,8 @@ def offers(owner, now=None, point=None, water=None, limits=None):
     # never the system's salinity, an older one, or fresh water's 0 assumed.
     rule = getattr(water, 'salinity_rule', None)
     if rule is not None and rule[2] == read.CONDUCTIVITY_SAYS_SALT:
-        found['salinity_ppt'] = Offer('salinity_ppt', rule[0], said=str(messages.salinity_from_conductivity(rule[0])))
+        found['salinity_ppt'] = Offer('salinity_ppt', rule[0], said=str(messages.salinity_from_conductivity(rule[0])),
+                                      source=rule[2])
     elif rule is not None and rule[2] == read.BEYOND_PSS78:
         found.pop('salinity_ppt', None)
     site = site_of(owner)
@@ -273,6 +275,8 @@ REQUIRED = ['temperature_c', 'ph', 'alkalinity_mg_l', 'salinity_ppt']
 OPTIONAL = ['tan_mg_l', 'oxygen_mg_l', 'conductivity_25_us_cm', 'hardness_mg_l', 'phosphate_p_mg_l']
 # The limits a unit's chart takes from the fish, by the calculator field they fill.
 LIMIT_FIELDS = ['nh3_n_limit_mg_l', 'co2_limit_mg_l', 'alkalinity_low_mg_l', 'alkalinity_high_mg_l']
+# Every field the calculator takes from the fish's limits (`limit_offers`): these and the pH bounds.
+FISH_FIELDS = [*LIMIT_FIELDS, *(name for name, _bound, _pick in PH_BOUNDS)]
 
 
 @dataclass(frozen=True)
@@ -398,7 +402,7 @@ def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=Non
     missing = [parameters.get(name).label for name in REQUIRED if name not in values]
     if missing:
         return Refusal(unit, point, missing, points, sensors_failed=failed)
-    values['water_origin'] = origin_of(unit)
+    values['water_origin'] = origin_offered(unit, found)
     why = deffeyes.why_impossible(values['temperature_c'], values['salinity_ppt'], values['ph'],
                                   values['alkalinity_mg_l'], **ions_of(values))
     if why:
@@ -439,6 +443,13 @@ def origin_of(owner):
     """Where the salt of a unit's, a system's or a sampling point's water comes from (read.common_origin of its units, a
     point's those it serves as its samples' NH3 takes them; '' not said)."""
     return read.common_origin(_units_of(owner))
+
+
+def origin_offered(owner, offered):
+    """The water origin a unit's, a system's or a point's values are worked out with (read.origin_with): `origin_of`, or
+    'salt added' where the salinity offered (`offers`) is the one its own conductivity proves."""
+    salinity = offered.get('salinity_ppt')
+    return read.origin_with(salinity.source if salinity is not None else '', origin_of(owner))
 
 
 def scale_origin_of(owner):

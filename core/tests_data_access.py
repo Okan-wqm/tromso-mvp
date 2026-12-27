@@ -106,8 +106,8 @@ WRITES_ALLOWED = {
     'farm/health/withdrawal.py': (4, 'the withdrawal acknowledgements and their approvals (2), and the what-if of a '
                                      "moved or restored record (2, an UPDATE rolled back: L-7's design takes them off)"),
     'farm/water/rederive.py': (1, 'the pH re-derivation behind the gate, a reason and a log entry per sample'),
-    'sensors/alarms.py': (3, "the sensor rules' events opened and closed, the sensors' own state (their alarm, logged, "
-                             'is alarms.services.open_alarm)'),
+    'sensors/alarms.py': (4, "the sensor rules' events opened and closed and the timers of the rules with a time, the "
+                             "sensors' own state (their alarm, logged, is alarms.services.open_alarm)"),
 }
 
 # ---- rule R ------------------------------------------------------------------------------------------------------------

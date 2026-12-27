@@ -3,12 +3,14 @@ step function of its clean readings by device time, so "below 10 for 60 s" opens
 seldom the channel stores one. A pump is played second by second through what the ingest does (every value into the
 channel's state, one stored when it moved by the deadband or its heartbeat came), a pass every five seconds."""
 from datetime import timedelta
+from unittest import mock
 
 from django.db import connection
 from django.utils import timezone
 
-from sensors import alarms
-from sensors.models import AlarmEvent, AlarmRule, Channel, ChannelState
+from farm.models import System
+from sensors import alarms, bindings
+from sensors.models import AlarmEvent, AlarmRule, AlarmRuleWatch, Channel, ChannelState
 
 from .test_alarms import AlarmCase
 
@@ -136,3 +138,72 @@ class RateTests(Times):
         self.live(0, 50)
         alarms.evaluate(self.at(0))
         self.assertTrue(self.opened())
+
+
+class UnstoredCrossingTests(Times):
+    """A crossing smaller than the deadband is not stored until the heartbeat (up to a day later by a channel's own
+    setting): the passes, which see every value, remember it (AlarmRuleWatch)."""
+
+    def test_a_fall_inside_the_deadband_is_said_once_the_time_has_passed(self):
+        """14 to 8 at 104 s: 6 is under the deadband of 10, so 8 is stored at 300 s only."""
+        self.rule(60)
+        self.assertEqual(self.play(lambda second: 14 if second < 104 else 8, 200, first=0), [(165, True)])
+
+    def test_a_channel_that_stores_once_a_day_waits_no_day(self):
+        Channel.objects.filter(pk=self.flow.pk).update(heartbeat_s=86400)
+        self.rule(60)
+        self.store([(-3600, 14)])
+        for second in range(0, 121, 5):
+            self.live(second, 14 if second < 30 else 8)
+            alarms.evaluate(self.at(second))
+            self.assertEqual(self.opened(), second >= 90, second)
+
+    def test_a_value_that_keeps_coming_back_is_never_said(self):
+        """8 with ten seconds back at 12 every minute was never low for a minute, though every stored reading says 8."""
+        self.rule(60)
+        self.assertEqual(self.play(lambda second: 14 if second < 20 else 12 if second % 60 >= 50 else 8, 900), [])
+
+    def test_a_worker_that_was_stopped_goes_on_from_what_it_saw(self):
+        self.rule(60)
+        self.store([(0, 14)])
+        for second, value in ((0, 14), (10, 8), (500, 8)):
+            self.live(second, value)
+            alarms.evaluate(self.at(second))
+        self.assertTrue(self.opened())
+
+    def test_an_edited_threshold_starts_the_time_again(self):
+        rule = self.rule(60)
+        self.store([(0, 14)])
+        for second, value, open_ in ((0, 14, False), (10, 8, False), (60, 8, False)):
+            self.live(second, value)
+            alarms.evaluate(self.at(second))
+            self.assertEqual(self.opened(), open_, second)
+        AlarmRule.objects.filter(pk=rule.pk).update(threshold=5)
+        self.live(65, 4)
+        alarms.evaluate(self.at(65))
+        self.live(75, 4)
+        alarms.evaluate(self.at(75))
+        self.assertFalse(self.opened())                      # below 5 for ten seconds, though below 10 since 10 s
+
+    def test_the_watch_is_written_only_when_the_value_crosses(self):
+        self.rule(60)
+        self.store([(-100, 14)])
+        with mock.patch.object(alarms, '_write', wraps=alarms._write) as write:
+            for second in range(0, 100, 5):
+                self.live(second, 14 if second < 50 else 8)
+                alarms.evaluate(self.at(second))
+        self.assertEqual(write.call_count, 2)                # first seen inside, then past
+        watch = AlarmRuleWatch.objects.get()
+        self.assertEqual((watch.clear_at, watch.past_since), (self.at(0), self.at(50)))
+
+    def test_a_channel_moved_to_another_place_starts_there(self):
+        self.rule(60)
+        self.store([(0, 8)])
+        self.live(0, 8)
+        alarms.evaluate(self.at(0))
+        hall = System.objects.create(name='RAS 2', code='R2', site=self.site, production_department=self.hall)
+        bindings.move(self.user, self.flow, self.at(30), system=hall)
+        for second, open_ in ((40, False), (80, False), (100, True)):
+            self.live(second, 8)
+            alarms.evaluate(self.at(second))
+            self.assertEqual(self.opened(), open_, second)

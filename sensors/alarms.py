@@ -12,7 +12,9 @@ Per active rule and each channel it covers (its channel, or every active channel
 - above / below: the value has been past the threshold for `for_s` seconds. A channel's value is a step function of its
   clean readings by device time (a deadband channel stores one only when it moved or its heartbeat came), so the value
   standing `for_s` seconds ago, every reading since and the current value are past (`_past_for`); no reading that old at
-  the place: not yet. The event closes when the value is back past the threshold by the hysteresis;
+  the place: not yet. A crossing smaller than the deadband is stored at the heartbeat only, so the passes remember since
+  when they see the value past (AlarmRuleWatch). The event closes when the value is back past the threshold by the
+  hysteresis;
 - rate: the value moved more than the threshold since the value `for_s` seconds ago (none when that one is older than
   the time and the channel's freshness: a move across an outage is no rate).
 A pH channel's readings from before its pH scale was changed (`Channel.ph_scale_from`) are on another scale: a rate does
@@ -37,7 +39,8 @@ from farm.water import parameters as water_parameters, read as water_read, sourc
 from farm.water.parameters import PH
 
 from . import quantities, read
-from .models import AlarmEvent, AlarmKind, AlarmRule, Binding, Channel, ChannelStatus, Severity
+from .models import (AlarmEvent, AlarmKind, AlarmRule, AlarmRuleWatch, Binding, Channel, ChannelStatus,
+                     Severity)
 from .models.binding import place_site
 from .quality import BAD_MASK
 
@@ -49,12 +52,15 @@ def _channels(rule):
                 .select_related('device'))
 
 
-def _extremes(channel_no, after, until):
-    """(lowest, highest) of the clean readings after a moment and up to another; (None, None) without one."""
+def _last_inside(rule, channel_no, after, until):
+    """The time of the last clean reading after a moment and up to another that is not past an above or below rule's
+    threshold; None without one."""
+    inside = '<=' if rule.kind == AlarmKind.HIGH else '>='
     with connection.cursor() as cursor:
-        cursor.execute(f'SELECT min(value), max(value) FROM sensors_reading WHERE channel_no = %s AND ts > %s '
-                       f'AND ts <= %s AND (quality & {BAD_MASK}) = 0', [channel_no, after, until])
-        return cursor.fetchone()
+        cursor.execute(f'SELECT max(ts) FROM sensors_reading WHERE channel_no = %s AND ts > %s AND ts <= %s '
+                       f'AND value {inside} %s AND (quality & {BAD_MASK}) = 0',
+                       [channel_no, after, until, rule.threshold])
+        return cursor.fetchone()[0]
 
 
 def _past(rule, value):
@@ -62,15 +68,42 @@ def _past(rule, value):
     return value > rule.threshold if rule.kind == AlarmKind.HIGH else value < rule.threshold
 
 
-def _past_for(rule, channel_no, now, floor):
-    """Whether the channel's readings say its value has been past the threshold for the rule's time (the audit of
-    2026-12-26, ALM-3 and MON-5): the one standing `for_s` seconds ago (none before `floor`, when the channel came to its
-    place or its pH scale changed) and every clean one since, a late one at its own time; one stamped ahead of `now` is
-    not used. Readings `for_s` apart or more count as past between two that are: the safer side of a gap."""
+def _watched(rule, binding, watch, value, at):
+    """The rule's AlarmRuleWatch at the place after a pass that saw `value`, of the device time `at`: made or moved on when
+    the value crossed the threshold, or the rule was edited; written only then."""
+    judged = f'{rule.kind} {rule.threshold!r}'
+    if watch is None or watch.judged != judged:
+        watch = AlarmRuleWatch(rule=rule, binding=binding, judged=judged)
+    if _past(rule, value):
+        if watch.past_since is None:
+            return _write(watch, past_since=at)
+    elif watch.past_since is not None or watch.clear_at is None:
+        return _write(watch, past_since=None, clear_at=at)
+    return watch
+
+
+def _write(watch, **moved):
+    """The watch with `moved`, written (the row of its rule and binding, made when there is none)."""
+    values = {'judged': watch.judged, 'past_since': watch.past_since, 'clear_at': watch.clear_at, **moved}
+    return AlarmRuleWatch.objects.update_or_create(rule=watch.rule, binding=watch.binding, defaults=values)[0]
+
+
+def _past_for(rule, state, now, floor, watch):
+    """Whether the channel's value has been past the threshold for the rule's time (the audit of 2026-12-26, ALM-3 and
+    MON-5), by its readings: the one standing `for_s` seconds ago (none before `floor`, when the channel came to its
+    place, its pH scale changed or a pass saw the value inside) and every clean one since, a late one at its own time;
+    one stamped ahead of `now` is not used. Or by what the passes saw (`watch`), unless a reading since says it was
+    inside: then the time starts again. Nothing between two values that are past counts as past: the safer side of a
+    gap."""
     begin = now - timedelta(seconds=rule.for_s)
-    standing = read.value_at(channel_no, begin, since=floor)
-    return (standing is not None and _past(rule, standing[1])
-            and all(value is None or _past(rule, value) for value in _extremes(channel_no, begin, now)))
+    standing = read.value_at(state.channel_no, begin, since=max(filter(None, (floor, watch.clear_at))))
+    if standing is not None and _past(rule, standing[1]) and _last_inside(rule, state.channel_no, begin, now) is None:
+        return True
+    inside = _last_inside(rule, state.channel_no, min(begin, watch.past_since), now)
+    if inside is not None and inside >= watch.past_since:
+        _write(watch, past_since=min(state.at, now))
+        return False
+    return inside is None and watch.past_since <= begin
 
 
 def _there(state, binding):
@@ -80,9 +113,9 @@ def _there(state, binding):
     return replace(state, value=None, at=None, good_at=None, quality=None)
 
 
-def _holds(rule, channel, state, online, now, opened, binding):
+def _holds(rule, channel, state, online, now, opened, binding, watches=None):
     """(holds, value): whether the rule holds for the channel at its place now (an open event closes only past the
-    hysteresis). `state` is already the place's (`_there`)."""
+    hysteresis). `state` is already the place's (`_there`); `watches`: {binding id: the rule's AlarmRuleWatch}."""
     value = state.value
     if rule.kind == AlarmKind.NO_DATA:
         # Counted from where the value's freshness is (State.fresh_from), so a backlog replayed at a reconnect, received
@@ -104,12 +137,13 @@ def _holds(rule, channel, state, online, now, opened, binding):
             before = None                       # on the scale before the change: no change of the water to compare
         return before is not None and binding.took(before[0]) and abs(value - before[1]) > rule.threshold, value
     high = rule.kind == AlarmKind.HIGH
+    watch = (_watched(rule, binding, (watches or {}).get(binding.pk), value, min(state.at, now)) if rule.for_s else None)
     if opened:
         limit = rule.threshold - rule.hysteresis if high else rule.threshold + rule.hysteresis
         return (value > limit) if high else (value < limit), value
     past = _past(rule, value)
     if past and rule.for_s:
-        past = _past_for(rule, channel.channel_no, now, max(filter(None, (binding.valid_from, scale_from))))
+        past = _past_for(rule, state, now, max(filter(None, (binding.valid_from, scale_from))), watch)
     return past, value
 
 
@@ -202,6 +236,9 @@ def evaluate(now=None, oxygen=None):
         with transaction.atomic():
             open_events = {event.channel_no: event for event in AlarmEvent.objects.select_for_update(of=('self',))
                            .filter(rule=rule, closed_at__isnull=True).select_related('binding', 'alarm')}
+            watches = ({watch.binding_id: watch for watch in rule.watches.filter(
+                            binding__in=[places[channel.pk].pk for channel in channels])}
+                       if rule.for_s and rule.kind in (AlarmKind.HIGH, AlarmKind.LOW) else {})
             by_number = {channel.channel_no: channel for channel in channels}
             for number, event in list(open_events.items()):
                 channel = by_number.get(number)
@@ -216,7 +253,7 @@ def evaluate(now=None, oxygen=None):
                 event = open_events.get(channel.channel_no)
                 state = _there(states[channel.channel_no], binding)
                 holds, value = _holds(rule, channel, state, online[channel.device_id].online, now, event is not None,
-                                      binding)
+                                      binding, watches)
                 holds = holds and (fished is None or place_of(binding) in fished) and (
                     known is None or place_of(binding) not in known)
                 if holds and event is not None and _raised_since(rule, event):

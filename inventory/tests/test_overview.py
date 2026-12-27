@@ -89,7 +89,7 @@ class DeletedLocationTests(FedStoreTestCase):
         self.assertStoreAddsUp()
 
     def test_a_void_that_leaves_the_deleted_location_empty_is_taken(self):
-        counted = services.count(self.user, location=self.silo, day=self.day(1), lines=[])       # empty, as the book says
+        counted = services.count(self.user, location=self.silo, day=self.day(1), at=time(9, 0), lines=[])   # empty, as booked
         self.silo.soft_delete(self.user)
         services.void(self.user, counted, 'Not needed')
         self.assertEqual(self.on_hand(self.silo, 'S1'), 0)
@@ -129,7 +129,7 @@ class RanOutTests(FedStoreTestCase):
         self.assertEqual(self.rows(), {('BG', 'GR-4'): 0})
         [row] = self.company()
         self.assertEqual((row['onHand'], row['status'], row['note']),
-                         ('0 kg', 'warning', 'WH-1, below the reorder level of 600 kg'))
+                         ('0.00 kg', 'warning', 'WH-1, below the reorder level of 600 kg'))
         for page in self.looks():
             self.assertContains(page, 'below the reorder level of 600 kg')
 
@@ -236,7 +236,7 @@ class MovementFilterTests(FedStoreTestCase):
         self.assertEqual(self.listed(item=feed, location=far), [])
         self.assertEqual(self.listed(item=starter, site=str(self.bergen.pk)), [])
         self.assertEqual(self.listed(item=starter, site=str(self.tromso.pk)), [both])
-        self.receive('5', location=self.silo, days_ago=1)            # the silo is offered as a filter once it has a line
+        self.receive('5', number='L2', location=self.silo, days_ago=1)   # the silo is offered as a filter once it has a line
         self.assertIn(found, self.listed(location=silo))             # a count that found nothing, by its location
         self.assertNotIn(found, self.listed(location=silo, item=feed))
 

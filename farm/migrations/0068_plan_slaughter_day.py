@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0065_harvest_purpose'),
+        ('farm', '0067_treatment_medicine_source'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

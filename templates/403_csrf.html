@@ -1,0 +1,16 @@
+{% extends page_base %}
+{% load i18n %}
+{% comment %} A form refused because it is not sure that its page is still this person's (core.views.not_saved): in the
+   console's frame, the dialog's or the sign-in page's, as the other error pages. The dialog keeps the form it holds and
+   shows the sentence marked data-not-saved above it (frontend/components.ts). {% endcomment %}
+{% block title %}{% trans "Not saved" %}{% endblock %}
+{% block eyebrow %}{% trans "Error" %} 403{% endblock %}
+{% block heading %}{% trans "Not saved" %}{% endblock %}
+{% block content %}
+{% if not user.is_authenticated %}<h1>{% trans "Not saved" %}</h1>{% endif %}
+<div class="flash-list" role="alert">{% if signed_in_since %}
+  <p class="flash flash-error" data-not-saved>{% if dialog %}{% trans "Someone signed in on this browser after this page was opened, so nothing was saved. Check who is signed in, then press Save again." %}{% else %}{% trans "Someone signed in on this browser after this page was opened." %} {% trans "What you entered was NOT saved — enter it again." %}{% endif %}</p>{% else %}
+  <p class="flash flash-error">{% trans "The browser did not show that this form came from this site: its cookies may be switched off." %} {% trans "What you entered was NOT saved — enter it again." %}</p>{% endif %}
+</div>
+{% if not dialog %}<p>{% if page %}<a class="{% if UI_NEXT %}ui-btn{% else %}button button-inline{% endif %}" href="{{ page }}">{% trans "Open the page again" %}</a> {% endif %}<a class="{% if UI_NEXT %}ui-btn{% else %}button button-inline{% endif %}" href="{% url 'home' %}">{% trans "Go to the overview" %}</a></p>{% endif %}
+{% endblock %}

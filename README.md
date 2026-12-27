@@ -8843,7 +8843,10 @@ shows the current tab, the charts' text size):
 - **Error pages** (`templates/403.html`, `404.html`, `500.html`): a refused or a missing page says what happened and offers
   the way back to the overview, in the dialog's frame when the dialog asked for the page (a stale row opened in it), in the
   console's shell for a person signed in (the menu stays) and on the sign-in page's for a visitor (`core.navigation.page_base`);
-  a broken page is a page of its own that needs neither the person nor the database.
+  a broken page is a page of its own that needs neither the person nor the database. A form sent from a page opened
+  before someone signed in on that browser (another tab, the next person on a shared tablet) is refused with "Not saved"
+  (`403_csrf.html`, `core.views.not_saved`), never "you do not have permission"; its answer to a dialog carries the marks
+  the dialog needs to keep what was typed (COR-2).
 - **One rule for a mass** (`farm/templatetags/feeding.py` `amount`, behind the feeding's kilograms and the store's kg
   items): under a kilogram to the gram (0.035 kg), from a kilogram at most two decimals (251.8 kg, 1,420 kg), digits grouped
   as the language writes them; three decimals after the separator would read as a thousands group. Masses are still

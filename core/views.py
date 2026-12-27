@@ -5,15 +5,19 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.middleware.csrf import get_token
 from django.shortcuts import render
+from django.urls import Resolver404, resolve
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 from django.views import i18n
 
+from .crud import is_modal
 from .dates import company_zone, read_day
 from . import accountmail, audit, sealing
 from .find import matching
 from .language import account_language, is_supported, save_account_language
+from .middleware import sent_from
 from .models import AuditLog
 
 
@@ -107,6 +111,27 @@ def activity_log(request):
         'actions': AuditLog.Action.choices,
         'severities': AuditLog.Severity.choices,
     })
+
+
+def not_saved(request, reason=''):
+    """A form whose page is not known to be this browser's any more (settings.CSRF_FAILURE_VIEW; COR-2): someone signed
+    in since it was opened (another tab, the next person on a shared tablet), and it was refused with "You do not have
+    permission", what was typed gone from the dialog. It says that nothing was saved, in the frame of the page it was sent
+    from. For the dialog the answer is marked X-Not-Saved and carries this browser's form token of now (X-CSRFToken), so
+    that it keeps what was typed and the person presses Save again; it is never sent again by itself, as another person
+    may be signed in. Only this site's own pages can read the answer; a form of another site gets no token."""
+    signed_in_since = reason.startswith('CSRF token from')      # the origin was this site's, the token an older one
+    try:
+        login = resolve(request.path_info).url_name == 'login'
+    except Resolver404:
+        login = False
+    response = render(request, '403_csrf.html', {
+        'signed_in_since': signed_in_since, 'dialog': is_modal(request),
+        'page': None if login else sent_from(request) or request.get_full_path()}, status=403)
+    if signed_in_since:
+        response.headers['X-Not-Saved'] = '1'
+        response.headers['X-CSRFToken'] = get_token(request)
+    return response
 
 
 def server_error(request):

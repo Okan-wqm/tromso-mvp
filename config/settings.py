@@ -393,6 +393,7 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if _production els
 SECURE_SSL_REDIRECT = _production
 SESSION_COOKIE_SECURE = _production
 CSRF_COOKIE_SECURE = _production
+CSRF_FAILURE_VIEW = 'core.views.not_saved'
 SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if _production else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', '1') == '1'
 SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', '0') == '1'

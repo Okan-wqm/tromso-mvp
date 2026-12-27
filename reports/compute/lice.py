@@ -25,6 +25,7 @@ from farm.models.site import zone_of
 from farm.models.species import SALMONID_CODES
 from farm.models.water_point import PointKind
 from farm.stock import read
+from farm.stock.dates import shown_date
 from farm.water import read as water
 
 from ..periods import OSLO
@@ -69,8 +70,8 @@ def _left_out_warnings(site, period, warnings):
         warnings.append(_('The treatment with %(medicine)s in %(units)s from %(start)s to %(end)s was recorded for '
                           '“%(reason)s”, not for sea lice, so it is not in this report: if it was given against sea '
                           'lice, void it and record it again with the reason “%(sea_lice)s”.') % {
-            'medicine': treatment.medicine, 'units': ', '.join(units), 'start': treatment.start_date.isoformat(),
-            'end': treatment.end_date.isoformat(), 'reason': treatment.get_reason_display(),
+            'medicine': treatment.medicine, 'units': ', '.join(units), 'start': shown_date(treatment.start_date),
+            'end': shown_date(treatment.end_date), 'reason': treatment.get_reason_display(),
             'sea_lice': TreatmentReason.SEA_LICE.label})
 
 
@@ -234,7 +235,7 @@ def _counts(site, units, period, problems, warnings):
     for count in the_week.small_samples:
         warnings.append(_('%(unit)s: %(fish)d fish counted on %(date)s, where the regulation asks for %(least)d in '
                           'this week.') % {'unit': count.unit.code, 'fish': count.fish_counted,
-                                           'date': count.date.isoformat(), 'least': the_week.minimum_fish})
+                                           'date': shown_date(count.date), 'least': the_week.minimum_fish})
     if the_week.area_unknown:
         warnings.append(_('%(site)s has no sea-lice limit area (Facility › Sites): the stricter limit and the larger '
                           'sample are applied.') % {'site': site})
@@ -265,7 +266,7 @@ def _coverage(site, units, held, stays, counts, temperature, period, problems, w
             if before and in_week[0] - before[-1] > interval:
                 warnings.append(_('%(unit)s was counted on %(date)s and before that on %(last)s: the regulation asks for '
                                   'a count at least every %(days)d days (§ 6).') % {
-                    'unit': names[stay.unit_id].code, 'date': in_week[0].isoformat(), 'last': before[-1].isoformat(),
+                    'unit': names[stay.unit_id].code, 'date': shown_date(in_week[0]), 'last': shown_date(before[-1]),
                     'days': interval.days})
             continue
         day = (before[-1] if before else stay.first) + interval
@@ -277,7 +278,7 @@ def _coverage(site, units, held, stays, counts, temperature, period, problems, w
             warnings.append(_('The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been '
                               'counted since. Counts taken before that day are not in the system, so whether one fell '
                               'due in this week is not known here: check it.') % {
-                'unit': names[stay.unit_id].code, 'date': stay.first.isoformat()})
+                'unit': names[stay.unit_id].code, 'date': shown_date(stay.first)})
     fish_on = {day: {unit_id: unit_stock.count for unit_id, unit_stock in read.stock_on(units, day).items()}
                for day in set(due.values())}
     if not due:
@@ -294,7 +295,7 @@ def _coverage(site, units, held, stays, counts, temperature, period, problems, w
         return
     for unit_id in sorted(due, key=lambda pk: names[pk].code):
         problems.append(_('%(unit)s held salmonids and was due a count by %(date)s: count it, or the site’s average '
-                          'is not of every cage.') % {'unit': names[unit_id].code, 'date': due[unit_id].isoformat()})
+                          'is not of every cage.') % {'unit': names[unit_id].code, 'date': shown_date(due[unit_id])})
 
 
 def _all_to_be_slaughtered(units, held, due, fish_on, period):
@@ -335,14 +336,14 @@ def _treatments(site, units, report, counts, problems, warnings, period, salmoni
         whole, cages = cages_of.treated(treated, first_day)
         if cages == 0:
             note(problems, _('The treatment of %(date)s was of no unit that held salmonids: the report cannot say how many '
-                             'cages were treated.') % {'date': treatment.start_date.isoformat()})
+                             'cages were treated.') % {'date': shown_date(treatment.start_date)})
         answer = answers.get(treatment.pk)
         before, ambiguous = _before_count(treatment, treated, by_unit_day)
         if answer is not None:
             before = answer.done_before_count
         elif ambiguous:
             problems.append(_('Say whether the treatment of %(date)s was given before the count (the Treatments tab): '
-                              'the count was taken on the day it ended.') % {'date': treatment.start_date.isoformat()})
+                              'the count was taken on the day it ended.') % {'date': shown_date(treatment.start_date)})
         row = {'treatment': str(treatment.pk), 'start': treatment.start_date.isoformat(),
                'end': treatment.end_date.isoformat(), 'whole_site': whole, 'cages': cages,
                'before_count': before, 'combination': answer.combination if answer is not None else None}
@@ -421,12 +422,12 @@ def _kind(treatment, problems, amount):
     if treatment.method not in MEDICINAL:
         if treatment.method == TreatmentMethod.OTHER and not treatment.notes.strip():
             note(problems, _('Describe the treatment of %(date)s (Operations › Health): “other” is described in the '
-                             'report.') % {'date': treatment.start_date.isoformat()})
+                             'report.') % {'date': shown_date(treatment.start_date)})
         return {'medicinal': False, 'type': NON_MEDICINAL_TYPE[treatment.method], 'description': (
             treatment.notes if treatment.method == TreatmentMethod.OTHER else None), 'substance': None}
     medicine = treatment.medicine
     kind = MEDICINAL_TYPE[treatment.method]
-    when = treatment.start_date.isoformat()
+    when = shown_date(treatment.start_date)
     code = medicine.lice_report_code
     if not code:
         note(problems, _('%(medicine)s has no substance in the lice report (Reference data › Medicines): the treatment '

@@ -4,6 +4,8 @@
    keeps it from being ready, the figures (as filed once it is, else as the records give them now), how the records
    differ from what was filed, the exports, and recording the filing or starting a correction. Its parts are plates and
    its notices ui-notices in the new look (core/templatetags/readpage.py).{% endcomment %}
+{% block title %}{{ object.title }}{% endblock %}
+{% block heading %}{{ object.title }}{% endblock %}
 {% block details %}
 {% plate span=12 %}
   <dl class="facts">
@@ -13,8 +15,8 @@
     <div><dt>{% trans "Deadline" %}</dt><dd>{% if deadline %}{% if not object.period %}{{ object.info.deadline_text }} · {% endif %}{{ deadline|date:"DATE_FORMAT" }}{% elif object.corrects %}{% blocktrans trimmed with day=object.corrects.submitted_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" %}Correction of a report filed on {{ day }}{% endblocktrans %}{% else %}{{ object.info.deadline_text }}{% endif %}{% if overdue %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}</dd></div>
     <div><dt>{% trans "Where to file it" %}</dt><dd>{{ object.info.channel }}</dd></div>
     <div><dt>{% trans "Status" %}</dt><dd><span class="badge badge-{% if object.submitted_at %}active{% else %}draft{% endif %}">{{ object.status_display }}</span>{% if object.submitted_at %} {% blocktrans trimmed with when=object.submitted_at|site_clock:"Europe/Oslo"|date:"DATETIME_FORMAT" how=object.get_channel_display who=object.submitted_by %}{{ when }} through {{ how }}, recorded by {{ who }}{% endblocktrans %}{% if object.reference %} · {{ object.reference }}{% endif %}{% if object.authority_id %} · {% trans "API id" %} {{ object.authority_id }}{% endif %}{% endif %}{% if object.filed_late %} <span class="badge badge-closed">{% blocktrans trimmed with deadline=object.deadline_on|date:"DATE_FORMAT" count days=object.days_late %}Filed {{ days }} day after its deadline, {{ deadline }}{% plural %}Filed {{ days }} days after its deadline, {{ deadline }}{% endblocktrans %}</span>{% elif object.submitted_at and object.deadline_on %} <span class="badge badge-active">{% trans "In time" %}</span>{% endif %}{% if filed_early %} <span class="badge badge-closed">{% trans "Filed before the period ended" %}</span>{% endif %}</dd></div>
-    {% if object.corrects %}<div><dt>{% trans "Corrects" %}</dt><dd><a href="{% url 'reports:report_detail' object.corrects.pk %}">{{ object.corrects }}</a></dd></div>{% endif %}
-    {% for correction in corrections %}<div><dt>{% trans "Correction" %}</dt><dd><a href="{% url 'reports:report_detail' correction.pk %}">{{ correction }}</a> · {{ correction.status_display }}</dd></div>{% endfor %}
+    {% if object.corrects %}<div><dt>{% trans "Corrects" %}</dt><dd><a href="{% url 'reports:report_detail' object.corrects.pk %}">{{ object.corrects.title }}</a></dd></div>{% endif %}
+    {% for correction in corrections %}<div><dt>{% trans "Correction" %}</dt><dd><a href="{% url 'reports:report_detail' correction.pk %}">{{ correction.title }}</a> · {{ correction.status_display }}</dd></div>{% endfor %}
   </dl>
 {% endplate %}
 
@@ -31,8 +33,8 @@
 {% notice "warning" role="alert" %}
   {% if differences.rule_changed %}{% trans "None of the records this report read has changed since it was filed: the figures differ because a setting or a rule they are computed by changed. Check the figures below before filing a correction." %}{% elif differences.figures %}{% trans "The records no longer give what was filed: a correction is needed." %}{% else %}{% trans "What the report is filed under has changed since it was filed." %}{% endif %}
   <ul>
-    {% for path, before, after in differences.figures %}<li>{{ differences.labels|named:path }}: {{ before|default_if_none:"–" }} → {{ after|default_if_none:"–" }}</li>{% endfor %}
-    {% for path, before, after in differences.identity %}<li>{% trans "Identity" %} · {{ differences.labels|named:path }}: {{ before|default_if_none:"–" }} → {{ after|default_if_none:"–" }}</li>{% endfor %}
+    {% for path, before, after in differences.figures %}<li>{{ differences.labels|named:path }}: {% said path before figure_zone %} → {% said path after figure_zone %}</li>{% endfor %}
+    {% for path, before, after in differences.identity %}<li>{% trans "Identity" %} · {{ differences.labels|named:path }}: {% said path before figure_zone %} → {% said path after figure_zone %}</li>{% endfor %}
     {% if differences.format_changed %}<li>{% trans "The report is computed in a newer way than when it was filed." %}</li>{% endif %}
   </ul>
 {% endnotice %}

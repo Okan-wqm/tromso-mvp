@@ -12,6 +12,7 @@ from core.dates import company_zone, read_day
 from farm.health.read import with_deaths
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
+from farm.stock.dates import titled
 
 from . import compute, due, exports, labels, periods, services
 from .compute.common import OutsideWarning
@@ -328,7 +329,7 @@ def _from_event(event, kind):
     is notified as a disease), and what the event says of what happened, the cause and the dead (the person's text
     from there on)."""
     units = ', '.join(unit.code for unit in event.units.all()) or _('the whole site')
-    what = ' · '.join(str(part) for part in (event, event.get_confirmation_display() if event.confirmation else '',
+    what = ' · '.join(str(part) for part in (titled(event, event.date), event.get_confirmation_display() if event.confirmation else '',
                                               units) if part)
     deaths = with_deaths(HealthEvent.objects.filter(pk=event.pk)).get().deaths
     return {'kind': kind if kind in compute.COMPUTE else (

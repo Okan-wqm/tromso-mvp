@@ -9,6 +9,7 @@ from farm.forms.water import SiteClockField
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, StockMovement, Tank
 from farm.models.harvest import FacilityStatus
 from farm.models.site import zone_of
+from farm.stock.dates import titled
 from core.widgets import DayInput
 
 from . import periods
@@ -30,9 +31,9 @@ REPORT_FORM_TABS = [
 
 
 def escape_label(escape):
-    """An escape in a list, as the escape names itself: "Escape of 300 fish from M-01, 2026-10-30" (its line was loaded
+    """An escape in a list, as the escape names itself: "Escape of 300 fish from M-01, 30.10.2026" (its line was loaded
     with the list: `ReportForm.__init__`), and what caused it."""
-    return f'{escape} · {escape.cause[:50]}'
+    return f'{titled(escape, escape.operation.date)} · {escape.cause[:50]}'
 
 
 class ReportForm(TabbedForm):
@@ -79,7 +80,8 @@ class ReportForm(TabbedForm):
         if 'health_event' in self.fields:
             self.fields['health_event'].queryset = HealthEvent.objects.select_related('site').order_by(
                 '-date', '-created_at')
-            self.fields['health_event'].label_from_instance = lambda event: f'{event} · {event.site}'
+            self.fields['health_event'].label_from_instance = lambda event: (
+                f'{titled(event, event.date)} · {event.site}')
             self.fields['health_event'].empty_label = _('None')
         if 'escape' in self.fields:
             lines = Prefetch('operation__movements', StockMovement.objects.select_related('unit'))

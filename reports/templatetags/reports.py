@@ -18,6 +18,13 @@ def named(labels, path):
     return labels.get(path, path) if labels else path
 
 
+@register.simple_tag
+def said(path, value, zone=None):
+    """One side of a filed report's difference as the page says it (reports.labels.said)."""
+    from .. import labels
+    return labels.said(path, value, zone or None)
+
+
 @register.filter
 def figure(value, zone=None):
     """A content value as the page says it (reports.labels.shown): a date dd.mm.yyyy, an instant on `zone`'s clock (the
@@ -28,6 +35,6 @@ def figure(value, zone=None):
 
 @register.filter
 def coded(value, kind):
-    """A coded value of the content in words (reports.labels.CODES: 'method', 'loss_cause'); other text as written."""
+    """A coded value of the content in words (reports.labels.CODES: 'method', 'loss_cause', 'condition', 'feed_type'); other text as written."""
     from ..labels import CODES, shown
     return shown(value, codes=CODES.get(kind))

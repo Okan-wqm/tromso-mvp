@@ -12,6 +12,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
+from farm.stock.dates import titled
 
 from . import periods
 from .kinds import BY_FACILITY, EVENTS, KINDS, PERIODIC, ReportKind, info
@@ -192,6 +193,11 @@ class Report(AuditedModel):
         where = self.site or self.facility
         when = self.period.label() if self.period else (self.occurred_on.isoformat() if self.occurred_on else '')
         return ' · '.join(str(part) for part in (self.get_kind_display(), where, when) if part)
+
+    @property
+    def title(self):
+        """The report as its pages name it; `__str__`, with the day of a notice as ISO, is what the activity log keeps."""
+        return titled(self, self.occurred_on) if self.occurred_on else str(self)
 
     # ---- what it is -----------------------------------------------------------------------------------
     @property

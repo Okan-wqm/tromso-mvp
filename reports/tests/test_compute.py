@@ -107,7 +107,7 @@ class SmoltTests(ReportTestCase):
                          (0, '5.00', 3850))                       # the average just before, the fish in K-03 only
         self.assertEqual(sum(row['fish_at_end'] for row in rows.values()), 3850)
         self.assertEqual(result.problems, [])
-        self.assertIn('3850 of the fish of K-01 were moved on 2026-10-30 to other units of the site: they are in '
+        self.assertIn('3850 of the fish of K-01 were moved on 30.10.2026 to other units of the site: they are in '
                       'those units’ counts, not in this one’s (its average weight is the one just before).',
                       result.warnings)
 

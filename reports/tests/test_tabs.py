@@ -55,7 +55,7 @@ class PeriodicReasonsTests(LinesTestCase):
             if row.kind == ReportKind.SEA_LICE:
                 filed(ReportKind.SEA_LICE, self.sea, row.period, **self.filed_by())
         line = self.line(ReportKind.SEA_LICE, self.sea)
-        self.assertEqual((line.status, line.reason), (due.UP_TO_DATE, 'every period since 2026-10-01 with fish is filed'))
+        self.assertEqual((line.status, line.reason), (due.UP_TO_DATE, 'every period since 01.10.2026 with fish is filed'))
 
     def test_the_period_now_running_is_owed_once_it_has_closed(self):
         self.stock(self.m1, 1000, '100', day(11, 2))
@@ -78,7 +78,7 @@ class PeriodicReasonsTests(LinesTestCase):
 
     def test_smolt(self):
         self.assertEqual(self.reason(ReportKind.SMOLT, self.sea), 'Fjord is not a juvenile (settefisk) site')
-        self.assertEqual(self.reason(ReportKind.SMOLT, self.hatchery), 'no fish held at Hatchery since 2026-09-01')
+        self.assertEqual(self.reason(ReportKind.SMOLT, self.hatchery), 'no fish held at Hatchery since 01.09.2026')
         self.october()
         self.assertEqual(self.line(ReportKind.SMOLT, self.hatchery).count, 2)
         self.sea.production_form = ''
@@ -98,11 +98,11 @@ class PeriodicReasonsTests(LinesTestCase):
     def test_the_yearly_stock_of_a_land_site(self):
         self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.sea), 'Fjord is at sea: it reports the monthly biomass')
         # A juvenile site on land reports it for its cleaner fish only.
-        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no cleaner fish held at Hatchery since 2026-09-01')
+        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no cleaner fish held at Hatchery since 01.09.2026')
         self.hatchery.production_form = Site.ProductionForm.MATFISK
         self.hatchery.reports_from = date(2025, 6, 1)
         self.hatchery.save()
-        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no fish held at Hatchery since 2025-06-01')
+        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no fish held at Hatchery since 01.06.2025')
         self.stock(self.k1, 100, '100', date(2025, 12, 20))
         self.assertEqual(self.line(ReportKind.LAND_STOCK, self.hatchery).status, due.DUE)
 

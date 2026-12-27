@@ -29,7 +29,7 @@ from farm.models import (
 )
 from farm.models.harvest import FacilityStatus
 from farm.models.species import SALMONID_CODES
-from farm.stock.dates import shown_date
+from farm.stock.dates import shown_date, titled
 from farm.stock.read import Presence
 
 from . import compute, health, periods
@@ -58,6 +58,13 @@ class DueRow:
     corrects: object = None
     note: str = ''
     occurred_on: object = None          # the day of a notice about no record: a site taken into use or emptied
+
+    @property
+    def about(self):
+        """The health event or the escape a notice is about, as the pages name it; '' for a report of a period."""
+        if self.event is None:
+            return ''
+        return titled(self.event, self.event.operation.date if self.kind == ReportKind.ESCAPE else self.event.date)
 
     @property
     def start_query(self):
@@ -321,10 +328,10 @@ def _periodic_line(site, kind, fish, today, existing, presence, batches, found):
         return Line(kind, site, DUE, count=len(rows))
     if with_fish:
         return Line(kind, site, UP_TO_DATE, _('every period since %(date)s with fish is filed') % {
-            'date': site.reports_from.isoformat()})
+            'date': shown_date(site.reports_from)})
     if open_fish:
         return Line(kind, site, NOT_DUE, _('owed once the month or week now running has closed'))
-    return Line(kind, site, NOT_DUE, NO_FISH[fish] % {'site': site.name, 'date': site.reports_from.isoformat()})
+    return Line(kind, site, NOT_DUE, NO_FISH[fish] % {'site': site.name, 'date': shown_date(site.reports_from)})
 
 
 def ruled_out(site, kind):

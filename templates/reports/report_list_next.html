@@ -30,7 +30,7 @@
 {% if changed %}
 <div class="ui-notice" data-tone="critical" role="alert">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body">
   <strong class="ui-notice-title">{% trans "The records no longer give what was filed" %}</strong>
-  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report }}</a></li>{% endfor %}</ul>
+  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report.title }}</a></li>{% endfor %}</ul>
 </div></div>
 {% endif %}
 
@@ -40,7 +40,7 @@
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="due-title">{% trans "Reports and notices due" %}</h2></div>
   <ul class="ui-list" role="list">
     {% for row in due %}<li class="ui-list-item"{% if row.overdue %} data-status="critical"{% endif %}>
-      <span class="ui-list-main"><span>{{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.event }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}
+      <span class="ui-list-main"><span>{{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.about }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}
       · {% if row.deadline %}{{ row.deadline|date:"DATE_FORMAT" }}{% else %}{% trans "at once" %}{% endif %}</span>
       <span class="ui-cell-sub">{% if row.report %}<a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif row.corrects and start_url %}<form method="post" action="{% url 'reports:report_correct' row.corrects.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Start a correction" %}</button></form>{% elif start_url %}<a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
       {% if can_change and row.period %}· <a href="{% url 'reports:due_close' %}?{{ row.start_query|urlencode_query }}">{% trans "Close without filing" %}</a>{% endif %}</span></span>

@@ -60,10 +60,10 @@ class RestockedCageTests(StaysTestCase):
         self.assertEqual(self.week(W42), ([], []))                          # no fish on the 12th, the old count's day
         for period in (W43, W44, W45):                                      # every week until they are counted
             with self.subTest(period.key):
-                self.assertEqual(self.week(period), ([due_by('M-01', '2026-10-21')], []))
+                self.assertEqual(self.week(period), ([due_by('M-01', '21.10.2026')], []))
         self.counted(self.m1, (10, 21))
         self.assertEqual(self.week(W43), ([], []))
-        self.assertEqual(self.week(W44), ([due_by('M-01', '2026-10-28')], []))
+        self.assertEqual(self.week(W44), ([due_by('M-01', '28.10.2026')], []))
 
     def test_the_same_after_the_fish_were_moved_out(self):
         third = make_unit('M-03', self.bay, regulatory_unit_id='3')
@@ -73,7 +73,7 @@ class RestockedCageTests(StaysTestCase):
         stock_services.record_transfer(self.user, source=self.m1, batch=batch, day=day(10, 14), legs=[(third, 5000)],
                                        reason='density')
         self.stock(self.m1, 4000, '150', day(10, 20))
-        self.assertEqual(self.week(W44)[0], [due_by('M-01', '2026-10-27'), due_by('M-03', '2026-10-21')])
+        self.assertEqual(self.week(W44)[0], [due_by('M-01', '27.10.2026'), due_by('M-03', '21.10.2026')])
 
     def test_a_whole_site_restocked_and_never_counted_is_not_a_week_without_a_count_due(self):
         for unit, count in ((self.m1, 5000), (self.m2, 3000)):
@@ -81,7 +81,7 @@ class RestockedCageTests(StaysTestCase):
             self.emptied(unit, day(10, 7), count)
             self.stock(unit, 4000, '150', day(10, 14))
         problems, warnings = self.week(W44)
-        self.assertEqual(problems, [due_by('M-01', '2026-10-21'), due_by('M-02', '2026-10-21')])
+        self.assertEqual(problems, [due_by('M-01', '21.10.2026'), due_by('M-02', '21.10.2026')])
         self.assertNotIn(NONE_DUE, warnings)
         self.assertEqual(self.week(W42), ([], [NONE_DUE]))                 # the new fish came in it
 
@@ -92,15 +92,15 @@ class RestockedCageTests(StaysTestCase):
         self.stock(self.m1, 4000, '150', day(10, 31))
         self.assertEqual(self.week(W44), ([], []))
         self.counted(self.m2, (11, 3), (11, 10))
-        self.assertEqual(self.week(W45), ([due_by('M-01', '2026-11-07')], []))
+        self.assertEqual(self.week(W45), ([due_by('M-01', '07.11.2026')], []))
 
     def test_two_stocks_in_one_week_each_have_their_own_day(self):
         self.counted(self.m1, (10, 20))                                    # due on the 27th, out uncounted on the 29th
         self.counted(self.m2, (10, 20), (10, 27), (11, 3))
         self.emptied(self.m1, day(10, 29), 5000)
         self.stock(self.m1, 4000, '150', day(10, 31))
-        self.assertEqual(self.week(W44)[0], [due_by('M-01', '2026-10-27')])
-        self.assertEqual(self.week(W45)[0], [due_by('M-01', '2026-11-07')])     # the new fish's day, not the 27th
+        self.assertEqual(self.week(W44)[0], [due_by('M-01', '27.10.2026')])
+        self.assertEqual(self.week(W45)[0], [due_by('M-01', '07.11.2026')])     # the new fish's day, not the 27th
 
     def test_the_gap_between_two_counts_is_of_the_same_fish(self):
         self.counted(self.m1, (10, 5))
@@ -121,13 +121,13 @@ class RestockedCageTests(StaysTestCase):
         self.emptied(self.m1, day(10, 22), 5000)
         self.stock(self.m1, 4000, '150', day(10, 22))
         self.assertEqual(self.week(W43), ([], []))
-        self.assertEqual(self.week(W44), ([due_by('M-01', '2026-10-29')], []))
+        self.assertEqual(self.week(W44), ([due_by('M-01', '29.10.2026')], []))
 
     def test_a_cage_topped_up_with_other_fish_goes_on_from_its_last_count(self):
         self.counted(self.m1, (10, 20))
         self.counted(self.m2, (10, 27))
         self.stock(self.m1, 100, '150', day(10, 24))
-        self.assertEqual(self.week(W44)[0], [due_by('M-01', '2026-10-27')])
+        self.assertEqual(self.week(W44)[0], [due_by('M-01', '27.10.2026')])
 
     def test_new_fish_below_4_degrees_are_due_after_14_days(self):
         self.counted(self.m1, (10, 5))
@@ -135,7 +135,7 @@ class RestockedCageTests(StaysTestCase):
         self.emptied(self.m1, day(10, 7), 5000)
         self.stock(self.m1, 4000, '150', day(10, 14))
         self.assertEqual(self.week(W43, COLD)[0], [])
-        self.assertEqual(self.week(W44, COLD)[0], [due_by('M-01', '2026-10-28')])
+        self.assertEqual(self.week(W44, COLD)[0], [due_by('M-01', '28.10.2026')])
 
 
 class TakenOverTests(StaysTestCase):
@@ -151,14 +151,14 @@ class TakenOverTests(StaysTestCase):
             self.counted(unit, (10, 5), (10, 12), (10, 19), (10, 26), (11, 2))
 
     def test_they_are_due_their_first_count_here_7_days_after_the_takeover(self):
-        self.assertEqual(self.week(W41), ([], [taken_over('M-03', '2026-10-10')]))
+        self.assertEqual(self.week(W41), ([], [taken_over('M-03', '10.10.2026')]))
         for period in (W42, W43, W44, W45):
             with self.subTest(period.key):
-                self.assertEqual(self.week(period), ([due_by('M-03', '2026-10-17')], []))
+                self.assertEqual(self.week(period), ([due_by('M-03', '17.10.2026')], []))
         self.counted(self.m3, (10, 16))
         self.assertEqual(self.week(W42), ([], []))
-        self.assertEqual(self.week(W41), ([], [taken_over('M-03', '2026-10-10')]))        # what was before is still not known
-        self.assertEqual(self.week(W43)[0], [due_by('M-03', '2026-10-23')])
+        self.assertEqual(self.week(W41), ([], [taken_over('M-03', '10.10.2026')]))        # what was before is still not known
+        self.assertEqual(self.week(W43)[0], [due_by('M-03', '23.10.2026')])
 
     def test_a_site_taken_over_never_says_flatly_that_no_count_fell_due(self):
         for unit, count in ((self.m1, 5000), (self.m2, 3000)):
@@ -169,7 +169,7 @@ class TakenOverTests(StaysTestCase):
         stock_services.record_opening_balance(
             owner, species=self.salmon, input_stage='smolt', origin='own_hatchery', stocked_on=date(2025, 4, 1),
             day=day(11, 10), year_class=2025, document='Count sheet', lines=[(self.m1, 3000, Decimal(400))])
-        self.assertEqual(self.week(W46), ([], [taken_over('M-01', '2026-11-10'), NONE_KNOWN]))
+        self.assertEqual(self.week(W46), ([], [taken_over('M-01', '10.11.2026'), NONE_KNOWN]))
 
 
 class StaysOfAUnitTests(LiceTestCase):
@@ -200,4 +200,4 @@ class StaysOfAUnitTests(LiceTestCase):
         stock_services.record_harvest(self.user, unit=self.m1, batch=salmon, day=day(10, 7), count=5000,
                                       measured_weight_kg=Decimal(900), facility=self.facility)
         self.stock(self.m1, 4000, '150', day(10, 20))
-        self.assertEqual(self.result().problems, [due_by('M-01', '2026-10-27')])
+        self.assertEqual(self.result().problems, [due_by('M-01', '27.10.2026')])

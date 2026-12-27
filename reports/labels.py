@@ -10,6 +10,12 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
 from core.dates import company_zone, read_day, stored_moment
+from farm.health import diseases
+from farm.models.feed import FeedType
+from farm.models.health import Confirmation
+from farm.models.stock import CullReason, Provenance
+
+from .models import HarvestCondition
 
 # A key of the content: the words the report pages give it (the same msgids where a page already names it).
 FIELDS = {
@@ -147,22 +153,28 @@ SILENT = {'identity'}
 NOT_CONTENT = {'content'}
 # What the page's own heading already says, left out of the figures.
 HEADED = {'kind', 'period', 'identity'}
-# Coded values the computation writes, said in words: a batch's biomass basis (reports/compute/biomass.py) and a loss's
-# cause. Free text (an escape's cause, a notice's narrative) is the person's own and shown as written.
+# Coded values the computation writes, said in words, by the key that holds them: a batch's biomass basis
+# (reports/compute/biomass.py), a loss's cause, the harvest's condition, a feed's type, a batch's provenance, a health event's
+# diagnosis and confirmation. A code of the authority (a species, a lice treatment's type or substance) is shown as written: it
+# is what is typed in the authority's form. Free text (an escape's cause, a notice's narrative) is the person's own.
 CODES = {
     'method': {'book': _('Last weighing'), 'projected': _('Projected from the feeding since the last weighing'),
                'book_stale': _('Last weighing, none recent')},
     'loss_cause': {'dead': _('Dead'), 'escape': _('Escape'), 'counting_error': _('Counting error'), 'other': _('Other')},
+    'condition': dict(HarvestCondition.choices), 'feed_type': dict(FeedType.choices), 'origin': dict(Provenance.choices),
+    'diagnosis': dict(diseases.CHOICES), 'confirmation': dict(Confirmation.choices),
 }
+# A key whose children are figures named by a coded value: the cleaner fish culled, by the reason.
+NAMED = {'culled': dict(CullReason.choices)}
 
 
 def codes_for(parts):
     """The words of the coded values at a content path, if it holds them."""
-    if parts and parts[-1] == 'method':
-        return CODES['method']
     if len(parts) > 1 and parts[-1] == 'cause' and 'losses' in parts:
         return CODES['loss_cause']
-    return None
+    return CODES.get(parts[-1]) if parts and parts[-1] != 'loss_cause' else None
+
+
 UNNAMED = _('(unnamed figure)')
 ISO_DAY = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
 RECORD_ID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
@@ -192,6 +204,8 @@ def _words(parts, content):
         child, last = _child(node, part), index == len(parts) - 1
         if parent in RECORDS:
             words.append(str(RECORDS[parent] % {'name': _name(child, part)}))
+        elif part in NAMED.get(parent, ()):
+            words.append(str(NAMED[parent][part]))
         elif isinstance(node, list):
             words.append(f'#{int(part) + 1}' if part.isdigit() else part)
         elif part in FIELDS:
@@ -267,6 +281,12 @@ def shown(value, zone=None, codes=None, naming=False):
     if moment is not None:
         return formats.date_format(timezone.localtime(moment, zone or company_zone()), 'DATETIME_FORMAT')
     return str(value)
+
+
+def said(path, value, zone=None):
+    """`value` at `path` of a content (reports/compute flatten) as the page says it: a filed report's differences."""
+    parts = [part for part in path.strip('/').split('/') if part]
+    return shown(value, zone, codes_for(parts), names(parts))
 
 
 def outline(content, zone=None):

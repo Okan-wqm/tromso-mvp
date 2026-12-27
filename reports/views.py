@@ -246,7 +246,7 @@ def print_page(request, pk):
     zone = zone_of(report.site) if report.site_id else company_zone()      # an instant on the site's clock
     place = navigation.place(ReportResource.perm('view'))
     return render_page(request, 'reports/report_print.html', {
-        'object': report, 'content': content, 'filed': filed, 'title': str(report),
+        'object': report, 'content': content, 'filed': filed, 'title': report.title,
         'content_hash': compute.content_hash(content), 'api_call': exports.api_call(report),
         'eyebrow': f'{place.heading} · {place.entry.label}',
         'figure_outline': labels.outline(content, zone), 'figure_zone': zone, 'list_url': reverse('reports:report_list'),

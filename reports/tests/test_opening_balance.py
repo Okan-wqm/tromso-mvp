@@ -12,7 +12,7 @@ from .. import compute
 from ..models import Report
 from .helpers import OCTOBER, ReportTestCase, day
 
-WARNING = ('3000 fish of {batch} in unit 1 were taken over on 2026-10-10 (an opening balance, from Count sheet 10 Oct): '
+WARNING = ('3000 fish of {batch} in unit 1 were taken over on 10.10.2026 (an opening balance, from Count sheet 10 Oct): '
            'they are counted as stock the farm already had, not as fish stocked.')
 
 

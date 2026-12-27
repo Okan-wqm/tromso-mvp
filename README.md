@@ -753,6 +753,14 @@ their batch's average in that unit on that day, a weighing sets the biomass from
 out take whatever the book holds, moved fish arrive with exactly the grams that left, a grading weighs
 the whole lot. Only measured weights enter the book. Nothing is stored that can drift.
 
+**What an operation said of the fish that stay is held** (audit STK-2, STK-4; `farm/stock/fold.py` `unsettled`): a
+grading weighs every fish in its unit, and a harvest ticked "This empties the unit of this batch" leaves none of them
+there (`HarvestRecord.emptied`, kept as said). An earlier record corrected afterwards (deaths voided, fish found by a
+recount, a move dated before) that would leave fish the grading never weighed, or fish in the emptied unit, is refused,
+and the message names that grading or harvest, its day and what to do: void it first, then enter it again. The fold
+never makes a weight up: in a ledger that holds such a grading already, the fish it did not weigh keep the average the
+book had. `check_stock` names such an operation; it stops no other record of its fish.
+
 **A record of a day the unit held fish can be entered once the unit is empty** (flow fault S-04): the dialogs gate on
 the record's own day inside the correction window, never on the fish in the unit today. A dialog of a unit offers the
 batches in it now and those that left it on a day that may still be dated (`farm.stock.read.left_within`, `PastShare`:

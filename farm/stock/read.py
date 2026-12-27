@@ -38,9 +38,15 @@ HUNDRED = Decimal(100)
 DAY = timedelta(days=1)
 
 
-# Whether the database holds the opening balances (farm 0036). Only a dry run on a database not migrated yet
-# (fix_seed_size_mix) says no: then there can be none, and the ledger reads the lines without them.
-OPENING_BALANCES = ContextVar('opening_balances', default=True)
+# The migrations of the ledger's columns the database has not had yet, by their names without the number. Only a dry run
+# on a database not migrated yet (fix_seed_size_mix) says any: then no row can have such a value, and the ledger reads the
+# lines without the column.
+PENDING = ContextVar('ledger_pending', default=frozenset())
+
+
+def _column(migration, path):
+    """The ledger's column at `path`, or nothing on a database `migration` has not run on (PENDING)."""
+    return F(path) if migration not in PENDING.get() else Value(None, output_field=IntegerField())
 
 
 def ledger(batch_ids, include_op=None):
@@ -48,22 +54,24 @@ def ledger(batch_ids, include_op=None):
     so the lines of an operation all come with its batch. `include_op`: an operation whose lines count although it is
     voided (the timeline before its void, farm/stock/services.py)."""
     live = Q(operation__is_deleted=False) | Q(operation_id=include_op) if include_op else Q(operation__is_deleted=False)
-    opening = Value(None, output_field=IntegerField()) if not OPENING_BALANCES.get() else F('operation__opening_balance')
     # Every line of the batches, as the system: a fold over part of a batch's lines is a wrong figure; what a person sees
     # of it is narrowed where it is shown (the units they may see, core.sealing).
     with sealing.system('the stock fold'):
-        rows = list(StockMovement.objects.filter(live, batch_id__in=batch_ids).annotate(opening=opening).values_list(
+        rows = list(StockMovement.objects.filter(live, batch_id__in=batch_ids).annotate(
+            opening=_column('opening_balances', 'operation__opening_balance'),
+            empties=_column('harvest_emptied', 'operation__harvest_record__emptied')).values_list(
             'id', 'operation_id', 'operation__kind', 'operation__date', 'unit_id', 'batch_id', 'kind', 'count_delta',
             'avg_weight_g', 'pair', 'measured_weight_kg', 'reason', 'batch__species__cleaner_fish_type',
-            'opening', 'batch__input_date'))
+            'opening', 'batch__input_date', 'empties'))
     first = {}
     for row in rows:
         first[row[1]] = min(first.get(row[1], row[0]), row[0])
     ops = {}
     lines = []
     for line_id, op_id, op_kind, op_date, unit_id, batch_id, kind, delta, weight, pair, measured, reason, cleaner, \
-            opening, stocked_on in rows:
-        op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, first[op_id], stocked_on if opening else None))
+            opening, stocked_on, empties in rows:
+        op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, first[op_id], stocked_on if opening else None,
+                                      bool(empties)))
         lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner)))
     return lines
 

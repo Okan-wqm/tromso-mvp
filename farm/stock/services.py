@@ -14,7 +14,8 @@ code that changes a unit's status for stock reasons. In one transaction it:
 3. writes the operation and its lines;
 4. folds every batch the operation touches, and every batch that was ever in its units, from the
    first line, and checks the whole timeline, not only today: no share ever below 0 fish, a weighing
-   only where there are fish, one species per unit (owner decision Q1; on a sea site cleaner fish may join
+   only where there are fish, no fish left where a later grading weighed them all or a later harvest
+   emptied the unit (fold.unsettled), one species per unit (owner decision Q1; on a sea site cleaner fish may join
    its production species, D-1), and every feeding recorded in its units from its date on still finds fish
    of its target there at the start or the end of its day (the feeding records, farm/feeding), as every
    treatment on its first day and every sea-lice count (production fish) on its day (the health records,
@@ -95,7 +96,7 @@ from . import read
 from .dates import (  # noqa: F401
     check_date, earliest, earliest_today, local_today, opening_way_out, shown_date, site_earliest, sites_of, too_old,
 )
-from .fold import StockError, fold
+from .fold import StockError, fold, unsettled, unsettled_of
 from .sizes import Lots, size_mixes
 
 Status = Tank.Status
@@ -632,10 +633,19 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
                                                           if line.unit_id == unit_id]):
                     raise ValidationError({'species': HIDDEN_MIX})
                 raise _mixed(op, unit_id, kinds, unit_id in sea)
+        if (problem := unsettled(op, lines_of.get(op.id, ()), shares)) is not None:
+            left.append(problem)
+
+    def without():
+        """The timeline without the change: the ledger without the new operation, or with the voided one."""
+        if removed_op_id is not None:
+            return read.ledger(batch_ids, include_op=removed_op_id)
+        return [line for line in lines if line.op.id != new_op_id]
 
     lines_of = {}
     for line in lines:
         lines_of.setdefault(line.op.id, []).append(line)
+    left = []                       # what an operation said of the fish that stay and this timeline no longer bears out
     # Every record that needs fish, as the system: one the writer may not read still protects its fish (the 12-07 call
     # on the delete plan), and is named without its unit or day (`_rows_hidden_from`)
     with sealing.system('the stock check: every feeding and health record that needs fish'):
@@ -646,6 +656,14 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
                       observe=observe)
     except StockError as error:
         raise _explain(error, new_op_id, user) from None
+    baseline = without() if left or asked else None
+    if left:
+        # only what this change brings about: one that was there before it (a ledger written before the rule) stops no
+        # record of these fish, it may lie further back than anything can still be voided
+        before = {op.id for op, _problem in unsettled_of(baseline)}
+        for problem in left:
+            if problem.line.op.id not in before:
+                raise _explain(problem, new_op_id, user)
     if walked.orphans:
         feeding = walked.orphans[0]
         if _rows_hidden_from(user, FeedingRecord, [feeding.id]):
@@ -665,10 +683,8 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
     if not asked:
         return [], []
     if removed_op_id is not None:
-        baseline = read.ledger(batch_ids, include_op=removed_op_id)
         change = entering([line for line in baseline if line.op.id == removed_op_id], voided=True)
     else:
-        baseline = [line for line in lines if line.op.id != new_op_id]
         change = entering([line for line in lines if line.op.id == new_op_id])
     return _questions(user, lines, baseline, set(unit_ids), day, cleaner, change)
 
@@ -967,6 +983,15 @@ def _explain(error, new_op_id, user=None):
         return ValidationError({NON_FIELD_ERRORS: _(
             'These fish of %(batch)s weigh as much as the book holds for %(unit)s on %(date)s, or more: weigh the '
             'unit first.') % params})
+    if error.reason == StockError.UNWEIGHED:
+        return ValidationError({NON_FIELD_ERRORS: _(
+            'The grading of %(date)s weighed every fish of %(batch)s in %(unit)s: with this change %(available)s fish '
+            'would stay there with no weight. Void that grading first, then enter it again with the weight of the fish '
+            'that stay.') % params})
+    if error.reason == StockError.NOT_EMPTIED:
+        return ValidationError({NON_FIELD_ERRORS: _(
+            'The harvest of %(date)s took every fish of %(batch)s out of %(unit)s: with this change %(available)s fish '
+            'would still be there after it. Void that harvest first, then enter it again.') % params})
     return ValidationError({NON_FIELD_ERRORS: _(
         'The stock of %(batch)s in %(unit)s does not add up on %(date)s.') % params})
 
@@ -1058,7 +1083,9 @@ def _log(user, action, operation, assessment=None, large_count=False):
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
                    if value is not None}
         changes[str(_('Stock lines'))] = [None, '; '.join(_describe(line) for line in lines)]
-        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose']),
+        harvest = getattr(operation, 'harvest_record', None)
+        emptied = ['emptied'] if harvest is not None and harvest.emptied else []
+        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose', *emptied]),
                              (EscapeRecord, ['found_time', 'suspected', 'cause', 'health_status', 'recaptured']),
                              (DeliveryRecord, ['destination', 'destination_site_number']),
                              (OpeningBalance, ['document'])):
@@ -1321,7 +1348,8 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
     holds, so a harvest is never refused for weighing more than the book says (the source's STK-29); the
     difference is the book's error. `everything`: the harvest empties the unit of this batch, and fish
     the book holds beyond the count are an unaccounted loss (a count adjustment of the same operation,
-    taken before the harvest so the harvest takes the rest of the book). Where the fish went is its
+    taken before the harvest so the harvest takes the rest of the book); it is kept on the record
+    (`HarvestRecord.emptied`), and no correction of an earlier record leaves fish there after it. Where the fish went is its
     HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
     fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
     withdrawal is refused, `refuse_food`). Cleaner fish are not harvested: they are culled at the end of their use, which
@@ -1346,7 +1374,7 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
         return _commit(user, OperationKind.HARVEST, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, token=token,
                        handling_ack=handling_ack, plan_item=plan_item,
                        harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip(),
-                                'purpose': purpose})
+                                'purpose': purpose, 'emptied': everything})
 
 
 def _positive(count):

@@ -639,7 +639,12 @@ for the own hatchery's fish and the farm's catch; bought fish say it, which a cl
 and its batch number, strain, year class, name, expected harvest, notes, and the units the fish go into, whose
 fish must add up to the fish arriving); mortality (fish, cause, the weighed kilos if known); cull (fish,
 reason: a cleaner fish's are the six causes of Mattilsynet's cleaner-fish report, a production fish's the
-others, each batch offered its own); a sampling
+others, each batch offered its own; none is chosen beforehand). **The causes name every case the authority asks for from
+1 January 2027** (LAW-1, farm 0066; `MortalityCause`, `PRODUCTION_CULL_REASONS`): a mortality also has infectious disease
+("Disease" does not say whether it was one), injury, poisoning, egg or fry mortality, smoltification, failed adaptation, deficiency disease and tumour; a cull also infectious disease, injured, harmed by
+handling or a treatment, harmed by the environment, healthy to stop an infection spreading, smoltification, failed
+adaptation, deficiency disease, tumour and taken as samples; a cause recorded before keeps its value and its name, and
+both dialogs say why the cause is asked: nobody can find it out when the report is due. Then a sampling
 weigh-in (fish weighed and their weight together, or a measured average); transfer / split (to one or
 several units, a reason); grading (per size class a unit, fish and measured average, and the average of
 the fish that stay); harvest (fish and their round kilos as weighed, the slaughter facility, the transport and
@@ -3888,7 +3893,12 @@ unknown one) a harvest for food is refused before the box is asked, whatever is 
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
 "Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
-says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
+says it beside the facility in both looks. **A harvest not for food says why** (`HarvestRecord.loss_reason`, farm 0066:
+sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it, "Other" needs
+notes, fish for food have none, held by the database): from January 2027 the authority counts those fish as a loss with
+its cause. Fish sorted out of a harvest for food are recorded as a harvest of their own, Destroyed or Ensilage, "Sorted
+out at the slaughterhouse". A harvest recorded before it was asked has none: the monthly report says so, nobody guesses
+it. The blocks are the check's, worked out as the system (the registry's
 provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
 treatment, the medicine or confidential work. A withdrawal's words are `farm.health.withdrawal.describe`'s alone
 (every registry block is the provider's, and the guard's warnings and the Treatments page call it), and they say what

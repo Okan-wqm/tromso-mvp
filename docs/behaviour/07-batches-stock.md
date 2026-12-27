@@ -87,7 +87,8 @@ The platform owner only (`core.change_platformsettings`, farm/stock/services.py:
 - A mortality may carry the **weighed weight of the dead fish**, kept beside the book and never in it
   (farm/stock/services.py:1049-1056; farm/stock/fold.py:55-57).
 - The cause or reason "other" needs notes (farm/stock/services.py:1044-1046).
-- A cull's reasons depend on the fish: Mattilsynet's six for a cleaner fish, the others for production fish (farm/stock/services.py:1059-1074).
+- A cull's reasons depend on the fish: Mattilsynet's six for a cleaner fish, the others for production fish (farm/stock/services.py `cull_reasons`). None is chosen beforehand.
+- Both lists name every case the authority asks for from 1 January 2027 (LAW-1, farm 0066): among them infectious disease, smoltification, egg or fry mortality, failed adaptation, injury, poisoning, deficiency disease and tumour for the dead; healthy fish culled to stop an infection spreading, samples, and fish harmed by the environment, by handling or by a treatment for the culled.
 - Either may name a health event: live, of the unit's site, covering the unit, and not dated after it (farm/stock/services.py:498-508).
 
 ### Weighing

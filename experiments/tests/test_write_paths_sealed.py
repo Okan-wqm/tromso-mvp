@@ -244,7 +244,7 @@ class HiddenCourseHarvestTests(PastCellWorld):
         self.assertIn(f'medicine withdrawal of {self.open_batch.code}', errors['purpose'][0])
         for hidden in (self.medicine.name, 'XQZ course'):
             self.assertNotContains(refused, hidden, status_code=422)
-        asked = self.harvested_as(self.writer, purpose='destruction', handling_ack='')
+        asked = self.harvested_as(self.writer, purpose='destruction', loss_reason='sick', handling_ack='')
         self.assertEqual(asked.status_code, 422)
         self.assertIn('handling_ack', asked.context['form'].errors)
         drawer = page(self, self.writer, 'farm:production_units', unit=self.tank.pk, ui='classic')

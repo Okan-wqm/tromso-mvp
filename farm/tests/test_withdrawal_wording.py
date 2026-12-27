@@ -110,7 +110,7 @@ class EveryPageTests(HarvestInsideTestCase):
         fingerprint = self.client.get(url).context['form'].handling.fingerprint
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(), 'count': '100',
                 'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '', 'handling_ack': fingerprint,
-                'purpose': 'destruction'}                    # not for food (11-G4)
+                'purpose': 'destruction', 'loss_reason': 'sick'}         # not for food (11-G4)
         self.assertEqual(self.client.post(url, data).status_code, 302)
         row = HandlingAcknowledgement.objects.get()
         self.assertEqual((row.warning, row.withdrawal_until), ('withdrawal', self.first_free))   # the first free day

@@ -110,7 +110,7 @@ class HarvestReportStory(WaterHealthStory):
         [said] = refused.context['form'].errors['purpose']
         t.assertTrue(said.startswith('These fish cannot be harvested for food: Not suitable for harvest — medicine '
                                      'withdrawal of B-2026-001: harvest from about 29.12.2026.'), said)
-        harvest['purpose'] = 'destruction'
+        harvest['purpose'], harvest['loss_reason'] = 'destruction', 'sick'          # and why: a loss is reported with it
         asked = admin.post(record, harvest)
         t.assertEqual(asked.status_code, 422)
         t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])

@@ -70,9 +70,10 @@ def _harvest_row(row):
         if book else L.cell(DASH),
         'loss': L.cell(_('%(fish)s fish') % {'fish': signed(harvest.loss.count_delta)},
                        sub=[kilos(harvest.loss_book.kg)]) if harvest.loss else L.cell(DASH),
-        # a harvest not for food (destroyed, ensilage: 11-G4) says so beside its facility
+        # a harvest not for food (destroyed, ensilage: 11-G4) says so beside its facility, and why (LAW-1)
         'facility': L.cell(record.facility.name, sub=[record.facility.approval_number, *(
-            [str(record.get_purpose_display())] if record.purpose != HarvestPurpose.FOOD else [])])
+            [str(record.get_purpose_display()), str(record.get_loss_reason_display())]
+            if record.purpose != HarvestPurpose.FOOD else [])])
         if record else L.cell(DASH),
         'transport': L.cell(transport, sub=[record.vessel if record and record.vessel else '']),
         'by': L.cell(operation.created_by.get_username() if operation.created_by else 'system',

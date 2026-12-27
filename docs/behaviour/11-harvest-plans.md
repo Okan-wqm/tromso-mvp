@@ -67,7 +67,9 @@ logistics (config/navigation.py:215-218).
 - Cleaner fish are not harvested: their cull says so (farm/stock/services.py:1164-1166).
 - **Where they went**: the facility is required (active, taking the species); the transport supplier and the wellboat
   are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
-  (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm).
+  (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm). Not for food, the dialog requires **why** (sorted
+  out at the slaughterhouse, or a cull reason; `loss_reason`, farm 0066): from January 2027 they are reported as a loss
+  with its cause. The Harvested list says it under where they went.
 - **The handling check** (chapter 7's shared check, kind harvest): the medicine withdrawal of every batch in the unit
   ("Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from about 29.12.2026."), and the fast of the
   harvest rule from the fish's last feeding; one box for every warning, carrying their fingerprint; going on is stored

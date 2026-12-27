@@ -27,13 +27,14 @@ class PlannedToLeaveTests(FeedPlanWorld, TestCase):
         ProtocolAssignment.objects.create(protocol=ProtocolAssignment.objects.get(unit=self.t1).protocol, unit=self.t5,
                                           valid_from=self.day(10))
         self.water(self.t5)
+        self.facility = make_facility()
 
     def plan(self, on, **fields):
         fields = {'planned_count': 800, **fields}
         if 'destination_unit' in fields:
             return HandlingPlanItem.objects.create(kind='transport', date=self.ahead(on), unit=self.t1, batch=self.a, **fields)
         return HandlingPlanItem.objects.create(kind='harvest', date=self.ahead(on), unit=self.t1, batch=self.a,
-                                               facility=make_facility(), **fields)
+                                               facility=self.facility, **fields)
 
     def stays(self):
         return [stay for stay in feed_plan.need().stays if stay.batch == self.a and stay.unit != self.t2]

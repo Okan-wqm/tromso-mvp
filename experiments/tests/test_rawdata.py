@@ -12,10 +12,10 @@ from django.utils import timezone
 
 from core.models import AccessEvent
 from farm import withdrawal_gate
-from farm.models import FeedingRecord
+from farm.models import Feed, FeedingRecord
 
 from .. import rawdata
-from ..models import ExperimentGroup, ExperimentShare
+from ..models import ExperimentShare
 from . import world
 
 
@@ -55,9 +55,9 @@ class RawDataTests(TestCase):
 
     def test_a_name_is_no_formula_in_it(self):
         """HRP-C5: the names of its groups, feeds and sampling points are typed by a person; a number keeps its sign."""
-        ExperimentGroup.objects.filter(experiment=self.experiment).update(name='=1+1')
+        Feed.objects.filter(code='GR-4').update(code='=1+1')
         rows = self.table(self.download(self.lead))[1:]
-        self.assertEqual({row[2] for row in rows}, {"'=1+1"})
+        self.assertEqual({row[6] for row in rows if row[5] == 'feeding'}, {"'=1+1"})
         self.assertFalse([row for row in rows if row[8].startswith("'")])
 
     @withdrawal_gate.opened('test: a feeding voided straight in the database')

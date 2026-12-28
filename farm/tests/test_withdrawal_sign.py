@@ -1,8 +1,11 @@
 """The withdrawal sign of a site (LAW-12; akvakulturdriftsforskriften § 15): the program said nothing of the duty to put one up
 beside the site number from the first day of a treatment until its withdrawal has ended, nor of when it can come down."""
+from datetime import date
+from types import SimpleNamespace
+
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import Client
+from django.test import Client, SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -14,6 +17,14 @@ from .helpers import may_record, role
 from .test_health import HealthTestCase
 from .test_stock import make_unit
 from .test_withdrawal_gate_coverage import edit_data
+
+
+class LastDayTests(SimpleTestCase):
+    def test_a_hold_that_neither_left_nor_ended_was_last_held_today(self):
+        today = date(2026, 12, 28)
+        self.assertEqual(sign._last_day(SimpleNamespace(left=None, ends=None), today), today)
+        self.assertEqual(sign._last_day(SimpleNamespace(left=None, ends=date(2026, 12, 20)), today), date(2026, 12, 19))
+        self.assertEqual(sign._last_day(SimpleNamespace(left=date(2026, 12, 3), ends=None), today), date(2026, 12, 3))
 
 
 class SignTests(HealthTestCase):

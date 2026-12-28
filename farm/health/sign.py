@@ -52,7 +52,7 @@ def _holds_back(hold):
 
 def _last_day(hold, today):
     """The last day until `today` that the hold's fish were here and held."""
-    return min(today, *(day for day in (hold.left, hold.ends - DAY if hold.ends else None) if day is not None))
+    return min([today, *(day for day in (hold.left, hold.ends - DAY if hold.ends else None) if day is not None)])
 
 
 def of_sites(sites):

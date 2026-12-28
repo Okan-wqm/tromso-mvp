@@ -4545,7 +4545,18 @@ details are not changed; void it and record it again."), and the completed recor
 It writes through the withdrawal guard (the gate counts every treatment write) and asks nothing: these fields change
 no withdrawal. What contradicts itself is refused, by the write path and by four database checks (a source only with a
 medicine, medicated feed only in feed, the outside details only for a brought medicine, no typed amount from the store);
-the rule of what is missing is one function, `farm.health.read.missing_details`. **A store treatment's amount used**
+the rule of what is missing is one function, `farm.health.read.missing_details`. **The dose is compared with the amount**
+(`farm/health/dose.py`, the one place that works it out; the owner's suggestions, A1): mg/kg a day × the fish's estimated
+biomass of the first day (`farm.feeding.read.thresholds_of`, what the question about a day's feed reads) × the days, mg/L ×
+the units' water × the days (a bath only), or mL × the fish (each once), divided by the medicine's strength. An amount
+further from that than the farm's limit (Settings › Typed wrong?, 50 % until set otherwise, to be confirmed with the vet)
+is a question gone past with the dialog's box, never a refusal, and the log entry is critical; it is asked with the
+treatment, in Complete the paperwork (`dose_ack`), and in Take from the store of all its takings together. Too little is not
+asked about in a bath (the water is lowered, or the bath is in a tarpaulin or a wellboat: what the amount is enough for is
+said) nor of a taking (the next may bring the rest). What cannot be compared is said with its reason after the save, and
+before a taking: no dose, no strength, a strength per mL of an amount that is weighed, no volume. A percent counts as
+grams in 100 mL for an amount in litres. The amount is the medicine's, the dose the active substance's (in mL, the
+medicine's). **A store treatment's amount used**
 is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
 the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
 from the store: lot S-2611 (TMC-1, 11.12.2026)" or, amber, "Not taken from the store yet", with **Take from the store**
@@ -7693,7 +7704,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
-  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about an amount of medicine this far from its
+  dose (%)**, 10 to 1000, 50 until the owner sets another, confirmed with the farm's vet (`unusual_dose_percent()`,
+  `farm/health/dose.py`): half as much again is let through, as the fish's weight is an estimate and a pack is seldom used
+  to the gram; from 100 % only too much is asked about.
 - **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
   the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften

@@ -33,7 +33,7 @@ from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import lice, notices, pages, read, services, sign, store, withdrawal
+from . import dose, lice, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -241,6 +241,13 @@ def _say_sign(request, treatment):
         messages.warning(request, _('Withdrawal sign at %(site)s: %(said)s') % {'site': site.name, 'said': found.said()})
 
 
+def _say_dose(request, treatment):
+    """What the amount just saved was not compared with, and why (farm.health.dose): said, never asked."""
+    unchecked = dose.of(treatment, treatment.amount_value, treatment.amount_unit)[1]
+    if unchecked:
+        messages.info(request, unchecked)
+
+
 @permission_required(TREATMENTS['add'], raise_exception=True)
 def record_treatment(request):
     """Record treatment: from the list (the units with fish), or from a unit's drawer (that unit ticked, the
@@ -265,6 +272,7 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                _say_dose(request, treatment)
                 _say_sign(request, treatment)
                 if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):
                     # its medicine is taken from the store next (SPEC 4.1), by whoever may (the store's one rule, SPEC
@@ -307,12 +315,14 @@ def complete_paperwork(request, pk):
         form = PaperworkForm(request.POST, treatment=treatment)
         if form.is_valid():
             try:
-                form.save(request.user)
+                treatment = form.save(request.user)
             except ValidationError as error:
                 form.add_service_error(error)
             else:
                 messages.success(request, _('The paperwork of the treatment of %(date)s is completed.') % {
                     'date': shown_date(treatment.start_date)})
+                if form.cleaned_data.get('amount_value') is not None:
+                    _say_dose(request, treatment)
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_paperwork.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_paperwork.html',

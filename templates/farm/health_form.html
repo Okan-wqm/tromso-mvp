@@ -16,9 +16,12 @@
   {% block intro %}{% endblock %}
   {% block fields %}
   <div class="form-grid">
-    {% for field in form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}
+    {% for field in form.visible_fields %}{% if field.name in form.ack_fields %}{% else %}{% include "registration/_field.html" %}{% endif %}{% endfor %}
   </div>
   {% endblock %}
+  {% for field in form.shown_acks %}
+  <div class="notice notice-warning">{% include "registration/_field.html" %}</div>
+  {% endfor %}
   <div class="form-actions">
     <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
     <button type="submit" class="button button-inline">{{ heading }}</button>

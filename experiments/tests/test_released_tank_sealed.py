@@ -52,9 +52,9 @@ class ReleasedTankTests(TestCase):
     def stock_on_top(self, client):
         return client.post(reverse('farm:stock_input'), {
             'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry', 'origin': 'own_hatchery',
-            'date': self.today.isoformat(), 'count': '10', 'avg_weight_g': '40', 'supplier': '', 'name': '',
-            'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '0', 'lines-MIN_NUM_FORMS': '0', 'lines-MAX_NUM_FORMS': '50',
-            'lines-0-unit': str(self.whole.pk), 'lines-0-count': '10'})
+            'input_date': self.today.isoformat(), 'count': '10', 'avg_weight_g': '40', 'supplier': '', 'name': '',
+            'units-TOTAL_FORMS': '1', 'units-INITIAL_FORMS': '0', 'units-MIN_NUM_FORMS': '0', 'units-MAX_NUM_FORMS': '50',
+            'units-0-unit': str(self.whole.pk), 'units-0-count': '10'})
 
     def test_the_page_never_says_empty(self):
         client = self.as_(self.worker)

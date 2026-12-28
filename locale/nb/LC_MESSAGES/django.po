@@ -3245,6 +3245,9 @@ msgstr ""
 "treg klokke. Mens mottaket melder ventende meldinger, vurderes «etter» ikke i det hele tatt. "
 "«Foran» vurderes med en gang. 0 til 3600; 600 til dere setter noe annet."
 
+msgid "A device is offline after (missed intervals)"
+msgstr "Et apparat er frakoblet etter (uteblitte intervaller)"
+
 msgid ""
 "A device publishes on one topic of a connection: a probe, a PLC, a gateway. Its channels are the "
 "values it sends."
@@ -3911,11 +3914,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"A recurring task plans its tasks up to two weeks ahead; they are on the <a "
+"A recurring task plans its tasks up to %(days)s days ahead; they are on the <a "
 "href=\"%(url)s\">Tasks</a> page. Changing or pausing it plans the tasks from today on that nobody"
 " has touched again; the others stay as they are."
 msgstr ""
-"En gjentakende oppgave planlegger oppgavene sine opptil to uker fram; de står på siden <a "
+"En gjentakende oppgave planlegger oppgavene sine opptil %(days)s dager fram; de står på siden <a "
 "href=\"%(url)s\">Oppgaver</a>. Å endre eller sette den på pause planlegger på nytt oppgavene fra "
 "i dag som ingen har rørt; de andre blir som de er."
 
@@ -4019,6 +4022,13 @@ msgid ""
 msgstr ""
 "En person til må godkjenne å gå videre forbi en tilbakeholdelsestid (plattformeierens "
 "innstilling), og den godkjenningen kan ikke gis her ennå."
+
+msgid ""
+"A sensor device is offline when nothing came from it for this many of its expected intervals. 1 "
+"to 100; 3 until you set another."
+msgstr ""
+"Et sensorapparat er frakoblet når det ikke har kommet noe fra det på så mange av dets forventede "
+"intervaller. 1 til 100; 3 til du setter noe annet."
 
 msgid "A severity’s alarm rule is changed, never deleted: the alarms of that severity need it."
 msgstr ""
@@ -4308,6 +4318,13 @@ msgstr "En enhet kan ikke gå fra %(old)s til %(new)s."
 
 msgid "A unit cost needs its currency, and a currency a unit cost."
 msgstr "En enhetskostnad trenger sin valuta, og en valuta en enhetskostnad."
+
+msgid ""
+"A unit marked fresh water gives the warning “looks salted” when its conductivity proves salt more"
+" than once within this many days, today included. 2 to 31; 7 until you set another."
+msgstr ""
+"En enhet merket ferskvann gir varselet «ser ut til å være saltet» når konduktiviteten viser salt "
+"mer enn én gang innenfor så mange dager, i dag medregnet. 2 til 31; 7 til du setter noe annet."
 
 msgid ""
 "A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
@@ -5334,6 +5351,14 @@ msgid "And %(count)d more late critical or warning result: see the history."
 msgid_plural "And %(count)d more late critical or warning results: see the history."
 msgstr[0] "Og %(count)d sent kritisk resultat eller varselresultat til: se historikken."
 msgstr[1] "Og %(count)d sene kritiske resultater eller varselresultater til: se historikken."
+
+msgid ""
+"And only when the first and the last of those proofs are more than this many hours apart, so one "
+"salt bath never warns. 1 to 720, and fewer than the days above hold; 24 until you set another."
+msgstr ""
+"Og bare når den første og den siste av disse målingene ligger mer enn så mange timer fra "
+"hverandre, slik at ett saltbad aldri varsler. 1 til 720, og færre enn dagene over rommer; 24 til "
+"du setter noe annet."
 
 msgid "Another card template already has this name."
 msgstr "En annen kortmal har allerede dette navnet."
@@ -11235,6 +11260,13 @@ msgstr ""
 "ikke nås innen dem, vises som ikke nådd. 7 til 3650; 730 til du setter en annen."
 
 msgid ""
+"How many days ahead the tasks of a recurring task are made. Fewer days: the tasks already made "
+"stay. 1 to 366; 14 until you set another."
+msgstr ""
+"Hvor mange dager fram i tid oppgavene til en gjentakende oppgave lages. Færre dager: oppgaver som"
+" alt er laget, blir stående. 1 til 366; 14 til du setter noe annet."
+
+msgid ""
 "How many days an order takes to arrive. Its feeds inherit it unless a feed has its own; the feed "
 "plan orders that many days before the stock runs out. 0 to 365; 3 until you set another."
 msgstr ""
@@ -11253,6 +11285,13 @@ msgstr ""
 "kan være når den annulleres, og hvor lenge etter siste dag en godkjent permisjon fortsatt kan "
 "forkortes eller kanselleres. Eldre registreringer blir stående som de er. 1 til 3650; 31 til dere"
 " setter noe annet."
+
+msgid ""
+"How many days before its deadline a yearly duty outside this system is marked as due soon on "
+"Reports. 1 to 366; 60 until you set another."
+msgstr ""
+"Hvor mange dager før fristen en årlig plikt utenfor dette systemet merkes som snart forfalt under"
+" Rapporter. 1 til 366; 60 til du setter noe annet."
 
 msgid ""
 "How many days of the shift schedule may be planned in one go (a paint over the week’s grid: "
@@ -11319,8 +11358,9 @@ msgstr ""
 " ingen kontroll for en rensefisk (merdene fylles på med fisk av andre størrelser). For ingen "
 "kontroll på en produksjonsart: tøm feltet etter lagring."
 
-msgid "How often the device sends a message. Offline after three times this without one."
-msgstr "Hvor ofte apparatet sender en melding. Frakoblet etter tre ganger dette uten en melding."
+#, python-format
+msgid "How often the device sends a message. Offline after %(times)s times this without one."
+msgstr "Hvor ofte apparatet sender en melding. Frakoblet etter %(times)s ganger dette uten en melding."
 
 msgid "How rations are worked out"
 msgstr "Slik regnes rasjonene ut"
@@ -11963,8 +12003,9 @@ msgstr "Lokaliteten avgjør hvilke systemer og hvilket overordnet utstyr som kan
 msgid "Its site decides which systems can be chosen."
 msgstr "Lokaliteten avgjør hvilke systemer som kan velges."
 
-msgid "Its tasks are made from this day on, up to two weeks ahead."
-msgstr "Oppgavene lages fra denne dagen, opptil to uker fram."
+#, python-format
+msgid "Its tasks are made from this day on, up to %(days)s days ahead."
+msgstr "Oppgavene lages fra denne dagen, opptil %(days)s dager fram."
 
 msgid "Its tasks for today are missing from the counts until the task job runs."
 msgstr "Oppgavene for i dag mangler i tallene til oppgavejobben har kjørt."
@@ -12553,6 +12594,12 @@ msgstr "Lengdegrad"
 msgid "Longitude is required for a sea cage."
 msgstr "Lengdegrad er påkrevd for en merd."
 
+msgid "Looks salted: proofs of salt within the last (days)"
+msgstr "Ser ut til å være saltet: målt salt innenfor de siste (dager)"
+
+msgid "Looks salted: the first and last proof more than (hours) apart"
+msgstr "Ser ut til å være saltet: mer enn (timer) mellom første og siste måling av salt"
+
 #, python-format
 msgid ""
 "Looser than the starting values, which follow the Working Environment Act: %(limits)s. This needs"
@@ -13113,6 +13160,9 @@ msgstr "Månedlig"
 
 msgid "Monthly biomass"
 msgstr "Månedlig biomasse"
+
+msgid "Monthly report: a weighing counts for (days)"
+msgstr "Månedsrapport: en veiing gjelder i (dager)"
 
 msgid "More"
 msgstr "Mer"
@@ -15690,6 +15740,9 @@ msgstr "Eiere"
 msgid "Oxygen"
 msgstr "Oksygen"
 
+msgid "Oxygen in mg/L and in % may differ by (%)"
+msgstr "Oksygen i mg/L og i % kan avvike med (%)"
+
 msgid "Oxygen saturation"
 msgstr "Oksygenmetning"
 
@@ -16789,6 +16842,9 @@ msgstr "Gjentakende oppgave"
 
 msgid "Recurring tasks"
 msgstr "Gjentakende oppgaver"
+
+msgid "Recurring tasks are planned ahead (days)"
+msgstr "Gjentakende oppgaver planlegges fram i tid (dager)"
 
 msgid "Redo"
 msgstr "Gjør om"
@@ -17994,6 +18050,9 @@ msgstr "Sett mål under Produksjonsplaner"
 
 msgid "Settings"
 msgstr "Innstillinger"
+
+msgid "Settings in force"
+msgstr "Innstillinger som gjaldt"
 
 msgid "Setup"
 msgstr "Oppsett"
@@ -20105,6 +20164,9 @@ msgid_plural "The final weighing was %(days)s days ago"
 msgstr[0] "Sluttveiingen var for %(days)s dag siden"
 msgstr[1] "Sluttveiingen var for %(days)s dager siden"
 
+msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
+msgstr "Første og siste måling av salt må få plass i vinduet: færre timer imellom enn dagene rommer."
+
 msgid "The first day away."
 msgstr "Første dag borte."
 
@@ -20622,11 +20684,11 @@ msgstr "Meldingen er for stor"
 
 #, python-format
 msgid ""
-"The mg/L and the % disagree by more than 10 % at this temperature and salinity: check the meter’s"
-" settings."
+"The mg/L and the %% disagree by more than %(limit)s %% at this temperature and salinity: check "
+"the meter’s settings."
 msgstr ""
-"mg/L og % avviker med mer enn 10 % ved denne temperaturen og saliniteten: kontroller målerens "
-"innstillinger."
+"mg/L og %% avviker med mer enn %(limit)s %% ved denne temperaturen og saliniteten: kontroller "
+"målerens innstillinger."
 
 msgid "The middle point"
 msgstr "Midtpunktet"
@@ -20652,6 +20714,16 @@ msgstr ""
 "imot gjennom API-et sitt etter at skjemaet ble stengt i juni 2026. La systemet eller "
 "tjenesteleverandøren som har tilgang til API-et, sende den, og registrer den så her som "
 "«%(channel)s» med kvitteringen."
+
+msgid ""
+"The monthly biomass report takes a unit’s measured weight when it was weighed at most this many "
+"days before the month’s end; weighed longer ago, it takes the weight worked out from the feeding,"
+" and says so. Filed reports stay as they were filed. 1 to 366; 30 until you set another."
+msgstr ""
+"Den månedlige biomasserapporten bruker enhetens målte vekt når den ble veid høyst så mange dager "
+"før månedens slutt; er den veid tidligere, brukes vekten beregnet ut fra fôringen, og rapporten "
+"sier det. Innsendte rapporter blir stående slik de ble sendt inn. 1 til 366; 30 til du setter noe"
+" annet."
 
 msgid "The most days in a row one person is planned. Starts at 6."
 msgstr "Flest dager på rad én person planlegges. Starter på 6."
@@ -24252,6 +24324,15 @@ msgstr ""
 msgid "When a recapture starts and when it ends"
 msgstr "Når en gjenfangst starter og når den slutter"
 
+msgid ""
+"When an oxygen is typed in mg/L and in % and the two disagree by more than this at the sample’s "
+"temperature and salinity, the water page says to check the meter, and neither is judged. 1 to "
+"100; 10 until you set another."
+msgstr ""
+"Når oksygen er skrevet inn både i mg/L og i % og de to avviker med mer enn dette ved prøvens "
+"temperatur og saliniteten, ber vannsiden om at måleren kontrolleres, og ingen av dem vurderes. 1 "
+"til 100; 10 til du setter noe annet."
+
 msgid "When and who"
 msgstr "Når og hvem"
 
@@ -24854,6 +24935,9 @@ msgstr "År"
 
 msgid "Year class"
 msgstr "Årsklasse"
+
+msgid "Yearly duties: due soon this many days before"
+msgstr "Årlige plikter: forfaller snart så mange dager før"
 
 msgid "Yearly report of broodstock on land (akvakulturdriftsforskriften § 45)"
 msgstr "Årlig rapport om stamfisk på land (akvakulturdriftsforskriften § 45)"

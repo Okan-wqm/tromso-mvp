@@ -7423,6 +7423,168 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "report_weighing_days",
+          "field": "report_weighing_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Reports"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "reports/compute"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "reports/compute"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "duty_soon_days",
+          "field": "duty_soon_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Reports"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "reports"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "reports"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "task_ahead_days",
+          "field": "task_ahead_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Tasks"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "tasks"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "tasks"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "oxygen_tolerance_pct",
+          "field": "oxygen_tolerance_pct",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Water"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "salted_window_days",
+          "field": "salted_window_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Water"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "salted_spread_hours",
+          "field": "salted_spread_hours",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Water"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "device_offline_intervals",
+          "field": "device_offline_intervals",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sensors"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "sensors"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "sensors"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -7597,7 +7759,55 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_report_weighing_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_duty_soon_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_task_ahead_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_oxygen_tolerance_pct",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_salted_window_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_salted_spread_hours",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_device_offline_intervals",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_weigh_order",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_salted",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -7682,6 +7892,13 @@
             "weigh_soon_days": "Feeding",
             "weigh_now_days": "Feeding",
             "expiry_warning_days": "Store",
+            "report_weighing_days": "Reports",
+            "duty_soon_days": "Reports",
+            "task_ahead_days": "Tasks",
+            "oxygen_tolerance_pct": "Water",
+            "salted_window_days": "Water",
+            "salted_spread_hours": "Water",
+            "device_offline_intervals": "Sensors",
             "signin_tries": "Sign-in",
             "signin_wait_seconds": "Sign-in",
             "signin_wait_max_minutes": "Sign-in",
@@ -7728,6 +7945,7 @@
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stale_temperature.py",
         "farm/tests/test_stock_unusual.py",
+        "farm/tests/test_water.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
@@ -7736,10 +7954,16 @@
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "reports/tests/test_capped_estimate.py",
+        "reports/tests/test_compute.py",
+        "reports/tests/test_duties.py",
+        "reports/tests/test_filed_settings.py",
+        "tasks/tests/test_series.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
         "experiments/tests/world.py",
+        "sensors/tests/test_read.py",
         "alarms/tests/test_freshness.py",
+        "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_reference.py"
       ]
     },
@@ -12546,8 +12770,8 @@
             "farm",
             "farm/stock"
           ],
-          "unread": "given: XCK-6: the dialog Batch details will show and correct it",
-          "unseen": "given: XCK-6: the dialog Batch details will show and correct it"
+          "unread": "",
+          "unseen": ""
         },
         {
           "name": "supplier_batch_ref",
@@ -12571,8 +12795,8 @@
             "farm",
             "farm/stock"
           ],
-          "unread": "given: XCK-6: the dialog Batch details will show and correct it",
-          "unseen": "given: XCK-6: the dialog Batch details will show and correct it"
+          "unread": "",
+          "unseen": ""
         },
         {
           "name": "provenance",
@@ -12661,8 +12885,8 @@
             "farm",
             "farm/stock"
           ],
-          "unread": "given: XCK-6: the dialog Batch details will show and correct it",
-          "unseen": "given: XCK-6: the dialog Batch details will show and correct it"
+          "unread": "",
+          "unseen": ""
         },
         {
           "name": "medicine_before",
@@ -13078,6 +13302,7 @@
         "reports/tests/test_compute.py",
         "reports/tests/test_count_correction.py",
         "reports/tests/test_cross_review.py",
+        "reports/tests/test_filed_settings.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_lice_stays.py",
         "reports/tests/test_outside_to_the_reader.py",
@@ -24432,6 +24657,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_probe_day_command.py",
@@ -27631,6 +27857,7 @@
         "reports/tests/test_lice.py",
         "reports/tests/test_migration_losses.py",
         "reports/tests/test_migration_own_form.py",
+        "reports/tests/test_migration_settings_in_force.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages_next.py",
         "reports/tests/test_permitted.py",
@@ -28854,7 +29081,7 @@
           "shown_at": [
             "the read page of species"
           ],
-          "unread": "given: XCK-3: stocking will ask whether the species lives in the unit’s water",
+          "unread": "",
           "unseen": ""
         },
         {
@@ -28873,7 +29100,7 @@
           "shown_at": [
             "the read page of species"
           ],
-          "unread": "given: XCK-3: stocking will ask whether the species lives in the unit’s water",
+          "unread": "elsewhere: whether the species lives in a unit’s water reads it by the water’s name (Species.lives_in)",
           "unseen": ""
         },
         {
@@ -28894,7 +29121,7 @@
           "shown_at": [
             "the read page of species"
           ],
-          "unread": "given: XCK-3: stocking will ask whether the species lives in the unit’s water",
+          "unread": "",
           "unseen": ""
         },
         {
@@ -30546,7 +30773,7 @@
             "farm/stock"
           ],
           "unread": "",
-          "unseen": "given: XCK-7: the page Warnings gone past will show it"
+          "unseen": ""
         },
         {
           "name": "size_mix_ack",
@@ -30570,7 +30797,7 @@
             "farm/stock"
           ],
           "unread": "",
-          "unseen": "given: XCK-7: the page Warnings gone past will show it"
+          "unseen": ""
         },
         {
           "name": "water_type_ack",
@@ -43534,7 +43761,9 @@
         "left_out": false
       },
       "tests": [
+        "core/test_world.py",
         "core/tests_workspaces.py",
+        "hr/tests/test_boundary.py",
         "hr/tests/test_hours_worked.py",
         "hr/tests/test_scope.py"
       ]
@@ -58955,6 +59184,30 @@
           "unseen": ""
         },
         {
+          "name": "rules",
+          "field": "rules",
+          "type": "jsonb",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "frozen by reports/services.py when the filing is recorded",
+          "read_by": [
+            "alarms",
+            "farm/water",
+            "monitoring",
+            "reports"
+          ],
+          "shown_at": [
+            "alarms",
+            "farm/water",
+            "monitoring"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "created_at",
           "field": "created_at",
           "type": "timestamp with time zone",
@@ -59067,6 +59320,8 @@
       },
       "tests": [
         "reports/tests/test_due.py",
+        "reports/tests/test_filed_settings.py",
+        "reports/tests/test_migration_settings_in_force.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_preview.py",
@@ -60734,6 +60989,7 @@
         "reports/tests/test_delivery.py",
         "reports/tests/test_due.py",
         "reports/tests/test_filed_early.py",
+        "reports/tests/test_filed_settings.py",
         "reports/tests/test_filing_race.py",
         "reports/tests/test_filing_time.py",
         "reports/tests/test_gaps789.py",
@@ -60744,6 +61000,7 @@
         "reports/tests/test_links.py",
         "reports/tests/test_migration_losses.py",
         "reports/tests/test_migration_own_form.py",
+        "reports/tests/test_migration_settings_in_force.py",
         "reports/tests/test_not_for_food.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_opening_balance.py",
@@ -65483,7 +65740,7 @@
           "shown_at": [
             "sensors"
           ],
-          "unread": "given: XCK-11: Dead letters will say who resolved it",
+          "unread": "",
           "unseen": ""
         }
       ],

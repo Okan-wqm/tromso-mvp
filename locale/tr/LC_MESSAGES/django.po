@@ -3266,6 +3266,9 @@ msgstr ""
 "değerlendirilmez. \"İleri\" hemen değerlendirilir. 0 ile 3600 arası; siz başka bir değer verene "
 "kadar 600."
 
+msgid "A device is offline after (missed intervals)"
+msgstr "Bir cihaz şu kadar kaçırılan aralıktan sonra çevrimdışıdır (aralık)"
+
 msgid ""
 "A device publishes on one topic of a connection: a probe, a PLC, a gateway. Its channels are the "
 "values it sends."
@@ -3926,11 +3929,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"A recurring task plans its tasks up to two weeks ahead; they are on the <a "
+"A recurring task plans its tasks up to %(days)s days ahead; they are on the <a "
 "href=\"%(url)s\">Tasks</a> page. Changing or pausing it plans the tasks from today on that nobody"
 " has touched again; the others stay as they are."
 msgstr ""
-"Yinelenen bir görev, görevlerini iki hafta öncesinden planlar; bunlar <a "
+"Yinelenen bir görev, görevlerini %(days)s gün öncesinden planlar; bunlar <a "
 "href=\"%(url)s\">Görevler</a> sayfasındadır. Onu değiştirmek veya duraklatmak, bugünden itibaren "
 "kimsenin dokunmadığı görevleri yeniden planlar; diğerleri olduğu gibi kalır."
 
@@ -4034,6 +4037,13 @@ msgid ""
 msgstr ""
 "İlaç arınma süresine rağmen devam etmeyi ikinci bir kişinin onaylaması gerekiyor (platform "
 "sahibinin ayarı) ve bu onay henüz burada verilemiyor."
+
+msgid ""
+"A sensor device is offline when nothing came from it for this many of its expected intervals. 1 "
+"to 100; 3 until you set another."
+msgstr ""
+"Bir sensör cihazı, beklenen aralıklarından bu kadarı boyunca hiçbir şey göndermediğinde "
+"çevrimdışıdır. 1 ile 100 arası; siz başka bir değer verene kadar 3."
 
 msgid "A severity’s alarm rule is changed, never deleted: the alarms of that severity need it."
 msgstr ""
@@ -4328,6 +4338,14 @@ msgstr "Bir birim %(old)s durumundan %(new)s durumuna geçemez."
 
 msgid "A unit cost needs its currency, and a currency a unit cost."
 msgstr "Birim maliyetin para birimi, para biriminin de birim maliyeti olmalı."
+
+msgid ""
+"A unit marked fresh water gives the warning “looks salted” when its conductivity proves salt more"
+" than once within this many days, today included. 2 to 31; 7 until you set another."
+msgstr ""
+"Tatlı su olarak işaretlenen bir birim, iletkenliği bugün dahil bu kadar gün içinde birden fazla "
+"kez tuz gösterdiğinde “tuzlanıyor görünüyor” uyarısını verir. 2 ile 31 arası; siz başka bir değer"
+" verene kadar 7."
 
 msgid ""
 "A unit of this record is in confidential work whose fish data is not shared with you: you cannot "
@@ -5353,6 +5371,14 @@ msgid "And %(count)d more late critical or warning result: see the history."
 msgid_plural "And %(count)d more late critical or warning results: see the history."
 msgstr[0] "Ve %(count)d kritik veya uyarı düzeyinde geç sonuç daha: geçmişe bakın."
 msgstr[1] "Ve %(count)d kritik veya uyarı düzeyinde geç sonuç daha: geçmişe bakın."
+
+msgid ""
+"And only when the first and the last of those proofs are more than this many hours apart, so one "
+"salt bath never warns. 1 to 720, and fewer than the days above hold; 24 until you set another."
+msgstr ""
+"Ve yalnızca bu kanıtların ilki ile sonuncusu arasında bu kadar saatten fazla varsa, böylece tek "
+"bir tuz banyosu hiç uyarı vermez. 1 ile 720 arası ve yukarıdaki günlerin tuttuğundan az; siz "
+"başka bir değer verene kadar 24."
 
 msgid "Another card template already has this name."
 msgstr "Bu ad başka bir kart şablonunda zaten var."
@@ -11275,6 +11301,13 @@ msgstr ""
 "hedef ağırlık, ulaşılamadı olarak gösterilir. 7 ile 3650 arası; siz değiştirene kadar 730."
 
 msgid ""
+"How many days ahead the tasks of a recurring task are made. Fewer days: the tasks already made "
+"stay. 1 to 366; 14 until you set another."
+msgstr ""
+"Yinelenen bir görevin görevlerinin kaç gün önceden oluşturulacağı. Daha az gün: oluşturulmuş "
+"görevler kalır. 1 ile 366 arası; siz başka bir değer verene kadar 14."
+
+msgid ""
 "How many days an order takes to arrive. Its feeds inherit it unless a feed has its own; the feed "
 "plan orders that many days before the stock runs out. 0 to 365; 3 until you set another."
 msgstr ""
@@ -11293,6 +11326,13 @@ msgstr ""
 " onaylanmış bir iznin son gününden sonra ne kadar süre daha kısaltılabileceği ya da iptal "
 "edilebileceği. Daha eski kayıtlar olduğu gibi kalır. 1 ile 3650 arası; siz başka bir değer verene"
 " kadar 31."
+
+msgid ""
+"How many days before its deadline a yearly duty outside this system is marked as due soon on "
+"Reports. 1 to 366; 60 until you set another."
+msgstr ""
+"Bu sistemin dışındaki yıllık bir yükümlülüğün son tarihinden kaç gün önce Raporlar’da yaklaşıyor "
+"olarak işaretleneceği. 1 ile 366 arası; siz başka bir değer verene kadar 60."
 
 msgid ""
 "How many days of the shift schedule may be planned in one go (a paint over the week’s grid: "
@@ -11361,10 +11401,11 @@ msgstr ""
 "için denetim yok (kafeslerine başka boylarda balık eklenir). Üretim türünde denetim olmaması için"
 " kaydettikten sonra boşaltın."
 
-msgid "How often the device sends a message. Offline after three times this without one."
+#, python-format
+msgid "How often the device sends a message. Offline after %(times)s times this without one."
 msgstr ""
-"Cihazın ne sıklıkla mesaj gönderdiği. Bunun üç katı süre boyunca mesaj gelmezse çevrimdışı "
-"sayılır."
+"Cihazın ne sıklıkla mesaj gönderdiği. Bunun %(times)s katı süre boyunca mesaj gelmezse çevrimdışı"
+" sayılır."
 
 msgid "How rations are worked out"
 msgstr "Rasyonlar nasıl hesaplanır"
@@ -12011,8 +12052,9 @@ msgstr "Hangi sistemlerin ve üst ekipmanın seçilebileceğini bunun sahası be
 msgid "Its site decides which systems can be chosen."
 msgstr "Hangi sistemlerin seçilebileceğini bunun sahası belirler."
 
-msgid "Its tasks are made from this day on, up to two weeks ahead."
-msgstr "Görevleri bu günden itibaren, iki hafta öncesine kadar oluşturulur."
+#, python-format
+msgid "Its tasks are made from this day on, up to %(days)s days ahead."
+msgstr "Görevleri bu günden itibaren, %(days)s gün sonrasına kadar oluşturulur."
 
 msgid "Its tasks for today are missing from the counts until the task job runs."
 msgstr "Bugünün görevleri, görev işi çalışana kadar sayımlarda yok."
@@ -12601,6 +12643,12 @@ msgstr "Boylam"
 msgid "Longitude is required for a sea cage."
 msgstr "Deniz kafesi için boylam zorunludur."
 
+msgid "Looks salted: proofs of salt within the last (days)"
+msgstr "Tuzlanıyor görünüyor: son (gün) içinde tuz kanıtı"
+
+msgid "Looks salted: the first and last proof more than (hours) apart"
+msgstr "Tuzlanıyor görünüyor: ilk ve son kanıt arası şundan fazla (saat)"
+
 #, python-format
 msgid ""
 "Looser than the starting values, which follow the Working Environment Act: %(limits)s. This needs"
@@ -13162,6 +13210,9 @@ msgstr "Aylık"
 
 msgid "Monthly biomass"
 msgstr "Aylık biyokütle"
+
+msgid "Monthly report: a weighing counts for (days)"
+msgstr "Aylık rapor: bir tartım şu kadar geçerlidir (gün)"
 
 msgid "More"
 msgstr "Diğer"
@@ -15725,6 +15776,9 @@ msgstr "Sahipler"
 msgid "Oxygen"
 msgstr "Oksijen"
 
+msgid "Oxygen in mg/L and in % may differ by (%)"
+msgstr "mg/L ve % olarak oksijen arasındaki kabul edilen fark (%)"
+
 msgid "Oxygen saturation"
 msgstr "Oksijen doygunluğu"
 
@@ -16825,6 +16879,9 @@ msgstr "Yinelenen görev"
 
 msgid "Recurring tasks"
 msgstr "Yinelenen görevler"
+
+msgid "Recurring tasks are planned ahead (days)"
+msgstr "Yinelenen görevler önceden planlanır (gün)"
 
 msgid "Redo"
 msgstr "Yinele"
@@ -18031,6 +18088,9 @@ msgstr "Hedefleri Üretim planlarında belirleyin"
 
 msgid "Settings"
 msgstr "Ayarlar"
+
+msgid "Settings in force"
+msgstr "O sırada geçerli olan ayarlar"
 
 msgid "Setup"
 msgstr "Kurulum"
@@ -20155,6 +20215,9 @@ msgid_plural "The final weighing was %(days)s days ago"
 msgstr[0] "Son tartım %(days)s gün önceydi"
 msgstr[1] "Son tartım %(days)s gün önceydi"
 
+msgid "The first and last proof of salt must fit in the window: fewer hours apart than its days hold."
+msgstr "İlk ve son tuz kanıtı pencereye sığmalıdır: aradaki saat, günlerin tuttuğundan az olmalıdır."
+
 msgid "The first day away."
 msgstr "Yok olunan ilk gün."
 
@@ -20673,11 +20736,11 @@ msgstr "Mesaj çok büyük"
 
 #, python-format
 msgid ""
-"The mg/L and the % disagree by more than 10 % at this temperature and salinity: check the meter’s"
-" settings."
+"The mg/L and the %% disagree by more than %(limit)s %% at this temperature and salinity: check "
+"the meter’s settings."
 msgstr ""
-"Bu sıcaklık ve tuzlulukta mg/L ile % arasında %10'dan fazla fark var: ölçerin ayarlarını kontrol "
-"edin."
+"Bu sıcaklık ve tuzlulukta mg/L ile %% arasında %%%(limit)s’dan fazla fark var: ölçerin ayarlarını"
+" kontrol edin."
 
 msgid "The middle point"
 msgstr "Orta nokta"
@@ -20702,6 +20765,15 @@ msgstr ""
 "Aylık biyokütle raporu elle sunulamaz: formu Haziran 2026’da kapandığından beri "
 "Fiskeridirektoratet onu yalnızca API’siyle alır. API’ye erişimi olan sistem ya da hizmet "
 "sağlayıcı göndersin, sonra burada alındı belgesiyle “%(channel)s” olarak kaydedin."
+
+msgid ""
+"The monthly biomass report takes a unit’s measured weight when it was weighed at most this many "
+"days before the month’s end; weighed longer ago, it takes the weight worked out from the feeding,"
+" and says so. Filed reports stay as they were filed. 1 to 366; 30 until you set another."
+msgstr ""
+"Aylık biyokütle raporu, birim ay sonundan en fazla bu kadar gün önce tartıldıysa ölçülen ağırlığı"
+" alır; daha önce tartıldıysa yemlemeden hesaplanan ağırlığı alır ve bunu belirtir. Gönderilmiş "
+"raporlar gönderildikleri gibi kalır. 1 ile 366 arası; siz başka bir değer verene kadar 30."
 
 msgid "The most days in a row one person is planned. Starts at 6."
 msgstr "Bir kişinin art arda planlanacağı en çok gün. Başlangıç değeri 6."
@@ -24312,6 +24384,15 @@ msgstr ""
 msgid "When a recapture starts and when it ends"
 msgstr "Bir yeniden yakalama başladığında ve bittiğinde"
 
+msgid ""
+"When an oxygen is typed in mg/L and in % and the two disagree by more than this at the sample’s "
+"temperature and salinity, the water page says to check the meter, and neither is judged. 1 to "
+"100; 10 until you set another."
+msgstr ""
+"Oksijen hem mg/L hem % olarak yazıldığında ve ikisi örneğin sıcaklık ve tuzluluğunda bundan fazla"
+" farklıysa su sayfası ölçerin kontrol edilmesini söyler ve ikisi de değerlendirilmez. 1 ile 100 "
+"arası; siz başka bir değer verene kadar 10."
+
 msgid "When and who"
 msgstr "Ne zaman ve kim"
 
@@ -24912,6 +24993,9 @@ msgstr "Yıl"
 
 msgid "Year class"
 msgstr "Yıl sınıfı"
+
+msgid "Yearly duties: due soon this many days before"
+msgstr "Yıllık yükümlülükler: bu kadar gün önce yaklaşıyor sayılır"
 
 msgid "Yearly report of broodstock on land (akvakulturdriftsforskriften § 45)"
 msgstr "Karadaki damızlıkların yıllık raporu (akvakulturdriftsforskriften § 45)"

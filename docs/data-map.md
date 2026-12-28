@@ -654,8 +654,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **how it works**: The platform owner's rules, read by core.platform only.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
-- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_feeding_ack_percent (check); chk_platform_settings_weigh_soon_days (check); chk_platform_settings_weigh_now_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_weigh_order (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 34 more
+- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_feeding_ack_percent (check); chk_platform_settings_weigh_soon_days (check); chk_platform_settings_weigh_now_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_report_weighing_days (check); chk_platform_settings_duty_soon_days (check); chk_platform_settings_task_ahead_days (check); chk_platform_settings_oxygen_tolerance_pct (check); chk_platform_settings_salted_window_days (check); chk_platform_settings_salted_spread_hours (check); chk_platform_settings_device_offline_intervals (check); chk_platform_settings_weigh_order (check); chk_platform_settings_salted (check); chk_platform_settings_kept (check)
+- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 41 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -696,6 +696,13 @@ The rules the platform owner (the customer the platform is given to) sets for th
 | signin_log_days | smallint |  |  | PlatformSettingsForm › Sign-in | core | the read page of platform settings, core |
 | unusual_loss_percent | smallint |  |  | PlatformSettingsForm › Typed wrong? | core, farm/stock | the read page of platform settings, core, farm/stock |
 | unusual_weight_percent | smallint |  |  | PlatformSettingsForm › Typed wrong? | core, farm/stock | the read page of platform settings, core, farm/stock |
+| report_weighing_days | smallint |  |  | PlatformSettingsForm › Reports | core, reports/compute | the read page of platform settings, core, reports/compute |
+| duty_soon_days | smallint |  |  | PlatformSettingsForm › Reports | core, reports | the read page of platform settings, core, reports |
+| task_ahead_days | smallint |  |  | PlatformSettingsForm › Tasks | core, tasks | the read page of platform settings, core, tasks |
+| oxygen_tolerance_pct | smallint |  |  | PlatformSettingsForm › Water | core | the read page of platform settings, core |
+| salted_window_days | smallint |  |  | PlatformSettingsForm › Water | core | the read page of platform settings, core |
+| salted_spread_hours | smallint |  |  | PlatformSettingsForm › Water | core | the read page of platform settings, core |
+| device_offline_intervals | smallint |  |  | PlatformSettingsForm › Sensors | core, sensors | the read page of platform settings, core, sensors |
 
 <a id="coreprofile"></a>
 ### core.Profile (`profiles`)
@@ -1046,7 +1053,7 @@ A group of fish that came in together: its identity and origin, no counts.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › batches
 - **forms**: `BatchDetailsForm`, `BatchInputForm`, `OpeningBalanceForm`
 - **constraints**: uq_batches_code (unique: code); chk_batches_code (check); chk_batches_stage (check); chk_batches_origin (check); chk_batches_supplier (check); chk_batches_provenance (check); chk_batches_origin_provenance (check); chk_batches_medicine_before (check); chk_batches_year_class (check); chk_batches_harvest_after_input (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_already.py` and 48 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_already.py` and 49 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1817,7 +1824,7 @@ One CLOSED day of one temperature probe at one place: a stored fact, like a wate
 - **how it works**: One closed day of one temperature probe at one place: what the degree-days read of the sensors.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › probe_days
 - **constraints**: chk_probe_days_place (check); chk_probe_days_how (check); chk_probe_days_void (check); uq_probe_days_point_live (unique: point, day, channel_no); uq_probe_days_system_live (unique: system, day, channel_no)
-- **tests that mention it**: `farm/tests/test_degree_days_round3.py`, `farm/tests/test_degree_days_sources.py`, `farm/tests/test_probe_day_command.py` and 3 more
+- **tests that mention it**: `core/test_datamap.py`, `farm/tests/test_degree_days_round3.py`, `farm/tests/test_degree_days_sources.py` and 4 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1977,7 +1984,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 153 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 154 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2111,7 +2118,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 | description | varchar(1000) |  |  | SpeciesForm › Basic info |  | the read page of species |
 | category | varchar(20) |  |  | SpeciesForm › Classification | farm, farm/resources, reports, reports/compute | the read page of species, farm, farm/resources, reports, reports/compute |
 | freshwater | boolean |  |  | SpeciesForm › Classification | farm/models | the read page of species |
-| brackish | boolean |  |  | SpeciesForm › Classification | given: XCK-3: stocking will ask whether the species lives in the unit’s water | the read page of species |
+| brackish | boolean |  |  | SpeciesForm › Classification | elsewhere: whether the species lives in a unit’s water reads it by the water’s name (Species.lives_in) | the read page of species |
 | saltwater | boolean |  |  | SpeciesForm › Classification | farm/models | the read page of species |
 | family | varchar(100) |  |  | SpeciesForm › Classification | farm, farm/resources | the read page of species, farm, farm/resources |
 | status | varchar(20) |  |  | SpeciesForm › Status and notes | alarms, experiments, farm, farm/feeding, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, knowledge/models, knowledge/resources, reports | the read page of species, experiments, farm, farm/feeding, farm/resources, farm/stock, farm/templatetags, farm/water, knowledge/resources, reports |
@@ -2932,7 +2939,7 @@ Extra days of leave for one person, type and year (carried over, or given on top
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › leave_allowances (never shown: note)
 - **forms**: `LeaveAllowanceForm`
 - **constraints**: uq_leave_allowances_person_type_year (unique: employee, leave_type, year); chk_leave_allowances_days (check); chk_leave_allowances_year (check); chk_leave_allowances_note (check)
-- **tests that mention it**: `core/tests_workspaces.py`, `hr/tests/test_hours_worked.py`, `hr/tests/test_scope.py`
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `hr/tests/test_boundary.py` and 2 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4073,7 +4080,7 @@ What was told to the authority, frozen when the person recorded the filing: the 
 - **how it works**: What was told to the authority, frozen when the filing is recorded; shown, exported again and compared with what the records say now.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Reports › regulatory_report_snapshots
 - **constraints**: chk_regulatory_report_snapshots_sha (check); chk_regulatory_report_snapshots_fingerprint (check)
-- **tests that mention it**: `reports/tests/test_due.py`, `reports/tests/test_notices.py`, `reports/tests/test_pages.py` and 3 more
+- **tests that mention it**: `reports/tests/test_due.py`, `reports/tests/test_filed_settings.py`, `reports/tests/test_migration_settings_in_force.py` and 5 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4083,6 +4090,7 @@ What was told to the authority, frozen when the person recorded the filing: the 
 | content_sha256 | varchar(64) |  |  | system: frozen by reports/services.py when the filing is recorded | reports | reports |
 | sources_fingerprint | varchar(64) |  |  | system: frozen by reports/services.py when the filing is recorded | reports | reports |
 | scope_version | smallint |  |  | system: frozen by reports/services.py when the filing is recorded | reports | reports |
+| rules | jsonb |  |  | system: frozen by reports/services.py when the filing is recorded | alarms, farm/water, monitoring, reports | alarms, farm/water, monitoring |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 
 <a id="reportstreatmentanswer"></a>
@@ -4145,7 +4153,7 @@ A report to an authority for a site (a slaughter facility for the planned slaugh
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Reports › regulatory_reports
 - **forms**: `ReportForm`, `SubmitForm`
 - **constraints**: chk_regulatory_reports_kind (check); chk_regulatory_reports_scope (check); chk_regulatory_reports_when (check); chk_regulatory_reports_week (check); chk_regulatory_reports_month (check); chk_regulatory_reports_year (check); chk_regulatory_reports_site_notice (check); chk_regulatory_reports_escape (check); chk_regulatory_reports_no_cleaner_feed (check); chk_regulatory_reports_authority_id_when_filed (check); chk_regulatory_reports_late_when_filed (check); chk_regulatory_reports_health_event (check); chk_regulatory_reports_narrative (check); chk_regulatory_reports_channel (check); chk_regulatory_reports_submission (check); chk_regulatory_reports_kept (check); chk_regulatory_reports_not_itself (check); uq_regulatory_reports_period (unique: kind, site, facility, period_start); uq_regulatory_reports_site_notice (unique: kind, site, occurred_on); uq_regulatory_reports_event_notice (unique: kind, health_event); uq_regulatory_reports_escape_notice (unique: kind, escape); uq_regulatory_reports_correction (unique: corrects)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_reads.py` and 48 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_newlook_reads.py` and 50 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|

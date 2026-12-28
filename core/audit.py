@@ -128,7 +128,26 @@ def _hidden_entries(model, found):
         # sealed one names both, while the operation itself stays visible with its open line).
         left_out = _left_out(found)
         if left_out is not None:
+            left_out = left_out | _of_the_gone(left_out)
             condition = left_out if condition is None else condition | left_out
+    return condition
+
+
+def _of_the_gone(left_out):
+    """The condition on the log's entries about a record that is no longer there, one of whose entries is `left_out` for
+    its stamp (12b-G12): a planned task is removed for good when its recurring task changes, and with it went the row that
+    hid the entry of its making, written before a trial was booked over it and so without a stamp. Its last entry, the
+    removal, is stamped with the trial: the others are hidden with it. Asked of the models that say their rows go while
+    their log stays (`removed_for_good`): every other record with entries of its own is deleted softly, and still hides
+    them itself. One statement a model, through the log's index on type and record."""
+    condition = models.Q(pk__in=[])
+    for model in dict.fromkeys(_sealed_types().values()):
+        if getattr(model, 'removed_for_good', False):
+            there = sealing.unsealed(model).annotate(log_id=Cast('pk', models.CharField())).filter(
+                log_id=models.OuterRef('entity_id'))
+            gone = sealing.unsealed(AuditLog).filter(left_out, ~models.Exists(there), entity_type__in=entity_types(model))
+            condition |= models.Q(entity_type__in=entity_types(model),
+                                  entity_id__in=sealing.apart(gone.values('entity_id').order_by()))
     return condition
 
 

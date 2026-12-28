@@ -143,6 +143,38 @@ class BookedUnderARoutineTests(BookedTestCase):
         self.assertNotIn('people who do not see them', self.book())
 
 
+class LogOfAWithdrawnPlanTests(BookedTestCase):
+    """12b-G12: the entries that made the planned tasks were written before the booking; once the plan is withdrawn no row was
+    left to hide them, and the log showed who does what in the trial's tank on which day."""
+
+    def read_by(self, user):
+        with world.as_person(user):
+            return [entry.action for entry in audit.readable(user).filter(entity_type='task', entity_label='Oxygen round')]
+
+    def pause(self, user, series):
+        with sealing.system('the test reads the version'):
+            version = TaskSeries.objects.get(pk=series.pk).version
+        self.save(user, reverse('tasks:taskseries_edit', args=[series.pk]), series_data(
+            self.open_tank, title='Oxygen round', starts_on=self.today.isoformat(), assignees=[self.staff.pk], is_active='',
+            version=str(version)))
+        with sealing.system('the test reads what was stored'):
+            self.assertFalse(Task.all_objects.filter(series=series, occurrence_date__gt=self.today).exists())
+
+    def test_the_log_of_a_plan_withdrawn_inside_a_trial_goes_with_it(self):
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        self.assertEqual(self.read_by(self.researcher), ['create'] * 15)
+        self.book()
+        self.assertEqual(self.read_by(self.researcher), [])
+        self.pause(self.lead, series)
+        self.assertEqual(self.read_by(self.researcher), [])
+        self.assertEqual(sorted(self.read_by(self.lead)), ['create'] * 15 + ['delete'] * 15)
+
+    def test_the_log_of_a_plan_withdrawn_where_everyone_sees_it_stays(self):
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        self.pause(self.staff, series)
+        self.assertEqual(sorted(self.read_by(self.researcher)), ['create'] * 15 + ['delete'] * 15)
+
+
 class PlannedAgainTests(SealedPlaceTestCase):
     def test_a_day_whose_task_was_moved_out_of_sight_is_not_made_again(self):
         """12b-G11: the staff renames the routine after the lead moved one of its tasks into the trial: a server error."""

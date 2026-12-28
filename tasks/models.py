@@ -332,6 +332,10 @@ class Task(AtPlace, AuditedModel):
     they are restored (owner decision 7: an open task does not hold its place's delete back). A planned task
     of a recurring task that nobody has touched goes with the recurring task (`deleted_with`)."""
 
+    # Such a planned task is removed for good when its recurring task changes (services.withdraw), its log stays: the seal of
+    # the log looks after the entries of one that is gone (core.audit._of_the_gone).
+    removed_for_good = True
+
     title = models.CharField(_('Title'), max_length=200)
     description = models.TextField(_('Description'), blank=True)
     category = models.CharField(_('Category'), max_length=20, choices=Category.choices, default=Category.OTHER)

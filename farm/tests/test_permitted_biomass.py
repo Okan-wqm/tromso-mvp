@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from core.island_props import props_of
 
-from ..models import Site
+from ..models import Site, Tank
 from .helpers import role
 from .test_sites import site_data
 from .test_stock import StockTestCase
@@ -26,6 +26,8 @@ class PermittedBiomassTests(StockTestCase):
         self.user.groups.add(role('Site keeper', 'view_site', 'add_site', 'change_site'))
         self.stock(count=2000, weight='125')                                    # 250 kg in T-01
         self.stock(self.t2, count=1000, weight='500')                           # 500 kg in T-02
+        Tank.objects.filter(pk=self.p1.pk).update(status=Tank.Status.PREPARING)
+        self.p1.refresh_from_db()
         self.stock(self.p1, count=100, weight='100', ack=True)                  # 10 kg at the other site
 
     def permit(self, kilos, site=None):

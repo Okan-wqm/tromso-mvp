@@ -55,6 +55,10 @@ hour, repairs what it finds and raises a critical alarm "The alarm queues were o
 here that the worker has not yet repaired is repaired within the hour; run the statements by hand only with the worker
 stopped.
 
+`check-roles.sh` names what a farm made by an earlier release lacks, set once by hand as the superuser (the release step is
+the owner and cannot): the two transaction limits, and the functions no runtime role may call
+([database-roles.md](database-roles.md)).
+
 Then sign in, open the pages of what the release changed, record one thing and look at it, and check that new sensor
 readings arrive (Sensors). Write the release and the date in the farm's record.
 

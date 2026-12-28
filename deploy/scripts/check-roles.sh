@@ -121,6 +121,14 @@ for table in water_measurements probe_days withdrawal_floors messages experiment
   refused balik_app "DELETE FROM $table WHERE false"
 done
 for table in django_migrations core_kept_tables; do refused balik_app "DELETE FROM $table WHERE false"; done
+# Nothing that runs on, or lies there, after the session (functions.sql): no job of TimescaleDB's, no large object.
+for role in balik_app sensors_ingest balik_backup; do
+  equals "$role" "SELECT string_agg(p.oid::regprocedure::text, ', ') FROM pg_proc p WHERE (p.pronamespace = 'public'::regnamespace AND p.proname IN ('add_job', 'alter_job', 'delete_job', 'run_job') OR p.pronamespace = 'pg_catalog'::regnamespace AND p.proname IN ('lo_create', 'lo_creat', 'lo_from_bytea')) AND has_function_privilege('$role', p.oid, 'EXECUTE')" ""
+done
+refused balik_app "BEGIN; SELECT add_job('core_rev_flush', '1 hour'); ROLLBACK"
+refused balik_app "BEGIN; SELECT lo_from_bytea(0, 'check-roles'); ROLLBACK"
+# ... and none was left before the functions were taken (0; else as postgres: delete_job, lo_unlink)
+equals balik_app "SELECT (SELECT count(*) FROM timescaledb_information.jobs WHERE owner::text IN ('balik_app', 'sensors_ingest', 'balik_backup')) + (SELECT count(*) FROM pg_largeobject_metadata)" 0
 # The app role's transactions are kept short (roles.sql; review 3 of production-plan, M1): a session idle in one is ended
 # after 5 minutes, a transaction after an hour.
 equals balik_app "SHOW idle_in_transaction_session_timeout" 5min
@@ -148,6 +156,7 @@ echo "== the owner role (balik_owner): owns the tables, is no superuser"
 equals balik_owner "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> 'balik_owner'" 0
 equals balik_owner "SELECT string_agg(rolname || ':' || rolsuper || rolcreaterole || rolcreatedb, ',' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('balik_owner', 'balik_app', 'sensors_ingest', 'balik_backup')" \
   "balik_app:falsefalsefalse,balik_backup:falsefalsefalse,balik_owner:falsefalsefalse,sensors_ingest:falsefalsefalse"
+allowed balik_owner "BEGIN; CREATE PROCEDURE check_roles(job_id int, config jsonb) LANGUAGE SQL AS 'SELECT 1'; SELECT delete_job(add_job('check_roles', '1 hour')); ROLLBACK"
 refused balik_owner "CREATE ROLE check_roles"
 refused balik_owner "ALTER ROLE balik_app SUPERUSER"
 

@@ -65,6 +65,8 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 - [ ] Sign everyone out: rotate `django_secret_key` ([rotate-secrets.md](rotate-secrets.md)).
 - [ ] Rotate every secret the attacker may have read (server access: all of `SECRETS_DIR`; a device: its credential
       and certificate). The digest key and the backup password only if they may have left the server.
+- [ ] The web server was broken into: put the database role it signs in as right again
+      ([database-roles.md](database-roles.md), After a break-in).
 - [ ] Keep the evidence before changing more: `dc logs --since 72h > /root/incident-<date>.log` (copy it off the
       server), the activity log export, the list of accounts and their last sign-in.
 - [ ] Do not restore over the evidence: restore into a new server if the data must be checked.

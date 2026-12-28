@@ -347,6 +347,35 @@ class AppendOnlyRightsTests(TestCase):
             self.assertEqual(cursor.fetchall(), [])
 
 
+class LastingFunctionsTests(TestCase):
+    """deploy/db/sql/functions.sql: nothing a runtime role may call goes on, or lies in the database, after its session."""
+
+    SQL = BASE / 'deploy' / 'db' / 'sql'
+
+    def test_no_runtime_role_makes_a_job_or_a_large_object_and_the_migrations_role_makes_its_jobs(self):
+        with connection.cursor() as cursor:
+            for role in ('balik_app', 'balik_owner'):                           # they go with the test's transaction
+                cursor.execute(f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN "
+                               f"CREATE ROLE {role}; END IF; END $$")
+            wanted = ("SELECT p.proname FROM pg_proc p WHERE p.proname IN ('add_job', 'alter_job', 'delete_job', 'run_job', "
+                      "'lo_create', 'lo_creat', 'lo_from_bytea') AND has_function_privilege(%s, p.oid, 'EXECUTE') ORDER BY 1")
+            cursor.execute(wanted, ['balik_app'])
+            self.assertEqual(len(cursor.fetchall()), 7, 'open by default: else this test proves nothing')
+            text = (self.SQL / 'functions.sql').read_text(encoding='utf-8')
+            cursor.execute('\n'.join(line for line in text.splitlines() if not line.startswith('\\')))
+            cursor.execute(wanted, ['balik_app'])
+            self.assertEqual(cursor.fetchall(), [])
+            cursor.execute(wanted, ['balik_owner'])
+            self.assertEqual([name for name, in cursor.fetchall()], ['add_job', 'alter_job', 'delete_job', 'run_job'])
+
+    def test_it_is_run_at_the_first_start_and_after_an_update_of_the_extension(self):
+        first = (self.SQL / 'roles.sql').read_text(encoding='utf-8')
+        self.assertLess(first.index('CREATE EXTENSION IF NOT EXISTS timescaledb'), first.index('\n\\ir functions.sql\n'))
+        move = (BASE / 'deploy' / 'scripts' / 'timescaledb-move.sh').read_text(encoding='utf-8')
+        update = move[move.index('\nupdate() {'):]
+        self.assertIn('/../db/sql/functions.sql', update[:update.index('\n}\n')])
+
+
 class DevelopmentPortsTests(SimpleTestCase):
     """The development stack is reached from its own machine only: its passwords are the development ones, and without an
     address Docker publishes a port on every network the machine is on."""

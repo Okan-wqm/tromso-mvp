@@ -58,7 +58,9 @@
           "read_by": [
             "alarms"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "alarms"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -241,6 +243,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "experiments/tests/test_alarm_note_sealed.py",
         "alarms/tests/test_acknowledge_note.py"
       ]
@@ -14802,11 +14805,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "farm",
             "farm/models",
             "farm/resources"
           ],
           "shown_at": [
             "the read page of equipment",
+            "farm",
             "farm/resources"
           ],
           "unread": "",
@@ -31472,6 +31477,7 @@
             "reports"
           ],
           "shown_at": [
+            "farm",
             "farm/feeding",
             "farm/harvest",
             "farm/health",
@@ -31513,6 +31519,7 @@
             "reports"
           ],
           "shown_at": [
+            "farm",
             "farm/feeding",
             "farm/harvest",
             "farm/health",
@@ -70799,7 +70806,9 @@
           "read_by": [
             "tasks"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "tasks"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -70818,7 +70827,9 @@
           "read_by": [
             "tasks"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "tasks"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -70836,8 +70847,12 @@
           "on_form": [],
           "how": "system",
           "why": "note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen)",
-          "read_by": [],
-          "shown_at": [],
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "tasks"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -70941,6 +70956,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "farm/tests/story_ch12b.py",
         "tasks/tests/test_erased_words.py",
         "tasks/tests/test_models.py",

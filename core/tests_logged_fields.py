@@ -353,7 +353,7 @@ class LoggedFieldsTests(FrozenClock, TestCase):
         """What the row list's log keeps of `record` (its `summary`, one value of the record's entry) with `members` as its
         rows."""
         with mock.patch.object(rows, 'rows', staticmethod(lambda obj: members)):
-            return rows.summary(record)
+            return rows.summary(record, members)
 
     def row_changes_the_log(self, rows, record, column):
         """Whether the row list's log shows `column` of the first row changed alone; Unchangeable when it cannot be

@@ -320,4 +320,6 @@ class TriggersInTheCatalogueTests(TriggerTestCase):
             # Whole-system bookings (migration 0004): a placement's tag, a booking's days, its frozen rule.
             ('experiment_replicate_units', 'trg_experiment_replicate_units_booking'),
             ('experiment_replicate_systems', 'trg_experiment_replicate_systems_frozen'),
-            ('experiment_replicate_systems', 'trg_experiment_replicate_systems_holds')]))
+            ('experiment_replicate_systems', 'trg_experiment_replicate_systems_holds'),
+            # Who was shown the work, until when: taken back once, never edited (migration 0017).
+            ('experiment_shares', 'trg_experiment_shares_written_once')]))

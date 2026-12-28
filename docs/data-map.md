@@ -35,13 +35,13 @@ What a person wrote about the alarm they acknowledged (what they found or did), 
 - **how it works**: A correction is a new row that replaces the last one and says why.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_acknowledgement_notes
 - **constraints**: uq_alarm_acknowledgement_notes_first (unique: acknowledgement); chk_alarm_acknowledgement_notes_note (check); chk_alarm_acknowledgement_notes_why (check)
-- **tests that mention it**: `experiments/tests/test_alarm_note_sealed.py`, `alarms/tests/test_acknowledge_note.py`
+- **tests that mention it**: `core/test_datamap.py`, `experiments/tests/test_alarm_note_sealed.py`, `alarms/tests/test_acknowledge_note.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | acknowledgement_id | bigint |  | alarm_acknowledgements (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms, sensors-ingest/src | alarms |
-| note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms |  |
+| note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | written_at | timestamp with time zone |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | replaces_id | bigint | yes | alarm_acknowledgement_notes (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | why | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, sensors-ingest/src, templates | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
@@ -1190,7 +1190,7 @@ A system a piece of equipment serves, and how: whether it is the equipment's pri
 | id | bigint |  |  | system: primary key |  | the read page of equipment |
 | equipment_id | uuid |  | equipment (CASCADE) | EquipmentForm.systems |  | the read page of equipment |
 | system_id | uuid |  | systems (CASCADE) | EquipmentForm.systems, EquipmentForm.systems |  | the read page of equipment |
-| is_primary | boolean |  |  | EquipmentForm.systems | farm/models, farm/resources | the read page of equipment, farm/resources |
+| is_primary | boolean |  |  | EquipmentForm.systems | farm, farm/models, farm/resources | the read page of equipment, farm, farm/resources |
 | role | varchar(50) |  |  | EquipmentSystemForm, EquipmentForm.systems | farm/resources, farm/water | the read page of equipment, farm/resources, farm/water |
 | criticality | smallint |  |  | EquipmentSystemForm, EquipmentForm.systems | farm/resources | the read page of equipment, farm/resources |
 
@@ -2244,8 +2244,8 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 | id | bigint |  |  | system: primary key |  |  |
 | operation_id | uuid |  | stock_operations (CASCADE) | system: the operation the line belongs to | core, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | core, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | batch_id | uuid |  | batches (PROTECT) | MortalityForm, CullForm, WeighingForm, TransferForm, GradingForm, HarvestForm, DeliveryForm, EscapeForm, CountCorrectionForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock |
-| unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
-| kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
+| unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
+| kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | count_delta | integer |  |  | MortalityForm.count, CullForm.count, LegForm.count, OutputForm.count, HarvestForm.count, DeliveryForm.count, EscapeForm.count, CountCorrectionForm.count, InputLineForm.count | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports, reports/compute |
 | avg_weight_g | numeric(12, 4) | yes |  | WeighingForm, OutputForm | experiments, farm, farm/feeding, farm/harvest, farm/management/commands, farm/models, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
 | measured_weight_kg | numeric(14, 3) | yes |  | MortalityForm, HarvestForm, DeliveryForm | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute |
@@ -4888,15 +4888,15 @@ A note on a task by a person who can read it: part of the task's record, never e
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Tasks › task_notes
 - **forms**: `NoteForm`
 - **constraints**: chk_task_notes_body (check); chk_task_notes_kind (check)
-- **tests that mention it**: `farm/tests/story_ch12b.py`, `tasks/tests/test_erased_words.py`, `tasks/tests/test_models.py` and 5 more
+- **tests that mention it**: `core/test_datamap.py`, `farm/tests/story_ch12b.py`, `tasks/tests/test_erased_words.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | task_id | uuid |  | tasks (CASCADE) | system: the task the note is added to | tasks | tasks |
-| author_id | integer |  | auth_user (PROTECT) | system: the person who adds it | tasks |  |
-| body | varchar(4000) |  |  | NoteForm | tasks |  |
-| kind | varchar(20) |  |  | system: note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen) |  |  |
+| author_id | integer |  | auth_user (PROTECT) | system: the person who adds it | tasks | tasks |
+| body | varchar(4000) |  |  | NoteForm | tasks | tasks |
+| kind | varchar(20) |  |  | system: note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen) | tasks | tasks |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 
 <a id="taskstaskseries"></a>

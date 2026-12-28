@@ -16,6 +16,7 @@
         <td class="num">{{ role.user_set.all|length }}</td>
         <td>{{ role.permissions.all|access_summary|default:_("Nothing yet") }}</td>
         <td class="row-actions">
+          <a class="icon-button" href="{% url 'core:group_opens' role.pk %}" title="{% blocktrans with name=role.name %}What the role “{{ name }}” opens{% endblocktrans %}">{% include "icons/_icon.html" with name="printer" %}<span class="sr-only">{% blocktrans with name=role.name %}What the role “{{ name }}” opens{% endblocktrans %}</span></a>
           {% if can_change %}<a class="icon-button" href="{% url 'core:group_edit' role.pk %}" data-modal title="{% blocktrans with name=role.name %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=role.name %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
           {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'core:group_delete' role.pk %}" data-modal title="{% blocktrans with name=role.name %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=role.name %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}
         </td>

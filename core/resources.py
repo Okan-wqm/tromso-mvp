@@ -6,6 +6,7 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import Prefetch
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.http import urlencode
 from django.utils.translation import get_language, gettext, gettext_lazy as _, ngettext
 
@@ -31,6 +32,16 @@ class ReadyRolesView(ResourceView):
                    for preset in roles.ready()]))
 
 
+class RoleOpensView(ResourceView):
+    """What a role opens, on one page to print: the menu's own answer for its rights (core.access.opened_by), never the
+    console as somebody else sees it."""
+
+    def get(self, request, pk):
+        role = self.get_object(pk)
+        return render_page(request, 'core/role_opens.html', self.context(
+            object=role, now=timezone.now(), **access.opened_by({access.perm_name(each) for each in role.permissions.all()})))
+
+
 class RoleResource(Resource):
     READY = 'ready'          # ?ready=fish-health on the new-role form: filled in with that ready role
     model = Group
@@ -48,7 +59,9 @@ class RoleResource(Resource):
 
     @classmethod
     def urls(cls):
-        return [path(f'{cls.url_prefix}/ready/', ReadyRolesView.as_view(resource=cls), name='group_ready'), *super().urls()]
+        return [path(f'{cls.url_prefix}/ready/', ReadyRolesView.as_view(resource=cls), name='group_ready'),
+                path(f'{cls.url_prefix}/<int:pk>/opens/', RoleOpensView.as_view(resource=cls), name='group_opens'),
+                *super().urls()]
 
     @classmethod
     def form(cls, request, *args, **kwargs):
@@ -77,7 +90,8 @@ class RoleResource(Resource):
                 'role': L.title(view, context, role, role.name),
                 'users': L.cell(len(role.user_set.all())),
                 'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet')),
-            }, L.edit_delete(view, context, role, role.name)) for role in objects],
+            }, [L.link(reverse('core:group_opens', args=[role.pk]), gettext('What the role “%(name)s” opens') % {'name': role.name}, 'printer'),
+                *L.edit_delete(view, context, role, role.name)]) for role in objects],
         }
 
     @classmethod

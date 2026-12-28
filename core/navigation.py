@@ -177,6 +177,16 @@ def notes(perm):
     return found
 
 
+def opens(holder):
+    """[Place] of every page of the menu `holder` may open, in the menu's order: the entries themselves are asked, as the rail
+    asks them of a person (`rail`: `offered_to`, `allowed_for`), so a list of what is open cannot say otherwise than the
+    menu. `holder` is whatever answers `has_perm`: a person, or a role's rights alone (core.access.Holding). A line that
+    depends on the person besides (`show_when`) is among them, with its `show_note` for who is not offered it."""
+    return [Place(workspace, section, group, entry) for workspace in workspaces() if workspace.offered_to(holder)
+            for section in workspace.sections for group in section.groups for entry in group.entries
+            if entry.allowed_for(holder)]
+
+
 def refused(user, path):
     """Whether the page is refused to the person because its menu line is left out for them (`show_when`), though they
     hold its permission: the menu and the address bar agree. A line never in the menu (`hidden`) is not a refusal."""

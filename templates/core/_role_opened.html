@@ -1,0 +1,1 @@
+<tr><th scope="row">{{ page.label }}</th><td>{% if page.area %}{{ page.area }}: {% endif %}{{ page.done|join:", " }}{% for note in page.notes %}<span class="ui-cell-sub">{{ note }}</span>{% endfor %}</td></tr>

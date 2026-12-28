@@ -1,6 +1,6 @@
 """The ready roles (core/roles.py, config/roles.py): a proposal the platform admin chooses from, changes and saves as any role.
 Every right is one the matrix offers, every area is decided about, nobody is given one, and a role that has the name is
-never written over; each is what its words say on the side of less."""
+never written over; each is what its words say on the side of less. And the printed list of what a role opens."""
 from io import StringIO
 
 from django.contrib.auth import get_user_model
@@ -8,9 +8,13 @@ from django.contrib.auth.models import Group
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import escape
+from django.utils.timezone import localtime
 
-from . import access, roles
+from . import access, navigation, roles
+from .dates import company_zone
 from .models import AuditLog
 
 # What a ready role never gives, whatever is added to one: the keys of everything else, and what silences or steers it.
@@ -172,3 +176,98 @@ class ReadyRoleCommandTests(TestCase):
         with self.assertRaisesMessage(CommandError, 'No such ready role: captain.'):
             self.run_it('hr', 'captain')
         self.assertFalse(Group.objects.exists())
+
+
+class RoleOpensTests(TestCase):
+    """The printed list of what a role opens (/roles/<id>/opens/): the menu's own answer, so the paper and the menu agree."""
+
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
+        self.client.force_login(self.admin)
+
+    def role(self, name, *rights):
+        role = Group.objects.create(name=name)
+        role.permissions.set([roles.permission(right) for right in rights])
+        return role
+
+    def paper(self, role, **query):
+        return self.client.get(reverse('core:group_opens', args=[role.pk]), query)
+
+    def lines(self, page):
+        """{the page's name under its heading: (its area when it has another name, what may be done, its notes)}."""
+        return {(heading, str(line.label)): (str(line.area), [str(word) for word in line.done], [str(note) for note in line.notes])
+                for heading, opened in page.context['pages'] for line in opened}
+
+    def test_the_paper_and_the_menu_of_a_holder_agree_for_every_ready_role(self):
+        """What the rail shows a person who holds the role alone is on the paper, and what is on the paper and not in the
+        rail says why; a page of the menu that is not on the paper refuses the person at its address."""
+        for preset in roles.ready():
+            with self.subTest(role=preset.name):
+                (name, _created), = roles.create([preset])
+                person = get_user_model().objects.create_user(preset.key, f'{preset.key}@example.com', 'x')
+                person.groups.add(Group.objects.get(name=name))
+                self.client.force_login(self.admin)
+                on_paper = navigation.opens(access.Holding(frozenset(preset.permissions)))
+                said = {place.entry.url_name for place in on_paper}
+                page = self.lines(self.paper(Group.objects.get(name=name)))
+                self.assertEqual(len(page), len(said))
+                self.client.force_login(person)
+                rail = navigation.rail(self.client.get('/').wsgi_request)
+                shown = {entry['url'] for panel in rail['workspaces'] for section in panel['sections']
+                         for group in section['groups'] for entry in group['entries']}
+                self.assertEqual(shown - {place.entry.url() for place in on_paper}, set())
+                for place in on_paper:
+                    if place.entry.url() not in shown:
+                        self.assertTrue(page[str(place.path), str(place.entry.label)][2], place.entry.url_name)
+                refused = [entry for entry in navigation.entries() if entry.perm and entry.url_name not in said]
+                self.assertTrue(refused)
+                for entry in refused:
+                    self.assertEqual(self.client.get(entry.url()).status_code, 403, entry.url_name)
+
+    def test_every_page_on_the_paper_opens_for_a_holder(self):
+        preset = roles.ready_role('site-manager')
+        roles.create([preset])
+        person = get_user_model().objects.create_user('ann', 'ann@example.com', 'x')
+        person.groups.add(Group.objects.get(name=preset.name))
+        self.client.force_login(person)
+        for place in navigation.opens(access.Holding(frozenset(preset.permissions))):
+            self.assertEqual(self.client.get(place.entry.url(), follow=True).status_code, 200, place.entry.url_name)
+
+    def test_it_says_what_may_be_done_and_what_depends_on_the_person(self):
+        role = self.role('Lead', 'farm.view_stockoperation', 'farm.add_stockoperation', 'hr.view_shiftassignment',
+                         'hr.crew_shiftassignment', 'hr.view_schedulingsettings', 'hr.view_holiday',
+                         'experiments.oversee_experiment')
+        page = self.paper(role)
+        lines = self.lines(page)
+        self.assertEqual(lines['Production · Operations', 'Production units'], ('', ['Read', 'Create'], []))
+        self.assertEqual(lines['Production · Operations', 'Monitoring'], ('Production units', ['Read', 'Create'], []))
+        self.assertEqual(lines['Company · HR · Time & shifts', 'Shift schedule'],
+                         ('', ['Read', 'Crew'], ['not for a person whose HR is all in Production']))
+        self.assertEqual(lines['Production · Team · Time & attendance', 'Shift schedule'], ('', ['Read', 'Crew'], []))
+        self.assertEqual(lines['Company · HR · Time & shifts', 'Holidays'],
+                         ('', ['Read'], ['Reached from another page: it has no line in the menu.']))
+        self.assertNotIn(('Company · Facility', 'Sites'), lines)
+        beside, = page.context['beside']                    # Oversee without Read opens no page and is said all the same
+        self.assertEqual((str(beside.label), [str(word) for word in beside.done]), ('Experiments', ['Oversee']))
+        self.assertContains(page, 'Oversee shows the fish of every confidential experiment’s tanks')
+        self.assertNotContains(page, 'Read also shows the farm figures')      # said of a right the role has not
+        self.assertEqual(page.context['unknown'], [])
+
+    def test_a_right_the_matrix_does_not_offer_is_said(self):
+        page = self.paper(self.role('Odd', 'auth.view_group'))
+        self.assertContains(page, 'auth.view_group')
+        self.assertIn(('Company · Administration', 'Roles'), self.lines(page))     # it does open the page, so it is listed
+
+    def test_it_names_nobody_says_its_moment_and_is_reached_from_the_list_in_both_looks(self):
+        role = self.role('Vet', 'farm.view_treatment')
+        get_user_model().objects.create_user('kari.holder', 'kari@example.com', 'x').groups.add(role)
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('core:group_list'), {'ui': look}),
+                                reverse('core:group_opens', args=[role.pk]))
+            page = self.paper(role)
+            self.assertContains(page, 'What the role “Vet” opens')
+            self.assertContains(page, 'data-print')
+            self.assertContains(page, date_format(localtime(timezone.now(), company_zone()), 'DATE_FORMAT'))
+            self.assertNotContains(page, 'kari')
+        self.client.force_login(get_user_model().objects.get(username='kari.holder'))
+        self.assertEqual(self.paper(role).status_code, 403)

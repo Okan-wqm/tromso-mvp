@@ -1,0 +1,31 @@
+{% extends base_template %}
+{% load dates i18n readpage %}
+{% comment %} What a role opens, on one page to print (core.resources.RoleOpensView, core.access.opened_by), in both looks: each page
+   of the menu its rights open with what may be done there, in the matrix's words, then the rights without a page of their
+   own. It names nobody. {% endcomment %}
+{% block title %}{% blocktrans trimmed with name=object.name %}What the role “{{ name }}” opens{% endblocktrans %}{% endblock %}
+{% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
+{% block heading %}{% blocktrans trimmed with name=object.name %}What the role “{{ name }}” opens{% endblocktrans %}{% endblock %}
+{% block content %}
+<div class="regulatory-print">
+  <p class="panel-help">{% blocktrans trimmed with moment=now|company_clock|date:"DATETIME_FORMAT" %}The role as it is on {{ moment }}: what the menu opens for its rights, and what may be done there. A page that is not here is not opened by this role; another role of the same person may open it.{% endblocktrans %}</p>
+  <p class="panel-help">{% trans "Which people, experiments and conversations are seen on a page depends on the person too: whom they lead, and what is shared with them." %}</p>
+  <div{% if UI_NEXT %} class="ui-plates"><section class="ui-plate" data-span="12" aria-label="{% trans "What may be done" %}"{% endif %}><div class="ui-table-wrap"><table class="ui-table">
+    <thead><tr><th scope="col">{% trans "Page" context "of the menu" %}</th><th scope="col">{% trans "What may be done" %}</th></tr></thead>
+    {% for heading, opened in pages %}
+    <tbody>
+      <tr class="matrix-group"><th scope="colgroup" colspan="2">{{ heading }}</th></tr>
+      {% for page in opened %}{% include "core/_role_opened.html" %}{% endfor %}
+    </tbody>
+    {% endfor %}
+    {% if beside %}
+    <tbody>
+      <tr class="matrix-group"><th scope="colgroup" colspan="2">{% trans "Rights without a page of their own: they widen what is seen on the pages above" %}</th></tr>
+      {% for page in beside %}{% include "core/_role_opened.html" %}{% endfor %}
+    </tbody>
+    {% endif %}
+  </table></div>{% if UI_NEXT %}</section>{% endif %}</div>
+  {% if unknown %}{% notice "warning" as="p" %}{% blocktrans trimmed with rights=unknown|join:", " %}The role also has rights the role form does not offer: {{ rights }}. Saving the role there takes them away.{% endblocktrans %}{% endnotice %}{% endif %}
+  <div class="form-actions"><a class="ui-btn" href="{{ list_url }}">{% blocktrans trimmed %}All {{ plural }}{% endblocktrans %}</a><button type="button" class="ui-btn" data-variant="primary" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button></div>
+</div>
+{% endblock %}

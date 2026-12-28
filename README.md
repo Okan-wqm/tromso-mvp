@@ -7845,6 +7845,13 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   every such role (owner decision C2.3), so no tank is out of sight of who keeps its fish alive. A role holds for the whole
   company, never one site. **A new area must be decided about**: `core/tests_ready_roles.py` fails until it is in a ready role
   or in `LEFT_OUT`, and when a ready role names a right the matrix does not offer.
+- **What a role opens, on paper** (`/roles/<id>/opens/`, the printer on a role's row; `core.access.opened_by`): every page of
+  the menu its rights open, under the menu's headings, with what may be done there in the matrix's words (and the area's name
+  where the page has another: Feed plan is Storage's), who a line is not offered to, and the rights that open no page of their
+  own but widen others (Oversee without Read). It asks the menu's own entries (`core.navigation.opens`: the `offered_to` and
+  `allowed_for` the rail asks) with the role's rights and no person behind them (`core.access.Holding`), so the paper cannot
+  say otherwise than the menu, and nobody looks through somebody else's eyes. It names nobody and says its moment; a right a
+  role got outside the matrix is said too (`core/tests_ready_roles.py` holds it to the menu of a person with each ready role).
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
   badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
   account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
@@ -10236,7 +10243,7 @@ runs the server:
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |
-| `/roles/` | Administration › Roles (platform admin); `ready/` the ready roles in words, `new/?ready=<role>` a new role filled in from one |
+| `/roles/` | Administration › Roles (platform admin); `ready/` the ready roles in words, `new/?ready=<role>` a new role filled in from one, `<id>/opens/` what a role opens, to print |
 | `/users/` | Administration › Users (platform admin); `<id>/invite/` sends a person their invitation (again; POST) |
 | `/database/` | Administration › Database: every table (platform admin) |
 | `/database/<table>/` | One table: Data and Structure tabs; `export.csv` below it downloads the filtered rows |

@@ -105,6 +105,55 @@ def summary_of(names):
     return '; '.join(parts)
 
 
+@dataclass(frozen=True)
+class Holding:
+    """Rights and nobody: what the menu asks of a person, answered for whoever holds these rights and no others. No account
+    stands behind it, so nothing of anybody's (their team, their experiments, their messages) can be read through it."""
+    names: frozenset
+
+    def has_perm(self, name):
+        return name in self.names
+
+
+@dataclass(frozen=True)
+class Opened:
+    """A page of the menu, or an area without a page, with what may be done there (the matrix's words) and what to know."""
+    label: str
+    area: str                # the area its rights are ticked under, when the page is not called so (Feed plan: Storage)
+    done: list
+    notes: list
+
+
+def opened_by(names):
+    """What rights open, for paper: {'pages': [(the menu's heading, [Opened])], 'beside': [Opened], 'unknown': [name]}.
+    `pages` is what the menu itself opens (navigation.opens) with the actions the matrix gives under each page's area; `beside`
+    the rights that widen other pages and open none of their own (Experiments: Oversee without Read); `unknown` rights the
+    matrix does not offer, which a role can only have got outside it: said, never left out."""
+    holder = Holding(frozenset(names))
+    by_read = {area.perm(READ): area for area in areas() if READ in area.actions}
+    held = {area.model: [label for action, label in ACTIONS
+                         if action in area.actions and holder.has_perm(area.perm(action))] for area in areas()}
+    said, pages = set(), {}
+    for place in navigation.opens(holder):
+        entry, area = place.entry, by_read.get(place.entry.perm)
+        notes = []
+        if entry.hidden:
+            notes.append(_('Reached from another page: it has no line in the menu.'))
+        elif entry.show_when:
+            notes.append(entry.show_note)
+        if area is not None and area.model not in said:
+            said.add(area.model)                                # an area's own notes once, under the first of its pages
+            notes += [note for note in (area.note, area.duties) if note]
+        pages.setdefault(str(place.path), []).append(Opened(
+            entry.label, area.label if area is not None and str(area.label) != str(entry.label) else '',
+            held[area.model] if area is not None else [dict(ACTIONS)[READ]], notes))
+    offered = {area.perm(action) for area in areas() for action in area.actions}
+    return {'pages': list(pages.items()),
+            'beside': [Opened(area.label, '', held[area.model], [area.duties] if area.duties else []) for area in areas()
+                       if held[area.model] and area.model not in said],
+            'unknown': sorted(holder.names - offered)}
+
+
 def require(user, *perms):
     """A service's own check of who asks (the data-layering audit, L-6): PermissionDenied unless `user` is an active
     account holding every one of `perms`. A service that writes for a person asks it first, so a caller that is not

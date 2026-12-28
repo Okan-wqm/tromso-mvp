@@ -153,6 +153,20 @@ class PageTests(DueTestCase):
         self.assertContains(page, 'unverified')
         self.assertEqual({duty.code for duty in duties.DUTIES if duty.recordable}, {'driftsplan', 'lice_plan'})
 
+    def test_the_production_forms_are_said_in_words_in_the_persons_language(self):
+        """XCK-14: the codes were printed ("matfisk", "other") in all three languages."""
+        words = {'en': ('Food fish (matfisk)', 'Broodstock (stamfisk)', 'Juveniles (settefisk)', 'Research or other production'),
+                 'nb': ('Matfisk', 'Stamfisk', 'Settefisk', 'Forskning eller annen produksjon'),
+                 'tr': ('Pazar balığı (matfisk)', 'Damızlık (stamfisk)', 'Yavru balık (settefisk)', 'Araştırma veya diğer üretim')}
+        for language, shown in words.items():
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('reports:outside_duties'), {'ui': look}, headers={'accept-language': language})
+                self.assertEqual(page.headers['Content-Language'], language)
+                for word in shown:
+                    self.assertContains(page, f'<strong>{word}</strong>', msg_prefix=f'{language} {look}')
+                for code in Site.ProductionForm.values:
+                    self.assertNotContains(page, f'<strong>{code}</strong>', msg_prefix=f'{language} {look}')
+
     def test_the_reports_page_and_the_overview_remind_of_an_overdue_one(self):
         reports = self.client.get(reverse('reports:report_list'))
         self.assertContains(reports, 'Outside this system')

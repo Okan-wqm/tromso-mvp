@@ -31,6 +31,11 @@ class Duty:
     unverified: object = ''         # what is not known, and the question of the register it rests on
     recordable: bool = False        # an annual duty a person records as done here (OutsideDuty)
 
+    @property
+    def bound(self):
+        """[(the production form in words, whom of it the duty binds)], as a site's form names it (XCK-14)."""
+        return [(FORM(form).label, who) for form, who in self.binds.items()]
+
 
 DUTIES = (
     Duty(OutsideDuty.DRIFTSPLAN, _('Operating plan (driftsplan)'),

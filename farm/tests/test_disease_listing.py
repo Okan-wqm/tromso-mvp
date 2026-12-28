@@ -2,6 +2,7 @@
 diagnosis" of a new infectious disease asked nothing, and francisellosis was "listed" without a word that it is for cod."""
 from django.urls import reverse
 
+from ..forms.health import HealthEventForm
 from ..health import diseases
 from ..models import HealthEvent
 from .helpers import role
@@ -13,7 +14,7 @@ ASKS = 'Could it be a new infectious disease? Then notify Mattilsynet at once.'
 class DiseaseListingTests(HealthTestCase):
     def setUp(self):
         super().setUp()
-        self.user.groups.add(role('Sees sites', 'view_site'))
+        self.user.groups.add(role('Sees sites and units', 'view_site', 'view_tank'))
 
     def event(self, diagnosis, **fields):
         return HealthEvent.objects.create(site=self.bergen, date=self.day(1), kind='lab_result', diagnosis=diagnosis,
@@ -33,15 +34,20 @@ class DiseaseListingTests(HealthTestCase):
         for page in self.pages():
             self.assertContains(page, 'Norwegian list, category F, listed for cod')
             self.assertContains(page, 'Notify at once')
-        form = self.client.get(reverse('farm:healthevent_create'))
-        self.assertContains(form, 'Francisellosis · Norwegian list, category F, listed for cod')
-        self.assertContains(form, 'by whoever suspects it, not the manager alone')
+        for look in ('classic', 'next'):
+            form = self.client.get(reverse('farm:healthevent_create'), {'ui': look})
+            self.assertContains(form, 'Norwegian list, category F, listed for cod')
+            self.assertContains(form, 'by whoever suspects it, not the manager alone')
+        self.assertIn(('francisellosis', 'Francisellosis · Norwegian list, category F, listed for cod'),
+                      HealthEventForm().fields['diagnosis'].choices)
 
     def test_another_diagnosis_asks_whether_it_is_a_new_disease_until_the_event_is_closed(self):
         event = self.event('other')
         self.event('ipn')
         for page in self.pages():
             self.assertContains(page, ASKS, count=1)
+        self.assertContains(self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk}), ASKS, count=1)
         HealthEvent.objects.filter(pk=event.pk).update(closed_on=self.day(0), outcome='A known one')
         for page in self.pages():
             self.assertNotContains(page, ASKS)
+        self.assertNotContains(self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk}), ASKS)

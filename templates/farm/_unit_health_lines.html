@@ -5,7 +5,7 @@
 {% if events %}
 <p class="op-meta">{% trans "Open health events" %}</p>
 <ul class="op-lines" role="list">
-  {% for event in events %}<li>{{ event.date|date:"DATE_FORMAT" }} · {{ event }}{% if event.pk in notify %} · <strong class="over-text">{% trans "Notify Mattilsynet" %}</strong>{% endif %}{% if event|assessment_asked %}<span class="row-sub">{{ event|assessment_asked }}</span>{% endif %}{% if full and event.findings %}<span class="row-sub">{% blocktrans trimmed with text=event.findings|linebreaksbr %}Findings: {{ text }}{% endblocktrans %}</span>{% endif %}{% if full and event.recommendations %}<span class="row-sub">{% blocktrans trimmed with text=event.recommendations|linebreaksbr %}Recommendations: {{ text }}{% endblocktrans %}</span>{% endif %}</li>{% endfor %}
+  {% for event in events %}<li>{{ event.date|date:"DATE_FORMAT" }} · {{ event }}{% if event.pk in notify %} · <strong class="over-text">{% trans "Notify Mattilsynet" %}</strong>{% endif %}{% if event|assessment_asked %}<span class="row-sub">{{ event|assessment_asked }}</span>{% endif %}{% if full and event.disease.asks %}<span class="row-sub over-text">{{ event.disease.asks }}</span>{% endif %}{% if full and event.findings %}<span class="row-sub">{% blocktrans trimmed with text=event.findings|linebreaksbr %}Findings: {{ text }}{% endblocktrans %}</span>{% endif %}{% if full and event.recommendations %}<span class="row-sub">{% blocktrans trimmed with text=event.recommendations|linebreaksbr %}Recommendations: {{ text }}{% endblocktrans %}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}
 {% if treatments_url or treatments_shown %}

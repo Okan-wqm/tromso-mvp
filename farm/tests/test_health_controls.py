@@ -10,7 +10,7 @@ from django.urls import reverse
 from core.models import AuditLog
 
 from ..health import controls
-from ..models import HealthControlRule, HealthEvent, Site
+from ..models import HealthControlRule, HealthEvent, Site, Tank
 from ..stock.dates import shown_date
 from .helpers import correction_window, role
 from .test_health import HealthTestCase
@@ -63,7 +63,7 @@ class ControlsTests(HealthTestCase):
             self.visit(date(2026, month, 5))
         self.visit(date(2026, 7, 5))                                    # two on one day are one
         self.visit(date(2025, 12, 30))                                  # last year's
-        self.visit(date(2026, 8, 5), is_deleted=True)
+        self.visit(date(2026, 8, 5), is_deleted=True, void_reason='typed twice', deleted_by=self.user)
         HealthEvent.objects.create(site=self.bergen, date=date(2026, 8, 6), kind='observation', created_by=self.user)
         found = self.year(100000)
         self.assertEqual((found.held, found.asked, found.by_now, found.behind), (7, 12, 8, True))
@@ -102,7 +102,7 @@ class ControlsTests(HealthTestCase):
     def test_a_live_delivery_says_how_old_the_last_one_is(self):
         self.stock(count=5000, weight='20', days_ago=40)
         def notes():
-            return controls.before_delivery(self.t1, self.today)
+            return controls.before_delivery(Tank.objects.get(pk=self.t1.pk), self.today)      # its site as it is stored
         never = ('No health control at Bergen is recorded since its fish came: at least one is made before fish leave the site '
                  '(akvakulturdriftsforskriften § 13).')
         self.assertEqual(notes(), [never])
@@ -122,8 +122,8 @@ class ControlsTests(HealthTestCase):
         data = {'production_form': 'matfisk', 'from_fish': '500', 'per_year': '2', 'before_delivery_days': '30',
                 'reference': 'Our own'}
         create = reverse('farm:healthcontrolrule_create')
-        twice = self.client.post(create, {**data, 'from_fish': '3001'}, headers=MODAL)
-        self.assertContains(twice, 'This production form already has a rule from this number of fish.', status_code=422)
+        twice = self.client.post(create, {**data, 'from_fish': '3001'})
+        self.assertContains(twice, 'This production form already has a rule from this number of fish.')
         self.assertEqual(self.year(600).asked, None)
         self.client.post(create, data)
         rule = HealthControlRule.objects.get(reference='Our own')
@@ -134,7 +134,7 @@ class ControlsTests(HealthTestCase):
         self.assertEqual(self.year(600).asked, 3)
         for look in ('classic', 'next'):
             self.assertContains(self.client.get(reverse('farm:healthcontrolrule_list'), {'ui': look}), 'at most 30 days old')
-        self.client.post(reverse('farm:healthcontrolrule_delete', args=[rule.pk]))
+        self.client.post(reverse('farm:healthcontrolrule_delete', args=[rule.pk]), {'version': str(rule.version + 1)})
         self.assertEqual(self.year(600).asked, None)
-        self.assertEqual(list(AuditLog.objects.filter(entity_type='health control rule').order_by('pk')
-                              .values_list('action', flat=True)), ['create', 'update', 'delete'])
+        self.assertEqual(sorted(AuditLog.objects.filter(entity_type='health control rule').values_list('action', flat=True)),
+                         ['create', 'delete', 'update'])

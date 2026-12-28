@@ -116,6 +116,10 @@ NAMED = {
                                            'every four hours), never the time in force',
     ('alarms/models.py', 'REPEAT_DEFAULT'): "what a row written without the column gets from the database; the rows' own "
                                             'value is the time in force (the rules page)',
+    ('alarms/models.py', 'SHIFT_AHEAD_BOUNDS'): 'the refusal of nonsense of the days an empty shift is looked for ahead '
+                                                '(never to four weeks), never the days in force',
+    ('alarms/models.py', 'SHIFT_AHEAD_DEFAULT'): "what a row written without the column gets from the database; the "
+                                                 "rows' own value is the days in force (the rules page)",
     ('alarms/models.py', 'ATTEMPTS_BOUNDS'): 'the refusal of nonsense of delivery attempts (§7c)',
     ('alarms/models.py', 'RETRY_BOUNDS'): 'the refusal of nonsense of a retry time (a second to an hour), never the '
                                           'time in force',

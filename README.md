@@ -429,9 +429,9 @@ code, filters by category, water environment, cleaner fish (any, lumpfish, wrass
 - **Status and notes**: active, experimental, inactive or discontinued; notes. Active and
   experimental species are the ones a new batch can take (Production units).
 
-The species catalogue (`farm/species_catalog.py`) knows the 13 species Norwegian farms grow or stock
+The species catalogue (`farm/species_catalog.py`) knows the 14 species Norwegian farms grow or stock
 (salmon, rainbow and brown trout, Arctic char, cod, halibut, turbot, seabass, seabream, lumpfish and
-three wrasses). When a species is created under one of these scientific names, or renamed to one,
+four wrasses). When a species is created under one of these scientific names, or renamed to one,
 the fields left blank are filled in from it (local name in Norwegian, family, water environments
 when none is ticked, cleaner-fish type, official code) and the message after saving lists them;
 a typed value is never replaced, and an edit that keeps the name fills nothing, so every field can

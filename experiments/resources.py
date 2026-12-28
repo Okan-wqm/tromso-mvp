@@ -459,8 +459,11 @@ def allocation_banner(experiment):
         said = gettext('Randomised, seed %(seed)d.') % {'seed': experiment.allocation_seed}
         if experiment.allocation_deal is None:                       # dealt before the list was kept (migration 0014)
             return f"{said} {gettext('The codes the tanks had that day are in the activity log.')}"
+        # the group by the name it has now: a copy's groups may have been renamed for their source's names not to be read
+        names = {str(pk): f'{group} R{number}' for pk, group, number in Replicate.objects.filter(
+            group__experiment=experiment).values_list('pk', 'group__name', 'number')}
         return '%s %s' % (said, gettext('Dealt, with the codes of that day: %(deal)s.') % {'deal': '; '.join(
-            f"{row['group']} R{row['number']}: {row['code']}" for row in experiment.allocation_deal)})
+            f"{names.get(row['replicate'], '–')}: {row['code']}" for row in experiment.allocation_deal)})
     if experiment.allocation_method == AllocationMethod.MANUAL:
         return gettext('Placed by hand: %(reason)s') % {'reason': experiment.allocation_note}
     return ''
@@ -619,8 +622,10 @@ class ExperimentCopyView(ResourceView):
     def get(self, request, pk):
         source = self.get_object(pk)
         kind = CopyForm.TEMPLATE if request.GET.get('as') == CopyForm.TEMPLATE else CopyForm.EXPERIMENT
-        return self.page(CopyForm(initial={'name': gettext('%(name)s (copy)') % {'name': source.name}, 'kind': kind}),
-                         source)
+        # Of an experiment that is not open to everyone no name is proposed: the log keeps a copy's first name as it was
+        # written, and is opened with the copy (EXP-5).
+        name = '' if source.audience in sealing.barred_audiences(False) else gettext('%(name)s (copy)') % {'name': source.name}
+        return self.page(CopyForm(initial={'name': name, 'kind': kind}), source)
 
     def post(self, request, pk):
         r = self.resource

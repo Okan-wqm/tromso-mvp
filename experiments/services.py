@@ -230,8 +230,7 @@ def save_design(user, experiment, factors, groups, version):
                 locked.version += 1
                 locked.updated_by = user
                 locked.save(update_fields=['version', 'updated_by', 'updated_at'])
-                first, then = (sealed_with_source(locked, {str(DESIGN): words})[str(DESIGN)] for words in (before, after))
-                audit.record(user, AuditLog.Action.UPDATE, locked, {str(DESIGN): [first, then]})
+                audit.record(user, AuditLog.Action.UPDATE, locked, _logged(locked, DESIGN, before, after))
         return locked
 
 
@@ -609,7 +608,7 @@ def _log_places(user, experiment, before, before_allocation, dealt_again=False):
     after, after_allocation = describe_places(experiment), describe_allocation(experiment)
     changes = {}
     if before != after:
-        changes[str(PLACES)] = [before, after]
+        changes.update(_logged(experiment, PLACES, before, after))
     if before_allocation != after_allocation:
         changes[str(ALLOCATION)] = [before_allocation, after_allocation]
     elif dealt_again:
@@ -716,7 +715,7 @@ def move_span(user, experiment, old_span):
         ReplicateUnit.objects.filter(pk__in=[row.pk for row in rows]).update(
             from_on=new[0], until_on=new[1], updated_by=user, updated_at=timezone.now())
         _tag(experiment)
-        audit.record(user, AuditLog.Action.UPDATE, experiment, {str(PLACES): [before, describe_places(experiment)]})
+        audit.record(user, AuditLog.Action.UPDATE, experiment, _logged(experiment, PLACES, before, describe_places(experiment)))
 
 
 DAYS_TAKEN_AWAY = gettext_lazy('Tanks are placed for the days of the experiment: take them out on the Places tab before you '
@@ -833,7 +832,10 @@ def sealed_with_source(experiment, values):
     """`values` ({label: words}) of a copy as the activity log keeps them: the source's name and the words that are still the
     source's own (its hypothesis, its notes, its design) are sealed with the source (core.audit.sealed). The log is opened
     with the copy: a lead who rewrote a text and then opened their copy to everyone opened the source's first version of
-    it too (EXP-5). Words changed since are the copy's."""
+    it too (EXP-5). While the copy is not open to everyone all of these texts are, and a draft's places, which name its
+    groups: a text half rewritten still holds the source's words, and nobody can tell which. What an open copy says is on
+    its page, and its log says it plainly. The words of a source that is a copy itself may be its own source's: they are for
+    who may read every experiment they came down from (`sealing.lineage`)."""
     if experiment.copied_from_id is None:
         return values
     with core_sealing.system('what a copy took from its source, to seal it in the copy’s log'), audit.source_language():
@@ -842,15 +844,24 @@ def sealed_with_source(experiment, values):
         own[COPIED_FROM] = str(source)
         if str(DESIGN) in values:
             own[str(DESIGN)] = describe(source)
+    closed = set() if experiment.audience not in sealing.barred_audiences(False) else {
+        *own, *([str(PLACES)] if experiment.status == Status.DRAFT else [])}
 
-    def sealed(words):
+    came_from = sorted(sealing.lineage([experiment.pk])[str(experiment.pk)])
+
+    def sealed(label, words):
         def say():
-            core_sealing.name(Experiment, [source.pk])
+            core_sealing.name(Experiment, [source.pk] if label == COPIED_FROM else came_from)
             reader = core_sealing.who()
             return words if reader is None or reader.user_id is not None else audit.message(NOT_SHARED)
         return audit.sealed(say)
-    return {label: sealed(words) if words is not None and words == own.get(label) else words
+    return {label: sealed(label, words) if words and (label in closed or words == own.get(label)) else words
             for label, words in values.items()}
+
+
+def _logged(experiment, label, before, after):
+    """{label: [before, after]} for the activity log of `experiment`, a copy's as `sealed_with_source` keeps them."""
+    return {str(label): [sealed_with_source(experiment, {str(label): words})[str(label)] for words in (before, after)]}
 
 
 def copy(user, source, name, starts_on=None, as_template=False, token=None):
@@ -907,7 +918,10 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
                 if row.factor_id in factors and row.level_id in levels])
         with audit.source_language():
             values = audit.snapshot(new, [*DETAIL_FIELDS, 'copied_from'])
-            values[str(DESIGN)] = describe(new)
+            # As the system: the copy is confidential and has no team yet, so the copier read none of its design, and the log
+            # said a copy without one.
+            with core_sealing.system('the design of a copy nobody is in the team of yet, for its log entry'):
+                values[str(DESIGN)] = describe(new)
             audit.record_create(user, new, sealed_with_source(new, values))
         return new
 

@@ -33,6 +33,15 @@ const CONTROLS = `<link rel="stylesheet" href="/static/css/messages.css"><div cl
 <div class="field"><label class="check tick"><input type="checkbox" name="ok"> Ok</label></div><div class="field"><label for="go">The figures are right</label><input type="checkbox" name="go" id="go"><p class="help">Check them.</p></div><div class="ui-form-grid-rows"><input type="number" name="rows-0-count" aria-label="Count"></div>
 <fieldset class="field"><label class="tick"><input type="checkbox" name="unit"> T-01</label></fieldset>`;
 
+/** Two questions of a save as the forms draw them (registration/_field.html, ui/FormParts.tsx): the box, its help, what is asked. */
+function questions(look: Look): string {
+  const asked = ['Go above what the unit or its system may hold', 'Put fish on the site before its fallow is over'].map((label, index) => `<div class="${look === 'next' ? '' : 'notice notice-warning'}">
+<div class="field has-error" data-question><label class="check"><input type="checkbox" name="ack-${index}"> ${label}</label><div class="help">Tick it only when that is meant.</div>
+<ul class="errorlist"><li>The unit would hold more than it may. Tick the box below to go on anyway.</li></ul></div></div>`).join('');
+  return look === 'next' ? `<form><div class="ui-form-grid">${asked}</div><div class="form-notes"></div><div class="ui-form-actions"><button type="button" class="ui-btn">Save</button></div></form>`
+    : `<form>${asked}<div class="form-actions"><button type="button" class="button">Save</button></div></form>`;
+}
+
 /** The panel's own opening tag and Close link, from the look's template: the test follows the templates' attributes. */
 function panel(look: Look, key: string, unit: boolean): string {
   const source = readFileSync(resolve(unit ? 'templates/farm/_unit_drawer.html' : look === 'next' ? 'templates/tasks/_task_drawer_next.html' : 'templates/tasks/_task_drawer.html'), 'utf8');
@@ -50,7 +59,7 @@ function content(look: Look, url: URL): string {
 <p><a class="alone" href="/plan/">The harvest plan</a></p><div class="ui-list-main"><span><a class="alone" href="/entry/">An entry</a></span></div>`;
   const late = url.searchParams.has('late');         // the rows an island draws, after the page
   return `${url.searchParams.has('said') ? '<div class="flash-list" role="status"><p class="flash flash-success">Saved.</p></div>' : ''}<h1>Tasks</h1>
-<div id="rows">${late ? '' : list}</div>${url.searchParams.has('controls') ? CONTROLS : ''}${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked, url.searchParams.has('unit')) : ''}`;
+<div id="rows">${late ? '' : list}</div>${url.searchParams.has('controls') ? CONTROLS : ''}${url.searchParams.has('asked') ? questions(look) : ''}${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked, url.searchParams.has('unit')) : ''}`;
 }
 
 function serve(look: Look): Promise<{ server: Server; origin: string }> {
@@ -264,5 +273,24 @@ test('for a gloved thumb every control is 44 px each way, in both looks and all 
       await context.close();
     }
     assert.deepEqual(heights['true'], heights['false'], `${look}: the rows are as high as before`);
+  });
+});
+
+test('a question of a save is read whole on a phone, above the box that answers it, and clear of the buttons', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/?asked`);
+    const drawn = await tab.evaluate(() => [...document.querySelectorAll('[data-question]')].map((field) => {
+      const words = document.createRange();
+      words.selectNodeContents(field.querySelector('.check') as Element);
+      const said = field.querySelector('.errorlist')?.getBoundingClientRect() as DOMRect;
+      return { cut: words.getBoundingClientRect().right > field.getBoundingClientRect().right + 1,
+        above: said.bottom <= (field.querySelector('input')?.getBoundingClientRect().top ?? 0) };
+    }));
+    assert.deepEqual(drawn, [{ cut: false, above: true }, { cut: false, above: true }], look);
+    const clear = await tab.evaluate(() => (document.querySelector('form:has([data-question]) button')?.getBoundingClientRect().top ?? 0)
+      - ([...document.querySelectorAll('[data-question]')].at(-1)?.getBoundingClientRect().bottom ?? 0));
+    assert.ok(clear >= 12, `${look}: ${clear} px between the last question and the buttons`);
+    await tab.close();
   });
 });

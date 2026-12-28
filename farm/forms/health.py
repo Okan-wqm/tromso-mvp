@@ -290,7 +290,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         model = Treatment
         fields = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                   'amount_value', 'amount_unit', 'bath_minutes', 'medicine_source', 'outside_supplier', 'outside_lots',
-                  'outside_reference', 'prescribed_by', 'prescription_ref', 'vet', 'health_event', 'notes']
+                  'outside_reference', 'prescribed_by', 'prescription_ref', 'vet', 'health_event', 'partial_reason', 'notes']
         widgets = {'start_date': DATE, 'end_date': DATE, 'notes': NOTES, 'dose_value': forms.TextInput(attrs=DECIMAL),
                    'amount_value': forms.TextInput(attrs=DECIMAL)}
         localized_fields = ['dose_value', 'amount_value']
@@ -301,6 +301,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             'end_date': _('The last day of the course, planned up to 28 days ahead. The withdrawal counts from it.'),
             **PAPERWORK_HELP,
             'bath_minutes': _('A bath, a dip or a freshwater bath only.'),
+            'partial_reason': _('When a medicine against sea lice is given in some of the site’s units only: why it is obviously '
+                                'unnecessary in the others (lakselusforskriften § 9).'),
         }
 
     def __init__(self, *args, units, unit=None, **kwargs):
@@ -351,7 +353,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             supplier = data['outside_supplier'] if 'outside_supplier' in data else self.current('outside_supplier')
             said = {name: data[field] if field in data else self.current(field) for name, field in (
                 ('last_day', 'end_date'), ('amount', 'amount_value'), ('prescribed_by', 'prescribed_by'),
-                ('prescription_ref', 'prescription_ref'))}
+                ('prescription_ref', 'prescription_ref'), ('partial_reason', 'partial_reason'))}
             self._handling = services.handling(list(units), day, method, medicine,
                                                reason if reason in Treatment.Reason.values else None,
                                                source if source in MedicineSource.values else '', supplier, **said)
@@ -375,8 +377,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             prescription_ref=data['prescription_ref'], vet=data['vet'], health_event=data['health_event'],
             medicine_source=data['medicine_source'], outside_supplier=data['outside_supplier'],
             outside_lots=data['outside_lots'], outside_reference=data['outside_reference'],
-            notes=data['notes'], handling_ack=data['handling_ack'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            partial_reason=data['partial_reason'], notes=data['notes'], handling_ack=data['handling_ack'],
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
 class PaperworkForm(ServiceErrors, forms.Form):

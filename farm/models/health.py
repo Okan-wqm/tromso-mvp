@@ -459,6 +459,8 @@ class Treatment(AuditedModel):
     )
     outside_lots = models.CharField(_('Lot numbers'), max_length=200, blank=True)
     outside_reference = models.CharField(_('Document number'), max_length=100, blank=True)
+    # Against sea lice in some of a site's units: why the others are left out (lakselusforskriften § 9, LAW-15).
+    partial_reason = models.CharField(_('Why not every unit of the site'), max_length=500, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
 

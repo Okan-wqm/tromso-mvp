@@ -43,7 +43,7 @@ from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import arrival, chitin, lice, read as health_read, store, withdrawal
+from farm.health import arrival, chitin, lice, partial, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
@@ -61,7 +61,7 @@ from farm.water.degree_days import MISSING
 TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                     'amount_value', 'amount_unit', 'bath_minutes', 'prescribed_by', 'prescription_ref', 'vet',
                     'health_event', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference',
-                    'notes']
+                    'partial_reason', 'notes']
 COUNT_FIELDS = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
 # The methods that have a bath time.
 BATHS = (TreatmentMethod.BATH, TreatmentMethod.DIP, TreatmentMethod.FRESHWATER)
@@ -258,18 +258,20 @@ def paperwork(units, last_day, medicine, source, supplier, amount=None, prescrib
 
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
-             prescribed_by='', prescription_ref=''):
+             prescribed_by='', prescription_ref='', partial_reason=''):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
-    (farm.health.chitin), and what its medicine record does not say (`paperwork`: where the medicine came from, the amount,
-    the prescription); no fast before a day is chosen."""
+    (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
+    `partial_reason`: why they are left out), and what its medicine record does not say (`paperwork`: where the medicine
+    came from, the amount, the prescription); no fast before a day is chosen."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
     if method in MEDICINAL:
         reported += chitin.asked(units, day, last_day, medicine)
+    reported += partial.asked(units, day, reason, medicine, partial_reason)
     missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
                         prescribed_by, prescription_ref)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
@@ -315,12 +317,13 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      dose_unit='', amount_value=None, amount_unit='', bath_minutes=None, prescribed_by='',
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
-                     outside_reference=''):
+                     outside_reference='', partial_reason=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
     `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
-    the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment `outside_supplier`,
-    `outside_lots`, `outside_reference`). The withdrawal it creates goes through the withdrawal guard (harvests already
-    recorded inside it are asked about)."""
+    the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment
+    `outside_supplier`, `outside_lots`, `outside_reference`; sea lice treated in some of the site's cages only:
+    `partial_reason`). The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
+    are asked about)."""
     access.require(user, TREATMENTS['add'])
     if not units:
         raise ValidationError({'units': _('Choose the units that were treated.')})
@@ -359,7 +362,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             raise ValidationError(refused)
         checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
                            last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
-                           prescription_ref=prescription_ref)
+                           prescription_ref=prescription_ref, partial_reason=partial_reason)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
@@ -367,7 +370,8 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
                 dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
-                vet=vet, health_event=health_event, medicine_source=medicine_source, **outside, notes=notes.strip(),
+                vet=vet, health_event=health_event, medicine_source=medicine_source, **outside,
+                partial_reason=partial_reason.strip(), notes=notes.strip(),
                 created_by=user, updated_by=user)
             treatment.full_clean()
             treatment.save()

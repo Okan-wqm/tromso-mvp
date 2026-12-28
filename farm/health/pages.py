@@ -44,7 +44,9 @@ def _units(treatment):
     if not units:
         return L.cell(DASH)
     site = units[0].production_department.site
-    return L.cell(', '.join(unit.code for unit in units), strong=True, sub=[site.name if site else ''])
+    return L.cell(', '.join(unit.code for unit in units), strong=True, sub=[
+        site.name if site else '', _('Not every unit: %(reason)s') % {'reason': treatment.partial_reason}
+        if treatment.partial_reason else ''])
 
 
 def _treatment(treatment):

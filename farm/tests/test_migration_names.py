@@ -53,4 +53,4 @@ class NamesMigrationTests(MigrationTestCase):
             with self.subTest(model=model.__name__), self.assertRaises(IntegrityError), transaction.atomic():
                 model.objects.create(**values)
         self.migrate(BEFORE)
-        self.old.get_model('farm', 'Site').objects.create(name='NORTH', code='N5')
+        self.old.get_model('farm', 'Site').objects.create(name='NORTH', code='N5').delete()     # a pair stops the way on

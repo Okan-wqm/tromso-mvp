@@ -412,15 +412,19 @@ class KeptByTheDatabaseTests(StockTestCase):
         self.a, self.b = (System.objects.create(name=code, code=code, site=self.bergen) for code in ('LA', 'LB'))
         self.unit = make_unit('K-01', self.hall)
 
+    def database_now(self):
+        """The clock the database writes a move by, never the tests' stopped one."""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT clock_timestamp()')
+            return cursor.fetchone()[0]
+
     def test_a_new_unit_and_a_new_system_have_a_row_since_always(self):
         other = make_unit('K-02', self.hall, system=self.a)
         self.assertEqual((stays(self.unit), stays(other), stays(self.a)),
                          ([(None, True, True)], [('LA', True, True)], [(None, True, True)]))
 
     def test_a_queryset_update_is_a_move_now(self):
-        with connection.cursor() as cursor:                      # the database's clock, never the tests' stopped one
-            cursor.execute('SELECT clock_timestamp()')
-            moment = cursor.fetchone()[0]
+        moment = self.database_now()
         Tank.objects.filter(pk=self.unit.pk).update(system=self.a)
         Tank.objects.filter(pk=self.unit.pk).update(system=self.b)
         self.assertEqual(stays(self.unit), [(None, True, False), ('LA', False, False), ('LB', False, True)])
@@ -471,7 +475,7 @@ class KeptByTheDatabaseTests(StockTestCase):
 
     def test_while_nothing_moved_a_read_of_the_past_is_the_read_of_now_and_one_query_more(self):
         Tank.objects.filter(pk=self.unit.pk).update(system=self.a)
-        unit, since = Tank.objects.get(pk=self.unit.pk), timezone.now()
+        unit, since = Tank.objects.get(pk=self.unit.pk), self.database_now()
         with self.assertNumQueries(2):
             now = water_read.tiers([unit], nested=False, sites=False)
         with self.assertNumQueries(3):

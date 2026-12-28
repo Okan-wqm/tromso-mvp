@@ -13,6 +13,8 @@ from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
+from .resources.system import SystemResource
+from .resources.tank import TankResource
 from .stock import opening, records, views as stock
 from .water import views as water
 
@@ -236,7 +238,7 @@ SCREENS = {
                   'other write)'),
         edit=no('never edited on its own: "It was entered wrongly" on the unit\'s form corrects the last one'),
         delete=no('never deleted by hand: it is the unit\'s history'),
-        read=gap('no page lists them yet: the unit\'s History says each change of its system'),
+        read=(TankResource,),
         note='The system a unit was in from when until when: what its water of a past day is read by.',
         columns={'*': computed('kept with the unit\'s system: "Moved on" on the unit\'s form says from when')},
     ),
@@ -245,7 +247,7 @@ SCREENS = {
                   'any other write)'),
         edit=no('never edited on its own: "It was entered wrongly" on the system\'s form corrects the last one'),
         delete=no('never deleted by hand: it is the system\'s history'),
-        read=gap('no page lists them yet: the system\'s History says each change of its parent'),
+        read=(SystemResource,),
         note='The system a system was nested in from when until when: what the water of a past day is read by.',
         columns={'*': computed('kept with the system\'s parent: "Moved on" on the system\'s form says from when')},
     ),

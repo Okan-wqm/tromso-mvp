@@ -229,6 +229,9 @@ Differences from the source:
     figure changed as it landed. Earlier moves are not guessed: `manage.py loop_changes` lists those the activity log has
     for fish on the farm now, to be put right on the form (first the earlier system with "It was entered wrongly", then the
     present one with "Moved on").
+  - **Shown on the unit's and the system's page** (View): the systems a unit was in, a system's parents, from when until when,
+    the newest first (`farm/resources/stays.py`). A system hidden from the person is said as "In a system not shown to
+    you", as everywhere. The History line of a move says the day it was entered for.
   - Not kept over time: which systems a piece of equipment serves, and a sampling point's kind and owner (both are read as
     they are now).
 

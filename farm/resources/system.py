@@ -12,6 +12,7 @@ from ..models import ProductionDepartment, Site, System
 from ..stock import loops
 from ..templatetags.stock import percent
 from ..water import points
+from .stays import part as stays_part
 
 
 def _nested(system):
@@ -57,6 +58,10 @@ class SystemResource(Resource):
         """The columns the form saves under their model labels and, with another parent, how it was entered (`said`: no
         columns, so the default's fields of the tabs would not do)."""
         return {**audit.snapshot(system, SystemForm.Meta.fields), **said(system, system.site)}
+
+    @classmethod
+    def read_parts(cls, request, system):
+        return [stays_part(system, system.site)]
 
     @classmethod
     def filter_list(cls, request, objects):

@@ -251,6 +251,42 @@ class SaidMoveTests(MovesTestCase):
             loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=5), zone=zone_of(self.bergen))
 
 
+class ShownTests(MovesTestCase):
+    """What a unit was in, and a system nested in, stands on its read page, in both looks, and the History says the day a move
+    was entered for as every page says a day."""
+
+    def shown(self, name, record, look):
+        part = next(part for part in self.client.get(reverse(name, args=[record.pk]), {'ui': look}).context['parts']
+                    if part['key'] == 'stays')
+        [table] = [block['table'] for block in part['blocks'] if block.get('table')]
+        return ([column['label'] for column in table['columns']],
+                [[cell['value']['text'] for cell in row] for row in table['rows']])
+
+    def test_a_units_page_lists_the_systems_it_was_in_and_its_history_the_day_it_moved(self):
+        self.world('4', '16')
+        moment = timezone.now() - timedelta(days=5)
+        self.move(self.b, loop_moved_at=typed(moment, self.t1))
+        moved = typed(moment, self.t1)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                self.assertEqual(self.shown('farm:tank_detail', self.t1, look), (['From', 'Until', 'System'], [
+                    [moved, 'Now', str(self.b)], ['From the start', moved, str(self.a)]]))
+                page = self.client.get(reverse('farm:tank_detail', args=[self.t1.pk]), {'ui': look})
+                self.assertContains(page, 'Systems over time')
+                self.assertRegex(page.content.decode(), rf'(?s)Moved on.{{1,400}}?{moved}')
+
+    def test_a_systems_page_lists_the_systems_it_was_nested_in_a_deleted_one_too(self):
+        self.world('4', '16')
+        with sealing.system('test fixture'):
+            SystemParentPeriod.objects.filter(system=self.a).update(parent=self.b)
+            System.all_objects.filter(pk=self.a.pk).update(parent=self.b)
+            System.all_objects.filter(pk=self.a.pk).update(parent=None)
+            System.all_objects.filter(pk=self.b.pk).update(is_deleted=True, deleted_at=timezone.now())
+        columns, [now, before] = self.shown('farm:system_detail', self.a, 'classic')
+        self.assertEqual((columns[2], now[1:], before[0], before[2]), (
+            'Parent system', ['Now', 'No parent (top-level system)'], 'From the start', f'{self.b} (deleted)'))
+
+
 class RationTests(ProtocolTestCase):
     """The ration of a past day, by the water of that day."""
 

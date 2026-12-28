@@ -114,11 +114,11 @@ allowed balik_app "BEGIN; DO \$\$ DECLARE before bigint; after bigint; BEGIN SEL
 # the tasks are never changed or deleted by the app; of the others a few columns are written later (its trigger holds
 # which), and none is deleted. What the migrations alone write is not the app's either.
 for table in stock_movements harvest_records escape_records delivery_records opening_balances handling_acknowledgements \
-             probe_day_closings inventory_lines inventory_treatment_draws sensors_kept_loss_acks task_notes; do
+             probe_day_closings inventory_lines inventory_treatment_draws task_notes; do
   refused balik_app "DO \$\$ BEGIN EXECUTE (SELECT format('UPDATE $table SET %1\$I = %1\$I WHERE false', attname) FROM pg_attribute WHERE attrelid = '$table'::regclass AND attnum = 1); END \$\$"
   refused balik_app "DELETE FROM $table WHERE false"
 done
-for table in water_measurements probe_days withdrawal_floors messages experiment_shares; do
+for table in water_measurements probe_days withdrawal_floors messages experiment_shares sensors_kept_loss_acks; do
   refused balik_app "DELETE FROM $table WHERE false"
 done
 for table in django_migrations core_kept_tables; do refused balik_app "DELETE FROM $table WHERE false"; done

@@ -1,6 +1,8 @@
 """Two people, or one person whose network was cut, on the same stock record (docs of the field: a save sent twice, two
 people correcting one record): one wins and the other is told who, when and why, never "This page does not exist" and
 never a second record unsaid."""
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.urls import reverse
@@ -50,6 +52,18 @@ class VoidedAlreadyTests(AtOnceCase):
     def test_a_void_sent_again_after_its_answer_was_lost_says_it_is_done(self):
         self.client.post(self.url, {'reason': 'typed twice'}, headers=MODAL)
         self.assertSays(self.client.post(self.url, {'reason': 'typed twice'}, headers=MODAL), 'ali', 'typed twice')
+
+    def test_the_loser_of_two_at_the_same_moment_is_told_the_same(self):
+        """Both dialogs were open and both were sent: the second finds the operation live and its lock held."""
+        real = services.void
+
+        def after_the_other(user, operation, reason, **answers):
+            real(self.other, operation, 'the wrong unit')
+            return real(user, operation, reason, **answers)
+        with mock.patch.object(services, 'void', after_the_other):
+            answer = self.client.post(self.url, {'reason': 'typed twice'}, headers=MODAL)
+        self.assertSays(answer, 'kari', 'the wrong unit')
+        self.assertEqual(AuditLog.objects.filter(action='void', entity_type='stock operation').count(), 1)
 
     def test_only_a_person_who_may_void_is_told(self):
         services.void(self.other, self.dead, 'the wrong unit')

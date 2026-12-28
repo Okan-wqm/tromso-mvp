@@ -217,6 +217,21 @@ class EnterAgainPageTests(EnteredAgainCase):
             StockOperation.all_objects.filter(pk=weighed.pk).update(date=self.today - timedelta(days=60))
         self.assertEqual(self.drawer()[0][weighed.pk]['again_url'], '')
 
+    def test_an_opening_balance_is_entered_again_by_who_registers_them(self):
+        self.user.groups.add(role('Owner', services.OPENING_PERM.split('.')[1]))
+        opening = services.record_opening_balance(
+            self.user, species=self.salmon, input_stage='smolt', origin='own_hatchery',
+            stocked_on=self.day(400), day=self.day(2), lines=[(self.t2, 300, D(80))], year_class=2025, document='Count sheet')
+        said = shape(opening)
+        self.void(opening, 'typed 300 for 30')
+        items, _page = self.drawer(self.t2)
+        opened, data = self.posted(items[opening.pk]['again_url'])
+        self.assertContains(opened, 'Count sheet')
+        self.assertEqual(self.client.post(items[opening.pk]['again_url'], data, headers=MODAL).status_code, 204)
+        again = StockOperation.objects.get(replaces=opening)
+        self.assertEqual((shape(again), again.opening.document), (said, 'Count sheet'))
+        self.assertEqual(again.movements.get().batch.input_date, self.day(400))
+
     def test_an_address_that_names_nothing_to_enter_again_opens_the_dialog_empty(self):
         weighed = self.weigh(510)
         url = reverse('farm:stock_weighing', args=[self.t1.pk])

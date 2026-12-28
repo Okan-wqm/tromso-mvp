@@ -71,7 +71,7 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, atomic, audit, sealing
+from core import access, atomic, audit, platform, sealing
 from core.already import AlreadyRecorded
 from core.codes import next_code
 from core.confirmed import ChangedMeanwhile, changed_meanwhile, unchanged

@@ -7,7 +7,8 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TransactionTestCase
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from core.models import AuditLog, Profile
 from core.testing import DialogPages, NoMidnightInside, one_moment
@@ -18,10 +19,11 @@ from farm.tests.helpers import may_record
 from farm.tests.test_protocols import ProtocolTestCase
 
 from .. import read, services
-from ..models import Experiment, ReplicateUnit
+from ..models import Experiment, ExperimentShare, ReplicateUnit
 from . import D
 from .test_overview import RanTrialCase
-from .test_pages import person
+from .test_pages import STUDENT, person
+from .test_start import StartTestCase
 
 
 def message_of(error):
@@ -309,6 +311,19 @@ class AmendPageTests(AmendTestCase):
         self.release(self.tanks[1])
         page = self.client.get(self.data_url)
         self.assertNotContains(page, f'href="{self.release_url}"')            # it has left: nothing more to do to it
+
+    def test_a_person_with_a_share_of_the_data_is_not_offered_what_answers_403(self):
+        """EXP-12: Edit in their role and a share of the data; only the team amends (`experiments.sealing.in_team`)."""
+        grantee = person('grantee', *STUDENT)
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='sealed')
+        ExperimentShare.objects.create(experiment=self.trial, user=grantee, part='data', reason='The partner reads it',
+                                       valid_until=timezone.now() + timedelta(days=5))
+        self.client.force_login(grantee)
+        self.assertEqual(self.client.get(self.release_url).status_code, 403)
+        page = self.client.get(self.data_url)
+        self.assertContains(page, 'T-02')
+        self.assertNotContains(page, self.release_url)
+        self.assertNotContains(page, self.replace_url)
 
     def test_the_dialogs_show_the_tank_and_the_days_and_ask_for_the_reason(self):
         page = self.client.get(self.release_url, headers={'X-Modal': '1'})

@@ -247,6 +247,9 @@ class ExperimentResource(Resource):
         tab = tab if tab in offered else offered[0]
         cls.log_read(request, experiment, TAB_PARTS.get(tab, ''))
         today = sealing.today(experiment.site)
+        # what the team does with a running experiment (its tanks leave, it ends): never offered to a share (EXP-12)
+        can_amend = (experiment.status == Status.RUNNING and request.user.has_perm(cls.perm('change'))
+                     and sealing.in_team(experiment))
         extras = {
             'tab': tab, 'tabs': [(key, READ_TABS[key], f'?tab={key}') for key in offered],
             'parts': parts, 'is_lead': lead, 'in_team': sealing.in_team(experiment),
@@ -256,7 +259,7 @@ class ExperimentResource(Resource):
             'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
             'can_start': request.user.has_perm(cls.perm('change')) and experiment.status == Status.DRAFT
             and not experiment.is_template and sealing.in_team(experiment),
-            'phase': read.progress(experiment, today), 'today': today}
+            'phase': read.progress(experiment, today), 'today': today,
         if tab == 'overview':
             extras['rows'] = read.overview(experiment, today)
             if experiment.status == Status.DRAFT and not experiment.is_template:
@@ -267,7 +270,6 @@ class ExperimentResource(Resource):
             extras['looked'] = AccessEvent.objects.filter(entity_type=cls.entity_type(),
                                                           entity_id=str(experiment.pk))[:200]
         elif tab == 'data':
-            can_amend = experiment.status == Status.RUNNING and request.user.has_perm(cls.perm('change'))
             extras['raw_data_url'] = reverse('experiments:experiment_raw_data', args=[experiment.pk])
             extras['tanks'] = [{'data': item, 'links': data_links(request.user, item.cell),
                                 'actions': amend_links(experiment, item.cell) if can_amend and item.cell.last >= today

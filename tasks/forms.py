@@ -284,7 +284,7 @@ class TaskSeriesForm(PlaceForm):
             'due_time': _('Optional: from this time on the due day a task is overdue.'),
             'starts_on': _('Its tasks are made from this day on, up to two weeks ahead.'),
             'ends_on': _('Optional: no tasks after this day.'),
-            'is_active': _('Untick to pause it: its tasks from today on that nobody has started are removed, and '
+            'is_active': _('Untick to pause it: its tasks from today on that nobody has touched are removed, and '
                            'none are made until it is ticked again.'),
         }
         widgets = {

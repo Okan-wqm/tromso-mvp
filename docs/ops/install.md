@@ -156,6 +156,7 @@ fix `farm.env` or the secret, then `dc up -d` again.
 sh scripts/check-roles.sh                                     # every database role holds
 dc exec backup sh /usr/local/lib/balik-backup/agent.sh now    # a dump, a base backup and a ship now
 dc exec backup sh /usr/local/lib/balik-backup/agent.sh snapshots
+dc exec proof sh /usr/local/lib/balik-backup/agent.sh proof   # that backup restored into a throwaway database, and counted
 curl -sI https://<SITE_HOST>/accounts/login/                  # 200, Strict-Transport-Security, Content-Security-Policy
 ```
 
@@ -168,4 +169,6 @@ Then open `https://<SITE_HOST>` in a browser: the sign-in page.
    pages: host `mosquitto`, port `1883`, no TLS (inside the stack), user `ingest` (`MQTT_INGEST_USER`), secret file
    `mqtt_ingest`. Each device gets its own credential there; the broker's users and topics follow within a minute.
 3. A restore test into a throwaway server ([backup-and-restore.md](backup-and-restore.md)) before real data arrives.
-4. The [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), ticked and kept with the farm's record.
+4. `sh scripts/go-live.sh`: what is still missing, in about a minute. It answers the points of the checklist that a command
+   can answer and names the ones left for a person.
+5. The [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), ticked and kept with the farm's record.

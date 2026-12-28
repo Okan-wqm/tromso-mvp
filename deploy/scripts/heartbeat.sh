@@ -16,6 +16,7 @@
 #     F4-2). None for the kept loss is said, a failure once HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 (set at go-live).
 # Which monitors take which addresses: docs/ops/monitoring.md. The ping goes from the server straight to the monitor,
 # past neither the proxy nor Cloudflare. Exit 1 on a failure of the main check.
+#   heartbeat.sh --say    the same lines, no monitor asked (scripts/go-live.sh)
 #
 # Checks (each threshold from farm.env), each line named by the words before its first ":", a name of its own per check
 # (REVIEW-followups-3 F3-2: `service <name>`, `jobs <job>` and `jobs loop`, `alarms worker`, `alarms dead man`, ...):
@@ -30,6 +31,8 @@
 #   disk        the disk Docker keeps its volumes on below HEARTBEAT_DISK_PERCENT (80) %
 #   certificates  the console's and the broker's certificate valid for HEARTBEAT_CERT_DAYS (21) days more
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
+#   backup proof  the last backup really restored and counted, within BACKUP_PROOF_DAYS (7) and two days (agent.sh proof,
+#               the compose service `proof`): what it showed, and how long ago
 #   timescaledb the database's own jobs (compression, the rollups' refresh): none whose last run failed, none
 #               switched off, none more than HEARTBEAT_JOB_LATE_MINUTES (60) past its start (the scheduler not
 #               running, or out of background workers: docs/ops/upgrade.md), none running for longer than that (a run
@@ -52,6 +55,8 @@
 #               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
 #               --too-old names the devices); on its own monitor check when one is set
 set -u
+say_only=0
+[ "${1:-}" != --say ] || say_only=1
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
 COMPOSE=${COMPOSE:-docker compose --env-file $ENV_FILE}
@@ -184,7 +189,7 @@ ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, 
 
 states=$(call $COMPOSE ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}') || bad "compose: $states"
 ingest_healthy=0                                   # read by the kept messages' line (REVIEW-followups-5 F5-6)
-for service in db web jobs alarms proxy mosquitto ingest backup; do
+for service in db web jobs alarms proxy mosquitto ingest backup proof; do
   line=$(echo "$states" | grep "^$service " | head -n 1)
   case "$line" in
     "$service running healthy"*) ok "service $service healthy"; [ "$service" != ingest ] || ingest_healthy=1 ;;
@@ -269,6 +274,12 @@ done
 
 backup=$(call $COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh health)
 if [ "$backup" = ok ]; then ok "backup: last dump, base backup and ship done, archiver ok"; else bad "backup: $backup"; fi
+
+proof=$(call $COMPOSE exec -T proof sh /usr/local/lib/balik-backup/agent.sh proof-health)
+case "$proof" in
+  ok*) ok "backup proof: ${proof#ok }" ;;
+  *) bad "backup proof: $(echo "$proof" | tail -n 1)" ;;
+esac
 
 # Every job of the database's scheduler but the usage report (off: timescaledb.telemetry_level, deploy/compose.yml).
 # A failed one is tried again by the scheduler and clears with its next success. A job running now has its next start
@@ -419,6 +430,7 @@ fi
 # The checks of their own (when set): each one's failure, or its success, every run, before the main check's ping, so
 # a ping its monitor refuses is the main check's failure. Nothing here pings up and then down to alert again: a monitor
 # can deliver the two out of order, or resolve an incident someone works on (REVIEW-followups-3 F3-1).
+if [ "$say_only" = 1 ]; then kept_check=0 too_old_check=0 URL='' FAIL_URL=''; fi
 [ "$kept_check" = 0 ] || own_ping "kept loss check" "$KEPT_URL" "$KEPT_FAIL_URL" "$kept_line"
 [ "$too_old_check" = 0 ] || own_ping "too old check" "$TOO_OLD_URL" "$TOO_OLD_FAIL_URL" "$too_old_line"
 # The main check. Its last line names every failing check (the words before the first ":" of each FAIL line, a name of

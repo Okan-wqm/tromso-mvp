@@ -5,6 +5,9 @@ services:
   backup:
     volumes:
       - ${OFFSITE_DIR:?}:/offsite
+  proof:
+    volumes:
+      - ${OFFSITE_DIR:?}:/offsite
   restore:
     volumes:
       - ${OFFSITE_DIR:?}:/offsite

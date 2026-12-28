@@ -21,10 +21,10 @@ for the stored water the plan's B3 builds:
 - the stock ledger per unit (UNIT_STOCK: the fish in a unit on a day decide the species a value is judged for,
   farm.water.read.SpeciesBook) and per batch (BATCH: the fold's own key), with the earliest day changed;
 - the reference data and the places, each table as one key (WATER_TABLES): the sampling points, the limits and the
-  species they belong to, the freshness rules, the units, the systems, the sites, the production departments (a unit's
-  site and clock), the equipment and the systems it serves (whose units an equipment point is judged for), the platform
-  settings (the clock tolerance), the sensors' bindings and channels (which channel counts where, its scale, its
-  freshness).
+  species they belong to, the freshness rules, the units, the systems, what each was in over time, the sites, the
+  production departments (a unit's site and clock), the equipment and the systems it serves (whose units an equipment
+  point is judged for), the platform settings (the clock tolerance), the sensors' bindings and channels (which channel
+  counts where, its scale, its freshness).
 No trigger sits on a table the ingest (sensors-ingest, Rust) writes: NEVER_TRACKED, which a test holds equal to the
 tables its database role may write. A live value is proved by its channel's state itself (the reader compares it), never
 by a revision.
@@ -55,8 +55,8 @@ UNIT_STOCK = 'unit_stock'
 WATER_POINT = 'water_point'
 # The table-level scopes (key '0') the water's judgement reads: each is its table's name.
 WATER_TABLES = ('platform_settings', 'water_sampling_points', 'water_limits', 'species', 'water_freshness', 'tanks',
-                'systems', 'sites', 'production_departments', 'equipment', 'equipment_systems', 'sensors_binding',
-                'sensors_channel')
+                'systems', 'unit_system_periods', 'system_parent_periods', 'sites', 'production_departments', 'equipment',
+                'equipment_systems', 'sensors_binding', 'sensors_channel')
 # Every (table, scope) a migration tracks with TrackRev; the presence check compares it with pg_trigger and a test
 # compares it with what the migrations made.
 TRACKED = (
@@ -74,7 +74,8 @@ TRACKED = (
 NEVER_TRACKED = ('sensors_reading', 'sensors_channel_state', 'sensors_device_state', 'sensors_ingest_status',
                  'sensors_dead_letter')
 # The migrations that make the triggers (core.operations.TrackRev): `operations()` reads them, `repair()` replays them.
-MIGRATIONS = ('core.migrations.0014_rev', 'farm.migrations.0050_rev_triggers', 'sensors.migrations.0014_rev_triggers')
+MIGRATIONS = ('core.migrations.0014_rev', 'farm.migrations.0050_rev_triggers', 'farm.migrations.0079_loop_periods',
+              'sensors.migrations.0014_rev_triggers')
 # SQL giving the largest revision a stored figure was stamped with, one per table of stored figures (a checkpoint's
 # built_rev); a rebuild moves every revision past all of them.
 STAMPED = []

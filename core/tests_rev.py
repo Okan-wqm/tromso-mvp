@@ -26,8 +26,8 @@ from core.models import PlatformSettings
 from farm import withdrawal_gate
 from farm.handling import check
 from farm.models import (Equipment, EquipmentSystem, EquipmentType, ProductionDepartment, SamplingPoint, Site, Species,
-                         StockMovement, StockOperation, System, Tank, WaterFreshness, WaterLimit, WaterMeasurement,
-                         WeightSource)
+                         StockMovement, StockOperation, System, SystemParentPeriod, Tank, UnitSystemPeriod, WaterFreshness,
+                         WaterLimit, WaterMeasurement, WeightSource)
 from farm.models.stock import TransferReason
 from farm.stock import services
 from farm.tests.helpers import make_species, may_record, point_of, stock_fish
@@ -360,6 +360,12 @@ class WaterInputTests(Gate, TestCase):
         cls.hall = ProductionDepartment.objects.create(site=cls.site, name='Hall A', code='HA')
         cls.ras = System.objects.create(name='RAS 1', code='R1', site=cls.site, production_department=cls.hall)
         cls.t1 = make_unit('T-01', cls.hall, system=cls.ras)
+        # what the unit and the system are in, from a moment on: the time before is free for the rows of `specs`
+        cls.stay, cls.nested = (model.objects.get(**{model.OWNER: owner}) for model, owner in (
+            (UnitSystemPeriod, cls.t1), (SystemParentPeriod, cls.ras)))
+        for period in (cls.stay, cls.nested):
+            period.valid_from = timezone.now() - timedelta(hours=1)
+            period.save()
         cls.mid1, cls.loop = point_of(cls.t1), point_of(cls.ras)
         cls.salmon = make_species()
         cls.pump_type = EquipmentType.objects.get(code='pump-centrifugal')
@@ -410,6 +416,10 @@ class WaterInputTests(Gate, TestCase):
             'systems': (System, lambda: named('RAS', 'R', site=self.site, production_department=self.hall), self.ras,
                         {'name': 'RAS one'}),
             'tanks': (Tank, lambda: unit_fields(f'T-{number()}', self.hall), self.t1, {'name': 'Unit one'}),
+            'unit_system_periods': (UnitSystemPeriod, lambda: {'unit': self.t1, 'system': self.ras, **window(number())},
+                                    self.stay, {'system': None}),
+            'system_parent_periods': (SystemParentPeriod, lambda: {'system': self.ras, **window(number())}, self.nested,
+                                      {'valid_from': timezone.now() - timedelta(minutes=30)}),
             'equipment': (Equipment, lambda: named('Pump', 'P', equipment_type=self.pump_type,
                                                    production_department=self.hall, specifications={'flowRate': 100}),
                           self.pump, {'name': 'Main pump'}),

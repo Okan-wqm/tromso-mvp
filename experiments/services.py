@@ -368,7 +368,7 @@ def span(experiment):
 
 def tanks_of(item):
     """The tanks of a pool item: a tank is itself, a system the live tanks of it and of every system nested in it (a
-    system is only a shortcut: what is stored is its tanks, because `Tank.system` changes and keeps no history)."""
+    system is only a shortcut: what is stored is its tanks, because `Tank.system` changes)."""
     if isinstance(item, Tank):
         return [item]
     systems = [item, *item.descendants()]

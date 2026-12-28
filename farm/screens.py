@@ -28,6 +28,10 @@ STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.We
                  stock_forms.InputLineForm)
 STOCK_WRITE = (stock.stock_input, stock.record_operation)
 
+# How a changed system or parent was entered (farm/forms/loop.py): asked on the form, kept as the periods.
+MOVED = {'loop_moved_at': 'when a changed system or parent took effect: written to the periods (farm/loops.py)',
+         'loop_corrected': 'a changed system or parent was entered wrongly: written to the periods (farm/loops.py)'}
+
 SCREENS = {
     # --- tabs with something the code does not say ---
     'Equipment': Screen(
@@ -40,7 +44,8 @@ SCREENS = {
         'metadata')}),
     'ProductionDepartment': Screen(columns={name: gap('no field on the Production department form')
                                             for name in ('status', 'description')}),
-    'Tank': Screen(extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions'}),
+    'Tank': Screen(extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions', **MOVED}),
+    'System': Screen(extra_fields=MOVED),
     'SamplingPoint': Screen(extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
     'HandlingRule': Screen(extra_fields={
         'fasting_amount': 'typed with its unit and stored as hours (min_fasting_hours)',
@@ -189,6 +194,24 @@ SCREENS = {
         note='One closed day of one temperature probe at one place: what the degree-days read of the sensors.',
         columns={'*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
                                'the hold it was closed with')},
+    ),
+    'UnitSystemPeriod': Screen(
+        create=no('never entered on its own: written as a unit gets its system (farm/loops.py, and the database for any '
+                  'other write)'),
+        edit=no('never edited on its own: "It was entered wrongly" on the unit\'s form corrects the last one'),
+        delete=no('never deleted by hand: it is the unit\'s history'),
+        read=gap('no page lists them yet: the unit\'s History says each change of its system'),
+        note='The system a unit was in from when until when: what its water of a past day is read by.',
+        columns={'*': computed('kept with the unit\'s system: "Moved on" on the unit\'s form says from when')},
+    ),
+    'SystemParentPeriod': Screen(
+        create=no('never entered on its own: written as a system gets its parent (farm/loops.py, and the database for '
+                  'any other write)'),
+        edit=no('never edited on its own: "It was entered wrongly" on the system\'s form corrects the last one'),
+        delete=no('never deleted by hand: it is the system\'s history'),
+        read=gap('no page lists them yet: the system\'s History says each change of its parent'),
+        note='The system a system was nested in from when until when: what the water of a past day is read by.',
+        columns={'*': computed('kept with the system\'s parent: "Moved on" on the system\'s form says from when')},
     ),
     'ProbeDayClosing': Screen(
         create=no('never entered: written by the daily job with the probe days of the day'),

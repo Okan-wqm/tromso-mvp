@@ -146,6 +146,8 @@ the source:
   constraints; capacity cannot be negative.
 - Not carried over: `settings` and `area` (accepted but never stored), the second status flag
   `isActive`, the load figure that was never filled in. Notes can be shown and cleared.
+- **Status**, on the form: an inactive department stays on its units, people and records and is not offered for new ones
+  (the unit's and the system's form, a person's placement); the lists' filters still offer it. **Capacity** is in kg of fish.
 - The manager is a user of this system, and can be removed. It is chosen on the form among the people who can sign in
   (a person already chosen stays offered after their account is deactivated) and is what makes a team in HR: a manager
   with a role that gives the HR pages sees and plans the department's people there (see Human resources).
@@ -6625,7 +6627,9 @@ department or an office department (a database check, as a task's place is), a t
 while open). One placement covers any day (an exclusion constraint), so the department of a past day is read, not
 overwritten. The form's Placement tab shows the current one; changing the department or the title needs the day the
 change counts from, and `hr.services.move` closes the open placement the day before and opens the next (one transaction,
-both logged; a change dated the first day of the current placement corrects it in place). The form's save is
+both logged; a change dated the first day of the current placement corrects it in place: the form says that day and leaves the
+field empty, so nobody rewrites the past by saving what was offered). The placement that began or ended with the employment
+follows a changed first or last day. The form's save is
 `hr.services.add_employee` or `change_employee` (the person's columns, logged), which hands a last day to
 `hr.services.leave_company` (logged as its own entry) and a placement to `move`, in one transaction. A department with people placed
 in it is made inactive, not deleted (both links are PROTECT; the delete plan says so).
@@ -6653,24 +6657,37 @@ who reads the log sees everything else but not the people. The rows about the ac
 
 **Scheduling settings** is the one row of limits and defaults (table `scheduling_settings`; a unique `singleton` column
 with a check keeps it one; the migration makes it, the only seed: no shift, holiday or leave type is seeded). It is
-changed, never added or deleted. Every setting has exactly one reader: the standard week (the Team overview), the
-minimum rest, the most days in a row and the rest rule, warn or block (the rules of the roster), the working weekdays
+changed, never added or deleted. The standard week and the longest working day (the plan's rules and the Team overview,
+for everyone in no working time group), the minimum rest with its rule, warn or block, the shortest weekly rest, the most
+days in a row and the hour from which the evening before a holiday counts (the plan's rules), when a shift needs a break
+and how long a one (the shift form's warning), the working weekdays
 (the days a leave request is charged for), the punch window and the absent-after minutes (Today) and the hours after
 which an open clock-in counts as a forgotten clock-out (`forgotten_after_hours`, 16 until HR sets another; its one rule
-is `hr.rules.forgotten`, see Today & attendance). The figures are
-labelled defaults on the page, **not the law**: none of the statutory figures is verified, so none is a database
-constraint (a rest of 60 minutes can be stored); the settings may only be set stricter than the statute, and the owner
-confirms them. Sanity checks only: ranges and the enumerations. The forgotten clock-out limit is 1 to 168 hours (a
+is `hr.rules.forgotten`, see Today & attendance). The figures are starting values, **not the law**, so none is a database
+constraint (a rest of 60 minutes can be stored); HR confirms them. One set looser than the value it starts with, which
+follows the Working Environment Act (`SchedulingSettings.looser`), is saved with a warning that stays on the page: only a
+written agreement may allow it (LAW-18). Sanity checks only: ranges and the enumerations. The forgotten clock-out limit is 1 to 168 hours (a
 database check); a blank or an out-of-range value is refused with its reason, and so is one shorter than the longest
 active shift with the punch window before it (a stretch begins at the clock-in, which may come the whole window before
 the shift: a person on that shift would count as forgotten before it ends and could not clock out; a wider window alone
 is held to it too), as the shift form refuses an active shift that, with the window, is longer than the limit.
 
+**Working time groups** (`hr.WorkingTimeGroup`, `/hr/settings/working-time/`, no menu line, reached from the settings page;
+its own matrix area): the ordinary week of a kind of work, over how many weeks it is averaged, the longest day and the
+longest single week, and what the figures are based on (LAW-17). A person is in one (the person form, Employment) or in
+none, and then has the company's standard week and longest day; `hr.rules.limits_of` gives the limits of one person, the
+one place that knows of both. With hours averaged over several weeks a single week is marked only over the longest single
+week, and the Team overview compares the average over the period, of the weeks with a plan, and says how many they were.
+Three groups are made by migration 0016 (38 h, 36 h, and an inactive averaged one) for HR to confirm; nobody is put in one.
+
 **Shifts** (`/hr/settings/shifts/`, no menu line, reached from the settings page; Shifts is its own matrix area): a name,
 a code (capital letters, digits, hyphens, underscores; unique among live shifts, free again after a delete), the start
 and end on the wall clock of the site (an end at or before the start is the next day), a break (0-240, shorter than the
 shift: a database check on the two time columns), a grace (0-120), a tone 1-8 (a CSS class: no colour value is stored,
-HR-27) and a status. **Holidays** (`/hr/settings/holidays/`): a day, a name and a site or every site, one per day for
+HR-27) and a status. **The times of a worked shift stay**: a plan keeps no hours of its own, so once a plan with the shift
+lies behind today a new start, end or break is refused (set the shift inactive and add a new one); before that the save says
+how many coming days now break a rule, and which (`hr.services.shift_changed`). A shift with too short a break for the
+settings is saved with a warning. **Holidays** (`/hr/settings/holidays/`): a day, a name and a site or every site, one per day for
 every site and one per site (`nulls_distinct=False`); typed in by HR, never seeded, because the country's days are the
 owner's data. A site with holidays is not deleted.
 
@@ -6698,9 +6715,13 @@ holidays are joined when the week is read, there is no publish step, and every c
 real gap, across a week's border and for a night shift (the source computed 1920 minutes where 480 is right: HR-08).
 
 **The rules** (`hr/rules.py`, pure functions, one place each): two shifts that overlap and a shift on a day of approved leave
-always block; a rest shorter than the minimum warns or blocks by the setting; more hours than the standard week, more days in a
-row than the maximum and work on a holiday warn. They run on every save: a blocking finding is an error on the form and a
-warning is told after the save and written into the audit row. `hr.services.plan_shifts` sets a shift, planned off or nothing on
+always block; a rest shorter than the minimum warns or blocks by the setting; more hours than the person's week or day, more
+days in a row than the maximum, a week without the weekly rest, work on a holiday (a night that ends on one too) and on the
+evening before one warn. Days on approved leave are no hours, no run and no rest: they are someone else's to cover. They run
+on every save, about the changed days: a blocking finding is an error on the form and a
+warning is told after the save and written into the audit row; an old conflict elsewhere in the week never stands in the way
+of putting a plan right. The schedule marks them, the days either side of the week read too as far as the viewer reaches
+them, and says every mark of the page in words under the table; the week's own (its hours, its weekly rest) stand by its total. `hr.services.plan_shifts` sets a shift, planned off or nothing on
 a batch of cells, all or none (the verb each cell needs, the person in the user's team on that day, never one's own days, the
 rules for each person); the page's batch route is `/hr/schedule/plan/` (POST). The service asks the reach of all the cells
 at once (`hr.scope.cells_reached`, from the intervals of the placements the viewer manages, in a fixed number of queries
@@ -6723,7 +6744,9 @@ the holidays, of the site the person is placed on that day (`hr.read.planned_shi
 **Leave types** (`/hr/settings/leave-types/`, no menu line, reached from Scheduling settings, which lists them and
 links "Manage leave types" beside Shifts and Holidays; a test holds that every hidden menu entry is linked from a
 visible page of its group, `hr/tests/test_leave_types_linked.py`): a name, a code, the days a
-year (empty: no limit) and whether a request needs approval; owner data, none seeded. While no active type exists the
+year (empty: no limit) and whether a request needs approval; owner data, none seeded. **Extra leave**
+(`hr.LeaveAllowance`, `/hr/settings/extra-leave/`, no menu line, for holders of Everyone only) adds days to one person's
+allowance of a type in one year, or takes some away, with why: days carried over, the extra week from the year of 60 (LAW-20). While no active type exists the
 leave request form says so under the empty list and where types are added (the place by the menu's own names,
 `core.navigation.trail`). **A request** (`hr.LeaveRequest`,
 `leave_requests`) is a person, a type, a first and a last day, a status (pending, approved, rejected, cancelled), the person's
@@ -6734,8 +6757,10 @@ and **nobody decides their own leave**, by the service and by a trigger whatever
 
 What a request costs is read, never stored (`hr.leave`): the days whose weekday is a working weekday (a setting, Monday to Friday
 by default) minus the holidays of every site and of the person's site, split by year for a request that crosses New Year (the
-source charged calendar days, HR-07); the balance of a type with a yearly allowance is the allowance less the days of the year
-that pending and approved requests are charged for, and a request over it is refused (`hr.services.file_leave` and
+source charged calendar days, HR-07); the balance of a type with a yearly allowance is the allowance (`hr.leave.allowed`: the
+type's days and the person's extra ones) less the days of the year
+that pending and approved requests are charged for. What is left is said on a new request's form, on the request, in the
+dialog that approves it and on the person's page, to the person and to who may read the type. A request over it is refused (`hr.services.file_leave` and
 `change_leave`, the leave form's save, say it on the type's field). A request is filed, and a pending one moved, only to a first day on which the
 person is the user's (the day a request is listed and decided by; one's own always), said on the first day's field. `away_on(day, user_ids)` is the
 interface for the places that may only learn that someone is away, never why.
@@ -6749,11 +6774,15 @@ pending request is cancelled by the person or a decider at any time, an approved
 has not started on the site's clock. Once it has begun, a decider (never the person, never on their own leave:
 `hr.services.can_correct`) still puts it right: **ends it earlier** (`shorten_leave`, a new last day from its first day to the
 day before its last: the person came back early; the request's page has the field) or cancels it (it was never taken). Only
-within the correction window after the leave's last day (`core.platform.correction_window_days`, the platform owner's
+within the correction window after the leave's last day, or after its approval when that came later (a leave typed
+afterwards can be put right too: `core.platform.correction_window_days`, the platform owner's
 setting, 31 days until they set another; HR kept a fixed 31 of its own until the architecture audit of 26.11.2026, H-1): an
 older leave is history and is refused with the reason, which names the setting's days. The
 decisions are `hr.services.decide_leave`, `cancel_leave` and `shorten_leave` (POST routes, a dialog for the rejection
-note), each in one transaction with its audit row, and every refusal leaves rows and log unchanged.
+note and for a cancellation, which asks first), each in one transaction with its audit row, and every refusal leaves rows and
+log unchanged. A dialog carries the version of the request it shows: one changed meanwhile is not decided or cancelled unseen.
+A request that would be charged nothing is refused only for a type with a yearly allowance and no planned shift in its days, so a
+person who falls ill on a weekend shift is put on leave, and the board and the alarms know.
 
 **Within the employment.** No shift is planned, no presence entered or punched and no leave asked for a day before the person
 joined or after their last day (`hr.services.check_employed`, the one rule for the plan, the punch, the entered presence, the
@@ -6788,6 +6817,11 @@ night shift crosses midnight, so there is **no one-row-a-day rule** (the source'
 database holds the rest: the out is after the in, an entered stretch has its reason, no two stretches of a person overlap and at
 most one is open (an exclusion constraint on `tstzrange(clock_in, clock_out)`: an open stretch runs on to infinity, so it also
 forbids a second open one). A stretch has no stored day, site or state.
+
+**A shift belongs to the day it starts on, past midnight too** (`hr.read.person_now`, the one rule of the board and of the people
+on shift an alarm goes to, `hr.read.on_shift`): that day's plan, leave, placement and clock hold until it ends, so a night
+worker is on duty until the morning after a last day or into a holiday, and one on leave is not. A clock-in belongs to the
+planned shift that runs then, else to its day on the site's clock (`hr.read.presence_days_of`).
 
 **Who is where is read** (`hr.read.board`, `hr.rules.status`, pure): for each person of the viewer's team the planned shift today on the
 person's own site clock (or the night that began yesterday and is still running), their stretches from the punch window before the start
@@ -6840,8 +6874,8 @@ left, so nothing is assumed in either direction and no hours are invented:
   refused with its sentence on the field. A clock-out typed days ahead would close the stretch with hours nobody has worked, keep the person
   from clocking in and take them out of the emergency count while the record says they are in.
 - **The limit counts elapsed hours** (`hr.rules.forgotten_before` works in UTC), also on the night the clocks change.
-- **Totals.** Nothing in the code sums worked time yet (state is read, not stored); the rule for whatever does is the same: a
-  forgotten stretch has no end and counts for nothing until it is closed.
+- **Totals.** Hours worked (below) is the one place that sums worked time: a forgotten stretch has no end and is counted
+  beside the hours, never in them, until it is closed.
 
 **The Attendance page** lists the stretches of the viewer's team over the last fortnight or the days asked for, times on the clock
 that governs each (`hr.read.governed`: a stretch belongs to the lead of the placement that governs its clock-in, the
@@ -6852,14 +6886,22 @@ typed on the clock that governs it (`hr.read.typed_moment`), so it is shown agai
 clock-out is always there to close, marked "Clock-out forgotten". **A time typed by hand needs its reason, whoever clocked
 in:** a correction that changes the clock-in or clock-out of a stretch the person clocked themselves makes it an entered
 stretch (the table's own check then holds the reason); an edit that leaves both times alone leaves it the person's own. The
-log keeps what the person's own clock-in keeps, so also who made the stretch (`hr.services.PUNCH_FIELDS`). The page's heading is Attendance though it shares its permission with Today (the role matrix places the area under
+log keeps what the person's own clock-in keeps, so also who made the stretch (`hr.services.PUNCH_FIELDS`). The reason stands on
+the list for the person and for who may change the stretch (`hr.services.may_read_note`, as a shift's note on the schedule). A
+time in the hour the clocks skip is refused; of the hour that comes twice the first is taken, and that is said. The page's heading is Attendance though it shares its permission with Today (the role matrix places the area under
 HR dashboard, where its Read page first sits).
+
+**Hours worked** (`/hr/hours/`, linked above the Attendance list; `hr.read.hours_worked`) is the overview the Working
+Environment Act § 10-7 asks for (LAW-19): per person and week the time between clock-in and clock-out, of the stretches the
+viewer reaches on the Attendance page, a night on the day it began. Breaks are not taken off, and it says so; a stretch still
+open or forgotten marks the week as incomplete. The last four weeks, or the days asked for (at most 53 weeks), and the same as a
+file for a program or a spreadsheet, a line per person and week. It is not payroll.
 
 ### HR dashboard › Organization chart (`/hr/organization/`) and Time & shifts › Team overview (`/hr/overview/`)
 
 **Team overview** is the Shift schedule's week as numbers (`hr.read.overview`, built from the same cells and the same scope, so the two pages
-cannot disagree): per person the days working, planned off and on leave, the planned hours and how many minutes they stand above or below the
-standard week (a setting; a week over it is marked), and per day how many work, are off or are away. It has the week, department and search
+cannot disagree): per person the days working, planned off and on leave, the planned hours and how many minutes they stand above or below
+their ordinary week (the standard week, or their working time group's; a week over it is marked), and per day how many work, are off or are away. It has the week, department and search
 filters and the "n of m" paging of the schedule, needs Read on the Shift schedule, and runs in a fixed number of queries.
 
 **Organization chart** is the company as a family tree, one per panel: each box (a site, a department, the Production box) shows its
@@ -6881,12 +6923,16 @@ title (their placement title today, in that department first); a reader of depar
 person and no title. A
 production department created, renamed or deleted under Production is in the chart at once, from the same rows.
 
+**Who is on no chart is said**: the office chart counts the people placed in no department, for who may read people, and leads to
+the team list filtered on Not placed.
+
 **Rules the review of the branch added.** A record of a person belongs to the manager of the department the person was placed in
 on the record's own day (`hr.scope.by_day`: a plan, a punch, a leave request), so a person who moved leaves their old records with
 the old manager on every verb; the week names the department and the clock of the first day the viewer reaches, and its findings
 are worked out from the days the viewer reaches only. A lead does not plan or write their own attendance (Everyone may). The
-Manager of a production department and the account of an employee are chosen by those who administer HR (`hr.change_officedepartment`
-or Everyone), because they decide whose rows and whose private words a person reaches. A pending request carries no decider and a
+Manager of a production department is chosen by those who administer HR (`hr.change_officedepartment` or Everyone); the manager
+of an office department, the parent of an existing one and the account of an employee by holders of Everyone only, because they
+decide whose rows and whose private words a person reaches. A pending request carries no decider and a
 hand-entered note has words, as database checks; a decision note over 500 characters is an error on the page.
 
 ### Production › Team (`/production/team/`): the production people, and Company › HR left with the office's

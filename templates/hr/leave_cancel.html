@@ -1,0 +1,16 @@
+{% extends base_template %}
+{% load i18n crud %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ group }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<form method="post" action="{% url 'hr:leaverequest_cancel'|mounted:request object.pk %}" class="form">
+  {% csrf_token %}
+  <input type="hidden" name="version" value="{{ object.version }}">
+  {% include "hr/_leave_decision.html" with decision="cancel" %}
+  <div class="form-actions">
+    <a class="ui-btn" href="{% url 'hr:leaverequest_list'|mounted:request %}" data-modal-close>{% trans "Back" %}</a>
+    <button type="submit" class="ui-btn" data-variant="danger">{% trans "Cancel the request" %}</button>
+  </div>
+</form>
+{% endblock %}

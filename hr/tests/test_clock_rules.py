@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, time, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -5,13 +6,14 @@ from zoneinfo import ZoneInfo
 from django.test import SimpleTestCase
 
 from .. import clock, rules
-from ..rules import Planned
+from ..rules import Limits, Planned
 
 OSLO, AUCKLAND, PACIFIC = ZoneInfo('Europe/Oslo'), ZoneInfo('Pacific/Auckland'), ZoneInfo('America/Los_Angeles')
 NIGHT = SimpleNamespace(starts_at=time(22), ends_at=time(6), break_minutes=0)
 DAY = SimpleNamespace(starts_at=time(14), ends_at=time(22), break_minutes=30)
 EARLY = SimpleNamespace(starts_at=time(6), ends_at=time(14), break_minutes=30)
-SETTINGS = SimpleNamespace(min_rest_minutes=660, standard_week_minutes=2400, max_consecutive_days=6, rest_rule='warn')
+SETTINGS = Limits(min_rest_minutes=660, standard_week_minutes=2400, week_limit_minutes=2400, max_day_minutes=540,
+                  min_weekly_rest_minutes=2100, max_consecutive_days=6, rest_rule='warn')
 
 
 def planned(day, shift, zone=OSLO):
@@ -56,10 +58,10 @@ class RuleTests(SimpleTestCase):
 
     def test_the_rest_rule_decides_between_warning_and_blocking(self):
         plan = [planned(date(2026, 3, 2), NIGHT), planned(date(2026, 3, 3), DAY)]
-        strict = SimpleNamespace(**{**SETTINGS.__dict__, 'rest_rule': 'block'})
+        strict = replace(SETTINGS, rest_rule='block')
         self.assertEqual(self.found(plan, settings=strict), [('rest_short', 'block', date(2026, 3, 3), 480)])
         self.assertTrue(rules.findings(plan, set(), set(), strict, [date(2026, 3, 2)])[0].blocks)
-        lax = SimpleNamespace(**{**SETTINGS.__dict__, 'min_rest_minutes': 480})
+        lax = replace(SETTINGS, min_rest_minutes=480)
         self.assertEqual(self.found(plan, settings=lax), [])                      # exactly the minimum is enough
 
     def test_the_rest_on_the_night_the_clocks_change_is_read_in_real_time(self):
@@ -91,7 +93,7 @@ class RuleTests(SimpleTestCase):
         plan = [planned(date(2026, 3, 2) + timedelta(days=n), EARLY) for n in days]
         codes = [code for code, *_ in self.found(plan)]
         self.assertNotIn('consecutive_days', codes)
-        exact = SimpleNamespace(**{**SETTINGS.__dict__, 'standard_week_minutes': 450 * 6})
+        exact = replace(SETTINGS, week_limit_minutes=450 * 6)
         self.assertNotIn('week_hours', [code for code, *_ in self.found(plan, settings=exact)])
 
     def test_findings_are_for_the_weeks_asked_for_only(self):

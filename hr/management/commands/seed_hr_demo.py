@@ -9,7 +9,7 @@ from hr import demo_company
 PASSWORD = 'demo-password-1'
 
 HR_AREAS = ('employee', 'officedepartment', 'shiftassignment', 'attendancerecord', 'leaverequest', 'leavetype', 'shift',
-            'holiday', 'schedulingsettings')
+            'holiday', 'schedulingsettings', 'workingtimegroup', 'leaveallowance')
 # The roles of the live walk-through, made here like any role is made in the UI: the matrix columns, nothing else.
 ROLES = {
     # a team lead: reads their team and the departments, plans, enters presence, files and decides leave; no Everyone, no settings

@@ -1,0 +1,31 @@
+{% extends "crud/list.html" %}
+{% load i18n assets durations %}
+{% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}">{% endblock %}
+{% block search_placeholder %}{% trans "Search by name or code" %}{% endblock %}
+{% block empty_text %}{% trans "A working time group is the ordinary hours of a kind of work, such as shift work with a shorter week. Everyone in no group has the standard week of Scheduling settings." %}{% endblock %}
+{% block items %}
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead>
+      <tr><th scope="col">{% trans "Working time group" %}</th><th scope="col" class="num">{% trans "Week" %}</th><th scope="col" class="num">{% trans "Averaged over (weeks)" %}</th><th scope="col" class="num">{% trans "Longest day" %}</th><th scope="col" class="num">{% trans "Longest single week" %}</th><th scope="col" class="num">{% trans "People" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for item in objects %}
+      <tr>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'hr:workingtimegroup_edit' item.pk %}" data-modal>{{ item.name }}</a>{% else %}<span class="row-title">{{ item.name }}</span>{% endif %}<span class="row-sub">{{ item.code }}</span>{% if item.basis %}<span class="row-sub">{{ item.basis }}</span>{% endif %}</td>
+        <td class="num">{{ item.week_minutes|minutes_said }}</td>
+        <td class="num">{{ item.averaging_weeks }}</td>
+        <td class="num">{{ item.max_day_minutes|minutes_said }}</td>
+        <td class="num">{{ item.max_week_minutes|minutes_said }}</td>
+        <td class="num">{{ item.people }}</td>
+        <td><span class="ui-chip" data-status="{% if item.status == "active" %}note{% else %}neutral{% endif %}">{{ item.get_status_display }}</span></td>
+        <td class="row-actions">
+          {% if can_change %}<a class="icon-button" href="{% url 'hr:workingtimegroup_edit' item.pk %}" data-modal title="{% blocktrans with name=item.name %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=item.name %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
+          {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'hr:workingtimegroup_delete' item.pk %}" data-modal title="{% blocktrans with name=item.name %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=item.name %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

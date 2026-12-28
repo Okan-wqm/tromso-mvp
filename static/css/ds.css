@@ -854,6 +854,22 @@ a.ui-chart-mark { cursor: pointer; }
 .ui-roster-finding { display: flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--warn-text); }
 .ui-roster-finding > .ui-cell-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: inherit; }
 .ui-roster-table td[data-finding="block"] .ui-roster-finding { color: var(--crit-text); }
+/* Paper: the week across a landscape A4, without the paint bar, the "+" and the page's own controls; a finding is written
+   out and the marks' sentences follow the table (Chrome leaves a positioned flex box after a table broken over two pages
+   unpainted: plain blocks here). After the screen's rules: of two rules as strong as each other the later one holds. */
+@page ui-roster { size: A4 landscape; margin: 8mm; }
+@media print {
+  body:has(.ui-roster) { page: ui-roster; }
+  body:has(.ui-roster) :is(.shell, .console, .content, .ui-roster) { display: block; }
+  body:has(.ui-roster) .ui-roster ~ .ui-plate { display: block; position: static; margin-top: var(--space-4); }
+  body:has(.ui-roster) :is(.ui-roster-paint, .ui-roster-add, .ui-head-actions .ui-btn, .ui-toolbar) { display: none; }
+  .ui-roster-table { min-width: 0; font-size: var(--fs-caption); }
+  .ui-roster-table :is(th, td) { padding: var(--space-1); }
+  .ui-roster-table thead th:first-child { width: 9rem; }
+  .ui-roster-table thead th:last-child { width: 5.5rem; }
+  .ui-roster-table tr { break-inside: avoid; }
+  .ui-roster-finding > .ui-cell-sub { overflow: visible; white-space: normal; }
+}
 
 /* A tile grid whose tiles are all the same size (data-fixed): a secondary line too long for its tile ends in an ellipsis
    and keeps its whole text in its title; the label, the figure and a state are never cut (owner, 2026-11-24). */

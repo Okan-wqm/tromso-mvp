@@ -7,6 +7,8 @@ import { Button, EmptyState, OrgTree, type OrgNode } from '../ui/index.js';
 
 export interface OrgChartProps {
   summary: string;
+  /** the people the viewer reaches who are placed in no department, so are in no box, and where they are listed */
+  unplaced?: { text: string; link: { href: string; label: string } } | null;
   print: string;
   cue: string;
   label: string;
@@ -14,12 +16,12 @@ export interface OrgChartProps {
   empty: { title: string; text: string } | null;
 }
 
-export function OrgChart({ summary, print, cue, label, nodes, empty }: OrgChartProps) {
+export function OrgChart({ summary, unplaced, print, cue, label, nodes, empty }: OrgChartProps) {
   const id = useId();
   return (
     <>
       <div className="ui-toolbar">
-        <p className="ui-cell-sub" id={`${id}-summary`}>{summary}</p>
+        <p className="ui-cell-sub" id={`${id}-summary`}>{summary}{unplaced ? <> {unplaced.text} <a href={unplaced.link.href}>{unplaced.link.label}</a></> : null}</p>
         <Button icon="printer" onPress={() => window.print()}>{print}</Button>
       </div>
       {empty ? <EmptyState title={empty.title}>{empty.text}</EmptyState> : (

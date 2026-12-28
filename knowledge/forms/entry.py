@@ -3,6 +3,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
 from core.widgets import DayInput
+from farm.clocks import clocks
 
 from ..models import Document, KnowledgeEntry, SourceKind
 from ..models.entry import ALL_SOURCE_FIELDS, SOURCE_FIELDS, TOPICS_MESSAGE
@@ -86,6 +87,13 @@ class KnowledgeEntryForm(TabbedForm):
         self.order_fields(tab_fields(self.tabs))
         if not self.instance._state.adding:
             say_deleted_species(self)
+
+    def clean_observed_on(self):
+        """Nobody has observed anything on a day that has not come yet anywhere on the farm's sites."""
+        day = self.cleaned_data['observed_on']
+        if day and day > max(clock.today for clock in clocks()):
+            raise forms.ValidationError(_('The date cannot be in the future.'))
+        return day
 
     def save(self, commit=True):
         entry = self.instance

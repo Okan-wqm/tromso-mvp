@@ -160,3 +160,14 @@ class CheckedAgainstThePdfTests(SourceTestCase):
         page = self.saved(pages='900', quote='No fish was harmed')
         self.assertNotIn('is not in the PDF', page)
         self.assertNotIn(self.QUOTE, page)
+
+
+class ObservedOnTests(EntryTestCase):
+    def test_a_day_that_has_not_come_yet_is_refused(self):
+        latest = max(clock.today for clock in clocks())
+        def observed(day):
+            return self.create(source_kind='expert', expert='Kari', document='', observed_on=day.isoformat())
+        self.assertEqual(self.errors(observed(latest + timedelta(days=1)))['observed_on'], ['The date cannot be in the future.'])
+        self.assertFalse(KnowledgeEntry.objects.exists())
+        observed(latest)
+        self.assertEqual(KnowledgeEntry.objects.get().observed_on, latest)

@@ -14,7 +14,7 @@ from ..forms import EmployeeForm
 from ..models import Employee, EmploymentType, Posting
 from ..names import NAMES, by_name
 
-STATUSES = [('current', _('Working here')), ('left', _('Left'))]
+STATUSES = [('current', _('Working here')), ('starts', _('Not started yet')), ('left', _('Left'))]
 
 
 class EmployeeResource(Resource):
@@ -74,7 +74,9 @@ class EmployeeResource(Resource):
             chosen_type = ''
         today = site_today(None)
         if chosen_status == 'current':
-            objects = objects.filter(left_on__isnull=True) | objects.filter(left_on__gte=today)
+            objects = objects.filter(joined_on__lte=today).filter(Q(left_on__isnull=True) | Q(left_on__gte=today))
+        elif chosen_status == 'starts':
+            objects = objects.filter(joined_on__gt=today)
         elif chosen_status == 'left':
             objects = objects.filter(left_on__lt=today)
         else:
@@ -137,7 +139,12 @@ class EmployeeResource(Resource):
             show = view.url('detail', employee.pk)
             editable = context['can_change'] and employee.pk != own
             edit = view.url('edit', employee.pk) if editable else None
-            left = employee.left_on is not None and employee.left_on < today
+            if employee.left_on is not None and employee.left_on < today:
+                status = L.chip('neutral', f"{_('Left')} {formats.date_format(employee.left_on, 'DATE_FORMAT')}")
+            elif employee.joined_on > today:
+                status = L.chip('note', _('Starts %(day)s') % {'day': formats.date_format(employee.joined_on, 'DATE_FORMAT')})
+            else:
+                status = L.chip('ok', _('Working here'))
             rows.append(L.row(employee.pk, {
                 'employee': L.cell(name, href=edit or show, strong=True, sub=[employee.employee_number]),
                 'type': L.cell(employee.get_employment_type_display()),
@@ -145,8 +152,7 @@ class EmployeeResource(Resource):
                 else L.cell(chip=L.chip('warning', _('Not placed'))),
                 'title': L.cell(employee.current_title or '–'),
                 'joined': L.cell(formats.date_format(employee.joined_on, 'DATE_FORMAT')),
-                'status': L.cell(chip=L.chip('neutral', f"{_('Left')} {formats.date_format(employee.left_on, 'DATE_FORMAT')}")
-                                 if left else L.chip('ok', _('Working here'))),
+                'status': L.cell(chip=status),
             }, actions=[L.link(show, _('Show %(name)s') % {'name': name}, 'search'),
                         *([L.link(edit, _('Edit %(name)s') % {'name': name}, 'pencil')] if edit else [])]))
         return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Type')),

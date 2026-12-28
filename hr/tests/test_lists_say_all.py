@@ -166,6 +166,22 @@ class ClearingTests(PlanCase):
         self.assertFalse(ShiftAssignment.objects.exists())
 
 
+class NotStartedYetTests(PlanCase):
+    def test_a_person_who_starts_in_june_is_not_working_here_in_march(self):
+        """HR-18."""
+        coming = employee('E-JUN', 'June', joined_on=d(1, 6))
+        gone = employee('E-GON', 'Gone')
+        Employee.objects.filter(pk=gone.pk).update(left_on=TUE)
+        self.client.force_login(self.boss)
+        url = reverse('hr:employee_list')
+        for ui in LOOKS:
+            with self.subTest(ui=ui):
+                self.assertContains(self.client.get(url, {'q': 'June', 'ui': ui}), 'Starts 01.06.2026')
+        found = {status: set(self.client.get(url, {'status': status}).context['objects']) for status in ('current', 'starts', 'left')}
+        self.assertEqual((found['starts'], found['left']), ({coming}, {gone}))
+        self.assertFalse(found['current'] & {coming, gone})
+
+
 class NotOnTheChartTests(PlanCase):
     """HR-19: the chart draws departments, so it says who is in none, and where they are."""
 

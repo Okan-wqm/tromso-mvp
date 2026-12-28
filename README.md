@@ -7232,7 +7232,9 @@ production people in Production, with the same permission.
   `deploy/ci/stack.sh` only, on the stack's own marked database (Management commands, kind stack).
 - **Browser code** (`frontend/roster.ts`, TypeScript only): on the Shift schedule the arrow keys move between cells, and the paint
   form (hidden without the script) picks a shift, selects cells and posts them to the batch route, which plans all or none; the page's
-  Print button is the shared `data-print`. The script has no text of its own.
+  Print button is the shared `data-print`. The script has no text of its own. In both looks the person's name stays in view while the
+  week scrolls beside it, and on a phone each day says its weekday (`frontend/test/roster.browser.test.ts`): a rule of the screen only,
+  for a positioned box makes Chrome print sheets of a longer page empty.
 - **Tests** (`hr/tests/`): the realm, the mounted pages and the role presets walked for every role (`test_realm`,
   `test_production_team`, `test_crew`, `test_roles`, `test_leave_impact`, `test_leave_type_privacy`); per model the create, read, edit,
   delete and restore round trips against stored rows with a test that

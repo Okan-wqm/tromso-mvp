@@ -12,7 +12,5 @@ class InventoryConfig(AppConfig):
         from farm.health import store
 
         from . import resources  # noqa: F401  declares the tab on Resource.registry
-        from .sealing import declare_all
         from .takings import TakingsProvider
-        declare_all()       # how this app's records are sealed (core.sealing)
         store.register(TakingsProvider())     # what a treatment took from the store, for the farm (SPEC 2.9)

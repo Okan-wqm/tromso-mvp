@@ -8,6 +8,10 @@ class CoreConfig(AppConfig):
     def ready(self):
         from django.conf import settings
 
+        # How every app's records are sealed, before anything is imported that reads one.
+        from . import sealing
+        sealing.declare_every_app()
+
         from . import checks, dates, numbers  # noqa: F401  checks registers the system checks
         from .language import end_request_language
         request_finished.connect(end_request_language, dispatch_uid='core.language.end_request_language')
@@ -30,7 +34,7 @@ class CoreConfig(AppConfig):
         # refused in words, never guessed (core/numbers.py).
         numbers.install()
         # The rows about another record (by its entity type and id) are hidden with it (core.sealing ABOUT).
-        from . import audit, sealing
+        from . import audit
         # What the log says about the accounts and the roles (addresses, who holds what, where a link went) is for who
         # manages them, the platform admin (0-G12), under every name their rows have (audit.entity_types: a role's are 'role').
         for entity_type, perm in (('user', 'auth.view_user'), ('role', 'auth.view_group'), ('group', 'auth.view_group')):
@@ -38,6 +42,8 @@ class CoreConfig(AppConfig):
         from .models import AccessEvent, AuditLog, DetachedLink, EntryKey
         for model in (AuditLog, AccessEvent, EntryKey, DetachedLink):
             sealing.declare(model, mode=sealing.ABOUT, rows=audit.sealed_out)
+        # And an entry about a record taken out of a place is hidden with the place it was in.
+        audit.watch_places()
         # The versions of a kept row are hidden with it, and with any version of it the viewer may not see (core.versions).
         from . import versions
         from .models import RowVersion

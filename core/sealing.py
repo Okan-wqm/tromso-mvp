@@ -5,7 +5,8 @@ A cell is a unit or a system booked to a confidential piece of work for a range 
 experiment's placements and system bookings). A record on a cell, dated inside it, does not exist for someone the work's
 owner has not granted: no page, list, count, export, choice or search shows it. This module knows nothing of experiments:
 the provider that knows what a cell is and who is granted registers itself (experiments/sealing.py, `register_provider`),
-and each app declares how its models are sealed (`declare`, from its AppConfig.ready).
+and each app declares how its models are sealed (`declare_all` in its module `sealing`, called before anything reads one:
+`declare_every_app`).
 
 The rule is applied in one place, the managers: a model declared with a filtering seal gets `SealedMixin` on its managers
 (`objects` and `all_objects`), so every read through them is narrowed for the viewer of the moment. Django's base manager,
@@ -18,6 +19,7 @@ from `SealingMiddleware`; management commands (but runserver) and the test runne
 a few named reads that must count everything (a legal figure, a fold, the delete plan, the booking check) run inside
 `system(reason)`, and a test names every such call site."""
 import contextvars
+import functools
 from datetime import date
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -45,6 +47,11 @@ KEYED = ('farm.Tank', 'farm.System', 'farm.Batch', 'farm.SamplingPoint', 'farm.E
 
 class NoViewer(RuntimeError):
     """A sealed model was read with nobody looking: no request's viewer, no `as_viewer`, no `system(...)`."""
+
+
+class NotDeclared(RuntimeError):
+    """A model that reaches a unit, a system or another keyed record was read through its managers before its seal was
+    declared: the queryset would carry none for as long as it is kept (a form's choices are made once)."""
 
 
 class NoReach(RuntimeError):
@@ -238,6 +245,37 @@ def name(model, values, field='pk'):
     if found is not None:
         found.setdefault((model._meta.label, field), set()).update(str(value) for value in values
                                                                    if value not in (None, ''))
+
+
+_hearing = contextvars.ContextVar('sealing_hearing', default=None)
+
+
+@contextmanager
+def hearing(heard):
+    """Calls `heard(record, words)` for every record of a sealed model that says its name (`str`) inside the block: how the
+    activity log knows which sealed records the words it stores name (core.audit.source_language)."""
+    token = _hearing.set(heard)
+    try:
+        yield
+    finally:
+        _hearing.reset(token)
+
+
+def _heard_by_name(model):
+    """Has the records of `model` heard when they say their name (`hearing`)."""
+    say = model.__str__
+    if getattr(say, 'heard', False):
+        return
+
+    @functools.wraps(say)
+    def said(self):
+        words = say(self)
+        heard = _hearing.get()
+        if heard is not None:
+            heard(self, words)
+        return words
+    said.heard = True
+    model.__str__ = said
 
 
 def capture():
@@ -623,8 +661,21 @@ class Seal:
 _registry = {}
 
 
+def declare_every_app():
+    """Declares every app's seals (its module `sealing`, `declare_all`), first of all in core's ready: a form's choices are
+    made when its module is imported, which an app's ready may do for any other (its tabs, its dialogs), and a queryset made
+    before its model's seal was declared carries none (SEC-5; `narrow` refuses it)."""
+    from importlib import import_module
+
+    from django.apps import apps
+    from django.utils.module_loading import module_has_submodule
+    for config in apps.get_app_configs():
+        if config.name != 'core' and module_has_submodule(config.module, 'sealing'):
+            import_module(f'{config.name}.sealing').declare_all()
+
+
 def declare(model, **options):
-    """Declares how `model` is sealed (from the app's AppConfig.ready)."""
+    """Declares how `model` is sealed (from its app's `declare_all`)."""
     seal = Seal(model, **options)
     if seal.mode == ROW and not (seal.unit or seal.system or seal.work is not None or seal.via or seal.any_of
                                  or seal.hidden_with):
@@ -634,7 +685,11 @@ def declare(model, **options):
     if seal.mode == EXEMPT and not seal.reason:
         raise ValueError(f'{model._meta.label}: an exempt model says why.')
     _registry[model._meta.label] = seal
+    if seal.filters:
+        _heard_by_name(model)
     _depths.clear()
+    for asked in (places_of, linked_by, sealed_with):
+        asked.cache_clear()
     return seal
 
 
@@ -667,10 +722,16 @@ def reaches_keyed(model, keyed=KEYED):
     return False
 
 
+@functools.cache
+def _needs_a_seal(model):
+    """Whether `model` must declare a seal (`undeclared`'s question of one model, asked by every read of one without)."""
+    return not model._meta.abstract and not model._meta.proxy and reaches_keyed(model)
+
+
 def undeclared(model_list):
     """The labels of the models that reach a keyed record and declare no seal."""
     return [model._meta.label for model in model_list
-            if not model._meta.abstract and not model._meta.proxy and reaches_keyed(model) and seal_of(model) is None]
+            if _needs_a_seal(model) and seal_of(model) is None]
 
 
 @checks.register()
@@ -681,7 +742,7 @@ def check_registry(app_configs=None, models=None, **kwargs):
     # Many-to-many tables Django makes on its own count too (a treatment's units: review T4, L8).
     model_list = models if models is not None else apps.get_models(include_auto_created=True)
     errors = [checks.Error(f'{label} reaches a unit, a system or another sealed record and declares no seal.',
-                           hint='Declare it with core.sealing.declare(...) in its app\'s ready(), or exempt it with a '
+                           hint='Declare it with core.sealing.declare(...) in its app\'s sealing.py, or exempt it with a '
                                 'reason.', id='core.E101')
               for label in undeclared(model_list)]
     for seal in registry():
@@ -978,6 +1039,11 @@ def stamp_shows_overseer(model):
     return all(seal.cls == FACT and seal.work is None for seal in _seals_reached(model))
 
 
+def any_cell():
+    """Whether any cell exists: with none, no record of the farm lies in one."""
+    return _provider is not None and _provider.cells().exists()
+
+
 def works_of(model, pks, depth=None, cells=None):
     """{pk as text: set of work ids as text} for the rows `pks` of `model`, read as the system (base managers, no
     viewer): every piece of confidential work whose seal reaches the row now, whatever its audience: its own work, each
@@ -1011,7 +1077,7 @@ def works_of(model, pks, depth=None, cells=None):
     if _provider is not None and seal.work is not None:
         columns['_work'] = models.F(f'{seal.work}__pk' if seal.work else 'pk')
     if cells is None:
-        cells = _provider is not None and _provider.cells().exists()
+        cells = any_cell()
     if cells and (seal.unit or seal.system):
         days = _day_filter(model, seal.day)
         for target, paths in (('unit', _paths(seal.unit)), ('system', _paths(seal.system))):
@@ -1048,11 +1114,43 @@ def works_of(model, pks, depth=None, cells=None):
     return found
 
 
+@functools.cache
+def places_of(model):
+    """{column: field name} of the model's own columns its seal reads: the unit, the system, the day, the parent or the work
+    it is sealed by. A save that writes another value into one of them can take the row out of a cell (core.audit notes the
+    works it lay in first); no other save can."""
+    seal = seal_of(model)
+    if seal is None or not seal.filters:
+        return {}
+    paths = [*_paths(seal.unit), *_paths(seal.system), *_paths(seal.day), *([seal.work] if seal.work else []), *seal.via]
+    fields = [model._meta.get_field(path.split('__')[0]) for path in paths if path != 'pk']
+    return {field.attname: field.name for field in fields if field.concrete and not field.many_to_many}
+
+
+@functools.cache
+def linked_by(model):
+    """The many-to-many tables (models) that hold the units or systems `model` is sealed by (a treatment's units)."""
+    seal = seal_of(model)
+    if seal is None or not seal.filters:
+        return frozenset()
+    fields = [model._meta.get_field(path.split('__')[0]) for path in (*_paths(seal.unit), *_paths(seal.system)) if path != 'pk']
+    return frozenset(field.remote_field.through for field in fields if field.many_to_many)
+
+
+@functools.cache
+def sealed_with(model):
+    """[(model, link)] of the records sealed with a row of `model` (`any_of`, `hidden_with`), and the row's link to them."""
+    return [(seal.model, link) for seal in registry() if seal.filters for label, link in
+            (spec for spec in (seal.any_of, seal.hidden_with) if spec) if label == model._meta.label]
+
+
 def narrow(queryset, part=None):
     """`queryset` without the rows hidden from the viewer of the moment."""
     seal = seal_of(queryset.model)
     if seal is not None and seal.mode == ABOUT:
         return seal.rows(queryset)
+    if seal is None and _needs_a_seal(queryset.model):
+        raise NotDeclared(f'{queryset.model._meta.label} is read before its seal is declared (core.sealing.declare_every_app).')
     if seal is None or not seal.filters:
         return queryset
     if _building.get():

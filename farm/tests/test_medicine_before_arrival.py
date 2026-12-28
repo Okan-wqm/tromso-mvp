@@ -18,12 +18,12 @@ from reports.periods import WEEK, Period
 from .. import withdrawal_gate
 from ..handling import check
 from ..health import read as health_read, services, withdrawal
-from ..models import Batch, StockOperation, Treatment, WithdrawalAcknowledgement
+from ..models import Batch, HandlingAcknowledgement, StockOperation, Treatment, WithdrawalAcknowledgement
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
 from .helpers import make_facility, may_record, minimum_withdrawal
 from .test_health import HealthTestCase
-from .test_stock import DialogTests
+from .test_stock import DialogTests, make_unit
 
 NO_WITHDRAWAL = 'No medicine withdrawal in force.'
 
@@ -109,9 +109,10 @@ class HeldTests(BeforeArrivalTestCase):
         batch = self.bring_into_both(medicine, withdrawal_ack=asked.exception.change.fingerprint)
         self.assertEqual(self.held_until(self.t1)[0], self.day(-5))
         self.assertEqual(self.held_until(self.t2), [self.day(-5)])
+        other = make_unit('T-03', self.hall)
         stock_services.record_transfer(self.user, source=self.t2, batch=batch, day=self.today, reason='other', notes='Test',
-                                       legs=[(self.p1, 400)], ack=True)
-        self.assertEqual(self.held_until(self.p1), [self.day(-5)])
+                                       legs=[(other, 400)], ack=True)
+        self.assertEqual(self.held_until(other), [self.day(-5)])
 
     def bring_into_both(self, medicine, **fields):
         operation = stock_services.record_input(
@@ -282,7 +283,10 @@ class PagesTests(BeforeArrivalTestCase):
         self.assertNotContains(asked, 'a restricted batch', status_code=422)
         saved = self.post(reverse('farm:stock_input'), {
             **data, 'withdrawal_ack': asked.context['form'].withdrawal_change.fingerprint})
-        self.assertEqual((saved.status_code, len(self.held(self.t2))), (204, 2))
+        self.assertEqual(saved.status_code, 204)
+        new = Batch.objects.latest('created_at')
+        [kept] = HandlingAcknowledgement.objects.all()             # the tick, on the batch it stocked
+        self.assertEqual((kept.batch, kept.warning, new.medicine_before), (new, 'withdrawal', 'none'))
 
     def test_the_batchs_details_answer_it_later(self):
         batch = self.bring('')

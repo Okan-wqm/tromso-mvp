@@ -76,6 +76,21 @@ class ReleaseTests(AmendTestCase):
         ended = AuditLog.objects.get(entity_type='protocol assignment', action='update', entity_id=str(row.pk))
         self.assertEqual(ended.changes, {'Until': [self.end.isoformat(), self.day(1).isoformat()]})
 
+    def test_why_it_left_is_said_under_its_last_day_and_in_the_raw_data(self):
+        """XCK-8: the reason was asked, stored and shown nowhere but in the log."""
+        self.release(self.tanks[1], reason='=The pump failed')
+        with translation.override('en'):
+            said = f"Left {date_format(self.day(1), 'DATE_FORMAT')}: =The pump failed"
+        self.client.force_login(self.user)
+        for look in ('classic', 'next'):
+            for route, tab in (('experiment_detail', {'tab': 'data'}), ('experiment_edit', {})):
+                with self.subTest(look=look, route=route):
+                    page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk]), {**tab, 'ui': look})
+                    self.assertContains(page, said, 1)                                     # the others stay, and say nothing
+        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).content.decode('utf-8-sig')
+        self.assertEqual([line for line in file.splitlines() if ',left,' in line],
+                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed"])
+
     def test_the_figures_of_what_the_tank_gave_stay_bounded_by_its_last_day(self):
         stock_services.record_weighing(self.user, unit=self.tanks[1], batch=self.batches[1], day=self.day(1),
                                        avg_weight_g=D(80))
@@ -255,9 +270,16 @@ class ReplaceTests(AmendTestCase):
                           if cell.replicate.number == 1 and cell.group.name == 'Control'],
                          [('T-01', self.first, self.day(1)), ('T-05', self.today, later - timedelta(days=1)),
                           ('T-06', later, self.end)])
-        self.assertEqual(self.refused(services.replace_unit, self.user, self.placed(self.tanks[5]), self.tanks[6],
-                                      later, 'x', self.version()),
-                         [f'The new tank comes in after the day the placement began ({later.isoformat()}).'])
+        # T-05 came in today: a day of it stays. T-06 has not come in: another tank may take its place from its first day
+        # (EXP-V3), and from no day before it.
+        self.assertEqual(self.refused(services.replace_unit, self.user, self.placed(self.tanks[4]), self.tanks[6],
+                                      self.today, 'x', self.version()),
+                         [f'The new tank comes in after the day the placement began ({self.today.isoformat()}).'])
+        [said] = self.refused(services.replace_unit, self.user, self.placed(self.tanks[5]), self.tanks[6],
+                              later - timedelta(days=1), 'x', self.version())
+        self.assertIn('the new tank takes its place from that day', said)
+        services.replace_unit(self.user, self.placed(self.tanks[5]), self.tanks[6], later, 'x', self.version())
+        self.assertEqual((self.placed(self.tanks[6]).from_on, self.placed(self.tanks[6]).until_on), (later, self.end))
 
     def test_a_protocol_retired_since_is_said_by_the_assignment_rows_and_nothing_is_written(self):
         FeedingProtocol.objects.filter(pk=self.low.pk).update(status='retired')

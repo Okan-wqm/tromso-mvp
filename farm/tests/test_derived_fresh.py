@@ -260,7 +260,8 @@ class SampleTemperatureTests(WaterTestCase):
         observation = read.Observation(
             self.mid1, self.ago(hours=1), read.Origin.SENSOR,
             {TAN: D('1.000'), PH: D('7.50'), TEMPERATURE: D('12.0'), SALINITY: D('0.0')}, fresh_for=7200,
-            ph=read.SensorPh('total', D('7.40'), formula=4, temperature=D('12.0'), temperature_until=conversion_ends))
+            ph=read.SensorPh('total', D('7.40'), formula=4, temperature=D('12.0'), salinity=D('0.0'),
+                             temperature_until=conversion_ends))
         nh3 = read.Context([self.mid1], self.now - read.WINDOW).readings(observation)[NH3]
         self.assertEqual(nh3.inputs_until[PH], conversion_ends)
         self.assertEqual(nh3.fresh_until, conversion_ends)

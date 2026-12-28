@@ -2,21 +2,24 @@
 (D-5): the fish that stay in it and the records that are no longer the experiment's, said in the Release, Replace and End
 dialogs before they are confirmed."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from core import sealing
 from core.models import AuditLog
 from core.testing import DialogPages
 from farm.models import ProtocolAssignment
 from farm.models.site import zone_of
+from farm.stock import services as stock_services
 from farm.tests.helpers import may_record
 
 from .. import read, services
-from ..models import Experiment, ReplicateUnit
+from ..models import Experiment, ExperimentShare, ReplicateUnit
 from . import world
 from .test_amend import AmendTestCase
 from .test_pages import person
@@ -48,10 +51,36 @@ class EndTests(AmendTestCase):
             Experiment.objects.filter(pk=self.trial.pk).update(status='running')
 
     def test_its_figures_stay_as_they_were_read_to_the_last_day(self):
-        before = [(row.conversion and row.conversion.feed_kg, row.survival) for row in read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)]
+        """A running trial's conversion is read to the latest weighing, an ended one's to the weighing of the last day, as the
+        dialog says ("weigh the fish of every tank on it"): with it the figures stay, without it none is shown and the
+        overview says which tank was not weighed (test_a_figure_without_the_last_weighing_is_said_and_comes_back)."""
+        self.weigh_all()
+
+        def figures():
+            return [(row.conversion.feed_kg, row.conversion.gain_kg, row.survival) for row in
+                    read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)]
+        before = figures()
+        self.assertEqual([feed for feed, _gain, _survival in before], [26, 26, 26, 26])
         self.ends()
-        self.assertEqual([(row.conversion and row.conversion.feed_kg, row.survival) for row in
-                          read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)], before)
+        self.assertEqual(figures(), before)
+
+    def weigh_all(self):
+        for tank, batch in zip(self.tanks[:4], self.batches):
+            stock_services.record_weighing(self.user, unit=tank, batch=batch, day=self.today, avg_weight_g=Decimal(80))
+
+    def test_a_figure_without_the_last_weighing_is_said_and_comes_back(self):
+        self.ends()
+        rows = read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)
+        self.assertEqual([(row.gain_kg, row.conversion.windows) for row in rows], [(None, [])] * 4)
+        for row, code in zip(rows, ('T-01', 'T-02', 'T-03', 'T-04')):
+            self.assertIn(f"{code} has no weighing on {date_format(self.today, 'DATE_FORMAT')}, its last day", row.unmeasured)
+        self.client.force_login(self.user)
+        for look in ('classic', 'next'):                       # on the page, not in a title a phone never shows
+            self.assertContains(self.client.get(reverse('experiments:experiment_detail', args=[self.trial.pk]), {'ui': look}),
+                                f'notice-cell">{rows[0].unmeasured}')
+        self.weigh_all()                                       # recorded after the end, dated the last day
+        rows = read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)
+        self.assertEqual([row.conversion.feed_kg for row in rows], [26, 26, 26, 26])
 
     def test_the_last_day_is_today_or_yesterday_and_the_reason_is_asked(self):
         for day, reason, said in (
@@ -116,12 +145,20 @@ class EndPageTests(DialogPages, AmendTestCase):
         page = self.client.get(url)
         self.assertContains(page, '4 tanks are still booked after today')
         self.assertContains(page, 'Fish that stay in the tank')
-        self.assertContains(page, f'T-01: 1000 fish of {self.batches[0].code}')
+        self.assertContains(page, f'T-01: 980 fish of {self.batches[0].code}')
         self.assertEqual(self.client.get(url + '?ui=next').status_code, 200)
-        reader = person('reader', 'view_experiment', 'change_experiment')
         client = Client()
-        client.force_login(reader)
+        client.force_login(person('reader', 'view_experiment'))
         self.assertNotContains(client.get(detail), url)
+        # Edit in their role and a share of a confidential one: not its team (EXP-12)
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='sealed')
+        grantee = person('grantee', 'view_experiment', 'change_experiment')
+        ExperimentShare.objects.create(experiment=self.trial, user=grantee, part='results', reason='The partner reads it',
+                                       valid_until=timezone.now() + timedelta(days=5))
+        client.force_login(grantee)
+        self.assertNotContains(client.get(detail), url)
+        self.assertEqual(client.get(url).status_code, 403)
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='open')
         response = self.client.post(url, {'version': self.version(), 'last_day': self.today.isoformat(), 'reason': 'Done'})
         self.assertRedirects(response, detail)
         self.assertNotContains(self.client.get(detail), url)
@@ -156,7 +193,7 @@ class LeavingTests(TestCase):
                     self.assertIn('cannot record a death in it', text)
                     self.assertIn('Tasks: 1 (XQZ weigh the trial tank)', text)                       # due today
                     sampled = sealing.day_on(self.sample.measured_at, zone_of(self.site)) == self.today
-                    self.assertEqual('Water measurements: 1' in text, sampled)                # three hours ago
+                    self.assertEqual('Water samples: 1' in text, sampled)                     # three hours ago
                     self.assertNotIn('Feeding records', text)                                         # yesterday's stays sealed
                     self.assertNotIn('XQZ backwash the trial loop', text)               # the loop stays, with its other tank
 

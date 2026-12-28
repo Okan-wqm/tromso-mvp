@@ -115,7 +115,8 @@ class AssignmentTab:
                          'batches': batches, 'chosen_batch': chosen_batch, 'subject_list': subject_list,
                          'chosen_subject': chosen_subject, 'periods': periods, 'chosen_period': chosen_period,
                          'today': today, 'feeds_now': applies_now(cls.model, cls.subject_model, today),
-                         'kind': cls.kind(), 'edit_name': cls.url_name('edit'), 'delete_name': cls.url_name('delete')}
+                         'kind': cls.kind(), 'edit_name': cls.url_name('edit'), 'detail_name': cls.url_name('detail'),
+                         'delete_name': cls.url_name('delete')}
 
 
 def applies_now(model, subject_model, today):

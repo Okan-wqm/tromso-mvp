@@ -58,6 +58,7 @@ class Cell:
     first: date
     last: date
     id: object = None                 # the placement's own id (a tank is released or replaced by it)
+    left: str = ''                    # why it left before its last booked day, as typed (Release, Replace, End); '' otherwise
 
 
 def cells(experiment):
@@ -68,7 +69,7 @@ def cells(experiment):
                   .order_by('replicate__group__position', 'replicate__group__name', 'replicate__number', 'from_on',
                             'unit__code'))
     return [Cell(placement.replicate, placement.replicate.group, placement.unit, placement.from_on,
-                 placement.until_on, placement.pk) for placement in placements]
+                 placement.until_on, placement.pk, placement.left_reason) for placement in placements]
 
 
 def booked(unit_ids, first, last, exclude=None, model=None, key='unit_id'):
@@ -427,7 +428,7 @@ def _conversion(rows, today, closed):
         if not taken and own and ended is not None:
             row.unmeasured = _('%(tank)s has no weighing on %(day)s, its last day: the feed conversion is read from the weighing '
                                'of the first day to the weighing of the last.') % {
-                'tank': ended.unit.code, 'day': ended.last.isoformat()}
+                'tank': ended.unit.code, 'day': date_format(ended.last, 'DATE_FORMAT')}
 
 
 @dataclass

@@ -1,7 +1,8 @@
 {% extends base_template %}
 {% load i18n readpage %}
 {% comment %} Company › Administration › Platform settings (core.resources.PlatformSettingsResource): the one row of the
-   platform owner's rules, read by core.platform only. Edit is the platform owner's right. In the new look a facts page:
+   platform owner's rules, read by core.platform only, every one of them (the form's own tabs, core/readable.py). Edit is
+   the platform owner's right. In the new look a facts page:
    its parts are plates (core/templatetags/readpage.py) and Edit stands in the page's head, opening its own page. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ group }}{% endblock %}
@@ -10,35 +11,7 @@
 {% block content %}
 {% if UI_NEXT %}<div class="ui-plates">{% endif %}
 {% for row in objects %}
-{% trans "Records" as part %}{% plate part %}
-  <p class="muted">{% trans "The rules every daily record follows. Every change is in the activity log with its old and new value." %}</p>
-  <dl class="facts">
-    <div><dt>{% trans "Correction window (days)" %}</dt><dd>{{ row.correction_window_days }}</dd></div>
-    <div><dt>{% trans "An unknown withdrawal end holds for (days)" %}</dt><dd>{{ row.unknown_withdrawal_days }}</dd></div>
-    <div><dt>{% trans "Minimum withdrawal without one in the product text (degree-days)" %}</dt><dd>{{ row.minimum_withdrawal_degree_days }}</dd></div>
-    <div><dt>{% trans "A second person approves a withdrawal warning acknowledgement" %}</dt><dd>{% if row.second_approval_withdrawal %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</dd></div>
-  </dl>
-  <p class="panel-help">{% blocktrans trimmed count days=row.correction_window_days %}A record can be dated at most {{ days }} day back, and voided while it is no older. Older records stay as they are.{% plural %}A record can be dated at most {{ days }} days back, and voided while it is no older. Older records stay as they are.{% endblocktrans %}</p>
-  <p class="panel-help">{% blocktrans trimmed with degrees=row.minimum_withdrawal_degree_days count days=row.unknown_withdrawal_days %}A medicine withdrawal whose end is unknown holds the fish for {{ days }} day after the course’s last day and for at least {{ degrees }} degree-days; after that the course is listed as unresolved on the Treatments page.{% plural %}A medicine withdrawal whose end is unknown holds the fish for {{ days }} days after the course’s last day and for at least {{ degrees }} degree-days; after that the course is listed as unresolved on the Treatments page.{% endblocktrans %}</p>
-{% endplate %}
-{% trans "Degree-days" as part %}{% plate part %}
-  <p class="muted">{% trans "How a day’s water temperature counts for a medicine withdrawal and a purging fast. A change goes through the withdrawal question when it would move a withdrawal." %}</p>
-  <dl class="facts">
-    <div><dt>{% trans "A probe day needs readings in (hours)" %}</dt><dd>{{ row.sensor_day_hours }}</dd></div>
-    <div><dt>{% trans "A probe reading stands for (seconds)" %}</dt><dd>{{ row.sensor_hold_seconds }}</dd></div>
-    <div><dt>{% trans "Days before a gap that cap an assumed temperature" %}</dt><dd>{{ row.assumption_cap_days }}</dd></div>
-    <div><dt>{% trans "Probe and samples may differ by (°C)" %}</dt><dd>{{ row.probe_sample_tolerance_c }}</dd></div>
-  </dl>
-{% endplate %}
-{% trans "Sign-in" as part %}{% plate part %}
-  <p class="muted">{% trans "What happens after wrong passwords, and how long it is kept who signed in." %}</p>
-  <dl class="facts">
-    <div><dt>{% trans "Wrong passwords before a wait" %}</dt><dd>{{ row.signin_tries }}</dd></div>
-    <div><dt>{% trans "The first wait (seconds)" %}</dt><dd>{{ row.signin_wait_seconds }}</dd></div>
-    <div><dt>{% trans "The longest wait (minutes)" %}</dt><dd>{{ row.signin_wait_max_minutes }}</dd></div>
-    <div><dt>{% trans "Sign-ins are kept for (days)" %}</dt><dd>{{ row.signin_log_days }}</dd></div>
-  </dl>
-{% endplate %}
+{% include "crud/_read_parts.html" with parts=parts %}
 {% if can_change and not UI_NEXT %}<p><a class="button button-inline" href="{% url 'core:platformsettings_edit' row.pk %}" data-modal>{% include "icons/_icon.html" with name="pencil" %}{% trans "Edit the settings" %}</a></p>{% endif %}
 {% endfor %}
 {% if UI_NEXT %}</div>{% endif %}

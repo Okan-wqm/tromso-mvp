@@ -195,6 +195,7 @@ SYSTEM_CALLS = {
                                   'never named',
     'experiments/read.py:booked': 'the booking check: a booking holds its tank whoever may read it, and is said with '
                                   'its days only',
+    'experiments/services.py:copy': 'the design just copied, for the copy’s log entry, before anyone is in its team',
     'experiments/services.py:sealed_with_source': 'what a copy took from its source, compared to seal it in the copy’s log '
                                                   'with the source; nothing of it is shown',
     'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
@@ -526,6 +527,8 @@ SEALED_PAST_THE_SEAL = {
     'experiments/sealing.py:hidden_work': 'the provider: the experiments hidden from the person (the seal itself)',
     'experiments/sealing.py:keepers_of': 'the provider: the leads of the experiments whose cells hold an alarm’s '
                                          'place (the alarms’ fallback)',
+    'experiments/sealing.py:lineage': 'the provider: which experiments a copy came down from, ids alone, for the works its '
+                                      'log entries name and are stamped with',
     'experiments/sealing.py:load': 'the provider: a person’s viewer (their teams, shares, the private experiments)',
     'experiments/sealing.py:note_reads': 'the provider: which experiments shown were sealed (the read log)',
     'experiments/sealing.py:reach': 'the provider: the person’s Reach, one statement over the experiments',

@@ -129,7 +129,11 @@ class SettingsRowTests(SettingsTestCase):
                          (2400, 660, 6, 'warn', [0, 1, 2, 3, 4], 120, 30, 16))
         self.assertEqual(fields_of(SchedulingSettings), {
             'singleton', 'standard_week_minutes', 'min_rest_minutes', 'max_consecutive_days', 'rest_rule',
-            'working_weekdays', 'punch_window_minutes', 'absent_after_minutes', 'forgotten_after_hours'})
+            'working_weekdays', 'punch_window_minutes', 'absent_after_minutes', 'forgotten_after_hours',
+            'max_day_minutes', 'min_weekly_rest_minutes', 'holiday_eve_from', 'break_after_minutes', 'long_day_minutes',
+            'long_break_minutes'})
+        self.assertEqual((row.max_day_minutes, row.min_weekly_rest_minutes, row.holiday_eve_from, row.break_after_minutes,
+                          row.long_day_minutes, row.long_break_minutes), (540, 2100, time(18), 330, 480, 30))
         with self.assertRaises(IntegrityError), transaction.atomic():
             SchedulingSettings.objects.create()
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -144,12 +148,16 @@ class SettingsRowTests(SettingsTestCase):
         self.client.post(reverse('hr:schedulingsettings_edit', args=[row.pk]), {
             'standard_week_minutes': '2250', 'min_rest_minutes': '720', 'max_consecutive_days': '5',
             'rest_rule': 'block', 'working_weekdays': ['0', '1', '2', '3', '4', '5'], 'punch_window_minutes': '60',
-            'absent_after_minutes': '15', 'forgotten_after_hours': '20', 'version': '1'})
+            'absent_after_minutes': '15', 'forgotten_after_hours': '20', 'version': '1', 'max_day_minutes': '510',
+            'min_weekly_rest_minutes': '2160', 'holiday_eve_from': '15:00', 'break_after_minutes': '300',
+            'long_day_minutes': '450', 'long_break_minutes': '45'})
         row.refresh_from_db()
         self.assertEqual((row.standard_week_minutes, row.min_rest_minutes, row.max_consecutive_days, row.rest_rule,
                           row.working_weekdays, row.punch_window_minutes, row.absent_after_minutes,
                           row.forgotten_after_hours, row.version),
                          (2250, 720, 5, 'block', [0, 1, 2, 3, 4, 5], 60, 15, 20, 2))
+        self.assertEqual((row.max_day_minutes, row.min_weekly_rest_minutes, row.holiday_eve_from, row.break_after_minutes,
+                          row.long_day_minutes, row.long_break_minutes), (510, 2160, time(15), 300, 450, 45))
         self.assertEqual(self.client.get('/hr/settings/scheduling/new/').status_code, 404)
         self.assertEqual(delete_confirmed(self.client, f'/hr/settings/scheduling/{row.pk}/delete/').status_code, 404)
 
@@ -157,10 +165,14 @@ class SettingsRowTests(SettingsTestCase):
         row = SchedulingSettings.objects.get()
         good = {'standard_week_minutes': '2400', 'min_rest_minutes': '660', 'max_consecutive_days': '6',
                 'rest_rule': 'warn', 'working_weekdays': ['0'], 'punch_window_minutes': '120',
-                'absent_after_minutes': '30', 'forgotten_after_hours': '16', 'version': '1'}
+                'absent_after_minutes': '30', 'forgotten_after_hours': '16', 'version': '1', 'max_day_minutes': '540',
+                'min_weekly_rest_minutes': '2100', 'holiday_eve_from': '18:00', 'break_after_minutes': '330',
+                'long_day_minutes': '480', 'long_break_minutes': '30'}
         for field, value in (('standard_week_minutes', '10081'), ('min_rest_minutes', '1441'),
                              ('max_consecutive_days', '0'), ('max_consecutive_days', '15'), ('rest_rule', 'ignore'),
-                             ('working_weekdays', []), ('punch_window_minutes', '721'), ('absent_after_minutes', '241')):
+                             ('working_weekdays', []), ('punch_window_minutes', '721'), ('absent_after_minutes', '241'),
+                             ('max_day_minutes', '0'), ('max_day_minutes', '1441'), ('min_weekly_rest_minutes', '10081'),
+                             ('break_after_minutes', '1441'), ('long_day_minutes', '1441'), ('long_break_minutes', '241')):
             errors = self.client.post(reverse('hr:schedulingsettings_edit', args=[row.pk]), {**good, field: value}
                                       ).context['form'].errors
             self.assertIn(field, errors, (field, value))
@@ -169,7 +181,9 @@ class SettingsRowTests(SettingsTestCase):
                                   ('max_consecutive_days', 0), ('max_consecutive_days', 15),
                                   ('rest_rule', "'nope'"), ('punch_window_minutes', 721),
                                   ('absent_after_minutes', 241), ('working_weekdays', "'{}'"),
-                                  ('working_weekdays', "'{7}'")):
+                                  ('working_weekdays', "'{7}'"), ('max_day_minutes', 0), ('max_day_minutes', 1441),
+                                  ('min_weekly_rest_minutes', 10081), ('break_after_minutes', 1441),
+                                  ('long_day_minutes', 1441), ('long_break_minutes', 241)):
                 with self.assertRaises(IntegrityError, msg=(column, value)), transaction.atomic():
                     cursor.execute(f'UPDATE scheduling_settings SET {column} = {value}')
 

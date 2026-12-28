@@ -36,9 +36,9 @@ class BookedSystemTests(TestCase):
         url = reverse(route, args=[pk])
         with translation.override('en'):
             form = client.get(url).context['form']
-            data = {name: '' if form[name].value() is None else getattr(form[name].value(), 'pk', form[name].value())
-                    for name in form.fields}
-            return client.post(url, {**data, **changes})
+            with world.as_person(user):
+                data = world.sent(form, **changes)
+            return client.post(url, data)
 
     def stored(self, model, pk, *fields):
         with sealing.system('a test: the row as stored'):
@@ -62,11 +62,12 @@ class BookedSystemTests(TestCase):
     def test_a_tank_into_a_booked_system_is_refused_on_the_field_with_the_day(self):
         with translation.override('en'):
             day = date_format(self.until, 'DATE_FORMAT')
+        before = self.stored(Tank, self.open_tank.pk, 'system_id')
         response = self.post(self.member, 'farm:tank_edit', self.open_tank.pk, system=str(self.sealed_system.pk))
         self.assertEqual(self.said(response, 'system'), [
             f'The system is booked to an experiment until {day}: a unit joins or leaves it after that day.'])
         self.assertNotIn(self.experiment.code, str(response.context['form'].errors))
-        self.assertEqual(self.stored(Tank, self.open_tank.pk, 'system_id'), (None,))
+        self.assertEqual(self.stored(Tank, self.open_tank.pk, 'system_id'), before)
 
     def test_a_drafts_booking_counts_and_tells_an_outsider_the_day_alone(self):
         with sealing.system('a test: X as a draft'), connection.cursor() as cursor:
@@ -76,7 +77,7 @@ class BookedSystemTests(TestCase):
             cursor.execute('ALTER TABLE experiments ENABLE TRIGGER trg_experiments_frozen')
         response = self.post(self.worker, 'farm:tank_edit', self.open_tank.pk, system=str(self.sealed_system.pk))
         self.assertEqual(len(self.said(response, 'system')), 1)
-        self.assertNotIn('XQZ diet', response.content.decode())
+        self.assertNotIn('XQZ diet', world.page_text(response))
 
     def test_a_system_under_a_booked_one_is_refused_on_the_field(self):
         other = System.objects.create(site=self.site, production_department=self.hall, name='Other loop', code='OTHER-S')
@@ -104,7 +105,7 @@ class BookedSystemTests(TestCase):
         client.force_login(self.worker)
         with translation.override('en'):
             for look in ('classic', 'next'):
-                page = client.get(reverse('farm:tank_list'), {'ui': look}).content.decode()
+                page = world.page_text(client.get(reverse('farm:tank_list'), {'ui': look}))
                 self.assertIn(tank.code, page)
                 self.assertNotIn('XQZ loop', page)
                 self.assertIn(HIDDEN, page)

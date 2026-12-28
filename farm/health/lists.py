@@ -40,8 +40,9 @@ def _event(view, context, event):
                    + (f' ({disease.local_name})' if disease.local_name else '') + f' · {disease.listing_label}')
     if event.findings:
         sub.append(truncatechars(event.findings, 120))
-    editable = context.get('can_change') and not event.is_deleted
-    return L.cell(event.get_kind_display(), href=view.url('edit', event.pk) if editable else None, strong=True, sub=sub)
+    # a voided event has no page of its own: what is left of it is the list's row
+    return L.cell(event.get_kind_display(), href=None if event.is_deleted else L.opens(view, context, event), strong=True,
+                  sub=sub)
 
 
 def _told(context, event):

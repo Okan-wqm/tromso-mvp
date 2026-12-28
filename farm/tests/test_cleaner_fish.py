@@ -380,11 +380,13 @@ class FeedingTargetTests(CleanerFishTestCase):
 
     def test_the_split_preview_names_the_batches_of_the_target(self):
         from ..feeding.views import _split
+        from ..forms.feeding import DaysFish
         self.stock(self.cage, count=1000, weight='100', days_ago=9, species=self.lump)
-        parts = _split(self.cage, self.day(1), FeedTarget.CLEANER_FISH)
+        fish = DaysFish(self.cage, self.day(1))
+        parts = _split(fish, FeedTarget.CLEANER_FISH)
         self.assertEqual(sorted(code for code, _share in parts['parts']),
                          sorted(batch.code for batch in Batch.objects.filter(species=self.lump)))
-        self.assertIsNone(_split(self.cage, self.day(1)))           # one batch of salmon: no split to show
+        self.assertIsNone(_split(fish, FeedTarget.PRODUCTION))   # one batch of salmon: no split to show
 
 
 class FeedingDialogTests(CleanerFishTestCase):

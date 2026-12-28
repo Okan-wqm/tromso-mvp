@@ -282,9 +282,8 @@ SYSTEM_CALLS = {
     'farm/resources/medicine.py:MedicineWithdrawalList.save': 'the courses given with a medicine, as stored: the '
                                                               'withdrawal guard\'s inputs (an outsider\'s change moved a '
                                                               'trial\'s withdrawal unasked)',
-    'farm/water/services.py:_fish_of': 'a water sample\'s system\'s units, as stored: the withdrawal guard\'s inputs',
-    'farm/water/services.py:correct_probe_day': 'a probe day\'s system\'s units, as stored: the withdrawal guard\'s '
-                                                'inputs',
+    'farm/water/services.py:units_reached': 'the units of a system whose water a sample, a probe day or a moved probe gives, '
+                                            'as stored: the withdrawal guard\'s inputs',
     'farm/stock/services.py:locked': 'the locks a write takes: the rows in turn, as stored (a batch hidden from the '
                                      'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
     'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '
@@ -311,6 +310,9 @@ SYSTEM_CALLS = {
     'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '
                                            'today, for its ration’s days; the unit is never shown (sealing-hotfix '
                                            'REVIEW-1 H-1)',
+    'farm/feeding/read.py:wasted_of': 'the stock fold: which harvests among its lines were destroyed or ensiled; the '
+                                      'economic feed conversion is one figure for everyone who may read the unit’s, and '
+                                      'nothing of the harvest is shown',
     'farm/feeding/read.py:estimated': 'the stock’s estimate (density, capacity, a unit’s room, the questions of fish '
                                       'arriving, the 10 % acknowledgement): a figure of the stock, the same whoever '
                                       'asks (the coordinator’s call of 2026-12-12); the feed behind it is printed as '
@@ -656,6 +658,9 @@ SEALED_JOINS = {
     **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
                                                  'movements__in', 'production_departments__tanks__movements__in',
                                                  'tanks__movements__in'), HARVESTED),
+    # The tonnes planned for one slaughter day at a facility: the plans the reader may see, each with its own harvest.
+    **_joins('farm/harvest/read.py:day_loads', ('operation__harvest_record__facility', 'operation__harvest_record__facility__in'),
+             'the plans are read through their sealed manager; the harvest joined is the plan’s own, of the same unit and day'),
     **_joins('farm/health/withdrawal.py:_harvest_lines', ('operation__delivery_record',
                                                           'operation__harvest_record__facility'),
              'the withdrawal\'s facts, read as the system (SYSTEM_CALLS): the harvests of every unit'),
@@ -751,7 +756,9 @@ SEALED_JOINS = {
              'a treatment’s takings, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/read.py:seen_lines', ('lines',),
              '`lines` here is the count just annotated (a number), not the store’s lines: a shared name'),
-    **_joins('farm/water/degree_days.py:Temperatures._latest', ('counts',),
+    **_joins('farm/water/degree_days.py:Temperatures._newest_of_places', ('counts',),
+             '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),
+    **_joins('sensors/bindings.py:closed_days_left', ('counts',),
              '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),
     **_joins('farm/water/degree_days.py:Temperatures._read', ('counts',),
              '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),

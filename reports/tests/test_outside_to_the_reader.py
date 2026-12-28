@@ -86,7 +86,7 @@ class OutsideOnScreenTests(ReportTestCase):
 
     def test_a_filed_report_keeps_the_systems_basis_for_everyone(self):
         services.submit(self.user, self.report_, submitted_at=datetime(2026, 11, 2, 9, tzinfo=utc.utc),
-                        channel='altinn', reference='BIO-1', version=self.report_.version,
+                        channel='api', reference='BIO-1', version=self.report_.version,
                         content_sha256=previewed(self.report_))
         self.assertRegex(self.printed(self.reader), r'Feeding days outside the feeding table</th><td>5</td>')
         self.assertEqual(self.exported(self.reader)['X-Content-SHA256'], self.exported(self.feeder)['X-Content-SHA256'])

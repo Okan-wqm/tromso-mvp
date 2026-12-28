@@ -3,9 +3,9 @@ from django.contrib.postgres.fields import RangeOperators
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import AuditedModel
 from core.ranges import InstantRange
 
@@ -67,5 +67,4 @@ class AttendanceRecord(AuditedModel):
     def __str__(self):
         """The person and the clock-in as the Attendance page shows it: on the clock of the site they were placed at."""
         from ..read import governing
-        moment = timezone.make_naive(self.clock_in, governing(self.employee, self.clock_in).zone)
-        return f"{self.employee}: {date_format(moment, 'DATETIME_FORMAT')}"
+        return f'{self.employee}: {moment_name(timezone.make_naive(self.clock_in, governing(self.employee, self.clock_in).zone))}'

@@ -28,6 +28,7 @@ from django.db.models import F, Q, Value
 from django.db.models.functions import Lower, Now
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core.dates import day_name
 from core.models import AuditedModel, SealedManager
 from core.ranges import DateRange
 from farm.models import FeedingProtocol, Site, Species, System, Tank
@@ -436,7 +437,7 @@ class ReplicateUnit(AuditedModel):
         indexes = [models.Index(fields=['unit', 'from_on'], name='idx_experiment_placements_unit')]
 
     def __str__(self):
-        return f'{self.replicate} · {self.unit.code} · {self.from_on.isoformat()}'
+        return f'{self.replicate} · {self.unit.code} · {day_name(self.from_on)}'
 
 
 class MemberRole(models.TextChoices):
@@ -610,7 +611,7 @@ class ReplicateSystem(AuditedModel):
         indexes = [models.Index(fields=['system', 'from_on'], name='idx_experiment_bookings_system')]
 
     def __str__(self):
-        return f'{self.replicate} · {self.system.code} · {self.from_on.isoformat()}'
+        return f'{self.replicate} · {self.system.code} · {day_name(self.from_on)}'
 
 
 class SealedCell(models.Model):

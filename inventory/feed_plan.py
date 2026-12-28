@@ -3,8 +3,9 @@
 Computed on read, once per request; nothing derived is stored.
 
 - **The need** (`need`, THE reader of "the need per site, feed and day"; the page, its file, its charts and a later
-  purchasing agent all read it): every batch in stock in every unit (the production fish of the unit, stock.read
-  `counted`; cleaner fish kept beside them are not counted yet, and the page says so), walked ahead by the production
+  purchasing agent all read it): every batch in stock in every unit (the production fish of the unit, or its cleaner
+  fish when they are alone in it: feeding.read `own_shares`; cleaner fish kept beside production fish are not counted yet,
+  and the page says so), walked ahead by the production
   plan's one projection (farm/harvest/forecast.py `forecasts`, the growth rule farm/feeding/growth.py: nothing of it is
   worked out again here). Each day's feed is the day's ration, named by the protocol band at the fish's projected weight
   that day (`growth.Point.feed`): a fasting day gives none, mortality lowers the fish and so the feed. Today counts what
@@ -48,6 +49,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform, sealing
+from farm.feeding import read as feeding_read
 from farm.harvest import forecast
 from farm.models import Feed, ProductionPlan, Site, Tank
 from farm.stock import read as stock_read
@@ -202,7 +204,7 @@ def _walk():
     margin_days, default_days, warning_days, order_margin_days = platform.feed_plan_rules()
     units = list(Tank.objects.select_related('production_department__site').order_by('code'))
     stock = stock_read.stock_of(units)
-    shares = [(item.unit, share) for item in stock.values() for share in item.counted]
+    shares = [(item.unit, share) for item in stock.values() for share in feeding_read.own_shares(item)]
     targets = dict(ProductionPlan.objects.filter(batch__in={share.batch.pk for _unit, share in shares})
                    .values_list('batch_id', 'target_weight_g'))
     found = forecast.forecasts(shares, targets, beyond_days=margin_days, untargeted_days=default_days)

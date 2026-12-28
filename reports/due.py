@@ -29,7 +29,7 @@ from farm.models import (
 )
 from farm.models.harvest import NOT_FOR_FOOD, FacilityStatus
 from farm.models.species import SALMONID_CODES
-from farm.stock.dates import shown_date, titled
+from farm.stock.dates import shown_date
 from farm.stock.read import Presence
 
 from . import compute, health, periods
@@ -64,7 +64,7 @@ class DueRow:
         """The health event or the escape a notice is about, as the pages name it; '' for a report of a period."""
         if self.event is None:
             return ''
-        return titled(self.event, self.event.operation.date if self.kind == ReportKind.ESCAPE else self.event.date)
+        return str(self.event)
 
     @property
     def start_query(self):
@@ -168,8 +168,7 @@ def due(today=None):
     _slaughter(today, existing, found.rows)
     _escapes(today, existing, found.rows)
     _diseases(today, existing, found.rows)
-    _unexplained(today, existing, found.rows)
-    _lines_of_notices(sites, found)
+    _lines_of_notices(sites, found, _unexplained(today, existing, found.rows))
     _lines_of_slaughter(found)
     found.rows.sort(key=lambda row: (not row.overdue, row.deadline or date.min, str(row.kind), str(row.place)))
     found.duties.sort(key=lambda line: (line.status != duties.OVERDUE, line.deadline, line.site.name, line.duty.code))
@@ -373,9 +372,10 @@ def _not_owed(site, kind):
     return _('only a site of food fish, broodstock or cleaner-fish juveniles on land reports it')
 
 
-def _lines_of_notices(sites, found):
+def _lines_of_notices(sites, found, assessing):
     """The lines of the notices of every site: an escape, a listed disease, or a land site taken into use or emptied, owed,
-    or why none is; a welfare event is started by a person when something happens."""
+    or why none is; a welfare event is started by a person when something happens, and an increased mortality still being
+    assessed (`assessing`, of `_unexplained`) says what the regulation asks of it from its first day (LAW-13)."""
     counts = {}
     for row in found.rows:
         if row.kind in EVENTS:
@@ -397,6 +397,8 @@ def _lines_of_notices(sites, found):
             elif kind == ReportKind.WELFARE:
                 if counts.get((kind, site.pk)):
                     found.lines.append(Line(kind, site, DUE, count=counts[(kind, site.pk)]))
+                elif site.pk in assessing:
+                    found.lines.append(Line(kind, site, NOT_DUE, ' '.join(_still_unclear(event) for event in assessing[site.pk])))
                 else:
                     found.lines.append(Line(kind, site, NOT_DUE, _(
                         'no increased mortality has stayed unexplained for 14 days; otherwise started by a person '
@@ -499,17 +501,31 @@ def _unexplained(today, existing, rows):
     records model it as a health event of the kind increased mortality with no diagnosis and not closed: giving the event a
     diagnosis, or closing it with its outcome, says the cause is clear and ends the duty. The system holds no field for
     the reassessment itself, only these two ways to say it is explained. Other signs of disease and a reduced production
-    rate, which the paragraph also names, are not events the records hold."""
-    events = list(HealthEvent.objects.filter(
-        kind=HealthEvent.Kind.MORTALITY, diagnosis='', closed_on__isnull=True,
-        date__lte=today - timedelta(days=compute.notices.REASSESS_DAYS)).select_related('site'))
-    told = notices.told(events) or {}
-    for event in events:
+    rate, which the paragraph also names, are not events the records hold. Returns those whose 14 days have not passed,
+    {site id: [event]}: the notice may be owed before (once the second assessment leaves the cause unclear), which the site's
+    line says (`_still_unclear`)."""
+    events = list(HealthEvent.objects.filter(kind=HealthEvent.Kind.MORTALITY, diagnosis='', closed_on__isnull=True)
+                  .select_related('site'))
+    told, assessing = notices.told(events) or {}, {}
+    for event in reversed(events):                          # the oldest first
         if event.pk in told or event.site.reports_from is None or event.date < event.site.reports_from:
+            continue
+        if event.date > today - timedelta(days=compute.notices.REASSESS_DAYS):
+            assessing.setdefault(event.site_id, []).append(event)
             continue
         row = _row(ReportKind.WELFARE, event.site, None, today, existing, event)
         if row is not None:
             rows.append(row)
+    return assessing
+
+
+def _still_unclear(event):
+    """What § 7 second paragraph asks of an increased mortality with no cause yet, and when its notice is owed."""
+    return _('The increased mortality of %(day)s has no cause yet: a vet or fish-health biologist assesses it as soon as '
+             'possible, and again by %(by)s. If the cause is still unclear after that, notify Mattilsynet at once, also before that '
+             'day: “Start one”, and choose the event. When the cause is known, give the event its diagnosis or close it '
+             '(Operations › Health).') % {
+        'day': shown_date(event.date), 'by': shown_date(event.date + timedelta(days=compute.notices.REASSESS_DAYS))}
 
 
 @sealing.reads_as_system('the regulatory due list')

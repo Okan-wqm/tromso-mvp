@@ -457,7 +457,7 @@ class LastFedOneReadTests(FastTestCase):
 
     def asked(self, days_back=0, since=None):
         day = self.today - timedelta(days=days_back)
-        return [(unit, day, feeding_read.handled(unit, day), since) for unit in (self.t1, self.t2, self.t3)]
+        return [(unit, day, feeding_read.handled(unit, day).batch_ids, since) for unit in (self.t1, self.t2, self.t3)]
 
     @staticmethod
     def shape(found, with_pk=True):

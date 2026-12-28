@@ -79,7 +79,7 @@ class FeedingProtocolResource(Resource):
         """farm/feeding_protocol_form.html in the new look: the Feeding table tab, the grid of weight bands by temperature
         columns saved as a whole (the columns typed render the grid again: a draft), or, once the protocol is assigned,
         the table as it is; the notices of its bands, and Duplicate."""
-        from ..templatetags.feeding import celsius, fcr, weights
+        from ..templatetags.feeding import celsius, fcr, sfr_entered, weights
         from ..templatetags.stock import percent
         title = words.FEEDING_TABLE
         if protocol is None:
@@ -105,13 +105,15 @@ class FeedingProtocolResource(Resource):
                         'uneaten': listprops.cell(percent(terms['uneaten_pct'], 1)),
                         'economic': listprops.cell(fcr(terms['fcr_on_feed_given'])),
                         'mortality': listprops.cell(percent(terms['mortality_pct_month'], 2)),
-                        **{f't{index}': listprops.cell(percent(cell.sfr_pct, 2))
+                        **{f't{index}': listprops.cell(sfr_entered(cell.sfr_pct))
                            for index, cell in enumerate(band.cells)}})
-                    for terms in extra['band_terms'] for band in [terms['band']]]), formpanels.help_text(words.BETWEEN_TWO_BANDS_THE_FCR)]
+                    for terms in extra['band_terms'] for band in [terms['band']]]), formpanels.help_text(words.BETWEEN_TWO_BANDS_THE_FCR),
+                      formpanels.help_text(words.A_BAND_OF_ZERO_BESIDE_ANOTHER)]
         else:
             columns = list(bands.columns)
             cells = {column_name(temperature) for temperature in columns}
             blocks = [formpanels.help_text(words.ONE_ROW_PER_WEIGHT_BAND_FROM),
+                formpanels.help_text(words.A_BAND_OF_ZERO_BESIDE_ANOTHER),
                 formpanels.form(extra['table_url'], title, [
                     formpanels.fields(table_form['temperatures']),
                     formpanels.grid(

@@ -48,7 +48,8 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
   (degree-days, 0-5000, 500; LAW-4), clock tolerance (s, 0-3600, 300),
   plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), days planned in one go on the shift schedule (1-5000, 500),
   the sign-in's four (wrong passwords before a wait 1-20, 5; first wait 5-900 s, 30; longest 1-60 min, 15; the record kept 30-1095 days, 365), four degree-day
-  rules, and the feed plan's four (chapter 11): days fed on past a target (0-365, 10), days counted for a batch without
+  rules, feeding's three (the share of the biomass a day's feed is asked again above, 1-100 %, 10; "Weigh soon" and "Weigh now"
+  after so many days without a measured weight, 14 and 28), and the feed plan's four (chapter 11): days fed on past a target (0-365, 10), days counted for a batch without
   a target (1-3650, 90), warn this many days before an order-by day (0-365, 7), a delivery arrives this many days before
   the stock runs out (0-365, 2). Read once per request through `core.platform` (core/middleware.py:222-234, core/platform.py:29-126). A change goes
   through the withdrawal guard, which asks before it frees fish held today (core/resources.py:232-239).

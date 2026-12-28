@@ -3486,6 +3486,7 @@
         "alarms/tests/test_review_followup.py",
         "alarms/tests/test_review_recheck.py",
         "alarms/tests/test_said.py",
+        "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
@@ -3920,6 +3921,7 @@
         "core/tests_account_mail_worker.py",
         "core/tests_already.py",
         "core/tests_crud_mount.py",
+        "core/tests_date_inputs.py",
         "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
@@ -4083,6 +4085,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bench.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_closed_days_left.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
@@ -4720,6 +4723,7 @@
         "left_out": false
       },
       "tests": [
+        "core/tests_date_inputs.py",
         "core/tests_versions.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_row_versions.py"
@@ -5349,6 +5353,45 @@
           "why": ""
         },
         {
+          "name": "feeding_ack_percent",
+          "field": "feeding_ack_percent",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feeding"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "weigh_soon_days",
+          "field": "weigh_soon_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feeding"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "weigh_now_days",
+          "field": "weigh_now_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Feeding"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "expiry_warning_days",
           "field": "expiry_warning_days",
           "type": "smallint",
@@ -5552,6 +5595,24 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_feeding_ack_percent",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_weigh_soon_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_weigh_now_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_expiry_warning_days",
           "kind": "check",
           "fields": [],
@@ -5589,6 +5650,12 @@
         },
         {
           "name": "chk_platform_settings_unusual_weight_percent",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_weigh_order",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -5667,6 +5734,9 @@
             "feed_plan_default_days": "Feed plan",
             "feed_plan_warning_days": "Feed plan",
             "feed_plan_order_margin_days": "Feed plan",
+            "feeding_ack_percent": "Feeding",
+            "weigh_soon_days": "Feeding",
+            "weigh_now_days": "Feeding",
             "expiry_warning_days": "Store",
             "signin_tries": "Sign-in",
             "signin_wait_seconds": "Sign-in",
@@ -5698,11 +5768,13 @@
         "core/tests_rev.py",
         "core/tests_signin.py",
         "core/tests_simple_db.py",
+        "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_estimate_for_everyone.py",
         "farm/tests/test_estimated_density.py",
+        "farm/tests/test_feeding_said.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_migration_lead_times.py",
         "farm/tests/test_plan_charts.py",
@@ -5893,6 +5965,7 @@
         "farm/tests/test_equipment.py",
         "farm/tests/test_fed_outside_table.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_said.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
@@ -11424,6 +11497,7 @@
       "tests": [
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py"
       ]
     },
@@ -13074,8 +13148,10 @@
         "farm/tests/test_estimated_density.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fast_first_day.py",
+        "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
@@ -13789,9 +13865,11 @@
         "farm/tests/test_equipment.py",
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_fast_first_day.py",
+        "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_fasting_clock_change.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_feeds.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
@@ -14723,9 +14801,11 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch11_12.py",
         "farm/tests/test_cleaner_fish.py",
+        "farm/tests/test_facility_day.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_maximum.py",
+        "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_migration_fast_maximum.py",
@@ -15121,6 +15201,7 @@
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_maximum.py",
+        "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_fast_maximum.py",
@@ -18081,8 +18162,10 @@
       "tests": [
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_withdrawal_gate.py",
-        "farm/tests/test_withdrawal_gate_coverage.py"
+        "farm/tests/test_withdrawal_gate_coverage.py",
+        "sensors/tests/test_closed_days_left.py"
       ]
     },
     {
@@ -18499,6 +18582,7 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_restore.py",
@@ -19226,6 +19310,7 @@
         "farm/tests/test_assignments.py",
         "farm/tests/test_cleaner_ration.py",
         "farm/tests/test_estimate_walk.py",
+        "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
@@ -19942,9 +20027,11 @@
           "null": true,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form"
+          "on_form": [
+            "SiteForm › Reports"
+          ],
+          "how": "form",
+          "why": ""
         },
         {
           "name": "established_date",
@@ -20224,6 +20311,7 @@
             "organisation_number": "Reports",
             "production_form": "Reports",
             "reports_from": "Reports",
+            "max_biomass_kg": "Reports",
             "version": ""
           }
         }
@@ -20267,6 +20355,7 @@
         "core/tests_rev.py",
         "core/tests_schema.py",
         "core/tests_scope.py",
+        "core/tests_stay.py",
         "core/tests_template_clocks.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
@@ -20284,6 +20373,7 @@
         "farm/tests/test_estimate_walk.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
@@ -20299,9 +20389,12 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_site_zone.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_organisation_number.py",
         "farm/tests/test_overview_truth.py",
+        "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_plan_time.py",
         "farm/tests/test_private_contacts.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
@@ -20333,13 +20426,16 @@
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_migration_losses.py",
+        "reports/tests/test_migration_own_form.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages_next.py",
+        "reports/tests/test_permitted.py",
         "reports/tests/test_phoned.py",
         "reports/tests/test_research.py",
         "reports/tests/test_site_use.py",
         "reports/tests/test_tabs.py",
         "reports/tests/test_told_diagnosis.py",
+        "reports/tests/test_wrong_number.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_read.py",
@@ -21512,6 +21608,7 @@
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_species.py",
         "farm/tests/test_species_size_limit.py",
+        "farm/tests/test_split_batch_water.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
@@ -23773,6 +23870,7 @@
         "farm/tests/test_health.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_lead_times.py",
+        "farm/tests/test_organisation_number.py",
         "farm/tests/test_private_contacts.py",
         "farm/tests/test_site_structure.py",
         "farm/tests/test_stock.py",
@@ -23787,6 +23885,7 @@
         "reports/tests/test_compute.py",
         "reports/tests/test_deadline.py",
         "reports/tests/test_pages.py",
+        "reports/tests/test_wrong_number.py",
         "experiments/tests/world.py"
       ]
     },
@@ -24237,6 +24336,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale_salt_added.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
@@ -25328,6 +25428,7 @@
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
         "farm/tests/test_charts_of.py",
@@ -25344,6 +25445,7 @@
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_feeding_of_its_day.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
@@ -25361,6 +25463,7 @@
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_ph_scale_salt_added.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_production_units_next.py",
@@ -25822,6 +25925,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_plan_charts.py",
         "farm/tests/test_production_plan.py",
@@ -26039,6 +26143,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_versions.py",
+        "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
@@ -26358,6 +26463,7 @@
         "core/tests_versions.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch06_08.py",
+        "farm/tests/test_feeding_said.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
@@ -27214,6 +27320,7 @@
       "tests": [
         "core/test_languages.py",
         "core/tests_data_access.py",
+        "core/tests_date_inputs.py",
         "core/tests_entry_key.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -27925,6 +28032,7 @@
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_decimals_said.py",
+        "farm/tests/test_limit_zero.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
@@ -28328,6 +28436,17 @@
           "why": "what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis)"
         },
         {
+          "name": "oxygen_basis_temperature_sample",
+          "field": "oxygen_basis_temperature_sample",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis)"
+        },
+        {
           "name": "oxygen_basis_salinity_ppt",
           "field": "oxygen_basis_salinity_ppt",
           "type": "numeric(3, 1)",
@@ -28371,6 +28490,17 @@
           "name": "oxygen_basis_salinity_at",
           "field": "oxygen_basis_salinity_at",
           "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis)"
+        },
+        {
+          "name": "oxygen_basis_salinity_sample",
+          "field": "oxygen_basis_salinity_sample",
+          "type": "uuid",
           "null": true,
           "choices": [],
           "link": null,
@@ -28741,6 +28871,7 @@
         "core/tests_rev.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_charts_of.py",
         "farm/tests/test_deffeyes.py",
@@ -28759,8 +28890,10 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_rederive_ph.py",
+        "farm/tests/test_sample_clock.py",
         "farm/tests/test_stale_temperature.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_history_page.py",
         "farm/tests/test_water_ionic_inputs.py",
         "farm/tests/test_water_oxygen_basis.py",
         "farm/tests/test_water_points.py",
@@ -29249,6 +29382,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_production_overview.py",
         "farm/tests/test_salt_added_salinity.py",
+        "farm/tests/test_system_water_next.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_followups.py",
@@ -41967,7 +42101,9 @@
         "core/tests_workspaces.py",
         "reports/tests/test_ack.py",
         "reports/tests/test_daily_losses.py",
+        "reports/tests/test_how_filed.py",
         "reports/tests/test_migration_losses.py",
+        "reports/tests/test_migration_own_form.py",
         "reports/tests/test_questions.py"
       ]
     },
@@ -43537,6 +43673,7 @@
           "null": false,
           "choices": [
             "altinn",
+            "form",
             "api",
             "email",
             "telephone",
@@ -43965,17 +44102,20 @@
         "reports/tests/test_filing_race.py",
         "reports/tests/test_filing_time.py",
         "reports/tests/test_gaps789.py",
+        "reports/tests/test_how_filed.py",
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_lice_stays.py",
         "reports/tests/test_links.py",
         "reports/tests/test_migration_losses.py",
+        "reports/tests/test_migration_own_form.py",
         "reports/tests/test_not_for_food.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_opening_balance.py",
         "reports/tests/test_outside_to_the_reader.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_period_checks.py",
+        "reports/tests/test_permitted.py",
         "reports/tests/test_phoned.py",
         "reports/tests/test_preview.py",
         "reports/tests/test_scope_version.py",
@@ -43984,6 +44124,7 @@
         "reports/tests/test_tabs.py",
         "reports/tests/test_told_diagnosis.py",
         "reports/tests/test_voided_events.py",
+        "reports/tests/test_wrong_number.py",
         "tasks/tests/test_pages.py"
       ]
     },
@@ -45148,7 +45289,8 @@
             "valid_from": "Binding",
             "note": "Binding",
             "version": "",
-            "target": "Binding"
+            "target": "Binding",
+            "closed_days_ack": "Binding"
           }
         },
         {
@@ -45157,7 +45299,8 @@
           "fields": {
             "valid_to": "Binding",
             "note": "Binding",
-            "version": ""
+            "version": "",
+            "closed_days_ack": "Binding"
           }
         },
         {
@@ -45168,7 +45311,8 @@
             "target": "",
             "role": "",
             "valid_from": "",
-            "note": ""
+            "note": "",
+            "closed_days_ack": ""
           }
         }
       ],
@@ -45195,6 +45339,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_binding_words.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_closed_days_left.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_history.py",
@@ -46149,6 +46294,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
         "farm/tests/test_sensor_ph_scale.py",
+        "reports/tests/test_how_filed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_review.py",
         "sensors/tests/__init__.py",
@@ -51398,12 +51544,6 @@
     {
       "table": "farm.Site",
       "what": "column is_active",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column max_biomass_kg",
       "why": "no field on the Site form",
       "weight": 1
     },

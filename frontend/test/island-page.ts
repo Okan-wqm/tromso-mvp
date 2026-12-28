@@ -23,6 +23,12 @@ function entry(name: string): { file: string; css: string[] } {
   return { file: found.file, css: found.css ?? [] };
 }
 
+/** What a form says about itself: the texts the server puts on the page's dialog element (templates/app_base.html). */
+export const TEXTS = { unsaved: 'No answer to the save.', undrawn: 'Still the earlier choice.', retry: 'Try again', updating: 'Updating…',
+  changed: 'Look at it, then save.', unkept: 'Not in the form any more:', saving: 'Saving…', offline: 'No network, not saved.',
+  resend: 'No answer; save it again.', refused: 'The server did not accept this.', forbidden: 'Not permitted.',
+  signedout: 'Signed out, not saved.', signin: 'Sign in' };
+
 /** The page of island `name` with `props`, in `theme` and `language`. */
 export function islandPage(name: string, props: unknown, theme: string, language: string, heading: string): string {
   const island = entry(name);
@@ -31,15 +37,30 @@ export function islandPage(name: string, props: unknown, theme: string, language
 <body><main class="content" id="content" data-measure="fluid"><div class="page-head ui-head"><div class="page-title"><h1>${heading}</h1></div></div>
 <div class="ui-island" data-island="${name}" data-props="island-${name}-1"></div>
 <script id="island-${name}-1" type="application/json">${JSON.stringify(props).replaceAll('<', '\\u003C')}</script>
-<script type="module" src="/gallery/${island.file}"></script></main></body></html>`;
+<script type="module" src="/gallery/${island.file}"></script></main>
+<dialog id="modal" ${Object.entries(TEXTS).map(([key, text]) => `data-${key}="${text}"`).join(' ')}><div data-modal-content></div></dialog></body></html>`;
+}
+
+/** The text fields of a body, URL-encoded or multipart (what a fetch of a FormData sends). */
+export function fieldsOf(body: string, type: string): URLSearchParams {
+  const boundary = /boundary=(.+)$/.exec(type)?.[1];
+  if (!boundary) return new URLSearchParams(body);
+  const fields = new URLSearchParams();
+  for (const part of body.split(`--${boundary}`)) {
+    const found = /^\r\nContent-Disposition: form-data; name="([^"]*)"\r\n\r\n([\s\S]*)\r\n$/.exec(part);
+    if (found) fields.append(found[1] ?? '', found[2] ?? '');
+  }
+  return fields;
 }
 
 /** A server of /page/<theme>/<language> (the page `page` gives) and the style sheets, fonts, gallery build and axe. With
- * `posts`, every POST's body is kept there, in the order the server read them, and answered with an empty page: what a
- * browser really sent, whatever the engine (a request the browser cancelled before sending is not there). A draft refresh
- * (a body with the `_draft` marker) is answered two seconds late, as on a slow floor network: a press that follows it
- * meets a draft still loading (review D3-1: Gecko then refuses the press). */
-export function serve(page: (theme: string, language: string) => string, posts?: string[]): Promise<Server> {
+ * `posts`, every POST's body is kept there, in the order the server read them, and answered with the way to /posted, as the
+ * product's server answers a form the page sends itself (X-Stay): what a
+ * browser really sent, whatever the engine (a request the browser cancelled before sending is not there), a multipart body
+ * written as a URL-encoded one. A draft (a body with the `_draft` marker) is answered two seconds late, as on a slow
+ * floor network, with the page `drawn` makes of it. */
+export function serve(page: (theme: string, language: string) => string, posts?: string[],
+  drawn?: (body: URLSearchParams) => string | Promise<string>): Promise<Server> {
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     const headers = { 'Content-Security-Policy': CSP };
@@ -47,12 +68,20 @@ export function serve(page: (theme: string, language: string) => string, posts?:
       let body = '';
       request.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
       request.on('end', () => {
-        posts.push(body);
+        const fields = fieldsOf(body, request.headers['content-type'] ?? '');
+        posts.push(fields.toString());
+        const draft = fields.has('_draft');
         setTimeout(() => {
-          if (response.destroyed) return;
-          response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
-          response.end('<!doctype html><title>posted</title><p id="posted">posted</p>');
-        }, body.includes('_draft=') ? 2000 : 0);
+          if (!draft || !drawn) {
+            response.writeHead(204, { ...headers, 'X-Go-To': '/posted' }).end();
+            return;
+          }
+          void Promise.resolve(drawn(fields)).then((html) => {
+            if (response.destroyed) return;
+            response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+            response.end(html);
+          });
+        }, draft ? 2000 : 0);
       });
       return;
     }
@@ -61,7 +90,10 @@ export function serve(page: (theme: string, language: string) => string, posts?:
     if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/img/')) file = resolve('static', `.${url.pathname}`);
     else if (url.pathname.startsWith('/gallery/')) file = join(GALLERY, url.pathname.slice('/gallery/'.length));
     else if (url.pathname === '/axe.js') file = resolve('node_modules/axe-core/axe.min.js');
-    if (asked) {
+    if (url.pathname === '/posted') {
+      response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><title>posted</title><p id="posted">posted</p>');
+    } else if (asked) {
       response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
       response.end(page(asked[1] ?? 'industry', asked[2] ?? 'en'));
     } else if (file && existsSync(file)) {

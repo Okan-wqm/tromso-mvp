@@ -201,7 +201,7 @@ class WordsNotCodesTests(ReportTestCase):
     def test_a_difference_is_said_as_the_figures_are(self):
         with translation.override('tr'):
             self.assertEqual([labels.said('/units/x/stock/0/biomass_kg', value) for value in ('3630.5', None)], ['3630,5', '–'])
-        self.assertEqual(labels.said('/identity/organisation_number', '987654321'), '987654321')     # a name, not a number
+        self.assertEqual(labels.said('/identity/organisation_number', '987654325'), '987654325')     # a name, not a number
         self.assertEqual(labels.said('/occurred_on', '2026-10-20'), '20.10.2026')
 
 

@@ -137,7 +137,7 @@ READS_ALLOWED = {
     ('experiments/read.py', 'FeedingRecord'): 3,
     ('farm/feeding/read.py', 'Batch'): 4,
     ('farm/feeding/read.py', 'StockMovement'): 4,
-    ('farm/feeding/views.py', 'Batch'): 6,
+    ('farm/feeding/views.py', 'Batch'): 5,
     ('farm/forms/assignment.py', 'Batch'): 4,
     ('farm/forms/assignment.py', 'StockMovement'): 2,
     ('farm/forms/harvest.py', 'Batch'): 5,

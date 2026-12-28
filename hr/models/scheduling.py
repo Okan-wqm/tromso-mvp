@@ -3,9 +3,9 @@ from datetime import time
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
-from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import day_name
 from core.fields import ChoiceArrayField
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 from farm.models import Site
@@ -116,7 +116,7 @@ class Holiday(AuditedModel):
         indexes = [models.Index(fields=['day'])]
 
     def __str__(self):
-        return f'{self.name} ({date_format(self.day)})'
+        return f'{self.name} ({day_name(self.day)})'
 
 
 def default_weekdays():

@@ -10,15 +10,23 @@
 
 - fish destroyed or sent to ensilage are no harvest for food (`not_for_food`, THE place it is asked): the list adds
   them up apart, and the reports to the authorities give them as a loss (reports/compute, HRP-3).
+- the day and the facility a harvest plan counts at (`placed`, THE place it is asked: the planned-slaughter report and its due
+  list, and the tonnes a day of the facility, `day_loads`).
 
 A voided harvest stays in the history (shown when asked for) and counts in no total; its book kilos are
 not worked out, since the fold leaves it out."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import date
 from decimal import Decimal
 
-from farm.models import HandlingAcknowledgement, HandlingPlanItem, HarvestRecord, StockMovement
-from farm.models.harvest import NOT_FOR_FOOD
+from django.db.models import Q
+from django.utils import formats
+from django.utils.translation import gettext as _, ngettext
+
+from farm.models import HandlingAcknowledgement, HandlingPlanItem, HarvestRecord, SlaughterFacility, StockMovement
+from farm.models.harvest import NOT_FOR_FOOD, PlanKind
 from farm.models.stock import MovementKind
+from farm.stock.dates import shown_date
 from farm.stock.read import moved_grams
 
 HUNDRED = Decimal(100)
@@ -29,6 +37,74 @@ def not_for_food(operation_ids):
     """{harvest operation id: its HarvestRecord} of those of `operation_ids` whose fish were destroyed or sent to ensilage.
     A harvest without a record or recorded before it was asked (farm 0065) is for food."""
     return HarvestRecord.all_objects.filter(purpose__in=NOT_FOR_FOOD).in_bulk([pk for pk in operation_ids if pk])
+
+
+def placed(item):
+    """THE facility and day a harvest plan counts at (the due list, the report and `day_loads`): the plan's, on the slaughter day it
+    gives or the day the fish are to leave; once its harvest is recorded, where and on the day it was, or the slaughter day
+    given when that is later (the fish waited)."""
+    if not item.done:
+        return item.facility, item.slaughter_on or item.date
+    record = getattr(item.operation, 'harvest_record', None)
+    return (record.facility if record is not None else item.facility,
+            max(item.operation.date, item.slaughter_on or item.operation.date))
+
+
+@dataclass(frozen=True)
+class DayLoad:
+    """The harvests planned to be slaughtered at one facility on one day, against the tonnes a day it takes (XCK-12)."""
+    facility: SlaughterFacility
+    day: date
+    kg: Decimal = ZERO
+    without_kilos: int = 0
+
+    @property
+    def over(self):
+        return self.kg > self.facility.capacity_tonnes_per_day * 1000
+
+    def text(self):
+        """What a plan of the day is told: more is planned than the facility takes, or, below it, that plans without kilos
+        keep it from being known; '' when it takes them all."""
+        params = {'facility': self.facility.name, 'date': shown_date(self.day), 'count': self.without_kilos,
+                  'planned': tonnes_figure(self.kg / 1000), 'most': tonnes_figure(self.facility.capacity_tonnes_per_day)}
+        if not self.over:
+            return '' if not self.without_kilos else ngettext(
+                '%(count)d harvest planned at %(facility)s on %(date)s has no kilos: whether the day is within its %(most)s t is '
+                'not known.', '%(count)d harvests planned at %(facility)s on %(date)s have no kilos: whether the day is within '
+                'its %(most)s t is not known.', self.without_kilos) % params
+        said = [_('%(date)s: %(planned)s t planned at %(facility)s, which takes %(most)s t a day: move a harvest to another '
+                  'day, or agree it with the slaughterhouse.') % params]
+        if self.without_kilos:
+            said.append(ngettext('%(count)d harvest without kilos is not counted.',
+                                 '%(count)d harvests without kilos are not counted.', self.without_kilos) % params)
+        return ' '.join(said)
+
+
+def tonnes_figure(value):
+    """A figure in tonnes with the decimals it has: 40, 12.5."""
+    return formats.number_format(format(value.normalize(), 'f'))
+
+
+def day_loads(items):
+    """{plan item id: the DayLoad of the day and the facility it counts at} of those of `items` that are open harvest plans to a
+    facility with a tonnes a day. The other plans of the day are the ones the reader may see (core.sealing): a sealed trial's
+    harvest is not told by its kilos. A plan is warned of it, never refused: the facility decides what it takes."""
+    asked = {item.pk: placed(item) for item in items if item.kind == PlanKind.HARVEST and item.is_open
+             and item.facility.capacity_tonnes_per_day is not None}
+    if not asked:
+        return {}
+    facilities, days = {facility.pk for facility, _day in asked.values()}, {day for _facility, day in asked.values()}
+    loads = {(facility.pk, day): DayLoad(facility, day) for facility, day in asked.values()}
+    for item in HandlingPlanItem.objects.filter(
+            Q(date__in=days) | Q(slaughter_on__in=days) | Q(operation__date__in=days),
+            Q(facility__in=facilities) | Q(operation__harvest_record__facility__in=facilities),
+            kind=PlanKind.HARVEST, cancelled_reason='').select_related('facility', 'operation__harvest_record__facility'):
+        facility, day = placed(item)
+        load = loads.get((facility.pk, day))
+        if load is not None:
+            loads[facility.pk, day] = replace(load, kg=load.kg + (item.planned_kg or 0),
+                                              without_kilos=load.without_kilos + (item.planned_kg is None))
+    return {pk: loads[facility.pk, day] for pk, (facility, day) in asked.items()}
 
 
 @dataclass(frozen=True)

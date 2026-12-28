@@ -19,6 +19,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
+from core.dates import day_name
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel, SealedManager
 
@@ -528,7 +529,7 @@ class Treatment(AuditedModel):
         indexes = [models.Index(fields=['start_date']), models.Index(fields=['end_date'])]
 
     def __str__(self):
-        return f'{self.what} {self.start_date.isoformat()}'
+        return f'{self.what} {day_name(self.start_date)}'
 
     def clean(self):
         """The rules between fields, with the error on the field to change; the database checks them too."""
@@ -678,7 +679,7 @@ class HealthEvent(AuditedModel):
 
     def __str__(self):
         what = self.get_diagnosis_display() if self.diagnosis else self.get_kind_display()
-        return f'{what} · {self.date.isoformat()}'
+        return f'{what} · {day_name(self.date)}'
 
     def clean(self):
         """The rules between fields, with the error on the field to change; the database checks them too."""
@@ -755,7 +756,7 @@ class LiceCount(AuditedModel):
         indexes = [models.Index(fields=['unit', 'date']), models.Index(fields=['date'])]
 
     def __str__(self):
-        return f'{self.unit.code} {self.date.isoformat()}'
+        return f'{self.unit.code} {day_name(self.date)}'
 
     def per_fish(self, stage):
         """The average of a stage per fish examined (Vedlegg 1 point 6), unrounded."""
@@ -813,7 +814,7 @@ class WithdrawalFloor(models.Model):
                                 name='withdrawal_floors_live_idx')]
 
     def __str__(self):
-        day = f'{self.not_before:%Y-%m-%d}' if self.not_before else 'unknown'
+        day = day_name(self.not_before) if self.not_before else 'unknown'
         return f'{self.treatment_id} · {self.batch_id}: not before {day}'
 
 
@@ -871,4 +872,4 @@ class ClosingCatchUp(models.Model):
         constraints = [models.UniqueConstraint(fields=['timezone'], name='uq_probe_day_catch_ups')]
 
     def __str__(self):
-        return f'{self.timezone} · through {self.through:%Y-%m-%d}'
+        return f'{self.timezone} · through {day_name(self.through)}'

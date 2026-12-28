@@ -85,4 +85,7 @@
   <button type="submit" class="button button-ghost">{% trans "Start a correction" %}</button>
 </form>
 {% endif %}
+{% if object.notes %}
+{% trans "Notes (kept here, not sent to the authority)" as part %}{% plate part span=12 %}<p>{{ object.notes|linebreaksbr }}</p>{% endplate %}
+{% endif %}
 {% endblock %}

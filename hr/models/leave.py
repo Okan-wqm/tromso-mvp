@@ -4,9 +4,9 @@ from django.contrib.postgres.fields import RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q, Value
-from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
+from core.dates import day_name
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 from core.ranges import DateRange
 
@@ -148,4 +148,4 @@ class LeaveRequest(AuditedModel):
         indexes = [models.Index(fields=['first_day']), models.Index(fields=['status'])]
 
     def __str__(self):
-        return f'{self.employee}: {date_format(self.first_day)} – {date_format(self.last_day)}'
+        return f'{self.employee}: {day_name(self.first_day)} – {day_name(self.last_day)}'

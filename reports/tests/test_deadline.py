@@ -25,7 +25,7 @@ class OneDeadlineTests(DueTestCase):
     def setUp(self):
         super().setUp()
         self.facility.operator = Supplier.objects.create(name='Fjord Slakteri AS', code='FSL', supplies=['slaughter'],
-                                                         organisation_number='912345678')
+                                                         organisation_number='912345688')
         self.facility.save()
         self.batch = self.stock(self.m1, 1000, '4000', day(10, 1))
         # 120 h before Monday 26: the fish start fasting on Wednesday 21, before Thursday 22.

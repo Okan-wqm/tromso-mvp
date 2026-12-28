@@ -126,7 +126,9 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
                                    href=view.url('edit', record.pk) if may('change') else None),
                 'in': L.cell(moment(record.clock_in, record)),
                 'out': clock_out(record),
-                'how': L.cell(record.get_via_display()),
+                # the reason a time was typed by hand, or corrected: the evidence for hours that are paid and inspected
+                'how': L.cell(record.get_via_display(), sub=[record.note] if record.note and services.may_read_note(
+                    view.request.user, record, context.get('can_change')) else ()),
             }, [*([L.link(view.url('edit', record.pk), _('Correct'), 'pencil')] if may('change') else []),
                 *([L.link(view.url('delete', record.pk), _('Void'), 'trash', danger=True)] if may('delete') else [])],
                 status='warning' if record.forgotten and not record.clock_out else None))

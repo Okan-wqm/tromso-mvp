@@ -6,7 +6,15 @@ from django.utils import timezone
 
 from core.dates import company_zone
 
+from ..services import may_read_note
+
 register = template.Library()
+
+
+@register.simple_tag(takes_context=True)
+def note_of(context, record):
+    """The note of an attendance record or a plan, for whoever may read it (hr.services.may_read_note); '' for others."""
+    return record.note if may_read_note(context['request'].user, record, context.get('can_change')) else ''
 
 
 @register.filter

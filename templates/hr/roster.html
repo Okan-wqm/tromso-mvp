@@ -1,5 +1,5 @@
 {% extends "crud/list.html" %}
-{% load i18n crud assets %}
+{% load i18n crud assets hr %}
 {% comment %} The Shift schedule (hr.resources.ShiftAssignmentResource): a week of the viewer's people, a cell per person
    and day. Every figure comes from the server (hr.read.week); a cell opens the plan of that person and day. {% endcomment %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}"><script type="module" src="{% asset 'js/roster.js' %}"></script>{% endblock %}
@@ -67,6 +67,7 @@
             {% elif can_add %}
               <a class="roster-add" href="{% url 'hr:shiftassignment_create'|mounted:request %}?employee={{ row.employee.pk }}&day={{ cell.day|date:'Y-m-d' }}" data-modal title="{% trans 'Plan this day' %}">+<span class="sr-only">{% trans "Plan this day" %}</span></a>
             {% endif %}
+            {% if cell.assignment %}{% note_of cell.assignment as note %}{% if note %}<span class="row-sub">{{ note }}</span>{% endif %}{% endif %}
             {% if cell.holiday %}<span class="roster-holiday" title="{{ cell.holiday.name }}">{{ cell.holiday.name }}</span>{% endif %}
             {% if cell.findings %}<span class="roster-finding" title="{{ cell.finding_text }}">!</span>{% endif %}
           {% endif %}

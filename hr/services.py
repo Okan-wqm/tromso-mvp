@@ -637,6 +637,13 @@ def own_record(user, employee):
     return employee.user_id is not None and employee.user_id == user.pk and not user.has_perm(scope.ALL)
 
 
+def may_read_note(user, record, may_change):
+    """Whether `user` reads the note of an attendance record or a plan: the person it is about, and whoever may change it
+    (`may_change`: by their role and their reach; their own record left out, own_record). Nobody else who sees the row: the
+    log hides these notes too."""
+    return record.employee.user_id == user.pk or (may_change and not own_record(user, record.employee))
+
+
 def _own(user, leave_request):
     return leave_request.employee.user_id is not None and leave_request.employee.user_id == user.pk
 

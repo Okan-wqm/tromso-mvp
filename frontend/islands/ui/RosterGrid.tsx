@@ -25,6 +25,8 @@ export interface RosterCell {
   /** an empty plannable day: its new plan's page and the link's words ("Plan this day") */
   add?: { href: string; label: string } | null;
   holiday?: string | null;
+  /** the plan's note, sent only to the person it is for and to who plans */
+  note?: string | null;
   /** the rules' findings for the day, in words; `blocks` when one refuses the plan */
   finding?: string | null;
   blocks?: boolean;
@@ -164,6 +166,7 @@ export function RosterGrid({ label, employeeHead, hoursHead, days, rows, paint, 
                     <td key={day.key} data-roster-cell="" data-finding={cell.blocks ? 'block' : cell.finding ? 'warning' : undefined}
                       data-selected={cell.key && selected.includes(cell.key) ? '' : undefined}>
                       {cell.key ? content(row, cell, day) : null}
+                      {cell.key && cell.note ? <span className="ui-cell-sub">{cell.note}</span> : null}
                       {cell.key && cell.holiday ? <span className="ui-cell-sub">{cell.holiday}</span> : null}
                       {cell.key && cell.finding ? (
                         <span className="ui-roster-finding" title={cell.finding}><Icon name={cell.blocks ? 'octagon' : 'alert'} /><span className="ui-cell-sub">{cell.finding}</span></span>

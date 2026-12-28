@@ -305,9 +305,10 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
     employees = list(shown.object_list)
     ids = [employee.pk for employee in employees]
     settings = SchedulingSettings.get()
-    window = (days[0] - timedelta(days=WEEK_MARGIN), days[-1] + timedelta(days=WEEK_MARGIN))
     plan = {}
+    people_of = {employee.pk: employee for employee in employees}
     for row in ShiftAssignment.objects.filter(employee__in=ids, day__range=window).select_related('shift'):
+        row.employee = people_of[row.employee_id]          # whose plan it is, asked of every cell: not read again
         plan.setdefault(row.employee_id, {})[row.day] = row
     postings = placements(ids, window[0], window[1])
     holidays = list(Holiday.objects.filter(day__range=(days[0], days[-1])))

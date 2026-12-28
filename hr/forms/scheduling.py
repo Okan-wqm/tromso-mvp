@@ -1,10 +1,13 @@
 from django import forms
-from django.utils.translation import gettext_lazy as _
+from django.utils import dateformat, formats
+from django.utils.translation import gettext, gettext_lazy as _
 
-from core.crud import CodedFormMixin, TabbedForm, tab_fields
+from core.crud import DRAFT, CodedFormMixin, TabbedForm, tab_fields
 from farm.models import Site
+from farm.stock.dates import site_today
 from core.widgets import DayInput
 
+from .. import norway
 from ..models import Holiday, SchedulingSettings, Shift, WorkingTimeGroup
 from ..models.scheduling import FORGOTTEN_RANGE, MAX_FORGOTTEN_HOURS, MIN_FORGOTTEN_HOURS, span_minutes
 
@@ -77,6 +80,67 @@ class HolidayForm(TabbedForm):
 
     def clean_name(self):
         return self.cleaned_data['name'].strip()
+
+
+class NorwayHolidaysForm(forms.Form):
+    """The public holidays of a year with a tick each (hr.norway), shown before anything is saved. Ticked: the days to come
+    that are in no list yet. Not ticked, and said: a day already gone, which would change what past leave was charged, and
+    one the company took away itself. A day that is a holiday of every site already is no choice: `there` names it, and it
+    stays as it is. Another year draws the list again (data-refresh), nothing saved."""
+
+    YEARS = 6             # this year and the next five: further ahead nobody plans leave
+    year = forms.TypedChoiceField(label=_('Year'), coerce=int, widget=forms.Select(attrs={'data-refresh': DRAFT}))
+    days = forms.MultipleChoiceField(
+        label=_('Days to add'), widget=forms.CheckboxSelectMultiple(attrs={'class': 'choices'}),
+        help_text=_('Each is added for every site, under the name you read here. You can change or delete it afterwards like '
+                    'any other holiday.'),
+        error_messages={'required': _('Tick at least one day.'),
+                        'invalid_choice': _('The list was drawn for another year. Look at the days again.')})
+
+    def __init__(self, data=None, **kwargs):
+        """`data`: what was posted. A draft (another year chosen) is a list drawn anew for that year."""
+        self.today = site_today(None)
+        super().__init__(None if data is not None and DRAFT in data else data, **kwargs)
+        years = range(self.today.year, self.today.year + self.YEARS)
+        self.fields['year'].choices = [(year, str(year)) for year in years]
+        asked = str(data.get('year', '')) if data is not None else ''
+        self.shown_year = int(asked) if asked in map(str, years) else self._next_year(years)
+        self.offered, self.there = self._days(self.shown_year)
+        days = self.fields['days']
+        # a day added since the list was drawn (the same form sent twice, a colleague) is an answer, not an error: it is there
+        days.choices = [(day.isoformat(), name) for day, name in norway.public_holidays(self.shown_year)]
+        days.widget.choices = [(day.isoformat(), self._said(day, name, why)) for day, name, why in self.offered]
+        self.initial = {'year': self.shown_year, 'days': [day.isoformat() for day, _name, why in self.offered if why is None]}
+
+    def _days(self, year):
+        """([(day, name, why it is not ticked or None)], [(day, the name it has)] of those there already)."""
+        rows = Holiday.all_objects.filter(day__year=year, site=None).order_by('-is_deleted')
+        stored = {row.day: row for row in rows}                      # the live one last: it is the day's
+        offered, there = [], []
+        for day, name in norway.public_holidays(year):
+            row = stored.get(day)
+            if row is not None and not row.is_deleted:
+                there.append((day, row.name))
+            else:
+                offered.append((day, name, gettext('taken away before') if row is not None
+                                else gettext('already gone') if day < self.today else None))
+        return offered, there
+
+    def _next_year(self, years):
+        """The first year with a day to come that is not in the list: at Christmas it is the next one."""
+        return next((year for year in years if any(why is None for _day, _name, why in self._days(year)[0])), years[0])
+
+    @staticmethod
+    def _said(day, name, why):
+        said = f'{formats.date_format(day, "DATE_FORMAT")} {dateformat.format(day, "l")}: {name}'
+        return f'{said} ({why})' if why else said
+
+    def there_said(self):
+        return '; '.join(f'{formats.date_format(day, "DATE_FORMAT")} {name}' for day, name in self.there)
+
+    def clean_days(self):
+        """[(day, name)] of the days ticked that are not there by now."""
+        return [(day, name) for day, name, _why in self.offered if day.isoformat() in self.cleaned_data['days']]
 
 
 class WorkingTimeGroupForm(CodedFormMixin, TabbedForm):

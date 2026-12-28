@@ -1,0 +1,20 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} Adding a year's public holidays (hr.resources.scheduling.NorwayHolidaysView): the days with a tick each, nothing
+   saved until Add. Another year draws the list again. {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block content %}
+<form method="post" action="{{ request.get_full_path }}" class="record-form" novalidate>
+  {% csrf_token %}
+  {% include "hr/_holiday_norway_intro.html" %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% with field=form.year %}{% include "registration/_field.html" %}{% endwith %}
+  {% if form.offered %}{% with field=form.days %}{% include "registration/_field.html" %}{% endwith %}{% endif %}
+  <div class="form-actions">
+    <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
+    <button type="submit" class="button button-inline"{% if not form.offered %} disabled{% endif %}>{% trans "Add the ticked days" %}</button>
+  </div>
+</form>
+{% endblock %}

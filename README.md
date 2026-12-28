@@ -6966,7 +6966,13 @@ lies behind today a new start, end or break is refused (set the shift inactive a
 how many coming days now break a rule, and which (`hr.services.shift_changed`). A shift with too short a break for the
 settings is saved with a warning. **Holidays** (`/hr/settings/holidays/`): a day, a name and a site or every site, one per day for
 every site and one per site (`nulls_distinct=False`); typed in by HR, never seeded, because the country's days are the
-owner's data. A site with holidays is not deleted.
+owner's data. A site with holidays is not deleted. **Add Norway's public holidays** (`/hr/settings/holidays/norway/`, above the
+list, for who may add a holiday) saves typing them: the days of a year worked out from the calendar's rules (`hr/norway.py`, Easter
+with them; two on one day are one holiday with both names), shown with a tick each before anything is saved. Ticked are the days
+to come; a day already gone and one the company took away before are offered without a tick, and a day that is in the list
+already is named and left as it is. Each ticked day becomes a holiday of every site like one typed in, under the name it is read
+under, all or none; it is changed or deleted like any other. The eves are no public holidays and are typed in where the company
+gives them.
 
 ### Time & shifts › Shift schedule (`/hr/schedule/`)
 

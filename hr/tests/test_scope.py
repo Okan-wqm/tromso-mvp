@@ -215,13 +215,19 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                 self.assertEqual(self.status(stranger, 'get', name, data=data), 403, (name, data))
                 self.assertEqual(self.status(reader, 'get', name, data=data), 200, (name, data))
 
+    def test_the_route_of_norways_public_holidays(self):
+        reader, keeper = user('holidayreader', 'view_holiday'), user('holidaykeeper', 'view_holiday', 'add_holiday')
+        for label, (actor, expected) in {'anonymous': (None, 302), 'lead_a (no right to them)': (self.lead_a, 403),
+                                         'reader': (reader, 403), 'keeper': (keeper, 200)}.items():
+            self.assertEqual(self.status(actor, 'get', 'hr:holiday_norway'), expected, label)
+
     def test_every_route_of_the_hr_resources_has_an_expectation(self):
         from django.urls import get_resolver
         names = sorted(name for name in get_resolver().namespace_dict['hr'][1].reverse_dict if isinstance(name, str))
         known = {'employee_list', 'employee_create', 'employee_edit', 'employee_detail',
                  'officedepartment_list', 'officedepartment_create', 'officedepartment_edit',
                  'officedepartment_delete', 'shift_list', 'shift_create', 'shift_edit', 'shift_delete', 'holiday_list',
-                 'holiday_create', 'holiday_edit', 'holiday_delete', 'schedulingsettings_list',
+                 'holiday_create', 'holiday_edit', 'holiday_delete', 'holiday_norway', 'schedulingsettings_list',
                  'schedulingsettings_edit', 'shiftassignment_list', 'shiftassignment_create', 'shiftassignment_edit',
                  'shiftassignment_delete', 'roster_plan', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
                  'leaverequest_detail', 'leaverequest_approve', 'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten',

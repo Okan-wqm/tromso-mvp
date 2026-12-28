@@ -12,6 +12,7 @@ import uuid
 from decimal import ROUND_CEILING, Decimal
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import QueryDict
 from django.utils import formats, timezone
@@ -20,6 +21,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from core.crud import Fieldset, TabbedForm, tab_fields
+from core.dates import first_taken, on_clock_or_earlier
 from core.widgets import MomentInput
 
 from ..models import (Equipment, ProductionDepartment, SamplingPoint, Site, Species, System, Tank, WaterFreshness,
@@ -304,7 +306,12 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
         cleaned = super().clean()
         point, moment = cleaned.get('point'), cleaned.get('measured_at')
         if point is not None and moment is not None:
-            cleaned['measured_at'] = timezone.make_aware(moment, zone_of(site_of(point)))
+            zone = zone_of(site_of(point))
+            try:
+                cleaned['measured_at'] = on_clock_or_earlier(moment, zone)
+            except ValidationError as error:                  # an hour the clocks skipped that night
+                self.add_error('measured_at', error)
+            self.told = first_taken(moment, zone)
         if not self.entered() and not any(parameter.code in self.errors for parameter in MEASURED):
             self.add_error(None, _('Enter at least one value.'))
         return cleaned
@@ -415,7 +422,9 @@ class RoundForm(ServiceErrors, forms.Form):
         self.fields['measured_at'].initial = now_on(zone_of(site))
 
     def clean_measured_at(self):
-        return timezone.make_aware(self.cleaned_data['measured_at'], zone_of(self.site))
+        typed, zone = self.cleaned_data['measured_at'], zone_of(self.site)
+        self.told = first_taken(typed, zone)
+        return on_clock_or_earlier(typed, zone)               # an hour the clocks skipped that night is refused
 
 
 class RoundRowForm(OxygenInputs, ValuesMixin, forms.Form):

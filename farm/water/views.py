@@ -772,6 +772,8 @@ def record_sample(request):
                 form.add_service_error(error)
             else:
                 messages.success(request, _('Water sample recorded at %(point)s.') % {'point': sample.point})
+                if form.told:
+                    messages.info(request, form.told)
                 return done(request, back)
         return _refused(request, 'farm/water_record.html', {**context, 'form': form})
     form = WaterSampleForm(owner=place.owner, point=point, limits=limits)
@@ -828,6 +830,8 @@ def record_round(request):
                 messages.success(request, ngettext('%(count)d water sample recorded.',
                                                    '%(count)d water samples recorded.', len(samples))
                                  % {'count': len(samples)})
+                if header.told:
+                    messages.info(request, header.told)
                 return done(request, context['back_url'])
         return _refused(request, 'farm/water_round.html', context)
     return render_page(request, 'farm/water_round.html', context)

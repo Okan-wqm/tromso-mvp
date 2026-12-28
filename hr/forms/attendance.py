@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
+from core.dates import first_taken
 from farm.forms.water import SiteClockField
 
 from .. import read, scope, services
@@ -38,6 +39,7 @@ class AttendanceRecordForm(TabbedForm):
     def __init__(self, *args, user=None, realm=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.user = user
+        self.told = []          # what the person is told once the times are saved (the tab says it)
         # a new record's person is chosen among the team in the panel's realm (an existing one keeps its person)
         chosen_in = realm if self.instance._state.adding else None
         employees = scope.team(user, realm=chosen_in) if user is not None else Employee.objects.none()
@@ -60,7 +62,13 @@ class AttendanceRecordForm(TabbedForm):
         stored = None if self.instance._state.adding else getattr(self.instance, name)
         if stored is not None and self.shown(stored) == typed:
             return stored
-        return read.typed_moment(employee, typed)
+        try:
+            moment = read.typed_moment(employee, typed)
+        except ValidationError as error:                # an hour the clocks skipped that night
+            self.add_error(name, error)
+            return None
+        self.told += filter(None, [first_taken(typed, moment.tzinfo)])
+        return moment
 
     def instants(self, cleaned):
         """The typed times (naive, on the person's site's clock) as the instants they stand for, written into `cleaned`
@@ -75,6 +83,10 @@ class AttendanceRecordForm(TabbedForm):
             return None
         started = self.kept_or_made('clock_in', naive_in, employee)
         ended = self.kept_or_made('clock_out', naive_out, employee) if naive_out is not None else None
+        if self.errors:
+            cleaned.pop('clock_in', None)
+            cleaned.pop('clock_out', None)
+            return None
         cleaned['clock_in'] = started.astimezone(utc.utc)
         cleaned['clock_out'] = ended.astimezone(utc.utc) if ended is not None else None
         return started, ended

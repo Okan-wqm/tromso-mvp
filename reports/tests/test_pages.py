@@ -149,6 +149,18 @@ class DraftTests(ReportPagesTestCase):
             **values, 'occurred_on': soon.date().isoformat()})
         self.assertEqual(response.context['form'].errors['found_at'], ['The time cannot be in the future.'])
 
+    def test_a_time_in_the_hour_the_clocks_skipped_is_refused(self):
+        """HR-22's rule: 02:30 on the night of 29 March 2026 never was, and was stored as 03:30."""
+        self.sea.timezone = 'Europe/Oslo'
+        self.sea.save()
+        values = dict(kind='welfare', site=str(self.sea.pk), period_start='', occurred_on='2026-03-29',
+                      what_happened='Oxygen fell')
+        response, _report = self.start(found_at='2026-03-29T02:30', **values)
+        self.assertIn('This time does not exist on the site’s clock', response.context['form'].errors['found_at'][0])
+        _response, report = self.start(found_at='2026-03-29T03:30', **values)
+        self.assertContains(self.file(report, submitted_at='2026-03-29T02:30'), 'This time does not exist on the site’s clock')
+        self.assertIsNone(Report.objects.get(pk=report.pk).submitted_at)
+
     def test_the_answers_of_a_biomass_report_are_a_list_of_their_own(self):
         _response, report = self.start(kind='biomass', site=str(self.sea.pk))
         url = reverse('reports:report_units', args=[report.pk])

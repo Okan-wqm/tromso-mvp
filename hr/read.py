@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Count, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce, TruncDate
@@ -188,17 +189,21 @@ def typed_moment(employee, typed):
     """The moment a time typed for a person (`typed`, naive, as a site's wall clock shows it) stands for: read on the clock
     that governs it (`governing`), so it is shown again as it was typed. That clock is looked for among the sites of the
     person's placements of that day and the days either side (a move between clocks around midnight); a time no clock
-    governs is read on the clock of their placement that day."""
+    governs is read on the clock of their placement that day. An hour the clocks skip was never worked and is refused
+    (ValidationError); one they show twice is the first of the two (core.dates.first_taken says it)."""
     tried = []
     for day in (typed.date(), typed.date() - timedelta(days=1), typed.date() + timedelta(days=1)):
         zone = zone_of(site_on(employee, day))
         if zone in tried:
             continue
         tried.append(zone)
-        moment = timezone.make_aware(typed, zone)
+        try:
+            moment = on_clock_or_earlier(typed, zone)
+        except ValidationError:                   # not on this clock: perhaps on another of theirs
+            continue
         if governing(employee, moment).zone == zone:
             return moment
-    return timezone.make_aware(typed, tried[0])
+    return on_clock_or_earlier(typed, tried[0])
 
 
 @dataclass

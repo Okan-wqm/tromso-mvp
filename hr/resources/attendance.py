@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.contrib import messages
 from django.db.models import BooleanField, ExpressionWrapper, Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
@@ -54,13 +55,22 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
     @classmethod
     def create_record(cls, request, form):
         values = form.cleaned_data
-        return services.enter_presence(request.user, values['employee'], values['clock_in'], values['clock_out'],
-                                       values['note'])
+        saved = services.enter_presence(request.user, values['employee'], values['clock_in'], values['clock_out'],
+                                        values['note'])
+        cls.tell(request, form)
+        return saved
+
+    @staticmethod
+    def tell(request, form):
+        for text in form.told:
+            messages.info(request, text)
 
     @classmethod
     def change_record(cls, request, form, current):
         values = form.cleaned_data
-        return services.correct_presence(request.user, current, values['clock_in'], values['clock_out'], values['note'])
+        saved = services.correct_presence(request.user, current, values['clock_in'], values['clock_out'], values['note'])
+        cls.tell(request, form)
+        return saved
 
     @classmethod
     def delete_record(cls, request, record, seen):

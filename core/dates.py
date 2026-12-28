@@ -164,6 +164,18 @@ def on_clock_or_earlier(wall, zone):
         return wall.replace(fold=0, tzinfo=zone)
 
 
+def first_taken(wall, zone):
+    """What a person is told of a time they typed that the clocks show twice (`on_clock_or_earlier` read it as the first of
+    the two); '' for any other time."""
+    try:
+        on_clock(wall, zone)
+    except ValidationError as error:
+        if error.code == 'repeated':
+            return gettext('%(moment)s happened twice that night (the clocks go back). The first of the two was taken.') % {
+                'moment': formats.date_format(wall, 'DATETIME_FORMAT')}
+    return ''
+
+
 def on_clock_or_later(wall, zone):
     """`on_clock`, never refused, the later instant where there are two: a wall time the clocks show twice (an autumn
     night) is its second pass, and one they skip (a spring night) is read at the offset before the change, as far past

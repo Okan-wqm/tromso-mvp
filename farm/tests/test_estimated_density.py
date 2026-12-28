@@ -134,7 +134,7 @@ class WithoutAnEstimateTests(ProtocolTestCase):
         item = feeding_read.with_estimates(stock_read.stock_of([self.t1]))[self.t1.pk]
         self.assertEqual((item.estimate.estimated, item.estimate.blind_days, item.density), (False, 3, 5))
         said = (f'The weight as stocked {shown(self.day(20))}, 20 days ago, with no estimate since; Estimate incomplete: '
-                f'3 feeding days without an expected FCR')
+                f'3 feeding days without an expected FCR ({shown(self.day(3))}, {shown(self.day(2))}, {shown(self.day(1))})')
         self.assertEqual(item.estimate.said, said)
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk, 'ui': 'classic'})
         self.assertContains(page, said)

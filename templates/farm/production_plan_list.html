@@ -62,7 +62,7 @@
         <td>{% with forecast=row.forecast said=row.forecast_said %}{% if forecast %}{{ forecast.now_g|grams }}{% if said.reached_already %}<span class="row-sub">{{ fw.target_reached }}</span>{% endif %}{% for line in said.lines %}<span class="row-sub{% if said.warn %} warn-text{% endif %}">{{ line }}</span>{% endfor %}{% else %}—{% endif %}{% endwith %}</td>
         <td class="nowrap">{{ row.expected|date:"DATE_FORMAT"|default:"—" }}</td>
         <td class="nowrap">{{ row.last_fed|fed_on:row.today }}</td>
-        <td>{% if row.withdrawal is None %}<span class="muted">{{ fw.not_checked }}</span>{% elif row.withdrawal %}{% for block in row.withdrawal %}<span class="row-line over-text">{{ block.batch.code }}: {{ block|harvest_from }}</span>{% endfor %}{% else %}{{ fw.none }}{% endif %}{% if row.earliest.decides %}<span class="row-sub">{{ row.earliest.text }}</span>{% endif %}</td>
+        <td>{% if row.withdrawal is None %}<span class="muted">{{ fw.not_checked }}</span>{% elif row.withdrawal %}{% for block in row.withdrawal %}<span class="row-line over-text">{{ block.batch.code }}: {{ block|harvest_from }}</span>{% endfor %}{% else %}{{ fw.none }}{% endif %}{% if row.earliest.text %}<span class="row-sub">{{ row.earliest.text }}</span>{% endif %}</td>
         <td class="row-actions">
           <a class="ui-btn" href="{{ row.growth_url }}">{{ fw.growth_plan }}</a>
           {% if row.plan_harvest_url %}<a class="button button-ghost" href="{{ row.plan_harvest_url }}" data-modal>{{ fw.plan_harvest }}</a>{% endif %}

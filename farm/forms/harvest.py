@@ -232,12 +232,12 @@ class HandlingPlanItemForm(TabbedForm):
         if not self.is_bound and item._state.adding and item.date is None and 'date' not in self.initial:
             today = local_today(unit) if unit is not None else local_today()
             earliest = check.earliest(unit, batch) if harvest and batch is not None else None
+            if earliest is not None:
+                said.append(earliest.text())            # '' when they were fed and nothing holds them
             if earliest is None or not earliest.decides:
                 self.initial['date'] = today
-            else:
-                said.append(earliest.text())
-                if earliest.day is not None:
-                    self.initial['date'] = max(earliest.day, today)
+            elif earliest.day is not None:
+                self.initial['date'] = max(earliest.day, today)
         day = self.current('date')
         if harvest and day is not None:
             said.append(check.plan_text(unit, day))

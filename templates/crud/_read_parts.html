@@ -10,6 +10,7 @@
     <tbody>{% for row in block.table.rows %}<tr>{% for cell in row %}<td{% if cell.numeric %} class="num"{% endif %}>{% include "crud/_read_value.html" with value=cell.value %}</td>{% endfor %}</tr>
     {% endfor %}</tbody>
   </table></div>{% else %}<p class="muted">{% trans "Nothing recorded yet." %}</p>{% endif %}{% endif %}
+  {% if block.page %}{% include "crud/_pager.html" with page=block.page pager_path=block.path pager_query="" %}{% endif %}
   {% if block.text %}<p>{{ block.text }}</p>{% endif %}
   {% endfor %}
 {% endplate %}

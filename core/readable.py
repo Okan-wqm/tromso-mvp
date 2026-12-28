@@ -177,16 +177,18 @@ def panel_table(drawn):
                   for row in drawn['rows']])
 
 
-def rows_table(row_list, obj):
-    """A record's row list as a table, its columns the row's own boxes under the list's words; None when the record has
-    none and cannot have any (a piece of equipment that is no feeder)."""
+def rows_table(row_list, obj, number=None):
+    """A record's row list as (a table, its page), the table's columns the row's own boxes under the list's words; None when
+    the record has none and cannot have any (a piece of equipment that is no feeder). A history is read page by page, the
+    newest rows first (core.crud.RowHistory): `number` is the page asked for."""
     if not row_list.applies_to(obj) and not row_list.rows(obj).exists():
         return None
-    formset, named = row_list.formset(instance=obj, prefix=row_list.key), list_words(row_list, obj)['fields']
+    (formset, page), named = row_list.read(obj, number), list_words(row_list, obj)['fields']
     shown = [bound for bound in formset.empty_form.visible_fields()
              if bound.name != 'DELETE' and kind_of(bound.field.widget) not in NOT_A_VALUE]
-    return table([(named.get(bound.name, bound.label), kind_of(bound.field.widget) == 'number') for bound in shown],
+    drawn = table([(named.get(bound.name, bound.label), kind_of(bound.field.widget) == 'number') for bound in shown],
                  [[said_of(row[bound.name]) for bound in shown] for row in formset.initial_forms])
+    return drawn, page
 
 
 def part(key, title, blocks):
@@ -213,12 +215,15 @@ def parts(resource, request, obj, only=None):
         if blocks:
             found.append(part(tab['key'], tab['label'], blocks))
     for row_list in resource.row_lists:
-        drawn = rows_table(row_list, obj)
-        if drawn is None:
+        found_rows = rows_table(row_list, obj, request.GET.get('page'))
+        if found_rows is None:
             continue
+        drawn, page = found_rows
         title = row_list.title or row_list.label
         own = next((each for each in found if row_list.on_record_tab and each['key'] == row_list.tab), None)
         block = {'label': str(title) if own else '', 'table': drawn}
+        if page is not None and page.has_other_pages():
+            block |= {'page': page, 'path': request.path}
         if own:
             found[found.index(own)] = part(own['key'], own['title'], [*own['blocks'], block])
         else:

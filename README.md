@@ -6375,7 +6375,7 @@ What works:
   scale used nowhere (Water chemistry, after the water-chemistry audit of 2026-11-19); where it is in the
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
   per heartbeat; fresh for its own number of heartbeats (`fresh_heartbeats`, 3 by default, 1 to 20); a range outside which a value is stored but flagged and used nowhere;
-  maintenance and retired states; calibrations as a list on the site's clock, applied by the ingest at the device time,
+  maintenance and retired states; calibrations on the site's clock, any number of them (the newest to correct, all read on the channel's page), applied by the ingest at the device time,
   never rewriting stored values), Bindings (where a channel's values belong over time: a sampling point or a system for a
   water value, a piece of equipment or a system for a process value; one primary and one backup per place and quantity;
   a move ends one binding and starts the next, so a sensor's earlier values stay with the tank they were taken in; a
@@ -9607,7 +9607,11 @@ What one tab needed and the next ones will too lives in `core/`:
   list, never on a refusal (`CreateView.created`, `hr/tests/test_after_create.py`).
 - `RowList` (`core/crud.py`): rows a record owns, edited as one list on a tab and saved together,
   replacing the stored rows, logged on the record (a site's contacts, a feeder's calibrations, a feed's
-  suitability). A refused list shows the record's edit page again from the list's address; the record's own form
+  suitability). A list that grows for as long as the record is used is a `RowHistory` (a channel's calibrations): the
+  newest `recent` rows are shown and sent, to correct, with the new ones; only what changed is written and logged; the
+  older rows are never sent, are read page by page on the record's read page, and are asked too whether two begin at the same
+  moment. Its formset's `max_num` bounds one save, never the history: a plain `RowList` with rows that come with time would
+  refuse the next record once it is full (`sensors/tests/test_calibration_history.py`). A refused list shows the record's edit page again from the list's address; the record's own form
   posts to the record's own address whatever address the page came from (`FormView.page` gives `form_action`, never
   "this page's address"), so "Save" after a refused list saves the record (`farm/tests/test_row_list_refused.py`). A record's contact persons are one shape for every record that has them
   (`farm/models/contact.py`, `farm/forms/contact.py`, `farm/resources/contact.py`,

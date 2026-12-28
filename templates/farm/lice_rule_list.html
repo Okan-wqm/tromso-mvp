@@ -17,14 +17,14 @@
     <option value="{{ none_value }}"{% if chosen_site == none_value %} selected{% endif %}>{% trans "The areas’ rules" %}</option>
     {% for site in sites %}<option value="{{ site.pk }}"{% if chosen_site == site.pk|stringformat:"s" %} selected{% endif %}>{{ site.name }}</option>{% endfor %}
   </select>
-  <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
+  <noscript><button type="submit" class="ui-btn">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
 {% block notice %}<p class="panel-help">{{ intro }}</p>{% endblock %}
 {% block empty_text %}{% trans "No limit is on file: no sea-lice count is judged until one is." %}{% endblock %}
 {% block items %}
-<div class="table-wrap">
-  <table class="data-table">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
       <tr><th scope="col">{% trans "What it sets" %}</th><th scope="col">{% trans "Area or site" %}</th><th scope="col">{% trans "Weeks" %}</th><th scope="col">{% trans "Value" %}</th><th scope="col">{% trans "Source or decision" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
     </thead>

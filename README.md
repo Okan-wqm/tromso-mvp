@@ -829,6 +829,25 @@ walk of its unit. `farm/tests/test_estimate_walk.py` pins the statements against
 prints the cost of Production units, a transfer's and a mortality's dialog and a feeding write on a farm of 40 units
 with 400 days of feedings.
 
+**What a read costs after ten years.** A page and a save read the fish of the days they are about, never the batches that
+left the units before them (measured on an invented farm of 300 units with ten years behind it: a mortality's save worked for more
+than a minute on closed batches). `farm.stock.read.there_since(units, day)` is the one answer to "which batches were in these
+units from this day on": those whose fish are there now, and those with a live line there dated that day or later, for
+fish leave by a line, so a batch that is gone was last there on the day of its last line. Its batches (`batches_since`, less those hidden
+from the person) are what every fold for a day or a span reads: a day's stock, its movements, the check of a write's
+timeline, a dialog's fish that left lately, a system's biomass, the feeding walk. The walk of an estimate reads the fish of the days
+asked, the units they were in since it begins and the batches beside them there (`farm.feeding.read.lineage`: a unit's feed is
+split by the book weight of all its fish, and a batch's book is the fold of its own lines, so nothing further is
+needed; what the walk would say of the batches beside them is not whole and is not said). When fish were last fed is asked of the
+newest day of each stay, not of every feeding in it. A page's GET reads the lines of a batch once, however many of its
+readers fold them (`read_once`, `ReadOnceMiddleware`); a request that may write keeps nothing, and a write reads
+its fish anew after its locks. **Nothing is stored beside the books**, so nothing can disagree with them. The feed of a day is summed by
+the database for one figure alone, the feed conversion of the units list and the drawer (shown with two decimals and used
+nowhere else); whatever is stored, filed, exported or held against a limit splits each feeding by itself.
+`farm/tests/test_reads_of_the_days_asked.py` holds the figures to those of the whole history, and THE guard: years of
+closed batches put behind a small farm add no row to what the pages and the saves of daily work read (rows are counted,
+never time). A new reader that asks `batches_ever_in` where it means "since this day" fails it.
+
 **The ledger.** A batch holds its identity and origin, no count. An operation (`StockOperation`) is what
 a person did, with its date; its lines (`StockMovement`) say how many fish of which batch came into (+)
 or left (−) which unit, or were weighed there (0). Every figure on the page is computed from the live
@@ -1064,7 +1083,7 @@ answers for many units at once (the table is `monitoring/read.py`'s docstring):
 | Card figure | Owner |
 |---|---|
 | fish, average g, biomass, volume, density, capacity, over capacity, since, deaths, culls, survival, last weighed, batches | `UnitStock` (farm/stock/read.py), `stock_of` |
-| ration, fed today, remaining, next meal, why there is no ration (a fast too), weigh soon or now | `feeding.read.figures(details, ration=True)`: one walk of the projected weight for all the cards, then `meal_lines` and `drift`, which the meal board prints too |
+| ration, fed today, remaining, next meal, why there is no ration (a fast too), weigh soon or now | `feeding.read.figures(details, ration=True)`: the rations of all the cards in one walk from their last measured points, then `meal_lines` and `drift`, which the meal board prints too |
 | bFCR, eFCR, last fed, feed rate, feed in use | `UnitFeeding`, `Week` |
 | water per parameter with age and status | `water.read.points_water`: one `latest()`, the middle point of a simple card, every active point of a detailed one |
 | medicine withdrawal | the registry's one bulk answer (`harvest.views.withdrawals`), with the stock right, as Production units |
@@ -1698,9 +1717,9 @@ calculator" link.
 **Measured at 100 units** (a throwaway test database, the test client, 100 stocked units with water and 19 days of feeding each; the
 real figures need the live farm): a simple card page costs 48 queries (264 ms of them), the fragment 43, a detailed page 55 and its
 fragment 50, the 204 path 7 queries and 20 ms; the render takes 1.7 to 2.8 s and the body 395 to 548 KB (about 4 to 5 KB a card), so
-the time is Python and template work, not the database: the change token is what spares an unchanged poll, and a measured slow
-screen would first bound the feeding walk (`project` reads every feeding of the lineage) or cache the rendered card, never the other
-way round. The queries stay equal from 6 to 100 units (pinned at 6 and 24 in `monitoring/tests/test_budget.py`). `CONN_MAX_AGE` is
+the time is Python and template work, not the database: the change token is what spares an unchanged poll. The feeding walk is bounded
+since (Production units, "What a read costs after ten years"); a measured slow screen would next cache the rendered card, never the
+other way round. The queries stay equal from 6 to 100 units (pinned at 6 and 24 in `monitoring/tests/test_budget.py`). `CONN_MAX_AGE` is
 left alone: the queries are a tenth of the time, so there is no evidence for it.
 
 **Made faster without a cache** (2026-11-22, on the dev data: 25 units, 20 stocked, 899 feedings, 232 sensor bindings).
@@ -1711,7 +1730,8 @@ reads the moments the walk can ask (the days a protocol is in force for, not eve
 (`Series.prefetch`, `sources.values_at`, two queries; on the dev wall the walk asks for 18 moments, 155 were read before
 the days were restricted and 18 are now); one failing ask fails every moment of it together, so those moments are then asked one by one as before and
 a failure costs only the moments it hits; (2) the last feeding (`last_fed_of`) built every feeding of the lineage as a
-record with its unit, department and site; it now reads them once, every column, weighs each as a plain row by the same
+record with its unit, department and site; it now asks for the newest day fed of each stay and reads that day's feedings
+(and the day's before: a meal without a time counts to the end of its day) once, every column, weighs each as a plain row by the same
 `fed_moment` and builds only the winners from those very rows (one snapshot: a feeding voided or changed meanwhile can
 neither break the answer nor split a moment from its record); (3) the feeding walk scanned every share of the fold for
 each unit of each day; it groups them by unit once per step (`fold._by_unit`); (4) a wall read its units' own-water
@@ -2235,9 +2255,12 @@ times and feeding windows, fasting and medication calendars, catch-up of missed 
 hysteresis and manual band pins, rate adjustments and FCR overrides per assignment, a learned FCR from the realised
 intervals, forecasts and the production plan.
 
-**Read for many units.** `feeding.read.figures(stock, details=(), ration=False)` answers for any number of units in one walk of
-the projected weight: for each unit of `details` its last 7 days (`weeks`: two queries for all of them, the records of the days
-and the feed in use), today's ration and the corrections of its weighings; with `ration`, today's ration of every unit with fish.
+**Read for many units.** `feeding.read.figures(stock, details=(), ration=False, corrected_from=None)` answers for any number of
+units in the same few walks, each no longer than it needs: the feed of every stay for its feed conversion, today's rations from the
+last measured points (`rations_today`: every unit with fish with `ration`, else the units of `details`), and for each unit of
+`details` its last 7 days (`weeks`: two queries for all of them, the records of the days and the feed in use). Only a page that
+lists weighings and says what each corrected (the drawer, with `corrected_from` the first day it lists) has the whole lives of
+those fish walked.
 The drawer, the meal board and the monitoring cards all read it. The meal board's per-batch lines and the weigh soon or now
 drift live in `feeding.read` (`meal_lines`, `drift`), and the board and the cards print the same lines. A person who may not read
 the feeding records is not given the figures (`feeding.views.unit_figures`).
@@ -4266,7 +4289,7 @@ happened).
   unit; where a day leaves a doubt the day counts in both units (over-warned, never under-warned). The ledger is
   indexed once for every unit asked (`Paths`; a test counts the reads of ledger lines, not seconds), and the pages'
   `figures()` hands the reader the lines its own walk folded, so the units list, the drawer, the plans and a wall of
-  cards cost no query more than before (`monitoring.tests.test_budget`);
+  cards read the ledger once for it (`farm/tests/test_fast_of_the_unit.py`, `monitoring.tests.test_budget`);
   never a unit the fish were not in, nor their old unit after they left it, so a sibling tank fed after a split does
   not break the fast of the fish that were moved, and the least-fasted fish of a mixed unit decide. The sentence, the
   acknowledgement row (`handling_acknowledgements.feeding`, farm 0039, which goes back only while no row names a
@@ -5735,8 +5758,8 @@ count every unit by design, for whoever may read reports; and the reads of the p
 `unit_counts`, `Presence`: the Assignments tab's fish, the assignment and harvest forms' batch choices,
 `offered_day`) count a stocking dated before a cell for everyone, outsider and holder alike, as main did.
 
-The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was ever
-in, and every page that reads an estimate or a ration reads it as the person: the meal board's ration and Record meal's
+The feeding walk with the projected weight (`farm.feeding.read.project`) follows a batch into every unit it was
+in since the walk begins, and every page that reads an estimate or a ration reads it as the person: the meal board's ration and Record meal's
 prefill (`next_meal`), Records by unit and day, Production units' feeding column and drawer, the monitoring cards'
 ration and drift and the attention ladder's "weigh now" (`figures`), Production plans and the batch plan (`forecasts`),
 the growth plan and its CSV (`plan`), a weighing dialog's estimate and the size-mix check of a stock write. Read as a

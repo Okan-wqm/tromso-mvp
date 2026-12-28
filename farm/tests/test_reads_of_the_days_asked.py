@@ -3,7 +3,9 @@ left a unit before the days asked is neither found nor folded, nor is what was f
 - `there_since`, the one answer to "which batches were in these units from a day on", at its edges;
 - the figures of the days asked are those the whole history gives, on a farm whose fish moved, met and left;
 - when the fish were last fed, asked of the newest day of each stay instead of every feeding of it;
-- a page's GET reads a batch's lines once, a write reads them anew."""
+- a page's GET reads a batch's lines once, a write reads them anew;
+- and the guard: years of closed batches added to a small farm add no row to what the pages and the saves of daily work
+  read (rows, never time: a machine's hour says nothing)."""
 from decimal import Decimal
 from unittest import mock
 
@@ -12,11 +14,13 @@ from django.db import transaction
 from django.urls import reverse
 
 from .. import withdrawal_gate
-from ..feeding import read as feeding_read
+from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
 from ..models import FeedingRecord
 from ..models.feeding import FeedTarget
-from ..stock import read, services as stock_services
+from ..stock import read, services as stock_services, views as stock_views
+from .closed_years import close_batches, rows_read
+from .helpers import correction_window
 from .test_estimate_walk import figures_of
 from .test_protocols import ProtocolTestCase
 from .test_stock import StockTestCase, make_unit
@@ -259,3 +263,86 @@ class ReadOnceTests(MixedFarm):
         for method in ('GET', 'HEAD', 'POST'):
             ReadOnceMiddleware(answer)(mock.Mock(method=method))
         self.assertEqual(seen, [{}, {}, None])
+
+
+@correction_window(30)
+class ClosedYearsTests(MixedFarm):
+    """THE guard: a page of daily work and a save read no more rows on a farm with years of closed batches behind it. The
+    farm has two such years from the start (its lists are full), and three older ones are added."""
+
+    # The readers that still go back through the years, each with the page that shows it: what is left of the speed work, taken
+    # from here as it is done. A new one is a page or a save that costs more every year: ask `batches_since`, not `batches_ever_in`.
+    LATER = {
+        'farm/stock/read.py:spans for ',                                                # the medicine withdrawal
+        'farm/water/read.py:__init__ for ', 'farm/stock/read.py:__init__ for farm/water/read.py',  # the species a sample is of
+        'reports/due.py:_site for ', 'farm/stock/read.py:__init__ for reports/due.py',                 # the reports due
+        'farm/feeding/read.py:given_each for inventory/read.py',                                       # the store's feed
+        'farm/feeding/pages.py:_batch_choices for ',                    # the list's filter names every batch there ever was
+    }
+
+    def setUp(self):
+        super().setUp()
+        self.root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.client.force_login(self.root)
+        self.client.get(reverse('home'), {'ui': 'next'})
+        self.enterContext(mock.patch.object(stock_views, 'HISTORY', 1))    # a drawer's list is full of this year's operations
+        self.close(years=(1, 2))
+
+    def close(self, years):
+        close_batches(self.user, self.units, self.salmon, self.feed, self.today, years)
+
+    def assertReadsNoMore(self, works):
+        """`works`: {name: a callable}. Each is done twice (what is kept from one to the next is there), then its rows are
+        counted, before and after the older years are added."""
+        def count():
+            found = {}
+            for name, work in works.items():
+                work()
+                with rows_read() as rows:
+                    work()
+                found[name] = rows
+            return found
+        before = count()
+        self.close(years=(3, 4, 5))
+        more = {}
+        for name, rows in count().items():
+            grown = {reader: count for reader, count in (rows - before[name]).items() if not reader.startswith(tuple(self.LATER))}
+            if grown:
+                more[name] = grown
+        self.assertFalse(more, 'read more rows because of batches closed years ago:\n' + '\n'.join(
+            f'{name}: {readers}' for name, readers in more.items()))
+
+    def test_the_pages_of_daily_work(self):
+        def opened(name, *args, **query):
+            def work():
+                response = self.client.get(reverse(name, args=args), query)
+                self.assertEqual(response.status_code, 200)
+            return work
+        t4 = self.t4.pk
+        self.assertReadsNoMore({
+            'home': opened('home'), 'production': opened('production_home'), 'strip': opened('core:ui_strip'),
+            'alarms': opened('alarms:alarm_list'), 'units': opened('farm:production_units'),
+            'a unit': opened('farm:production_units', unit=t4), 'wall': opened('monitoring:monitor'),
+            'cards': opened('monitoring:cards'), 'meal board': opened('farm:meal_board'),
+            'feeding': opened('farm:feeding_records'), 'feeding days': opened('farm:feeding_records', view='days'),
+            'feed plan': opened('inventory:feed_plan'), 'production plans': opened('farm:productionplan_list'),
+            'planned harvests': opened('farm:handlingplanitem_list'), 'new batch': opened('farm:stock_input'),
+            'record a feeding': opened('farm:feeding_record', t4), 'record deaths': opened('farm:stock_mortality', t4),
+            'weigh': opened('farm:stock_weighing', t4), 'move': opened('farm:stock_transfer', t4)})
+
+    def test_the_saves_of_daily_work(self):
+        def saved(save, *args, **fields):
+            def work():
+                with transaction.atomic():
+                    save(self.root, *args, **fields)
+                    transaction.set_rollback(True)
+            return work
+        fish = {'unit': self.t4, 'batch': self.batch, 'day': self.today}
+        self.assertReadsNoMore({
+            'deaths': saved(stock_services.record_mortality, **fish, count=3, cause='disease'),
+            'a weighing': saved(stock_services.record_weighing, **fish, avg_weight_g=D(60)),
+            'a move': saved(stock_services.record_transfer, source=self.t4, batch=self.batch, day=self.today,
+                            legs=[(self.t1, 100)], reason='split',
+                            handling_ack=check.assess('transport', self.t4, self.today, self.batch).fingerprint),
+            'a feeding': saved(feeding_services.record_feeding, unit=self.t4, day=self.today, feed=self.feed, amount_kg=D(2)),
+        })

@@ -590,6 +590,8 @@ ESCALATION_BOUNDS = {Severity.CRITICAL: (1, 30), Severity.WARNING: (1, 1440)}
 # Tell again after (minutes), per severity: an alarm nobody acknowledged though its last level was told is told to that level
 # again and again (audit of 2026-12-26, section D). A critical at least every four hours; a warning within a day, 0: never.
 REPEAT_BOUNDS = {Severity.CRITICAL: (1, 240), Severity.WARNING: (0, 1440)}
+# What a policy's row written without the column gets (an older server beside the new schema): told again, the safe side.
+REPEAT_DEFAULT = 15
 ATTEMPTS_BOUNDS = (1, 20)
 # Retry after (seconds), per severity: a second to five minutes between two attempts of a critical notification (it is
 # tried again, the wait doubling up to the severity's escalation time, until its alarm is acknowledged or cleared:
@@ -651,7 +653,7 @@ class SeverityPolicy(AuditedModel):
         _('Clear after (seconds)'), validators=[MinValueValidator(DELAY_BOUNDS[0]), MaxValueValidator(DELAY_BOUNDS[1])])
     escalation_minutes = models.PositiveIntegerField(_('Escalate after (minutes)'))
     # A row written outside the form (a restore, a hand edit) without it is told again: the critical's seeded time.
-    repeat_minutes = models.PositiveIntegerField(_('Tell again after (minutes)'), db_default=15)
+    repeat_minutes = models.PositiveIntegerField(_('Tell again after (minutes)'), db_default=REPEAT_DEFAULT)
     delivery_attempts = models.PositiveIntegerField(
         _('Delivery attempts'), validators=[MinValueValidator(ATTEMPTS_BOUNDS[0]), MaxValueValidator(ATTEMPTS_BOUNDS[1])])
     retry_seconds = models.PositiveIntegerField(_('Retry after (seconds)'))

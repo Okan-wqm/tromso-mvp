@@ -4,10 +4,11 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import Resource, filter_by
 
 from ..forms.health import HealthEventForm
-from ..health import diseases, lists, notices, read as health_read
+from ..health import diseases, lists, notices, read as health_read, services
 from ..health.read import with_deaths
 from ..models import HealthEvent, Site, Tank
 from ..stock import views as stock_views
+from ..stock.services import locked
 
 OPEN, CLOSED = 'open', 'closed'
 NOTIFIABLE = 'notifiable'
@@ -45,6 +46,18 @@ class HealthEventResource(Resource):
             if unit is not None and unit.production_department.site_id:
                 kwargs['initial'] = {'site': unit.production_department.site_id, 'units': [unit.pk]}
         return cls.form_class(*args, editor=request.user, **kwargs)
+
+    @classmethod
+    def edited(cls, request, record, write, seen):
+        """An edit is held to the records that name the event (services.event_named). The units it had and gets are locked
+        before the event is, in the order a mortality or a treatment that names it takes them."""
+        units = set(HealthEvent.units.through.objects.filter(healthevent_id=record.pk).values_list('tank_id', flat=True))
+        locked(Tank, units | {pk for pk in request.POST.getlist('units') if stock_views._is_uuid(pk)}, no_key=True)
+        event = write()
+        after = set(HealthEvent.units.through.objects.filter(healthevent_id=event.pk).values_list('tank_id', flat=True))
+        if event.date != record.date or after != units:
+            services.event_named(request.user, event)
+        return event
 
     @classmethod
     def queryset(cls):

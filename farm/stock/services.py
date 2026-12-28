@@ -586,10 +586,18 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
                                                    'cleaner fish.')})
 
 
+def locked_event(event):
+    """The health event a new record names, locked after the fish and the units: an event being voided or moved by somebody
+    else is waited for and read as it stands then, so no live record names a voided event (HLT-V4). Two records naming one
+    event take turns; a row that only names it (its foreign-key check) waits for nobody."""
+    return HealthEvent.all_objects.select_for_update(of=('self',), no_key=True).get(pk=event.pk)
+
+
 def _check_event(event, day, units):
     """The health event a mortality or a cull names: live, of the unit's site, covering the unit (or the whole
-    site), and not dated after the operation."""
-    event = HealthEvent.all_objects.prefetch_related('units').get(pk=event.pk)
+    site), and not dated after the operation. The event's edit asks the same from the other side
+    (farm.health.services.event_named)."""
+    event = locked_event(event)
     for unit in units:
         covered = not event.units.all() or unit in event.units.all()
         if event.is_deleted or event.site_id != unit.production_department.site_id or not covered:

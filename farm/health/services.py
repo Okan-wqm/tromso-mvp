@@ -53,7 +53,7 @@ from farm.models.health import (
     source_errors,
 )
 from farm.stock.dates import check_date, earliest, earliest_today, shown_date, sites_of
-from farm.stock.services import AlreadyRecorded, lock_fish, locked, refuse_withheld, voided
+from farm.stock.services import AlreadyRecorded, lock_fish, locked, locked_event, refuse_withheld, voided
 from farm.water.degree_days import MISSING
 
 # The fields the activity log shows for a new treatment and a new lice count.
@@ -134,7 +134,9 @@ def _check_medicine(method, reason, medicine):
 
 
 def _check_event(event, units, day):
-    event = HealthEvent.all_objects.get(pk=event.pk)
+    """The health event a treatment names: live, of the site of its units, not dated after it. Its edit asks the same from
+    the other side (`event_named`). Read under its lock, so an event being voided or moved is not named (HLT-V4)."""
+    event = locked_event(event)
     site_ids = {unit.production_department.site_id for unit in units}
     if event.is_deleted or site_ids != {event.site_id}:
         raise ValidationError({'health_event': _('Choose a health event of the site of these units.')})
@@ -594,6 +596,35 @@ def void_event(user, event, reason):
                 seen) % {'count': seen}})
         voided(user, event, reason, [event.site], event_label(event))
         return event
+
+
+def event_named(user, event):
+    """The rule of a health event and the live records that name it, asked from the event's side when its day or its units
+    change (HLT-7; `_check_event` here and in farm.stock.services ask it when they are recorded): no treatment, mortality
+    or cull that names it is dated before it, and it covers the units of the mortalities and culls (a treatment is of its
+    site only). Under the event's lock, after the write. Read as the system; a record the person may not read is not
+    said, only that it is there."""
+    earlier = (Treatment.objects.filter(health_event=event, start_date__lt=event.date).order_by('start_date'),
+               StockOperation.objects.filter(health_event=event, date__lt=event.date).order_by('date'))
+    covered = set(HealthEvent.units.through.objects.filter(healthevent_id=event.pk).values_list('tank_id', flat=True))
+    beside = (Tank.objects.filter(movements__operation__in=StockOperation.objects.filter(health_event=event))
+              .exclude(pk__in=covered).distinct().order_by('code'))
+
+    def held(rows, field, say):
+        with sealing.system('a health event against every record that names it, as stored'):
+            stored = [rows_.values_list('pk', flat=True).first() for rows_ in rows]
+        if not any(stored):
+            return
+        seen = next(filter(None, (rows_.first() for rows_ in rows)), None)            # as the person
+        raise ValidationError({field if seen else NON_FIELD_ERRORS: say(seen) if seen else reaches_hidden()})
+
+    held(earlier, 'date', lambda record: _(
+        'A record of %(date)s names this event, so the event is not dated after it: void that record first, or keep the '
+        'date.') % {'date': shown_date(record.date)})
+    if covered:
+        held([beside], 'units', lambda unit: _(
+            'A mortality or a cull of %(unit)s names this event: keep %(unit)s ticked, or void that record first.') % {
+            'unit': unit.code})
 
 
 # ---- floors: an end that does not move earlier unasked ---------------------------------------------------

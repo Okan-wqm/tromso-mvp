@@ -648,6 +648,13 @@ class HealthEvent(AuditedModel):
             errors['confirmation'] = ValidationError(_('Without a diagnosis there is nothing to confirm.'))
         if self.closed_on and self.date and self.closed_on < self.date:
             errors['closed_on'] = ValidationError(_('An event is closed on or after its date.'))
+        elif self.closed_on and self.site_id:
+            # every "open" question asks whether it has a day: one still to come closed the event at once, and ended the
+            # duty to report an unexplained mortality with it (HLT-6)
+            from ..stock.dates import site_today
+            if self.closed_on > site_today(self.site):
+                errors['closed_on'] = ValidationError(_('An event is closed today or before: a day that has not come '
+                                                        'would close it already now.'))
         if errors:
             raise ValidationError(errors)
 

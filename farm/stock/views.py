@@ -586,7 +586,7 @@ def _estimate(unit, form, user):
     [counted] = (feeding_read.counts_shown(user, share.counted_feedings) if share.blind_days or share.outside_days
                  else [True])
     return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on,
-            'blind_said': blind_said(share.blind_days, counted),
+            'blind_said': blind_said(share.blind_days, counted, share.blind_on),
             # 8-G1, as every page that shows it (REVIEW-1 of core-fixes-4, L3)
             'outside_said': outside_said(share.outside_days, counted),
             'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,

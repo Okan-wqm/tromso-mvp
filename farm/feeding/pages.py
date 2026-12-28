@@ -92,10 +92,11 @@ def _ration(line):
            f"{str(words.SFR)} {percent(sfr.value, 2)}"]
     if line['feed_until']:                # the day's ration is the share of the day before the fast's start
         sub.insert(1, str(line['feed_until']))
-    if sfr.interpolated:
+    if basis.sfr_columns:
+        low, high = basis.sfr_columns
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
-            'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),
-            'high': percent(sfr.high.sfr_pct, 2), 'high_t': celsius(sfr.high.temperature_c)})
+            'low': percent(low.sfr_pct, 2), 'low_t': celsius(low.temperature_c),
+            'high': percent(high.sfr_pct, 2), 'high_t': celsius(high.temperature_c)})
     return L.cell(feed_kg(share.ration_kg), sub=sub)       # its temperature and source: the Protocol column
 
 
@@ -119,10 +120,7 @@ def _weight(line):
                                                 'Weigh soon: %(days)s days since the last measured weight', days)
                             % {'days': days}))
     if share.blind_days:
-        chips.append(L.chip('warning', ngettext(
-            'Estimate incomplete: %(days)s feeding day without an expected FCR',
-            'Estimate incomplete: %(days)s feeding days without an expected FCR', share.blind_days)
-            % {'days': share.blind_days}))
+        chips.append(L.chip('warning', share.blind_said))
     if share.outside_days:                      # fed outside the table, counted at its nearest column (8-G1)
         chips.append(L.chip('warning', share.estimate_outside_said))
     return L.cell(grams(share.end_g), sub=[said], chips=chips)

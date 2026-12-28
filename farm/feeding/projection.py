@@ -60,6 +60,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import elapsed
 from farm.models.feeding import MIN_AMOUNT_KG, FeedTarget
 from farm.models.stock import MovementKind, OperationKind
+from farm.stock.dates import shown_date
 from farm.templatetags.feeding import celsius, feed_kg
 
 from . import growth
@@ -235,6 +236,7 @@ class ShareDay:
     grams: Decimal = ZERO          # the estimated grams of its fish now
     fed_kg: Decimal = ZERO        # the feed its fish ate that day, that of units they have left since (`elsewhere`) too
     credited_kg: Decimal = ZERO
+    blind_on: tuple = ()          # the days `blind_days` counts
     blind_kg: Decimal = ZERO      # the part of it given without an expected FCR to grow by (`blind_days`): never "over"
     given: Fraction = Fraction(0)     # the share of the day its fish have had, by the meals recorded (_Credit.share)
     portions_kg: Decimal = ZERO   # what the meals recorded in this unit count in the calculated ration
@@ -412,6 +414,12 @@ class ShareDay:
             for unit_id, kilos in self.elsewhere if kilos >= RESOLUTION_KG)
 
     @property
+    def blind_said(self):
+        """The feeding days without an expected FCR since its measured point, in words ('' when none), of the feedings the
+        person looking may read (the walk is theirs)."""
+        return blind_said(self.blind_days, on=self.blind_on)
+
+    @property
     def estimate_outside_said(self):
         """The estimate's feeding days fed outside the table since its measured point, in words ('' when none): what every
         page that shows the estimate says beside it (8-G1)."""
@@ -432,15 +440,25 @@ def outside_said(days, counted=True):
                     'temperature, no more', days) % {'days': days}
 
 
-def blind_said(days, counted=True):
+DATES_SAID = 3        # the days without an expected FCR a sentence names, the first ones; the others are counted
+
+
+def blind_said(days, counted=True, on=()):
     """Feeding days without an expected FCR since a measured point, in words ('' when none): the estimate is incomplete,
-    with their count, or without it for a person who may not read it (`counted` False)."""
+    with their count and their dates (`on`, 8-G7: a day to look at, not a number), or without both for a person who may not
+    read them (`counted` False)."""
     if not days:
         return ''
     if not counted:
         return _('Estimate incomplete: feeding days without an expected FCR')
-    return ngettext('Estimate incomplete: %(days)s feeding day without an expected FCR',
+    said = ngettext('Estimate incomplete: %(days)s feeding day without an expected FCR',
                     'Estimate incomplete: %(days)s feeding days without an expected FCR', days) % {'days': days}
+    if not on:
+        return said
+    dates = ', '.join(shown_date(day) for day in sorted(on)[:DATES_SAID])
+    if len(on) > DATES_SAID:
+        dates = _('%(dates)s and %(count)s more') % {'dates': dates, 'count': len(on) - DATES_SAID}
+    return f'{said} ({dates})'
 
 
 def capped_said(days, counted=True):
@@ -597,7 +615,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
     result.capped_end_g = track.capped / fish
     result.capped_days = len(track.capped_days)
     result.end = basis_of(result.end_g)
-    result.blind_days = len(track.blind_days)
+    result.blind_days, result.blind_on = len(track.blind_days), tuple(sorted(track.blind_days))
     result.outside_days = len(track.outside_days)
     return result
 

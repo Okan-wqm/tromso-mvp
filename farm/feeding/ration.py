@@ -146,6 +146,17 @@ class Table:
         """The temperature columns of the table (every band has them all)."""
         return tuple(cell.temperature_c for cell in self.bands[0].cells) if self.bands else ()
 
+    def columns_at(self, weight_g, sfr):
+        """The two Cells an SFR read between two temperature columns (`sfr`: `sfr_at` of these fish) lies between, as a page
+        says them beside it: each column's value at the fish's weight, by the between-band rule too (FED-8: the fish's own
+        band's cells stood beside a value read between two bands, and did not give it). None for a value of one column."""
+        if not sfr.interpolated:
+            return None
+        def value_at(column):
+            found = self.sfr_at(weight_g, column)
+            return found.value if found is not None else None
+        return tuple(Cell(cell.temperature_c, value_at(cell.temperature_c)) for cell in (sfr.low, sfr.high))
+
     def nearest_sfr(self, weight_g, temperature_c):
         """The Sfr of fish of `weight_g` at the table's column nearest to a temperature outside it: its first column
         below the table, its last above it (the owner's 8-G1, 2026-12-06: "6 °C water → the 8 °C row"). None inside the
@@ -292,6 +303,11 @@ class Basis:
     @property
     def meals(self):
         return self.band.meals if self.band else None
+
+    @property
+    def sfr_columns(self):
+        """The values of the two temperature columns its SFR lies between, at the fish's weight (Table.columns_at)."""
+        return self.table.columns_at(self.weight_g, self.sfr) if self.sfr is not None and self.table is not None else None
 
     @property
     def has_ration(self):

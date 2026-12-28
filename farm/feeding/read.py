@@ -457,6 +457,7 @@ class Estimate:
     counted: bool = True
     factors: dict = field(default_factory=dict)
     feedings: frozenset = frozenset()
+    blind_on: tuple = ()          # the days `blind_days` counts
 
     @property
     def estimated(self):
@@ -496,7 +497,7 @@ class Estimate:
             said = ngettext('The weight measured %(date)s, %(days)s day ago, with no estimate since',
                             'The weight measured %(date)s, %(days)s days ago, with no estimate since', self.days)
         parts = [said % params]
-        for words in (blind_said(self.blind_days, self.counted), outside_said(self.outside_days, self.counted),
+        for words in (blind_said(self.blind_days, self.counted, self.blind_on), outside_said(self.outside_days, self.counted),
                       capped_said(self.capped_days, self.counted)):
             if words:
                 parts.append(str(words))
@@ -511,7 +512,7 @@ def estimate_of(item, unit_day):
         return None
     shares = {share.batch_id: share for share in unit_day.shares}
     book = biomass = ZERO
-    measured, blind, outside, capped, factors, feedings = [], 0, 0, 0, {}, set()
+    measured, blind, outside, capped, factors, feedings = [], (), 0, 0, {}, set()
     for share in item.counted:
         found = shares.get(share.batch.pk)
         factor = found.capped_factor if found is not None else None
@@ -524,7 +525,7 @@ def estimate_of(item, unit_day):
         elif share.last_weighed or share.since:
             measured.append((share.last_weighed or share.since, getattr(share, 'as_stocked', False)))
         if found is not None:
-            blind, outside = max(blind, found.blind_days), max(outside, found.outside_days)
+            blind, outside = max(blind, found.blind_on, key=len), max(outside, found.outside_days)
             capped = max(capped, found.capped_days)
             feedings |= found.counted_feedings
     for share in unit_day.shares:            # the cleaner fish beside them: their size against their own species
@@ -532,8 +533,8 @@ def estimate_of(item, unit_day):
             factors[share.batch_id] = share.capped_factor
     oldest = min((on for on, _stocked in measured), default=None)
     stocked = bool(measured) and all(was for on, was in measured if on == oldest)
-    return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, blind, outside, stocked, capped, True, factors,
-                    frozenset(feedings))
+    return Estimate(biomass / 1000, book / 1000, oldest, unit_day.day, len(blind), outside, stocked, capped, True, factors,
+                    frozenset(feedings), blind)
 
 
 def feed_shown(user=None):

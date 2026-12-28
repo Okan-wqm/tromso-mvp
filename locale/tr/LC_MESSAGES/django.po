@@ -6554,7 +6554,7 @@ msgid "Copernicus Marine"
 msgstr "Copernicus Marine"
 
 msgid "Copernicus Marine (sea model)"
-msgstr "Copernicus Marine (deniz modeli)"
+msgstr "Copernicus Marine (model)"
 
 msgid "Copernicus Marine changed this product’s unit. Its values are not shown until it is checked."
 msgstr "Copernicus Marine bu ürünün birimini değiştirdi. Değerleri, denetlenene kadar gösterilmez."

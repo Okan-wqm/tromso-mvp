@@ -13592,7 +13592,7 @@
             "options": [
              {
               "value": "copernicus",
-              "label": "Copernicus Marine (deniz modeli)",
+              "label": "Copernicus Marine (model)",
               "selected": false,
               "attrs": {}
              }
@@ -14597,7 +14597,7 @@
             "options": [
              {
               "value": "copernicus",
-              "label": "Copernicus Marine (deniz modeli)",
+              "label": "Copernicus Marine (model)",
               "selected": false,
               "attrs": {}
              }
@@ -16032,7 +16032,7 @@
             "options": [
              {
               "value": "copernicus",
-              "label": "Copernicus Marine (deniz modeli)",
+              "label": "Copernicus Marine (model)",
               "selected": false,
               "attrs": {}
              }

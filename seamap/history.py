@@ -14,7 +14,7 @@ Copernicus Marine once and kept (models.SeaPlace, models.SeaDay).
   begins are said, not filled."""
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from . import client, read, wmts

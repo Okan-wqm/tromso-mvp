@@ -6,7 +6,6 @@ gets nothing."""
 import csv
 import math
 from datetime import timedelta
-from urllib.parse import urlencode
 from uuid import UUID
 
 from django.contrib.auth.decorators import permission_required

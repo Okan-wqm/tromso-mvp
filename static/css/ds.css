@@ -833,6 +833,18 @@ a.ui-chart-mark { cursor: pointer; }
 .ui-roster-pick { width: 100%; text-align: left; }
 /* the days share the width evenly (the design's grid of equal cells); the person's column and the hours keep theirs */
 .ui-roster-table { table-layout: fixed; min-width: 56rem; }
+/* Paper: the week across a landscape A4, without the paint bar, the "+" and the page's own controls; the dates on one line. */
+@page ui-roster { size: A4 landscape; margin: 8mm; }
+@media print {
+  body:has(.ui-roster) { page: ui-roster; }
+  body:has(.ui-roster) :is(.ui-roster-paint, .ui-roster-add, .ui-head-actions .ui-btn, .ui-toolbar) { display: none; }
+  .ui-roster-table { min-width: 0; font-size: var(--fs-caption); }
+  .ui-roster-table :is(th, td) { padding: var(--space-1); }
+  .ui-roster-table thead th { white-space: nowrap; }
+  .ui-roster-table thead th:first-child { width: 9rem; }
+  .ui-roster-table thead th:last-child { width: 4rem; }
+  .ui-roster-table tr { break-inside: avoid; }
+}
 .ui-roster-table thead th:first-child { width: 14rem; }
 .ui-roster-table thead th:last-child { width: 6.5rem; }
 .ui-roster-table td[data-roster-cell] { vertical-align: top; overflow-wrap: anywhere; }

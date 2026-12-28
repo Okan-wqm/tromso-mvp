@@ -30,11 +30,18 @@
 .shift-chip.is-leave { background: var(--surface-sunken); color: var(--text-1); border: 1px dashed var(--line-hair); font-weight: 500; }   /* hr.read.Cell.state */
 /* Team overview: a figure over the standard week is marked. */
 .overview .is-over { color: var(--crit-text); font-weight: 600; }
+/* Paper: the week across a landscape A4, without what only a screen can use; the marks' sentences stand under the table. */
+@page roster { size: A4 landscape; margin: 8mm; }
 @media print {
-  .rail, .topbar, .toolbar, .week-nav, .scrim { display: none; }
+  .rail, .topbar, .toolbar, .week-nav button, .week-nav a, .scrim, .roster-paint { display: none; }
   .console { margin: 0; }
   .roster-add { display: none; }
+  body:has(.roster) { page: roster; }
+  .roster th, .roster td { padding: .1875rem .25rem; font-size: var(--fs-caption); }
+  .roster-cell { min-width: 0; }
+  .roster tr { break-inside: avoid; }
 }
+.roster-notices { margin-top: 1.25rem; }
 .roster-paint { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .875rem; }
 .roster-paint .shift-chip { cursor: pointer; border: 1px solid transparent; }
 .roster-paint .shift-chip[aria-pressed="true"] { border-color: var(--action); box-shadow: 0 0 0 2px var(--action); }
@@ -112,7 +119,7 @@
 /* Paper: the tree without the menu or the frame, boxes narrowed so a usual company fits a landscape A4 from its left edge
    (a wider one runs on to the right, never cut on the left); a closed list of people is left off, an opened one prints. */
 @media print {
-  .org-chart { page: org-chart; }
+  body:has(.org-chart) { page: org-chart; }       /* the heading too: on a page of its own size it stood alone on the first */
   .org-scroll-cue, .org-intro .button { display: none; }
   .org-frame { overflow: visible; border: 0; padding: 0; background: none; }
   .org-tree { justify-content: flex-start; font-size: var(--fs-caption); }

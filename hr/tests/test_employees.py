@@ -173,7 +173,8 @@ class OwnStaleEditTests(PeopleTestCase):
         twin = ProductionDepartment.objects.create(site=self.site, name=self.finance.name, code=self.finance.code)
         self.page = drawn(self.client.get(self.url).context['form'])
         version = Employee.objects.get(pk=self.person.pk).version
-        self.saved(department=token(twin))           # from the placement's own first day: corrected in place
+        first = Posting.objects.get(employee=self.person).valid_from.isoformat()
+        self.saved(department=token(twin), from_day=first)     # from the placement's own first day: corrected in place
         self.assertEqual(Posting.objects.get(employee=self.person).production_department, twin)
         self.assertEqual(Employee.objects.get(pk=self.person.pk).version, version + 1)
 

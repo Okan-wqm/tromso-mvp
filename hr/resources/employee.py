@@ -103,9 +103,10 @@ class EmployeeResource(Resource):
 
     @classmethod
     def change_record(cls, request, form, current):
-        left_was = current.left_on
-        saved = services.change_employee(request.user, current, form.values(), form.placement)
-        if left_was is not None and (saved.left_on is None or saved.left_on > left_was):
+        left_was, values = current.left_on, form.values()
+        left_now = values.get('left_on', left_was)
+        saved = services.change_employee(request.user, current, values, form.placement)
+        if left_was is not None and left_now != left_was and (left_now is None or left_now > left_was):
             messages.info(request, _('The last day was %(day)s: the placement it ended runs on. Planned shifts, leave requests '
                                      'and later placements it took away are not brought back: enter them again.')
                           % {'day': formats.date_format(left_was, 'DATE_FORMAT')})

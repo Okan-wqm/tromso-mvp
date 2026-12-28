@@ -93,10 +93,12 @@ class ThePlacementFollowsTests(PersonFormCase):
         self.assertEqual(self.placements(), [('HAT-A', d(1, 2), d(31, 12))])
 
     def test_every_step_is_in_the_log(self):
+        from core import audit
         from core.models import AuditLog
-        before = AuditLog.objects.filter(entity_type='Placement').count()
+        steps = AuditLog.objects.filter(entity_type=audit.entity_type_of(Posting))
+        before = steps.count()
         self.save(joined_on='2025-12-01')
-        self.assertEqual(AuditLog.objects.filter(entity_type='Placement').count(), before + 1)
+        self.assertEqual(steps.count(), before + 1)
 
 
 class FromWhichDayTests(PersonFormCase):

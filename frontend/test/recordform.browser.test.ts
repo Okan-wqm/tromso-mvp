@@ -447,6 +447,33 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       }
     });
 
+    await t.test('a site changed empties the place and the batch that follows it; a choice that still fits is kept (UI-15)', async () => {
+      const select = (name: string, follows: string, choices: [string, string][]) => ({ ...field(name, name, 'select'),
+        widget: { kind: 'select', name, value: [''], attrs: follows ? { 'data-depends-on': follows } : {}, groups: [{ label: null, options: [
+          { value: '', label: '---------', selected: true, attrs: {} },
+          ...choices.map(([value, group]) => ({ value, label: value, selected: false, attrs: group ? { 'data-group': group } : {} }))] }] } });
+      const page = await opened(browser, { ...PROPS, form: { ...PROPS.form, tabs: [{ key: 'general', label: 'General', help: null, hasErrors: false,
+        fieldsets: [{ label: '', help: null, fields: [select('site', '', [['north', ''], ['south', ''], ['west', '']]),
+          select('place', 'site', [['T-01', 'north'], ['T-02', 'south'], ['store', 'north west']]),
+          select('batch', 'place', [['B-1', 'T-01 store'], ['B-2', 'T-02']])] }] }] } });
+      const { tab } = page;
+      const now = async () => [await tab.inputValue('[name="place"]'), await tab.inputValue('[name="batch"]'),
+        await tab.locator('[name="batch"] option').allTextContents()];
+      try {
+        await tab.selectOption('[name="site"]', 'north');
+        await tab.selectOption('[name="place"]', 'store');
+        await tab.selectOption('[name="batch"]', 'B-1');
+        await tab.selectOption('[name="site"]', 'west');
+        assert.deepEqual(await now(), ['store', 'B-1', ['---------', 'B-1']], 'the place is of both sites');
+        await tab.selectOption('[name="site"]', 'south');
+        assert.deepEqual(await now(), ['', '', ['---------']]);
+        await tab.selectOption('[name="place"]', 'T-02');
+        assert.deepEqual(await now(), ['T-02', '', ['---------', 'B-2']]);
+      } finally {
+        await page.close();
+      }
+    });
+
     await t.test('a box the draft makes required keeps what is typed: the mark after its label is not what it is', async () => {
       const optional: unknown = JSON.parse(JSON.stringify(weighing()).replaceAll('"required":true', '"required":false'));
       const page = await opened(browser, optional, false, (html) => html.replaceAll('"required":false', '"required":true'));

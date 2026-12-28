@@ -140,6 +140,29 @@ const attr = (widget: Widget, name: string): string | undefined => {
   return value === undefined || value === null || value === false ? undefined : String(value);
 };
 
+/** Whether a dependent select offers `option` while the field it follows is `chosen` (undefined: not known, all are). */
+const offers = (widget: Widget, option: Option, chosen: string | undefined): boolean => !widget.attrs['data-depends-on']
+  || !option.attrs['data-group'] || chosen === undefined || String(option.attrs['data-group']).split(' ').includes(chosen);
+
+/** The values of the selects after one changed: a select whose choice no longer fits the one it follows is emptied, and so is
+ * the one that follows it (UI-15: a site changed emptied the place and kept the other site's batch). */
+function fitted(fields: Field[], values: Record<string, string>): Record<string, string> {
+  const next = { ...values };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const { widget } of fields) {
+      if (widget.kind !== 'select' || !widget.attrs['data-depends-on']) continue;
+      const offered = options(widget).filter((option) => offers(widget, option, next[String(widget.attrs['data-depends-on'])]));
+      if (offered.some((option) => option.value === next[widget.name])) continue;
+      const value = offered.find((option) => option.value === '') ? '' : offered[0]?.value ?? '';
+      if (value === next[widget.name]) continue;
+      next[widget.name] = value;
+      changed = true;
+    }
+  }
+  return next;
+}
+
 /** One field of the payload, drawn by its kind. `source` is the value of the field a dependent select follows. In a row of
  * a list (`inRow`) a field is named by the list's heading row: its label is for a screen reader, without help or mark, as
  * the old row (crud/_row.html) draws it; a box keeps its words beside it (Remove, Primary). */
@@ -166,14 +189,14 @@ export function FieldOf({ field, optional, source, inRow = false }: { field: Fie
     case 'select': {
       const follows = widget.attrs['data-depends-on'];
       const chosen = follows ? source(String(follows)) : undefined;
-      const offered = (option: Option) => !follows || !option.attrs['data-group'] || chosen === undefined
-        || String(option.attrs['data-group']).split(' ').includes(chosen);
+      const offered = (option: Option) => offers(widget, option, chosen);
+      const own = source(widget.name);           // chosen since the form was drawn, still offered (`fitted`)
       // each group under its heading, as the old page draws it; an option the server switched off stays off
       const groups = (widget.groups ?? []).map((group) => ({ label: group.label, options: group.options.filter(offered)
         .map((option) => ({ value: option.value, label: option.label, disabled: Boolean(option.attrs.disabled) })) }))
         .filter((group) => group.options.length);
       control = <SelectField {...base} key={follows ? `${widget.name}-${chosen ?? ''}` : widget.name} options={[]} groups={groups}
-        defaultValue={options(widget).filter(offered).find((option) => option.selected)?.value} />;
+        defaultValue={options(widget).filter(offered).find((option) => (own === undefined ? option.selected : option.value === own))?.value} />;
       break;
     }
     case 'multiselect':
@@ -475,7 +498,7 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
     const target = event.target as HTMLInputElement | HTMLSelectElement;
     if (!target.name || !(target instanceof HTMLSelectElement)) return;
     const { name, value } = target;
-    choose((was) => ({ turn, values: { ...(was.turn === turn ? was.values : initialValues), [name]: value } }));
+    choose((was) => ({ turn, values: fitted(fields, { ...(was.turn === turn ? was.values : initialValues), [name]: value }) }));
   };
   // The old page's draft refresh (TabbedForm.refresh_on): the form again with what was entered, nothing saved.
   const holder = useChange((target, trusted) => {

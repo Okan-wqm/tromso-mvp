@@ -2057,7 +2057,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 164 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 165 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3249,7 +3249,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › shifts
 - **forms**: `ShiftForm`
 - **constraints**: uq_shifts_code_live (unique: code); chk_shifts_code (check); chk_shifts_span (check); chk_shifts_break (check); chk_shifts_grace (check); chk_shifts_tone (check); chk_shifts_status (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 36 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 37 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4507,7 +4507,7 @@ An MQTT broker the ingest service listens to: where it is, how the service signs
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_connection (never shown: secret_file)
 - **forms**: `ConnectionForm`
 - **constraints**: uq_sensors_connection_name_live (unique: name); uq_sensors_connection_client_live (unique: client_id); chk_sensors_connection_name (check); chk_sensors_connection_host (check); chk_sensors_connection_client_id (check); chk_sensors_connection_port (check); chk_sensors_connection_keepalive (check); chk_sensors_connection_secret_file (check); chk_sensors_connection_secret_dots (check); chk_sensors_connection_username (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/__init__.py` and 8 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/__init__.py` and 9 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4521,8 +4521,8 @@ An MQTT broker the ingest service listens to: where it is, how the service signs
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | name | varchar(100) |  |  | ConnectionForm › General | crud, sensors, sensors/management/commands, sensors/models | the read page of connections, crud, sensors |
-| host | varchar(255) |  |  | ConnectionForm › Connection | sensors | the read page of connections, sensors |
-| port | integer |  |  | ConnectionForm › Connection | sensors, sensors-ingest/src | the read page of connections, sensors |
+| host | varchar(255) |  |  | ConnectionForm › Connection | sensors, sensors/models | the read page of connections, sensors |
+| port | integer |  |  | ConnectionForm › Connection | sensors, sensors-ingest/src, sensors/models | the read page of connections, sensors |
 | use_tls | boolean |  |  | ConnectionForm › Connection | core, sensors, sensors-ingest/src | the read page of connections, sensors |
 | username | varchar(100) |  |  | ConnectionForm › Connection | sensors, sensors/management/commands, sensors/models | the read page of connections, sensors |
 | secret_file | varchar(100) |  |  | ConnectionForm › Connection | config, sensors-ingest/src, sensors/management/commands | the read page of connections, config |
@@ -4564,7 +4564,7 @@ A publisher's sign-in at the broker: a user name and the hash of its secret (Mos
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_credential (never shown: password_hash)
 - **forms**: `CredentialForm`
 - **constraints**: uq_sensors_credential_username_live (unique: username); chk_sensors_credential_username (check); chk_sensors_credential_hash (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/test_broker_user_once.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `sensors/tests/test_broker_user_once.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4625,7 +4625,7 @@ A field device that publishes on one topic of a connection: a probe, a PLC, a ga
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Sensors › sensors_device
 - **forms**: `DeviceForm`
 - **constraints**: uq_sensors_device_code_live (unique: connection, code); uq_sensors_device_topic_live (unique: connection, topic); chk_sensors_device_code (check); chk_sensors_device_name (check); chk_sensors_device_interval (check); chk_sensors_device_topic_given (check); chk_sensors_device_topic_hash (check); chk_sensors_device_topic_system (check); chk_sensors_device_topic_plus (check); chk_sensors_device_topic_level (check); chk_sensors_device_topic_plain (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `experiments/tests/test_moved_out.py` and 14 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `experiments/tests/test_moved_out.py` and 15 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4640,12 +4640,12 @@ A field device that publishes on one topic of a connection: a probe, a PLC, a ga
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | connection_id | uuid |  | sensors_connection (CASCADE) | DeviceForm › General | alarms, core, sensors, sensors-ingest/src, sensors/management/commands, sensors/models | the read page of devices, core, sensors |
 | payload_format_id | uuid |  | sensors_payload_format (PROTECT) | DeviceForm › Payload | sensors | the read page of devices, sensors |
-| credential_id | uuid | yes | sensors_credential (PROTECT) | DeviceForm › Credential | sensors, sensors/management/commands | the read page of devices, sensors |
+| credential_id | uuid | yes | sensors_credential (PROTECT) | DeviceForm › Credential | sensors, sensors/management/commands, sensors/models | the read page of devices, sensors |
 | site_id | uuid |  | sites (PROTECT) | DeviceForm › General | alarms, sensors | the read page of devices, sensors |
 | equipment_id | uuid | yes | equipment (DO_NOTHING) | DeviceForm › General | alarms, sensors | the read page of devices, sensors |
 | code | varchar(60) |  |  | DeviceForm › General | alarms, monitoring, sensors, sensors/models | the read page of devices, monitoring, sensors |
 | name | varchar(100) |  |  | DeviceForm › General | alarms, crud, sensors, sensors/management/commands, sensors/models | the read page of devices, crud, sensors |
-| topic | varchar(255) |  |  | DeviceForm › Payload | sensors, sensors/management/commands | the read page of devices, sensors |
+| topic | varchar(255) |  |  | DeviceForm › Payload | sensors, sensors/management/commands, sensors/models | the read page of devices, sensors |
 | expected_interval_s | integer |  |  | DeviceForm › Payload | sensors, sensors-ingest/src | the read page of devices, sensors |
 | manufacturer | varchar(100) |  |  | DeviceForm › General | sensors | the read page of devices, sensors |
 | model | varchar(100) |  |  | DeviceForm › General | sensors | the read page of devices, sensors |

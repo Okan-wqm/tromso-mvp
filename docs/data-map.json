@@ -29324,6 +29324,7 @@
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
+        "sensors/tests/test_topics_apart.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_migration.py",
         "alarms/tests/test_migration_open.py",
@@ -48952,6 +48953,7 @@
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
+        "farm/tests/test_sites.py",
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
@@ -66175,7 +66177,8 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "sensors"
+            "sensors",
+            "sensors/models"
           ],
           "shown_at": [
             "the read page of connections",
@@ -66198,7 +66201,8 @@
           "why": "",
           "read_by": [
             "sensors",
-            "sensors-ingest/src"
+            "sensors-ingest/src",
+            "sensors/models"
           ],
           "shown_at": [
             "the read page of connections",
@@ -66523,6 +66527,7 @@
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_schema.py",
+        "sensors/tests/test_topics_apart.py",
         "alarms/tests/test_ingest_dead_man.py",
         "alarms/tests/test_review_fixes.py"
       ]
@@ -67053,7 +67058,8 @@
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_schema.py",
-        "sensors/tests/test_services.py"
+        "sensors/tests/test_services.py",
+        "sensors/tests/test_topics_apart.py"
       ]
     },
     {
@@ -67777,7 +67783,8 @@
           "why": "",
           "read_by": [
             "sensors",
-            "sensors/management/commands"
+            "sensors/management/commands",
+            "sensors/models"
           ],
           "shown_at": [
             "the read page of devices",
@@ -67907,7 +67914,8 @@
           "why": "",
           "read_by": [
             "sensors",
-            "sensors/management/commands"
+            "sensors/management/commands",
+            "sensors/models"
           ],
           "shown_at": [
             "the read page of devices",
@@ -68257,6 +68265,7 @@
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
         "sensors/tests/test_schema.py",
+        "sensors/tests/test_topics_apart.py",
         "alarms/tests/test_clock.py",
         "alarms/tests/test_critical_stays.py"
       ]

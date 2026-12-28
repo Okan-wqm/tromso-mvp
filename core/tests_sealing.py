@@ -215,6 +215,17 @@ SYSTEM_CALLS = {
     'farm/health/withdrawal.py:_lots': 'the withdrawal guard: the lots its warnings are about, as stored (a lot in a tank '
                                       'hidden today raised KeyError read as the person, REVIEW-1 of core-fixes-6a M3); '
                                       'what is said of them is said through the seal (`_shown`)',
+    'farm/health/read.py:ever_given': 'whether any treatment names a medicine (one hidden from the person was given with it '
+                                      'all the same): the medicine’s fields are fixed, no treatment is named',
+    'farm/health/read.py:stopping_movements': 'a listed disease at a site binds whoever moves its fish; one hidden from the '
+                                              'person is said without its name and day (`movement_warning`)',
+    'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
+    'inventory/ordered.py:_used_before': 'whether a lot is left over from an earlier treatment; the day of one hidden from '
+                                         'the person is not said (`asked`)',
+    'inventory/ordered.py:asked': 'the site of the treatment the caller holds, for the site its medicine was ordered for',
+    'inventory/ordered.py:leftovers': 'the store’s book: a lot no treatment uses any more, no treatment is named',
+    'inventory/services.py:_log': 'the treatment a taking is for, as stored: the words the person went past are kept in the '
+                                  'log under its seal (core.audit.sealed)',
     'inventory/read.py:_feeding': 'the store’s book: feed drawn per site and day is a stock figure, every feeding '
                                   'counts',
     'inventory/read.py:feeding_days': 'the store’s feeding per site, feed and day (its book and overview): a stock '
@@ -258,6 +269,10 @@ SYSTEM_CALLS = {
     'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
     'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
+    'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
+                                       'being stocked): said as "a restricted batch" or "the new batch"',
+    'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
+                                   'before: asked of a batch the caller holds, no unit is named',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
@@ -274,6 +289,8 @@ SYSTEM_CALLS = {
                                      'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
     'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '
                                           'holds it); how many is said as they may read them, the delete plan\'s rule',
+    'farm/health/services.py:event_named.held': 'whether a record that names the event stands against its edit, as stored; one '
+                                                'hidden from the person is said to be there, no more',
     'farm/stock/services.py:refuse_withheld': 'the write guard reads the units a write names as stored, by their ids: '
                                                'read as the person, a unit in confidential work dropped out of the very '
                                                'list it guards (REVIEW-1 of core-fixes-6a, M1)',
@@ -654,6 +671,9 @@ SEALED_JOINS = {
     **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
+    **_joins('farm/stock/read.py:units_naming_event', ('movements__operation__in',),
+             'the units of the mortalities and culls that name an event: the operations are a sealed subquery, so a unit is '
+             'named only for a record the person may read; that one is there is asked as the system (`held`)'),
     **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),
     **_joins('farm/health/views.py:_filtered_treatments', ('units', 'units__production_department__site'),
              TREATMENT_UNITS),
@@ -690,6 +710,11 @@ SEALED_JOINS = {
     **_joins('inventory/services.py:_items_at', ('lots__lines__location',),
              'the items a count locks: every item the location’s lines hold, as the book does'),
     **_joins('inventory/read.py:placed_after', ('lines__location',), f'an operation’s own lines: {SAME_SEAL}'),
+    **_joins('inventory/ordered.py:_used_before', ('operation__draw__treatment', 'operation__draw__treatment__end_date',
+                                                   'operation__draw__treatment__end_date__lt'),
+             'whether a lot is left over from an earlier treatment, read as the system; one hidden from the person is not named'),
+    **_joins('inventory/ordered.py:leftovers', ('operation__draw__isnull', 'operation__draw__treatment__end_date'),
+             'whether a lot is left over from any treatment, read as the system; no treatment is named'),
     **_joins('inventory/services.py:_placed', ('replaced_by__isnull',),
              'the day’s counts and whether each was entered again: a count is entered again only by a count, '
              'never hidden'),

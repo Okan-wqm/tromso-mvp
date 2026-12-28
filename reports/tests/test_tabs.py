@@ -306,6 +306,6 @@ class EscapeLabelTests(DueTestCase):
         self.assertNotContains(page, 'Count adjustment')
         entry = AuditLog.objects.filter(entity_type='stock operation').latest('created_at')   # the activity log
         self.assertEqual(entry.entity_label, f'Escape · M-01 · {batch.code} · 2026-10-12')
-        # A count adjustment that is not an escape keeps its kind's name.
+        # A count adjustment that is not an escape is a count correction, as it is called everywhere (STK-11).
         other = stock.StockOperation.objects.create(kind='adjustment', date=day(10, 13))
-        self.assertEqual((other.escape, str(other)), (None, 'Count adjustment 2026-10-13'))
+        self.assertEqual((other.escape, str(other)), (None, 'Count correction 2026-10-13'))

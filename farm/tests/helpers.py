@@ -81,6 +81,16 @@ def make_species(code='SAL', common_name='Atlantic salmon', scientific_name='Sal
     return Species.objects.create(code=code, common_name=common_name, scientific_name=scientific_name, **values)
 
 
+def figures_right(client, url, data, **request):
+    """A stock dialog posted, and posted again with "The figures are right" ticked when that alone was asked
+    (farm/stock/unusual.py), for a test whose figures are far from its fish on purpose."""
+    answer = client.post(url, data, **request)
+    form = answer.context and answer.context.get('form')
+    if answer.status_code != 422 or list(form.errors) != ['unusual_ack']:
+        return answer
+    return client.post(url, {**data, 'unusual_ack': form.fields['unusual_ack'].widget.fingerprint}, **request)
+
+
 def make_facility(name='Fjord Slakteri', approval_number='M123', **fields):
     """An active slaughter facility that takes every species (Harvest and logistics › Slaughter facilities)."""
     from ..models import SlaughterFacility

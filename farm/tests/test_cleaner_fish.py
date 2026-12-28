@@ -107,8 +107,14 @@ class CleanerFishTestCase(FeedingTestCase):
         """Audit STK-10: the production overview said "in 36 batches" of fish without the cleaner fish, and 37 once 500
         lumpfish were put beside them."""
         from ..stock.views import overview_tiles
-        fish = next(tile for tile in overview_tiles(self.user) if tile['key'] == 'fish')
-        self.assertEqual((fish['count'], fish['batches']), ('12,000', 2))        # T-01's 10,000 and the cage's 2,000
+
+        def fish():
+            return next((tile['count'], tile['batches']) for tile in overview_tiles(self.user) if tile['key'] == 'fish')
+        before = fish()
+        self.stock(self.cage2, count=500, weight='50', days_ago=1, species=self.lump)
+        self.assertEqual(fish(), before)
+        self.stock(self.cage2, count=700, weight='125', days_ago=1)
+        self.assertEqual(fish()[1], before[1] + 1)
 
     def cage_stock(self, unit=None):
         unit = unit or self.cage

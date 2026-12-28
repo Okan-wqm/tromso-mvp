@@ -1,4 +1,4 @@
-from django.utils.translation import gettext as _now, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from core import listprops as L
 from core.crud import NONE, Resource, filter_by
@@ -57,7 +57,7 @@ class LiceRuleResource(Resource):
                 'kind': L.title(view, context, rule, rule.get_kind_display()),
                 'place': L.cell(rule.site.name if rule.site else rule.get_area_display()),
                 'weeks': L.cell(lice_rule_weeks(rule), sub=[lice_rule_held(rule)]),
-                'asks': L.cell(lice_rule_asks(rule), sub=[_now('in place of the area’s value')] if rule.in_place else ()),
+                'asks': L.cell(lice_rule_asks(rule), sub=[gettext('in place of the area’s value')] if rule.in_place else ()),
                 'source': L.cell(rule.reference or '—'),
             }, L.edit_delete(view, context, rule, str(rule))) for rule in objects],
         }

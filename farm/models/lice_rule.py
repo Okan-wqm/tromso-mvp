@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
-from django.utils.translation import gettext as _now, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel
 
@@ -76,7 +76,7 @@ class LiceRule(AuditedModel):
 
     def __str__(self):
         # its value left out: the record's name in the log stays the same when the value is changed
-        return _now('%(kind)s · %(place)s · weeks %(first)s–%(last)s') % {
+        return gettext('%(kind)s · %(place)s · weeks %(first)s–%(last)s') % {
             'kind': self.get_kind_display(), 'place': self.site.name if self.site_id else self.get_area_display(),
             'first': self.first_week, 'last': self.last_week}
 

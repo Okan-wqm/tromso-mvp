@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.fields import LinesField
 from core.widgets import DayInput, DependentSelect, NONE
 from farm.models import Batch, Site, Tank
 from farm.models.site import zone_of
@@ -197,19 +198,19 @@ class TaskForm(PlaceForm):
 
 
 class CompleteForm(forms.Form):
-    note = forms.CharField(label=_('Completion note'), max_length=1000, required=False,
-                           widget=forms.Textarea(attrs={'rows': 3}),
-                           help_text=_('Optional: what was done or found, e.g. “2 dead fish removed”.'))
+    note = LinesField(label=_('Completion note'), max_length=1000, required=False,
+                      widget=forms.Textarea(attrs={'rows': 3}),
+                      help_text=_('Optional: what was done or found, e.g. “2 dead fish removed”.'))
 
 
 class CancelForm(forms.Form):
-    reason = forms.CharField(label=_('Reason for cancelling'), max_length=500, widget=forms.Textarea(attrs={'rows': 3}),
-                             help_text=_('E.g. “the unit was emptied”. The task stays among the completed ones with '
-                                         'this reason, and can be reopened.'))
+    reason = LinesField(label=_('Reason for cancelling'), max_length=500, widget=forms.Textarea(attrs={'rows': 3}),
+                        help_text=_('E.g. “the unit was emptied”. The task stays among the completed ones with '
+                                    'this reason, and can be reopened.'))
 
 
 class NoteForm(forms.Form):
-    body = forms.CharField(label=_('Note'), max_length=TaskNote.MAX_LENGTH, widget=forms.Textarea(attrs={'rows': 2}))
+    body = LinesField(label=_('Note'), max_length=TaskNote.MAX_LENGTH, widget=forms.Textarea(attrs={'rows': 2}))
 
 
 # ---- checklists ------------------------------------------------------------------------------------------

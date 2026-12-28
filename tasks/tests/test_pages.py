@@ -441,6 +441,18 @@ class ActionTests(TasksTestCase):
         response = self.act(self.kari, 'note', task, {'body': 'Again', 'next': 'https://evil.example/'})
         self.assertEqual(response['Location'], f'{LIST}?task={task.pk}')
 
+    def test_words_of_the_longest_length_are_kept_whatever_their_line_breaks(self):
+        """COM-15: a browser sends a line break as two characters and counts one: the longest note was refused."""
+        def lines(length):
+            return ('x' * 9 + '\n') * (length // 10 - 1) + 'x' * 10
+        noted, done, cancelled = (self.make_task() for _ in range(3))
+        self.act(self.boss, 'note', noted, {'body': lines(TaskNote.MAX_LENGTH).replace('\n', '\r\n')})
+        self.assertEqual(TaskNote.objects.get().body, lines(TaskNote.MAX_LENGTH))
+        self.act(self.boss, 'complete', done, {'note': lines(1000).replace('\n', '\r\n')})
+        self.act(self.boss, 'cancel', cancelled, {'reason': lines(500).replace('\n', '\r\n')})
+        self.assertEqual((Task.objects.get(pk=done.pk).completion_note, Task.objects.get(pk=cancelled.pk).cancel_reason),
+                         (lines(1000), lines(500)))
+
     def test_the_same_form_sent_again_writes_its_note_once(self):
         """The network is cut after the note was stored, and the person presses Add note again (FIELD, point 1): a note
         cannot be taken back."""

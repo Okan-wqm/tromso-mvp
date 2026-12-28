@@ -219,6 +219,14 @@ class ConversationPageTests(PageTestCase):
         self.assertContains(listed, 'aria-current="page"')
         self.assertContains(self.client.get(conversation_url(self.direct) + latest.context['earlier_url']), counted, html=True)
 
+    def test_a_message_of_the_longest_length_is_sent_whatever_its_line_breaks(self):
+        """COM-15: a browser sends a line break as two characters and counts one."""
+        body = ('x' * 39 + '\n') * 99 + 'x' * 40
+        self.assertEqual(len(body), MAX_BODY)
+        self.assertEqual(self.post_message(self.direct, body.replace('\n', '\r\n')).status_code, 302)
+        self.assertEqual(Message.objects.get().body, body)
+        self.assertEqual(self.post_message(self.direct, (body + 'x').replace('\n', '\r\n')).status_code, 422)
+
     def test_the_same_form_sent_again_writes_its_message_once(self):
         """The network is cut after the message was stored, and the person presses Send again (FIELD, point 1)."""
         written = []

@@ -34,7 +34,11 @@ TEXT = {
 
 def text(finding):
     """The sentence for a finding, in the language of the person reading."""
-    return gettext(TEXT[finding.code])
+    return text_of(finding.code)
+
+
+def text_of(code):
+    return gettext(TEXT[code])
 
 
 @dataclass(frozen=True)
@@ -63,10 +67,16 @@ def monday(day):
     return day - timedelta(days=day.weekday())
 
 
-def week_minutes(planned, week):
-    """The planned minutes of the week starting on the Monday `week`: the one weekly total, of the rule and of the
-    roster's row."""
-    return sum(item.net_minutes for item in planned if monday(item.day) == week)
+def worked(planned, leave_days):
+    """The shifts of `planned` that will be worked: one on a day of approved leave is someone else's to cover, so it is no
+    hours, no day in a row and no rest of this person's."""
+    return [item for item in planned if item.day not in leave_days]
+
+
+def week_minutes(planned, week, leave_days=()):
+    """The planned minutes of the week starting on the Monday `week`, without the shifts on days of approved leave: the one
+    weekly total, of the rule and of the roster's row."""
+    return sum(item.net_minutes for item in worked(planned, leave_days) if monday(item.day) == week)
 
 
 def findings(planned, leave_days, holidays, settings, weeks, only=None):
@@ -76,44 +86,55 @@ def findings(planned, leave_days, holidays, settings, weeks, only=None):
     and a run of days that crosses it are seen); `leave_days`: the days of approved leave; `holidays`: the days that
     are holidays for the person's site; `settings`: min_rest_minutes, standard_week_minutes, max_consecutive_days,
     rest_rule; `weeks`: the Mondays of the weeks a finding is wanted for (the rest of the window only gives context);
-    `only`: when given, the leave and holiday findings are for those days alone (the days a save changes: an old
-    conflict elsewhere in the week is not the new plan's)."""
+    `only`: when given, the days a save changes: a finding then is about one of them (its leave, its holiday, an overlap or
+    a short rest with a neighbour, a run of days it is in). An old conflict elsewhere in the week is not the new plan's, so
+    a plan with two conflicts is put right one at a time, and taking a shift away is never refused (it is in no pair).
+
+    A shift on a day of approved leave counts only for the leave conflict and for overlaps, which block: the leave may be
+    cancelled, and the two shifts then stand. Hours, rest, runs and holidays are of the days worked (`worked`)."""
     wanted = {monday(week) for week in weeks}
-    found = []
     ordered = sorted(planned, key=lambda item: (item.start, item.end))
-    by_day = {}
-    for item in ordered:
-        by_day.setdefault(item.day, []).append(item)
-        if item.day in leave_days and monday(item.day) in wanted and (only is None or item.day in only):
-            found.append(Finding(LEAVE_OVERLAP, BLOCK, item.day))
-        if item.day in holidays and monday(item.day) in wanted and (only is None or item.day in only):
-            found.append(Finding(HOLIDAY_WORK, WARN, item.day))
-    for before, after in zip(ordered, ordered[1:]):
-        if monday(after.day) not in wanted and monday(before.day) not in wanted:
-            continue
-        if after.start < before.end:
-            found.append(Finding(SPAN_OVERLAP, BLOCK, after.day))
-            continue
+    at_work = worked(ordered, leave_days)
+
+    def asked(*items):
+        """Whether a finding about these shifts is wanted: one of them in the weeks, and one changed by the save."""
+        return (any(monday(item.day) in wanted for item in items)
+                and (only is None or any(item.day in only for item in items)))
+
+    found = [Finding(LEAVE_OVERLAP, BLOCK, item.day) for item in ordered if item.day in leave_days and asked(item)]
+    found += [Finding(HOLIDAY_WORK, WARN, item.day) for item in at_work if item.day in holidays and asked(item)]
+    found += [Finding(SPAN_OVERLAP, BLOCK, after.day) for before, after in zip(ordered, ordered[1:])
+              if after.start < before.end and asked(before, after)]
+    for before, after in zip(at_work, at_work[1:]):
         rest = int((after.start - before.end).total_seconds() // 60)
-        if rest < settings.min_rest_minutes:
+        if 0 <= rest < settings.min_rest_minutes and asked(before, after):
             found.append(Finding(REST_SHORT, settings.rest_rule, after.day, rest))
     for week in sorted(wanted):
-        total = week_minutes(ordered, week)
+        total = week_minutes(ordered, week, leave_days)
         if total > settings.standard_week_minutes:
             found.append(Finding(WEEK_HOURS, WARN, week, total))
-    found.extend(_runs(sorted(by_day), settings.max_consecutive_days, wanted))
+    found.extend(_runs(sorted({item.day for item in at_work}), settings.max_consecutive_days, wanted, only))
     return found
 
 
-def _runs(days, longest, wanted):
-    """A finding on the day a run of working days goes past `longest`, for the weeks wanted."""
-    found, run = [], 0
-    previous = None
+def _runs(days, longest, wanted, only=None):
+    """The runs of working days longer than `longest`. For a page: a finding on each day past the limit, in the weeks wanted.
+    For a save (`only`): one finding for each run a changed day is in, with the run's whole length, on the day it passes the
+    limit, wherever that is: the Sunday that joins two runs makes the next week's too long."""
+    runs = []
     for day in days:
-        run = run + 1 if previous is not None and day - previous == timedelta(days=1) else 1
-        if run > longest and monday(day) in wanted:
-            found.append(Finding(CONSECUTIVE_DAYS, WARN, day, run))
-        previous = day
+        if runs and day - runs[-1][-1] == timedelta(days=1):
+            runs[-1].append(day)
+        else:
+            runs.append([day])
+    found = []
+    for run in runs:
+        past = run[longest:]
+        if only is None:
+            found += [Finding(CONSECUTIVE_DAYS, WARN, day, longest + n) for n, day in enumerate(past, 1)
+                      if monday(day) in wanted]
+        elif past and not only.isdisjoint(run):
+            found.append(Finding(CONSECUTIVE_DAYS, WARN, past[0], len(run)))
     return found
 
 

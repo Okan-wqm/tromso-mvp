@@ -280,10 +280,16 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
     each person's cell per day (their shift, planned off, a holiday, or nothing planned) and the rules' findings. The
     queries do not depend on the number of people: the employees of the page, their plan from a fortnight either side,
     their placements and the holidays. With a realm (hr.scope), a person shows only on the days they were in it.
-    Production › Team and Company › HR read the same week this way."""
+    Production › Team and Company › HR read the same week this way.
+    The rules read a fortnight either side of the week (the rest and the runs across its border), of the days the viewer
+    reaches there too: a finding never tells of a day they do not. Who is listed, and with which department, is by the
+    seven days alone."""
     start = rules.monday(week_start)
     days = [start + timedelta(days=n) for n in range(7)]
-    visible = scope.visible_days(user, days[0], days[-1], realm)
+    window = (days[0] - timedelta(days=WEEK_MARGIN), days[-1] + timedelta(days=WEEK_MARGIN))
+    around = scope.visible_days(user, window[0], window[1], realm)      # every day the viewer reaches each person on
+    visible = None if around is None else {
+        employee_id: shown for employee_id, reached in around.items() if (shown := reached.intersection(days))}
     people = Employee.objects.filter(joined_on__lte=days[-1]).filter(Q(left_on__isnull=True) | Q(left_on__gte=days[0]))
     if visible is not None:
         people = people.filter(pk__in=list(visible))
@@ -317,7 +323,8 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         # only what the viewer reaches goes into the rules, so a finding cannot show a shift of another team's days; each
         # day on the clock of the site the person is placed on that day (planned_shifts)
         planned = planned_shifts({day: assignment.shift for day, assignment in mine.items()
-                                  if assignment.shift is not None and (visible is None or day in reach)}, placed)
+                                  if assignment.shift is not None and (around is None or day in around[employee.pk])},
+                                 placed)
         away = on_leave.get(employee.pk, set())
         found = rules.findings(planned, away, set(holiday_of), settings, [start])
         cells = []
@@ -326,7 +333,7 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
                         holiday=holiday_of.get(day) if day in reach else None, on_leave=day in reach and day in away)
             cell.findings = [item for item in found if item.day == day and day in reach]
             cells.append(cell)
-        total = rules.week_minutes(planned, start)      # `planned` holds only the days the viewer reaches
+        total = rules.week_minutes(planned, start, away)      # `planned` holds only the days the viewer reaches
         rows.append(Row(employee, head.department if head is not None else None, cells, total,
                         [item for item in found if item.code == rules.WEEK_HOURS]))
     return Week(start, days, rows, len(rows), paginator.count, shown.number, paginator.num_pages)

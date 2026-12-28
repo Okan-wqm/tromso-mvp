@@ -96,6 +96,7 @@ refused balik_app "BEGIN; CREATE TEMP TABLE alarms (LIKE public.alarms INCLUDING
 allowed balik_app "BEGIN; UPDATE platform_settings SET id = id; SET CONSTRAINTS ALL IMMEDIATE; SELECT 1 / count(*) FROM platform_settings; ROLLBACK"
 allowed balik_app "BEGIN; INSERT INTO alarms (source, parameter, severity, opened_at, summary) VALUES ('system', 'check_roles', 'warning', now(), 'check-roles'); ROLLBACK"
 refused balik_app "UPDATE alarm_acknowledgements SET id = id WHERE false"
+refused balik_app "UPDATE alarm_acknowledgement_notes SET id = id WHERE false"
 refused balik_app "DELETE FROM withdrawal_acknowledgements WHERE false"
 refused balik_app "UPDATE regulatory_report_snapshots SET content = content WHERE false"
 refused balik_app "INSERT INTO core_row_versions (table_name, row_id, valid_from, data) VALUES ('check_roles', '0', now(), '{}')"

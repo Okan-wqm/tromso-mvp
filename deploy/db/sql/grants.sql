@@ -12,8 +12,8 @@ REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM balik_app;
 -- AppendOnlyRightsTests holds this list to the tables with such a trigger). `alarms` keeps UPDATE: the alarm service locks
 -- an alarm's row (SELECT ... FOR UPDATE), which needs it; its trigger still refuses every change.
 REVOKE UPDATE, DELETE ON audit_log, core_access_events, alarm_clearances, alarm_notifications, alarm_delivery_attempts,
-  alarm_escalations, alarm_acknowledgements, alarm_shelves, alarm_shelve_ends, withdrawal_acknowledgements,
-  regulatory_report_snapshots FROM balik_app;
+  alarm_escalations, alarm_acknowledgements, alarm_acknowledgement_notes, alarm_shelves, alarm_shelve_ends,
+  withdrawal_acknowledgements, regulatory_report_snapshots FROM balik_app;
 REVOKE DELETE ON alarms FROM balik_app;
 -- The rows' versions (core.versions) are written by the kept tables' triggers alone, whose functions run as their
 -- owner (core.operations.DefinerTrigger, farm migration 0056: core_row_version, core_row_versions_truncated): the app

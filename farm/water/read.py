@@ -2708,7 +2708,8 @@ def newest_manuals(points, since, until, context):
     shares its minute with another). THE one source of a read's samples, for `latest` and for `late_results_of` (review
     13, R13-1)."""
     ids = _newest_ids(points, since, until=until)
-    samples = WaterMeasurement.objects.select_related(*POINT_RELATED).in_bulk(
+    # their time is within the window too, so only its chunks are asked for them, not every chunk of ten years
+    samples = WaterMeasurement.objects.filter(measured_at__gte=since).select_related(*POINT_RELATED).in_bulk(
         {sample_id for slots in ids.values() for newest_two in slots.values() for sample_id in newest_two})
     shared = {(point_id, judge.minute(samples[newest_two[0]].measured_at))
               for point_id, slots in ids.items() for newest_two in slots.values()

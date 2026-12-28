@@ -9600,7 +9600,9 @@ shows the current tab, the charts' text size):
   What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
   values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or
   dialog is printed alone and whole. The night themes hold on the screen alone (`scripts/tokens.mjs`): on paper the day
-  colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. `frontend/test/paper.browser.test.ts` prints and measures.
+  colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. A report's printed form
+  says how the report stands as its page does (`templates/reports/_standing.html`: what is missing, what is worth checking,
+  when it was filed, how the records differ since). `frontend/test/paper.browser.test.ts` prints and measures.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.

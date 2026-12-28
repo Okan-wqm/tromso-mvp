@@ -1323,6 +1323,7 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 .report-figures td.number, .report-figures th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .regulatory-print { max-width: 60rem; }
 .regulatory-print .data-table td:first-child { color: var(--text-2); }
+[data-ui="next"] .regulatory-print > :not(.panel-help) + .panel-help { margin-top: var(--space-4); }
 @media print {
   .regulatory-print .form-actions { display: none; }
 }

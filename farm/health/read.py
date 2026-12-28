@@ -12,7 +12,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
-from django.db.models.functions import Coalesce, DenseRank, TruncWeek
+from django.db.models.functions import Coalesce, DenseRank, ExtractIsoYear, ExtractWeek
 from django.utils.translation import gettext as _
 
 from core import sealing
@@ -135,7 +135,7 @@ def lice_weeks(counts, last=None):
     if last is not None:
         counts = counts.annotate(week_from_newest=Window(
             DenseRank(), partition_by=[F('unit__production_department__site')],
-            order_by=TruncWeek('date').desc())).filter(week_from_newest__lte=last)
+            order_by=[ExtractIsoYear('date').desc(), ExtractWeek('date').desc()])).filter(week_from_newest__lte=last)
     latest = {}
     for count in counts.select_related('unit__production_department__site').order_by('date', 'created_at'):
         site = count.unit.production_department.site

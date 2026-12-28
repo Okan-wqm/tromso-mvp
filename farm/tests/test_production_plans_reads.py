@@ -36,7 +36,7 @@ from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water.degree_days import BatchWater
-from .helpers import brought, going_on, may_record, point_of, recorded_at, role
+from .helpers import always_in, brought, going_on, may_record, point_of, recorded_at, role
 from .test_feeding import FeedingTestCase
 from .test_harvest import HARVEST_KEEPER
 from .test_stock import make_unit
@@ -541,7 +541,7 @@ class WaterOnAnotherClockTests(FrozenClock, FeedingTestCase):
         self.system = System.objects.create(site=tokyo, name='Tokyo loop', code='TL',
                                             production_department=ProductionDepartment.objects.create(
                                                 site=tokyo, name='Hall T', code='HT'))
-        Tank.objects.filter(pk=self.ua.pk).update(system=self.system)          # past Tank.clean's own-site check
+        always_in(self.system, self.ua)                                        # past Tank.clean's own-site check
         self.ua.refresh_from_db()
         HandlingRule.objects.filter(kind='harvest', species=None).delete()
         HandlingRule.objects.create(kind='harvest', species=None, min_fasting_hours=0,

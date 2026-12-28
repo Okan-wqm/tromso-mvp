@@ -19,7 +19,7 @@ from core.models import AuditLog, Profile
 from ..models import ProductionDepartment, Site, System, Tank
 from ..models.tank import NEEDS_FISH, STARTING_STATUSES, TRANSITIONS
 from ..stock import services
-from .helpers import leave_without_site, role, stock_fish
+from .helpers import always_in, leave_without_site, role, stock_fish
 from core.testing import delete_confirmed
 
 Status = Tank.Status
@@ -750,9 +750,13 @@ class TankDeletePlanTests(TankTestCase):
         # a loop nested in it whose unit holds fish holds it the same (its delete would take the nested loop along)
         nested = System.objects.create(site=self.bergen, name='RAS 1 sump', code='R1S', parent=self.ras)
         Tank.objects.filter(pk=unit.pk).update(system=nested)
-        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [holds_fish['en']])
-        # once the fish are out of the loop's units, it can go
+        lived = ('Fish on the farm lived in units of this system before those were moved out of it: the water of that time '
+                 'is read from it. Set its status to Offline instead.')
+        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived, holds_fish['en']])
+        # moved out, their water of the days before is read from it still (FAC-1); with fish that never were in it, it can go
         Tank.objects.filter(pk=unit.pk).update(system=None)
+        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived, lived])       # the nested one's too
+        always_in(None, unit)
         self.assertTrue(softdelete.plan_delete(self.ras).can_delete)
 
     def test_restoring_a_system_puts_back_the_units_its_delete_took_out(self):
@@ -807,8 +811,12 @@ class TankDeletePlanTests(TankTestCase):
         change = 'The withdrawal of B-2026-001 would end on 03.12.2026 instead of 01.12.2026.'
         with mock.patch('farm.health.withdrawal.weighed', return_value=[change]) as weighed:
             notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
-        stored, values, units = weighed.call_args.args
-        self.assertEqual((stored.pk, values, units), (unit.pk, {'system_id': self.ras.pk}, [unit.pk]))
+        stored, write, units = weighed.call_args.args
+        self.assertEqual((stored.pk, units), (unit.pk, [unit.pk]))
+        with transaction.atomic():                                     # what is weighed is the unit back in the loop
+            write()
+            self.assertEqual(Tank.objects.get(pk=unit.pk).system, self.ras)
+            transaction.set_rollback(True)
         self.assertEqual(notes, [f'Unit “Tank (T1)” is not put back in “RAS 1 (R1)”: {change}'])
         self.assertEqual((Tank.objects.get(pk=unit.pk).system, System.objects.get(pk=self.ras.pk).is_deleted),
                          (None, False))

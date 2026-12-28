@@ -40,7 +40,7 @@ from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
 from .helpers import (
-    PRESCRIBED, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
+    PRESCRIBED, always_in, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
     role, rows_data,
 )
 from .test_stock import StockTestCase, make_unit
@@ -493,7 +493,7 @@ class WithdrawalTests(HealthTestCase):
 
     def test_a_unit_without_its_own_sample_takes_its_loops(self):
         loop = System.objects.create(name='RAS 1', code='R1', site=self.bergen, production_department=self.hall)
-        Tank.objects.filter(pk=self.t1.pk).update(system=loop)
+        always_in(loop, self.t1)
         self.treat(self.medicine(degree_days=20), 3, 3)
         self.temperature(loop, 2, '10')
         self.temperature(self.t1, 1, '10')

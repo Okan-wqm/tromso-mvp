@@ -36,7 +36,7 @@ from ..handling import check
 from ..health import withdrawal
 from ..models import Feed, SamplingPoint, Species, System, Tank, Treatment, WaterMeasurement
 from ..stock import services as stock_services
-from .helpers import going_on, may_record, point_of, role
+from .helpers import always_in, going_on, may_record, point_of, role
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_withdrawal_gate import edit_data
 
@@ -84,8 +84,8 @@ class LoopTestCase(HarvestInsideTestCase):
     def setUp(self):
         super().setUp()
         self.loop = System.objects.create(name='RAS 1', code='R1', site=self.bergen, production_department=self.hall)
-        with gate.opened('test fixture: the unit in its loop, the assumed temperature'):
-            Tank.all_objects.filter(pk=self.t1.pk).update(system=self.loop)
+        always_in(self.loop, self.t1)
+        with gate.opened('test fixture: the assumed temperature'):
             Species.objects.filter(pk=self.salmon.pk).update(withdrawal_temperature_c=Decimal(10))
         self.t1.refresh_from_db()
         for days_ago in (5, 4, 3, 2, 1):

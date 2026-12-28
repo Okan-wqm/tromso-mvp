@@ -377,6 +377,7 @@ RAW_SQL = {
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
+    'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
@@ -547,6 +548,7 @@ SEALED_PAST_THE_SEAL = {
     'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
+    'farm/models/tank.py:Tank._put_back': 'a write alone: the unit whose system a restore puts back, the caller\'s own row',
     'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '
                                           'the place is taken; only that no link is offered shows',
     'farm/stock/services.py:_entered_again': 'whether the voided operation is entered again already, as stored (once, as the '

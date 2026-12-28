@@ -19,7 +19,9 @@ from core.models import AuditLog, Profile
 from core.softdelete import plan_delete, restore
 
 from ..feeding.temperature import temperature_for
-from ..models import Equipment, EquipmentSystem, EquipmentType, SamplingPoint, Site, System, Tank, WaterMeasurement
+from ..models import (Equipment, EquipmentSystem, EquipmentType, ProductionDepartment, SamplingPoint, Site, System, Tank,
+                      WaterMeasurement)
+from ..models.water import ProbeDay
 from ..models.water_point import (FLOW_ROLE, OUTLET_KINDS, STREAM_KINDS, FlowRole, PointKind, flow_role, kinds_for,
                                   kinds_with, owner_key, site_of)
 from ..resources.water_point import SamplingPointResource
@@ -211,6 +213,41 @@ class RuleTests(PointTestCase):
             SamplingPoint.objects.filter(pk=deep.pk).update(is_active=True)
         self.assertEqual(refused(name='Pond'), {})
 
+    def test_a_place_with_water_records_stays_on_its_site(self):
+        """FAC-8: a unit never stocked took its samples to another site, and so did a piece of equipment; the reports are
+        per locality. A voided sample and a probe day count too: they are of the place as it was."""
+        away = ProductionDepartment.objects.create(site=Site.objects.create(name='Alta', code='AL'), name='Hall Z', code='HZ')
+        near = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
+        others = [make_unit(code, self.hall) for code in ('T-07', 'T-08')]
+        pump = Equipment.objects.create(name='Pump', code='PU1', production_department=self.hall,
+                                        equipment_type=EquipmentType.objects.filter(category='pump').first(),
+                                        specifications={'flowRate': 100})
+
+        def moved(place, department):
+            place = type(place).objects.get(pk=place.pk)
+            place.production_department = department
+            try:
+                place.full_clean(exclude=['specifications', 'system'])
+            except ValidationError as error:
+                return error.message_dict
+            return {}
+        self.assertEqual([moved(place, away) for place in (*others, pump)], [{}, {}, {}])       # nothing recorded yet
+        services.void(self.user, self.sample(others[0], temperature_c=9), 'Wrong tank')
+        with withdrawal_gate.opened('test fixture: a closed probe day straight in the database'):
+            ProbeDay.objects.create(point=point_of(others[1]), day=self.ago(days=2).date(), channel_no=1, mean_c=D(4),
+                                    covered_seconds=86400, hours=24, readings=24, ranged=True, hours_needed=20,
+                                    hold_seconds=3600, counts=True, how='closed')
+        self.sample(point_of(pump, 'inlet'), temperature_c=9)
+        unit_said = ['It has stock or water records on its site: it can only move to a production department of the same site.']
+        self.assertEqual([moved(unit, away) for unit in others], [{'production_department': unit_said}] * 2)
+        self.assertEqual(moved(pump, away), {'production_department': [
+            'It has water records on its site: it can only move to a production department of the same site.']})
+        self.assertEqual([moved(place, near) for place in (*others, pump)], [{}, {}, {}])
+        self.hall.site = away.site
+        with self.assertRaises(ValidationError) as caught:
+            self.hall.full_clean()
+        self.assertEqual(caught.exception.message_dict['site'],
+                         ['Its units have stock or water records on their site: the department stays on it.'])
 
     def test_what_the_kind_does_not_use_is_emptied_not_kept(self):
         point = SamplingPoint(unit=self.t1, name='Inlet 2', kind='inlet', depth_m=D(1), flow_m3_h=D(4),

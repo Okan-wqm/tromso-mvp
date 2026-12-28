@@ -489,12 +489,14 @@ class Tank(CodedMixin, AuditedModel):
         return holds_fish(self.pk)
 
     def has_history(self):
-        """Whether the stock ledger has live lines in the unit, now or in the past: its figures belong to its site
-        (the reports to the authorities are per locality)."""
+        """Whether the stock ledger has live lines in the unit, now or in the past, or water was sampled or measured at a
+        point of it: its figures belong to its site (the reports to the authorities are per locality; FAC-8: a unit
+        never stocked took its samples along)."""
         if self._state.adding:
             return False
         from ..stock.read import has_lines
-        return has_lines(self.pk)
+        from ..water.read import has_records
+        return has_lines(self.pk) or has_records(self)
 
     def same_number_on_site(self):
         """Another live unit of the same site with this unit's regulatory unit ID (none when it has none)."""
@@ -507,15 +509,16 @@ class Tank(CodedMixin, AuditedModel):
         return others.first()
 
     def _check_site(self, errors):
-        """A unit with stock lines stays on its site: moved to a production department of another site, its past
-        stock, feedings and counts would be reported for the other locality."""
+        """A unit with a history stays on its site: moved to a production department of another site, its past stock,
+        feedings, counts and water would be reported for the other locality."""
         if self._state.adding or not self.production_department_id or 'production_department' in errors:
             return
         site_now = (type(self).all_objects.filter(pk=self.pk)
                     .values_list('production_department__site_id', flat=True).first())
         if site_now != self.production_department.site_id and self.has_history():
             errors['production_department'] = ValidationError(
-                _('It has stock records on its site: it can only move to a production department of the same site.'))
+                _('It has stock or water records on its site: it can only move to a production department of the same '
+                  'site.'))
 
     def _check_number(self, errors):
         if 'regulatory_unit_id' not in errors and self.same_number_on_site() is not None:

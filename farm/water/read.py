@@ -82,11 +82,11 @@ from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import elapsed
+from core import elapsed, sealing
 from farm import loops
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
 from farm.models.site import zone_of
-from farm.models.water import BASIS, BASIS_SAMPLE, BASIS_VALUE, LIVE_POINT, BasisSource
+from farm.models.water import BASIS, BASIS_SAMPLE, BASIS_VALUE, LIVE_POINT, BasisSource, ProbeDay
 from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_key, owner_type_of, site_of
 from farm.stock.dates import local_today
 from farm.stock.read import Presence
@@ -258,6 +258,16 @@ class SaltProof:
     found: tuple
     at: datetime
 
+
+
+def has_records(owner):
+    """Whether a water sample was ever taken at a point of `owner` (a unit, a system, a piece of equipment), or a probe day
+    closed there: voided ones and those of a deleted point too, as stored. They belong to the site they were recorded on, as
+    the stock lines do (farm.stock.read.has_lines)."""
+    at_its_points = {f'point__{owner_type_of(owner)}': owner.pk}
+    with sealing.system('whether a place has water records, as stored'):
+        return (WaterMeasurement.all_objects.filter(**at_its_points).exists()
+                or ProbeDay.objects.filter(**at_its_points).exists())
 
 
 def place_owner(place):

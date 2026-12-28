@@ -130,7 +130,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   farm/tests/test_tanks.py.
 - **While fish are in it**, its measures cannot change (farm/forms/tank.py:223-226) and it cannot be deleted
   (farm/models/tank.py:522-525).
-- A unit with stock records stays on its site. Its regulatory unit ID is unique per site
+- A unit with stock or water records stays on its site, and equipment with water records at its points on its own. Its regulatory unit ID is unique per site
   (farm/models/tank.py:484-516, 432-438).
 - The system must be on the unit's site, and in its department when the system has one; a system with no department
   serves every department of its site (farm/models/tank.py:594-605; farm/forms/tank.py:177-184). Walked: a

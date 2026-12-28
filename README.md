@@ -369,9 +369,10 @@ Differences from the source:
   sea water and the value says so. A loop or a sampling point takes its units' origin when they all say the same.
 - The code is unique among live units. The regulatory unit ID is the locality's own number (merd 1 on two sites
   is two units): unique among the live units of a site, held by the database per production department and by the
-  form across the site. A unit with stock records stays on its site, and so does a production department whose
-  units have some, since moved, their past figures would be reported for another locality. A deleted unit can
-  be restored from the admin.
+  form across the site. A unit with stock or water records stays on its site, and so do a production department whose
+  units have some and equipment with water records at its own points: moved, their past figures would be reported for
+  another locality. A unit is not made shallower than an active depth point of it (inactive ones hold nothing). A deleted
+  unit can be restored from the admin.
 - A site with live units is not deleted (F-212); the source deactivated their tanks. A unit is in a production
   department on a site: one left without a site before (see Production departments) is not offered for a new unit,
   and the unit is moved to a department on a site the next time it is saved.

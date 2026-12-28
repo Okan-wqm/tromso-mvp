@@ -193,6 +193,7 @@ class Equipment(CodedMixin, TreeMixin, AuditedModel):
                 errors['production_department'] = ValidationError(
                     _('Its parts are on another site: %(parts)s. Move them first.'),
                     params={'parts': ', '.join(str(part) for part in elsewhere)})
+        self._check_records(site_id, errors)
         self._check_silos(site_id, errors)
         if self.parent_id:
             if self.parent_id == self.pk:
@@ -209,6 +210,17 @@ class Equipment(CodedMixin, TreeMixin, AuditedModel):
                                          'Feed calibration tab before choosing another kind of type.')
         if errors:
             raise ValidationError(errors)
+
+    def _check_records(self, site_id, errors):
+        """Equipment with water records at its points stays on its site, as a unit does (Tank._check_site; FAC-8)."""
+        if self._state.adding or site_id is None or 'production_department' in errors:
+            return
+        site_now = (type(self).all_objects.filter(pk=self.pk)
+                    .values_list('production_department__site_id', flat=True).first())
+        from ..water.read import has_records
+        if site_now != site_id and has_records(self):
+            errors['production_department'] = _('It has water records on its site: it can only move to a production '
+                                                'department of the same site.')
 
     def _check_silos(self, site_id, errors):
         """The silos that fill it name a feeder on their own site (inventory.models.StorageLocation.clean): moved to another

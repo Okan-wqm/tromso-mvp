@@ -275,6 +275,8 @@ SYSTEM_CALLS = {
                                    '(read.withheld), never empty (EXP-17)',
     'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
     'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
+                                      'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
                                        'being stocked): said as "a restricted batch" or "the new batch"',

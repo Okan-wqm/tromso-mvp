@@ -41,7 +41,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from core import audit, elapsed, sealing
+from core import audit, elapsed, platform, sealing
 from farm.models import SamplingPoint, Tank, WaterLimit
 from farm.stock import read as stock_read
 from farm.templatetags.water import figure_past
@@ -716,12 +716,10 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
 # The owner's decision of 2026-12-02 (review 10, R10-2), as the coordinator reads it (review 11, R11-1, R11-4; review 12,
 # R12-2, R12-3): a unit marked fresh water looks continuously salted when its conductivity proves salt on proofs (typed
 # at its own points, and the hours of the probe the read takes for it, from the 1 h rollup) within the calendar window
-# (today and the 6 local days before it: `SALTED_WINDOW`) whose first and last are more than `SALTED_SPREAD` apart (one
-# bath across midnight, a weekly bath, or a bath of less than a day never counts; a gap or a dip in a salted run
+# (today and the 6 local days before it) whose first and last are more than 24 h apart, both the platform owner's to
+# change (core.platform.salted_rules; one bath across midnight, a weekly bath, or a bath of less than a day never counts; a gap or a dip in a salted run
 # changes nothing). Salt-free evidence ends a run and the proofs before it: a typed salt-free conductivity, or
 # `SALTED_PROBE_HOURS` salt-free probe hours within `SALTED_PROBE_FOR` (a day of them: a dip hour or two never does).
-SALTED_WINDOW = timedelta(days=7)
-SALTED_SPREAD = timedelta(hours=24)
 SALTED_PROBE_FOR = timedelta(hours=24)
 SALTED_PROBE_HOURS = 22
 WATER_ORIGIN_LABELS = ('Water origin', 'Water type')     # the msgids a change of them is logged under (core.audit)
@@ -733,46 +731,49 @@ def _probe_history(units, start, end):
     `Context.moment_probe` takes it at a moment; review 11, R11-2: a system's probe is the unit's salinity sensor, the
     owner's R6-4). Read for all the units at once (review 12, R12-1): their tiers in one resolve, the conductivity
     channels bound to any of them in one query, each distinct channel's rollup once (a loop probe read once for every
-    unit of the loop), and whether a system's salinity serves each unit from one Context."""
+    unit of the loop), and whether a system's salinity serves each unit from one Context. A system's hours are a unit's
+    only while the unit was in it (`read.tiers_over`; FAC-1)."""
     from django.db.models import Q as Where
 
     from sensors.models import Binding
-    from sensors.read import HOUR, SENSOR, SYSTEM_SENSOR, Bound, place_rows, stay_of, tier_of, zone_for
+    from sensors.read import HOUR, SENSOR, SYSTEM_SENSOR, Bound, place_rows, stays_of, tier_of, zone_for
     units = list(units)
     if not units:
         return {}
-    tiered = water_read.tiers(units, nested=False, sites=False)
-    own_points = {unit.pk: [point for tier in tiered[unit.pk] if tier.via == water_read.UNIT for point in tier.points]
-                  for unit in units}
-    loop_points = {unit.pk: {point.pk for tier in tiered[unit.pk] if tier.via != water_read.UNIT for point in tier.points}
-                   for unit in units}
-    points = {point.pk for found in own_points.values() for point in found} | {
-        pk for found in loop_points.values() for pk in found}
-    systems = {unit.system_id for unit in units if unit.system_id}
+    spans = {pk: timeline.between(start, end)
+             for pk, timeline in water_read.tiers_over(units, start, nested=False, sites=False).items()}
+    every = [tier for found in spans.values() for span in found for tier in span.tiers]
+    points = {point.pk for tier in every for point in tier.points}
+    systems = {tier.owner.pk for tier in every if tier.via != water_read.UNIT}
     bindings = list(Binding.objects.visible().filter(Where(point_id__in=points) | Where(system_id__in=systems),
                                                      channel__quantity=water_read.CONDUCTIVITY_25, valid_from__lt=end)
                     .filter(Where(valid_to__isnull=True) | Where(valid_to__gt=start)).select_related('channel__device'))
-    rows, loop = {}, Bound(Where(), SYSTEM_SENSOR)
+    rows = {}
 
     def tier_hours(found, zone):
         """{hour: mean} of a tier's bindings [(rank, Bound, binding)] by the charts' one rule (sensors.read.place_rows),
         the same bindings read once a pass."""
-        stays = filter(None, (stay_of(binding, rank, bound, start, end) for rank, bound, binding in found))
+        stays = [stay for rank, bound, binding in found for stay in stays_of(binding, rank, bound, start, end)]
         key = (tuple(sorted(stays, key=lambda stay: (stay.order, stay.start, stay.channel_no))), str(zone))
         if key not in rows:
             rows[key] = {hour: total / n for hour, n, total, *_rest in place_rows(key[0], HOUR, tier_of(HOUR), zone)[0]}
         return rows[key]
 
-    serves = water_read.system_salinity_rules(units)
+    serves = water_read.system_salinity_rules(units, start)
     history = {}
     for unit in units:
-        zone = zone_for(unit)
-        waters = Bound(Where(), SENSOR, tuple(own_points[unit.pk]))
-        own_ids = {point.pk for point in waters.points}
-        own = tier_hours([(0, waters, each) for each in bindings if each.point_id in own_ids], zone)
-        system = tier_hours([(0 if each.system_id else 1, loop, each) for each in bindings
-                             if each.point_id in loop_points[unit.pk]
-                             or (unit.system_id and each.system_id == unit.system_id)], zone)
+        zone, own, system = zone_for(unit), [], []
+        for span in spans[unit.pk]:
+            for tier in span.tiers:
+                here, during = {point.pk for point in tier.points}, ((span.since, span.until),)
+                if tier.via == water_read.UNIT:
+                    waters = Bound(Where(), SENSOR, tier.points, during)
+                    own += [(0, waters, each) for each in bindings if each.point_id in here]
+                else:
+                    loop = Bound(Where(), SYSTEM_SENSOR, during=during)
+                    system += [(0 if each.system_id else 1, loop, each) for each in bindings
+                               if each.point_id in here or each.system_id == tier.owner.pk]
+        own, system = tier_hours(own, zone), tier_hours(system, zone)
         rule = serves.get(unit.pk)
         history[unit.pk] = {
             hour: picked for hour in sorted({*own, *system})
@@ -818,7 +819,8 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
     """The owner's decision of 2026-12-02 (review 10 of water-salinity-followups, R10-2; reviews 11 and 12): a unit marked
     fresh water (fresh water's 0 assumed for it: `read.assumed_salinity`), holding fish or active (R11-9), whose
     conductivity proves salt (`read.Context.proves_salt`) on the proofs of a salted run within the calendar window whose
-    first and last are more than `SALTED_SPREAD` apart (`_salted_run`), is a WARNING of the alarm system, one per unit
+    first and last are far enough apart (core.platform.salted_rules, `_salted_run`), is a WARNING of the alarm system, one
+    per unit
     (subject `system:unit:<unit>:looks_salted`), on its site, notified the usual way: "<unit>: This unit looks
     continuously salted; if salt is added continuously, set its water origin (a bath is a treatment and is not
     counted); a salt-free conductivity measured here ends this warning."
@@ -837,6 +839,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
     from farm.stock.dates import day_of, start_of
     fresh_units = [unit for unit in units if found_water.get(unit.pk) is not None and unit.pk not in unevaluated
                    and found_water[unit.pk].taken_as_fresh]
+    window, spread = platform.salted_rules() if fresh_units else (None, None)
     switched = _switched_to_fresh(fresh_units)
     states = {state.key: state for state in AlarmSubjectState.objects.filter(
         key__in=[f'system:{unit_subject(unit.pk, LOOKS_SALTED)}' for unit in fresh_units])}
@@ -847,7 +850,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
 
     def window_of(unit):
         """The calendar window's start on the unit's clock, the pass's day (R12-6), no earlier than its last switch."""
-        return max([start_of(day_of(now, unit) - (SALTED_WINDOW - timedelta(days=1)), unit),
+        return max([start_of(day_of(now, unit) - (window - timedelta(days=1)), unit),
                     *([switched[unit.pk]] if unit.pk in switched else [])])
 
     # The probe history of the units that have a probe now or an alarm open or pending, read at once and on its own: a
@@ -882,7 +885,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
                               + [(hour, proves, True) for hour, proves in hours.items()])
             proofs, evidence = _salted_run(measured)
             holds = ((found.holds_fish or unit.status == Tank.Status.ACTIVE)
-                     and bool(proofs) and proofs[-1] - proofs[0] > SALTED_SPREAD)
+                     and bool(proofs) and proofs[-1] - proofs[0] > spread)
             bad_at = proofs[0] if holds else None
         summary = ''
         if holds:

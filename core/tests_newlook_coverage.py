@@ -110,6 +110,7 @@ UNREACHED = {
     'reports:report_correct': POST,
     'reports:report_submit': POST,
     'sensors:chart_csv': FILE,
+    'sensors:deffeyes_frames': FRAGMENT,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
     'sensors:kept_loss_ack': POST,

@@ -36,6 +36,17 @@ def people(users):
 
 
 @register.filter
+def out_of_reach(reached):
+    """What there is to say of the people a task is for who never see it (tasks.read.reaching), a line per reason."""
+    lines = []
+    if reached is not None and reached.lost:
+        lines.append(_('Can no longer read tasks: %(names)s') % {'names': people(reached.lost)})
+    if reached is not None and reached.blind:
+        lines.append(_('Do not see this place, confidential work is done there: %(names)s') % {'names': people(reached.blind)})
+    return lines
+
+
+@register.filter
 def rule_text(series):
     """A recurring task's rule in words: "Every 2 weeks on Monday, Thursday at 08:00"."""
     count = series.interval

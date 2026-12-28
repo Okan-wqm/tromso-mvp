@@ -1,6 +1,8 @@
+from datetime import date, timedelta
+
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils.formats import date_format
@@ -9,7 +11,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 from core.models import AuditedModel, CodedMixin, TreeMixin, in_tree_order
 
 from .production_department import ProductionDepartment
-from .site import Site
+from .site import Site, zone_of
 
 
 class WaterFlow(models.TextChoices):
@@ -225,23 +227,65 @@ class System(CodedMixin, TreeMixin, AuditedModel):
         if errors:
             raise ValidationError(errors)
 
+    # How a changed parent was entered (farm.loops.Move, from the form), as a unit's system is (Tank). None: moved now.
+    loop_move = None
+
+    def save(self, *args, **kwargs):
+        """With what it was nested in over time (farm/loops.py): another parent is a move now, which the database writes,
+        unless the form said otherwise."""
+        stored = None if self._state.adding else type(self).all_objects.filter(pk=self.pk).values('parent_id').first()
+        if stored is None or stored['parent_id'] == self.parent_id:
+            super().save(*args, **kwargs)
+            return
+        from .. import loops
+        with transaction.atomic():
+            loops.write(self, zone_of(self.site))
+            super().save(*args, **kwargs)
+
+    def left(self):
+        """{unit id: [(first day, last day)]}: the units that were in it and are in it no more, on the days they were, by its
+        site's clock (farm/loops.py): their water of those days is read from it still."""
+        from .. import loops
+        zone, now = zone_of(self.site), set(self.tanks(manager='all_objects').values_list('pk', flat=True))
+        return {unit_id: [(stay.since.astimezone(zone).date() if stay.since else date.min,
+                           stay.until.astimezone(zone).date() if stay.until else date.max) for stay in stays]
+                for unit_id, stays in loops.stays_in([self.pk]).items() if unit_id not in now}
+
     def withdrawal_blockers(self):
         """Why the system is not deleted or restored now: its loop's samples count for the units in it without their own,
-        so a withdrawal that holds fish ever in them waits (farm.health.withdrawal.held_reached; the withdrawal gate's
-        rule, farm/apps.py)."""
+        and for those that were in it on the days they were (`left`), so a withdrawal that holds fish ever in them waits
+        (farm.health.withdrawal.held_reached; the withdrawal gate's rule, farm/apps.py)."""
         from ..health.withdrawal import held_reached
-        return held_reached(self.tanks(manager='all_objects').values_list('pk', flat=True))
+        return held_reached(self.tanks(manager='all_objects').values_list('pk', flat=True), left=self.left())
+
+    def _lived_in(self):
+        """Whether fish on the farm now lived in a unit while it was in the system (`left`)."""
+        from ..stock.read import Presence, present
+        left = self.left()
+        if not left:
+            return False
+        presence = Presence.of_units(left)
+        batches = {batch_id for unit_id, days in left.items() for first, last in days
+                   for batch_id in presence.batches.get(unit_id, ())
+                   if presence.during_between(unit_id, batch_id, max(first, date.min + timedelta(days=1)), last)}
+        return present('batch_id', batch_id__in=batches).exists()
 
     def delete_blockers(self):
-        """Fish in its units, and a withdrawal (`withdrawal_blockers`). A delete takes its units out of it (their link is
-        SET_NULL: core.softdelete), and its loop point and probes, whose water a unit without a sample of its own reads,
-        out of sight: never under live fish (behaviour catalogue 2-G9). A loop nested in it is asked the same, as the
-        delete takes it along. The units are neither named nor counted: the plan is read as the system, and a unit of a
+        """Fish in its units, fish that lived in units it had before, and a withdrawal (`withdrawal_blockers`). A delete
+        takes its units out of it (their link is SET_NULL: core.softdelete), and its loop point and probes, whose water a
+        unit without a sample of its own reads, on the days it was in it, out of sight: never under live fish (behaviour
+        catalogue 2-G9), nor out of the days behind them (FAC-1). A loop nested in it is asked the same, as the delete
+        takes it along. The units are neither named nor counted: the plan is read as the system, and a unit of a
         confidential experiment is not told about (core.softdelete._hide)."""
         from ..stock.read import present
-        holds_fish = present('unit_id', unit_id__in=self.tanks.values('pk')).exists()
-        return [*([gettext('Units in it hold fish: move or harvest them first, or take those units out of the '
-                           'system.')] if holds_fish else []), *self.withdrawal_blockers()]
+        reasons = []
+        if present('unit_id', unit_id__in=self.tanks.values('pk')).exists():
+            reasons.append(gettext('Units in it hold fish: move or harvest them first, or take those units out of the '
+                                   'system.'))
+        elif self._lived_in():
+            reasons.append(gettext('Fish on the farm lived in units of this system before those were moved out of it: the '
+                                   'water of that time is read from it. Set its status to Offline instead.'))
+        return [*reasons, *self.withdrawal_blockers()]
 
     @classmethod
     def in_tree_order(cls, wanted=None):

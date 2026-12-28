@@ -14,9 +14,11 @@ pages' notice ({% alarm_watch %}), the dead man (alarms/worker.py) and the worke
   escalation time (alarms/outbox.py): their people are not reached; or the alarm system's own alarm that alarms reach
   nobody has itself told nobody for that long (alarms/sources.py `untold`);
 - otherwise the alarms are checked and sent, the last pass `age` seconds ago."""
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db.models.functions import Now
 
 from core import elapsed
@@ -25,6 +27,41 @@ from .models import AlarmWorkerStatus, WorkerState
 
 NEVER, STOPPED, STALE, FAILING, SENDER, UNDELIVERABLE = (
     'never', 'stopped', 'stale', 'failing', 'sender', 'undeliverable')
+
+HIDDEN = '…'
+# The names a secret goes by, in a setting's name and in a text.
+_SECRET = r'passw|passphrase|pwd|secret|token|api.?key|credential|authorization|cookie'
+_HIDES = (
+    (re.compile(r'\b(\w[\w+.-]*://)\S+'), rf'\1{HIDDEN}'),                      # an address: its sign-in, its path's token
+    (re.compile(rf'(?i)([\w-]*(?:{_SECRET})[\w-]*)["\']?\s*[=:].*'), rf'\1{HIDDEN}'),        # what follows such a name
+    (re.compile(r'(?i)\b(bearer|basic)\s+\S+'), rf'\1 {HIDDEN}'),
+    (re.compile(r'\S+@\S+'), HIDDEN),                                           # name:password@host, an e-mail address
+    (re.compile(r'"[^"]*"|\'[^\']*\'|“[^”]*”'), HIDDEN),                         # a value quoted: a record's name
+    (re.compile(r'\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{16,}'), HIDDEN),        # a key or an id by its look
+)
+
+
+def _secrets(value, named=False):
+    """The texts held under a secret's name in `value`, walked down its dicts."""
+    if isinstance(value, dict):
+        for key, each in value.items():
+            yield from _secrets(each, bool(re.search(rf'(?i){_SECRET}|_key$', str(key))))
+    elif named and isinstance(value, str) and len(value) >= 4:
+        yield value
+
+
+def error_said(text):
+    """An error's text as it may be kept on the worker's row and shown to whoever reads the alarms: its first line, with
+    every secret this deployment holds, every address, sign-in, quoted value and key left out ("…"). An exception says
+    what it was given: a transport's address with its token, a password, a row's values (XCK-11). The whole of it is in
+    the worker's log."""
+    said = next((line.strip() for line in str(text).splitlines() if line.strip()), '')
+    held = _secrets({name: getattr(settings, name) for name in dir(settings) if name.isupper()})
+    for secret in sorted(set(held), key=len, reverse=True):
+        said = said.replace(secret, HIDDEN)
+    for pattern, instead in _HIDES:
+        said = pattern.sub(instead, said)
+    return said
 
 
 @dataclass(frozen=True)
@@ -40,6 +77,11 @@ class Watch:
     @property
     def checked(self):
         return not self.reason
+
+    @property
+    def error(self):
+        """The worker's last error as it may be shown ('' for none): a row written before `error_said` is cleaned too."""
+        return error_said(self.row.last_error) if self.row is not None else ''
 
 
 def state(name='alarms'):

@@ -12,7 +12,9 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
+from core import platform
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.fields import LinesField
 from core.widgets import DayInput, DependentSelect, NONE
 from farm.models import Batch, Site, Tank
 from farm.models.site import zone_of
@@ -189,21 +191,27 @@ class TaskForm(PlaceForm):
                 'batch': batch.code, 'place': places.label(place)})
         return cleaned
 
+    def save(self, commit=True):
+        """An edit makes the task a person's, no longer only its recurring task's plan (Task.touch)."""
+        if not self.instance._state.adding:
+            self.instance.touch()
+        return super().save(commit)
+
 
 class CompleteForm(forms.Form):
-    note = forms.CharField(label=_('Completion note'), max_length=1000, required=False,
-                           widget=forms.Textarea(attrs={'rows': 3}),
-                           help_text=_('Optional: what was done or found, e.g. “2 dead fish removed”.'))
+    note = LinesField(label=_('Completion note'), max_length=1000, required=False,
+                      widget=forms.Textarea(attrs={'rows': 3}),
+                      help_text=_('Optional: what was done or found, e.g. “2 dead fish removed”.'))
 
 
 class CancelForm(forms.Form):
-    reason = forms.CharField(label=_('Reason for cancelling'), max_length=500, widget=forms.Textarea(attrs={'rows': 3}),
-                             help_text=_('E.g. “the unit was emptied”. The task stays among the completed ones with '
-                                         'this reason, and can be reopened.'))
+    reason = LinesField(label=_('Reason for cancelling'), max_length=500, widget=forms.Textarea(attrs={'rows': 3}),
+                        help_text=_('E.g. “the unit was emptied”. The task stays among the completed ones with '
+                                    'this reason, and can be reopened.'))
 
 
 class NoteForm(forms.Form):
-    body = forms.CharField(label=_('Note'), max_length=TaskNote.MAX_LENGTH, widget=forms.Textarea(attrs={'rows': 2}))
+    body = LinesField(label=_('Note'), max_length=TaskNote.MAX_LENGTH, widget=forms.Textarea(attrs={'rows': 2}))
 
 
 # ---- checklists ------------------------------------------------------------------------------------------
@@ -275,9 +283,8 @@ class TaskSeriesForm(PlaceForm):
             'weekdays': _('The days of the week it is due.'),
             'day_of_month': _('1 to 31; in a shorter month the 29th, 30th and 31st fall on its last day.'),
             'due_time': _('Optional: from this time on the due day a task is overdue.'),
-            'starts_on': _('Its tasks are made from this day on, up to two weeks ahead.'),
             'ends_on': _('Optional: no tasks after this day.'),
-            'is_active': _('Untick to pause it: its tasks from today on that nobody has started are removed, and '
+            'is_active': _('Untick to pause it: its tasks from today on that nobody has touched are removed, and '
                            'none are made until it is ticked again.'),
         }
         widgets = {
@@ -290,6 +297,8 @@ class TaskSeriesForm(PlaceForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['starts_on'].help_text = _('Its tasks are made from this day on, up to %(days)s days ahead.') % {
+            'days': platform.task_ahead_days()}
         frequency = self.current('frequency') or Frequency.WEEKLY
         if frequency != Frequency.WEEKLY:
             del self.fields['weekdays']

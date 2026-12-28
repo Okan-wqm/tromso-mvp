@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
 
+from core import platform
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
 from core.fields import StoredJSONField
@@ -139,8 +140,6 @@ class DeviceForm(CodedFormMixin, TabbedForm):
         help_texts = {
             'topic': gettext_lazy('The topic the device publishes on, as its maker or integrator set it. No “#”; one '
                                   '“+” may stand for a level the device fills in (its serial number).'),
-            'expected_interval_s': gettext_lazy('How often the device sends a message. Offline after three times this '
-                                                'without one.'),
             'equipment': gettext_lazy('The piece of equipment this device is, if it is one on the Equipment tab.'),
             'credential': gettext_lazy('The broker credential the device publishes with; one gateway may serve many '
                                        'devices.'),
@@ -151,6 +150,9 @@ class DeviceForm(CodedFormMixin, TabbedForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['expected_interval_s'].help_text = _(
+            'How often the device sends a message. Offline after %(times)s times this without one.') % {
+            'times': platform.device_offline_intervals()}
         self.fields['site'].queryset = Site.objects.order_by('name')
         self.fields['equipment'].queryset = Equipment.objects.order_by('code')
         self.fields['credential'].queryset = Credential.objects.order_by('username')

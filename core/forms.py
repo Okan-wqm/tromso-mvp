@@ -183,6 +183,10 @@ PLATFORM_TABS = [
                                    'feed_plan_order_margin_days']),
     ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
+    ('reports', _('Reports'), ['report_weighing_days', 'duty_soon_days']),
+    ('tasks', _('Tasks'), ['task_ahead_days']),
+    ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
+    ('sensors', _('Sensors'), ['device_offline_intervals']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
     ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
 ]
@@ -262,6 +266,25 @@ class PlatformSettingsForm(TabbedForm):
             'probe_sample_tolerance_c': _('When a probe’s daily mean and the same day’s water samples differ by more '
                                           'than this, the withdrawal says so; the lower always counts. 0 to 10 °C; 1.0 '
                                           'until you set another.'),
+            'report_weighing_days': _('The monthly biomass report takes a unit’s measured weight when it was weighed at '
+                                      'most this many days before the month’s end; weighed longer ago, it takes the '
+                                      'weight worked out from the feeding, and says so. Filed reports stay as they were '
+                                      'filed. 1 to 366; 30 until you set another.'),
+            'duty_soon_days': _('How many days before its deadline a yearly duty outside this system is marked as due '
+                                'soon on Reports. 1 to 366; 60 until you set another.'),
+            'task_ahead_days': _('How many days ahead the tasks of a recurring task are made. Fewer days: the tasks '
+                                 'already made stay. 1 to 366; 14 until you set another.'),
+            'oxygen_tolerance_pct': _('When an oxygen is typed in mg/L and in % and the two disagree by more than this at '
+                                      'the sample’s temperature and salinity, the water page says to check the meter, '
+                                      'and neither is judged. 1 to 100; 10 until you set another.'),
+            'salted_window_days': _('A unit marked fresh water gives the warning “looks salted” when its conductivity '
+                                    'proves salt more than once within this many days, today included. 2 to 31; 7 '
+                                    'until you set another.'),
+            'salted_spread_hours': _('And only when the first and the last of those proofs are more than this many hours '
+                                     'apart, so one salt bath never warns. 1 to 720, and fewer than the days above hold; '
+                                     '24 until you set another.'),
+            'device_offline_intervals': _('A sensor device is offline when nothing came from it for this many of its '
+                                          'expected intervals. 1 to 100; 3 until you set another.'),
             'feed_plan_margin_days': _('The feed plan counts a batch’s feed until the day its target weight is reached '
                                        'and this many days more, a safety margin for a harvest later than planned. 0 '
                                        'to 365; 10 until you set another.'),

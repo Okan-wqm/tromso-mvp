@@ -10,8 +10,9 @@ from core import audit, formpanels, listprops as L
 from core.dates import company_zone
 from core.crud import Resource, filter_by
 from farm.models import Species
+from farm.models.species import with_linked_species
 
-from .. import words
+from .. import checking, words
 from ..forms import KnowledgeEntryForm
 from ..models import Document, KnowledgeEntry, SourceKind, Topic
 from ..search import search_entries
@@ -51,16 +52,17 @@ class KnowledgeEntryResource(Resource):
         blocks = [state]
         if cls.allows('change') and view.request.user.has_perm(cls.perm('change')):
             action = reverse('knowledge:entry_review', args=[entry.pk])
+            source = [('source_version', entry.document.version)] if entry.document_id else []
             if reviewed:
                 blocks.append(formpanels.post(action, words.BACK_TO_DRAFT, [('version', entry.version), ('status', 'draft')]))
             blocks += [formpanels.post(action, words.REVIEW_IT_AGAIN if reviewed else words.MARK_AS_REVIEWED,
-                                       [('version', entry.version), ('status', 'reviewed')], primary=True),
+                                       [('version', entry.version), ('status', 'reviewed'), *source], primary=True),
                        formpanels.help_text(words.REVIEWING_SAYS_THE_STATEMENT_AND_ITS)]
         return [formpanels.panel('review', words.REVIEW, blocks)]
 
     @classmethod
     def queryset(cls):
-        return KnowledgeEntry.objects.select_related('document', 'reviewed_by', 'created_by').prefetch_related('species')
+        return with_linked_species(KnowledgeEntry.objects.select_related('document', 'reviewed_by', 'created_by'))
 
     @classmethod
     def search(cls, objects, query):
@@ -127,7 +129,7 @@ class KnowledgeEntryResource(Resource):
             'rows': [L.row(entry.pk, {
                 'statement': L.cell(entry, href=view.url('detail', entry.pk), strong=True, sub=[added(entry)]),
                 'topics': L.cell(', '.join(str(each) for each in entry.topic_labels())),
-                'species': L.cell(', '.join(species.common_name for species in entry.species.all()) or '–'),
+                'species': L.cell(entry.species_names() or '–'),
                 'source': L.cell(entry.source_label(), sub=[entry.get_source_kind_display()]),
                 'status': L.cell(chip=L.chip(L.BADGE_CHIP.get(entry.status, 'neutral'), entry.get_status_display()),
                                   sub=[entry.reviewed_by or '']),
@@ -156,6 +158,8 @@ class KnowledgeEntryResource(Resource):
         if getattr(entry, 'returned_to_draft', False):
             messages.warning(request, gettext('It was reviewed; after this change it is a draft again, until it is '
                                               'reviewed anew.'))
+        for doubt in checking.doubts(entry):
+            messages.warning(request, doubt)
 
 
 def _is_uuid(text):

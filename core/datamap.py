@@ -678,8 +678,14 @@ class Map:
             entry.update(read_by=reads.areas(readers), shown_at=seen_at, unread='', unseen='')
             typed = entry['how'] in ('form', 'dynamic')
             words = isinstance(column, (models.CharField, models.TextField)) and not column.choices
-            wants_reader = not keeping and not readers and not (words and seen_at)
-            wants_page = not keeping and typed and not seen_at
+
+            def wants(readers, seen_at):
+                return (not keeping and not readers and not (words and seen_at), not keeping and typed and not seen_at)
+            wants_reader, wants_page = wants(readers, seen_at)
+            # an entry goes on sure proof alone
+            sure = [] if keeping else reads.of(model, column, sure=True)
+            sure_at = [*record_pages(model, column), *reads.areas(reads.pages(sure))]
+            still = dict(zip(('unread', 'unseen'), wants(sure, sure_at)))
             for reason, wanted, name, what in ((unread, wants_reader, 'unread', 'read by nothing but its form and the log'),
                                                (unseen, wants_page, 'unseen', 'typed by people and shown on no page')):
                 if reason is not None:
@@ -689,11 +695,11 @@ class Map:
                         f'{label}.{column.name} is {what}: give it its reader or its page, or say why in {where}: '
                         f'Screen({name}={{{column.name!r}: ...}}).')
                 # information about a column pages alone draw is no reader's work: it stays true
-                if reason is not None and not wanted and not (
+                if reason is not None and not still[name] and not (
                         reason.kind == 'information' and set(readers) <= set(reads.pages(readers))):
                     self.reading_problems.append(
                         f'{label}.{column.name} has {"a reader" if name == "unread" else "a page"} now '
-                        f'({", ".join((readers if name == "unread" else seen_at)[:3]) or "it is record keeping"}): remove it from '
+                        f'({", ".join((sure if name == "unread" else sure_at)[:3]) or "it is record keeping"}): remove it from '
                         f'Screen.{name} in {where}.')
         for name in {*screen.unread, *screen.unseen} - set(by_name):
             self.reading_problems.append(f'{label}: Screen.unread or unseen names {name!r}, which is no column of the table.')

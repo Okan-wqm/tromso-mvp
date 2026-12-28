@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils.html import escape
 
 from core.models import AuditLog
+from farm import withdrawal_gate
 
 from ..models import StockOperation
 from ..stock import read, services
@@ -183,7 +184,7 @@ class EnterAgainPageTests(EnteredAgainCase):
                 if 'handling_ack' in opened.context['form'].fields:
                     data['handling_ack'] = opened.context['form'].handling.fingerprint
                 answer = self.client.post(items[operation.pk]['again_url'], data, headers=MODAL)
-                self.assertEqual(answer.status_code, 200, answer.context and answer.context['form'].errors)
+                self.assertEqual(answer.status_code, 204, answer.context and answer.context['form'].errors)
                 again = StockOperation.objects.get(replaces=operation)
                 self.assertEqual(shape(again), said)
                 items, _page = self.drawer()
@@ -212,7 +213,8 @@ class EnterAgainPageTests(EnteredAgainCase):
         self.assertEqual(self.drawer()[0][weighed.pk]['again_url'], '')
         self.user.groups.set([role('Recorder', 'view_stockoperation', 'add_stockoperation')])
         self.assertIn(str(weighed.pk), self.drawer()[0][weighed.pk]['again_url'])
-        StockOperation.all_objects.filter(pk=weighed.pk).update(date=self.today - timedelta(days=60))
+        with withdrawal_gate.opened('test fixture: a row as an older version left it'):
+            StockOperation.all_objects.filter(pk=weighed.pk).update(date=self.today - timedelta(days=60))
         self.assertEqual(self.drawer()[0][weighed.pk]['again_url'], '')
 
     def test_an_address_that_names_nothing_to_enter_again_opens_the_dialog_empty(self):

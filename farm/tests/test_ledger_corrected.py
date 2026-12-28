@@ -13,6 +13,8 @@ from decimal import Decimal
 
 from django.urls import reverse
 
+from farm import withdrawal_gate
+
 from ..models import StockOperation, Tank
 from ..models.stock import AdjustmentReason
 from ..stock import integrity, read, services
@@ -47,7 +49,8 @@ class LedgerTestCase(StockTestCase):
 
     def as_before(self, operation):
         """`operation` voided past the service, as a ledger written before the rule holds it."""
-        StockOperation.objects.filter(pk=operation.pk).update(is_deleted=True, void_reason='typed on the wrong unit')
+        with withdrawal_gate.opened('test fixture: a row as an older version left it'):
+            StockOperation.objects.filter(pk=operation.pk).update(is_deleted=True, void_reason='typed on the wrong unit')
 
 
 class GradedWholeTests(LedgerTestCase):

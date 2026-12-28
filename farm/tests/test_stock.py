@@ -610,7 +610,8 @@ class TransferTests(StockTestCase):
         self.assertEqual((self.fish(self.t1), Tank.objects.get(pk=self.t1.pk).status), (0, 'fallow'))
         services.void(self.user, operation, 'Wrong unit')
         self.assertEqual((self.fish(self.t1), self.fish(self.t2)), (2000, 0))
-        self.assertEqual([Tank.objects.get(pk=unit.pk).status for unit in (self.t1, self.t2)], ['active', 'fallow'])
+        self.assertEqual([Tank.objects.get(pk=unit.pk).status for unit in (self.t1, self.t2)],
+                         ['active', 'preparing'])               # each as it was before the move (audit STK-7)
         self.assertStockAddsUp()
 
     def test_what_a_transfer_cannot_do(self):

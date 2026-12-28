@@ -3,7 +3,9 @@ in quarantine made it "active", its quarantine and its reason gone unsaid; the v
 it "fallow" though it was being prepared. The status each operation moves a unit from is kept on its line."""
 from decimal import Decimal
 
+from core.audit import message
 from core.models import AuditLog
+from farm import withdrawal_gate
 
 from ..models import StockMovement, Tank
 from ..models.tank import Status
@@ -88,7 +90,8 @@ class StatusPutBackTests(StockTestCase):
         batch = self.stock()
         self.set_status(Status.QUARANTINE, 'IPN suspected')
         harvest = self.harvest(batch)
-        StockMovement.objects.update(status_before='', status_reason_before='')
+        with withdrawal_gate.opened('test fixture: a row as an older version left it'):
+            StockMovement.objects.update(status_before='', status_reason_before='')
         services.void(self.user, harvest, 'the wrong unit')
         self.assertEqual(self.status(), ('active', ''))
 
@@ -97,8 +100,8 @@ class StatusPutBackTests(StockTestCase):
         batch = self.stock()
         harvest = self.harvest(batch)
         entries = AuditLog.objects.filter(entity_id=str(self.t1.pk), action='update').order_by('pk')
-        self.assertEqual(entries.last().changes, {'Status': ['Active', 'Fallow'],
+        self.assertEqual(entries.last().changes, {'Status': [message('Active'), message('Fallow')],
                                                   'Stock operation': [None, services.label(harvest)]})
         services.void(self.user, harvest, 'the wrong unit')
-        self.assertEqual(entries.last().changes, {'Status': ['Fallow', 'Active'],
+        self.assertEqual(entries.last().changes, {'Status': [message('Fallow'), message('Active')],
                                                   'Voided stock operation': [None, services.label(harvest)]})

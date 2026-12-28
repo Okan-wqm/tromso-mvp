@@ -136,6 +136,15 @@ class DataMapTests(SimpleTestCase):
                 self.assertEqual(readers.of(ProbeDay, column), ['farm/page.py'])
                 self.assertEqual(readers.of(ProbeDay, column, sure=True), sure)
 
+    def test_a_part_a_tabs_page_draws_reads_its_table(self):
+        """How a report was filed is drawn by a part its page and its paper share, and the map said nobody sees it. The parts of
+        the pages every tab starts with are no table's own: they would answer for every `note` there is."""
+        from reports.models import Report
+        channel = readers.of(Report, Report._meta.get_field('channel'))
+        self.assertIn('templates/reports/_standing.html', readers.pages(channel))
+        said = readers.readings()['templates/crud/_read_parts.html'].said
+        self.assertEqual({word for word in said if word.endswith('.html')}, {'crud/_read_parts.html'})
+
     def test_a_reader_is_a_file_that_takes_the_value(self):
         def names(text, path='farm/stock/read.py'):
             reading = readers.Reading()

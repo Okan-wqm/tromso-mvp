@@ -119,9 +119,9 @@ class EnteredAgain:
 
 def acknowledgement():
     return forms.BooleanField(
-        label=_('Stock above the max density or biomass'), required=False,
-        help_text=_('The unit will hold more fish than its max density allows, or its system more than its max biomass. Tick '
-                    'it only when that is meant, e.g. for a few days before a split.'))
+        label=_('Go above what the unit or its system may hold'), required=False,
+        help_text=_('The unit will hold more fish than its max density allows or than one unit at sea may hold, or its system '
+                    'more than its max biomass. Tick it only when that is meant, e.g. for a few days before a split.'))
 
 
 def size_mix_acknowledgement():
@@ -140,6 +140,14 @@ def water_type_acknowledgement():
         label=_('Put the fish in this water'), required=False,
         help_text=_('Tick it only when the unit and the fish are right. When the species does live in this water, mark it on '
                     'Species, and it is not asked again.'))
+
+
+def fallow_acknowledgement():
+    """The box that puts the first production fish on a site at sea before its fallow is over (farm/stock/at_sea.py)."""
+    return forms.BooleanField(
+        label=_('Put fish on the site before its fallow is over'), required=False,
+        help_text=_('Tick it only when Mattilsynet has allowed a shorter fallow for this site, or when these fish belong to '
+                    'the production cycle that was there. The tick is kept with the operation.'))
 
 
 class Acknowledged:
@@ -535,8 +543,9 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
     water_type_ack = water_type_acknowledgement()
+    fallow_ack = fallow_acknowledgement()
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
     service_fields = {'date': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
                       'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
@@ -562,7 +571,7 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     field_order = ['species', 'input_stage', 'input_date', 'count', 'avg_weight_g', 'origin', 'provenance',
                    'supplier', 'supplier_batch_ref', *MEDICINE_FIELDS, 'strain', 'year_class', 'name',
                    'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack',
-                   'water_type_ack']
+                   'water_type_ack', 'fallow_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -611,7 +620,8 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], year_class=data['year_class'], ack=data['over_capacity_ack'],
-            size_mix_ack=data['size_mix_ack'], water_type_ack=data['water_type_ack'], replaces=data['replaces'],
+            size_mix_ack=data['size_mix_ack'], water_type_ack=data['water_type_ack'],
+            fallow_ack=data['fallow_ack'], replaces=data['replaces'],
             answer=self.answer, token=data['token'], withdrawal_ack=data['withdrawal_ack'], disease=self.disease,
             **{name: data[name] for name in MEDICINE_FIELDS})
 
@@ -634,7 +644,7 @@ class OpeningBalanceForm(BatchInputForm):
     field_order = ['species', 'input_stage', 'input_date', 'year_class', 'day', 'count', 'avg_weight_g', 'document',
                    'origin', 'provenance', 'supplier', 'supplier_batch_ref', *MEDICINE_FIELDS, 'strain', 'name',
                    'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack',
-                   'water_type_ack']
+                   'water_type_ack', 'fallow_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, unit=unit, **kwargs)
@@ -659,7 +669,8 @@ class OpeningBalanceForm(BatchInputForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            water_type_ack=data['water_type_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'],
+            water_type_ack=data['water_type_ack'],
+            fallow_ack=data['fallow_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], **{name: data[name] for name in MEDICINE_FIELDS})
 
 
@@ -811,14 +822,15 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
     water_type_ack = water_type_acknowledgement()
+    fallow_ack = fallow_acknowledgement()
 
     handling_kind = HandlingKind.TRANSPORT
     plan_kind = HandlingPlanItem.Kind.TRANSPORT
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', *DISEASE_FIELDS, 'unusual_ack')
-    field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack']
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
+    field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack']
 
     def save(self, user, rows):
         data = self.cleaned_data
@@ -826,7 +838,8 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
             user, source=self.unit, batch=data['batch'], day=data['date'],
             legs=[(row['unit'], row['count']) for row in rows], reason=data['reason'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            water_type_ack=data['water_type_ack'], handling_ack=data['handling_ack'],
+            water_type_ack=data['water_type_ack'],
+            fallow_ack=data['fallow_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
@@ -844,14 +857,15 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
     water_type_ack = water_type_acknowledgement()
+    fallow_ack = fallow_acknowledgement()
 
     handling_kind = HandlingKind.GRADING
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack', *DISEASE_FIELDS, 'unusual_ack')
     field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack',
-                   'water_type_ack']
+                   'water_type_ack', 'fallow_ack']
 
     def save(self, user, rows):
         data = self.cleaned_data
@@ -860,7 +874,8 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
             outputs=[(row['unit'], row['count'], row['avg_weight_g'], row['size_class'].strip()) for row in rows],
             remainder_avg_weight_g=data['remainder_avg_weight_g'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            water_type_ack=data['water_type_ack'], handling_ack=data['handling_ack'],
+            water_type_ack=data['water_type_ack'],
+            fallow_ack=data['fallow_ack'], handling_ack=data['handling_ack'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
 

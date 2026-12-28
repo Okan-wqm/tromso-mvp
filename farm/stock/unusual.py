@@ -155,8 +155,9 @@ def _together(lots, book):
 
 
 def _too_large(lots, day, book, mean, expected, limit):
-    """The lots of a grading heavier than the largest so many of the unit's fish can be: a small lot typed ten times too
-    heavy hardly moves the average of them all. The mean of the largest share p of fish whose weights are normally spread
+    """The small lots of a grading heavier than the largest so many of the unit's fish can be: a small lot typed ten times
+    too heavy hardly moves the average of them all, a large one takes it over the limit. Small: nine times its share, what
+    a zero too many adds to the average, is within the limit. The mean of the largest share p of fish whose weights are normally spread
     lies i spreads above the mean of all, i = φ(z)/p (the selection intensity: Falconer & Mackay, Introduction to
     Quantitative Genetics, 4th ed. 1996, ch. 11). The spread is the farm's limit, wider than the 20 to 30 % farmed fish of
     one batch have; under the limit itself nothing is asked. `mean`: the heavier of the estimate and what the lots average
@@ -164,7 +165,7 @@ def _too_large(lots, day, book, mean, expected, limit):
     def most(mean, lot):
         share, normal = -lot.count_delta / book, NormalDist()
         return mean * (1 + Decimal(limit * max(1, normal.pdf(normal.inv_cdf(1 - share)) / share)) / 100)
-    heavy = [lot for lot in lots if 0 < -lot.count_delta < book and _entered(lot) > most(mean, lot)]
+    heavy = [lot for lot in lots if 0 < 900 * -lot.count_delta <= limit * book and _entered(lot) > most(mean, lot)]
     if heavy:
         stock = read.stock_on([heavy[0].unit], day).get(heavy[0].unit.pk)
         share = next((each for each in stock.shares if each.batch.pk == heavy[0].batch.pk), None) if stock else None

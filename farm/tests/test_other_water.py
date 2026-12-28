@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from core.models import AuditLog
 
+from .. import withdrawal_gate
 from ..models import StockOperation
 from ..stock import services
 from .test_stock import StockTestCase, make_unit
@@ -34,13 +35,13 @@ class OtherWaterTests(StockTestCase):
         operation = StockOperation.objects.latest('created_at')
         self.assertTrue(operation.water_type_ack)
         entry = AuditLog.objects.filter(entity_type='stock operation', action='create').latest('created_at')
-        self.assertEqual((entry.changes[LABEL], entry.severity), ([None, 'Yes'], 'critical'))
+        self.assertEqual((entry.changes[LABEL], entry.severity), ([None, {'msgid': 'Yes'}], 'critical'))
         return said['water_type_ack']
 
     def test_a_stocking_into_other_water_is_asked_about_stored_and_logged(self):
         said = self.asked(self.stock, unit=self.salt, count=50, days_ago=2, species=self.trout)
-        self.assertEqual(said, ['The water of S-01 is “Saltwater”, and Rainbow trout is not marked for it (Species: Fresh '
-                                'water). Check the unit and the fish, or tick the box below to go on.'])
+        self.assertEqual(said, ['The water of S-01 is “Saltwater”, and Rainbow trout (RBT) is not marked for it (Species: '
+                                'Fresh water). Check the unit and the fish, or tick the box below to go on.'])
 
     def test_a_transfer_and_a_grading_and_an_opening_balance_too(self):
         self.asked(services.record_transfer, self.user, source=self.t1, batch=self.trouts, day=self.day(4),
@@ -69,10 +70,11 @@ class OtherWaterTests(StockTestCase):
         self.stock(unit=self.t2, count=50, days_ago=2, water_type_ack=True)
         self.assertFalse(StockOperation.objects.latest('created_at').water_type_ack)
 
+    @withdrawal_gate.opened('test fixture: a stock operation written straight in the database')
     def test_the_database_keeps_it_to_the_operations_that_put_fish_into_water(self):
-        dead = self.mortality(self.trouts, 5)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            StockOperation.all_objects.filter(pk=dead.pk).update(water_type_ack=True)
+        with self.assertRaisesMessage(IntegrityError, 'chk_stock_operations_water_type_ack_on_placing'), \
+                transaction.atomic():
+            StockOperation.objects.create(kind='mortality', date=self.today, water_type_ack=True)
 
     def test_the_dialog_asks_with_its_box_and_the_drawer_and_the_list_say_it(self):
         url = reverse('farm:stock_transfer', args=[self.t1.pk])

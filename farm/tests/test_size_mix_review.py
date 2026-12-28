@@ -122,7 +122,7 @@ class VoidTests(SizeMixTestCase):
         self.assertEqual(set(self.refused(services.void, self.user, self.out, 'typo')), {'over_capacity_ack'})
         services.void(self.user, self.out, 'typo', ack=True)
         entry = AuditLog.objects.get(entity_id=str(self.out.pk), action='void')
-        self.assertEqual(entry.changes['Above the max density or the system’s max biomass, accepted'], [None, 'Yes'])
+        self.assertEqual(entry.changes['More fish than the unit or its system may hold, accepted'], [None, 'Yes'])
 
     def test_the_void_dialog_shows_the_box_asked_for(self):
         self.small(self.t1, weight='78', days_ago=3)
@@ -180,7 +180,7 @@ class LumpfishOfTheirOwnTests(CleanerFishTestCase):
     """F4: lumpfish alone in a hatchery tank are that tank's production fish: a missing feeding table is a real gap."""
 
     def test_lumpfish_alone_keep_the_warnings_and_beside_salmon_lose_them(self):
-        hatch = make_unit('H-01', self.hall)
+        hatch = make_unit('H-01', self.hall, water_type='saltwater')          # lumpfish live in sea water
         batch = self.stock(hatch, count=5000, weight='2', days_ago=5, species=self.lump)
         self.record(kilos='0.5', days_ago=1, unit=hatch, target='cleaner_fish')
         response = self.client.get(reverse('farm:meal_board'), {'site': self.bergen.pk})

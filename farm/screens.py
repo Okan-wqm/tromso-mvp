@@ -105,6 +105,8 @@ SCREENS = {
                                       'stored on the stocking operation',
                       'water_type_ack': "the person's acknowledgement of water the species is not marked for: stored on the "
                                         'stocking operation',
+                      'fallow_ack': "the person's acknowledgement of a site at sea stocked before its fallow is over: stored on "
+                                    'the stocking operation',
                       'listed_disease_ack': "the person's going on although a listed disease is suspected or confirmed "
                                             'at the site: stored on the stocking operation',
                       'mattilsynet_permission': "Mattilsynet's permission for it: stored on the stocking operation",

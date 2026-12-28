@@ -34,6 +34,9 @@ BETWEEN_TWO_BANDS_THE_FCR = _('Each band’s FCR, uneaten share and SFR sit at t
                               'edge; with “Step at the band edge” it is the fish’s own band’s. The rule is chosen '
                               'per quantity on the General tab. The FCR on feed given is the FCR divided by the share '
                               'eaten.')
+A_BAND_OF_ZERO_BESIDE_ANOTHER = _('A band with 0 % at a temperature gives nothing only with “Step at the band edge”: with “Smooth '
+                                  'between bands” fish between its middle and the next band’s still get part of that '
+                                  'band’s SFR.')
 VALUES_USED_OVER_THE_WEIGHT = _('Values used over the fish’s weight')
 THE_VALUES_THE_TABLE_GIVES = _('What the stored table gives fish of each weight, worked out by the rule the rations and '
                                'the production plan use: at each band’s lower weight and at the weight where the '

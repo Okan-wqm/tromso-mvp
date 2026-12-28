@@ -5,19 +5,22 @@ console, and the recipient rules as a tab."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
 from core import access, navigation
 from core.dates import company_zone
+from core.island_props import props_of
 from core.models import AuditLog
+from farm.models import WaterLimit
 from farm.tests.helpers import role
 from sensors import bindings
 from sensors.models import AlarmEvent, AlarmRule
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
 from .. import services
-from ..models import Acknowledgement, RecipientRule
+from ..models import Acknowledgement, Alarm, AlarmClearance, RecipientRule
 from . import NOTHING_CONNECTED, AlarmsCase
 from core.testing import delete_confirmed
 
@@ -132,6 +135,39 @@ class PageTests(AlarmsCase):
                                reverse('alarms:alarm_detail', args=[self.alarm.pk]))
         self.assertContains(self.client.get(reverse('alarms:alarm_list'), {'state': 'all'}),
                             reverse('alarms:alarm_detail', args=[self.alarm.pk]))
+
+    def assert_why(self, alarm, why):
+        """Both looks say why `alarm` cleared: twice on its page (its state, its history), and under its time in the list."""
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('alarms:alarm_detail', args=[alarm.pk]), {'ui': look})
+            self.assertContains(page, f'Cleared: {why}', count=2)
+        listed = reverse('alarms:alarm_list')
+        old, new = (self.client.get(listed, {'state': 'all', 'ui': look}) for look in ('classic', 'next'))
+        self.assertContains(old, f'<span class="row-sub">{why}</span>')
+        rows = props_of(new.content.decode(), 'list-page')['table']['rows']
+        [row] = [row for row in rows if row['key'] == str(alarm.pk)]
+        self.assertEqual(row['cells']['cleared']['sub'], [why])
+
+    def test_a_cleared_alarm_says_why_it_cleared(self):
+        """The cause was stored and logged, and the pages said "Cleared" alone: the value came back, or the limit was taken
+        away and the water is as it was."""
+        self.client.force_login(self.desk)
+        self.assertNotContains(self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk])), 'Cleared')
+        self.sample(7.0, hours=0.5)
+        self.loop(minutes=1)
+        self.loop(minutes=2)
+        self.assert_why(self.alarm, 'Back inside the limit')
+        self.sample(5.5, hours=0.25)
+        self.loop(minutes=3)
+        again = Alarm.objects.get(severity='critical', source='water_limit', clearance__isnull=True)
+        WaterLimit.objects.get(parameter='ph').soft_delete(self.keeper)
+        self.loop(minutes=4)
+        self.assert_why(again, 'The water limit was removed')
+
+    def test_no_clearance_is_kept_without_a_reason_the_pages_can_say(self):
+        for cause in ('', 'other'):
+            with self.subTest(cause=cause), self.assertRaises(IntegrityError), transaction.atomic():
+                AlarmClearance.objects.create(alarm=self.alarm, cleared_at=self.now, cause=cause)
 
     def test_recipient_rules_are_a_tab_with_its_log(self):
         self.client.force_login(self.desk)

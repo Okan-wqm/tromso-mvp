@@ -7321,7 +7321,8 @@ from which device, how late) is logged. The server side is built; the push trans
   moved values, cross review F2), for the off-delay; at once when the unit has no fish ("no fish in the unit any more") or
   its fish no limit row ("the water limit was removed", the log entry naming the row, who removed it and when, F12). A value that only goes
   stale never clears it. While the live sources cannot be read nothing clears, and that is a critical system alarm of its
-  own, restored when they answer (defect 3). A clearance says why. The timers are each subject's row
+  own, restored when they answer (defect 3). A clearance says why, on the alarm's page (its state and its history) and under
+  its time in the list, in the cause's one name (`ClearCause`; the database keeps no clearance without one). The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
   A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.alarms._over_for`,

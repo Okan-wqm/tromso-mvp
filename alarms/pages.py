@@ -26,7 +26,7 @@ def severity(alarm):
 
 
 def alarm_list_props(request, page, state, label):
-    """Alarms: open ones first, each with its severity, what and where, when it opened and cleared, whether anyone could be
+    """Alarms: open ones first, each with its severity, what and where, when it opened, when and why it cleared, whether anyone could be
     notified and at which level, and whether it was acknowledged. An open alarm's row carries its severity's edge."""
     def what(alarm):
         snoozed = (_('Snoozed until %(until)s') % {'until': moment(alarm.snoozed_until, alarm.site)}
@@ -36,7 +36,7 @@ def alarm_list_props(request, page, state, label):
 
     def cleared(alarm):
         if alarm.is_cleared:
-            return L.cell(moment(alarm.clearance.cleared_at, alarm.site))
+            return L.cell(moment(alarm.clearance.cleared_at, alarm.site), sub=[alarm.clearance.get_cause_display()])
         return L.cell(chip=L.chip('neutral', _('Open')))
 
     def notified(alarm):

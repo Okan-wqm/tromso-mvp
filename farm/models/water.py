@@ -12,6 +12,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Round
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
+from core.dates import day_name, moment_name
 from core.models import ActiveManager, AuditedModel, SealedManager
 
 from ..water import parameters
@@ -248,7 +249,7 @@ class WaterMeasurement(AuditedModel):
         indexes = [models.Index(fields=['point', '-measured_at'], name='water_meas_point_time_idx')]
 
     def __str__(self):
-        return f'{self.point} · {local_time(self.measured_at, self.point):%Y-%m-%d %H:%M}'
+        return f'{self.point} · {moment_name(local_time(self.measured_at, self.point))}'
 
     def values(self):
         """{code: value} of the parameters measured."""
@@ -448,7 +449,7 @@ class ProbeDay(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.point or self.system} · {self.day:%Y-%m-%d} · #{self.channel_no}: {self.mean_c} °C'
+        return f'{self.point or self.system} · {day_name(self.day)} · #{self.channel_no}: {self.mean_c} °C'
 
 
 class ProbeDayClosing(models.Model):
@@ -474,4 +475,4 @@ class ProbeDayClosing(models.Model):
         constraints = [models.UniqueConstraint(fields=['timezone', 'day'], name='uq_probe_day_closings')]
 
     def __str__(self):
-        return f'{self.timezone} · {self.day:%Y-%m-%d}'
+        return f'{self.timezone} · {day_name(self.day)}'

@@ -18,6 +18,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
+from core.dates import day_name
 from core.models import AuditedModel, SealedManager
 from core.sealing import SealedMixin
 
@@ -387,13 +388,13 @@ class StockOperation(AuditedModel):
 
     def __str__(self):
         if self.opening is not None:
-            return f'{gettext("Opening balance")} {self.date.isoformat()}'
+            return f'{gettext("Opening balance")} {day_name(self.date)}'
         if self.escape is not None:
             line = next(iter(self.movements.all()), None)
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
-                    'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': self.date.isoformat()}
-        return f'{self.get_kind_display()} {self.date.isoformat()}'
+                    'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': day_name(self.date)}
+        return f'{self.get_kind_display()} {day_name(self.date)}'
 
 
 def _sign_rule():

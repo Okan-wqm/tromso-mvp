@@ -7996,7 +7996,9 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 - `date-input.ts` the shared date box (`input[data-date-input="day|moment"]`, `core.widgets.DayInput` and `MomentInput`, every
   form's date by default): what is typed is put `dd.mm.yyyy` and `dd.mm.yyyy HH:MM` when the box is left, in every language
   (owner rule; `6.11.2026 9:19` becomes `06.11.2026 09:19`), before a filter's autosubmit reads it; what is not a date stays as
-  typed for the server to refuse (docs/i18n.md).
+  typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
+  (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
+  the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
 - `announce.ts` what the monitoring wall says aloud: after each merge of the grid poll.ts sends `poll:merged` (what it replaced,
   inserted and removed); a card whose `data-state` got worse (ok, note, no recent data, warning, critical) is said in one of two
   live regions beside the grid (`#monitor-announce`, never inside the polled grid): a critical one assertively, the others

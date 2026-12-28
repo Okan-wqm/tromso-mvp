@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
 from core import access, navigation
+from core.dates import day_name
 from core.models import AuditLog
 
 from ..feeding import read as feeding_read
@@ -106,7 +107,7 @@ class LedgerTests(OpeningBalanceTestCase):
 
     def test_it_is_named_and_logged_as_an_opening_balance(self):
         operation = self.open()
-        self.assertEqual(str(operation), f'Opening balance {self.day(2).isoformat()}')
+        self.assertEqual(str(operation), f'Opening balance {day_name(self.day(2))}')
         entry = AuditLog.objects.get(entity_type='stock operation')
         self.assertTrue(entry.entity_label.startswith('Opening balance · T-01 · B-'), entry.entity_label)
         self.assertEqual(entry.severity, AuditLog.Severity.CRITICAL)
@@ -188,7 +189,7 @@ class ExistingStockingTests(OpeningBalanceTestCase):
         # 7-G3: the stocking's mean weight is the batch's first measured weight, said "as stocked" with its day
         self.assertEqual((share.since, share.last_weighed), (self.day(5), self.day(5)))
         self.assertTrue(share.as_stocked)
-        self.assertEqual(str(StockOperation.objects.get(movements__batch=batch)), f'Stocking {self.day(5).isoformat()}')
+        self.assertEqual(str(StockOperation.objects.get(movements__batch=batch)), f'Stocking {day_name(self.day(5))}')
         self.assertEqual(batch.input_date, self.day(5))
 
     def test_the_window_still_bounds_a_normal_stocking(self):

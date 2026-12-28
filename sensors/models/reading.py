@@ -3,6 +3,8 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
+
 from .. import quality
 from .channel import finite
 
@@ -41,4 +43,4 @@ class Reading(models.Model):
         ]
 
     def __str__(self):
-        return f'#{self.channel_no} {self.ts:%Y-%m-%d %H:%M:%S}: {self.value}'
+        return f'#{self.channel_no} {moment_name(self.ts, seconds=True)}: {self.value}'

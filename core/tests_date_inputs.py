@@ -6,19 +6,24 @@ reading (core.dates.read_day)."""
 import ast
 import html
 import importlib
+import inspect
 import pkgutil
 import re
-from datetime import date, datetime
+import textwrap
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from django import forms
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import SimpleTestCase, TestCase
 from django.utils import translation
 
-from .dates import read_day
+from .dates import day_name, logged_dates, moment_name, read_day
+from .models import AuditLog
 from .testing import is_test_module
 from .widgets import DayInput, MomentInput
 
@@ -52,6 +57,50 @@ class DateInputTests(SimpleTestCase):
                                      (DAY, MOMENT))
                 self.assertEqual((read_day(day), read_day('2026-10-26'), read_day('nonsense'), read_day('')),
                                  (DAY, DAY, None, None))
+
+    def test_a_day_an_address_carries_as_iso_is_shown_the_european_way_and_a_moment_never_gets_a_silent_midnight(self):
+        """UI-12: "New" opened from a roster or a plan has ?date=2026-10-26, and the box said so."""
+        for given, shown in (({'day': '2026-10-26', 'moment': '2026-10-26T21:04'}, SHOWN['en']),
+                             ({'day': '2026-13-45', 'moment': '2026-10-26'}, ('2026-13-45', '26.10.2026')),
+                             ({'day': '26.10.2026', 'moment': '26.10.2026 21:04'}, SHOWN['en'])):
+            form = Form(initial=given)
+            for name, text in zip(('day', 'moment'), shown):
+                with self.subTest(given=given[name]):
+                    self.assertIn(f'value="{text}"', str(form[name]))
+
+    def test_a_record_is_named_with_the_day_the_european_way(self):
+        """UI-12: 33 records were named with an ISO date, between dates written dd.mm.yyyy."""
+        stored = datetime(2026, 10, 26, 21, 4, 9, tzinfo=dt_timezone.utc)
+        for language in SHOWN:
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual((day_name(DAY), day_name('2026-10-26'), day_name(None)), ('26.10.2026', '26.10.2026', ''))
+                self.assertEqual(moment_name(MOMENT), '26.10.2026 21:04')                      # a wall clock's
+                self.assertEqual(moment_name(stored), '26.10.2026 22:04')                      # UTC: the company's clock
+                self.assertEqual(moment_name(stored, seconds=True), '26.10.2026 22:04:09')
+                self.assertEqual(moment_name(stored.astimezone(dt_timezone(timedelta(hours=3)))), '27.10.2026 00:04')
+        for model in apps.get_models():
+            if model.__module__.startswith('django.') or model._meta.object_name == 'RowVersion':     # a row's key
+                continue
+            tree = ast.parse(textwrap.dedent(inspect.getsource(model.__str__)))
+            with self.subTest(model=model._meta.label):
+                self.assertNotRegex(ast.unparse(tree), r'isoformat|%Y-%m-%d', 'core.dates.day_name writes a date in a name')
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.FormattedValue) and isinstance(node.value, ast.Attribute):
+                        field = node.value.attr
+                        self.assertFalse(field in {each.name for each in model._meta.get_fields()}
+                                         and isinstance(model._meta.get_field(field), models.DateField), field)
+
+    def test_the_log_is_stored_with_iso_dates_and_shown_the_european_way(self):
+        for stored, shown in (('2026-10-26', '26.10.2026'), ('Feeding · T-01 · 2026-10-26 · 12 kg', 'Feeding · T-01 · 26.10.2026 · 12 kg'),
+                              ('Water sample · T-01 › Middle · 2026-10-26 21:04', 'Water sample · T-01 › Middle · 26.10.2026 21:04'),
+                              ('2026-10-26T21:04:00+01:00', '26.10.2026 21:04:00 +01:00'),
+                              ('Old system export 2026-10-26', 'Old system export 2026-10-26'),      # a person's own words
+                              ('B-2026-10-26', 'B-2026-10-26'), (12.5, 12.5), (None, None)):
+            with self.subTest(stored=stored):
+                self.assertEqual(logged_dates(stored), shown)
+        entry = AuditLog(entity_label='Feeding · 2026-10-26', changes={'Date': [None, '2026-10-26']})
+        self.assertEqual((entry.shown_label(), entry.shown_changes(), entry.changes),
+                         ('Feeding · 26.10.2026', [('Date', None, '26.10.2026')], {'Date': [None, '2026-10-26']}))
 
     def test_every_forms_date_field_reads_and_shows_the_european_way(self):
         """Every form of the project (every module of every app walked, the forms read from the classes, no instance

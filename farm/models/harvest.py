@@ -14,6 +14,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
+from core.dates import day_name
 from core.models import ActiveManager, AuditedModel, SealedManager
 from core.sealing import SealedMixin
 from core.softdelete import held, protected
@@ -333,7 +334,7 @@ class HandlingPlanItem(AuditedModel):
         indexes = [models.Index(fields=['unit', 'date'], name='plan_items_unit_date_idx')]
 
     def __str__(self):
-        return f'{self.get_kind_display()} · {self.unit.code} · {self.batch.code} · {self.date.isoformat()}'
+        return f'{self.get_kind_display()} · {self.unit.code} · {self.batch.code} · {day_name(self.date)}'
 
     @property
     def done(self):

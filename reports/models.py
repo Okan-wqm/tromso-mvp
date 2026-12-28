@@ -10,6 +10,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core.dates import day_name
 from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
 
@@ -190,7 +191,7 @@ class Report(AuditedModel):
 
     def __str__(self):
         where = self.site or self.facility
-        when = self.period.label() if self.period else (self.occurred_on.isoformat() if self.occurred_on else '')
+        when = self.period.label() if self.period else day_name(self.occurred_on)
         return ' · '.join(str(part) for part in (self.get_kind_display(), where, when) if part)
 
     # ---- what it is -----------------------------------------------------------------------------------
@@ -418,7 +419,7 @@ class DueClosure(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.get_kind_display()} · {self.site or self.facility} · {self.period_start.isoformat()}'
+        return f'{self.get_kind_display()} · {self.site or self.facility} · {day_name(self.period_start)}'
 
 
 # ---- the answers no record holds (row lists of a report) --------------------------------------------------
@@ -527,7 +528,7 @@ class SensitivityTest(ReportRow):
         ]
 
     def __str__(self):
-        return f'{self.tested_on.isoformat()} · {self.laboratory} · {self.get_substance_display()}'
+        return f'{day_name(self.tested_on)} · {self.laboratory} · {self.get_substance_display()}'
 
 
 class TreatmentAnswer(ReportRow):

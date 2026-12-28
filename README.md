@@ -4917,7 +4917,8 @@ deleted): the site (chosen once) and some of its units or the whole site, the da
 fish-health visit, lab result, increased mortality), the signs (several of a fixed list), a diagnosis from a
 reviewed catalogue (`farm/health/diseases.py`: the EU-listed and the Norwegian category F and G diseases of
 dyrehelseforskriften §§ 5–6, each with whether it must be notified, and common unlisted ones), suspected or
-confirmed (with a diagnosis, a database check), who examined,
+confirmed (with a diagnosis, a database check; each nationally listed one with the fish § 6 lists it for, and the notice is asked
+for whatever the species, LAW-21; an open event with *Other diagnosis* asks whether it is a new infectious disease), who examined,
 the vet and the laboratory (suppliers) with its reference, findings, recommendations, closed on and the outcome.
 That Mattilsynet was told is not a field of the event: it is the filing of a disease notice (Production › Reports), which the
 health records read through a registry (`farm/health/notices.py`). A notifiable diagnosis, suspected or confirmed, that no

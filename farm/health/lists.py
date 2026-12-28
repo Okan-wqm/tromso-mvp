@@ -38,6 +38,8 @@ def _event(view, context, event):
         disease = event.disease
         sub.append(f'{event.get_diagnosis_display()} · {event.get_confirmation_display()}'
                    + (f' ({disease.local_name})' if disease.local_name else '') + f' · {disease.listing_label}')
+        if event.closed_on is None and not event.is_deleted:
+            sub.append(disease.asks)
     if event.findings:
         sub.append(truncatechars(event.findings, 120))
     if event.recommendations:

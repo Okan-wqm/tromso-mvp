@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 
-from ..health import read as health_read, services
+from ..health import diseases, read as health_read, services
 from ..health.withdrawal import rules_text
 from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
 from ..models.health import (
@@ -191,8 +191,9 @@ class HealthEventForm(TabbedForm):
                    'recommendations': NOTES, 'outcome': NOTES}
         help_texts = {
             'units': _('Leave all unticked when it concerns the whole site.'),
-            'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion '
-                           '(dyrehelseforskriften § 7): the event’s page offers to start the notice.'),
+            'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion, by whoever suspects it, not '
+                           'the manager alone (dyrehelseforskriften § 7): the event’s page offers to start the notice. “Other '
+                           'diagnosis”: could it be a new infectious disease? Then notify at once too.'),
             'examined_by': _('The vet or fish-health biologist, or who observed it.'),
             'vet': _('A supplier of veterinary and fish health services (Purchasing › Suppliers).'),
             'assessed_on': _('The day a vet or fish-health biologist assessed the whole site: as soon as possible when mortality '
@@ -208,8 +209,10 @@ class HealthEventForm(TabbedForm):
         self.editor = editor                      # who writes it (HealthEventResource.form): the guard asks as them
         self.fields['site'].queryset = Site.objects.order_by('name')
         self.fields['kind'].choices = [('', _('Select a kind'))] + list(HealthEvent.Kind.choices)
+        # a listed disease with its list and the fish it is listed for (LAW-21)
         self.fields['diagnosis'].choices = [('', _('No diagnosis'))] + [
-            (code, label) for code, label in HealthEvent._meta.get_field('diagnosis').choices]
+            (disease.code, f'{disease.name} · {disease.listing_label}' if disease.listing else disease.name)
+            for disease in diseases.CATALOGUE]
         self.fields['confirmation'].choices = [('', '—')] + list(HealthEvent.Confirmation.choices)
         for name in ('vet', 'lab'):
             self.fields[name].empty_label = _('None')

@@ -573,6 +573,15 @@ class StatusTests(TankTestCase):
                         with self.assertRaisesMessage(ValidationError, 'A unit cannot go from'):
                             unit.full_clean()
 
+    def test_a_unit_harvested_in_part_goes_back_to_active_and_an_empty_one_does_not(self):
+        """D-4 of the facility audit: Harvesting led only to Cleaning, which needs an empty unit, so a unit harvested in part,
+        or one set to Harvesting by a wrong click, had no way back while its fish were in it."""
+        unit = self.make(status='harvesting')
+        for fish, offered in ((True, ['harvesting', 'active']), (False, ['harvesting', 'cleaning'])):
+            with self.subTest(fish=fish), mock.patch.object(Tank, 'has_stock', return_value=fish):
+                form = self.client.get(reverse('farm:tank_edit', args=[unit.pk])).context['form']
+                self.assertEqual([value for value, _ in form.fields['status'].choices], offered)
+
     def test_a_new_unit_starts_in_a_starting_status(self):
         self.assertEqual(list(STARTING_STATUSES), ['preparing', 'fallow', 'maintenance', 'inactive'])
         form = self.client.get(reverse('farm:tank_create')).context['form']

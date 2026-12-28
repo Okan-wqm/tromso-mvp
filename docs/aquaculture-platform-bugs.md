@@ -234,10 +234,11 @@ database holds the same bounds.
 
 ### Questions for the owner
 
-The status machine is ported exactly (TNK-12), with one move added (F-166, below). The other moves are not in the
+The status machine is ported exactly (TNK-12), with two moves added (below). The other moves are not in the
 source's table and are not added; they are common on farms and need a decision:
 
-- **harvesting → active**: a partial harvest leaves fish in the unit.
+- **harvesting → active** is added: a partial harvest leaves fish in the unit, and its only way on, cleaning, needs an
+  empty one, so a wrong click on Harvesting had no way back.
 - **maintenance → active** is added (F-166): a unit serviced with its fish in it had no way out of maintenance but
   moving every fish away (preparing and inactive need an empty unit); active needs fish, so the fish in the unit
   decide which of the three it takes.

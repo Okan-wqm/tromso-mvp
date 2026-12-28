@@ -123,7 +123,8 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   - freeboard = depth − water depth (farm/models/tank.py:462-467).
 - **The status machine** (farm/models/tank.py:180-202, 534-573):
   - a new unit starts as preparing, fallow, maintenance or inactive;
-  - the allowed moves are in `TRANSITIONS`;
+  - the allowed moves are in `TRANSITIONS`; maintenance → active and harvesting → active are the ways back for a unit with
+    its fish still in it;
   - active and harvesting need fish; preparing, fallow, cleaning and inactive need none.
   Walked: preparing → inactive. A new unit posted as active is refused by the form's offered statuses (only those a new
   unit starts in, farm/forms/tank.py:152), before the model's own rule; that rule is the backstop, held by

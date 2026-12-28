@@ -105,6 +105,7 @@ def _changed(user, task, before):
     """Saves a change of the task's own fields as an edit by `user` (a new version) and logs it."""
     task.version += 1
     task.updated_by = user
+    task.touch()
     task.save()
     with audit.source_language():
         audit.record_update(user, task, before, snapshot(task))

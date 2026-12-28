@@ -5011,10 +5011,12 @@ planning). When the job is behind, so that a recurring task has its tasks not ma
 day (`tasks.read.unplanned`), the Tasks and Recurring tasks pages, the production overview and the monitoring cards'
 task counts say how many, since their counts then miss those tasks;
 one recurring task per transaction, locked, and a unique key per recurring task and day, so each day is made
-once however often and however concurrently. A planned task that nobody touched (open, never edited, no tick,
-no note) is only the rule's projection: **changing, pausing or deleting** the recurring task replaces or
+once however often and however concurrently. A planned task that nobody touched (open, never edited or worked
+on, no tick, no note) is only the rule's projection: **changing, pausing or deleting** the recurring task replaces or
 removes those from today on and keeps every other one; a task a person deleted is not made again; resuming
-does not make the paused days. The list shows each rule in words ("Every 2 weeks on Monday, Thursday at
+does not make the paused days. `Task.touched_at` says when a person first edited a task or worked on it: its version
+does not, since deleting and restoring a recurring task (or its place) steps that too. Work done at the very moment the
+recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks, then judges them). The list shows each rule in words ("Every 2 weeks on Monday, Thursday at
 08:00"), the place, the people, the next day and whether it is active.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not

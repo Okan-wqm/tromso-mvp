@@ -14,7 +14,7 @@ from core.models import AuditLog
 from farm.stock.dates import site_today
 from farm.tests.helpers import rows_data
 
-from .. import places, services
+from .. import places, read, services
 from ..models import Frequency, Status, Task, TaskChecklistItem, TaskNote, TaskSeries
 from . import TasksTestCase, form_data
 from core.testing import delete_confirmed
@@ -152,7 +152,10 @@ class SeriesPagesTests(TasksTestCase):
         TaskNote.objects.create(task=noted, author=self.ali, body='Low O2 yesterday')
         line = TaskChecklistItem.objects.create(task=ticked, text='Probe')
         services.tick(self.ali, line, True)
-        Task.objects.filter(pk=edited.pk).update(version=2, title='Moved by hand')
+        response = self.client.post(reverse('tasks:task_edit', args=[edited.pk]), form_data(
+            title='Moved by hand', site=places.site_key(edited.place), location=places.token(edited.place),
+            due_date=edited.due_date.isoformat(), assignees=[self.ali.pk], version=edited.version))
+        self.assertEqual(response.status_code, 302)
         services.complete(self.ali, done)
         kept = {task.pk for task in (started, noted, ticked, edited, done)}
         self.client.post(reverse('tasks:taskseries_edit', args=[series.pk]), series_data(
@@ -165,6 +168,54 @@ class SeriesPagesTests(TasksTestCase):
         self.assertTrue(all(task.title == 'Renamed round' for task in renamed))
         self.assertEqual(after.get(pk=edited.pk).title, 'Moved by hand')
         self.assertTrue(AuditLog.objects.filter(action='delete', entity_id=str(tasks[0].pk)).exists())
+
+    def restored(self, record):
+        softdelete.restore(type(record).all_objects.get(pk=record.pk), self.boss)
+
+    def edit(self, series, place, **fields):
+        series.refresh_from_db()
+        response = self.client.post(reverse('tasks:taskseries_edit', args=[series.pk]), series_data(
+            place, **{'title': series.title, 'starts_on': series.starts_on.isoformat(), 'assignees': [self.ali.pk],
+                      'version': series.version, **fields}))
+        self.assertEqual(response.status_code, 302, response.context and response.context['form'].errors)
+
+    def test_a_restored_recurring_task_moves_and_pauses_its_planned_tasks_as_before(self):
+        # COM-1: a delete and a restore stepped the version by which "nobody touched it" was read: the planned tasks were
+        # frozen at the old unit, for the old person, and went on after a pause.
+        series = self.create()
+        delete_confirmed(self.client, reverse('tasks:taskseries_delete', args=[series.pk]))
+        self.restored(series)
+        self.edit(series, self.t2, assignees=[self.kari.pk])
+        after = Task.objects.filter(series=series)
+        self.assertEqual(after.count(), HORIZON + 1)
+        self.assertEqual({task.unit for task in after}, {self.t2})
+        self.assertEqual({person for task in after for person in task.assignees.all()}, {self.kari})
+        delete_confirmed(self.client, reverse('tasks:taskseries_delete', args=[series.pk]))
+        self.restored(series)
+        self.edit(series, self.t2, is_active='')
+        self.assertEqual(after.count(), 0)
+
+    def test_a_restored_place_brings_back_a_recurring_task_that_can_still_be_paused(self):
+        series = self.create()
+        softdelete.execute(softdelete.plan_delete(self.t1), self.boss)
+        self.restored(self.t1)
+        self.assertEqual(Task.objects.filter(series=series).count(), HORIZON + 1)
+        self.edit(series, self.t1, is_active='')
+        self.assertEqual(Task.objects.filter(series=series).count(), 0)
+
+    def test_what_a_person_changed_stays_through_a_delete_a_restore_and_a_pause(self):
+        series = self.create()
+        tasks = list(Task.objects.filter(series=series).order_by('occurrence_date'))
+        listed, reopened = tasks[2:4]
+        self.client.post(reverse('tasks:task_checklist', args=[listed.pk]),
+                         rows_data('checklist', [{'text': 'Read the probe'}], record=listed))
+        services.cancel(self.boss, reopened, 'the pump was off')
+        services.reopen(self.boss, reopened)
+        for place in (series, self.t1):
+            softdelete.execute(softdelete.plan_delete(type(place).objects.get(pk=place.pk)), self.boss)
+            self.restored(place)
+        self.edit(series, self.t1, is_active='')
+        self.assertEqual(set(Task.objects.filter(series=series)), {listed, reopened})
 
     def test_the_checklist_is_copied_and_saving_it_plans_again(self):
         series = self.create()

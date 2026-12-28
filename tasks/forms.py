@@ -189,6 +189,12 @@ class TaskForm(PlaceForm):
                 'batch': batch.code, 'place': places.label(place)})
         return cleaned
 
+    def save(self, commit=True):
+        """An edit makes the task a person's, no longer only its recurring task's plan (Task.touch)."""
+        if not self.instance._state.adding:
+            self.instance.touch()
+        return super().save(commit)
+
 
 class CompleteForm(forms.Form):
     note = forms.CharField(label=_('Completion note'), max_length=1000, required=False,

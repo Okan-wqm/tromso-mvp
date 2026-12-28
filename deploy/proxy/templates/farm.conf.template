@@ -10,6 +10,8 @@
 #     (burst 5), then 429; reading the pages is not counted. There is no lockout and no second factor in the application
 #     (docs/ops/access.md): the limit and the network in front are what slow a password guesser
 #   - Django's admin (/admin/) only from PROXY_ADMIN_ALLOW (one address range, or `all`); 403 from anywhere else
+#   - a path with a dot segment is refused (400): the rules here and the application must read one and the same path. A
+#     browser resolves such segments before it asks; dots in what is searched for are let through
 #   - the access log leaves out the one-time key of a password mail's link, and the error log of that path holds
 #     critical lines only (they would quote the request with its key)
 #   - a request body of 3 MB at most (Django reads 2.5 MB of a form), 25 MB for the library (it takes a PDF of 20 MB,
@@ -110,6 +112,8 @@ server {
     ssl_session_tickets off;
 
     set $farm_web http://web:8000;
+
+    if ($request_uri ~* "^[^?]*(/|%2f)(\.|%2e)(\.|%2e)?(/|%2f|[?#]|$)") { return 400; }
 
     # Compressed: the static files only. A page holding a secret (a form's token) is never compressed (BREACH).
     location /static/ {

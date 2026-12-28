@@ -116,6 +116,14 @@ def megabytes(size):
     return int(number) * (1024 if unit == 'g' else 1)
 
 
+def proxy_conf():
+    """The proxy's configuration without its comments, its locations {name: text}, and the text outside them."""
+    text = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm.conf.template').read_text(encoding='utf-8')
+    conf = re.sub(r'(?m)^\s*#.*$', '', text)
+    location = r'(?ms)^    location (\S.*?) \{$(.*?)^    \}$'
+    return conf, dict(re.findall(location, conf)), re.sub(location, '', conf)
+
+
 class SlowConnectionTests(SimpleTestCase):
     """What a slow or unfinished connection may hold (SEC-3): never a thread of the web server, which has twelve, only a
     little of the proxy, and that per address. The same numbers with a real nginx: the stack's smoke test."""
@@ -123,10 +131,7 @@ class SlowConnectionTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        text = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm.conf.template').read_text(encoding='utf-8')
-        cls.conf = re.sub(r'(?m)^\s*#.*$', '', text)
-        cls.locations = dict(re.findall(r'(?ms)^    location (\S.*?) \{$(.*?)^    \}$', cls.conf))
-        cls.outside = re.sub(r'(?ms)^    location (\S.*?) \{$(.*?)^    \}$', '', cls.conf)
+        cls.conf, cls.locations, cls.outside = proxy_conf()
         cls.proxy = services()['proxy']
         cls.spaces = dict(re.findall(r'(/var/cache/nginx[a-z_/]*):size=(\d+m)', cls.proxy))
 
@@ -182,6 +187,28 @@ class SlowConnectionTests(SimpleTestCase):
         self.assertEqual(self.setting('limit_conn_status', self.outside), '429')
         for location in ('/', '/knowledge/library/'):
             self.assertIn('error_page 429 @busy;', self.locations[location])
+
+
+class ProxyAddressTests(SimpleTestCase):
+    """The proxy's rules by address (the admin's range, the sign-in's limit) hold for the page the application opens
+    (SEC-12). The same with a real nginx: the stack's smoke test."""
+
+    def refused(self, address):
+        rules = re.findall(r'(?m)^    if \(\$request_uri ~\* "(.+)"\) \{ return 400; \}$', proxy_conf()[2])
+        self.assertEqual(len(rules), 1, 'the server refuses no address by its shape')
+        return re.search(rules[0], address, re.IGNORECASE) is not None
+
+    def test_a_path_with_a_dot_segment_is_refused(self):
+        for address in ('/x/../y/', '/x/./y/', '/../', '/x/..', '/x/.', '/x/..?page=2', '/x/%2e%2e/y/', '/x/.%2E/y/',
+                        '/x/%2e/y/', '/x%2f..%2Fy/', '/x/..%2fy/'):
+            with self.subTest(address=address):
+                self.assertTrue(self.refused(address))
+
+    def test_every_other_address_is_let_through_dots_in_what_is_searched_for_too(self):
+        for address in ('/', '/tasks/', '/tasks/?q=a/../b', '/tasks/?next=/x/./', '/static/js/app.0123456789ab.js',
+                        '/reports/reports/1/export.csv', '/x/..a/', '/x/a../', '/x/.../', '/.well-known/x', '/x/1.5/'):
+            with self.subTest(address=address):
+                self.assertFalse(self.refused(address))
 
 
 class SecretsTests(SimpleTestCase):

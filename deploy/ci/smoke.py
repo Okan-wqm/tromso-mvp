@@ -9,7 +9,7 @@
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
    page and from those pages answers without a server error, in one look (a link between the looks is not followed);
 6. Django's admin is refused from outside its allowed range; submitting the sign-in, password change and reset
-   forms is rate limited per client (429), reading them is not;
+   forms is rate limited per client (429), reading them is not; a path with a dot segment is refused;
 7. forms and uploads that are begun and not finished hold no thread of the web server: more of them than it has threads, and
    the sign-in page answers; past its share of them an address is told so (429, in words).
 Exit 1 on the first failure. Standard library only."""
@@ -189,6 +189,12 @@ def main():
     for path in ('login', 'password_change'):
         status = get(f'{base}/accounts/{path}/', b'x=1', {'Content-Type': 'application/x-www-form-urlencoded'})[0]
         check(status == 429, f'/accounts/{path}/ counts on the same allowance ({status})')
+
+    for path in ('/x/../tasks/', '/x/%2E%2e/tasks/', '/tasks/./'):
+        status = get(base + path)[0]
+        check(status == 400, f'a path with a dot segment is refused ({status})')
+    status = get(f'{base}/knowledge/library/?q=a/../b')[0]
+    check(status == 200, f'dots in what is searched for are not ({status})')
 
     print('== 7. uploads that are not finished')
     unfinished_uploads(options.host, context, get)

@@ -69,7 +69,10 @@ class SaidAndHeldTests(TestCase):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT prosrc FROM pg_proc WHERE proname = %s", [f'{table}_written_once'])
                 source = ' '.join(row[0] for row in cursor.fetchall())
-            let = {name for names in re.findall(r'ARRAY\[([^\]]*)\]', source) for name in re.findall(r"'(\w+)'", names)}
+            def named(before):
+                return {name for names in re.findall(before + r'ARRAY\[([^\]]*)\]', source) for name in re.findall(r"'(\w+)'", names)}
+            # A column written once lets a name in, not out again: it is named among the people as well.
+            let = (named('') - named(r'SELECT 1 FROM unnest\(')) | named(r'INTO will FROM unnest\(')
             refusing += [f'{table}.{column}' for column in links if column not in let]
         self.assertEqual(refusing, [], 'Name the column in WrittenOnce(people=...).')
 

@@ -12,7 +12,7 @@
     <tbody>
       {% for item in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'hr:leaveallowance_edit' item.pk %}" data-modal>{{ item.employee.full_name }}</a>{% else %}<span class="row-title">{{ item.employee.full_name }}</span>{% endif %}<span class="row-sub">{{ item.employee.employee_number }}</span></td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'hr:leaveallowance_edit' item.pk %}" data-modal>{{ item.employee.full_name }}</a>{% else %}<a class="row-title" href="{% url 'hr:leaveallowance_detail' item.pk %}" data-modal>{{ item.employee.full_name }}</a>{% endif %}<span class="row-sub">{{ item.employee.employee_number }}</span></td>
         <td>{{ item.leave_type.name }}</td>
         <td class="num">{{ item.year|stringformat:"d" }}</td>
         <td class="num">{{ item.days|floatformat:"-2" }}</td>

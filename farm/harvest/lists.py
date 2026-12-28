@@ -211,7 +211,7 @@ def production_plans(view, objects, context):
         target = None
         if plan is not None:
             target = L.cell(grams(plan.target_weight_g),
-                            href=reverse('farm:productionplan_edit', args=[plan.pk]) if can_change else None)
+                            href=reverse(f"farm:productionplan_{'edit' if can_change else 'detail'}", args=[plan.pk]))
         delete = [L.link(reverse('farm:productionplan_delete', args=[plan.pk]), str(words.DELETE), 'trash', danger=True)] \
             if plan is not None and can_delete else []
         if share is None:

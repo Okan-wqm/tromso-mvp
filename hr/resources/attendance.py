@@ -134,7 +134,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
             may = lambda action: context.get(f'can_{action}') and cls.allowed(view.request, record, action)  # noqa: E731
             rows.append(L.row(record.pk, {
                 'employee': L.cell(record.employee.full_name, strong=True,
-                                   href=view.url('edit', record.pk) if may('change') else None),
+                                   href=L.opens(view, context, record)),
                 'in': L.cell(moment(record.clock_in, record)),
                 'out': clock_out(record),
                 # the reason a time was typed by hand, or corrected: the evidence for hours that are paid and inspected

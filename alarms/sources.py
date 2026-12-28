@@ -805,12 +805,10 @@ def _switched_to_fresh(units):
     review 11, R11-10): a unit switched back to fresh water counts its proofs from then. One query."""
     from django.db.models import Max
 
-    from core.models import AuditLog
     if not units:
         return {}
-    rows = (AuditLog.objects.filter(entity_type=audit.english(audit.entity_type_of(Tank)),     # its index (R12-4)
-                                    entity_id__in=[str(unit.pk) for unit in units],
-                                    changes__has_any_keys=list(WATER_ORIGIN_LABELS))
+    rows = (audit.about(audit.english(audit.entity_type_of(Tank)))     # its index (R12-4)
+            .filter(entity_id__in=[str(unit.pk) for unit in units], changes__has_any_keys=list(WATER_ORIGIN_LABELS))
             .values('entity_id').annotate(last=Max('created_at')).values_list('entity_id', 'last'))
     by_id = {str(unit.pk): unit.pk for unit in units}
     return {by_id[entity_id]: last for entity_id, last in rows if entity_id in by_id}

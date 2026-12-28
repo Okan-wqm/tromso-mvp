@@ -12,7 +12,7 @@
     <tbody>
       {% for item in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'hr:workingtimegroup_edit' item.pk %}" data-modal>{{ item.name }}</a>{% else %}<span class="row-title">{{ item.name }}</span>{% endif %}<span class="row-sub">{{ item.code }}</span>{% if item.basis %}<span class="row-sub">{{ item.basis }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'hr:workingtimegroup_edit' item.pk %}" data-modal>{{ item.name }}</a>{% else %}<a class="row-title" href="{% url 'hr:workingtimegroup_detail' item.pk %}" data-modal>{{ item.name }}</a>{% endif %}<span class="row-sub">{{ item.code }}</span>{% if item.basis %}<span class="row-sub">{{ item.basis }}</span>{% endif %}</td>
         <td class="num">{{ item.week_minutes|minutes_said }}</td>
         <td class="num">{{ item.averaging_weeks }}</td>
         <td class="num">{{ item.max_day_minutes|minutes_said }}</td>

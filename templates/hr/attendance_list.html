@@ -21,7 +21,7 @@
     <tbody>
       {% for record in objects %}{% own_row record as own %}
       <tr>
-        <td>{% if can_change and not own %}<a class="row-title" href="{% url 'hr:attendancerecord_edit'|mounted:request record.pk %}" data-modal>{{ record.employee.full_name }}</a>{% else %}<span class="row-title">{{ record.employee.full_name }}</span>{% endif %}</td>
+        <td>{% if can_change and not own %}<a class="row-title" href="{% url 'hr:attendancerecord_edit'|mounted:request record.pk %}" data-modal>{{ record.employee.full_name }}</a>{% else %}<a class="row-title" href="{% url 'hr:attendancerecord_detail'|mounted:request record.pk %}" data-modal>{{ record.employee.full_name }}</a>{% endif %}</td>
         <td>{{ record.clock_in|on_clock:record.zone_name|date:"DATETIME_FORMAT" }}</td>
         <td>{% if record.clock_out %}{{ record.clock_out|on_clock:record.zone_name|date:"DATETIME_FORMAT" }}{% elif record.forgotten %}<span class="badge badge-state-forgotten">{% trans "Clock-out forgotten" %}</span>{% else %}<span class="badge badge-active">{% trans "In" %}</span>{% endif %}</td>
         <td>{{ record.get_via_display }}{% note_of record as note %}{% if note %}<span class="row-sub">{{ note }}</span>{% endif %}</td>

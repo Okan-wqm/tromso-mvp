@@ -209,7 +209,9 @@ class AttendanceActionsTests(PeopleTestCase):
         self.assertEqual([(action['label'], action['href']) for action in theirs['actions']], [('Correct', edit), ('Void', void)])
         self.assertEqual(theirs['cells']['employee']['href'], edit)
         self.assertEqual(mine['actions'], [])
-        self.assertIsNone(mine['cells']['employee']['href'])
+        # one's own row opens its read page, never the form the server refuses
+        self.assertEqual(mine['cells']['employee']['href'],
+                         reverse('hr:production_attendancerecord_detail', args=[self.mine.pk]))
         # the server refuses them on one's own row, and neither look offers them there
         own_edit = reverse('hr:production_attendancerecord_edit', args=[self.mine.pk])
         own_void = reverse('hr:production_attendancerecord_delete', args=[self.mine.pk])

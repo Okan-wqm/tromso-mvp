@@ -144,7 +144,7 @@ def bindings(view, objects, context):
              'rows': [L.row(row.pk, {
                  'channel': L.cell(row.channel.code, href=f'{listed}?channel={row.channel_id}', strong=True,
                                    sub=[f'{row.channel.device.code} · #{row.channel.channel_no}']),
-                 'target': L.cell(row.target, sub=[row.note]),
+                 'target': L.cell(row.target, href=view.url('detail', row.pk), sub=[row.note]),
                  'role': L.cell(row.get_role_display()),
                  'from': L.cell(moment(row.valid_from, row.clock)),
                  'until': L.cell(moment(row.valid_to, row.clock)) if row.valid_to

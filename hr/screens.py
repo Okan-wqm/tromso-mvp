@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the HR tables: the placements a person's form writes through
 a service, the decisions on a leave request, a person's own clock-in, the roster's batch plan, and the rows nobody deletes.
 The tabs of people, attendance, leave requests and plans hand every save to hr.services, their one writer."""
-from core.datamap import Screen, no, system
+from core.datamap import Screen, machine, no, system
 
 from . import views
 
@@ -55,6 +55,7 @@ SCREENS = {
              'changed through hr.services.file_leave and change_leave.',
     ),
     'SchedulingSettings': Screen(
+        unread={'singleton': machine('keeps the table to one row')},
         create=no('the migration makes the one row'),
         delete=no('there is always exactly one row (the database refuses a delete)'),
     ),

@@ -33,7 +33,10 @@ worker_class = 'gthread'
 # (DB_CONN_MAX_AGE), so workers x threads x the web containers must stay well below the database's max_connections.
 workers = _number('GUNICORN_WORKERS', 3)
 threads = _number('GUNICORN_THREADS', 4)
-# A request that takes longer is cut off and its worker restarted. The proxy waits a little longer (deploy/proxy).
+# A worker whose main loop is silent this long is restarted. It does not end a long request: with threads the loop goes on
+# while one of them works or waits, so nothing here bounds a request. What does: the proxy hands over whole bodies and takes
+# whole answers, and gives up on an answer after 130 s (deploy/proxy); each piece of long work has a limit of its own (a
+# PDF's text: KNOWLEDGE_READ_SECONDS).
 timeout = _number('GUNICORN_TIMEOUT', 120)
 graceful_timeout = _number('GUNICORN_GRACEFUL_TIMEOUT', 30)
 keepalive = 5

@@ -15,7 +15,7 @@
 #            close_probe_days, a day per transaction, timed (the number deploy/web/jobs.sh's time limit rests on); its
 #            days and baseline written and all removed
 #   smoke    deploy/ci/smoke.py: HTTPS, redirects, headers, hashed static files and their cache, the sign-in, every page
-#            reachable from the home page answered without a server error, the sign-in rate limit
+#            reachable from the home page answered without a server error, the sign-in rate limit, uploads never finished
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
 #            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs

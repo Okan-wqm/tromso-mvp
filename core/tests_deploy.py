@@ -110,6 +110,80 @@ class WatchedServicesTests(SimpleTestCase):
         self.assertIn('test: ["CMD", "sh", "/app/deploy/web/jobs.sh", "health"]', services()['jobs'])
 
 
+def megabytes(size):
+    """'25m' as nginx and compose write it."""
+    number, unit = re.fullmatch(r'(\d+)([mg])', size).groups()
+    return int(number) * (1024 if unit == 'g' else 1)
+
+
+class SlowConnectionTests(SimpleTestCase):
+    """What a slow or unfinished connection may hold (SEC-3): never a thread of the web server, which has twelve, only a
+    little of the proxy, and that per address. The same numbers with a real nginx: the stack's smoke test."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        text = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm.conf.template').read_text(encoding='utf-8')
+        cls.conf = re.sub(r'(?m)^\s*#.*$', '', text)
+        cls.locations = dict(re.findall(r'(?ms)^    location (\S.*?) \{$(.*?)^    \}$', cls.conf))
+        cls.outside = re.sub(r'(?ms)^    location (\S.*?) \{$(.*?)^    \}$', '', cls.conf)
+        cls.proxy = services()['proxy']
+        cls.spaces = dict(re.findall(r'(/var/cache/nginx[a-z_/]*):size=(\d+m)', cls.proxy))
+
+    def setting(self, name, text):
+        found = re.findall(rf'(?m)^\s*{name} (\S+);', text)
+        self.assertEqual(len(found), 1, name)
+        return found[0]
+
+    def test_every_body_is_read_whole_by_the_proxy_before_the_web_server_sees_it(self):
+        include = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm-proxy.inc.template').read_text(encoding='utf-8')
+        self.assertIn('/knowledge/library/', self.locations)
+        for name in ('proxy_request_buffering', 'proxy_buffering'):
+            self.assertNotRegex(self.conf + include, rf'{name}\s+off')
+
+    def test_one_address_can_never_fill_the_space_the_bodies_wait_in(self):
+        library = self.locations['/knowledge/library/']
+        most = (megabytes(self.setting('client_max_body_size', library)) * int(self.setting('limit_conn uploads', library))
+                + megabytes(self.setting('client_max_body_size', self.outside))
+                * int(self.setting('limit_conn sending', self.outside)))
+        self.assertLessEqual(most, megabytes(self.spaces['/var/cache/nginx/client_temp']))
+        # the library's own limit fits its file, and every other form is above what Django reads of one
+        self.assertGreater(megabytes(self.setting('client_max_body_size', library)) * 1024 * 1024,
+                           settings.KNOWLEDGE_MAX_FILE_BYTES)
+        self.assertGreater(megabytes(self.setting('client_max_body_size', self.outside)) * 1024 * 1024,
+                           settings.DATA_UPLOAD_MAX_MEMORY_SIZE)
+
+    def test_one_address_holds_a_third_of_the_web_servers_threads_at_most_with_the_library(self):
+        web = (BASE / 'deploy' / 'web' / 'gunicorn.conf.py').read_text(encoding='utf-8')
+        threads = 1
+        for name in ('WORKERS', 'THREADS'):
+            threads *= int(re.search(rf"'GUNICORN_{name}', (\d+)", web).group(1))
+        self.assertLessEqual(int(self.setting('limit_conn uploads', self.locations['/knowledge/library/'])), threads / 3)
+
+    def test_downloads_uploads_and_pages_wait_in_spaces_of_their_own(self):
+        """In one space they broke each other: the seventh slow download of a large PDF was cut short, and so was every
+        page meanwhile."""
+        self.assertEqual(set(self.spaces), {'/var/cache/nginx', '/var/cache/nginx/client_temp', '/var/cache/nginx/library_temp'})
+        library = self.locations['/knowledge/library/']
+        self.assertEqual(self.setting('proxy_temp_path', library), '/var/cache/nginx/library_temp')
+        self.assertGreater(megabytes(self.setting('proxy_max_temp_file_size', library)) * 1024 * 1024,
+                           settings.KNOWLEDGE_MAX_FILE_BYTES)
+        self.assertLess(megabytes(self.setting('proxy_max_temp_file_size', self.outside)),
+                        megabytes(self.spaces['/var/cache/nginx']))
+        memory = megabytes(re.search(r'memory: (\d+m)', self.proxy).group(1))
+        self.assertLessEqual(sum(map(megabytes, self.spaces.values())) + 256, memory)     # and room for nginx itself
+
+    def test_a_silent_connection_is_let_go_after_half_a_minute_and_no_sooner(self):
+        """A phone at sea loses its link for some seconds and goes on: nothing here sets a least speed, and a silence of up
+        to 30 s is waited for. What is refused is said with 429 and words, never with a server error, which the form reads
+        as an answer that was lost."""
+        for name in ('client_header_timeout', 'client_body_timeout'):
+            self.assertEqual(self.setting(name, self.outside), '30s')
+        self.assertEqual(self.setting('limit_conn_status', self.outside), '429')
+        for location in ('/', '/knowledge/library/'):
+            self.assertIn('error_page 429 @busy;', self.locations[location])
+
+
 class SecretsTests(SimpleTestCase):
     def test_the_secrets_and_the_farms_settings_stay_out_of_the_repository(self):
         ignored = (BASE / '.gitignore').read_text(encoding='utf-8').splitlines()

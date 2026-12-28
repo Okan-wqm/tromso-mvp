@@ -6141,7 +6141,7 @@ signed-in person with the Library's read permission, for a live document, `priva
 removing the file (the File tab's **Remove the file**) deletes the old one from the storage once the change is
 committed (a rolled-back save keeps it); a deleted document keeps its file and text, for a restore. Django
 streams a large upload to a temporary file before the form can refuse it, so the web server in front must cap
-a request's body too (e.g. nginx `client_max_body_size 25m`).
+a request's body too (the stack's does, `deploy/proxy`: 25 MB for the library, 3 MB for every other form).
 
 **Its text** is read when a new file is saved (`knowledge/extraction.py`, pypdf in `knowledge/pdftext.py`): page by page
 into `document_pages` (the page's number and, when the PDF labels its pages as the journal does, its printed
@@ -9837,6 +9837,14 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - `CSRF_TRUSTED_ORIGINS` from `DJANGO_CSRF_TRUSTED_ORIGINS` (comma separated) or the public address; each https
   (core.E008);
 - the Content-Security-Policy is the same as a development server's;
+- a slow or unfinished connection holds no thread of the web server, which has twelve (`deploy/proxy`, held by
+  `core/tests_deploy.py` and the stack's smoke test): the proxy takes every form and upload in whole before gunicorn sees
+  any of it, and takes an answer off gunicorn whole however slowly its reader takes it. One address may have 20 forms and 4
+  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
+  silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
+  waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
+  Bodies, library downloads and pages wait in spaces of their own in the proxy's memory (160, 128 and 64 MB): with more than
+  about six downloads of a 20 MB PDF taken slowly at once, the next one is cut short and the browser says it failed;
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).

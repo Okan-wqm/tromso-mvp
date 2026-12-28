@@ -4929,7 +4929,8 @@ vet or fish-health biologist a site has in a year is a row of Setup › Referenc
 should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
 production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
 whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
-the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). The duty is the site's, so a visit in confidential work
+counts for everyone; whoever may not read it is told that some are there, never its day. Notes, nothing is asked or refused; a transfer to another site
 of the farm does not say it yet.
 
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of

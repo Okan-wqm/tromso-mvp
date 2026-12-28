@@ -175,7 +175,7 @@ class BiomassTests(ReportTestCase):
         # projection has a feeding day without a feeding table (no protocol): the book, marked stale (D-7).
         self.assertEqual((stock[500]['biomass_kg'], stock[500]['basis']['method'], stock[500]['basis']['measured_on']),
                          ('1.0', biomass.STALE, '2026-09-20'))
-        self.assertIn('A batch’s biomass is its last measured average from 2026-09-20: no weighing in the 30 days '
+        self.assertIn('A batch’s biomass is its last measured average from 20.09.2026: no weighing in the 30 days '
                       'before the month’s end, and the projection has feeding days without a feeding table.',
                       result.warnings)
         # 800 stocked on 20 October: weighed within 30 days, the book.
@@ -200,7 +200,7 @@ class BiomassTests(ReportTestCase):
         item, warnings = figure()
         self.assertEqual((item['biomass_kg'], item['basis']), ('200.0', {'method': biomass.STALE,
                                                                        'measured_on': '2026-09-01'}))
-        self.assertIn('A batch’s biomass is its last measured average from 2026-09-01: no weighing in the 30 days '
+        self.assertIn('A batch’s biomass is its last measured average from 01.09.2026: no weighing in the 30 days '
                       'before the month’s end, and no feeding with a feeding table was recorded since to project it '
                       'from.', warnings)
         # Fed to a feeding table with an expected FCR of 1 whose ration (10 % a day) is above the 15 kg a day fed: 75 kg

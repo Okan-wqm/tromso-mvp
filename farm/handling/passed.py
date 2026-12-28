@@ -12,12 +12,13 @@ from django.utils.translation import gettext as _
 
 from farm.feeding import read as feeding_read
 from farm.health import read as health_read
+from farm.health.withdrawal import WITHHELD
 from farm.models.handling import AcknowledgedWarning, WithdrawalAcknowledgement, WithdrawalWarning
 
 from farm.stock import read as stock_read
 
 from . import check
-from .withdrawal import WithdrawalBlock, harvest_from, leave_from
+from .withdrawal import harvest_from, leave_from
 
 
 def _key(source):
@@ -40,14 +41,18 @@ class _Named:
         found = self.batches.get(pk)
         return found.code if found is not None else _('a restricted batch')
 
-    def given(self, source):
-        """What the withdrawal is of: its medicine or its medicated feed, or that it may not be said."""
+    def of(self, source):
+        """The course or the medicated feeding a stored source names, when whoever is looking may read it."""
         name, pk = _key(source)
-        found = {'treatment': self.courses, 'feeding': self.feedings}.get(name, {}).get(pk)
-        if found is not None:
-            what = found.what if name == 'treatment' else found.feed.name
-            return _('Given: %(medicine)s') % {'medicine': what}
-        return _('What holds them is in confidential work that is not shared with you.') if name else ''
+        return {'treatment': self.courses, 'feeding': self.feedings}.get(name, {}).get(pk)
+
+    def given(self, source):
+        """What the withdrawal is of: its medicine or its medicated feed; of one the person may not read the words every
+        withdrawal has for that (farm.health.withdrawal.WITHHELD)."""
+        found = self.of(source)
+        if found is None:
+            return str(WITHHELD) if source else ''
+        return _('Given: %(medicine)s') % {'medicine': found.feed.name if _key(source)[0] == 'feeding' else found.what}
 
 
 def source_of(row):
@@ -81,8 +86,8 @@ def _held(row, named):
     """A withdrawal gone past with a handling: of a harvest or a live delivery in the words of the question; else (a
     transfer, a grading, a stocking) that it combined the fish with held fish."""
     if row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and row.batch_id in named.batches:
-        text = check.withdrawal_text(WithdrawalBlock(named.batches[row.batch_id], row.withdrawal_until,
-                                                     row.withdrawal_approximate, '', None), row.kind)
+        text = check.unsuitable_text(named.batches[row.batch_id].code, row.withdrawal_until, row.withdrawal_approximate,
+                                     row.kind)
     elif row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS:
         text = _('Harvested or delivered inside a medicine withdrawal: %(end)s.') % {
             'end': check.end_text(row.withdrawal_until, row.withdrawal_approximate, row.kind)}
@@ -111,16 +116,23 @@ def _changed(row, named):
     return f'{text} {named.given(row.source)}'.strip()
 
 
-def facts(rows, units=None):
-    """[sentence] for each acknowledgement of `rows` (both kinds), in their order: what the person went on past, with the
-    values stored then. The rows' records are read by the caller (`operation__movements` with their units, `treatment__units`,
-    `harvest`; `units`: as `unit_of`), so a page pays three queries for all of them."""
+def told(rows, units=None):
+    """[(sentence, source)] for each acknowledgement of `rows` (both kinds), in their order: what the person went on past, with
+    the values stored then, and the key of the course or feeding that held the fish ('' of one whoever is looking may not
+    read). The rows' records are read by the caller (`operation__movements` with their units, `treatment__units`, `harvest`;
+    `units`: as `unit_of`), so a page pays three queries for all of them."""
     rows = list(rows)
     if not rows:
         return []
     named = _Named(rows)
-    return [_changed(row, named) if isinstance(row, WithdrawalAcknowledgement)
-            else _held(row, named) if row.warning == AcknowledgedWarning.WITHDRAWAL else _fast(row, named, units) for row in rows]
+    return [(_changed(row, named) if isinstance(row, WithdrawalAcknowledgement)
+             else _held(row, named) if row.warning == AcknowledgedWarning.WITHDRAWAL else _fast(row, named, units),
+             source_of(row) if named.of(source_of(row)) is not None else '') for row in rows]
+
+
+def facts(rows, units=None):
+    """[sentence] for each acknowledgement of `rows`: `told` without the sources."""
+    return [said for said, _source in told(rows, units)]
 
 
 def facts_by(rows, record_id, units=None):

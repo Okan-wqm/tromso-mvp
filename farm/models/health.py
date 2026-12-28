@@ -576,6 +576,11 @@ class Treatment(AuditedModel):
     def is_medicinal(self):
         return self.method in MEDICINAL
 
+    @property
+    def sedates(self):
+        """Whether its medicine is an anaesthetic or a sedative."""
+        return self.medicine_id is not None and self.medicine.kind == MedicineKind.ANAESTHETIC
+
 
 # ---- health events ------------------------------------------------------------------------------------
 class EventKind(models.TextChoices):

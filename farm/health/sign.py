@@ -2,7 +2,9 @@
 of a medicine that holds fish back until its withdrawal has ended, a sign stands beside the site number, to be seen from the sea
 and any other natural way in; not for the sedatives and anaesthetics of a routine sea-lice count. The program cannot see the
 sign: it says when it must stand and when it can come down, on the site (Company › Sites) and as a treatment is saved, worked out
-from the withdrawals as every page reads them (farm.health.withdrawal.Reader), never kept."""
+from the withdrawals as every page reads them (farm.health.withdrawal.Reader), never kept. It binds the site whoever treated, so
+it is read as the system and says to everyone that a sign must stand; of a course the person may not read it says no more than
+its end, as every withdrawal does (`farm.health.withdrawal.withheld`): not that it was an anaesthetic."""
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -11,7 +13,6 @@ from django.utils.translation import gettext as _
 from core import sealing
 from farm.handling.withdrawal import harvest_from
 from farm.models import Tank
-from farm.models.health import MedicineKind
 from farm.stock import read as stock_read
 from farm.stock.dates import shown_date
 
@@ -28,7 +29,7 @@ class Sign:
     about: bool = False
     units: tuple = ()               # up: the codes of the units whose fish are held
     hidden: bool = False
-    anaesthetic: bool = False       # up: for nothing but anaesthetics
+    anaesthetic: bool = False       # up: for nothing but anaesthetics, all given in courses the person may read
     down: date = None               # down since this day: the withdrawal of the last fish held here had ended
 
     def said(self):
@@ -79,12 +80,13 @@ def of_sites(sites):
                     if last >= max(first, hold.since, hold.start):
                         past[site_id] = max(last, past.get(site_id, last))
     unread = stock_read.withheld(list(units.values()))
+    unsaid = withdrawal.withheld([hold for holds in held.values() for hold in holds])
     found = {site_id: Sign(down=last + DAY) for site_id, last in past.items() if site_id not in held}
     for site_id, holds in held.items():
         latest = max(holds, key=lambda hold: (hold.until is None, hold.until or date.min))
         found[site_id] = Sign(latest.until, latest.estimated or latest.waits,
                               tuple(sorted({units[hold.unit_id].code for hold in holds})),
                               hidden=any(hold.unit_id in unread for hold in holds),
-                              anaesthetic=all(hold.treatment is not None and hold.treatment.medicine is not None
-                                              and hold.treatment.medicine.kind == MedicineKind.ANAESTHETIC for hold in holds))
+                              anaesthetic=all(hold.treatment is not None and hold.treatment.sedates
+                                              and (type(hold.source), hold.source.pk) not in unsaid for hold in holds))
     return found

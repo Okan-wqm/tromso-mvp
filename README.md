@@ -5014,7 +5014,8 @@ of the withdrawal guard somebody ticked and went on past, newest first, with wha
 degree-days against the rule, the end of the withdrawal, the harvest it reached), who, when and the record it belongs to. The same
 words stand with the record itself, on Treatments, Stock records, Harvests and in the unit's drawer (`farm/handling/passed.py`, one
 wording). It is evidence: read, filtered and taken out as a file, never edited or deleted. Who may read treatments reads it; a
-record in confidential work not shared with the person is said to be that, not named.
+record in confidential work not shared with the person is said to be that, not named, and so is the course that held the fish
+(the words of `farm.health.withdrawal.describe`, its id left out of the file).
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and

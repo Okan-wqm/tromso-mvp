@@ -75,7 +75,8 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 
 ## 3. Recover
 
-- [ ] A service down: `dc up -d <service>`; a release gone wrong: [upgrade.md](upgrade.md), "When it fails".
+- [ ] A service down: `dc up -d <service>`; a release gone wrong: `sh scripts/upgrade.sh state` says
+      where it stopped, `sh scripts/upgrade.sh back` goes to the release before ([upgrade.md](upgrade.md), "When it fails").
 - [ ] Data damaged or deleted: restore into a **new** installation first, compare, then decide
       ([backup-and-restore.md](backup-and-restore.md); to a moment before the damage: "Restore to a moment").
 - [ ] The server lost: a new server ([install.md](install.md)), the secrets from the owner's safe, restore.

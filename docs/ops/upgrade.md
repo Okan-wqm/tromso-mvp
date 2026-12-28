@@ -1,6 +1,7 @@
 # Upgrade to a new release, with its migrations
 
-`dc` is `docker compose --env-file farm.env` in `deploy/`. One farm at a time ([per-farm.md](per-farm.md)).
+One command to upgrade, one to go back, as root in `deploy/` ("The upgrade" below). `dc` is
+`docker compose --env-file farm.env` in `deploy/`. One farm at a time ([per-farm.md](per-farm.md)).
 
 ## Before
 
@@ -21,28 +22,72 @@
   database as it was at step 5 with the old images (below), which brings the old contract and the old ingest back
   together.
 
-## Steps
+## The upgrade
 
 ```
 cd /opt/balik/deploy
-dc exec backup sh /usr/local/lib/balik-backup/agent.sh now        # 1. a dump, a base backup and a ship, now
-dc exec backup sh /usr/local/lib/balik-backup/agent.sh snapshots  #    the new snapshot is there
-git fetch --tags && git checkout <new release tag>                 # 2. the new code
-diff farm.env.example <(git show <old tag>:deploy/farm.env.example)   # 3. new settings? add them to farm.env
-WEB_IMAGE=balik-web:<new tag> dc build                             # 4. the new images (tag them by release:
-                                                                   #    set WEB_IMAGE etc. in farm.env)
-dc run --rm manage python manage.py check_pending_constraints   # 4b. the new CHECK constraints against the
-                                                                   #    rows there are: a broken row is named now
+sh scripts/upgrade.sh to <release tag>      # and the same again after a stop, or a restart of the server
+sh scripts/upgrade.sh state                 # none, under way, half done (and what to do), done, gone back
+sh scripts/upgrade.sh back                  # to the release before
+```
+
+`to` runs the steps of "By hand" below in their order, writes each command it runs to the screen and to a log, and stops at
+the first that fails. A stop says which step, what state the farm is in (running on the old release; the console stopped
+and the database as it was; the database part-way to the new release) and what to do. The same command goes on from there:
+the backup is not made twice, and the moment to go back to is never taken again once a migration has run. Everything that
+can be found out with the farm still running comes before the stop of step 5: the images are built, the database's own
+version is compared with the new image's, the deploy check and `check_pending_constraints` have passed.
+
+- **Before it begins** it reads the heartbeat (`heartbeat.sh --say`: the same lines, no monitor asked). A line that fails
+  already stops it: put it right first, or go on past it with `--anyway`. After the upgrade the lines are read again, and
+  only one that did not fail before is the upgrade's.
+- **Kept messages**: while the heartbeat says that messages wait to be written, it does not stop the ingest
+  ([incident.md](incident.md)); `--anyway` goes on past this too, and loses them.
+- **The monitor alerts meanwhile** (the services are stopped, and the heartbeat says so): tell whoever is on call.
+- **The server restarts in the middle**: the record (`/var/lib/balik/upgrade`, outside the checkout) says how far it came.
+  `state` and the heartbeat's line `upgrade:` say `HALF DONE` when nobody is running it, and `none recorded` when none ever
+  began. The stopped services do not start by themselves: run `to` again, or `back`.
+- **The first upgrade from a release without this command** takes it from the new release:
+  `git fetch --tags && git show <release tag>:deploy/scripts/upgrade.sh > /root/upgrade.sh && sh /root/upgrade.sh to <release tag>`,
+  in `deploy/`. Every upgrade runs the new release's own copy, which it puts beside the record.
+- **What only the superuser may set** (`deploy/db/sql/functions.sql`, the functions no runtime role may call, and
+  `limits.sql`, the two transaction limits) is part of step 8 at every upgrade: both are idempotent, and a farm made before
+  a line of them gets it then. Nothing of it is left to be done once by hand.
+
+Going back: "When it fails" below.
+
+## By hand
+
+What `to` runs, in its order (a test holds the two together), for the day the script cannot. `<the commit before>` is what
+`git rev-parse HEAD` says before step 2: write it down.
+
+```
+cd /opt/balik/deploy
+git fetch --tags                                                   # the releases; nothing changes yet
+sh scripts/heartbeat.sh --say                                      # the farm is well before it begins
+dc exec -T backup sh /usr/local/lib/balik-backup/agent.sh now         # 1. a dump, a base backup and a ship, now
+dc exec -T backup sh /usr/local/lib/balik-backup/agent.sh snapshots   #    the new snapshot is there
+git checkout -q --detach <new release tag>                         # 2. the new code
+git diff <the commit before> <the new commit> -- farm.env.example  # 3. new settings? add them to farm.env; and there
+dc config -q                                                       #    WEB_IMAGE, DB_IMAGE, BACKUP_IMAGE, INGEST_IMAGE:
+                                                                   #    balik-web:<new release tag> and so on
+dc build                                                           # 4. the new images; then, the farm still running:
+dc run --rm --no-deps -T release python manage.py check --deploy --fail-level WARNING     # an unsafe setting, and
+dc run --rm --no-deps -T manage python manage.py check_pending_constraints    # rows a new CHECK constraint refuses
 dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes
-dc exec db psql -U postgres -Atc "SELECT clock_timestamp()"        # 5b. the moment to go back to: WRITE IT DOWN
-dc exec db psql -U postgres -Atc "SELECT pg_current_xact_id()" -c "SELECT pg_switch_wal()"   # and its WAL goes to
-dc exec backup sh /usr/local/lib/balik-backup/agent.sh ship        #     the archive, then off the server
+dc exec -T db psql -X -At -U postgres -d balik -c "SELECT clock_timestamp()"      # the moment to go back to: WRITE IT DOWN
+dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_current_xact_id()"   # and its WAL goes to the archive,
+dc exec -T db psql -X -At -U postgres -d balik -c "SELECT pg_switch_wal()"        # (wait until it is there: ls -l)
+dc exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship        # then off the server
 dc up -d                                                           # 6. release runs: check --deploy, migrate,
-                                                                   #    rights, static files; then everything starts
-dc logs release                                                    #    "release: done"
-dc ps                                                              # 7. every service healthy
-sh scripts/check-roles.sh                                          # 8. the roles hold on the new tables
-dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W008, alarms.W001, W002
+                                                                   #    rights, static files; then everything starts.
+                                                                   #    dc logs release: "release: done"
+                                                                   # 7. dc ps: every service healthy
+dc exec -T db psql -X -At -U postgres -d balik -f /etc/balik/sql/functions.sql -f /etc/balik/sql/limits.sql   # 8.
+sh scripts/check-roles.sh                                          #    the roles hold on the new tables
+dc run --rm --no-deps -T manage python manage.py check --database default --fail-level WARNING   # quiet: core.W003
+                                                                   #    to core.W008, alarms.W001, W002
+sh scripts/heartbeat.sh --say                                      #    no line that did not fail before
 ```
 
 **The first release whose proxy sends the library's PDFs** (`DJANGO_MEDIA_PROXY_PATH` in `deploy/compose.yml`) asks nothing
@@ -78,14 +123,29 @@ hour, repairs what it finds and raises a critical alarm "The alarm queues were o
 here that the worker has not yet repaired is repaired within the hour; run the statements by hand only with the worker
 stopped.
 
-`check-roles.sh` names what a farm made by an earlier release lacks, set once by hand as the superuser (the release step is
-the owner and cannot): the two transaction limits, and the functions no runtime role may call
-([database-roles.md](database-roles.md)).
-
 Then sign in, open the pages of what the release changed, record one thing and look at it, and check that new sensor
 readings arrive (Sensors). Write the release and the date in the farm's record.
 
 ## When it fails
+
+`sh scripts/upgrade.sh back` goes to the release before, from wherever the upgrade stopped, and after it is done too, for
+as long as step 1's base backup is on the server (until the next one, `BACKUP_BASE_DAYS`):
+
+- **No migration ran** (a stop before step 6, a release step that refused, a release without one): the old code and images
+  again. Nothing is lost, and it asks nothing.
+- **A migration ran**: going back is a restore, to the moment of step 5. **Everything recorded since is lost**: it says from
+  when, by the farm's clock, counts the entries of the activity log and the sensor readings since (or says that they could
+  not be counted), and does nothing until that moment is typed. It prepares the database of that moment beside the present
+  one first; a base backup that is gone or a disk without room for a second copy stops it there, with the present data
+  untouched. Then the two change places. The data of the release taken back stays on the server, in a volume named at the
+  end: remove it once nothing from it is wanted (`docker volume rm`), it is as large as the database and holds the same
+  personal data. The uploaded files are not put back: one uploaded since stays on the disk without its record; one removed
+  since is in the snapshot of step 1.
+- A database password changed since then ([rotate-secrets.md](rotate-secrets.md)) is the old one again in the database: a service
+  that cannot sign in after going back wants it rotated once more (`sh scripts/rotate-db-password.sh <role>`).
+- A stop on the way back, or a restart of the server, is gone on with by the same command.
+
+The same by hand, and why:
 
 - **`release` exits with an error before `migrate`**: the deploy check (a setting is unsafe or missing, its id says
   which: fix `farm.env` or the secret), or `check_pending_constraints` (rows that a new CHECK constraint would refuse,
@@ -103,7 +163,7 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
   release), or go back:
   1. `dc down` (volumes stay);
   2. `git checkout <old tag>`, build the old images (or set the old `WEB_IMAGE` tags);
-  3. put the database back to the moment of step 5b: step 1's base backup and the archived WAL up to it, both still on
+  3. put the database back to the moment of step 5: step 1's base backup and the archived WAL up to it, both still on
      the server. Not step 1's dump: what was recorded between steps 1 and 5 is not in it, and its counts would agree.
      ```
      dc --profile ops run --rm --no-deps --entrypoint sh restore -c 'ls -d /backups/base/*'      # step 1's: the newest
@@ -111,13 +171,13 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
        --entrypoint sh restore -c '
          test -f /backups/base/balik-<time>/base.tar.gz && rm -rf /pgdata/..?* /pgdata/.[!.]* /pgdata/* &&
          sh /usr/local/lib/balik-backup/agent.sh prepare-pitr /backups/base/balik-<time> /wal-archive /pgdata \
-           "<the moment of step 5b>" && chown -R postgres:postgres /pgdata'
+           "<the moment of step 5>" && chown -R postgres:postgres /pgdata'
      dc up -d db && dc logs -f db      # "recovery stopping before commit ...", then "ready to accept connections"
      ```
      The database goes on in the same WAL archive, on a new timeline of its own.
   4. `dc up -d`, look at the newest records, then `dc exec backup sh /usr/local/lib/balik-backup/agent.sh now`: a base
      backup of the new timeline.
-  Without the moment of step 5b (it was not written down, or the server is a new one): the dump of step 1, into a new
+  Without the moment of step 5 (it was not written down, or the server is a new one): the dump of step 1, into a new
   database ([backup-and-restore.md](backup-and-restore.md), "Restore a dump"), and what was recorded after it is lost:
   tell the farm from when. Migrations are not run backwards on a farm's database: going back is always a restore.
 - **A service stays unhealthy**: `dc logs <service>`; the web server's start runs the deploy check too and names
@@ -154,10 +214,10 @@ first, like a release.
 | restic | `deploy/db/Dockerfile` (version and sha256) | restic's releases (not covered by Dependabot) | checked monthly by a person |
 
 **Monthly window** (one per farm, the farm's quiet day): apply what CI has passed, reboot the host if the OS asks for
-it, then the checks of "Steps" 7 and 8 above and `sh scripts/heartbeat.sh`.
+it, then the checks of "By hand" 7 and 8 above and `sh scripts/heartbeat.sh`.
 
 **A new TimescaleDB:** the image carries the new extension files, and each database's extension moves to them with
-`deploy/scripts/timescaledb-move.sh` (below), after the backup of Steps 1 and with web, jobs, alarms and ingest
+`deploy/scripts/timescaledb-move.sh` (below), after the backup of step 1 and with web, jobs, alarms and ingest
 stopped. Never with a bare `ALTER EXTENSION timescaledb UPDATE`: an update step renames the constraints of every hypertable chunk and
 cannot rename a constraint trigger, which every revision trigger's `_apply` is (`water_measurements`, README,
 Revisions); the update stops with `constraint "..." does not exist` and leaves the database half-moved (seen from
@@ -174,7 +234,7 @@ DB_EXEC="$dc exec -T db" DB_USER=postgres RECREATE="$dc up -d db" MANAGE="$dc ru
 ```
 
 (with `dc="docker compose --env-file farm.env"`). Its way back on a farm is going back on the old
-images as in "When it fails" above (so write down the moment of step 5b before the move). The go-live stack workflow tests the script on the development
+images as in "When it fails" above (so write down the moment of step 5 before the move). The go-live stack workflow tests the script on the development
 database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
 
 **One release everywhere (24.11.2026):** TimescaleDB **2.32.1**, the same image by the same digest

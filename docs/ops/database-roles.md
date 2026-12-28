@@ -39,9 +39,8 @@ What follows from it:
 - **Nothing that goes on without a session**: a job of TimescaleDB's (`add_job`, `alter_job`, `delete_job`, `run_job`) and a large
   object (`lo_create` and its like) are open to every role by default, and would stay after the program that made them was
   put right. `deploy/db/sql/functions.sql` takes them from every role and gives the jobs to `balik_owner`, whose migrations
-  make them. roles.sql runs it at the first start and `timescaledb-move.sh` after an update of TimescaleDB; a farm made
-  before it runs it once, from `deploy/`:
-  `dc exec -T db psql -U postgres -d "$DB_NAME" < db/sql/functions.sql`. `check-roles.sh` fails until then.
+  make them. roles.sql runs it at the first start, `upgrade.sh` at every upgrade (a farm made before it gets it then), and
+  `timescaledb-move.sh` after an update of TimescaleDB. `check-roles.sh` fails until then.
 - **The alarms' queues** (`alarm_open`, the open alarms; `alarm_unmirrored_events`, the sensor events still to mirror)
   are written only by their triggers, whose functions run as the owner (SECURITY DEFINER,
   `core.operations.DefinerTrigger`); the app role may read them, never write them (grants.sql). So that
@@ -80,14 +79,14 @@ What follows from it:
   runs needs more: a request is one short transaction, a scheduled job (deploy/web/jobs.sh) one at a time, the longest
   the probe days' closing after an outage; the alarm worker sets shorter bounds of its own. The migrations (the owner),
   the backups (balik_backup) and the ingest (sensors_ingest) are not bound by them. They are role settings, which only a
-  superuser may give: a farm made before them runs, once, in the database container,
-  `psql -U postgres -d "$POSTGRES_DB" -c "ALTER ROLE balik_app SET idle_in_transaction_session_timeout = '5min'" -c "ALTER ROLE balik_app SET transaction_timeout = '1h'"`
-  (grants.sql, run as the owner, cannot). `check-roles.sh` reads both. They are against a mistake in the program: PostgreSQL
+  superuser may give (grants.sql, run as the owner, cannot): `deploy/db/sql/limits.sql`, run at the first start and at every
+  upgrade (`scripts/upgrade.sh`, step 8), so a farm made before them has them after its next one.
+  `check-roles.sh` reads both. They are against a mistake in the program: PostgreSQL
   lets every role change its own settings and its own password, and no right takes that away.
 
 ## After a break-in
 
 Whoever ran statements as `balik_app` could have changed that role's own settings and password, and nothing else that lasts
 outside the tables. From `deploy/`: `sh scripts/rotate-db-password.sh balik_app` (a new password, set from outside), then
-`dc exec -T db psql -U postgres -d "$DB_NAME" -c "ALTER ROLE balik_app RESET ALL"`, the two `ALTER ROLE` lines of the
-limits above, and `sh scripts/check-roles.sh`. The same with `sensors_ingest`, which has no limits to set again.
+`dc exec -T db psql -U postgres -d "$DB_NAME" -c "ALTER ROLE balik_app RESET ALL" -f /etc/balik/sql/limits.sql` (the limits
+above again), and `sh scripts/check-roles.sh`. The same with `sensors_ingest`, which has no limits to set again.

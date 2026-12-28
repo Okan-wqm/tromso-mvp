@@ -5842,7 +5842,8 @@ panel switcher a panel's total. App `messaging`, tables `conversations`, `conver
 
 **The page** has the person's conversations on the left, the latest activity first, each with its last
 message ("You: …" for one's own) and its unread count, and the open conversation on the right: its latest 50
-messages (earlier ones a link away), a "New" line above the first one not read before, the compose box
+messages (earlier ones a link away; when unread ones lie above what is shown, the link says how many, and the "New" line
+follows to the first of them), a "New" line above the first one not read before, the compose box
 (Enter sends, Shift+Enter starts a new line) and, for a channel, its member count and **Members**. **New
 message** asks for a person and opens your direct conversation with them, the one you already have if there
 is one; **New channel** asks for a name and the first members. On a phone one of the two columns shows.

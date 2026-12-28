@@ -180,6 +180,45 @@ class ConversationPageTests(PageTestCase):
         self.assertEqual(earlier.context['poll_url'], '')               # an older page does not poll
         self.assertContains(earlier, 'Back to the latest messages')
 
+    def test_unread_messages_above_the_page_are_counted_and_marked_where_they_begin(self):
+        """COM-6: of 120 unread messages the page shows 50 and marks all read: "New" stood above the 71st, and nothing said
+        that 70 more were above it."""
+        services.post_as(self.egon, self.direct.pk, 'Read before')
+        self.client.get(conversation_url(self.direct))
+        services.post_as(self.ali, self.direct.pk, 'My own')
+        for number in range(120):
+            services.post_as(self.egon, self.direct.pk, f'Message {number}')
+        services.delete_message(self.egon, self.direct.pk, Message.objects.get(body='Message 0').pk)    # nothing to read
+        first, new = Message.objects.get(body='Message 1').pk, '<li class="chat-new"><span>New</span></li>'
+        page = self.client.get(conversation_url(self.direct))
+        self.assertContains(page, 'Show earlier messages, 69 unread')
+        self.assertNotContains(page, new, html=True)
+        self.assertEqual(read.unread_total(self.ali), 0)
+        seen = []
+        for above, marked in ((19, 0), (0, 1)):
+            page = self.client.get(conversation_url(self.direct) + page.context['earlier_url'])
+            seen = [message.pk for message in page.context['shown']]
+            self.assertEqual((page.context['above'], page.content.decode().count('<li class="chat-new">')), (above, marked))
+            self.assertEqual('new=' in page.context['earlier_url'], bool(above))
+        self.assertIn(first, seen)
+        self.assertEqual(page.context['first_new'], first)
+        for junk in ('x', '-1', '99999999999999999999'):
+            self.assertEqual(self.client.get(f'{conversation_url(self.direct)}?before={first}&new={junk}').status_code, 200)
+
+    def test_what_comes_in_while_earlier_messages_are_read_is_counted_on_the_row(self):
+        """COM-14: the menu counted it, the row of the open conversation did not."""
+        for number in range(read.PAGE + 5):
+            services.post_as(self.egon, self.direct.pk, f'Message {number}')
+        latest = self.client.get(conversation_url(self.direct))
+        earlier = self.client.get(conversation_url(self.direct) + latest.context['earlier_url'])
+        services.post_as(self.egon, self.direct.pk, 'Come to T-01')
+        counted = '<span class="chat-unread">1<span class="sr-only"> unread</span></span>'
+        self.assertNotContains(self.client.get(latest.context['list_url']), 'chat-unread')
+        listed = self.client.get(earlier.context['list_url'])
+        self.assertContains(listed, counted, html=True)
+        self.assertContains(listed, 'aria-current="page"')
+        self.assertContains(self.client.get(conversation_url(self.direct) + latest.context['earlier_url']), counted, html=True)
+
     def test_the_same_form_sent_again_writes_its_message_once(self):
         """The network is cut after the message was stored, and the person presses Send again (FIELD, point 1)."""
         written = []

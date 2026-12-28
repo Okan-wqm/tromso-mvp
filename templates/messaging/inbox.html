@@ -29,7 +29,7 @@
       {% if conversation.is_channel %}<a class="button button-ghost" href="{% url 'messaging:members' conversation.pk %}" data-modal>{% include "icons/_icon.html" with name="users" %}{% trans "Members" %}</a>{% endif %}
     </header>
     <ol class="chat-messages" {% if poll_url %}data-poll="{{ poll_url }}" data-poll-every="{{ poll_messages }}" data-poll-append {% endif %}data-scroll-end aria-live="polite">
-      {% if earlier_url %}<li class="chat-more"><a href="{{ earlier_url }}">{% trans "Show earlier messages" %}</a></li>{% endif %}
+      {% if earlier_url %}<li class="chat-more"><a href="{{ earlier_url }}">{% if above %}{% blocktrans trimmed count count=above %}Show earlier messages, {{ count }} unread{% plural %}Show earlier messages, {{ count }} unread{% endblocktrans %}{% else %}{% trans "Show earlier messages" %}{% endif %}</a></li>{% endif %}
       {% include "messaging/_messages.html" %}
       {% if not shown %}<li class="chat-empty">{% trans "No messages yet: write the first one." %}</li>{% endif %}
     </ol>

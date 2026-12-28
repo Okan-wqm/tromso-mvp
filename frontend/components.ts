@@ -25,7 +25,7 @@ import { initDateInputs } from './date-input.js';
 import { initFieldNotes } from './field-note.js';
 import { required } from './dom.js';
 import { Redraw, redrawOf } from './redraw.js';
-import { type Answer, filesOf, go, type Note, noteOf, putFiles, send, showMessages, shut, word } from './save.js';
+import { type Answer, filesOf, go, type Note, noteOf, putFiles, send, showMessages, shut, TYPED, word } from './save.js';
 
 // ---- inner tabs ----------------------------------------------------------------------------
 function initTabs(root: ParentNode & Element | Document): void {
@@ -226,6 +226,7 @@ function swapForm(form: HTMLFormElement, page: Document, stay = true): HTMLFormE
   holder.append(next);
   init(holder);
   form.replaceWith(next);
+  if (form.dataset.typed !== undefined) next.dataset.typed = '';
   if (oldTabs || newTabs) {
     const open = oldTabs?.querySelector<HTMLElement>('[aria-selected="true"]')?.dataset.tab;
     oldTabs?.remove();
@@ -312,7 +313,10 @@ async function savePage(form: HTMLFormElement, button: HTMLElement | null): Prom
   redraw.sent();
   const ended = await send(form, body);
   if (ended.how === 'go') {
-    go(ended.url, form);       // the form stays closed until its page is gone
+    go(ended.url, form, () => {       // the form stays closed until its page is gone
+      open();
+      redraw.unsent();
+    });
     return;
   }
   open();
@@ -365,6 +369,25 @@ function initPresses(): void {
     event.preventDefault();
     const button = event.submitter;
     if (!redrawFor(form).holds(button)) void savePage(form, button);
+  });
+}
+
+/** Leaving a page with something entered in one of its forms that is not saved is asked first, by the browser (UI-C2: on a
+ * phone the menu stands right under Save). Not on the form's own way out (Cancel), and not for a filter's form (GET). */
+function initLeaving(): void {
+  const ask = (event: BeforeUnloadEvent): void => { if (document.querySelector(TYPED)) event.preventDefault(); };
+  for (const kind of ['input', 'change']) {
+    document.addEventListener(kind, (event) => {
+      const form = event.target instanceof Element ? event.target.closest('form') : null;
+      if (!event.isTrusted || !form?.closest('main') || form.getAttribute('method')?.toLowerCase() !== 'post') return;
+      form.dataset.typed = '';
+      window.addEventListener('beforeunload', ask);     // only now: a page with it is not kept for Back by every browser
+    });
+  }
+  document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    const form = link?.closest('.form-actions, .ui-form-actions') ? link.closest('form') : null;
+    if (form) delete form.dataset.typed;
   });
 }
 
@@ -439,6 +462,8 @@ class Modal {
   private changed = false;   // something was saved while open: reload the page on close
   private saving = false;    // a form is sent to be saved and not answered
   private asked = 0;         // the number of the last request: an earlier one's answer is not drawn
+  private typed = false;     // the person entered something that is not saved
+  private at: HTMLElement | null = null;     // the field the person was last in
 
   constructor(private readonly dialog: HTMLDialogElement) {
     this.content = required<HTMLElement>(dialog, '[data-modal-content]');
@@ -453,8 +478,14 @@ class Modal {
       }
       if (target.closest('[data-modal-close]') && this.dialog.contains(target)) {
         event.preventDefault();
-        this.dialog.close();
+        this.leave();
       }
+    });
+    for (const kind of ['input', 'change']) {
+      this.content.addEventListener(kind, (event) => { if (event.isTrusted) this.typed = true; });
+    }
+    this.content.addEventListener('focusin', ({ target }) => {
+      if (target instanceof HTMLElement && target.matches('input, select, textarea')) this.at = target;
     });
     this.content.addEventListener('submit', (event) => {
       const form = event.target as HTMLFormElement;
@@ -463,16 +494,56 @@ class Modal {
       if (!this.redraw(form).holds(event.submitter)) void this.save(form, event.submitter);
     });
     dialog.addEventListener('click', (event) => {
-      // A click on the backdrop. The dialog says closedby="any" (app_base.html), which closes it so where the browser
-      // has it; this listener is the fallback for the browsers of the floor that do not (close() on a closed dialog
-      // does nothing).
-      if (event.target === dialog) dialog.close();
+      // A click on the backdrop. The dialog says closedby="any" (app_base.html), which closes it so (after `cancel`) where
+      // the browser has it; this listener is the fallback for the browsers of the floor that do not.
+      if (event.target === dialog && !('closedBy' in dialog)) this.leave();
+    });
+    // Esc, a phone's Back, a click on the backdrop
+    dialog.addEventListener('cancel', (event) => {
+      if (event.target !== dialog || !this.typed) return;
+      event.preventDefault();
+      this.leave();
     });
     dialog.addEventListener('close', () => {
       this.content.replaceChildren();     // a draft on its way finds no form to draw any more
+      this.typed = false;
       if (this.changed) window.location.reload();
       this.changed = false;
     });
+  }
+
+  /** Closes the dialog; when something was entered that is not saved, it is asked first (UI-6). Asked already, Esc goes on
+   * with the form. */
+  private leave(): void {
+    const asking = this.content.querySelector<HTMLElement>('.modal-ask');
+    if (asking) {
+      asking.dispatchEvent(new CustomEvent('stay'));
+      return;
+    }
+    if (!this.typed) {
+      this.dialog.close();
+      return;
+    }
+    const ask = document.createElement('div');
+    ask.className = 'modal-ask form-error';
+    ask.setAttribute('role', 'alertdialog');
+    ask.setAttribute('aria-label', word('leave'));
+    const button = (key: string, act: () => void): HTMLButtonElement => {
+      const made = Object.assign(document.createElement('button'), { type: 'button', className: 'button button-ghost', textContent: word(key) });
+      made.addEventListener('click', act);
+      return made;
+    };
+    const stay = (): void => {
+      ask.remove();
+      if (this.at?.isConnected) this.at.focus({ preventScroll: true });
+    };
+    ask.addEventListener('stay', stay);
+    const goOn = button('stay', stay);
+    ask.append(Object.assign(document.createElement('p'), { textContent: word('leave') }), goOn, button('discard', () => this.dialog.close()));
+    const head = this.content.querySelector('.modal-head');
+    if (head) head.after(ask);
+    else this.content.prepend(ask);
+    goOn.focus();
   }
 
   /** The redraw of a form of the dialog (redraw.ts): its drafts, what is said above its buttons, the presses that wait. */
@@ -504,7 +575,11 @@ class Modal {
     const ended = await send(form, body, { headers: { 'X-Modal': '1' } });
     const to = ended.how === 'go' ? ended.url : ended.how === 'page' ? ended.answer.response.headers.get('X-Modal-Redirect') : null;
     if (to !== null) {
-      go(to, form);       // the form stays closed until its page is gone
+      this.typed = false;
+      go(to, form, () => {       // the form stays closed until its page is gone
+        this.saving = false;
+        this.dialog.close();
+      });
       return;
     }
     this.saving = false;
@@ -546,6 +621,7 @@ class Modal {
       this.changed = true;
       void this.load(next);
     } else {
+      if (!files) this.typed = false;      // a dialog opened; a refused save still holds what was entered
       this.content.innerHTML = text;
       const form = this.content.querySelector('form');
       if (files && form) putFiles(files, form);
@@ -557,9 +633,16 @@ class Modal {
     init(this.content);
     initRedraws(this.content);
     if (!this.dialog.open) this.dialog.showModal();
-    this.content
-      .querySelector<HTMLElement>('.has-error input, .has-error select, input:not([type="hidden"]), select, textarea, button')
-      ?.focus();
+    // the field that is wrong, else the first one (with a finger only the wrong one: the keyboard would cover the form), else
+    // the first button; never a button before a field: Enter would press it (UI-6, it was Close)
+    const seen = (selector: string): HTMLElement | undefined => [...this.content.querySelectorAll<HTMLElement>(selector)]
+      .find((each) => each.getClientRects().length > 0);
+    const finger = window.matchMedia('(pointer: coarse)').matches;
+    const field = 'input:not([type="hidden"], :disabled), select:enabled, textarea:enabled';
+    const target = seen(`.has-error :is(${field})`) ?? (finger ? undefined : seen(field));
+    if (target) target.focus();
+    else if (seen(field)) this.content.querySelector<HTMLElement>('.modal-title')?.focus();
+    else seen('button')?.focus();
   }
 
   /** A note as the dialog's whole content. */
@@ -582,5 +665,6 @@ const dialog = document.documentElement.dataset.ui === 'next' ? null : document.
 const modal = dialog ? new Modal(dialog) : null;
 initTabLinks();
 initPresses();
+initLeaving();
 init(document);
 initRedraws(document);

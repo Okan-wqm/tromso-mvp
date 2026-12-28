@@ -7914,7 +7914,10 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   entered (`data-refresh`, sent once per change however many fields it cleared; `redraw.ts`), a form of a page or a
   dialog sent by the page itself (`save.ts`),
   link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
-  in a hidden tab opens the tab;
+  in a hidden tab opens the tab. A dialog opens with the focus on its first field (after a refused save on the wrong one,
+  on a touch screen only on that), never on Close, and with something entered in it Esc, Close and the backdrop ask before
+  they throw it away; a page with something entered in a form is left only after the browser has asked, except by that
+  form's own Cancel;
 - `save.ts` how a form is sent, in the dialog, on a page and in an island (`ServerForm`): the page sends it itself with the
   header `X-Stay` and stays until the answer has come, so a network that breaks off before, during or after Save leaves
   everything typed where it was. `core.middleware.StayMiddleware` answers such a form with the address to go to

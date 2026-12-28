@@ -331,7 +331,10 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
     const ended = await send(element, body, { signal: stop.signal });
     if (out.current !== stop) return;        // stopped, or the page was left
     if (ended.how === 'go') {
-      go(ended.url, element);                // busy until its page is gone
+      go(ended.url, element, () => {         // busy until its page is gone
+        settle();
+        redraw?.unsent();
+      });
       return;
     }
     flushSync(settle);

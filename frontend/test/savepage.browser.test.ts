@@ -32,10 +32,10 @@ const note = (error = '', value = '') => `<form method="post" action="/note/" no
     ${error ? `<ul class="errorlist"><li>${error}</li></ul>` : ''}</p>
   <p class="field"><label for="method">Method</label><select id="method" name="method"><option value="hand">By hand</option></select></p>
   <p class="field"><label for="photo">Photo</label><input id="photo" type="file" name="photo"></p>
-  <div class="form-actions"><button type="submit" name="action" value="keep" id="save">Save note</button></div></form>`;
+  <div class="form-actions"><a href="/list/" id="cancel">Cancel</a><button type="submit" name="action" value="keep" id="save">Save note</button></div></form>`;
 const page = (main: string, look = 'classic') => `<!doctype html><html lang="en" data-ui="${look}"><head><meta charset="utf-8"><title>Task</title></head><body>
 <form method="post" action="/theme/"><button id="theme">Theme</button></form><main id="content">${main}
-<form method="post" action="/done/"><input type="hidden" name="entry_key" value="k-1"><input name="hours"><button id="done">Done</button></form></main>
+<form method="post" action="/done/"><input type="hidden" name="entry_key" value="k-1"><input name="hours"><button id="done">Done</button></form></main><nav><a href="/meals/" id="menu">Meals</a></nav>
 <dialog id="modal" ${Object.entries(TEXTS).map(([key, text]) => `data-${key}="${text}"`).join(' ')}><div data-modal-content></div></dialog>
 <script type="module" src="/js/components.js"></script></body></html>`;
 
@@ -196,6 +196,44 @@ test('a form on a page of its own over a slow, broken or missing connection', { 
       await said(tab, TEXTS.forbidden);
       await kept(tab);
     }, { status: 404, html: '<main><h1>Page not found</h1></main>' }, { status: 403, html: '<main><h1>No</h1></main>' });
+    // UI-C2: a tap beside Save, on the menu under it, left the page and what was typed in it without a word
+    const asks = (tab: Page, stay: boolean) => {
+      const asked: string[] = [];
+      tab.on('dialog', (dialog) => { asked.push(dialog.type()); void (stay ? dialog.dismiss() : dialog.accept()); });
+      return asked;
+    };
+    const at = (tab: Page) => new URL(tab.url()).pathname;
+    await check('leaving a page with something entered in it is asked first; Cancel and a page with nothing entered are not', async (tab) => {
+      const asked = asks(tab, true);
+      await tab.locator('#text').pressSequentially('O2 low');
+      await tab.click('#menu', { noWaitAfter: true });
+      await tab.waitForTimeout(500);
+      assert.deepEqual([asked, at(tab), await tab.inputValue('#text')], [['beforeunload'], '/', 'O2 low']);
+      await tab.click('#cancel');
+      await tab.waitForURL('**/list/', { timeout: 5000 });
+      await tab.click('#menu');
+      await tab.waitForURL('**/meals/', { timeout: 5000 });
+      assert.equal(asked.length, 1);
+    });
+    await check('a saved form is left without a question', async (tab) => {
+      const asked = asks(tab, true);
+      await tab.locator('#text').pressSequentially('O2 low');
+      await tab.click('#save');
+      await tab.waitForSelector('#saved', { timeout: 5000 });
+      assert.deepEqual(asked, []);
+    });
+    await check('what was entered in the page\'s other form is asked about before the saved one leads on; staying, it can be saved', async (tab) => {
+      const asked = asks(tab, true);
+      await tab.locator('#text').pressSequentially('O2 low');
+      await tab.locator('[name="hours"]').pressSequentially('2');
+      await tab.click('#save', { noWaitAfter: true });
+      await tab.waitForTimeout(500);
+      assert.deepEqual([asked, at(tab), await tab.inputValue('[name="hours"]')], [['beforeunload'], '/', '2']);
+      await tab.waitForSelector('#save:enabled', { timeout: 8000 });       // never busy for good
+      await tab.click('#done');
+      await tab.waitForSelector('#saved', { timeout: 5000 });
+      assert.deepEqual(posts.map(({ path }) => path), ['/note/', '/done/']);
+    });
     await check('a form of the page\'s frame is left to the browser', async (tab) => {
       await tab.click('#theme');
       await tab.waitForTimeout(500);

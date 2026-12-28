@@ -30,7 +30,7 @@ const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascr
 // The texts templates/app_base.html writes on the dialog. Written first here, so they are the ones the browser reads.
 const TEXTS = { unanswered: 'No answer.', unsaved: 'Perhaps not saved.', undrawn: 'Still the earlier choice.', retry: 'Try again',
   changed: 'Look at it, then save.', unkept: 'Not in the form any more:', updating: 'Updating…',
-  saving: 'Saving…', forbidden: 'Not permitted.', offline: 'No network.', resend: 'Save it again.', refused: 'Not accepted.', signedout: 'Signed out.', signin: 'Sign in' };
+  leave: 'Not saved.', stay: 'Go on', discard: 'Close without saving', saving: 'Saving…', forbidden: 'Not permitted.', offline: 'No network.', resend: 'Save it again.', refused: 'Not accepted.', signedout: 'Signed out.', signin: 'Sign in' };
 const HEADERS = { 'Content-Security-Policy': policy('layout') };
 
 type Answer = { wait?: number; how?: 'drop' | 'error' };
@@ -135,7 +135,7 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
   const address = server.address();
   const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
   const browser = await launch();
-  const check = (name: string, body: (tab: Page) => Promise<void>, opens: boolean | 'weigh' = true) => t.test(name, async () => {
+  const check = (name: string, body: (tab: Page) => Promise<void>, opens: boolean | 'weigh' | 'untouched' = true) => t.test(name, async () => {
     const tab = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     try {
       posts.length = bodies.length = 0;
@@ -147,7 +147,7 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
       } else if (opens) {
         await tab.click('#opener');
         await listed(tab, 'store');
-        await tab.fill('[name="quantity"]', '990');
+        if (opens !== 'untouched') await tab.fill('[name="quantity"]', '990');
       }
       await body(tab);
     } finally {
@@ -323,11 +323,48 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
     }
     await check('a dialog closed while a draft is out stays closed and opens again', async (tab) => {
       answers = [{ wait: 400 }];
+    // UI-6: the focus stood on Close in every dialog, so Enter after a refused save threw the entry away
+    await check('the focus is on the first field when a dialog opens, and on the wrong one after a refused save', async (tab) => {
+      assert.equal(await focused(tab), 'location');
+      await tab.route('**/count/', (route) => (route.request().method() === 'POST'
+        ? route.fulfill({ status: 200, contentType: 'text/html', body: form('store', { quantity: '990' })
+          .replace('<label for="quantity">', '<span class="has-error"><label for="quantity">').replace('value="990">', 'value="990"></span>') }) : route.continue()));
+      await tab.click('#save');
+      await tab.waitForSelector('dialog .has-error', { timeout: 5000 });
+      assert.equal(await focused(tab), 'quantity');
+      await tab.unroute('**/count/');
+      await tab.keyboard.press('Enter');
+      await tab.waitForSelector('#saved', { timeout: 5000 });
+    }, 'untouched');
+    const open = (tab: Page) => tab.locator('dialog#modal[open]').count();
+    for (const [how, leave] of [['Esc', (tab: Page) => tab.keyboard.press('Escape')], ['Close', (tab: Page) => tab.click('[data-modal-close]')],
+      ['the backdrop', (tab: Page) => tab.mouse.click(3, 3)]] as const) {
+      await check(`${how} asks first when something was entered; Go on keeps it, Close without saving closes`, async (tab) => {
+        await tab.click('#counted');
+        await tab.keyboard.type('480');
+        await leave(tab);
+        await tab.waitForSelector(`dialog [role="alertdialog"]:has-text("${TEXTS.leave}")`, { timeout: 5000 });
+        assert.equal(await tab.evaluate(() => document.activeElement?.textContent), TEXTS.stay, 'Enter goes on');
+        await tab.keyboard.press('Enter');
+        assert.deepEqual([await tab.locator('dialog [role="alertdialog"]').count(), await tab.inputValue('#counted'), await focused(tab)],
+          [0, '480', 'lots-0-counted']);
+        await leave(tab);
+        await tab.click(`button:text-is("${TEXTS.discard}")`);
+        assert.equal(await open(tab), 0);
+        sent(0);
+      }, 'untouched');
+      await check(`${how} closes a dialog in which nothing was entered`, async (tab) => {
+        await leave(tab);
+        await tab.waitForTimeout(100);
+        assert.equal(await open(tab), 0);
+      }, 'untouched');
+    }
       await tab.selectOption('[name="location"]', 'silo');
       await drafting(tab);
       await tab.click('[data-modal-close]');
       await tab.waitForTimeout(700);
       assert.equal(await tab.evaluate(() => document.querySelector<HTMLDialogElement>('#modal')?.open), false);
+      await tab.click(`button:text-is("${TEXTS.discard}")`);       // a quantity was entered
       await tab.click('#opener');
       await listed(tab, 'store');
       assert.equal(await savable(tab), true);

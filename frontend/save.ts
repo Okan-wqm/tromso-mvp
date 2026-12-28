@@ -92,9 +92,15 @@ export function noteOf(ended: Ended, form: HTMLFormElement): Note {
   return { key: form.querySelector('input[name="entry_key"], input[name="token"], input[name="version"]') ? 'resend' : 'unsaved' };
 }
 
-/** Leaves for the page the server named. */
-export function go(url: string, form: HTMLFormElement): void {
+// Forms with something entered that is not saved carry data-typed (components.ts, `initLeaving`).
+export const TYPED = 'form[data-typed]';
+
+/** Leaves for the page the server named. What was entered in another form of this page is asked about first by the browser:
+ * the person may stay, and the form is open again (`stayed`). */
+export function go(url: string, form: HTMLFormElement, stayed: () => void): void {
   const to = new URL(url, document.baseURI);
+  delete form.dataset.typed;
+  if (document.querySelector(TYPED)) window.setTimeout(stayed, 3000);
   if (to.hash && to.href.split('#')[0] === window.location.href.split('#')[0]) {
     // the same page at another place of it is only scrolled to: it is loaded again, and what was sent is not kept in it
     form.reset();

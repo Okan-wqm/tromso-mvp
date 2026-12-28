@@ -31,6 +31,9 @@ class ConnectionRulesTests(SensorsCase):
                 ('chk_sensors_connection_keepalive', {'keepalive_s': 601}),
                 ('chk_sensors_connection_secret_file', {'secret_file': '../etc/passwd'}),
                 ('chk_sensors_connection_secret_file', {'secret_file': 'a/b'}),
+                ('chk_sensors_connection_secret_file', {'secret_file': 'mqtt_a/b'}),
+                # another secret of the service, not a broker's
+                ('chk_sensors_connection_secret_file', {'secret_file': 'sensors_ingest_db'}),
                 ('chk_sensors_connection_secret_dots', {'secret_file': '..'})):
             with self.subTest(fields=fields):
                 self.refused(constraint, lambda: Connection.objects.filter(pk=self.connection.pk).update(**fields))

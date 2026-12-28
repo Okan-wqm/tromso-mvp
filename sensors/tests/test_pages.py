@@ -99,9 +99,9 @@ class ConnectionPageTests(PagesCase):
         connection = self.round_trip(
             'connection',
             {'name': 'Sea broker', 'is_active': 'on', 'host': 'broker.local', 'port': '1883', 'username': 'ingest-sea',
-             'secret_file': 'sea_password', 'client_id': 'ingest-sea', 'keepalive_s': '30'},
+             'secret_file': 'mqtt_sea', 'client_id': 'ingest-sea', 'keepalive_s': '30'},
             {'name': 'Sea broker', 'is_active': True, 'host': 'broker.local', 'port': 1883, 'use_tls': False,
-             'username': 'ingest-sea', 'secret_file': 'sea_password', 'client_id': 'ingest-sea', 'keepalive_s': 30},
+             'username': 'ingest-sea', 'secret_file': 'mqtt_sea', 'client_id': 'ingest-sea', 'keepalive_s': 30},
             {'name': 'Sea broker 2', 'host': 'b2.local', 'port': '8883', 'use_tls': 'on', 'username': '', 'secret_file': '',
              'client_id': 'ingest-sea-2', 'keepalive_s': '60', 'is_active': ''},
             {'name': 'Sea broker 2', 'host': 'b2.local', 'port': 8883, 'use_tls': True, 'username': '', 'secret_file': '',
@@ -124,7 +124,8 @@ class ConnectionPageTests(PagesCase):
         for changes, text in (({'name': 'hall broker'}, 'Another connection already has this name.'),
                               ({'client_id': 'ingest-hall-broker'}, 'Another connection already uses this client id.'),
                               ({'port': '70000'}, 'less than or equal to 65535'),
-                              ({'secret_file': '../x'}, 'A file name only'),
+                              ({'secret_file': '../x'}, 'A file name that begins with mqtt_'),
+                              ({'secret_file': 'sensors_ingest_db'}, 'A file name that begins with mqtt_'),
                               ({'username': 'ingest\ntopic read #'}, 'Letters, digits and . _ @ - only.'),
                               ({'keepalive_s': '1'}, 'greater than or equal to 5')):
             with self.subTest(changes=changes):

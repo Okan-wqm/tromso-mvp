@@ -12,7 +12,7 @@ from sensors.models import Channel, Connection, Device, PayloadFormat
 
 def make_connection(name='Hall broker', **fields):
     values = {'host': 'mosquitto', 'port': 8883, 'client_id': f'ingest-{name.lower().replace(" ", "-")}',
-              'username': 'ingest', 'secret_file': 'ingest_password', **fields}
+              'username': 'ingest', 'secret_file': 'mqtt_ingest', **fields}
     return Connection.objects.create(name=name, **values)
 
 

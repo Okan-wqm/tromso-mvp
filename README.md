@@ -6786,7 +6786,8 @@ the device.
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
-  (`sensors.W002`, Storage) and of devices of two gateways whose topics can name the same message (`sensors.W003`); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  (`sensors.W002`, Storage), of devices of two gateways whose topics can name the same message (`sensors.W003`) and of a
+  connection whose secret file is not a broker's password file, `mqtt_...` (`sensors.W004`: the ingest reads no other file for a broker); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
   one refused as too old (it holds a reading, kept for ever like the readings).
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;

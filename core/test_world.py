@@ -354,7 +354,7 @@ def forms_world(admin, client):
                                 'max_weight_g': '150', 'notes': ''}])
     medicine = Medicine.objects.create(name='Test Medicine', kind='lice', administration='bath',
                                        active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
-    rows(medicine, 'withdrawals', [{'species': '', 'degree_days': '150', 'days': '7', 'safety_margin_pct': '20',
+    rows(medicine, 'withdrawals', [{'species': '', 'degree_days': '150', 'days': '7', 'basis': 'label', 'safety_margin_pct': '20',
                                     'note': ''}])
     # a list is saved as a whole: the store's levels already set (storage_world's) are sent again with this one
     store = StorageLocation.objects.get(code='TS-01')

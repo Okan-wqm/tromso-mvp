@@ -15,10 +15,11 @@
   <dl class="facts">
     <div><dt>{% trans "Correction window (days)" %}</dt><dd>{{ row.correction_window_days }}</dd></div>
     <div><dt>{% trans "An unknown withdrawal end holds for (days)" %}</dt><dd>{{ row.unknown_withdrawal_days }}</dd></div>
+    <div><dt>{% trans "Minimum withdrawal without one in the product text (degree-days)" %}</dt><dd>{{ row.minimum_withdrawal_degree_days }}</dd></div>
     <div><dt>{% trans "A second person approves a withdrawal warning acknowledgement" %}</dt><dd>{% if row.second_approval_withdrawal %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</dd></div>
   </dl>
   <p class="panel-help">{% blocktrans trimmed count days=row.correction_window_days %}A record can be dated at most {{ days }} day back, and voided while it is no older. Older records stay as they are.{% plural %}A record can be dated at most {{ days }} days back, and voided while it is no older. Older records stay as they are.{% endblocktrans %}</p>
-  <p class="panel-help">{% blocktrans trimmed count days=row.unknown_withdrawal_days %}A medicine withdrawal whose end is unknown holds the fish for {{ days }} day after the course’s last day; after that the course is listed as unresolved on the Treatments page.{% plural %}A medicine withdrawal whose end is unknown holds the fish for {{ days }} days after the course’s last day; after that the course is listed as unresolved on the Treatments page.{% endblocktrans %}</p>
+  <p class="panel-help">{% blocktrans trimmed count days=row.unknown_withdrawal_days degrees=row.minimum_withdrawal_degree_days %}A medicine withdrawal whose end is unknown holds the fish for {{ days }} day after the course’s last day and for at least {{ degrees }} degree-days; after that the course is listed as unresolved on the Treatments page.{% plural %}A medicine withdrawal whose end is unknown holds the fish for {{ days }} days after the course’s last day and for at least {{ degrees }} degree-days; after that the course is listed as unresolved on the Treatments page.{% endblocktrans %}</p>
 {% endplate %}
 {% trans "Degree-days" as part %}{% plate part %}
   <p class="muted">{% trans "How a day’s water temperature counts for a medicine withdrawal and a purging fast. A change goes through the withdrawal question when it would move a withdrawal." %}</p>

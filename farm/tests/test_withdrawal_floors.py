@@ -13,7 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from .. import withdrawal_gate as gate
 from ..health import services, withdrawal
 from ..models import MedicineWithdrawal, WithdrawalFloor
-from .helpers import going_on
+from .helpers import going_on, minimum_withdrawal
 from .test_health import HealthTestCase
 from .test_stock import make_unit
 
@@ -69,6 +69,7 @@ class FloorTests(HealthTestCase):
         going_on(services.lift_floor, self.user, floor, 'the vet says so')
         self.assertEqual(self.held(), [])
 
+    @minimum_withdrawal(0)                      # the days of rule 8 alone: no temperature is recorded here
     def test_an_end_without_a_rule_does_not_give_up_before_its_floor(self):
         medicine = self.medicine(name='No row')
         course = self.treat(medicine, 3, 3)

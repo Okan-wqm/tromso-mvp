@@ -65,6 +65,31 @@ class correction_window(ContextDecorator):
         return False
 
 
+class minimum_withdrawal(ContextDecorator):
+    """The platform's minimum withdrawal in degree-days (LAW-4: a row the vet has set, an unknown end) set to
+    `degree_days` for a block or a test, and put back after it. 0: none, so that an unknown end is the days of rule 8
+    alone, as the tests of those days read it."""
+
+    def __init__(self, degree_days):
+        self.degree_days = degree_days
+
+    def _write(self, value):
+        from core.models import PlatformSettings
+        from farm import withdrawal_gate
+        with withdrawal_gate.opened('test fixture: the minimum withdrawal written straight in the database'):
+            PlatformSettings.objects.update(minimum_withdrawal_degree_days=value)
+
+    def __enter__(self):
+        from core.models import PlatformSettings
+        self.before = PlatformSettings.get().minimum_withdrawal_degree_days
+        self._write(self.degree_days)
+        return self
+
+    def __exit__(self, *exc):
+        self._write(self.before)
+        return False
+
+
 # What every refusal by the correction window ends with (core.platform.window_way_out), and what a refused stocking
 # says before it (farm.stock.dates.opening_way_out): flow fault B-07.
 WINDOW_WAY_OUT = ('The correction window is the platform owner’s setting: it is changed in Company › Administration › '

@@ -228,6 +228,14 @@ class WithdrawalManager(models.Manager):
         return super().get_queryset().filter(Q(species__isnull=True) | Q(species__is_deleted=False))
 
 
+class WithdrawalBasis(models.TextChoices):
+    """Where a withdrawal row's values come from (LAW-4). LABEL: the product text (preparatomtale, SPC) gives a withdrawal
+    for these fish. VET: it gives none, and the vet has set one (off-label): it never counts for less than the minimum of
+    the platform's settings (restkontrollforskriften § 9b, 500 degree-days)."""
+    LABEL = 'label', _('The product text (SPC) gives it for these fish')
+    VET = 'vet', _('The vet has set it: the product text gives none for these fish')
+
+
 class MedicineWithdrawal(models.Model):
     """A medicine's withdrawal for one species, or for every species without a row of its own (no species):
     the days and the degree-days its SPC states, and the farm's safety margin on top. One row per medicine and
@@ -239,7 +247,8 @@ class MedicineWithdrawal(models.Model):
     label values are stored as the label states them: the margin is the farm's own and is applied when a
     withdrawal is worked out, `used = value × (1 + margin ÷ 100)` rounded up (farm/health/withdrawal.py `Rule`).
     At least one of days and degree-days (a database check): "unknown" is not a value, 0 means none. Both given, the
-    later end wins. A treatment with a medicine that has no row for the fish's species, nor one for every species,
+    later end wins. `basis` says whose values they are: a row the vet has set counts for at least the minimum of the
+    platform's settings, whatever it states (`WithdrawalBasis`, `Rule.of`). A treatment with a medicine that has no row for the fish's species, nor one for every species,
     holds them with an unknown end until one is added: never silently no withdrawal."""
 
     medicine = models.ForeignKey(Medicine, on_delete=models.CASCADE, related_name='withdrawals',
@@ -253,6 +262,8 @@ class MedicineWithdrawal(models.Model):
                                                               MaxValueValidator(MAX_WITHDRAWAL_DEGREE_DAYS)])
     days = models.PositiveSmallIntegerField(_('Withdrawal (days)'), null=True, blank=True,
                                             validators=[MaxValueValidator(MAX_WITHDRAWAL_DAYS)])
+    # Asked of every row saved since LAW-4; blank: not said (a row from before), and its values count as they are.
+    basis = models.CharField(_('Where it is from'), max_length=10, choices=WithdrawalBasis.choices, blank=True)
     safety_margin_pct = models.DecimalField(_('Safety margin (%)'), max_digits=5, decimal_places=1, default=0,
                                             validators=[MinValueValidator(0), MaxValueValidator(MAX_SAFETY_MARGIN_PCT)])
     note = models.CharField(_('Note'), max_length=300, blank=True)
@@ -287,6 +298,8 @@ class MedicineWithdrawal(models.Model):
             models.CheckConstraint(
                 condition=Q(safety_margin_pct__gte=0, safety_margin_pct__lte=MAX_SAFETY_MARGIN_PCT),
                 name='chk_medicine_withdrawals_margin'),
+            models.CheckConstraint(condition=Q(basis__in=['', *WithdrawalBasis.values]),
+                                   name='chk_medicine_withdrawals_basis'),
         ]
 
     def __str__(self):

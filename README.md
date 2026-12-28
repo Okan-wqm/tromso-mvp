@@ -4267,7 +4267,14 @@ medicine details once it exists, like a feed's suitability; table `medicine_with
 with no species, for every species that has no row of its own (the SPC states it per species), with **degree-days,
 days or both, at least one** (a database check; 0 means none; both given, the later end wins), the farm's own
 **safety margin** in percent (0 to 200, 0 when empty) on top of the label value, and a note. One row per species and
-one for every species (a database check, checked on the form too), at most 50. The label value stays stored as the SPC
+one for every species (a database check, checked on the form too), at most 50. **Each row says where it is from**
+(LAW-4, farm 0070; `basis`, asked with no default): the product text gives it for these fish, or the vet has set it
+because the product text gives none. A row the vet has set counts for at least the platform's **minimum withdrawal** in
+degree-days (Platform settings, 500 until the platform owner sets another: restkontrollforskriften § 9b, "minimum 500
+døgngrader" for a medicine without a Norwegian withdrawal for fish), also when it states days only, and says so: "7 days
+(set by the vet: at least 500 degree-days)"; it only ever ends later by it. A row from before the question counts as it
+states, and the list says of it that nobody has said where it is from. The farm's vet confirms the minimum, and says of
+each row where it is from, before go-live (docs/ops/GO-LIVE-CHECKLIST.md). The label value stays stored as the SPC
 states it; the value used is `value × (1 + margin ÷ 100)` rounded up (150 degree-days and 20 % is 180, 7 days and 20 %
 is 9; with no margin the label value is used as it is), and the pages say both: "150 degree-days + 20 % safety margin
 = 180 degree-days". **Fish of a species that has no row and no row for every species are held with an unknown end**:
@@ -4558,10 +4565,14 @@ corrected temperature or a backdated transfer changes it at once:
   in Reference data › Medicines) and a medicated feeding no in-feed treatment covers (record the treatment under
   Health › Treatments, or void the feeding). Such a withdrawal
   holds, and spreads as any other, to the day set in **Platform settings › An unknown withdrawal end holds for
-  (days)** after the course's last day (180 until the platform owner sets another; 1 to 3650). After it the fish are
+  (days)** after the course's last day (180 until the platform owner sets another; 1 to 3650), **and never before the
+  fish have had the minimum withdrawal in degree-days** (LAW-4; 500 unless changed, 0: none), counted from the day after
+  the last day as any degree-days are: 180 days at 2 °C are 360 of them. When the minimum is what holds them, the words
+  say about which day they reach it and how its days were counted; when it cannot be counted (no temperature measured
+  nor assumed) the fish are held on and the words say what to enter. After both the fish are
   not held: no warning, no delete block. The course is then listed under **Unresolved old courses** at the top of
   the Treatments page and by `check_withdrawal` ("Unresolved old course · B-2024-003: …"), each with what gives it
-  an end (`withdrawal.unresolved`). **The ceiling never applies to a degree-day withdrawal** (decision of
+  an end (`withdrawal.unresolved`; `farm/tests/test_withdrawal_minimum.py`). **The ceiling never applies to a degree-day withdrawal** (decision of
   18.11.2026, following "degree-days stay as they are"): degree-days that are short, or can be neither counted nor
   projected (no temperature lately and no assumed temperature, or a mean of 0 °C or below), hold the fish however
   old the course is, exactly as before the ceiling existed, until the farm records the water temperature or sets
@@ -4572,7 +4583,8 @@ corrected temperature or a backdated transfer changes it at once:
   inside a withdrawal (each answer stored and logged as critical; asked of every course without a rule, of any
   age), the data layer refuses it anywhere else (`farm/withdrawal_gate.py`), and it is logged with its old and new
   value (`farm/tests/test_withdrawal_ceiling.py`). It also bounds what a reader loads for old courses without a
-  rule (a course with a degree-day row is read for as long as it holds);
+  rule while the platform has no minimum; with one, such a course is read, as one with a degree-day row is, for as long
+  as it holds (`Reader._lacks_a_row`: only a course that reached a species its medicine has no row for);
 
 A withdrawal holds the fish from the treatment's first day (or the medicated feeding's day) to the day before
 the first harvest day; a day before the treatment is not held.

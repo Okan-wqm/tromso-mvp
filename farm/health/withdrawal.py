@@ -8,7 +8,9 @@ The rules, for a batch b and a treatment T with a medicine:
 0. **The withdrawal is per species** (the rows of MedicineWithdrawal, Setup › Reference data › Medicines): the row
    for b's species, else the row for every species, else none, and `resolve` is the one place that says which
    (`row_for`). A row states days, degree-days or both, as the SPC does, and the farm's safety margin on top:
-   used = value × (1 + margin ÷ 100), rounded up (`Rule`); with no margin the label value is used as it is.
+   used = value × (1 + margin ÷ 100), rounded up (`Rule`); with no margin the label value is used as it is. A row
+   the vet has set (the product text gives none for these fish) counts for at least the platform's minimum in
+   degree-days (`Rule.least`; LAW-4: restkontrollforskriften § 9b, 500).
    **No row for b's species, and none for every species: the end is unknown** (`until` None) and the warning says
    "no withdrawal is recorded for <species> of <medicine>: add it in Reference data › Medicines": never silently
    no withdrawal, never silently zero.
@@ -72,7 +74,9 @@ The rules, for a batch b and a treatment T with a medicine:
 8. **An end unknown for want of a rule holds for a number of days only** (the owner's decision 10 of 17.11.2026; the
    platform owner's setting "An unknown withdrawal end holds for (days)", 180 until they set another): a withdrawal
    that has no rule to end by (rule 0: no row for the species; rule 6: medicated feed with no treatment) holds, and
-   spreads as any other hold, to the day that many days after the course's last day (the medicated feeding's day).
+   spreads as any other hold, to the day that many days after the course's last day (the medicated feeding's day),
+   **and never before the fish have had the platform's minimum in degree-days** (500; LAW-4: 180 days of water below
+   2.8 °C are fewer), counted as rule 3 counts them; degree-days that cannot be counted hold on, as rule 5's do.
    From the next day (`gives_up`) the fish are NOT held: no warning, nothing blocked. The course is then listed as an
    unresolved old course on the Treatments page and by `check_withdrawal` (`unresolved`), with what must be entered
    to give it an end. **It never applies to a degree-day withdrawal** (decision 11 of 18.11.2026, following decision
@@ -100,7 +104,8 @@ from django.utils.translation import gettext as _, gettext_lazy, gettext_noop, n
 
 from core import audit, sealing
 from core.dates import company_zone
-from core.platform import correction_window_days, unknown_withdrawal_days
+from core.platform import (correction_window_days, minimum_withdrawal_degree_days, unknown_withdrawal_days,
+                           unknown_withdrawal_rules)
 from core.models import AuditLog
 from farm import withdrawal_gate as gate
 from farm.feeding import read as feeding_read
@@ -110,7 +115,7 @@ from farm.models import (Batch, ClosingBaseline, FeedingRecord, HandlingAcknowle
                          Tank, Treatment, WithdrawalAcknowledgement, WithdrawalFloor)
 from farm.models.feed import FeedType
 from farm.models.handling import AcknowledgedWarning, WithdrawalWarning
-from farm.models.health import TreatmentMethod
+from farm.models.health import TreatmentMethod, WithdrawalBasis
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
 from farm.stock.dates import earliest_today, local_today, shown_date
@@ -133,31 +138,46 @@ def _days(value):
 class Rule:
     """What a medicine's withdrawal row asks of fish of its species, the farm's safety margin applied: used =
     value × (1 + margin ÷ 100), rounded up; the label value is kept beside it, as the SPC states it. With no margin
-    the label value is used as it is."""
+    the label value is used as it is. **A row the vet has set** (the product text gives no withdrawal for these fish)
+    counts for at least the minimum in degree-days of the platform's settings, also when it states days only (`least`;
+    LAW-4, restkontrollforskriften § 9b); a row from the product text, and one that does not say, count as they are."""
     row: MedicineWithdrawal
     degree_days: Decimal | None = None      # used
     days: int | None = None                 # used
+    least: int = 0                          # the minimum of a row the vet has set; 0: none applies
 
     @classmethod
-    def of(cls, row):
+    def of(cls, row, minimum=None):
+        """`minimum`: the platform's, when the caller has read it (None: read here, only for a row the vet has set)."""
         factor = 1 + row.safety_margin_pct / 100
+        least = 0
+        if row.basis == WithdrawalBasis.VET:
+            least = minimum_withdrawal_degree_days() if minimum is None else minimum
 
         def used(value):
             if value is None or not row.safety_margin_pct:
                 return value
             return (Decimal(value) * factor).to_integral_value(rounding=ROUND_CEILING)
 
-        return cls(row, used(row.degree_days), None if row.days is None else int(used(row.days)))
+        degree_days = used(row.degree_days)
+        if least:
+            degree_days = max(degree_days or Decimal(0), Decimal(least))
+        return cls(row, degree_days, None if row.days is None else int(used(row.days)), least)
 
     @property
     def margin(self):
         return self.row.safety_margin_pct
 
+    @property
+    def of_the_vet(self):
+        return self.row.basis == WithdrawalBasis.VET
+
     def text(self):
-        """150 degree-days + 20 % safety margin = 180 degree-days, 7 days, or both."""
-        parts = []
-        for label, used, say in ((self.row.degree_days, self.degree_days, degree_days_text),
-                                 (self.row.days, self.days, _days)):
+        """150 degree-days + 20 % safety margin = 180 degree-days, 7 days, or both; of a row the vet has set, that it
+        is, and the minimum when it counts for more than the row's degree-days."""
+        parts, own = [], Rule.of(self.row, 0)             # own: the row's values, without the minimum
+        for label, used, say in ((self.row.degree_days, own.degree_days, degree_days_text),
+                                 (self.row.days, own.days, _days)):
             if label is None:
                 continue
             said = say(label)
@@ -165,9 +185,14 @@ class Rule:
                 said = _('%(label)s + %(margin)s %% safety margin = %(used)s') % {
                     'label': said, 'margin': _plain(self.margin), 'used': say(used)}
             parts.append(said)
-        if len(parts) == 2:
-            return _('%(degrees)s or %(days)s, whichever ends later') % {'degrees': parts[0], 'days': parts[1]}
-        return parts[0]
+        text = (_('%(degrees)s or %(days)s, whichever ends later') % {'degrees': parts[0], 'days': parts[1]}
+                if len(parts) == 2 else parts[0])
+        if not self.of_the_vet:
+            return text
+        if self.least and (own.degree_days is None or own.degree_days < self.least):
+            return _('%(rule)s (set by the vet: at least %(least)s)') % {
+                'rule': text, 'least': degree_days_text(self.least)}
+        return _('%(rule)s (set by the vet)') % {'rule': text}
 
 
 def row_for(rows, species_id):
@@ -177,10 +202,9 @@ def row_for(rows, species_id):
     return found.get(species_id) or found.get(None)
 
 
-def rule_for(rows, species_id):
-    """The Rule of the row `row_for` finds, or None: the medicine has no withdrawal for this species."""
-    row = row_for(rows, species_id)
-    return Rule.of(row) if row is not None else None
+def in_degree_days(row):
+    """Whether a withdrawal row can count degree-days: it states them, or the vet has set it (the minimum is in them)."""
+    return row.degree_days is not None or row.basis == WithdrawalBasis.VET
 
 
 @dataclass(frozen=True)
@@ -197,6 +221,11 @@ class Withdrawal:
     species: object = None                # the batch's species, for the text of a withdrawal that has no rule
     remaining_degree_days: Decimal = None  # what was still to accrue today, when projected or unknown
     gives_up: object = None               # an unknown end: the first day it no longer holds (rule 8); else None
+    # Of an unknown end, the minimum in degree-days it holds for (rule 8): how they were added up (an Accrual; None: the
+    # platform has no minimum), the minimum, and the days an unknown end holds, which it can outlast.
+    least: object = field(default=None, compare=False)
+    minimum: int = 0
+    ceiling: int = 0
     # How the degree-days were added up (farm.water.degree_days.Accrual: the days of each source, the species' assumed
     # temperature, the projection); None without degree-days. What is said of them is read from it, never kept twice.
     accrual: object = field(default=None, compare=False)
@@ -251,6 +280,11 @@ class Withdrawal:
         return self.until - DAY if self.until is not None else None
 
     @property
+    def last_treated(self):
+        """The last day the medicine was given: the course's, or the medicated feeding's."""
+        return self.treatment.end_date if self.treatment is not None else self.feeding.date
+
+    @property
     def start(self):
         """The first day it holds: the treatment's first day, or the day of the medicated feeding."""
         return self.treatment.start_date if self.treatment is not None else self.feeding.date
@@ -259,7 +293,7 @@ class Withdrawal:
     def ends(self):
         """The first day it no longer holds: the first day the batch may be harvested, or for an end unknown for want
         of a rule the day it gives up (rule 8). None: no such day is known, it holds on: degree-days that cannot be
-        counted or projected (rule 5), which never give up."""
+        counted or projected (rule 5), a rule's or the minimum's, which never give up."""
         return self.until if self.until is not None else self.gives_up
 
     def holds_on(self, day):
@@ -367,11 +401,13 @@ class Reader:
     nothing where the course was given on that site; it makes a guard, whose day can be an earlier one, see a course
     begun today on the later clock (`holds`), which it did not."""
 
-    def __init__(self, batch_ids, today, spans=None, first=None, last=None, also=(), back=None, ceiling=None):
+    def __init__(self, batch_ids, today, spans=None, first=None, last=None, also=(), back=None, ceiling=None,
+                 minimum=None):
         self.asked, self.today = set(batch_ids), today
         self.spans = stock_read.spans() if spans is None else spans
         self._withdrawals = self._lots = self._floors = self._catching = self._came = None
-        self._ceiling = ceiling
+        self._unknown = None if ceiling is None else (ceiling, minimum or 0)
+        self._species, self._least = None, {}
         # A day beyond: a course begun today on a later clock has begun (`there`).
         self.last = max(today, last or today) + DAY
         every = list(Treatment.objects.filter(HOLDS, start_date__lte=self.last)
@@ -387,8 +423,8 @@ class Reader:
                        .select_related('feed', 'unit'))
         self.feedings = [record for record in records
                          if not any(covers(treatment, record) for treatment in self.in_feed)]
-        if self.feedings:                              # an unknown end that has given up before the window (rule 8)
-            self.feedings = [record for record in self.feedings
+        if self.feedings and not self.minimum:         # an unknown end that has given up before the window (rule 8); by
+            self.feedings = [record for record in self.feedings    # the calendar only when no degree-days are asked of it
                              if record.date + (self.ceiling + 1) * DAY > self.first]
         exposed = set()
         for treatment in [*self.treatments, *also]:
@@ -399,29 +435,59 @@ class Reader:
         self.presence = Presence.of_batches(self.batch_ids, moves=True)
         water = today - LOOKBACK_DAYS * DAY
         for treatment in [*self.treatments, *also]:        # the temperatures a degree-day end is added up from
-            if any(row.degree_days is not None for row in self.rows.get(treatment.medicine_id, ())):
+            if any(in_degree_days(row) for row in self.rows.get(treatment.medicine_id, ())) or (
+                    self._lacks_a_row(treatment) and self.minimum):
                 water = min(water, self._counts_from(treatment))
+        if self.feedings and self.minimum:
+            water = min(water, min(record.date for record in self.feedings) + DAY)
         self.water = BatchWater(self.batch_ids, today, water, presence=self.presence)
         self.units, self.batches = self.water.units, self.water.batches
 
     @property
     def ceiling(self):
         """The days an unknown end holds (rule 8), read once, and only when a course needs it."""
-        if self._ceiling is None:
-            self._ceiling = unknown_withdrawal_days()
-        return self._ceiling
+        if self._unknown is None:
+            self._unknown = unknown_withdrawal_rules()
+        return self._unknown[0]
+
+    @property
+    def minimum(self):
+        """The least degree-days an unknown end, and a row the vet has set, hold (rules 0 and 8); 0: none."""
+        if self._unknown is None:
+            self._unknown = unknown_withdrawal_rules()
+        return self._unknown[1]
+
+    def rule(self, medicine_id, species_id):
+        """The Rule of a medicine read (`load_rows`) for a species, or None: it has no row for it."""
+        row = row_for(self.rows[medicine_id], species_id)
+        return None if row is None else Rule.of(row, self.minimum if row.basis == WithdrawalBasis.VET else 0)
+
+    def _lacks_a_row(self, treatment):
+        """Whether a batch a course can have reached is of a species its medicine has no withdrawal row for (the species of
+        every batch in one query, read when the first such medicine asks)."""
+        rows = self.rows.get(treatment.medicine_id, ())
+        if any(row.species_id is None for row in rows):
+            return False
+        if self._species is None:
+            self._species = dict(Batch.all_objects.filter(pk__in={batch_id for _unit_id, batch_id in self.spans})
+                                 .values_list('pk', 'species_id'))
+        have = {row.species_id for row in rows}
+        return any(self._species.get(batch_id) not in have for batch_id in met(self.spans, treatment))
 
     def _over(self, treatment):
-        """Whether a course's withdrawal has ended before the window whatever fish it reached: its medicine has no
-        degree-day row, and the longest it can hold has run out: its longest row in days, and, when a species may be
-        without a row (none is for every species), the days an unknown end holds (rule 8). A degree-day row needs
-        the fish read to say, and a floor later than that holds the course's fish on."""
+        """Whether a course's withdrawal has ended before the window whatever fish it reached: its medicine has no row
+        that can count degree-days, and the longest it can hold has run out: its longest row in days, and, when a
+        species it reached is without a row, the days an unknown end holds (rule 8). A degree-day row, and an unknown end
+        with a minimum in degree-days, need the fish read to say, and a floor later than that holds the course's fish
+        on."""
         rows = self.rows.get(treatment.medicine_id, ())
-        if any(row.degree_days is not None for row in rows):
+        if any(in_degree_days(row) for row in rows):
             return False
-        longest = max((Rule.of(row).days for row in rows), default=0)
-        if not any(row.species_id is None for row in rows):
+        longest = max((Rule.of(row, 0).days for row in rows), default=0)
+        if treatment.end_date + (longest + 1) * DAY <= self.first and self._lacks_a_row(treatment):
             longest = max(longest, self.ceiling)
+            if self.minimum:
+                return False
         return (treatment.end_date + (longest + 1) * DAY <= self.first
                 and not any(floor.not_before is None or floor.not_before > self.first
                             for floor in self._floors_of(treatment.pk)))
@@ -430,17 +496,28 @@ class Reader:
         """A withdrawal whose end is unknown for want of a rule (no withdrawal row for the species, a medicated
         feeding no course covers) with the day it gives up (rule 8); any other as it is. A degree-day withdrawal never
         gives up (the owner's decisions 9 and 11): its end is not reached yet, or cannot be counted until a temperature
-        is recorded, and its fish stay held as they always were. A floor later than that day holds it on (without a day
+        is recorded, and its fish stay held as they always were. The day is the later of the two an unknown end holds
+        for: the platform's days, and the day the minimum in degree-days is reached (LAW-4; None: it cannot be counted, so
+        it holds on; never today on a sum a probe day not closed yet, or a catch-up under way, still moves). A floor later than that day holds it on (without a day
         of its own: until it is lifted)."""
         if held.until is not None or held.rule is not None:
             return held
-        if held.treatment is None:
-            return replace(held, gives_up=held.feeding.date + (self.ceiling + 1) * DAY)
-        gives_up = held.treatment.end_date + (self.ceiling + 1) * DAY
-        floor = self.floor_of(held.treatment.pk, held.batch_id)
-        if floor is not None and (floor.not_before is None or floor.not_before > gives_up):
+        last = held.last_treated
+        gives_up, least = last + (self.ceiling + 1) * DAY, None
+        if self.minimum:
+            start = last + DAY if held.treatment is None else self._counts_from(held.treatment)
+            if (held.batch_id, start) not in self._least:
+                self._least[held.batch_id, start] = self.degree_days(held.batch_id, start, Decimal(self.minimum))
+            reached, _projected, least = self._least[held.batch_id, start]
+            gives_up = None if reached is None else max(gives_up, reached)
+            if gives_up is not None and gives_up <= self.today and (least.unclosed or (
+                    held.treatment is not None and self.catching_up(held.treatment.pk, held.batch_id))):
+                gives_up = self.today + DAY
+        held = replace(held, gives_up=gives_up, least=least, minimum=self.minimum, ceiling=self.ceiling)
+        floor = self.floor_of(held.treatment.pk, held.batch_id) if held.treatment is not None else None
+        if floor is not None and gives_up is not None and (floor.not_before is None or floor.not_before > gives_up):
             return replace(held, gives_up=floor.not_before, floor=floor)
-        return replace(held, gives_up=gives_up)
+        return held
 
     def _life(self, treatments, back=None):
         """The first day that can matter to the batches asked: their earliest live harvest or live delivery (the lines
@@ -556,7 +633,7 @@ class Reader:
         if treatment.medicine_id is None:   # not known whether any was given before the fish came (rule 1 F)
             return Withdrawal(batch_id, None, False, treatment, species=species)
         self.load_rows({treatment.medicine_id})
-        rule = rule_for(self.rows[treatment.medicine_id], species.pk)
+        rule = self.rule(treatment.medicine_id, species.pk)
         if rule is None:                    # nothing recorded for this species: unknown, never "no withdrawal"
             return Withdrawal(batch_id, None, False, treatment, species=species)
         by_days = end + (rule.days + 1) * DAY if rule.days is not None else None
@@ -615,9 +692,13 @@ class Reader:
         found = []
         for record_id, parts in feeding_read.split_of(records).items():
             record = next(item for item in records if item.pk == record_id)
-            found += [self._bounded(Withdrawal(batch_id, None, True, feeding=record))
+            found += [self.of_feeding(record, batch_id)
                       for batch_id in sorted(parts, key=str) if batch_id in self.batch_ids]
         return found
+
+    def of_feeding(self, record, batch_id):
+        """The withdrawal of one batch from a medicated feeding no course covers: an unknown end (rules 6 and 8)."""
+        return self._bounded(Withdrawal(batch_id, None, True, feeding=record, species=self.batches[batch_id].species))
 
     def withdrawals(self):
         """Every withdrawal of the batches, ended ones too: one per cause and batch exposed by it."""
@@ -633,8 +714,9 @@ class Reader:
                         found.append(held)
                         self._seeds.append(exposed[batch_id])
             for held in self.uncovered_feedings():
-                found.append(held)
-                self._seeds.append({held.feeding.unit_id: [held.feeding.date]})
+                if held.ends is None or held.ends > self.first:
+                    found.append(held)
+                    self._seeds.append({held.feeding.unit_id: [held.feeding.date]})
             self._withdrawals = found
             self._read_reached()
         return self._withdrawals
@@ -815,8 +897,8 @@ def held_reached(unit_ids=(), species=None):
     - it is in one of them (the fish of a deleted unit show no withdrawal at all);
     - its withdrawal's batch was exposed in one of them (the treatment's unit, the medicated feeding's unit): without
       the unit the course reached nobody;
-    - its withdrawal is in degree-days and its batch was in one of them since the course's last day: the unit's water
-      counts for the end (rule 3: the lowest among every unit the batch is in, also one that was never treated; the
+    - its withdrawal is in degree-days (an unknown end's minimum too) and its batch was in one of them since the course's
+      last day: the unit's water counts for the end (rule 3: the lowest among every unit the batch is in, also one that was never treated; the
       vet's open question, rule 1), so its samples and its loop's move it;
     and by `species` when the lot's batch or its withdrawal's batch is of it (the species' withdrawal rows, its
     assumed temperature). A unit that was never treated, holds no held fish and whose water counts for no
@@ -831,9 +913,9 @@ def held_reached(unit_ids=(), species=None):
         return species is not None and reader.batches[batch_id].species_id == species.pk
 
     def water_counts(held):
-        if held.rule is None or held.rule.degree_days is None:
+        if held.accrual is None and held.least is None:
             return False
-        return any(reader.presence.during_between(unit_id, held.batch_id, held.treatment.end_date + DAY, date.max)
+        return any(reader.presence.during_between(unit_id, held.batch_id, held.last_treated + DAY, date.max)
                    for unit_id in unit_ids)
 
     moved = {hold.batch_id for hold in reader.lots() if reader.current(hold) and (
@@ -1722,10 +1804,10 @@ def describe(withdrawal, hidden=None):
         return str(WITHHELD)
     if withdrawal.feeding is not None:
         record = withdrawal.feeding
-        return _('Medicated feed %(feed)s was fed in %(unit)s on %(date)s and no in-feed treatment covers that '
-                 'day: the withdrawal end is unknown. Record the treatment under Health › Treatments.') % {
+        return _unknown(_('Medicated feed %(feed)s was fed in %(unit)s on %(date)s and no in-feed treatment covers that '
+                          'day: the withdrawal end is unknown. Record the treatment under Health › Treatments.') % {
             'feed': record.feed, 'unit': _shown(Tank, [record.unit.code])[record.unit.code],
-            'date': shown_date(record.date)}
+            'date': shown_date(record.date)}, withdrawal)
     treatment = withdrawal.treatment
     params = {'medicine': treatment.medicine, 'method': str(treatment.get_method_display()).lower(),
               'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)}
@@ -1733,15 +1815,15 @@ def describe(withdrawal, hidden=None):
     if before:
         params['came'] = shown_date(withdrawal.came) if withdrawal.came else '—'
     if before and treatment.medicine_id is None:
-        text = _('It is not known whether these fish were given medicine before they were taken in on %(came)s: the withdrawal '
-                 'end is unknown. Ask who delivered them, and answer it in the batch’s details (Production units).') % params
-        return f'{text} {floor_sentence(withdrawal)}' if withdrawal.floor is not None else text
+        return _unknown(_('It is not known whether these fish were given medicine before they were taken in on %(came)s: the '
+                          'withdrawal end is unknown. Ask who delivered them, and answer it in the batch’s details '
+                          '(Production units).') % params, withdrawal)
     if withdrawal.rule is None:
         text = ((_('%(medicine)s, given before these fish were taken in on %(came)s, last on %(end)s.') if before
                  else _('%(medicine)s, %(method)s from %(start)s to %(end)s.')) % params + ' '
                 + _('No withdrawal is recorded for %(species)s of %(medicine)s: add it in Reference data › '
                     'Medicines.') % {'species': withdrawal.species.common_name, 'medicine': treatment.medicine})
-        return f'{text} {floor_sentence(withdrawal)}' if withdrawal.floor is not None else text
+        return _unknown(text, withdrawal)
     text = (_('%(medicine)s, given before these fish were taken in on %(came)s, last on %(end)s: withdrawal '
               '%(rule)s.') if before
             else _('%(medicine)s, %(method)s from %(start)s to %(end)s: withdrawal %(rule)s.')) % {
@@ -1771,6 +1853,28 @@ def describe(withdrawal, hidden=None):
             withdrawal.unclosed) % {'count': withdrawal.unclosed}
     counted = accrual_text(withdrawal.accrual)
     return f'{text} {counted}' if counted else text
+
+
+def _unknown(text, withdrawal):
+    """The words of an unknown end (`text`: why it is unknown and what to enter) with what holds the fish past the days
+    of rule 8, when something does: the minimum in degree-days (its day, about, and how its days were counted; or that it
+    cannot be counted, and what to enter), or a floor."""
+    parts, least = [text], withdrawal.least
+    if withdrawal.floor is not None:
+        parts.append(floor_sentence(withdrawal))
+    elif least is not None and (withdrawal.gives_up is None
+                                or withdrawal.gives_up > withdrawal.last_treated + (withdrawal.ceiling + 1) * DAY):
+        params = {'days': _days(withdrawal.ceiling), 'degrees': degree_days_text(withdrawal.minimum),
+                  'species': withdrawal.species.common_name}
+        if withdrawal.gives_up is None:
+            parts.append(_('Until it is entered the fish are held for %(days)s and for at least %(degrees)s, and those cannot '
+                           'be counted: record the water temperature, or set the assumed water temperature of '
+                           '%(species)s in Reference data › Species.') % params)
+        else:
+            parts.append(_('Until it is entered the fish are held for %(days)s and for at least %(degrees)s, which they reach '
+                           'about %(date)s.') % {**params, 'date': shown_date(withdrawal.gives_up)})
+        parts.append(accrual_text(least))
+    return ' '.join(part for part in parts if part)
 
 
 def floor_sentence(withdrawal):
@@ -2006,13 +2110,13 @@ def unresolved(today=None):
             if held.gives_up is not None and held.gives_up <= today]
 
 
-def without_a_rule(today, before=None):
+def without_a_rule(today, before=None, vet=False):
     """[(Batch, Withdrawal)]: every live course with a medicine that has no withdrawal row for the species of a batch
     it reached, every batch of which it is not known whether it was given medicine before it came, and every medicated
     feeding no in-feed course covers, with the batch: the withdrawals whose end is
     unknown for want of a rule, which the ceiling of rule 8 bounds. `before`: only those whose last day is before it
-    (None: of any age). Only the batches of a species without a row of the medicine are read."""
-    days = unknown_withdrawal_days()
+    (None: of any age). `vet`: with the courses whose row the vet has set, which the platform's minimum holds too. Only the
+    batches of a species without such a row of the medicine are read."""
     spans = stock_read.spans()
     old = {} if before is None else {'end_date__lt': before}
     treatments = list(Treatment.objects.filter(HOLDS, **old)
@@ -2023,27 +2127,28 @@ def without_a_rule(today, before=None):
     reached = {each.pk: met(spans, each) for each in treatments}
     batches = Batch.all_objects.select_related('species').in_bulk({pk for ids in reached.values() for pk in ids})
 
-    wanted = {each.pk: {pk for pk in reached[each.pk]
-                        if rule_for(rows[each.medicine_id], batches[pk].species_id) is None} for each in treatments}
+    def by_the_platform(treatment, batch_id):
+        row = row_for(rows[treatment.medicine_id], batches[batch_id].species_id)
+        return row is None or (vet and row.basis == WithdrawalBasis.VET)
+
+    wanted = {each.pk: {pk for pk in reached[each.pk] if by_the_platform(each, pk)} for each in treatments}
     listed = [each for each in treatments if wanted[each.pk]]
-    found = []
-    if listed:
-        reader = Reader({pk for each in listed for pk in wanted[each.pk]}, today, spans, also=listed)
-        for treatment in listed:
-            for batch_id in sorted(wanted[treatment.pk] & reader.treated(treatment), key=str):
-                found.append((batches[batch_id], reader.of_treatment(treatment, batch_id)))
     in_feed = list(Treatment.objects.filter(medicine__isnull=False, method=TreatmentMethod.IN_FEED)
                    .prefetch_related('units'))
     old = {} if before is None else {'date__lt': before}
     records = [record for record in FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, **old)
                .select_related('feed', 'unit') if not any(covers(treatment, record) for treatment in in_feed)]
-    if records:
-        parts = feeding_read.split_of(records)
-        fed = Batch.all_objects.select_related('species').in_bulk({pk for each in parts.values() for pk in each})
-        for record in sorted(records, key=lambda each: (each.date, each.pk)):
-            for batch_id in sorted(parts.get(record.pk, ()), key=str):
-                found.append((fed[batch_id], Withdrawal(batch_id, None, True, feeding=record,
-                                                        gives_up=record.date + (days + 1) * DAY)))
+    parts = feeding_read.split_of(records) if records else {}
+    found, batch_ids = [], {pk for each in listed for pk in wanted[each.pk]} | {pk for each in parts.values() for pk in each}
+    if not batch_ids:
+        return found
+    reader = Reader(batch_ids, today, spans, also=listed)
+    for treatment in listed:
+        for batch_id in sorted(wanted[treatment.pk] & reader.treated(treatment), key=str):
+            found.append((batches[batch_id], reader.of_treatment(treatment, batch_id)))
+    for record in sorted(records, key=lambda each: (each.date, each.pk)):
+        for batch_id in sorted(parts.get(record.pk, ()), key=str):
+            found.append((reader.batches[batch_id], reader.of_feeding(record, batch_id)))
     return found
 
 
@@ -2057,12 +2162,12 @@ def guarded_ceiling(user, write, seen=None):
     """A change of the platform owner's settings a withdrawal is worked out from: a change of a rule, through the
     guard.
 
-    How long an end without a rule holds fish (rule 8): made shorter, it frees fish held today: asked. Made longer, it
-    holds fish again that had been let go, and brings the harvests recorded since they were let go inside the
+    How long an end without a rule holds fish (rule 8: its days, and the minimum in degree-days, which a row the vet has
+    set holds for too): made shorter, it frees fish held today: asked. Made longer, it holds fish again that had been let go, and brings the harvests recorded since they were let go inside the
     withdrawal: asked too (verification V-7), each stored and logged as critical. The fish asked of are every batch
-    such a withdrawal can hold at the longest setting there is (the new value is not known before the write): the
-    courses and feedings without a rule of any age (`without_a_rule`), walked with that ceiling from the oldest of
-    them.
+    such a withdrawal can hold at the longest settings there are (the new values are not known before the write): the
+    courses and feedings without a rule, or with a row the vet has set, of any age (`without_a_rule`), walked with those
+    from the oldest of them.
 
     The degree-days' rules (the days that cap an assumed temperature; the hours and the hold of a probe day, which
     count for the days closed from then on): the fish asked of are the batches of every withdrawal in degree-days in
@@ -2070,20 +2175,21 @@ def guarded_ceiling(user, write, seen=None):
 
     Those batches are locked first, as every write locks them, and both snapshots read from the oldest day, not from
     the correction window's (a setting is not a dated record)."""
-    from core.models import UNKNOWN_WITHDRAWAL_DAYS
+    from core.models import MINIMUM_WITHDRAWAL_DEGREE_DAYS, UNKNOWN_WITHDRAWAL_DAYS
     from farm.stock.services import locked
     today = local_today()
     with transaction.atomic():
         with sealing.system('the medicine withdrawal'):        # a guard weighs every course, whoever asks
-            known = [held for _batch, held in without_a_rule(today)]
+            known = [held for _batch, held in without_a_rule(today, vet=True)]
             counted = [held for held in ends_now().values() if held.accrual is not None]
         if not known and not counted:
             return guarded(user, set(), today, write, seen=seen)
         back = min(held.start for held in (*known, *counted))
         batch_ids = {held.batch_id for held in counted}
         if known:
-            reader = Reader({held.batch_id for held in known}, today, first=back, ceiling=UNKNOWN_WITHDRAWAL_DAYS[1])
-            batch_ids |= {hold.batch_id for hold in reader.lots() if hold.rule is None}
+            reader = Reader({held.batch_id for held in known}, today, first=back, ceiling=UNKNOWN_WITHDRAWAL_DAYS[1],
+                            minimum=MINIMUM_WITHDRAWAL_DEGREE_DAYS[1])
+            batch_ids |= {hold.batch_id for hold in reader.lots() if hold.rule is None or hold.rule.of_the_vet}
         locked(Batch, batch_ids)
         return guarded(user, batch_ids, today, write, seen=seen, back=back, holding=True)
 

@@ -40,7 +40,8 @@ from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
 from .helpers import (
-    PRESCRIBED, brought, brought_data, going_on, logged, make_facility, make_species, may_record, point_of, role, rows_data,
+    PRESCRIBED, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
+    role, rows_data,
 )
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
@@ -321,9 +322,12 @@ class WithdrawalTests(HealthTestCase):
         self.treat(medicine, 3, 3)
         [held] = self.held()
         # Unknown: it holds, to the day the platform owner's setting gives (rule 8, the owner's decision 10: 180 days
-        # after the course's last day, where it held without end before), and no longer.
+        # after the course's last day, where it held without end before), and no longer. That is with no minimum in
+        # degree-days: the minimum (LAW-4) is test_withdrawal_minimum's.
         self.assertEqual((held.until, held.rule, held.holds_on(self.day(-170))), (None, None, True))
-        self.assertFalse(held.holds_on(self.day(-400)))
+        with minimum_withdrawal(0):
+            [counted] = self.held()
+            self.assertEqual((counted.holds_on(self.day(-170)), counted.holds_on(self.day(-400))), (True, False))
         text = withdrawal.describe(held)
         self.assertIn('No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › '
                       'Medicines.', text)
@@ -1136,9 +1140,9 @@ class MedicineWithdrawalPageTests(HealthTestCase):
     def test_create_read_edit_delete(self):
         # Create: one for every species, two of their own, and a row left blank.
         response = self.client.post(self.url, self.data([
-            {'species': '', 'degree_days': '150', 'days': '7', 'safety_margin_pct': '20', 'note': 'SPC 2024'},
-            {'species': str(self.salmon.pk), 'degree_days': '', 'days': '10', 'safety_margin_pct': '', 'note': ''},
-            {'species': str(self.trout.pk), 'degree_days': '0', 'days': '', 'safety_margin_pct': '12.5',
+            {'species': '', 'degree_days': '150', 'days': '7', 'basis': 'label', 'safety_margin_pct': '20', 'note': 'SPC 2024'},
+            {'species': str(self.salmon.pk), 'degree_days': '', 'days': '10', 'basis': 'label', 'safety_margin_pct': '', 'note': ''},
+            {'species': str(self.trout.pk), 'degree_days': '0', 'days': '', 'basis': 'label', 'safety_margin_pct': '12.5',
              'note': 'Vet, Nov 2026'},
             {'species': '', 'degree_days': '', 'days': '', 'safety_margin_pct': '', 'note': ''},
         ]))
@@ -1164,10 +1168,10 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         # Edit: a value changes, a margin is cleared, a species is changed; Delete: a row is removed.
         every, salmon, trout = self.slice.withdrawals.all()
         self.client.post(self.url, self.data([
-            {'id': str(every.pk), 'species': '', 'degree_days': '', 'days': '14', 'safety_margin_pct': '',
+            {'id': str(every.pk), 'species': '', 'degree_days': '', 'days': '14', 'basis': 'label', 'safety_margin_pct': '',
              'note': 'SPC 2025'},
             {'id': str(salmon.pk), 'species': str(self.cod.pk), 'degree_days': '', 'days': '10',
-             'safety_margin_pct': '5', 'note': ''},
+             'basis': 'label', 'safety_margin_pct': '5', 'note': ''},
             {'id': str(trout.pk), 'species': str(self.trout.pk), 'degree_days': '0', 'days': '', 'DELETE': True},
         ], initial=3))
         self.assertEqual(self.rows(), [
@@ -1177,8 +1181,10 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         entry = AuditLog.objects.filter(entity_type='medicine', action='update').latest('created_at')
         self.assertEqual(list(entry.changes), ['Withdrawal'])
         before, after = entry.changes['Withdrawal']
-        self.assertIn('Rainbow trout: 0 degree-days + 12.5 % safety margin = 0 degree-days (Vet, Nov 2026)', before)
-        self.assertEqual(after, 'Every species: 14 days (SPC 2025); Atlantic cod: 10 days + 5 % safety margin = 11 days')
+        self.assertIn('Rainbow trout: 0 degree-days + 12.5 % safety margin = 0 degree-days, from the product text (Vet, '
+                      'Nov 2026)', before)
+        self.assertEqual(after, 'Every species: 14 days, from the product text (SPC 2025); Atlantic cod: 10 days + '
+                                '5 % safety margin = 11 days, from the product text')
         # Delete them all: the medicine has no withdrawal recorded.
         self.client.post(self.url, self.data([]))
         self.assertEqual(self.rows(), [])
@@ -1188,7 +1194,7 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         def post(*rows):
             return self.client.post(self.url, self.data(list(rows)))
 
-        every = {'species': '', 'degree_days': '', 'days': '3'}
+        every = {'species': '', 'degree_days': '', 'days': '3', 'basis': 'label'}
         for row, field in (({'species': str(self.salmon.pk)}, 'degree_days'),                  # no value at all
                            ({**every, 'days': '-1'}, 'days'), ({**every, 'days': '1001'}, 'days'),
                            ({**every, 'degree_days': '10001'}, 'degree_days'),
@@ -1207,7 +1213,7 @@ class MedicineWithdrawalPageTests(HealthTestCase):
                          302)
         self.assertEqual(self.rows(), [(None, Decimal('10000.0'), 1000, Decimal('200.0'), '')])
         # One row per species, and one for every species.
-        for rows in ([{'species': str(self.salmon.pk), 'days': '3'}, {'species': str(self.salmon.pk), 'days': '4'}],
+        for rows in ([{**every, 'species': str(self.salmon.pk)}, {**every, 'species': str(self.salmon.pk), 'days': '4'}],
                      [every, {**every, 'days': '4'}]):
             response = post(*rows)
             self.assertIn('Two rows are for the same species.', response.context['withdrawals'].non_form_errors())
@@ -1227,8 +1233,8 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         for fields in ({'species': None}, {'species': self.salmon, 'degree_days': None, 'days': None},
                        {'species': None, 'days': -1}, {'species': None, 'days': 1001},
                        {'species': None, 'degree_days': Decimal(-1)}, {'species': None, 'degree_days': Decimal(10001)},
-                       {'species': None, 'days': 1, 'safety_margin_pct': Decimal(-1)},
-                       {'species': None, 'days': 1, 'safety_margin_pct': Decimal(200.1)}):
+                       {'species': None, 'days': 1, 'basis': 'label', 'safety_margin_pct': Decimal(-1)},
+                       {'species': None, 'days': 1, 'basis': 'label', 'safety_margin_pct': Decimal(200.1)}):
             with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
                 make(**fields)
         make(species=None, days=1)

@@ -133,7 +133,7 @@ class CourseOverADeliveryTests(Delivered, GuardTestCase):
         self.treat(bath, 5, 5)                               # held until 3 days ago: the delivery of that day is free
         self.assertFalse(WithdrawalAcknowledgement.objects.exists())
         url = reverse('farm:medicine_withdrawals', args=[bath.pk])
-        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '7', 'safety_margin_pct': '',
+        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '7', 'basis': 'label', 'safety_margin_pct': '',
                                           'note': ''}], 0, record=bath)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)

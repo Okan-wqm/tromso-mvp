@@ -282,7 +282,7 @@ class WaterHealthStory(FeedingStory):
             lice_report_code='')))
         florfenicol = Medicine.objects.get(name='Test Florfenicol')
         _saved(t, admin.post(reverse('farm:medicine_withdrawals', args=[florfenicol.pk]), rows_data('withdrawals', [
-            {'species': '', 'degree_days': '', 'days': '10', 'safety_margin_pct': '', 'note': ''}], record=florfenicol)))
+            {'species': '', 'degree_days': '', 'days': '10', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}], record=florfenicol)))
         _saved(t, admin.post(reverse('farm:feed_create'), feed_data(
             name='Test Medicated 3 mm', code='tm-3', manufacturer=str(f['mill'].pk), feed_type='medicated')))
         medicated = Feed.objects.get(code='TM-3')
@@ -321,7 +321,7 @@ class WaterHealthStory(FeedingStory):
         # are refused until the box carries what was shown; saved, the change is logged as critical.
         rows = reverse('farm:medicine_withdrawals', args=[florfenicol.pk])
         row = {'id': str(MedicineWithdrawal.objects.get(medicine=florfenicol).pk), 'species': '', 'degree_days': '',
-               'days': '8', 'safety_margin_pct': '', 'note': ''}
+               'days': '8', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}
         asked = admin.post(rows, rows_data('withdrawals', [row], initial=1, record=florfenicol))
         t.assertEqual(asked.status_code, 422)
         (said,) = asked.context['withdrawal_change'].messages()

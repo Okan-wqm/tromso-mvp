@@ -15,7 +15,7 @@ from ..health import read as health_read, services
 from ..health.withdrawal import rules_text
 from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
 from ..models.health import (
-    OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource,
+    OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource, WithdrawalBasis,
 )
 from ..models.handling import HandlingKind
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
@@ -99,11 +99,12 @@ class MedicineForm(TabbedForm):
 
 class MedicineWithdrawalForm(BoundedModelForm):
     """One row of a medicine's withdrawal: the species (empty: every species without a row of its own), the
-    degree-days and the days as the SPC states them, the farm's safety margin on top and a note."""
+    degree-days and the days as the SPC states them, the farm's safety margin on top, where the values are from (asked,
+    with no default: the minimum in degree-days applies to a row the vet has set, LAW-4) and a note."""
 
     class Meta:
         model = MedicineWithdrawal
-        fields = ['species', 'degree_days', 'days', 'safety_margin_pct', 'note']
+        fields = ['species', 'degree_days', 'days', 'safety_margin_pct', 'basis', 'note']
         localized_fields = ['degree_days', 'safety_margin_pct']
         widgets = {
             'degree_days': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('e.g. 150')}),
@@ -116,6 +117,11 @@ class MedicineWithdrawalForm(BoundedModelForm):
         super().__init__(*args, **kwargs)
         self.fields['species'].queryset = Species.objects.order_by('common_name')
         self.fields['species'].empty_label = _('All species')
+        self.fields['basis'].required = True
+        self.fields['basis'].choices = [('', _('Select where it is from')), *WithdrawalBasis.choices]
+        self.fields['basis'].error_messages['required'] = _(
+            'Say where this withdrawal is from: the product text of the medicine, or the vet when the product text gives none '
+            'for these fish.')
         self.fields['safety_margin_pct'].required = False      # empty is none: 0 %
         self.fields['safety_margin_pct'].initial = None         # (the column's default of 0 is not shown on a new row)
         if self.instance._state.adding:

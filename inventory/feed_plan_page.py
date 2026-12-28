@@ -100,6 +100,8 @@ def temperature_sources(stay):
     if planned is None:
         return []
     said = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in planned.profiles]
+    if planned.sea:
+        said.append(planned.sea_said)
     if planned.held is not None:
         said.append(f'{celsius(planned.temperature_c)}, {words.MEASURED_HELD}')
     return said

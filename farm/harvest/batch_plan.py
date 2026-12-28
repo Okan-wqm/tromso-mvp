@@ -266,6 +266,8 @@ def _uses_cell(part, outside=''):
     # its temperatures' sources (REVIEW-6 L-2): the profiles, a measured temperature held, and a warning for a stand-in or
     # for a held temperature that is not fresh (as the growth plan and the Production plans list say them)
     sources = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in forecast.profiles]
+    if forecast.sea:
+        sources.append(forecast.sea_said)
     if forecast.held is not None:
         sources.append(f'{celsius(forecast.temperature_c)}, {words.MEASURED_HELD}')
     note = forecast.stand_in_note or str(forecast.stale)

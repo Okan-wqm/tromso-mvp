@@ -22,6 +22,10 @@ measured weights beside it, and the plan as it was from any measured point. Comp
   without either, the species' optimum, else the platform's default temperature for rations (ration.StandIn; the
   owner, 2026-12-01). Today is the meal board's day (_ahead). Each day says which (its `temperature_from`: a profile,
   a StandIn, or None for measured), and a temperature held that is not fresh says how old it is.
+- Where the site is fed by the open sea's temperature (Site.temperature_source, farm/feeding/sea.py), a day ahead reads
+  Copernicus Marine's forecast of that day while there is one (about a week), before a temperature profile; past it the
+  profile in force, else the last figure held. A plan from a past start holds the sea's figure of that day, and says so
+  (`sea`): the figure and the site's choice as they are today, not as recorded then.
 - The expected mortality a month of the band (else the protocol's, else none) lowers the fish, so the biomass and the
   feed, never the average weight.
 - A fasting day ahead (a planned harvest or transport, farm/handling/fasting.py) gives no feed and no growth; the first
@@ -73,6 +77,20 @@ class Forecast:
     # feedings hidden from them; REVIEW-2 of core-fixes-4+5, pre-landing M1). Never the words: they are the reader's.
     outside_days: int = 0
     outside_feedings: frozenset = frozenset()
+    # the sea's temperatures its days read (ration.SeaTemperature), a day each and the one held, in their order
+    sea: tuple = ()
+
+    @property
+    def sea_said(self):
+        """What the days read of the open sea's temperature, in words ('' when none did): the source with the days that had
+        a figure of their own, and the one held after them."""
+        own, held = [each for each in self.sea if not each.held], [each for each in self.sea if each.held]
+        said = []
+        if own:
+            said.append(_('%(source)s, %(first)s–%(last)s') % {
+                'source': own[0].label, 'first': f'{own[0].day:%d.%m.%Y}', 'last': f'{own[-1].day:%d.%m.%Y}'})
+        said += [f'{number(each.value_c, 1)} °C, {each.label}' for each in held]
+        return '; '.join(said)
 
     @property
     def outside_said(self):
@@ -171,12 +189,19 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
         raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
     past = start < today
     then = policy.temperature(unit.pk, start) if past else None
-    held, profiles, protocols, stand_ins, gaps = [], [], [], [], []
+    if past:
+        by_sea = policy.sea_temperature(unit.pk, start)
+        if by_sea is not None and by_sea is not ration.NO_SEA_DAY:
+            then = replace(by_sea, held=True, measured=then)
+    held, profiles, protocols, stand_ins, gaps, sea = [], [], [], [], [], []
     boards_today = start == today and estimate.calculated_kg is not None
 
     def terms_of(day, weight):
         board = boards_today and day == today
-        planned = None if board else policy.planned_temperature(unit.pk, batch.pk, day, weight)
+        # a day the sea has a figure of its own for reads it, before a profile (where the site is fed by the sea)
+        by_sea = None if past else policy.sea_temperature(unit.pk, day)
+        own = board or (by_sea is not None and by_sea is not ration.NO_SEA_DAY)
+        planned = None if own else policy.planned_temperature(unit.pk, batch.pk, day, weight)
         if isinstance(planned, ration.ProfileGap):
             # no profile (REVIEW-4 P4-6): the measured temperature, else the stand-in, as the board reads it; named
             if planned.profile not in gaps:
@@ -201,6 +226,10 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
             source = read.profile
             if source not in profiles:
                 profiles.append(source)
+        elif isinstance(read, ration.SeaTemperature):
+            source = read
+            if read not in sea:
+                sea.append(read)
         elif isinstance(read, ration.StandIn):
             source = read
             if not stand_ins:
@@ -219,7 +248,7 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     else:
         curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
-                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps))
+                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps), sea=tuple(sea))
 
 
 def outside_words(user, forecasts):
@@ -428,8 +457,8 @@ def projection(unit_id, batch_id, start_day=None, horizon_days=None):
       temperature_held_c, history_from (for a start before the rows were kept in every version, the day their
       keeping began, else None), days (a dict per day planned, today the first from today's estimate (the start and it
       share a date), the day after the start from a past one: day, weight_g, fish, biomass_kg, feed_kg, eaten_kg, uneaten_kg,
-      growth_kg, feed_to_date_kg, fcr, uneaten_pct, temperature_c, temperature_source (a profile's name, None: the
-      measured temperature held), fasting), measured (a dict per measured point: day, kind, fish, weight_g, source,
+      growth_kg, feed_to_date_kg, fcr, uneaten_pct, temperature_c, temperature_source (a profile's name, the
+      stand-in's or the sea's source, None: the measured temperature held), fasting), measured (a dict per measured point: day, kind, fish, weight_g, source,
       sample_count, sample_weight_kg, planned_g, difference_g).
     The numbers come from one pure function (growth.curve) fed the day's terms by the ration's policy."""
     unit_id, batch_id = _uuid(unit_id, 'unit_id'), _uuid(batch_id, 'batch_id')

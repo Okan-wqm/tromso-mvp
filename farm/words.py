@@ -58,7 +58,8 @@ FISH_UNDER_A_MEDICINE_WITHDRAWAL_MUST = _('Fish under a medicine withdrawal must
 A_PROTOCOL_GIVES_PER_WEIGHT_BAND = _('A protocol gives, per weight band of the fish, the feed, the meals a day and the '
                                      'specific feeding rate (SFR, %% of the body weight a day) at each temperature column, '
                                      'with the FCR it expects. A ration is worked out from it on read: the fish, their '
-                                     'estimated weight and the day’s water temperature, the unit’s measured one, else '
+                                     'estimated weight and the day’s water temperature, the unit’s measured one (or the '
+                                     'open sea’s, where the site reads Copernicus Marine), else '
                                      'the temperature profile in force, else the species’ optimum or the default '
                                      'temperature for rations (Meal board).')
 
@@ -67,14 +68,15 @@ A_PROTOCOL_GIVES_PER_WEIGHT_BAND = _('A protocol gives, per weight band of the f
 # The growth cap in words: as ration.Basis.caps_growth applies it (the owner, 2026-12-01; a test pins the two together).
 THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES = _('The ration is the estimated biomass times the SFR of the '
                                               'protocol’s band at the day’s water temperature, read between the '
-                                              'table’s columns: the unit’s measured one; without one, the '
+                                              'table’s columns: the unit’s measured one (or the open sea’s, where '
+                                              'the site reads Copernicus Marine); without one, the '
                                               'temperature profile in force; without either, the species’ optimum '
                                               'or the default temperature for rations (each said in the Protocol '
                                               'column, and a stand-in beside the next meal too). The estimated '
                                               'weight is the last measured one plus the feed given since, divided '
                                               'by the expected FCR; feed above a day’s ration is not counted as '
                                               'growth where the temperature is measured '
-                                              'or a profile’s, and at the species’ optimum or the default it is, so '
+                                              'or a profile’s or the open sea’s, and at the species’ optimum or the default it is, so '
                                               'the next ration follows it. Outside the table, feed counts as growth up '
                                               'to the ration of the table’s nearest column, and the estimate says it '
                                               'was fed outside the table. After each meal the next one is worked '
@@ -212,7 +214,9 @@ THE_TARGET_WEIGHT_EACH_BATCH_IS_GROWN = _('The target weight each batch is grown
                                           'the plan walks it forward a day at a time, every day’s ration counted as '
                                           'given: the feed less the protocol’s uneaten share, divided by its FCR, at '
                                           'the temperature its temperature profile gives the fish’s weight or, '
-                                          'without one, the unit’s latest measured temperature held, with no growth on a fasting day. Growth plan opens the '
+                                          'without one, the unit’s latest measured temperature held (where the site reads '
+                                          'Copernicus Marine, the open sea’s on the days it has), with no growth on a '
+                                          'fasting day. Growth plan opens the '
                                           'curve, the feed to the target and the measured weights beside it. The '
                                           'expected harvest is the date given when the batch was stocked.')
 GROWTH_PLAN = _('Growth plan')

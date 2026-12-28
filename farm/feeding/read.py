@@ -54,6 +54,7 @@ from farm.stock.read import Measured as stock_measured, batches_ever_in, how_mea
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
 from .projection import Projector, blind_said, capped_said, outside_said
 from .ration import DEFAULT_SETTING, SPECIES_OPTIMUM, Band, Cell, Policy, Profile, StandIn, Table
+from .sea import SeaBook
 from .temperature import TemperatureBook
 
 WEEK = 7          # the days the drawer's feed rate and feed total cover
@@ -278,7 +279,8 @@ def policy(units, batch_ids, first, now, read=(), ahead_days=0):
 
     return Policy(rows, tables({row.protocol_id for row in rows}), species, temperature,
                   fasting=lambda unit_id, day: fasts.get((unit_id, day)), cleaner=cleaner, load_profiles=load_profiles,
-                  stand_in=stand_in, too_old=platform.ration_temperature_max_age_hours)
+                  stand_in=stand_in, too_old=platform.ration_temperature_max_age_hours,
+                  sea=SeaBook(units, first, today))
 
 
 @dataclass

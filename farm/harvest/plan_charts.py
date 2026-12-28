@@ -27,7 +27,7 @@ from core import chartprops as C
 from .. import words
 from ..feeding.fold import PointKind
 from ..feeding.growth import fcr_on_feed_given
-from ..feeding.ration import SPECIES_OPTIMUM, StandIn
+from ..feeding.ration import SPECIES_OPTIMUM, SeaTemperature, StandIn
 from ..models.site import zone_of
 from ..templatetags.feeding import celsius, fcr, feed_kg
 from ..templatetags.stock import fish, grams, kilos, weight_decimals
@@ -59,8 +59,12 @@ def how_measured(point):
 def temperature_source(point):
     """What a planned day's temperature was read from (growth.Point.temperature_from), once for the file, the table and
     the chart: (a key, the chart's words, the table's words, the file's plain words). A temperature profile; a stand-in
-    (ration.StandIn: the species' optimum, the default setting; the owner, 2026-12-01); or measured, held."""
+    (ration.StandIn: the species' optimum, the default setting; the owner, 2026-12-01); the open sea's, a day's own or the
+    last held (ration.SeaTemperature); or measured, held."""
     found = point.temperature_from
+    if isinstance(found, SeaTemperature):
+        chart = _('Copernicus Marine, held') if found.held else _('Copernicus Marine')
+        return 'sea-held' if found.held else 'sea', chart, found.label, found.name
     if isinstance(found, StandIn):
         chart = _('Species optimum') if found.kind == SPECIES_OPTIMUM else _('Default temperature for rations')
         return found.kind, chart, str(found.label), found.name
@@ -354,7 +358,8 @@ def _conditions(drawing):
                       caption=drawing.caption(_('Each day ahead reads the temperature profile in force at the fish’s '
                                                 'weight that day; without one, the unit’s latest measured temperature, '
                                                 'held; without either, the species’ optimum temperature, else the '
-                                                'default temperature for rations.'), held)),
+                                                'default temperature for rations. Where the site reads Copernicus '
+                                                'Marine, the days it has come first.'), held)),
     ]
 
 

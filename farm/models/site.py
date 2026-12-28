@@ -22,6 +22,7 @@ from .contact import ONE_PRIMARY, Contact
 # (chk_sites_altitude_range), and the calculator's field takes the same range.
 ALTITUDE_LOW, ALTITUDE_HIGH = 0, 5000
 ALTITUDE_MESSAGE = _('Between 0 and 5000 m: sea level to the highest farms.')
+SEA_DEPTH_MOST = 200            # metres: below any net pen
 
 
 def company_zone():
@@ -64,6 +65,12 @@ class Site(CodedMixin, AuditedModel):
         # "annen produksjon" (§ 3 l, § 4 nr. 20): research and other production fall under chapters 1, 2, 3 and 7 of the
         # regulation only, so no juvenile, biomass or § 44a report follows from it; what else does is unverified (Q10).
         OTHER = 'other', _('Research or other production')
+
+    class TemperatureSource(models.TextChoices):
+        """Where the rations of the site's units read the water temperature (farm/feeding/sea.py): what is measured in
+        them, or the open sea's at the site as Copernicus Marine's models have it, its days ahead included."""
+        MEASURED = 'measured', _('Own sensors and water samples')
+        COPERNICUS = 'copernicus', _('Copernicus Marine (sea model)')
 
     TIMEZONES = [
         ('UTC', 'UTC'),
@@ -123,6 +130,13 @@ class Site(CodedMixin, AuditedModel):
     # Which statutory sea-lice limits apply (Operations › Sea-lice counts); empty for a site that has none to
     # meet or has not been set, which is judged by the stricter area.
     lice_area = models.CharField(_('Sea-lice limit area'), max_length=10, blank=True, choices=LiceArea.choices)
+    # What the feeding reads at sea, and the depth the sea's history is kept at (seamap/history.py). A database default
+    # too: the ingest's tests write sites without Django.
+    temperature_source = models.CharField(
+        _('Temperature for feeding'), max_length=10, choices=TemperatureSource.choices,
+        default=TemperatureSource.MEASURED, db_default=TemperatureSource.MEASURED)
+    sea_depth_m = models.PositiveSmallIntegerField(
+        _('Depth of the sea data (m)'), default=5, db_default=5, validators=[MaxValueValidator(SEA_DEPTH_MOST)])
     # Every site has its zone, stored and shown (an empty one ran on the company's zone unseen, UTC on a server set so);
     # a site made without one is given the company's (settings.COMPANY_TIME_ZONE), the database refuses an empty one.
     timezone = models.CharField(_('Timezone'), max_length=50, choices=TIMEZONES, default=company_zone)
@@ -233,6 +247,12 @@ class Site(CodedMixin, AuditedModel):
                 name='chk_sites_sea_cage_location',
                 violation_error_message=_('A sea cage site needs latitude and longitude.'),
             ),
+            models.CheckConstraint(
+                condition=Q(temperature_source='measured') | Q(temperature_source='copernicus', type='sea_cage'),
+                name='chk_sites_temperature_source',
+                violation_error_message=_('Only a sea cage site can be fed by the open sea’s temperature.'),
+            ),
+            models.CheckConstraint(condition=Q(sea_depth_m__lte=SEA_DEPTH_MOST), name='chk_sites_sea_depth'),
             models.CheckConstraint(condition=~Q(timezone=''), name='chk_sites_timezone_given'),
             models.CheckConstraint(condition=Q(lice_area='') | Q(lice_area__in=lice.AREAS),
                                    name='chk_sites_lice_area'),

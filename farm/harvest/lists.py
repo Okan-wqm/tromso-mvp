@@ -151,7 +151,7 @@ def forecast_said(forecast, outside=''):
     elif not forecast.reached:
         said['lines'], said['warn'] = ([str(forecast.why)] if forecast.why else []), True
     else:
-        if forecast.profiles and forecast.held is None and forecast.stand_in is None:
+        if forecast.profiles and forecast.held is None and forecast.stand_in is None and not forecast.sea:
             reached = _('target on %(date)s, on the temperature profile %(profile)s') % {
                 'date': _day(forecast.day), 'profile': ', '.join(profile.name for profile in forecast.profiles)}
         elif forecast.held is None and forecast.stand_in is not None:
@@ -159,6 +159,8 @@ def forecast_said(forecast, outside=''):
                        if forecast.stand_in.kind == SPECIES_OPTIMUM else
                        _('target on %(date)s, at %(temperature)s °C, the default temperature for rations')) % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.stand_in.value_c, '1')}
+        elif forecast.held is None:
+            reached = _('target on %(date)s') % {'date': _day(forecast.day)}
         else:
             reached = _('target on %(date)s, at %(temperature)s °C held') % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.temperature_c, '1')}
@@ -166,6 +168,8 @@ def forecast_said(forecast, outside=''):
                                     '%(efcr)s') % {
             'feed': feed_kg(forecast.curve.feed_kg), 'fcr': fcr(forecast.curve.fcr_on_feed_given),
             'efcr': fcr(forecast.curve.economic_fcr)}]
+        if forecast.sea:
+            said['lines'].append(forecast.sea_said)
         if forecast.stale:
             said['lines'].append(str(forecast.stale))       # a temperature held that is not fresh is said, never silent
     if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)

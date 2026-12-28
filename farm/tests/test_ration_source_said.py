@@ -7,6 +7,7 @@ a temperature. FP-02, the source's silent default, must not come back through an
   page module that shows a ration (`ration_kg`) also shows the stand-in's warning (`stand_in_note`).
 - The words of the meal board's "How rations are worked out" say the growth cap as `Basis.caps_growth` applies it."""
 import re
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -69,13 +70,15 @@ class WordsTests(SimpleTestCase):
     def test_the_meal_boards_words_say_the_cap_as_the_rule_applies_it(self):
         # the owner, 2026-12-01: capped where the temperature is measured or a profile's, not at a stand-in
         caps = [basis(temperature).caps_growth for temperature in (
-            Measured(), ration.PlannedTemperature(Decimal(10), Named()), ration.StandIn(Decimal(10), ration.SPECIES_OPTIMUM),
+            Measured(), ration.PlannedTemperature(Decimal(10), Named()),
+            ration.SeaTemperature(Decimal(10), date(2026, 12, 28), Decimal(5)), ration.StandIn(Decimal(10), ration.SPECIES_OPTIMUM),
             ration.StandIn(Decimal(10), ration.DEFAULT_SETTING))]
-        self.assertEqual(caps, [True, True, False, False])
+        self.assertEqual(caps, [True, True, True, False, False])
         said = str(words.THE_RATION_IS_THE_ESTIMATED_BIOMASS_TIMES)
         for part in ('the unit’s measured one', 'the temperature profile in force',
                      'the species’ optimum or the default temperature for rations',
-                     'not counted as growth where the temperature is measured or a profile’s',
+                     'not counted as growth where the temperature is measured or a profile’s or the open sea’s',
+                     'or the open sea’s, where the site reads Copernicus Marine',
                      'at the species’ optimum or the default it is'):
             self.assertIn(part, said)
         self.assertIn('the species’ optimum or the default temperature for rations',

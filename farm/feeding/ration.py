@@ -15,6 +15,8 @@ walk (farm/feeding/fold.py) asks it at every feeding, so the projected growth an
   temperature profile in force at the fish's weight; without either, a stand-in (`StandIn`): the species' optimum
   temperature, else the platform's default temperature for rations. A ration read at a measured temperature or a
   profile's caps growth (feed above it is never growth, Q4); one read at a stand-in does not (`Basis.caps_growth`).
+  A sea cage site may be fed by the open sea's temperature instead (Site.temperature_source, farm/feeding/sea.py): the
+  day's own figure of Copernicus Marine's model then comes first, and is said with its source.
 - The SFR at a temperature: the band's cell there; between two columns c1 < T < c2 it is interpolated,
   SFR(c1) + (SFR(c2) − SFR(c1)) × (T − c1) / (c2 − c1); outside the first and last column there is none (no
   extrapolation, owner decision Q1): a cold or a hot unit is not fed at the edge's rate. Feed given there anyway, at a
@@ -35,7 +37,7 @@ The feed (its pellet) and the meals a day are the band's own: they change in ste
 temperature columns because a step makes the ration jump by 15–20 % when a reading crosses a column by 0.1 °C, and
 between two bands (when the rule is smooth) for the same reason at a band's edge."""
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from functools import cached_property
 
@@ -243,6 +245,41 @@ class StandIn:
 
 
 @dataclass(frozen=True)
+class SeaTemperature:
+    """The open sea's temperature a ration reads where its site is fed by it (sea.py): the figure of `day`, held over the
+    days after it when `held`. `measured`: the unit's own Temperature that day, still the Water column's."""
+    value_c: Decimal
+    day: date
+    depth_m: Decimal
+    read_on: date = None            # given when it was read longer ago than READ_LATELY
+    held: bool = False
+    measured: object = None
+    warning = ''
+
+    @property
+    def name(self):
+        """Its source in a file's plain English."""
+        return 'Copernicus Marine, last day held' if self.held else 'Copernicus Marine'
+
+    @property
+    def label(self):
+        """Its source in the page's words."""
+        said = [_('Copernicus Marine’s model at %(depth)s m') % {'depth': number(self.depth_m, 0)}]
+        if self.held:
+            said.append(_('the figure of %(day)s, held') % {'day': f'{self.day:%d.%m.%Y}'})
+        if self.read_on is not None:
+            said.append(_('read on %(day)s') % {'day': f'{self.read_on:%d.%m.%Y}'})
+        return ', '.join(said)
+
+
+class NoSeaDay:
+    """A site fed by the sea has no figure for the day."""
+
+
+NO_SEA_DAY = NoSeaDay()
+
+
+@dataclass(frozen=True)
 class Basis:
     """What a batch's ration in a unit on a day rests on: the protocol and the assignment row (its scope), the band
     at the fish's weight, the temperature and the SFR there. `missing` says what stops the ration; the expected
@@ -259,6 +296,7 @@ class Basis:
     until: object = None          # the moment feeding stops on the day, when that fast starts inside it
     share: Decimal = None         # ... and the share of the day before it (Fast.fed_share); None: the whole day
     nearest: Sfr = None           # a temperature outside the table (OUTSIDE_TABLE): the SFR at its nearest column (8-G1)
+    sea_gap: bool = False         # the site is fed by the sea's temperature, which has no figure for the day (sea.py)
 
     @property
     def protocol(self):
@@ -342,7 +380,7 @@ class Basis:
     def measured_temperature(self):
         """The temperature when it was measured (the Water column's); None for a stand-in, and for a profile's unless
         the profile gives the ration because the measured one is too old (that one, stale: REVIEW-06-08 L8)."""
-        if isinstance(self.temperature, PlannedTemperature):
+        if isinstance(self.temperature, (PlannedTemperature, SeaTemperature)):
             return self.temperature.measured
         return None if isinstance(self.temperature, StandIn) else self.temperature
 
@@ -354,7 +392,7 @@ class Basis:
         found = self.temperature
         if found is None:
             return ''
-        if isinstance(found, StandIn):
+        if isinstance(found, (StandIn, SeaTemperature)):
             source = found.label
         elif isinstance(found, PlannedTemperature):
             source = _('temperature profile %(profile)s') % {'profile': found.profile.name}
@@ -362,7 +400,7 @@ class Basis:
             source = _('measured')
         said = _('at %(temperature)s °C, %(source)s') % {'temperature': number(found.value_c, 1), 'source': source}
         measured = getattr(found, 'measured', None)
-        if measured is not None:
+        if measured is not None and isinstance(found, PlannedTemperature):
             # the profile gives the ration because the measured temperature is too old (REVIEW-06-08 L8): said with it
             old = _('the measured %(temperature)s °C of %(when)s is older than %(hours)s h') % {
                 'temperature': number(measured.value_c, 1), 'when': measured.when, 'hours': found.after_hours}
@@ -371,7 +409,10 @@ class Basis:
 
     def _gap_said(self):
         gap = getattr(self.temperature, 'gap', None)
-        return _('the temperature profile %(profile)s has no points') % {'profile': gap.name} if gap is not None else ''
+        said = [_('Copernicus Marine has no temperature for this day')] if self.sea_gap else []
+        if gap is not None:
+            said.append(_('the temperature profile %(profile)s has no points') % {'profile': gap.name})
+        return '; '.join(said)
 
     @property
     def stand_in_note(self):
@@ -433,6 +474,10 @@ class Basis:
         if self.missing == OUTSIDE_TABLE:
             cells = self.band.cells
             profile = getattr(self.temperature, 'profile', None)
+            if isinstance(self.temperature, SeaTemperature):
+                return _('%(temperature)s °C, %(source)s, is outside this table (%(low)s–%(high)s °C).') % {
+                    'temperature': number(self.temperature.value_c, 1), 'source': self.temperature.label,
+                    'low': number(cells[0].temperature_c, 1), 'high': number(cells[-1].temperature_c, 1)}
             if isinstance(self.temperature, StandIn):
                 return _('%(temperature)s °C, the %(source)s, is outside this table (%(low)s–%(high)s °C): record a '
                          'temperature, or set the species’ optimum temperature (Setup › Reference data › Species).') % {
@@ -520,6 +565,8 @@ class Policy:
     # hours, or () -> hours read the first time a measured temperature is old enough to ask (the platform owner's setting,
     # read once and only then): a measured temperature older gives way to a profile in force (L8); None: never
     too_old: object = None
+    # sea.SeaBook: the sea's temperature of the units whose site is fed by it; None: no unit is
+    sea: object = None
 
     def __post_init__(self):
         self._protocols = Resolver(self.assignments, 'protocol',
@@ -565,13 +612,25 @@ class Policy:
             return ProfileGap(found.profile if found is not None else row.profile)
         return PlannedTemperature(value, found.profile)
 
+    def sea_temperature(self, unit_id, day):
+        """The SeaTemperature a unit's ration of `day` reads, NO_SEA_DAY where its site is fed by the sea and has no figure
+        for the day, None where the site reads its own measurements."""
+        return self.sea.at(unit_id, day) if self.sea is not None else None
+
     def basis(self, unit_id, batch_id, day, weight_g, beside=False, temperature=READ, fasts=True):
+        """The Basis of the ration (`_basis`), with the day's gap in the sea's temperature where it was to be read."""
+        found = self._basis(unit_id, batch_id, day, weight_g, beside, temperature, fasts)
+        if temperature is READ and self.sea_temperature(unit_id, day) is NO_SEA_DAY:
+            return replace(found, sea_gap=not isinstance(found.temperature, SeaTemperature))
+        return found
+
+    def _basis(self, unit_id, batch_id, day, weight_g, beside, temperature, fasts):
         """The Basis of the batch's ration in the unit on `day`, for fish of `weight_g` on average. `beside`: the unit
         holds production fish that day, so cleaner fish there are cleaning them (D-1); cleaner fish without production
         fish (a hatchery tank of lumpfish) are that unit's production fish, and a missing table is a gap. `temperature`: the
         one to read the SFR at (the plan ahead: a profile's, or a temperature held); READ: the day's by the one rule, the
-        unit's measured temperature, else the profile in force at the fish's weight; with neither (or None given), the
-        batch's stand-in (the owner, 2026-12-01). The fast of the day, if one reaches it, is on every basis but cleaner
+        sea's where the site is fed by it (sea.py), the unit's measured temperature, else the profile in force at the
+        fish's weight; with neither (or None given), the batch's stand-in (the owner, 2026-12-01). The fast of the day, if one reaches it, is on every basis but cleaner
         fish's without a table of their own, whatever stops the ration: the fast is said whatever the ration's state
         (review 3 of core-fixes-2, F2; projection, read.meal_lines). `fasts` False: the day as it is without a fast,
         which is what the walk credits feed by (projection.feed: growth never depends on a plan's state)."""
@@ -591,8 +650,12 @@ class Policy:
         if band is None:
             return Basis(weight_g, table, assignment, missing=OUTSIDE_BANDS, **fasted)
         if temperature is READ:
-            temperature = self.temperature(unit_id, day)
-            if temperature is None:
+            temperature, sea = self.temperature(unit_id, day), self.sea_temperature(unit_id, day)
+            if sea is NO_SEA_DAY:
+                sea = self.sea.held(unit_id, day)
+            if sea is not None:
+                temperature = replace(sea, measured=temperature)
+            elif temperature is None:
                 planned = self.planned_temperature(unit_id, batch_id, day, weight_g)
                 temperature = planned if isinstance(planned, PlannedTemperature) else None
             elif (self.too_old is not None and temperature.age > YOUNGEST_TOO_OLD

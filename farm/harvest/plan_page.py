@@ -24,7 +24,7 @@ from ..feeding.fold import PointKind
 from ..feeding.growth import fcr_on_feed_given
 from ..templatetags.feeding import celsius, difference, fcr, feed_kg
 from ..templatetags.stock import fish, grams, kilos
-from ..feeding.ration import SPECIES_OPTIMUM, ProfileGap, StandIn
+from ..feeding.ration import SPECIES_OPTIMUM, ProfileGap, SeaTemperature, StandIn
 from . import forecast as forecast_module
 from .plan_charts import COLUMNS, charts, days, how_measured, point_label, temperature_source
 
@@ -102,7 +102,7 @@ def lines(unit, batch, target_g, found):
     points = curve.points if curve is not None else ()
     tomorrow = points[1].temperature_from if len(points) > 1 else None
     if (found.chosen is None and points and points[0].temperature_from is None and not points[0].fasting
-            and tomorrow is not None and not isinstance(tomorrow, StandIn)):
+            and tomorrow is not None and not isinstance(tomorrow, (StandIn, SeaTemperature))):
         said.append(_('Today at the unit’s measured temperature, as the meal board feeds it; from tomorrow, the '
                       'temperature profile’s.'))
     if forecast.planned:
@@ -114,6 +114,8 @@ def lines(unit, batch, target_g, found):
         for profile in forecast.profiles:  # each read on some day ahead
             said.append(_('The temperature of a day is the temperature profile %(profile)s at the fish’s weight that '
                           'day.') % {'profile': profile.name})
+        if forecast.sea:
+            said.append(_('The temperature of the open sea at the site: %(said)s.') % {'said': forecast.sea_said})
         if forecast.held is not None:
             said.append(_('Every day without a temperature profile at %(temperature)s, the unit’s latest measured '
                           'temperature at the start, held.') % {'temperature': celsius(forecast.temperature_c)})

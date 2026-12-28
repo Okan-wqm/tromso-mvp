@@ -10,6 +10,7 @@ def site_data(**overrides):
         'description': '', 'area_m2': '',
         'timezone': 'Europe/Oslo', 'country': 'Norway', 'region': 'Vestland', 'street': '', 'city': '', 'state': '',
         'postal_code': '', 'latitude': '', 'longitude': '', 'altitude': '', 'site_manager': '',
+        'temperature_source': 'measured', 'sea_depth_m': '5',
         'contact_email': '', 'contact_phone': '',
     }
     data.update(overrides)

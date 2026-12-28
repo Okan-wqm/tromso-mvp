@@ -19,6 +19,8 @@ SITE_FORM_TABS = [
         'country', 'region', 'lice_area', 'street', 'city', 'state', 'postal_code', 'latitude', 'longitude',
         'altitude',
     ]),
+    # What the feeding reads at sea (Operations › Sea chemistry map).
+    ('sea', _('Sea data'), ['temperature_source', 'sea_depth_m']),
     ('contact', _('Contact'), ['site_manager', 'contact_email', 'contact_phone']),
     # What the regulatory reports need of the site (Production › Reports).
     ('reports', _('Reports'), ['organisation_number', 'production_form', 'reports_from']),
@@ -59,6 +61,12 @@ class SiteForm(CodedFormMixin, TabbedForm):
             'reports_from': _('Its reports are listed as due from this day; leave it empty while they are filed '
                               'elsewhere.'),
             'latitude': _('Required for a sea cage.'),
+            'temperature_source': _('What this site’s rations, growth estimate and plans read the temperature from. '
+                                    'Copernicus (sea cage sites only) is a model’s figure for each day, about a week '
+                                    'ahead, not a measurement in the pens. A change works the estimate since the last '
+                                    'weighing out again. Medicine withdrawals never read it.'),
+            'sea_depth_m': _('The temperature and the oxygen of the sea are kept at this depth, two years back: the '
+                             'depth the fish stand at. Copernicus’ nearest level is taken.'),
             'lice_area': _('For a sea site with salmonids: the lower sea-lice limit of spring runs in weeks 16–21 '
                            'from Nord-Trøndelag southwards and in weeks 21–26 in Nordland, Troms and Finnmark '
                            '(lakselusforskriften § 8).'),
@@ -104,6 +112,9 @@ class SiteForm(CodedFormMixin, TabbedForm):
         elif (latitude is None) != (longitude is None):
             field = 'longitude' if longitude is None else 'latitude'
             self.add_error(field, _('Latitude and longitude must be provided together.'))
+        if (cleaned.get('temperature_source') == Site.TemperatureSource.COPERNICUS
+                and cleaned.get('type') not in (None, Site.Type.SEA_CAGE)):
+            self.add_error('temperature_source', _('Only a sea cage site can be fed by the open sea’s temperature.'))
         return cleaned
 
 

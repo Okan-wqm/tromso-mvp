@@ -8,6 +8,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core import softdelete
 from core.models import AuditLog
 from core.testing import delete_confirmed
 
@@ -150,6 +151,29 @@ class ExtraLeaveTests(PlanCase):
                             'This person already has extra days of this type for the year')
         with self.assertRaises(IntegrityError), transaction.atomic():
             LeaveAllowance.objects.create(employee=self.person, leave_type=self.holiday, year=2026, days=1, note='x')
+
+    def test_one_row_a_person_type_and_year_however_it_is_entered(self):
+        """A second one would count twice. Refused with what to do, in both looks; an edit cannot make a row another person's,
+        type's or year's; and a deleted one does not come back beside the one entered since."""
+        said = 'This person already has extra days of this type for the year: change those.'
+        self.client.force_login(self.keeper)
+        self.client.post(reverse('hr:leaveallowance_create'), self.data())
+        first = LeaveAllowance.objects.get()
+        for ui in ('classic', 'next'):
+            answer = self.client.post(f"{reverse('hr:leaveallowance_create')}?ui={ui}", self.data(days='1'))
+            self.assertContains(answer, said)
+        self.client.post(reverse('hr:leaveallowance_create'), self.data(year='2027'))
+        other = LeaveAllowance.objects.get(year=2027)
+        for ui in ('classic', 'next'):
+            self.client.post(f"{reverse('hr:leaveallowance_edit', args=[other.pk])}?ui={ui}",
+                             self.data(year='2026', employee=str(self.in_a.pk), version=str(other.version)))
+            other.refresh_from_db()
+            self.assertEqual((other.year, other.employee_id), (2027, self.person.pk))
+        delete_confirmed(self.client, reverse('hr:leaveallowance_delete', args=[first.pk]))
+        self.client.post(reverse('hr:leaveallowance_create'), self.data(days='1'))
+        with self.assertRaisesMessage(ValidationError, said):
+            softdelete.restore(LeaveAllowance.all_objects.get(pk=first.pk), self.keeper)
+        self.assertEqual(leave.allowed(self.person, self.holiday, 2026), 3)
 
     def test_the_settings_page_leads_to_it(self):
         self.client.force_login(self.keeper)

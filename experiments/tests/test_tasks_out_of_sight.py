@@ -1,5 +1,5 @@
 """The tasks at a place where confidential work is done, and the people they are for who do not see it: said to who gives the
-task and to who books the unit, logged, never blocked (12b-G7); a recurring task whose task was moved to such a place is
+task, before and after to who starts a trial there, logged, never blocked (12b-G7); a recurring task whose task was moved to such a place is
 planned again without a server error (12b-G11)."""
 import html
 from datetime import timedelta
@@ -40,9 +40,9 @@ class SealedPlaceTestCase(TestCase):
         self.assertTrue(response.redirect_chain, 'the save was refused')
         return self.said(response)
 
-    def add_series(self, user, place, people, title='Oxygen round'):
+    def add_series(self, user, place, people, title='Oxygen round', **fields):
         page = self.save(user, reverse('tasks:taskseries_create'), series_data(
-            place, title=title, starts_on=self.today.isoformat(), assignees=[each.pk for each in people]))
+            place, title=title, assignees=[each.pk for each in people], **{'starts_on': self.today.isoformat(), **fields}))
         with sealing.system('the test reads what was stored'):
             return page, TaskSeries.objects.get(title=title)
 
@@ -167,6 +167,85 @@ class BookedUnderARoutineTests(BookedTestCase):
         self.assertIn('are for people who do not see them: Oxygen round (staff).', self.start())
         self.client.force_login(self.staff)
         self.assertNotIn('Oxygen round', self.said(self.client.get(LIST)))
+
+    AHEAD = 'go out of sight of the people they are for: {}. First give them to someone who will see them.'
+
+    def dialog(self, user=None):
+        """What the Start dialog says, in both looks."""
+        self.client.force_login(user or self.lead)
+        url = reverse('experiments:experiment_start', args=[self.trial.pk])
+        return [self.said(self.client.get(f'{url}?ui={look}')) for look in ('classic', 'next')]
+
+    def test_the_start_dialog_says_ahead_which_tasks_go_out_of_sight(self):
+        """Said after the start alone, it came too late to give the oxygen round to someone else first."""
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff, self.lead])
+        task = Task(title='Net check', due_date=self.today + timedelta(days=2))
+        task.set_place(self.open_tank)
+        task.save()
+        task.assignees.add(self.staff)
+        self.book()
+        named = 'Oxygen round (staff); Net check (staff)'
+        for page in self.dialog():
+            self.assertIn(self.AHEAD.format(named), page)
+        self.assertEqual(self.logged(series), [])                                  # a dialog that is read writes nothing
+        self.assertIn(f'are for people who do not see them: {named}.', self.start())
+        self.assertEqual(self.logged(series), [[None, 'staff']])
+
+    def test_the_start_dialog_says_nothing_ahead_that_will_not_be_so(self):
+        """Tasks before its first day or after its last, a routine of the trial's own people, a trial open to everyone."""
+        self.add_series(self.lead, self.open_tank, [self.lead], title='Lead round')
+        Experiment.objects.filter(pk=self.trial.pk).update(starts_on=self.today + timedelta(days=5))
+        self.add_series(self.lead, self.open_tank, [self.staff], title='Until day 0',
+                        ends_on=(self.today + timedelta(days=4)).isoformat())
+        self.add_series(self.lead, self.open_tank, [self.staff], title='After it',
+                        starts_on=(self.today + timedelta(days=26)).isoformat())
+        self.book()
+        for page in self.dialog():
+            self.assertNotIn('out of sight', page)
+        self.assertNotIn('people who do not see them', self.start())
+
+    def test_nothing_is_said_ahead_of_a_trial_open_to_everyone(self):
+        self.add_series(self.staff, self.open_tank, [self.staff])
+        self.book()
+        self.assertIn('out of sight', self.dialog()[0])
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='open')
+        for page in self.dialog():
+            self.assertNotIn('out of sight', page)
+
+    def test_who_may_not_read_tasks_is_told_ahead_that_there_are_some_not_which(self):
+        lead = world.person('trial_lead', *world.EXPERIMENT_RIGHTS, 'farm.view_tank', 'farm.view_system')
+        Member.objects.filter(experiment=self.trial).update(user=lead)
+        self.add_series(self.staff, self.open_tank, [self.staff])
+        self.book(lead)
+        for page in self.dialog(lead):
+            self.assertIn('tasks at its places go out of sight of the people they are for', page)
+            self.assertNotIn('Oxygen round', page)
+
+    def amend(self, route, **data):
+        placed = ReplicateUnit.objects.get(replicate=self.slot, unit=self.open_tank)
+        return self.save(self.lead, reverse(f'experiments:{route}', args=[self.trial.pk, placed.pk]), {
+            'version': str(self.trial.version), 'reason': 'Pump', **data})
+
+    def test_who_replaces_a_tank_is_told_whose_routine_stops_at_the_new_one(self):
+        other = world.make_unit('T-02', self.hall)
+        _page, series = self.add_series(self.staff, other, [self.staff], title='Night round')
+        self.book()
+        self.assertNotIn('people who do not see them', self.start())
+        page = self.amend('experiment_replace', new_unit=str(other.pk),
+                          from_day=(self.today + timedelta(days=1)).isoformat())
+        self.assertTrue(ReplicateUnit.objects.filter(replicate=self.slot, unit=other).exists())
+        self.assertIn('are for people who do not see them: Night round (staff).', page)
+        self.assertEqual(self.logged(series), [[None, 'staff']])
+
+    def test_who_releases_a_tank_is_told_whose_routine_stays_out_of_sight(self):
+        """A routine that ran on the trial's days stays with them after the tank has left, and goes on being planned."""
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        self.book()
+        self.start()
+        page = self.amend('experiment_release', last_day=self.today.isoformat())
+        self.assertEqual(ReplicateUnit.objects.get(replicate=self.slot).until_on, self.today)
+        self.assertIn('are for people who do not see them: Oxygen round (staff).', page)
+        self.assertEqual(self.logged(series), [[None, 'staff'], [None, 'staff']])
 
     def test_who_closes_a_running_trial_to_its_readers_is_told(self):
         _page, series = self.add_series(self.staff, self.open_tank, [self.staff])

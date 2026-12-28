@@ -9,7 +9,10 @@
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
    page and from those pages answers without a server error, in one look (a link between the looks is not followed);
 6. Django's admin is refused from outside its allowed range; submitting the sign-in, password change and reset
-   forms is rate limited per client (429), reading them is not.
+   forms is rate limited per client (429), reading them is not; a path with a dot segment is refused. The words sent
+   here in queries and as the page before (LEFT_OUT) must be in no log: stack.sh looks for them after this;
+7. forms and uploads that are begun and not finished hold no thread of the web server: more of them than it has threads, and
+   the sign-in page answers; past its share of them an address is told so (429, in words).
 Exit 1 on the first failure. Standard library only."""
 import argparse
 import http.client
@@ -18,11 +21,13 @@ import re
 import socket
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 failures = []
+LEFT_OUT = 'smoke-words-no-log-keeps'
 
 
 def check(condition, what):
@@ -34,6 +39,38 @@ def check(condition, what):
 class Keep(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None                         # a redirect is a result to look at, not to follow
+
+
+def unfinished_uploads(host, context, get):
+    """Section 7: a phone that lost its link in the middle of an upload, many times over."""
+    def begin(path):
+        connection = context.wrap_socket(socket.create_connection((host, 443), timeout=10), server_hostname=host)
+        connection.sendall((f'POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/x-www-form-urlencoded\r\n'
+                            'Content-Length: 1000000\r\n\r\ntitle=').encode())
+        return connection
+
+    def answer(connection):
+        connection.settimeout(2)
+        try:
+            return connection.recv(4096).decode('utf-8', 'replace')
+        except TimeoutError:
+            return ''                       # the proxy waits for the rest
+
+    for path, allowed in (('/knowledge/library/new/', 4), ('/tasks/new/', 20)):
+        begun = [begin(path) for _ in range(allowed + 4)]
+        try:
+            answers = [answer(connection) for connection in begun]
+            refused = [text for text in answers if text.startswith('HTTP/1.1 429')]
+            check(answers.count('') == allowed and len(refused) == 4 and all('<h1>' in text for text in refused),
+                  f'{path}: of {len(begun)} begun and not finished {allowed} are waited for, 4 are refused in words '
+                  f'({answers.count("")} and {len(refused)})')
+            started = time.monotonic()
+            status = get(f'https://{host}/accounts/login/')[0]
+            took = time.monotonic() - started
+            check(status == 200 and took < 10, f'the sign-in page answers meanwhile ({status} in {took:.1f} s)')
+        finally:
+            for connection in begun:
+                connection.close()
 
 
 def main():
@@ -154,6 +191,18 @@ def main():
     for path in ('login', 'password_change'):
         status = get(f'{base}/accounts/{path}/', b'x=1', {'Content-Type': 'application/x-www-form-urlencoded'})[0]
         check(status == 429, f'/accounts/{path}/ counts on the same allowance ({status})')
+
+    for path in ('/x/../tasks/', '/x/%2E%2e/tasks/', '/tasks/./'):
+        status = get(base + path)[0]
+        check(status == 400, f'a path with a dot segment is refused ({status})')
+    before = {'Referer': f'{base}/tasks/?q={LEFT_OUT}'}
+    status = get(f'{base}/knowledge/library/?q={LEFT_OUT}+a/../b', None, before)[0]
+    check(status == 200, f'dots in what is searched for are not ({status})')
+    status = get(f'{base}/tasks/new/?q={LEFT_OUT}', b'x', {**before, 'Content-Length': '4000000'})[0]
+    check(status == 413, f'a form over 3 MB is refused ({status})')
+
+    print('== 7. uploads that are not finished')
+    unfinished_uploads(options.host, context, get)
 
     if failures:
         print(f'smoke: {len(failures)} check(s) failed')

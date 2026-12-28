@@ -4185,8 +4185,10 @@ msgstr ""
 "href=\"%(url)s\">Görevler</a> sayfasındadır. Onu değiştirmek veya duraklatmak, bugünden itibaren "
 "kimsenin dokunmadığı görevleri yeniden planlar; diğerleri olduğu gibi kalır."
 
-msgid "A remark for the lead’s own planning; it is not shown in the log."
-msgstr "Ekip liderinin kendi planlaması için bir not; günlükte gösterilmez."
+msgid ""
+"A remark for the person and their leads: the person reads it on their schedule. It is not shown "
+"in the log."
+msgstr "Kişiye ve yöneticilerine bir not: kişi bunu vardiya çizelgesinde okur. Günlükte gösterilmez."
 
 msgid "A replicate was removed meanwhile: reload the page."
 msgstr "Bir tekrar bu arada kaldırıldı: sayfayı yeniden yükleyin."
@@ -14129,8 +14131,10 @@ msgstr ""
 "Varsayılan kuralı kapatmak için gereklidir: bu parametrenin bir sondasının veri göndermeyi "
 "bıraktığını o zaman neyin bildireceği. Günlüğe yazılır."
 
-msgid "Needed when you change a time: why it was corrected. It is not shown in the log."
-msgstr "Bir saati değiştirdiğinizde gereklidir: neden düzeltildiği. Günlükte gösterilmez."
+msgid ""
+"Needed when you change a time: why it was corrected. The person reads it; it is not shown in the "
+"log."
+msgstr "Bir saati değiştirdiğinizde gereklidir: neden düzeltildiği. Kişi bunu okur; günlükte gösterilmez."
 
 msgid ""
 "Needed with a pH on another scale than NBS: the conversion takes the temperature and the salinity"
@@ -15783,6 +15787,21 @@ msgstr ""
 
 msgid "On-call phone"
 msgstr "Nöbet telefonu"
+
+msgid ""
+"Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever"
+" plans the tasks to give them to someone who will see them."
+msgstr ""
+"Başladığında, yerlerindeki bazı görevler verildikleri kişilere görünmez olur. Önce görevleri "
+"planlayan kişiden bunları görecek birine vermesini isteyin."
+
+#, python-format
+msgid ""
+"Once it starts, these tasks at its places go out of sight of the people they are for: %(tasks)s. "
+"First give them to someone who will see them."
+msgstr ""
+"Başladığında, yerlerindeki şu görevler verildikleri kişilere görünmez olur: %(tasks)s. Önce "
+"onları görecek birine verin."
 
 msgid ""
 "One author per line, in the order of the document, family name first: “Olsen, Bjørn Erik”. An "
@@ -17458,6 +17477,9 @@ msgstr "Metni sayfa sayfa oku"
 
 msgid "Reading order"
 msgstr "Okuma sırası"
+
+msgid "Reading the PDF takes more time or memory than the library gives one file."
+msgstr "PDF'yi okumak, kütüphanenin tek dosyaya ayırdığından daha fazla süre veya bellek gerektiriyor."
 
 msgid "Reading the alarms…"
 msgstr "Alarmlar okunuyor…"
@@ -20197,6 +20219,15 @@ msgstr "Veri alım servisinin bağlandığı MQTT istemci kimliği; bağlantıla
 msgid "The MT number, when the medicine has one."
 msgstr "İlacın varsa ruhsat (MT) numarası."
 
+msgid "The PDF has more pages than the library reads from one file."
+msgstr "PDF'de, kütüphanenin tek dosyadan okuduğundan daha fazla sayfa var."
+
+msgid "The PDF holds more text than the library reads from one file."
+msgstr "PDF'de, kütüphanenin tek dosyadan okuduğundan daha fazla metin var."
+
+msgid "The PDF is protected by a password."
+msgstr "PDF bir parolayla korunuyor."
+
 msgid ""
 "The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this many days "
 "before its expiry date. 1 to 366; 30 until you set another."
@@ -21109,6 +21140,13 @@ msgstr "Dosyada hiç sayfa yok: doğru ve eksiksiz dosya olduğunu kontrol edin.
 #, python-format
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
 msgstr "Dosya %(size)s; kütüphane en fazla %(limit)s büyüklüğünde PDF alır."
+
+msgid ""
+"The file is kept and can be opened, but the search does not find its words. Split into smaller "
+"files, it can be read."
+msgstr ""
+"Dosya saklandı ve açılabilir, ancak arama içindeki sözcükleri bulmaz. Daha küçük dosyalara "
+"bölünürse okunabilir."
 
 #, python-format
 msgid "The final weighing was %(days)s day ago"
@@ -25770,8 +25808,8 @@ msgstr "Sayım neden farklı"
 msgid "Why the text could not be read"
 msgstr "Metnin neden okunamadığı"
 
-msgid "Why the time was entered or corrected: it is not shown in the log."
-msgstr "Saatin neden girildiği ya da düzeltildiği: günlükte gösterilmez."
+msgid "Why the time was entered or corrected. The person reads it; it is not shown in the log."
+msgstr "Saatin neden girildiği veya düzeltildiği. Kişi bunu okur; günlükte gösterilmez."
 
 msgid ""
 "Why the unit has its current status, e.g. “net change”. When the status changes, a reason left as"

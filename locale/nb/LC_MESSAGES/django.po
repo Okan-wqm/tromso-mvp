@@ -4165,8 +4165,10 @@ msgstr ""
 "href=\"%(url)s\">Oppgaver</a>. Å endre eller sette den på pause planlegger på nytt oppgavene fra "
 "i dag som ingen har rørt; de andre blir som de er."
 
-msgid "A remark for the lead’s own planning; it is not shown in the log."
-msgstr "En merknad for lederens egen planlegging; den vises ikke i loggen."
+msgid ""
+"A remark for the person and their leads: the person reads it on their schedule. It is not shown "
+"in the log."
+msgstr "En merknad til personen og lederne: personen leser den i vaktplanen sin. Den vises ikke i loggen."
 
 msgid "A replicate was removed meanwhile: reload the page."
 msgstr "Et replikat ble fjernet i mellomtiden: last siden på nytt."
@@ -14064,8 +14066,12 @@ msgstr ""
 "Kreves for å slå av en standardregel: hva som da varsler om at en sonde for denne parameteren har"
 " sluttet å sende. Logges."
 
-msgid "Needed when you change a time: why it was corrected. It is not shown in the log."
-msgstr "Må fylles ut når du endrer et klokkeslett: hvorfor det ble rettet. Det vises ikke i loggen."
+msgid ""
+"Needed when you change a time: why it was corrected. The person reads it; it is not shown in the "
+"log."
+msgstr ""
+"Må fylles ut når du endrer et klokkeslett: hvorfor det ble rettet. Personen kan lese det; det "
+"vises ikke i loggen."
 
 msgid ""
 "Needed with a pH on another scale than NBS: the conversion takes the temperature and the salinity"
@@ -15731,6 +15737,21 @@ msgstr ""
 
 msgid "On-call phone"
 msgstr "Vakttelefon"
+
+msgid ""
+"Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever"
+" plans the tasks to give them to someone who will see them."
+msgstr ""
+"Når det starter, blir oppgaver på plassene i forsøket usynlige for dem de er gitt til. Be først "
+"den som planlegger oppgavene, om å gi dem til noen som kommer til å se dem."
+
+#, python-format
+msgid ""
+"Once it starts, these tasks at its places go out of sight of the people they are for: %(tasks)s. "
+"First give them to someone who will see them."
+msgstr ""
+"Når det starter, blir disse oppgavene på plassene i forsøket usynlige for dem de er gitt til: "
+"%(tasks)s. Gi dem først til noen som kommer til å se dem."
 
 msgid ""
 "One author per line, in the order of the document, family name first: “Olsen, Bjørn Erik”. An "
@@ -17402,6 +17423,9 @@ msgstr "Les teksten side for side"
 
 msgid "Reading order"
 msgstr "Lesestrekkefølge"
+
+msgid "Reading the PDF takes more time or memory than the library gives one file."
+msgstr "Å lese PDF-en krever mer tid eller minne enn biblioteket gir én fil."
 
 msgid "Reading the alarms…"
 msgstr "Leser alarmene …"
@@ -20131,6 +20155,15 @@ msgstr "MQTT-klient-ID-en innhentingstjenesten kobler til med; unik blant tilkob
 msgid "The MT number, when the medicine has one."
 msgstr "MT-nummeret, når legemiddelet har et."
 
+msgid "The PDF has more pages than the library reads from one file."
+msgstr "PDF-en har flere sider enn biblioteket leser fra én fil."
+
+msgid "The PDF holds more text than the library reads from one file."
+msgstr "PDF-en inneholder mer tekst enn biblioteket leser fra én fil."
+
+msgid "The PDF is protected by a password."
+msgstr "PDF-en er beskyttet med passord."
+
 msgid ""
 "The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this many days "
 "before its expiry date. 1 to 366; 30 until you set another."
@@ -21040,6 +21073,13 @@ msgstr "Filen har ingen sider: sjekk at det er riktig fil, og at den er hel."
 #, python-format
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
 msgstr "Filen er %(size)s; biblioteket tar PDF-er på opptil %(limit)s."
+
+msgid ""
+"The file is kept and can be opened, but the search does not find its words. Split into smaller "
+"files, it can be read."
+msgstr ""
+"Filen er lagret og kan åpnes, men søket finner ikke ordene i den. Delt opp i mindre filer kan den"
+" leses."
 
 #, python-format
 msgid "The final weighing was %(days)s day ago"
@@ -25698,8 +25738,8 @@ msgstr "Hvorfor tellingen avviker"
 msgid "Why the text could not be read"
 msgstr "Hvorfor teksten ikke kunne leses"
 
-msgid "Why the time was entered or corrected: it is not shown in the log."
-msgstr "Hvorfor tiden ble lagt inn eller rettet: den vises ikke i loggen."
+msgid "Why the time was entered or corrected. The person reads it; it is not shown in the log."
+msgstr "Hvorfor tiden ble lagt inn eller rettet. Personen kan lese det; det vises ikke i loggen."
 
 msgid ""
 "Why the unit has its current status, e.g. “net change”. When the status changes, a reason left as"

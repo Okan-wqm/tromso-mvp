@@ -1,4 +1,5 @@
-from django.db.models import OuterRef, Subquery
+from django.contrib import messages
+from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import formats
 from django.utils.translation import gettext_lazy as _
@@ -94,7 +95,13 @@ class EmployeeResource(Resource):
 
     @classmethod
     def change_record(cls, request, form, current):
-        return services.change_employee(request.user, current, form.values(), form.placement)
+        left_was = current.left_on
+        saved = services.change_employee(request.user, current, form.values(), form.placement)
+        if left_was is not None and (saved.left_on is None or saved.left_on > left_was):
+            messages.info(request, _('The last day was %(day)s: the placement it ended runs on. Planned shifts, leave requests '
+                                     'and later placements it took away are not brought back: enter them again.')
+                          % {'day': formats.date_format(left_was, 'DATE_FORMAT')})
+        return saved
 
     @classmethod
     def detail_extras(cls, request, employee):

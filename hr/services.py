@@ -237,7 +237,7 @@ def change_employee(user, employee, values, placement=None):
         current = lock_person(employee.pk)
         _check_account(user, values.get('user', current.user), current.user)
         joined = values.get('joined_on', current.joined_on)
-        left = values.get('left_on', current.left_on)
+        left, joined_was = values.get('left_on', current.left_on), current.joined_on
         check_bounds(joined, left)
         if joined != current.joined_on:
             conflict = employment_conflicts(current, joined, left)
@@ -259,6 +259,8 @@ def change_employee(user, employee, values, placement=None):
             current.save()
             audit.record_update(user, current, before, _person_values(current),
                                 entity_type=audit.entity_type_of(Employee))
+        if joined != joined_was:
+            _align_placements(user, current, joined_was=joined_was)
         if left != current.left_on:
             current = leave_company(user, current, left)
         if placement is not None:
@@ -338,8 +340,8 @@ def move(user, employee, department, title, from_day):
 
 def leave_company(user, employee, on):
     """Sets the person's last day, `on` (None: they work here again, with no last day): `left_on`, and every placement ends
-    with it (a later one is deleted, one that runs past it is cut), as do the plans after it and the pending leave that
-    starts after it. Refused before the first day, and while approved leave or punches lie past it. The one writer of a
+    with it (a later one is deleted, one that runs past it is cut, and the one that ended on the last day before follows it
+    to the new one, or is open again), as do the plans after it and the pending leave that starts after it. Refused before the first day, and while approved leave or punches lie past it. The one writer of a
     last day, from the person form (`change_employee`) or any other caller. The account stays; deactivating it is the
     platform admin's choice."""
     _allowed(user, employee)
@@ -349,32 +351,49 @@ def leave_company(user, employee, on):
         conflict = employment_conflicts(employee, employee.joined_on, on)
         if conflict is not None:
             raise ValidationError({'left_on': conflict.messages})
-        before = _person_values(employee, ['left_on'])
+        before, left_was = _person_values(employee, ['left_on']), employee.left_on
         employee.left_on = on
         employee.updated_by = user
         employee.version += 1
         employee.save()
         audit.record_update(user, employee, before, _person_values(employee, ['left_on']),
                             entity_type=audit.entity_type_of(Employee))
-        _align_placements(user, employee)
+        _align_placements(user, employee, left_was=left_was)
         return employee
 
 
-def _align_placements(user, employee):
-    """Makes the placements agree with the person's last day: those that start after it are deleted, the one that runs
-    past it ends on it; the plans after it are removed and the pending leave that starts after it is cancelled. Nothing
-    is done for a person who has not left. A step of `leave_company`, inside its checked call."""
-    if employee.left_on is None:
-        return
+def _follow(posting, employee, joined_was, left_was):
+    """The first and last day of `posting` once the employment runs from `employee.joined_on` to `employee.left_on`: the
+    placement that began with the employment begins with it still, the one that ended with it ends with it (or is open
+    again), and none reaches outside it. (None, None): nothing of it is left."""
+    joined, left = employee.joined_on, employee.left_on
+    first = joined if joined_was is not None and posting.valid_from == joined_was else max(posting.valid_from, joined)
+    last = left if left_was is not None and posting.valid_until == left_was else posting.valid_until
+    if left is not None:
+        last = left if last is None else min(last, left)
+    return (None, None) if (last is not None and last < first) or (left is not None and first > left) else (first, last)
+
+
+def _align_placements(user, employee, joined_was=None, left_was=None):
+    """Makes the placements agree with the person's first and last day (`_follow`; `joined_was` and `left_was`: those days
+    as they were before a change, None for one that did not change or was not there): a person is placed on every day the
+    first and the last placement were made for. With a last day, the plans after it are removed and the pending leave that
+    starts after it is cancelled; a later or cleared last day brings none of it back (the page says so). Each step is
+    logged. A step of `change_employee`, `add_employee` and `leave_company`, inside their checked calls."""
+    moved = []
     for posting in Posting.objects.filter(employee=employee).order_by('valid_from'):
-        before = _values(posting)
-        if posting.valid_from > employee.left_on:
+        first, last = _follow(posting, employee, joined_was, left_was)
+        if first is None:
             posting.soft_delete(user)
             audit.record(user, AuditLog.Action.DELETE, posting, entity_type=audit.entity_type_of(Posting))
-        elif posting.valid_until is None or posting.valid_until > employee.left_on:
-            posting.valid_until = employee.left_on
-            _save(user, posting)
-            _log_change(user, posting, before)
+        elif (first, last) != (posting.valid_from, posting.valid_until):
+            moved.append((posting, _values(posting), first, last))
+    for posting, before, first, last in moved:
+        posting.valid_from, posting.valid_until = first, last
+        _save(user, posting)
+        _log_change(user, posting, before)
+    if employee.left_on is None:
+        return
     for plan in ShiftAssignment.objects.filter(employee=employee, day__gt=employee.left_on):
         plan.soft_delete(user)
         audit.record(user, AuditLog.Action.DELETE, plan, entity_type=audit.entity_type_of(ShiftAssignment))

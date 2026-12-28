@@ -4,6 +4,8 @@ from core import formpanels
 from core.crud import Resource
 
 from ..forms import SiteContactFormSet, SiteForm
+from ..health import sign
+from ..health.services import TREATMENTS
 from ..models import Site
 from ..stock import at_sea, permitted
 from ..stock.dates import site_today
@@ -49,11 +51,14 @@ class SiteResource(Resource):
     def filter_list(cls, request, objects):
         """The sites, each with what it holds against its permitted biomass (LAW-8): `held` (farm/stock/permitted.py; None when
         the person may not read the fish of all its units) and `held_known`, whether there is anything to say; and what the
-        ledger says of its fallow (`fallow_said`, '' on land; LAW-10, farm/stock/at_sea.py) to who may read the stock."""
+        ledger says of its fallow (`fallow_said`, '' on land; LAW-10, farm/stock/at_sea.py) to who may read the stock; and
+        whether its withdrawal sign must stand (`sign_said`; LAW-12, farm/health/sign.py) to who may read the treatments."""
         sites = list(objects)
         held = permitted.held_now(sites, request.user)
         fallows = at_sea.standing(sites) if request.user.has_perm(VIEW) else {}
+        signs = sign.of_sites(sites) if request.user.has_perm(TREATMENTS['view']) else {}
         for site in sites:
+            site.sign_said = signs[site.pk].said() if site.pk in signs else ''
             site.held, site.held_known = held.get(site.pk), site.pk in held
             fallow = fallows.get(site.pk)
             site.fallow_said = ('' if site.pk not in fallows else at_sea.WITHHELD if fallow is None
@@ -91,7 +96,7 @@ class SiteResource(Resource):
         return {
             'columns': [L.column('site', _('Site')), L.column('status', _('Status')), L.column('type', _('Type')),
                         L.column('location', _('Location')), L.column('area', _('Area')), L.column('biomass', _('Permitted biomass (MTB)')),
-                        L.column('fallow', _('Fallow period')),
+                        L.column('fallow', _('Fallow period')), L.column('sign', _('Withdrawal sign')),
                         L.column('contact', _('Contact')), L.column('created', _('Created'))],
             'cards': L.cards(chip='status', foot=['created']),
             'rows': [L.row(site.pk, {
@@ -101,7 +106,7 @@ class SiteResource(Resource):
                 'location': L.cell(location(site)),
                 'area': L.cell(f"{floatformat(site.area_m2, '-2g')} m²" if site.area_m2 is not None else None),
                 'biomass': biomass(site),
-                'fallow': L.cell(site.fallow_said or None),
+                'fallow': L.cell(site.fallow_said or None), 'sign': L.cell(site.sign_said or None),
                 'contact': L.cell(site.contact_email or None),
                 'created': L.cell(_('Created %(date)s') % {
                     'date': formats.date_format(site_clock(site.created_at, site), 'DATE_FORMAT')}),

@@ -33,7 +33,7 @@ from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import lice, notices, pages, read, services, store, withdrawal
+from . import lice, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -233,6 +233,14 @@ def treatments(request):
     ), pages.treatments_props)
 
 
+def _say_sign(request, treatment):
+    """The withdrawal sign of the site after a treatment is saved (LAW-12): that it must stand, and until when."""
+    site = treatment.units.select_related('production_department__site').first().production_department.site
+    found = sign.of_sites([site]).get(site.pk) if treatment.medicine_id and site is not None else None
+    if found is not None and found.down is None:
+        messages.warning(request, _('Withdrawal sign at %(site)s: %(said)s') % {'site': site.name, 'said': found.said()})
+
+
 @permission_required(TREATMENTS['add'], raise_exception=True)
 def record_treatment(request):
     """Record treatment: from the list (the units with fish), or from a unit's drawer (that unit ticked, the
@@ -257,6 +265,7 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                _say_sign(request, treatment)
                 if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):
                     # its medicine is taken from the store next (SPEC 4.1), by whoever may (the store's one rule, SPEC
                     # 8.1): the store's dialog, by its address (the farm never imports the store)

@@ -53,6 +53,8 @@ x-app-environment: &app-environment
   SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-480}
   SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-14}
   SENSORS_BROKER_AUTH_DIR: /broker-auth
+  # the proxy sends the uploaded files, from its own mount of `media` (core/sendfile.py; deploy/proxy, location /media/)
+  DJANGO_MEDIA_PROXY_PATH: /media/
 
 x-app: &app
   image: ${WEB_IMAGE:-balik-web:local}
@@ -298,15 +300,16 @@ services:
     volumes:
       - ./proxy/templates:/etc/nginx/templates:ro
       - static:/srv/static:ro
+      # the uploaded files, sent when the application has checked who asks (/media/, internal); never written here
+      - media:/srv/media:ro
       - ${SECRETS_DIR:-./secrets}/tls:/etc/nginx/tls:ro
     read_only: true
-    # bodies being sent, library downloads and pages wait in spaces of their own, so one kind never cuts another short;
-    # in memory with a size, never on the disk the database needs (core/tests_deploy.py holds the sizes to the limits)
+    # bodies being sent and pages wait in spaces of their own, so one kind never cuts the other short; in memory with a
+    # size, never on the disk the database needs (core/tests_deploy.py holds the sizes to the limits)
     tmpfs:
       - /etc/nginx/conf.d
       - "/var/cache/nginx:size=64m"
       - "/var/cache/nginx/client_temp:size=160m"
-      - "/var/cache/nginx/library_temp:size=128m"
       - /var/run
       - /tmp
     security_opt: ["no-new-privileges:true"]
@@ -325,7 +328,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 640m
+          memory: 512m
           cpus: "1"
     logging: *logging
     # Docker answers the names of the stack (web) itself and sends every other name on to these servers, from the

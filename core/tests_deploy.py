@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import threading
+import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -165,14 +166,11 @@ class SlowConnectionTests(SimpleTestCase):
             threads *= int(re.search(rf"'GUNICORN_{name}', (\d+)", web).group(1))
         self.assertLessEqual(int(self.setting('limit_conn uploads', self.locations['/knowledge/library/'])), threads / 3)
 
-    def test_downloads_uploads_and_pages_wait_in_spaces_of_their_own(self):
+    def test_bodies_and_pages_wait_in_spaces_of_their_own_and_downloads_in_none(self):
         """In one space they broke each other: the seventh slow download of a large PDF was cut short, and so was every
-        page meanwhile."""
-        self.assertEqual(set(self.spaces), {'/var/cache/nginx', '/var/cache/nginx/client_temp', '/var/cache/nginx/library_temp'})
-        library = self.locations['/knowledge/library/']
-        self.assertEqual(self.setting('proxy_temp_path', library), '/var/cache/nginx/library_temp')
-        self.assertGreater(megabytes(self.setting('proxy_max_temp_file_size', library)) * 1024 * 1024,
-                           settings.KNOWLEDGE_MAX_FILE_BYTES)
+        page meanwhile. A download is read from the uploads' volume now and waits nowhere (UploadedFileTests)."""
+        self.assertEqual(set(self.spaces), {'/var/cache/nginx', '/var/cache/nginx/client_temp'})
+        self.assertNotIn('proxy_temp_path', self.conf)
         self.assertLess(megabytes(self.setting('proxy_max_temp_file_size', self.outside)),
                         megabytes(self.spaces['/var/cache/nginx']))
         memory = megabytes(re.search(r'memory: (\d+m)', self.proxy).group(1))
@@ -190,6 +188,42 @@ class SlowConnectionTests(SimpleTestCase):
 
 
 class ProxyAddressTests(SimpleTestCase):
+class UploadedFileTests(SimpleTestCase):
+    """An uploaded file is sent by the proxy from the uploads' volume, once the application has checked who asks and names
+    it (core/sendfile.py): the three places that must agree do. The same with a real nginx: the stack's smoke test."""
+
+    def test_the_application_and_the_proxy_name_the_same_place(self):
+        text = (BASE / 'deploy' / 'compose.yml').read_text(encoding='utf-8')
+        path, = re.findall(r'(?m)^  DJANGO_MEDIA_PROXY_PATH: (\S+)$', text)
+        location = proxy_conf()[1][path]
+        folder, = re.findall(r'(?m)^\s*alias (\S+);', location)
+        self.assertIn(f'- media:{folder.rstrip("/")}:ro\n', services()['proxy'])
+        # what the application stores is there under the same name: the web server's folder of uploads is that volume
+        image = (BASE / 'docker' / 'testrunner.Dockerfile').read_text(encoding='utf-8')
+        stored, = re.findall(r'DJANGO_MEDIA_ROOT=(\S+)', image)
+        self.assertIn(f'- media:{stored}\n', services()['web'])
+
+    def test_nobody_outside_is_answered_there(self):
+        location = proxy_conf()[1]['/media/']
+        self.assertRegex(location, r'(?m)^\s*internal;$')
+        for name in ('autoindex', 'proxy_pass', 'try_files', 'error_page'):
+            self.assertNotIn(name, location)
+
+    def test_the_release_makes_the_files_there_already_readable_for_the_proxy(self):
+        """nginx reads them as a user of its own. Run here on a folder as an old installation or a restore may leave it."""
+        release = (BASE / 'deploy' / 'web' / 'release.sh').read_text(encoding='utf-8')
+        step = re.search(r"(?ms)^echo \"release: the uploaded files' rights\"\n(.*?)^echo", release).group(1)
+        with tempfile.TemporaryDirectory() as folder:
+            place = Path(folder) / 'media'
+            (place / 'knowledge').mkdir(parents=True)
+            (place / 'knowledge' / 'a.pdf').write_bytes(b'%PDF-')
+            for path, mode in ((place / 'knowledge' / 'a.pdf', 0o600), (place / 'knowledge', 0o700), (place, 0o700)):
+                path.chmod(mode)
+            subprocess.run(['sh', '-euc', step.replace('/srv/media', str(place))], check=True, capture_output=True)
+            self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (
+                place, place / 'knowledge', place / 'knowledge' / 'a.pdf')], ['0o755', '0o755', '0o644'])
+
+
     """The proxy's rules by address (the admin's range, the sign-in's limit) hold for the page the application opens
     (SEC-12). The same with a real nginx: the stack's smoke test."""
 

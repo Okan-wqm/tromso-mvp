@@ -45,6 +45,20 @@ sh scripts/check-roles.sh                                          # 8. the role
 dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W008, alarms.W001, W002
 ```
 
+**The first release whose proxy sends the library's PDFs** (`DJANGO_MEDIA_PROXY_PATH` in `deploy/compose.yml`) asks nothing
+of `farm.env`. Step 6 makes the proxy's container anew with the uploads' volume mounted read-only, and the release makes
+every file there readable for nginx, which reads them as a user of its own (files 0644, folders 0755: what the web server
+always wrote; a restore or a hand may have left others). A file it cannot make so is named in `dc logs release`
+("WARNING the proxy cannot read"): give it back to the web server's user, as step 5 of
+[backup-and-restore.md](backup-and-restore.md) does, and run `dc up -d release` again. Then:
+
+```
+dc exec -u nginx proxy sh -c 'find /srv/media -type f -exec cat {} + > /dev/null' && echo "every file can be read"
+```
+
+and open one PDF of the library. The old images with the new `compose.yml`, or the other way round, still send the files:
+the web server sends them itself unless both know the way.
+
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
 alarms that have no clearance, both ways (alarms.W001): an open alarm missing from it would never be notified,
 escalated or listed. It compares the queue of sensor events still to mirror (`alarm_unmirrored_events`) with the

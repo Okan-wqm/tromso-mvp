@@ -16,7 +16,7 @@
 #            days and baseline written and all removed
 #   smoke    deploy/ci/smoke.py: HTTPS, redirects, headers, hashed static files and their cache, the sign-in, every page
 #            reachable from the home page answered without a server error, the sign-in rate limit, uploads never finished,
-#            and no searched word in the proxy's log
+#            no searched word in the proxy's log, a library file whole and in part, the uploads' own address refused
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
 #            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs
@@ -405,6 +405,13 @@ smoke() {
 }
 
 heartbeat() {
+  say "the proxy's own address of the uploads answers nobody, for a file that is there and that it can read"
+  local stored status
+  stored=$("${DC[@]}" exec -T -u nginx proxy sh -c 'cd /srv/media && find . -type f -name "*.pdf" | head -n 1 && cat $(find . -type f) > /dev/null')
+  [ -n "$stored" ] || { echo "FAIL: the proxy sees no uploaded file"; exit 1; }
+  status=$(curl -s --cacert "$SECRETS_DIR/proxy-ca/ca.crt" -o /dev/null -w '%{http_code}' "https://$HOST/media/${stored#./}")
+  [ "$status" = 404 ] || { echo "FAIL: /media/ answered $status"; exit 1; }
+  if "${DC[@]}" exec -T proxy sh -c 'touch /srv/media/x' 2> /dev/null; then echo "FAIL: the proxy may write the uploads"; exit 1; fi
   say "the heartbeat's checks (scripts/heartbeat.sh): services, disk, certificates, backup, sensors"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
   say "a WAL segment that cannot be archived turns the backup unhealthy and the heartbeat red"

@@ -1,6 +1,7 @@
 """Company › Knowledge › Library: every field and action through the pages, checked against the stored rows; the
 file's rules, storage and serving; the delete plan; the activity log; the citation."""
 import os
+import re
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -15,6 +16,7 @@ from core import access, navigation
 from core.audit import message, private
 from core.models import AuditLog
 from core.softdelete import plan_delete, restore
+from core.tests_deploy import proxy_conf
 from farm.tests.helpers import make_species, role
 
 from ..models import Document, DocumentPage, KnowledgeEntry, TextStatus
@@ -265,6 +267,55 @@ class FileServingTests(DocumentTestCase):
     def test_the_storage_has_no_public_address(self):
         for path in (f'/media/{self.document.file.name}', f'/{self.document.file.name}'):
             self.assertEqual(self.client.get(path).status_code, 404, path)
+
+    def test_behind_the_proxy_the_answer_names_the_file_and_is_otherwise_the_same(self):
+        """The proxy sends it then (core/sendfile.py): the check, the name shown, the type and every other header are this
+        view's either way. The person never sees the name it is stored under: the proxy takes that header off."""
+        self.document.file_name = 'Fôr og «vekst», æøå.pdf'
+        self.document.save()
+        for query in ({}, {'download': ''}):
+            with self.subTest(query=query):
+                here = self.client.get(self.url, query)
+                with override_settings(MEDIA_PROXY_PATH='/media/'):
+                    behind = self.client.get(self.url, query)
+                self.assertEqual((behind.status_code, behind.content), (200, b''))
+                self.assertEqual(behind['X-Accel-Redirect'], f'/media/{self.document.file.name}')
+                del behind.headers['X-Accel-Redirect']
+                for each in (here, behind):
+                    del each.headers['Content-Length']
+                self.assertEqual(dict(behind.headers), dict(here.headers))
+                self.assertIn('F%C3%B4r%20og%20%C2%ABvekst', behind['Content-Disposition'])
+
+    def test_every_header_of_the_answer_goes_out_with_the_file_the_proxy_sends(self):
+        """nginx keeps the type, the name, the caching and the cookies of the answer that names the file, and drops the
+        rest: the proxy's settings pass each on by name."""
+        answer = self.client.get(self.url, secure=True)
+        location = proxy_conf()[1]['/media/']
+        passed = {name.lower(): variable for name, variable in
+                  re.findall(r'(?m)^\s*add_header (\S+) \$upstream_http_(\w+) always;$', location)}
+        kept = {'content-type', 'content-length', 'content-disposition', 'cache-control', 'set-cookie'}
+        wanted = {name.lower() for name in answer.headers} - kept | {'strict-transport-security'}
+        self.assertEqual(wanted - passed.keys(), set())
+        for name, variable in passed.items():
+            self.assertEqual(name.replace('-', '_'), variable)
+
+    @override_settings(MEDIA_PROXY_PATH='/media/')
+    def test_behind_the_proxy_no_file_is_named_to_who_may_not_read_it_nor_one_that_is_gone(self):
+        default_storage.delete(self.document.file.name)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.client.logout()
+        stranger = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        answers = [self.client.get(self.url)]
+        self.client.force_login(stranger)
+        answers.append(self.client.get(self.url))
+        self.assertEqual([each.status_code for each in answers], [302, 403])
+        for each in answers:
+            self.assertNotIn('X-Accel-Redirect', each)
+
+    def test_what_is_stored_can_be_read_by_the_proxys_own_user(self):
+        path = Path(self.document.file.path)
+        self.assertEqual(oct(path.stat().st_mode & 0o777), '0o644')
+        self.assertEqual(oct(path.parent.stat().st_mode & 0o777), '0o755')
 
     def test_no_file_for_a_deleted_document_or_one_without_a_file(self):
         bare = self.make(title='A book')

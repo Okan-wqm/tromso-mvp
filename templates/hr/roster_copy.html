@@ -14,8 +14,8 @@
   {% if form.offered %}{% with field=form.people %}{% include "registration/_field.html" %}{% endwith %}{% endif %}
   {% with marked=form.marked %}{% if marked %}
   <h3 class="panel-title">{% trans "What the rules say of the copied days" %}</h3>
-  <div class="table-wrap">
-    <table class="data-table">
+  <div class="ui-table-wrap">
+    <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "What the marks say" %}</th></tr></thead>
       <tbody>
         {% for row, sentences in marked %}
@@ -29,8 +29,8 @@
   </div>
   {% endif %}{% endwith %}
   <div class="form-actions">
-    <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
-    <button type="submit" class="button button-inline"{% if not form.offered %} disabled{% endif %}>{% trans "Copy the plan" %}</button>
+    <a class="ui-btn" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
+    <button type="submit" class="ui-btn" data-variant="primary"{% if not form.offered %} disabled{% endif %}>{% trans "Copy the plan" %}</button>
   </div>
 </form>
 {% endblock %}

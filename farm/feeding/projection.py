@@ -31,7 +31,10 @@ thresholds sized on biomass that feed itself raised (FP-01) cannot happen: feed 
 
 The day's calculated ration follows the same rule: with M meals a day in the band and R the ration at the estimate
 (farm/feeding/ration.py), each recorded meal counts R ÷ M at the estimate just before it (a record's meals, or one
-when it does not say, counted up to M), and the meals still to come count R ÷ M at the current estimate.
+when it does not say, counted up to the whole day), and the share of the day still to come counts at the current R. What
+is counted is the SHARE of the day given, 1 ÷ M a meal, never a number of meals (FED-13): fish that grow that day into a
+band of another number of meals have had the same share of their day (two meals of four, then a band of two meals a day:
+half the day is to come, not nothing).
 
 What is left of today and the next meal are ONE rule (8-G4, REVIEW-06-08 M1), read by the meal board, Record meal,
 the unit's drawer, the monitoring cards and the plan from today: left is the calculated ration less the feed recorded
@@ -48,6 +51,8 @@ rule of farm/feeding/read.py) and the expected FCR of the feed given meanwhile, 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
+from math import ceil
 
 from django.utils.translation import gettext as _, ngettext
 
@@ -113,54 +118,42 @@ class Track:
         self.feedings |= other.feedings
 
 
-@dataclass
-class _Credit:
-    """One estimate's crediting of a day's feed: the portions of the ration its feedings have taken, the meals counted
-    toward the band's meals, and the feed credited as growth so far."""
-    portions: Decimal = ZERO
-    meals: int = 0
-    credited: Decimal = ZERO
-
-    def take(self, part, given, sfr_pct, biomass_kg, meals):
-        """The kilos of `part` credited as growth: all of it without a cap (`sfr_pct` None), else no more than the day's
-        ration (`sfr_pct` % of `biomass_kg`) allows, counted meal by meal (Q4): a feeding of `given` meals takes their
-        portions of the ration (the band's `meals` a day), and feed beyond the portions taken and the meals still to come
-        is no growth."""
-        if sfr_pct is None:
-            credit = part
-        else:
-            ration = biomass_kg * sfr_pct / HUNDRED
-            planned = self.portions + max(0, meals - self.meals) * ration / meals
-            credit = min(part, max(ZERO, planned - self.credited))
-            taken = min(given, max(0, meals - self.meals))
-            self.portions += taken * ration / meals
-            self.meals += taken
-        self.credited += credit
-        return credit
+def _part(kilos, share):
+    """`share` (a Fraction) of these kilos: thirds of a ration add up to it exactly."""
+    return kilos * share.numerator / share.denominator
 
 
 @dataclass
 class _Credit:
-    """One estimate's crediting of a day's feed: the portions of the ration its feedings have taken, the meals counted
-    toward the band's meals, and the feed credited as growth so far."""
+    """One count of a day's feed against the day's ration: the share of the day its fish have had (`share`: each meal is one
+    of the meals the band planned when it was given, so two meals of four are half the day whatever the next band plans,
+    FED-13), what the meals counted made of the ration then (`portions`), and the feed credited as growth so far."""
+    share: Fraction = Fraction(0)
     portions: Decimal = ZERO
-    meals: int = 0
     credited: Decimal = ZERO
+
+    @property
+    def to_come(self):
+        """The share of the day still to come."""
+        return max(Fraction(0), 1 - self.share)
+
+    def count(self, given, meals, ration):
+        """Counts a feeding of `given` meals against a day of `meals` meals and `ration` kilos."""
+        taken = min(Fraction(given, meals), self.to_come)
+        self.share += taken
+        self.portions += _part(ration, taken)
 
     def take(self, part, given, sfr_pct, biomass_kg, meals):
         """The kilos of `part` credited as growth: all of it without a cap (`sfr_pct` None), else no more than the day's
         ration (`sfr_pct` % of `biomass_kg`) allows, counted meal by meal (Q4): a feeding of `given` meals takes their
-        portions of the ration (the band's `meals` a day), and feed beyond the portions taken and the meals still to come
-        is no growth."""
+        portions of the ration (the band's `meals` a day), and feed beyond the portions taken and the share of the day
+        still to come is no growth."""
         if sfr_pct is None:
             credit = part
         else:
             ration = biomass_kg * sfr_pct / HUNDRED
-            planned = self.portions + max(0, meals - self.meals) * ration / meals
-            credit = min(part, max(ZERO, planned - self.credited))
-            taken = min(given, max(0, meals - self.meals))
-            self.portions += taken * ration / meals
-            self.meals += taken
+            credit = min(part, max(ZERO, self.portions + _part(ration, self.to_come) - self.credited))
+            self.count(given, meals, ration)
         self.credited += credit
         return credit
 
@@ -227,7 +220,7 @@ class ShareDay:
     grams: Decimal = ZERO          # the estimated grams of its fish now
     fed_kg: Decimal = ZERO
     credited_kg: Decimal = ZERO
-    meals: int = 0                # recorded meals counted toward the band's meals
+    given: Fraction = Fraction(0)     # the share of the day its fish have had, by the meals recorded (_Credit.share)
     portions_kg: Decimal = ZERO   # what those meals count in the calculated ration
     fed_since_kg: Decimal = ZERO  # the feed with an expected FCR since its measured point, its fish's part: 0 when the
     #                               estimate is still the measured weight
@@ -276,22 +269,39 @@ class ShareDay:
         return until is not None and self.now is not None and elapsed.between(until, self.now) >= timedelta(0)
 
     @property
+    def meals(self):
+        """The band's meals the day's feedings count for: those not left (`_meals_left`)."""
+        return self.planned_meals - self._meals_left if self.planned_meals else 0
+
+    @property
+    def _meals_left(self):
+        """The share of the day still to come in meals of the band the fish are in now, a part of one counted whole."""
+        return ceil(round(float(self.to_come) * self.planned_meals, 6))
+
+    @property
+    def to_come(self):
+        """The share of the day still to come (`given`)."""
+        return max(Fraction(0), 1 - self.given)
+
+    @property
     def meals_left(self):
-        """The band's meals not yet counted by a record (a part of the calculated ration, `to_come_kg`); never what the
-        board offers: that is `next_meal_kg`, by the kilos left."""
-        if self.stopped:
-            return 0
-        return max(0, self.planned_meals - self.meals) if self.planned_meals else 0
+        """The band's meals still to come today, none once the day's feeding has stopped; never what the board offers: that
+        is `next_meal_kg`, by the kilos left."""
+        return self._meals_left if self.planned_meals and not self.stopped else 0
 
     @property
     def to_come_kg(self):
-        """The meals not yet counted, at the current estimate: the calculated ration's part to come (None without a
+        """The share of the day still to come at the current estimate: the calculated ration's part to come (None without a
         ration)."""
-        return self.meals_left * self.meal_kg if self.meal_kg is not None else None
+        ration = self.ration_kg
+        return _part(ration, self.to_come) if ration is not None else None
 
     @property
     def calculated_kg(self):
-        """The day's calculated ration: the portions of the meals recorded and the meals to come."""
+        """The day's calculated ration: the portions of the meals recorded and the share of the day to come at the current
+        estimate; None without a ration. A fast that has begun takes nothing off it: what was due before it stays the
+        day's ration, so a meal not given is still seen in Records the day after (FED-5); nothing is left of it
+        (`left_kg`)."""
         to_come = self.to_come_kg
         return self.portions_kg + to_come if to_come is not None else None
 
@@ -500,7 +510,7 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
     result = ShareDay(None, fish, measured_g, last_weighed, start_g, start_g, track.measured_on, 0, start, start,
                       track.grams, now=now, capped_start_g=track.capped / fish)
     # the day without its fast, which the credit is capped by: the estimate's, and the threshold's (REVIEW-06-08 M5)
-    credited, capped = _Credit(), _Credit()
+    credited, capped, board = _Credit(), _Credit(), _Credit()
     for feeding, part in parts:
         basis = basis_of(track.grams / fish)
         grown = grown_of(track.grams / fish) if grown_of is not None else basis
@@ -530,16 +540,14 @@ def feed(track, fish, measured_g, last_weighed, day, parts, basis_of, now=None, 
                 track.capped_days.add(day)      # feed above the ration at a stand-in: the pages count it, density not
                 track.feedings.add(feeding.id)
         if basis.has_ration:              # the board's meals and portions: the day as asked, a fast's share included
-            ration, meals = basis.ration_kg(track.grams / 1000), basis.meals
-            taken = min(feeding.meals or 1, max(0, meals - result.meals))
-            result.portions_kg += taken * ration / meals
-            result.meals += taken
+            board.count(given, basis.meals, basis.ration_kg(track.grams / 1000))
         result.credited_kg += credit
         track.grams += growth.step(credit * 1000, grown.fcr, grown.uneaten_pct).growth
         track.feed_kg += part
         # what the feed given was expected to grow: Σ feed ÷ this is the interval's expected FCR on feed given (the
         # economic one), which is what a weighing's realised FCR, also on feed given, is compared with
         track.feed_per_fcr += growth.step(part, grown.fcr, grown.uneaten_pct).growth
+    result.given, result.portions_kg = board.share, board.portions
     result.grams = track.grams
     result.fed_since_kg = track.feed_kg
     result.end_g = track.grams / fish

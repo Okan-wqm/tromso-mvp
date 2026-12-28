@@ -1987,8 +1987,11 @@ credits nothing though fed fish eat some. The estimate is marked "weigh soon" af
 and "weigh now: the estimate is unreliable" after `WEIGH_NOW_DAYS` (28) (owner decision Q6).
 
 **The day's calculated ration** (Records) follows the same rule: each recorded meal counts R ÷ M at the estimate just
-before it (a record's meals, or one when it does not say, counted up to the band's M meals a day), and the meals
-still to come count R ÷ M at the current estimate. **What is left today and the next meal are one rule**
+before it (a record's meals, or one when it does not say, counted up to the whole day), and the share of the day still to
+come counts at the current R. What is counted is the **share of the day given**, 1 ÷ M a meal, never a number of meals: on
+the day fish grow into a band of another number of meals, two of four meals given are half the day whatever the new band
+plans. A fast that starts inside the day ends what is left of it, never the day's calculated ration: a meal not given
+before it stays a deviation in Records. **What is left today and the next meal are one rule**
 (REVIEW-06-08 M1, `projection.ShareDay.left_kg` and `next_meal_kg`): left is the day's calculated ration less the feed
 recorded that day, in kg, never below 0, and nothing once a fast that starts inside the day has begun; the next meal is
 R ÷ M at the current estimate, never more than what is left, and none when nothing is. The meal board's "left" and next

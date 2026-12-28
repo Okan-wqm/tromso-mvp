@@ -68,13 +68,16 @@ def sealed_out(entries):
     return entries.exclude(models.Q(HiddenEntries(entries.model)))
 
 
-def about(entity_type, pk):
-    """The log of one record, newest first, as whoever is looking may read it (a record's History): what
-    `AuditLog.objects.filter(entity_type=…, entity_id=…)` gives, with the seals of that kind of record alone. The whole
-    condition holds a statement for every sealed model; the database took seconds to plan it, on every page with a
-    History, for each person from whom some work is hidden."""
-    return sealing.unsealed(AuditLog).filter(entity_type=entity_type, entity_id=str(pk)).exclude(
-        models.Q(HiddenEntries(AuditLog, entity_type)))
+def about(entity_type, pk=None):
+    """The log of one kind of record (`entity_type`: the name its entries have, or every name they may have,
+    `entity_types`), of the one record `pk` when it is given (or a reference to one, in a subquery), newest first, as
+    whoever is looking may read it: what `AuditLog.objects.filter(entity_type=…, entity_id=…)` gives, with the seals of
+    that kind of record alone. The whole condition holds a statement for every sealed model; the database took seconds to
+    plan it, on every page with a History, for each person from whom some work is hidden. A read of the log that knows
+    what kind of record it asks about reads it here."""
+    kinds = tuple(entity_type) if isinstance(entity_type, (list, tuple)) else (str(entity_type),)
+    entries = sealing.unsealed(AuditLog).filter(entity_type__in=kinds).exclude(models.Q(HiddenEntries(AuditLog, kinds)))
+    return entries if pk is None else entries.filter(entity_id=pk if hasattr(pk, 'resolve_expression') else str(pk))
 
 
 class HiddenEntries(models.Expression):
@@ -87,7 +90,7 @@ class HiddenEntries(models.Expression):
     contains_aggregate = False
 
     def __init__(self, model, only=None):
-        """`only`: the one record type the rows it is asked about have (`about`); None for any."""
+        """`only`: the record types the rows it is asked about have (`about`); None for any."""
         super().__init__(output_field=models.BooleanField())
         self.model, self.only = model, only
 
@@ -113,10 +116,10 @@ class HiddenEntries(models.Expression):
 
 def _hidden_entries(model, found, only=None):
     """The condition (a Q on `model`'s rows) of the rows about a record hidden from a person with the Reach `found`; the
-    part of it that can hold for a row of the record type `only`, when that is given."""
+    part of it that can hold for a row of the record types `only`, when they are given."""
     condition = None
     for seal in sealing.registry():
-        if not seal.filters or only is not None and only not in entity_types(seal.model):
+        if not seal.filters or only is not None and not {*only} & {*entity_types(seal.model)}:
             continue
         # Every level of parents and children the seal follows (sealing.seal_depth): what an entry is about and the
         # records it hangs on, to the record sealed by its own cell (read when a person opens the log; the change token
@@ -170,12 +173,12 @@ def _left_out(reach, only=None):
     """The condition on the log's entries that a person with this Reach may not see: an entry about a record of a kind
     some seal filters, stamped with a work hidden from them for a part that record is sealed with (or with UNKNOWN when
     anything is hidden), unless they hold Oversee and the record is a farm fact all the way down. None when nothing is
-    hidden from them. `only`: for entries of that record type alone."""
+    hidden from them. `only`: for entries of those record types alone."""
     if not reach.hidden:
         return None
     by_works = {}
     for entity_type, model in _sealed_types().items():
-        if only is not None and entity_type != only:
+        if only is not None and entity_type not in only:
             continue
         if reach.oversee and sealing.stamp_shows_overseer(model):
             continue

@@ -130,8 +130,8 @@ class ProductionDepartment(CodedMixin, AuditedModel):
         names none, or more than one site answers to it."""
         from core import audit
         from core.models import AuditLog
-        entries = (AuditLog.objects.filter(entity_type=audit.entity_type_of(type(self)), entity_id=str(self.pk),
-                                           action=AuditLog.Action.UPDATE, changes__has_key='Site')
+        entries = (audit.about(audit.entity_type_of(type(self)), self.pk)
+                   .filter(action=AuditLog.Action.UPDATE, changes__has_key='Site')
                    .order_by('-created_at').values_list('changes', flat=True))
         label = next((change['Site'][0] for change in entries if change['Site'][1] is None), None)
         if label is None:

@@ -1083,8 +1083,7 @@ def own_changes_since(request, current, seen):
         return False
     if since < 1 or getattr(current, 'updated_by_id', None) != request.user.pk:
         return False
-    entries = (AuditLog.objects.filter(entity_type__in=audit.entity_types(type(current)), entity_id=str(current.pk),
-                                       action__in=VERSION_STEPS)
+    entries = (audit.about(audit.entity_types(type(current)), current.pk).filter(action__in=VERSION_STEPS)
                .order_by('-created_at').values_list('user_id', flat=True)[:since])
     return all(user == request.user.pk for user in entries)
 

@@ -132,3 +132,20 @@ class PlannedAgainTests(RaceTestCase):
 
     def test_a_note_written_while_the_recurring_task_is_saved_stays(self):
         self.kept('note')
+
+    def test_an_action_on_a_task_that_goes_meanwhile_is_refused_in_words(self):
+        for name, args, data in (('task_start', (), {}), ('task_complete', (), {'note': 'Done'}),
+                                 ('task_note', (), {'body': 'Two dead fish'}), ('task_tick', (self.line.pk,), {'done': '1'})):
+            with self.subTest(action=name):
+                task = Task.objects.get(series=self.series, occurrence_date=self.today)
+                line = TaskChecklistItem.objects.filter(task=task).first() or TaskChecklistItem.objects.create(
+                    task=task, text='Read the probe')
+                first, second = self.one_after_the_other(
+                    lambda: services.replan(self.boss, self.series),
+                    lambda: self.page(self.ali, name, task.pk, *([line.pk] if args else []), **data))
+                self.assertIsNone(first)
+                self.assertNotIsInstance(second, Exception)
+                status, said = second
+                self.assertIn(status, (200, 302))
+                self.assertIn('This task is no longer there', said)
+                self.assertFalse(Task.objects.filter(pk=task.pk).exists())

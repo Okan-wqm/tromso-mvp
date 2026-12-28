@@ -89,9 +89,16 @@ def may_work_on(user, task):
 
 
 def _locked(task):
-    return (Task.objects.select_for_update(of=('self',))
-            .select_related('site', 'production_department', 'system', 'unit', 'equipment', 'batch')
-            .get(pk=task.pk))
+    """The task as it is now, locked. One that went after its page was read (deleted, or planned again with its recurring
+    task) is refused in words (COM-V1)."""
+    found = (Task.objects.select_for_update(of=('self',))
+             .select_related('site', 'production_department', 'system', 'unit', 'equipment', 'batch')
+             .filter(pk=task.pk).first())
+    if found is None:
+        raise ValidationError({NON_FIELD_ERRORS: _('This task is no longer there: it was deleted, or its recurring task '
+                                                   'was changed and planned again. Nothing was saved; look in the list '
+                                                   'for the task as it is now.')})
+    return found
 
 
 def _changed(user, task, before):
@@ -197,7 +204,10 @@ def tick(user, item, done):
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('The task is %(status)s: its checklist can no longer be '
                                                        'ticked.') % {'status': str(task.get_status_display()).lower()}})
-        item = TaskChecklistItem.objects.select_for_update().get(pk=item.pk, task=task)
+        item = TaskChecklistItem.objects.select_for_update().filter(pk=item.pk, task=task).first()
+        if item is None:
+            raise ValidationError({NON_FIELD_ERRORS: _('This line is no longer on the checklist: the list was changed '
+                                                       'meanwhile. Nothing was ticked; look at the list as it is now.')})
         if bool(item.done_at) == bool(done):
             return item
         before = checklist_text(item)

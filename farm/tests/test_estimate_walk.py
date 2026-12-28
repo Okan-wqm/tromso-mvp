@@ -20,6 +20,7 @@ from django.urls import reverse
 
 from .. import withdrawal_gate
 from ..feeding import read as feeding_read, services as feeding_services
+from ..feeding.views import next_meal
 from ..handling import check
 from ..models import Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, Tank
 from ..stock import services as stock_services
@@ -94,6 +95,19 @@ class TheSameFiguresTests(ProtocolTestCase):
                           for call in read.call_args_list}, {self.day(18)})
 
 
+    def test_the_meal_board_says_what_every_feeding_ever_would_say(self):
+        """FED-C2: the board reads from the measured points only; every row of it, the lots that met in T-02 too, says what it
+        said when it read everything since the fish came in."""
+        def rows():
+            board = self.client.get(reverse('farm:meal_board'), {'ui': 'classic'})
+            return {row['unit'].code: figures_of(row['day']) for row in board.context['rows']}
+        said = rows()
+        with mock.patch.object(feeding_read, '_measured_from', return_value=None):
+            whole = rows()
+        self.assertEqual(set(said), {'T-01', 'T-02', 'T-03'})
+        self.assertEqual(said, whole)
+
+
 def read_feedings(test, call):
     """(what `call` returns, [the day each read of the feedings starts from: None for every feeding ever])."""
     with mock.patch.object(feeding_read, 'feedings', wraps=feeding_read.feedings) as read:
@@ -137,6 +151,20 @@ class OnlyFromTheMeasuredPointTests(ProtocolTestCase):
         page, since = read_feedings(self, lambda: self.client.get(reverse('farm:feeding_records')))
         self.assertEqual(page.status_code, 200)
         self.assertNotIn(None, since)
+
+    def test_the_meal_board_and_record_meal_answer_from_the_last_weighing(self):
+        """FED-C2. By hand: 10,000 fish of 55 g five days ago and 5 kg on that day and each of the four since, at an FCR of
+        1.00: 25 kg more, 575 kg. At 13 °C the table gives 1.20 % of it, 6.90 kg, in four meals of 1.725 kg."""
+        self.water('13')
+        board, since = read_feedings(self, lambda: self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}))
+        self.assertEqual(set(since), {self.day(5)}, 'the board read feedings from before the weighing')
+        row = next(row for row in board.context['rows'] if row['unit'] == self.t1)
+        share = row['day'].production[0]
+        self.assertEqual((share.grams, share.fed_since_kg, share.ration_kg), (D(575000), D(25), D('6.90')))
+        self.assertContains(board, '<span class="ui-code">6.9 kg</span>')
+        meal, since = read_feedings(self, lambda: next_meal(self.t1))
+        self.assertEqual(set(since), {self.day(5)}, 'Record meal read feedings from before the weighing')
+        self.assertEqual(meal['amount_kg'], D('1.725'))
 
     def test_the_capacity_question_reads_the_feed_from_the_last_weighing(self):
         _operation, since = read_feedings(self, lambda: stock_services.record_transfer(

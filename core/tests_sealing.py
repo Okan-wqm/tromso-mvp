@@ -639,7 +639,7 @@ SEALED_JOINS = {
     **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('reports/compute/slaughter.py:plans', ('operation__harvest_record__facility',), REPORT),
-    **_joins('reports/compute/slaughter.py:items_of', ('operation__harvest_record__facility',), REPORT),
+    **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
     **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),

@@ -7754,7 +7754,10 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
 - **A request never decides how much the server builds.** A list of rows (a delivery's lines, a board's units, a site's
   contacts) builds its own limit and 50 rows more, whatever count was sent, and is refused over the limit with the rows
   still shown (`core/formsets.py`; `core/tests_formsets.py` finds a list made any other way). A request may hold 2000
-  fields (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), which the same test holds to the longest list at its limit.
+  fields (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), which the same test holds to the longest list at its limit. A card's layout
+  over a limit of its own (40 widgets, 32 kB, 20 levels of nesting) is refused by that alone, its widgets not looked at
+  (`monitoring/cards/validate.py`); JSON typed into any form and nested deeper than 20 levels is refused in words
+  (`core/fields.py`, `StoredJSONField`).
 - **Every page asks for a right.** `core/tests_routes.py` walks every route of the project: someone not signed in is
   sent to sign in everywhere but the sign-in and password-reset pages and the language switch, and a signed-in person
   with no role is refused (403, a record page too: it asks for the right before it looks the record up) everywhere but a

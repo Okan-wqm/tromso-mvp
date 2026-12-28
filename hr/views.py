@@ -83,8 +83,12 @@ def plan(request):
     if any(pk not in reachable for pk, _day in cells):
         raise Http404
     target = _return(request, _here(request, 'hr:shiftassignment_list'))
+    chosen, warnings, cleared = [(reachable[pk], day) for pk, day in cells], [], 0
     try:
-        warnings = services.plan_shifts(request.user, [(reachable[pk], day) for pk, day in cells], shift)
+        if shift is services.CLEAR:
+            cleared = services.clear_shifts(request.user, chosen)
+        else:
+            warnings = services.plan_shifts(request.user, chosen, shift)
     except services.NotReached:
         raise Http404 from None
     except PermissionDenied:
@@ -96,8 +100,14 @@ def plan(request):
     except IntegrityError:
         messages.error(request, _('Someone planned one of these days at the same time. Look at the week again.'))
         return redirect(target)
-    messages.success(request, ngettext('%(count)d day planned.', '%(count)d days planned.', len(cells))
-                     % {'count': len(cells)})
+    if shift is not services.CLEAR:
+        messages.success(request, ngettext('%(count)d day planned.', '%(count)d days planned.', len(cells))
+                         % {'count': len(cells)})
+    elif cleared:
+        messages.success(request, ngettext('The plan of %(count)d day was cleared.', 'The plans of %(count)d days were '
+                                           'cleared.', cleared) % {'count': cleared})
+    else:
+        messages.info(request, _('The days you selected had no plan: nothing was cleared.'))
     for employee, finding in warnings:
         messages.warning(request, f'{employee}: {rules.text(finding)}')
     return redirect(target)

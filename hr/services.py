@@ -501,6 +501,13 @@ def plan_shifts(user, cells, shift):
     return _plan(user, cells, shift, most=plan_batch_cells)[1]
 
 
+def clear_shifts(user, cells):
+    """Clears every cell, (employee, day), of a selection, as `plan_shifts` does with CLEAR. Returns how many had a plan: an
+    empty one has nothing to clear."""
+    _verb(user, PLAN_PERMISSIONS)
+    return len(_plan(user, cells, CLEAR, most=plan_batch_cells)[0])
+
+
 def clear_day(user, record, seen):
     """Clears the plan `record` as the person confirmed it (its dialog's Delete): that row at the version its
     confirmation showed (`seen`), read again under the person's lock, asked after the user's own days and the reach

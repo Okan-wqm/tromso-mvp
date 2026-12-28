@@ -147,6 +147,25 @@ class ComingHolidaysTests(PlanCase):
         return role('Limits', 'view_schedulingsettings', 'view_holiday')
 
 
+class ClearingTests(PlanCase):
+    """HR-17: what a cleared selection did."""
+
+    def clear(self, *days):
+        self.client.force_login(self.lead)
+        response = self.client.post(reverse('hr:production_roster_plan'), {
+            'shift': 'clear', 'cells': [f'{self.person.pk}:{day.isoformat()}' for day in days]}, follow=True)
+        return [str(message) for message in response.context['messages']]
+
+    def test_it_says_how_many_plans_it_cleared(self):
+        self.raw(MON, self.early)
+        self.raw(TUE, None)
+        self.assertEqual(self.clear(MON, WED, d(5), d(6)), ['The plan of 1 day was cleared.'])
+        self.raw(MON, self.early)
+        self.assertEqual(self.clear(MON, TUE), ['The plans of 2 days were cleared.'])
+        self.assertEqual(self.clear(MON, TUE), ['The days you selected had no plan: nothing was cleared.'])
+        self.assertFalse(ShiftAssignment.objects.exists())
+
+
 class NotOnTheChartTests(PlanCase):
     """HR-19: the chart draws departments, so it says who is in none, and where they are."""
 

@@ -66,6 +66,12 @@ class ProductionDepartment(CodedMixin, AuditedModel):
     )
     notes = models.TextField(_('Notes'), blank=True)
 
+    @classmethod
+    def offered(cls, keep=None):
+        """The live departments a chooser offers for something new: the active ones, and `keep` (a department's id: the one
+        the record is in now), whatever its status. HR's chooser has the same rule (hr.units.choices)."""
+        return cls.objects.filter(Q(status=cls.Status.ACTIVE) | Q(pk=keep))
+
     class Meta:
         db_table = 'production_departments'
         ordering = ['name']
@@ -130,8 +136,8 @@ class ProductionDepartment(CodedMixin, AuditedModel):
         names none, or more than one site answers to it."""
         from core import audit
         from core.models import AuditLog
-        entries = (AuditLog.objects.filter(entity_type=audit.entity_type_of(type(self)), entity_id=str(self.pk),
-                                           action=AuditLog.Action.UPDATE, changes__has_key='Site')
+        entries = (audit.about(audit.entity_type_of(type(self)), self.pk)
+                   .filter(action=AuditLog.Action.UPDATE, changes__has_key='Site')
                    .order_by('-created_at').values_list('changes', flat=True))
         label = next((change['Site'][0] for change in entries if change['Site'][1] is None), None)
         if label is None:

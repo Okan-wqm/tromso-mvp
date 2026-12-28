@@ -107,8 +107,14 @@ class CleanerFishTestCase(FeedingTestCase):
         """Audit STK-10: the production overview said "in 36 batches" of fish without the cleaner fish, and 37 once 500
         lumpfish were put beside them."""
         from ..stock.views import overview_tiles
-        fish = next(tile for tile in overview_tiles(self.user) if tile['key'] == 'fish')
-        self.assertEqual((fish['count'], fish['batches']), ('12,000', 2))        # T-01's 10,000 and the cage's 2,000
+
+        def fish():
+            return next((tile['count'], tile['batches']) for tile in overview_tiles(self.user) if tile['key'] == 'fish')
+        before = fish()
+        self.stock(self.cage2, count=500, weight='50', days_ago=1, species=self.lump)
+        self.assertEqual(fish(), before)
+        self.stock(self.cage2, count=700, weight='125', days_ago=1)
+        self.assertEqual(fish()[1], before[1] + 1)
 
     def cage_stock(self, unit=None):
         unit = unit or self.cage
@@ -138,6 +144,7 @@ class SpeciesRuleTests(CleanerFishTestCase):
     def test_on_a_land_site_cleaner_fish_do_not_join_the_production_fish_nor_the_other_way(self):
         errors = self.refused(self.stock, self.t1, days_ago=10, species=self.lump)       # T-01 holds salmon
         self.assertIn('cleaner fish join the production fish only on a sea site', errors['species'][0])
+        type(self.t2).objects.filter(pk=self.t2.pk).update(water_type='saltwater')
         self.stock(self.t2, species=self.lump, days_ago=10)                              # alone: a cleaner-fish hatchery
         errors = self.refused(self.stock, self.t2, days_ago=10)
         self.assertIn('only on a sea site', errors['species'][0])
@@ -380,11 +387,13 @@ class FeedingTargetTests(CleanerFishTestCase):
 
     def test_the_split_preview_names_the_batches_of_the_target(self):
         from ..feeding.views import _split
+        from ..forms.feeding import DaysFish
         self.stock(self.cage, count=1000, weight='100', days_ago=9, species=self.lump)
-        parts = _split(self.cage, self.day(1), FeedTarget.CLEANER_FISH)
+        fish = DaysFish(self.cage, self.day(1))
+        parts = _split(fish, FeedTarget.CLEANER_FISH)
         self.assertEqual(sorted(code for code, _share in parts['parts']),
                          sorted(batch.code for batch in Batch.objects.filter(species=self.lump)))
-        self.assertIsNone(_split(self.cage, self.day(1)))           # one batch of salmon: no split to show
+        self.assertIsNone(_split(fish, FeedTarget.PRODUCTION))   # one batch of salmon: no split to show
 
 
 class FeedingDialogTests(CleanerFishTestCase):

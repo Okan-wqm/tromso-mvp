@@ -64,7 +64,9 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     rules go with it, and office departments on it lose their site (SET_NULL, hr/models/office_department.py:28).
   Walked: Test Site North with its three units is not deleted, and the confirmation says why.
 - **Contacts** are a row list with at most one primary contact. Contact e-mail and phone are private in the log
-  (farm/resources/site.py:11-40).
+  (farm/resources/site.py:11-40), and shown, as links that call and write, at the top of the site's read page
+  (`/farm/sites/<id>/view/`: the site's name on the list, for who may read and not edit; "View" on its form) and on the
+  page of an alarm at the site, to who may read the site.
 
 ### Production departments
 - Code is unique among live departments; the name is unique per site. A live department is on a site (a database

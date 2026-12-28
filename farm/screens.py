@@ -2,7 +2,7 @@
 write them through the stock, feeding, water and health services, and the pages that show them. A tab, a row list a
 tab saves and a many-to-many link of a tab's form come from the code and need nothing here, unless something about
 them is not in the code (a column no form has, a form field that is not a column)."""
-from core.datamap import Screen, computed, dynamic, gap, no, system
+from core.datamap import Screen, computed, dynamic, elsewhere, gap, given, information, machine, no, system
 
 from .feeding import views as feeding
 from .forms import stock as stock_forms
@@ -13,7 +13,7 @@ from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
-from .stock import opening, views as stock
+from .stock import opening, records, views as stock
 from .water import views as water
 
 TOKEN = "the form's one-time token: the same form sent twice records once"
@@ -29,18 +29,37 @@ STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.We
 STOCK_WRITE = (stock.stock_input, stock.record_operation)
 
 SCREENS = {
+    'SiteContact': Screen(
+        unread={'is_primary': elsewhere('the contacts stand in this order, the primary one first (farm/models/contact.py)')},
+    ),
+    'Species': Screen(
+        unread={name: given('XCK-3: stocking will ask whether the species lives in the unit’s water')
+                for name in ('freshwater', 'brackish', 'saltwater')},
+    ),
+    'Feed': Screen(
+        unread={name: information('the feed’s analysis from its label: no ration and no growth figure uses it')
+                for name in ('nfe_pct', 'fibre_pct', 'ash_pct', 'moisture_pct', 'phosphorus_pct')},
+    ),
     # --- tabs with something the code does not say ---
     'Equipment': Screen(
+        unread={'purchase_date': information('when it was bought'),
+                'warranty_end_date': information('until when the seller repairs it: no task or warning follows it'),
+                'installation_date': information('when it was put in')},
         columns={'specifications': dynamic('the fields of the chosen equipment type, on the Technical specifications '
                                            'tab (core.schema)')},
         extra_fields={'category': 'narrows the list of types; it is not stored'},
     ),
-    'Site': Screen(columns={name: gap('no field on the Site form') for name in (
-        'is_active', 'water_capacity_m3', 'established_date', 'facilities', 'settings', 'notes',
-        'metadata')}),
-    'ProductionDepartment': Screen(columns={name: gap('no field on the Production department form')
-                                            for name in ('status', 'description')}),
-    'Tank': Screen(extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions'}),
+    'Site': Screen(
+        unread={name: information('where the site lies, for people and maps') for name in ('latitude', 'longitude')},
+        columns={name: gap('no field on the Site form') for name in (
+            'is_active', 'water_capacity_m3', 'established_date', 'facilities', 'settings', 'notes', 'metadata')}),
+    'ProductionDepartment': Screen(columns={'description': gap('no field on the Production department form (its Notes hold '
+                                                               'what there is to say)')}),
+    'Tank': Screen(
+        unread={name: given('XCK-13: shown on the read page; the unit’s form will say that it is information only')
+                for name in ('material', 'water_source', 'liner_type', 'liner_thickness_mm', 'frame_type',
+                             'net_material', 'mesh_size_mm', 'installation_date')},
+        extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions'}),
     'SamplingPoint': Screen(extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
     'HandlingRule': Screen(extra_fields={
         'fasting_amount': 'typed with its unit and stored as hours (min_fasting_hours)',
@@ -55,6 +74,7 @@ SCREENS = {
 
     # --- reference data ---
     'EquipmentType': Screen(
+        unread={'description': machine('what the type is, in the catalogue’s own words: the choice shows its name')},
         create=no('reference data: written by migrations from farm/equipment_types.py, as the source has no screen '
                   'for it'),
         edit=no('reference data written by migrations'),
@@ -66,18 +86,24 @@ SCREENS = {
 
     # --- the stock: one write path (farm/stock/services.py), shown on Production units ---
     'Batch': Screen(
+        unread={name: given('XCK-6: the dialog Batch details will show and correct it')
+                for name in ('supplier', 'strain', 'supplier_batch_ref')},
+        unseen={name: given('XCK-6: the dialog Batch details will show and correct it')
+                for name in ('supplier', 'strain', 'supplier_batch_ref')},
         create=(stock.stock_input, opening.opening_balance_create),
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
-        read=(stock.production_units, harvest.harvests),
-        note='Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given '
-             'medicine before they came can be corrected afterwards.',
+        read=(stock.production_units, records.stock_records, harvest.harvests),
+        note='Voiding a stocking voids its batch. Its origin, species, stage and stocking date are the stocking’s; the rest, and '
+             'whether the fish were given medicine before they came, is corrected on Batch details.',
         extra_fields={'token': TOKEN, 'count': 'the fish stocked: a line of the stocking operation',
                       'avg_weight_g': 'the average weight stocked: a line of the stocking operation',
-                      'over_capacity_ack': "the person's acknowledgement of a unit over capacity: stored on the "
+                      'over_capacity_ack': "the person's acknowledgement of a unit or a system over capacity: stored on the "
                                            'stocking operation',
                       'size_mix_ack': "the person's acknowledgement of batches of very different sizes in a unit: "
                                       'stored on the stocking operation',
+                      'water_type_ack': "the person's acknowledgement of water the species is not marked for: stored on the "
+                                        'stocking operation',
                       'listed_disease_ack': "the person's going on although a listed disease is suspected or confirmed "
                                             'at the site: stored on the stocking operation',
                       'mattilsynet_permission': "Mattilsynet's permission for it: stored on the stocking operation",
@@ -91,10 +117,12 @@ SCREENS = {
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),
     'StockOperation': Screen(
+        unseen={name: given('XCK-7: the page Warnings gone past will show it')
+                for name in ('over_capacity_ack', 'size_mix_ack')},
         create=STOCK_WRITE,
         edit=no(LEDGER),
         delete=(stock.void_operation,),
-        read=(stock.production_units, harvest.harvests),
+        read=(stock.production_units, records.stock_records, harvest.harvests),
         forms=STOCK_DIALOGS + (stock_forms.StockVoidForm,),
         fills={'StockVoidForm.reason': 'void_reason'},
         columns={'kind': computed('which dialog was used: stocking, mortality, cull, weighing, transfer, grading, '
@@ -102,7 +130,7 @@ SCREENS = {
     ),
     'StockMovement': Screen(
         part_of='farm.StockOperation',
-        read=(stock.production_units, harvest.harvests),
+        read=(stock.production_units, records.stock_records, harvest.harvests),
         forms=STOCK_DIALOGS,
         fills={'count': 'count_delta'},
         columns={
@@ -114,15 +142,18 @@ SCREENS = {
         },
     ),
     'EscapeRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_escape',),
-                           read=(stock.production_units,), forms=(stock_forms.EscapeForm,)),
+                           read=(stock.production_units, records.stock_records), forms=(stock_forms.EscapeForm,)),
     'OpeningBalance': Screen(part_of='farm.StockOperation', create=('farm:opening_balance_create',),
                              read=(opening.opening_balances, stock.production_units),
                              forms=(stock_forms.OpeningBalanceForm,)),
     'DeliveryRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_delivery',),
                              read=(stock.production_units,), forms=(stock_forms.DeliveryForm,)),
-    'HarvestRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_harvest',),
-                            read=(stock.production_units, harvest.harvests), forms=(stock_forms.HarvestForm,),
-                            fills={'everything': 'emptied'}),
+    'HarvestRecord': Screen(
+        **{part: {'vessel': elsewhere('under the transport of a harvest: Harvests and the unit’s drawer (record.vessel)')}
+           for part in ('unread', 'unseen')},
+        part_of='farm.StockOperation', create=('farm:stock_harvest',),
+        read=(stock.production_units, harvest.harvests), forms=(stock_forms.HarvestForm,),
+        fills={'everything': 'emptied'}),
     'HandlingAcknowledgement': Screen(
         create=('farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_grading', 'farm:treatment_record'),
         edit=no('never edited: what the person was shown stays as it was'),
@@ -135,6 +166,7 @@ SCREENS = {
                                '(farm/handling/check.py) works it out and the service stores it')},
     ),
     'WithdrawalAcknowledgement': Screen(
+        unread={'record_id': given('XCK-7: the page Warnings gone past will show it')},
         create=('farm:treatment_record', 'farm:treatment_last_day', 'farm:treatment_void', 'farm:feeding_record',
                 'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void', 'farm:stock_harvest',
                 'farm:stock_transfer', 'farm:stock_void', 'farm:medicine_withdrawals'),
@@ -148,6 +180,8 @@ SCREENS = {
         columns={'*': computed('what the withdrawal guard found and the person was shown, stored when they went on')},
     ),
     'WithdrawalFloor': Screen(
+        unread={name: given('XCK-7: the treatment’s withdrawal will list its floors')
+                for name in ('lifted_by', 'lift_reason')},
         create=no('never entered: set by the daily closing of probe days and by a landing (manage.py withdrawal_ends) '
                   'for a withdrawal whose end would move earlier with nobody there to be asked'),
         edit=no('never edited: a floor is lifted, and set again if needed'),
@@ -180,6 +214,8 @@ SCREENS = {
         columns={'*': computed('the clock and the last day that was over and not closed when the catch-up began')},
     ),
     'ProbeDay': Screen(
+        unread={name: given('XCK-7: the page of the temperature days used for withdrawal will show it')
+                for name in ('covered_seconds', 'hours_needed', 'hold_seconds', 'voided_by', 'void_reason')},
         create=no('never entered: closed by the daily job (manage.py close_probe_days) from the probe\'s readings, or '
                   'backfilled by a person through the withdrawal guard (manage.py probe_days)'),
         edit=no('never edited: a correction voids the row and writes a new one'),
@@ -191,6 +227,8 @@ SCREENS = {
                                'the hold it was closed with')},
     ),
     'ProbeDayClosing': Screen(
+        unread={name: given('XCK-7: the page of the temperature days used for withdrawal will show it')
+                for name in ('hours_needed', 'hold_seconds')},
         create=no('never entered: written by the daily job with the probe days of the day'),
         edit=no('never changed'), delete=no('never deleted: a closed day stays closed'),
         read=gap('no page shows the days closed yet: manage.py close_probe_days says them as it closes them'),
@@ -200,6 +238,7 @@ SCREENS = {
 
     # --- feeding ---
     'FeedingRecord': Screen(
+        unread={'void_reason': elsewhere('beside the voided record: the feeding records and the unit’s drawer (record.void_reason)')},
         create=(feeding.record_feeding,),
         edit=no(LEDGER),
         delete=(feeding.void_feeding,),
@@ -227,6 +266,8 @@ SCREENS = {
 
     # --- water ---
     'WaterMeasurement': Screen(
+        unread={name: elsewhere('the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py)')
+                for name in (*BASIS_COLUMNS, *BASIS_SAMPLE.values())},
         create=(water.record_sample, water.record_round),
         edit=no('a sample is voided and recorded again'),
         delete=(water.void_sample,),

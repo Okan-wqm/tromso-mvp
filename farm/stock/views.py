@@ -17,8 +17,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
-from django.db.models import Prefetch
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -26,7 +25,7 @@ from django.utils import formats
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
-from core import already, dialogs, navigation, sealing
+from core import already, dialogs, navigation
 from core.find import matches
 from core.ui import is_next
 from core.confirmed import ChangedMeanwhile
@@ -44,11 +43,11 @@ from ..forms.stock import (
 from ..harvest import read as harvest_read, views as harvest_views
 from .. import placements, words
 from ..handling import check
-from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tank
+from ..models import Batch, HandlingPlanItem, StockOperation, Tank
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
-from . import again, read, services
+from . import again, loops, read, records, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -162,7 +161,7 @@ def production_units(request):
     chips = placements.of(shown, request.user)
 
     context = _context(
-        units=units, stocked=len(stock),
+        units=units, stocked=len(stock), tabs=records.tabs('units'),
         rows=[{'unit': unit, 'stock': stock.get(unit.pk), 'feeding': feeding.get(unit.pk),
                'water': water.get(unit.pk), 'withdrawal': withdrawals.get(unit.pk), 'placements': chips.get(unit.pk, ()),
                'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
@@ -218,15 +217,8 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
     """The drawer of one unit: its fish, its feeding, the handling check of a harvest today, its health, the
     operations that make sense for it (feeding first, the daily one), its recent history."""
     query = _with_query(_query(params, unit=str(unit.pk)))
-    can_record, can_void = request.user.has_perm(RECORD), request.user.has_perm(VOID) and not sealed
-    # Through the lines' sealed manager: an operation whose only line in this unit is hidden (put there inside a trial's
-    # cell) is not listed in the unit's history.
-    operations = list(StockOperation.all_objects.filter(sealing.visible_exists(StockMovement, 'operation', unit=unit))
-                      .select_related('created_by', 'deleted_by', 'harvest_record__facility',
-                                      'harvest_record__transport', 'escape_record', 'delivery_record', 'opening_balance')
-                      .prefetch_related(Prefetch('movements', StockMovement.objects.select_related('unit', 'batch')),
-                                        'acknowledgements')
-                      .order_by('-date', '-created_at')[:HISTORY])
+    can_record = request.user.has_perm(RECORD)
+    operations = list(records.with_related(records.of_lines(unit=unit))[:HISTORY])
     earliest = services.earliest(unit)
     # A weighing's line compares the estimate it replaced with what was weighed (farm/feeding/projection.py).
     corrections = ({(correction.batch_id, correction.day): correction for correction in feeding.corrections}
@@ -234,22 +226,15 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
     history = []
     # a voided one is entered again in its place (farm/stock/again.py), while its day may still be dated
-    entered_again = again.links([operation for operation in operations if operation.date >= earliest],
-                                _kept(params, unit=str(unit.pk)),
-                                request.user.has_perm(services.OPENING_PERM)) if can_record and not sealed else {}
+    links = records.links(request.user, operations, _kept(params, unit=str(unit.pk)), sealed, lambda operation: earliest)
     for operation in operations:
-        lines = list(operation.movements.all())
+        item = records.entry(operation, unit)
+        void_url, again_url = links.get(operation.pk, ('', ''))
         history.append({
-            'again_url': entered_again.get(operation.pk, ''),
-            'operation': operation, 'lines': lines, 'record': getattr(operation, 'harvest_record', None),
-            'escape': getattr(operation, 'escape_record', None),
-            'delivery': getattr(operation, 'delivery_record', None),
-            'opening': operation.opening,
+            **item, 'void_url': void_url, 'again_url': again_url,
             'corrections': [{'correction': corrections[(line.batch_id, operation.date)], 'batch': line.batch}
-                            for line in lines if line.kind == 'weighing' and line.unit_id == unit.pk
-                            and not operation.is_deleted and (line.batch_id, operation.date) in corrections],
-            'void_url': reverse('farm:stock_void', args=[operation.pk]) + query
-            if can_void and not operation.is_deleted and operation.date >= earliest else ''})
+                            for line in item['lines'] if line.kind == 'weighing' and line.unit_id == unit.pk
+                            and not operation.is_deleted and (line.batch_id, operation.date) in corrections]})
     # A unit whose fish data the person may not read (`sealed`) offers no stock or feeding dialog and is never "ready
     # to stock": the services refuse them its writes (sealing-hotfix REVIEW-1 M-2).
     open_to_fish = takes_fish(unit) and not sealed
@@ -280,7 +265,10 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
         if stock is not None else [],
         # Today's ration of each batch, at its estimated weight (farm/feeding/projection.py).
         'ration_rows': _ration_rows(stock, feeding),
+        # the systems it is in, against their max biomass (XCK-2)
+        'drawer_loads': loops.loads([unit.pk]).values(),
         'drawer': unit, 'drawer_stock': stock, 'drawer_sealed': sealed, 'history': history, 'actions': actions,
+        'records_url': f"{reverse('farm:stock_records')}?{urlencode({'unit': unit.pk, 'voided': '1'})}",
         'left': left,
         'window_days': correction_window_days(),
         'drawer_placements': placements.of([unit], request.user).get(unit.pk, ()),
@@ -616,17 +604,22 @@ def _estimate(unit, form, user):
             'difference_pct': 100 * (entered - share.start_g) / share.start_g if entered is not None else None}
 
 
-@permission_required(RECORD, raise_exception=True)
+@permission_required('farm.view_stockoperation', raise_exception=True)
 def batch_details(request, pk):
-    """A batch's year class, whether its fish are farmed or wild-caught and whether they were given medicine before they
-    came, for fish stocked before these were asked for (who may record stock may give them; logged on the batch)."""
-    batch = get_object_or_404(Batch.objects.select_related('species'), pk=pk)
+    """All a batch says of itself (XCK-6: its strain, supplier, the supplier's batch number, name and notes were entered and
+    shown nowhere), for who may read the stock; put right in the same dialog by who may record it, logged on the batch, and
+    the question answered whether its fish were given medicine before they came. What the stocking fixed (origin, species,
+    stage, date) is read only."""
+    batch = get_object_or_404(Batch.objects.select_related('species', 'supplier'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
-    context = _context(batch=batch, heading=_('Batch details: %(batch)s') % {'batch': batch.code},
+    may_correct = request.user.has_perm(RECORD)
+    context = _context(batch=batch, may_correct=may_correct, back_url=_back(request, unit),
                        came=arrival.came(batch)[0], given=arrival.rows(batch),
-                       back_url=_back(request, unit))
+                       heading=_('Batch details: %(batch)s') % {'batch': batch.code})
     if request.method == 'POST':
+        if not may_correct:
+            raise PermissionDenied
         form = BatchDetailsForm(request.POST, instance=batch)
         if form.is_valid():
             try:
@@ -642,7 +635,8 @@ def batch_details(request, pk):
                 messages.success(request, _('Batch details saved: %(batch)s.') % {'batch': batch.code})
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': form}, refused=True)
-    return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': BatchDetailsForm(instance=batch)})
+    form = BatchDetailsForm(instance=batch) if may_correct else None
+    return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': form})
 
 
 @permission_required(VOID, raise_exception=True)

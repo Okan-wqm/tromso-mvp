@@ -10,6 +10,7 @@ bare figure) inside one (`unsaid`). Text the old page draws from several values 
 The comparison runs in one test on one fixture, the old page and the new one side by side, so nothing is recorded and
 nothing ages: a page that drops a fact (a column, a warning, a count, a link) fails, a page that adds one does not."""
 import json
+import re
 from collections import Counter
 from html.parser import HTMLParser
 
@@ -76,10 +77,15 @@ class _Main(HTMLParser):
             self.items.append(('text', squash(data)))
 
 
+# The frame's own lines for a page left open (templates/app_base.html, frontend/stale.ts): hidden until they are true, the
+# same in both looks, and nothing the page itself says.
+FRAMES_LINES = re.compile(r'<div class="flash-list" id="page-old".*?</div>', re.S)
+
+
 def says(html):
     """[(kind, value)] of a page's <main>, in reading order: 'text' runs, 'href' addresses, 'control' names."""
     parser = _Main()
-    parser.feed(html if isinstance(html, str) else html.decode())
+    parser.feed(FRAMES_LINES.sub('', html if isinstance(html, str) else html.decode()))
     parser.close()
     return parser.items
 

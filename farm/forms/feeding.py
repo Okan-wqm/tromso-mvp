@@ -11,7 +11,7 @@ from core.crud import BoundedModelForm
 
 from ..feeding import read as feeding_read
 from ..feeding import services
-from ..models import Batch, Equipment, Feed, FeedingRecord
+from ..models import Equipment, Feed, FeedingRecord
 from ..models.feeding import FeedTarget, feeders_for
 from ..stock import read as stock_read
 from ..stock.dates import earliest, local_today
@@ -40,8 +40,7 @@ class DaysFish:
 
     def __init__(self, unit, day):
         self.day, self.book = day, feeding_read.book_on(unit, day)
-        batches = (Batch.all_objects.select_related('species').in_bulk({*self.book.start, *self.book.end})
-                   if self.book.start or self.book.end else {})
+        batches = stock_read.batches_of({*self.book.start, *self.book.end}) if self.book.start or self.book.end else {}
         self.of = {}                # target -> [(batch, its average weight in g)], heaviest first; only those with fish
         for target in FeedTarget.values:
             fish = self.book.of(target)

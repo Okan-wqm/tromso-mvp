@@ -10,7 +10,7 @@ reads, prints and is announced as a list of lists. A wide tree scrolls in its ow
 {% block content %}
 <div class="org-chart">
 <div class="org-intro">
-  <p class="muted" id="org-summary">{% blocktrans trimmed with total=root.total %}{{ total }} people you may see in the company.{% endblocktrans %}</p>
+  <p class="muted" id="org-summary">{% blocktrans trimmed with total=root.total %}{{ total }} people you may see in the company.{% endblocktrans %}{% if root.unplaced %} {% blocktrans trimmed count people=root.unplaced %}{{ people }} person is placed in no department, so is not on the chart.{% plural %}{{ people }} people are placed in no department, so are not on the chart.{% endblocktrans %} <a href="{{ unplaced_url }}">{% trans "Show them" %}</a>{% endif %}</p>
   <button type="button" class="button button-ghost" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </div>
 {% if root.children %}

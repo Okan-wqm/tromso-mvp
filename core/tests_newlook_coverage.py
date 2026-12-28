@@ -70,6 +70,7 @@ FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
+NO_ALLOWANCE = "a person's extra leave days: the test world has none (hr/tests/test_hours_worked.py opens them)"
 UNREACHED = {
     'alarms:alarm_acknowledge': POST,
     'alarms:alarm_snooze_end': POST,
@@ -82,13 +83,15 @@ UNREACHED = {
     'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
                        'world has none (its bath’s source is not recorded)'),
     'core:ui_strip': FRAGMENT,
-    'experiments:experiment_end': RUNNING,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,
     'experiments:experiment_revoke': POST_BACK,
     'farm:water_calculator_results': FRAGMENT,
     'farm:water_system_chart': FRAGMENT,
     'farm:water_unit_chart': FRAGMENT,
+    'hr:leaveallowance_delete': NO_ALLOWANCE,
+    'hr:leaveallowance_detail': NO_ALLOWANCE,
+    'hr:leaveallowance_edit': NO_ALLOWANCE,
     'hr:leaverequest_shorten': POST,
     'hr:production_leaverequest_shorten': POST,
     'hr:production_punch': POST,
@@ -111,6 +114,7 @@ UNREACHED = {
     'reports:report_correct': POST,
     'reports:report_submit': POST,
     'sensors:chart_csv': FILE,
+    'sensors:deffeyes_frames': FRAGMENT,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
     'sensors:kept_loss_ack': POST,

@@ -1,0 +1,236 @@
+"""Operations › Production units › Stock records: every stock operation there is, newest first (a unit's drawer lists its
+last ones only, so an older one could be neither read nor voided: XCK-1). A read page, as Harvested and Feeding records
+are: filters in the address, 50 rows a page, voided records on request, every line as a file (`?format=csv`, `excel`).
+
+THE reading of an operation for a list (`with_related`, `entry`, `links`) is here; the drawer's history reads the same.
+Read with view on the stock operations, sealed as the drawer: an operation is listed through the lines the person may
+read, and one of a unit whose fish data is withheld from them offers no link. A record is put right as everywhere: void
+it, and enter it again."""
+from datetime import timezone
+from urllib.parse import urlencode
+
+from django.contrib.auth.decorators import permission_required
+from django.core.paginator import Paginator
+from django.db.models import Prefetch, Q
+from django.urls import reverse
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
+
+from core import csvfile, sealing
+from core.crud import render_page
+from core.dates import read_day
+from core.ui import is_next
+
+from ..harvest import read as harvest_read
+from ..models import Batch, EscapeRecord, OpeningBalance, StockMovement, StockOperation, Supplier, Tank
+from ..models.stock import MovementKind, OperationKind
+from . import again, read, said, services
+from .dates import earliest
+
+PAGE_SIZE = 50
+FILTERS = ('site', 'unit', 'batch', 'supplier', 'strain', 'kind', 'from', 'to', 'voided')
+FILES = ('csv', 'excel')
+# The kinds as they are named wherever an operation is listed (StockOperation.kind_label): a stocking with an opening
+# balance and a count adjustment with an escape record are kinds of their own.
+KINDS = {**dict(OperationKind.choices), 'adjustment': gettext_lazy('Count correction'),
+         'opening': gettext_lazy('Opening balance'), 'escape': gettext_lazy('Escape')}
+OWN_RECORD = {'opening': (OperationKind.INPUT, OpeningBalance), 'escape': (OperationKind.ADJUSTMENT, EscapeRecord)}
+
+
+# ---- an operation, read for a list -------------------------------------------------------------------------------------
+def with_related(operations):
+    """The operations (a queryset) with what a list says of each, their lines through the lines' sealed manager."""
+    return (operations.select_related('created_by', 'deleted_by', 'harvest_record__facility', 'harvest_record__transport',
+                                      'escape_record', 'delivery_record', 'opening_balance')
+            .prefetch_related(Prefetch('movements', StockMovement.objects.select_related(
+                'unit__production_department__site', 'batch__species', 'batch__supplier')), 'acknowledgements')
+            .order_by('-date', '-created_at', '-pk'))
+
+
+def of_lines(**where):
+    """The operations with a line the person may read that fits `where`. Through the lines' sealed manager: an operation
+    whose only such line is hidden (put there inside a trial's cell) is not listed."""
+    return StockOperation.all_objects.filter(sealing.visible_exists(StockMovement, 'operation', **where))
+
+
+def entry(operation, unit=None):
+    """What a list says of an operation (farm/stock/said.py); `unit`: the one whose own history it is."""
+    lines = said.lines_of(operation)
+    return {'operation': operation, 'lines': lines, 'said': [said.line_said(line, unit) for line in lines],
+            'facts': said.facts(operation, lines), 'accepted': said.accepted(operation),
+            'recorded': said.recorded(operation)}
+
+
+def links(user, operations, query, sealed=False, first=None):
+    """{operation id: (its void's address, the address that enters it again)}, '' where there is none: the one is
+    voided or its day may no longer be dated (`first(operation)`), the other for a voided one not entered again yet;
+    neither without the right, nor on a unit whose data is withheld (`sealed`). `query`: what the dialogs go back with."""
+    if sealed or not operations:
+        return {}
+    dated = [operation for operation in operations if operation.date >= first(operation)]
+    entered = again.links(dated, query, user.has_perm(services.OPENING_PERM)) if user.has_perm(services.RECORD) else {}
+    tail = f'?{urlencode(query)}' if query else ''
+    can_void = user.has_perm(services.VOID)
+    return {operation.pk: (reverse('farm:stock_void', args=[operation.pk]) + tail
+                           if can_void and not operation.is_deleted else '', entered.get(operation.pk, ''))
+            for operation in dated}
+
+
+# ---- the page ----------------------------------------------------------------------------------------------------------
+def _choices():
+    """What the filters offer: the units, batches, sites, suppliers and strains of the lines the person may read."""
+    units = list(Tank.all_objects.filter(sealing.visible_exists(StockMovement, 'unit'))
+                 .select_related('production_department__site').order_by('code'))
+    batches = list(Batch.all_objects.filter(sealing.visible_exists(StockMovement, 'batch'))
+                   .order_by('-input_date', '-code'))
+    sites = {unit.production_department.site for unit in units} - {None}
+    return {'site': sorted(((str(site.pk), site.name) for site in sites), key=lambda choice: choice[1]),
+            'unit': [(str(unit.pk), f'{unit.code} · {unit.name}') for unit in units],
+            'batch': [(str(batch.pk), f'{batch.code} · {batch.name}' if batch.name else batch.code) for batch in batches],
+            'supplier': [(str(supplier.pk), supplier.name) for supplier in Supplier.all_objects.filter(
+                pk__in={batch.supplier_id for batch in batches if batch.supplier_id}).order_by('name')],
+            'strain': [(strain, strain) for strain in sorted({batch.strain for batch in batches if batch.strain})],
+            'kind': [(kind, str(label)) for kind, label in KINDS.items()]}
+
+
+def _of_kind(kind):
+    if kind in OWN_RECORD:
+        book, model = OWN_RECORD[kind]
+        return Q(sealing.visible_exists(model, 'operation'), kind=book)
+    found = Q(kind=kind)
+    for book, model in OWN_RECORD.values():
+        if kind == book:
+            found &= ~Q(sealing.visible_exists(model, 'operation'))
+    return found
+
+
+def _filtered(params, request):
+    """The operations the filters choose, and the filters' choices. A value that names nothing there is dropped (a stale
+    link shows everything)."""
+    choices = _choices()
+    for key, offered in choices.items():
+        if params[key] not in {value for value, _label in offered}:
+            params[key] = ''
+    lookups = {'site': 'unit__production_department__site', 'unit': 'unit', 'batch': 'batch', 'supplier': 'batch__supplier',
+               'strain': 'batch__strain'}
+    operations = of_lines(**{lookup: params[key] for key, lookup in lookups.items() if params[key]})
+    if params['kind']:
+        operations = operations.filter(_of_kind(params['kind']))
+    if params['voided'] != '1':
+        params['voided'] = ''
+        operations = operations.filter(is_deleted=False)
+    for key, lookup in (('from', 'date__gte'), ('to', 'date__lte')):
+        day = read_day(params[key], request)
+        params[key] = day or ''          # a date: the input shows it as the language writes it
+        if day:
+            operations = operations.filter(**{lookup: day})
+    return operations, choices
+
+
+def _fish(operation, lines):
+    """What the operation did to the fish of the unit it was recorded on (a stocking: of every unit it filled)."""
+    if operation.kind != OperationKind.INPUT:
+        lines = [line for line in lines if line.unit_id == lines[0].unit_id]
+    return sum(line.count_delta for line in lines) or None
+
+
+def _row(operation):
+    row = entry(operation)
+    lines = row['lines']
+    weights = {line.avg_weight_g for line in lines}
+    batches = {line.batch_id: line.batch for line in lines}
+    return {**row, 'unit': lines[0].unit,
+            'batches': [(batch, said.origin(batch)) for batch in sorted(batches.values(), key=lambda batch: batch.code)],
+            'fish': _fish(operation, lines),
+            # one average for the row only when every line has the same: never a mean made up of several
+            'average': next(iter(weights)) if len(weights) == 1 else None,
+            'reasons': list(dict.fromkeys(str(line.reason_label()) for line in lines if line.reason)),
+            # what the columns do not say: the lines of a record of several, else the kilos, the class and the book
+            'more': [*(row['said'] if len(lines) > 1 else said.extras(lines[0])), *row['facts']],
+            'voided_by': said.voided_by(operation)}
+
+
+def rows_of(request, operations):
+    """The page's rows, in the order given."""
+    operations = [operation for operation in operations if operation.movements.all()]
+    harvest_read.add_book(line for operation in operations for line in operation.movements.all())
+    rows = [_row(operation) for operation in operations]
+    units = {row['operation'].pk: row['unit'] for row in rows}
+    withheld = read.withheld({line.unit_id: line.unit for row in rows for line in row['lines']}.values())
+    open_ones = [row['operation'] for row in rows if not {line.unit_id for line in row['lines']} & withheld]
+    found = links(request.user, open_ones, {'next': request.get_full_path()},
+                  first=lambda operation: earliest(units[operation.pk]))
+    for row in rows:
+        row['void_url'], row['again_url'] = found.get(row['operation'].pk, ('', ''))
+    return rows
+
+
+def tabs(current):
+    """Production units and Stock records, the two pages of the fish: [(address, label, whether it is this one)]."""
+    return [(reverse('farm:production_units'), _('Production'), current == 'units'),
+            (reverse('farm:stock_records'), _('Stock records'), current == 'records')]
+
+
+@permission_required(services.VIEW, raise_exception=True)
+def stock_records(request):
+    from .views import _context
+    params = {key: request.GET.get(key, '').strip() for key in FILTERS}
+    operations, choices = _filtered(params, request)
+    if request.GET.get('format') in FILES:
+        return csvfile.answer([COLUMNS, *_file(operations)], 'stock-records', request.GET['format'] == 'excel')
+    page = Paginator(with_related(operations), PAGE_SIZE).get_page(request.GET.get('page'))
+    kept = {key: value for key, value in params.items() if value}
+    url = reverse('farm:stock_records')
+    context = {
+        **_context(), 'title': _('Stock records'), 'params': params, 'choices': choices, 'tabs': tabs('records'),
+        'rows': rows_of(request, page.object_list), 'page': page, 'pager_query': urlencode(kept),
+        'count_line': ngettext('%(count)d record', '%(count)d records', page.paginator.count) % {
+            'count': page.paginator.count},
+        'filtered': bool(kept.keys() - {'voided'}), 'clear_url': url,
+        'files': {form: f'{url}?{urlencode({**kept, "format": form})}' for form in FILES},
+    }
+    if is_next(request):
+        from .records_next import records_props
+        return render_page(request, 'crud/list_next.html', {**context, 'group': context['eyebrow'],
+                                                            'props': records_props(request, context)})
+    return render_page(request, 'farm/stock_records.html', context)
+
+
+# ---- the file ------------------------------------------------------------------------------------------------------------
+# A row per line of an operation; English column names, ISO dates, UTC moments, a decimal point.
+COLUMNS = ('record', 'date', 'operation', 'line', 'site', 'unit', 'batch', 'species', 'supplier', 'supplier_batch_number',
+           'strain', 'fish', 'average_g', 'weighed_kg', 'sample_fish', 'sample_kg', 'size_class', 'reason', 'to', 'notes',
+           'accepted', 'recorded_by', 'recorded_at_utc', 'voided_by', 'voided_at_utc', 'void_reason', 'replaces')
+
+
+def _moment(value):
+    return value.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ') if value else ''
+
+
+def _plain(value):
+    return '' if value is None else value
+
+
+def _kind_key(operation):
+    return 'opening' if operation.opening is not None else 'escape' if operation.escape is not None else operation.kind
+
+
+def _file(operations):
+    names = csvfile.Name
+    for operation in with_related(operations).iterator(chunk_size=500):
+        delivery, harvest = getattr(operation, 'delivery_record', None), getattr(operation, 'harvest_record', None)
+        to = delivery.destination if delivery else harvest.facility.name if harvest else ''
+        for line in said.lines_of(operation):
+            site, batch = line.unit.production_department.site, line.batch
+            yield (str(operation.pk), operation.date.isoformat(), _kind_key(operation), line.kind,
+                   names(site.name if site else ''), names(line.unit.code), names(batch.code),
+                   names(batch.species.common_name), names(batch.supplier.name if batch.supplier else ''),
+                   names(batch.supplier_batch_ref), names(batch.strain),
+                   '' if line.kind == MovementKind.WEIGHING else line.count_delta, _plain(line.avg_weight_g),
+                   _plain(line.measured_weight_kg), _plain(line.sample_count), _plain(line.sample_weight_kg),
+                   names(line.size_class), line.reason, names(to), names(operation.notes),
+                   ' '.join(name for name in said.ACCEPTED if getattr(operation, name)),
+                   names(operation.created_by.get_username() if operation.created_by else 'system'),
+                   _moment(operation.created_at),
+                   names(operation.deleted_by.get_username() if operation.deleted_by else 'system')
+                   if operation.is_deleted else '', _moment(operation.deleted_at) if operation.is_deleted else '',
+                   names(operation.void_reason), str(operation.replaces_id or ''))

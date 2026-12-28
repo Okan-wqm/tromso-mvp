@@ -71,7 +71,7 @@ class FacilityDayTests(HarvestTestCase):
         text = self.over('16', self.day(-3))
         self.assertContains(self.client.get(reverse(LIST), {'ui': 'classic'}), text, count=2)
         rows = props_of(self.client.get(reverse(LIST), {'ui': 'next'}).content.decode(), 'list-page')['table']['rows']
-        told = {row['id']: (text in str(row['cells']['before']), row.get('status')) for row in rows}
+        told = {row['key']: (text in str(row['cells']['before']), row.get('status')) for row in rows}
         self.assertEqual(sorted(told.values(), key=str), [(False, None), (True, 'warning'), (True, 'warning')])
         self.assertEqual(told[str(elsewhere.pk)], (False, None))
 

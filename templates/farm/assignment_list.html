@@ -51,7 +51,7 @@
     <tbody class="assignment-group">
       {% for row in group.list %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url edit_name row.pk %}" data-modal>{{ row.subject.name }}</a>{% else %}<span class="row-title">{{ row.subject.name }}</span>{% endif %}<span class="row-sub">{{ row.subject.species.common_name }}{% if row.subject.status != "active" %} · {{ row.subject.get_status_display }}{% endif %}</span></td>
+        <td>{% if can_change %}<a class="row-title" href="{% url edit_name row.pk %}" data-modal>{{ row.subject.name }}</a>{% else %}<a class="row-title" href="{% url detail_name row.pk %}" data-modal>{{ row.subject.name }}</a>{% endif %}<span class="row-sub">{{ row.subject.species.common_name }}{% if row.subject.status != "active" %} · {{ row.subject.get_status_display }}{% endif %}</span></td>
         <td>{{ row.scope.label }}</td>
         <td>{% if row.unit %}{{ row.unit.code }}{% if row.unit.is_deleted %} <span class="badge badge-voided">{{ fw.deleted }}</span>{% endif %}<span class="row-sub">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span>{% else %}<span class="muted">{{ fw.wherever_it_is }}</span>{% endif %}</td>
         <td>{% if row.batch %}{{ row.batch.code }}{% if row.batch.is_deleted %} <span class="badge badge-voided">{{ fw.voided }}</span>{% endif %}<span class="row-sub">{{ row.batch.species.common_name }}</span>{% else %}<span class="muted">{{ fw.whatever_is_in_it }}</span>{% endif %}</td>

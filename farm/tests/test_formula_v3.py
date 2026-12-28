@@ -63,7 +63,8 @@ class FormulaTests(SimpleTestCase):
     def test_the_band_says_its_seawater_share(self):
         eq = chemistry.water_equilibria(12.0, 3.0, 80.0)
         self.assertEqual(messages.provenance(eq),
-                         'Formula 4: ionic strength 0.0599, from the salinity; 50 % seawater constants (assumes sea '
+                         # (0.05995: rounded, never cut; the audit's WAT-8)
+                         'Formula 4: ionic strength 0.0600, from the salinity; 50 % seawater constants (assumes sea '
                          'water’s ion composition; salt-added fresh water may read low CO₂: say the unit’s water origin).')
 
     def test_dosing_and_the_saturation_follow_the_waters_own_equilibria(self):

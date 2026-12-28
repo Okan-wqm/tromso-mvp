@@ -55,9 +55,9 @@ class RawDataTests(TestCase):
 
     def test_a_name_is_no_formula_in_it(self):
         """HRP-C5: the names of its groups, feeds and sampling points are typed by a person; a number keeps its sign."""
-        Feed.objects.filter(code='GR-4').update(code='=1+1')
+        Feed.objects.filter(code='GR-4').update(code='-GR-4')             # a feed's code may begin with a hyphen (chk_feeds_code)
         rows = self.table(self.download(self.lead))[1:]
-        self.assertEqual({row[6] for row in rows if row[5] == 'feeding'}, {"'=1+1"})
+        self.assertEqual({row[6] for row in rows if row[5] == 'feeding'}, {"'-GR-4"})
         self.assertFalse([row for row in rows if row[8].startswith("'")])
 
     @withdrawal_gate.opened('test: a feeding voided straight in the database')

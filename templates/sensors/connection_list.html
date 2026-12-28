@@ -12,7 +12,7 @@
     <tbody>
       {% for connection, kind, words, lines in rows %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'sensors:connection_edit' connection.pk %}" data-modal>{{ connection.name }}</a>{% else %}<span class="row-title">{{ connection.name }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'sensors:connection_edit' connection.pk %}" data-modal>{{ connection.name }}</a>{% else %}<a class="row-title" href="{% url 'sensors:connection_detail' connection.pk %}" data-modal>{{ connection.name }}</a>{% endif %}</td>
         <td class="mono">{{ connection.host }}:{{ connection.port }}{% if connection.use_tls %} · TLS{% endif %}</td>
         <td class="mono">{{ connection.client_id }}</td>
         <td class="num">{{ connection.device_count }}</td>

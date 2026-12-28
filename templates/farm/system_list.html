@@ -1,5 +1,5 @@
 {% extends "crud/list.html" %}
-{% load i18n %}
+{% load i18n feeding %}
 {% block search_placeholder %}{% trans "Search by name or code" %}{% endblock %}
 {% block filters %}
 <form method="get" class="toolbar-filter">
@@ -38,7 +38,7 @@
       <tr>
         <td class="depth-{% if system.depth > 5 %}5{% else %}{{ system.depth }}{% endif %}">
           {% if system.depth %}<span class="nested-mark" aria-hidden="true">↳</span>{% endif %}
-          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:system_edit' system.pk %}" data-modal>{{ system.name }}</a>{% else %}<span class="row-title row-title-inline">{{ system.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:system_edit' system.pk %}" data-modal>{{ system.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'farm:system_detail' system.pk %}" data-modal>{{ system.name }}</a>{% endif %}
           <span class="row-sub">{{ system.code }}{% if system.parent %} · {% blocktrans with name=system.parent.name %}in {{ name }}{% endblocktrans %}{% endif %}</span>
         </td>
         <td>{{ system.get_type_display }}{% if system.water_flow_unstated %}<span class="row-sub text-warning">{% trans "Water flow not stated" %}</span>{% elif system.water_flow %}<span class="row-sub">{{ system.get_water_flow_display }}</span>{% endif %}</td>
@@ -46,7 +46,7 @@
         <td>{{ system.site.name }}</td>
         <td>{% if system.production_department %}{{ system.production_department.name }}{% else %}<span class="text-warning">{% trans "No production department" %}</span>{% endif %}</td>
         <td class="num">{% if system.total_volume_m3 is not None %}{{ system.total_volume_m3|floatformat:"-2g" }}{% else %}–{% endif %}</td>
-        <td class="num">{% if system.max_biomass_kg is not None %}{{ system.max_biomass_kg|floatformat:"-2g" }}{% else %}–{% endif %}</td>
+        <td class="num">{% if system.max_biomass_kg is None %}–<span class="row-sub">{% trans "No limit set" %}</span>{% else %}{% with load=loads|lookup:system.pk %}{{ system.max_biomass_kg|floatformat:"-2g" }}{% if load %}<span class="row-sub">{{ load.said }}</span>{% if load.is_over %}<span class="row-sub text-warning">{% trans "Above its max" %}</span>{% endif %}{% endif %}{% endwith %}{% endif %}</td>
         <td class="num">{% if system.units and perms.farm.view_tank %}<a href="{% url 'farm:tank_list' %}?system={{ system.pk }}">{{ system.units }}</a>{% else %}{{ system.units }}{% endif %}</td>
         <td class="row-actions">
           {% if perms.farm.view_samplingpoint %}<a class="icon-button" href="{% url 'farm:samplingpoint_list' %}?system={{ system.pk }}" title="{% blocktrans with name=system.name %}Sampling points of {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="droplet" %}<span class="sr-only">{% blocktrans with name=system.name %}Sampling points of {{ name }}{% endblocktrans %}</span></a>{% endif %}

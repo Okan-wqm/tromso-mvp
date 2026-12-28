@@ -7,6 +7,7 @@
 //     once when the form is drawn, if it still shows what was pressed for, else the dialog says to look and press again
 //     (UI-2 of the same audit: a press was thrown away without a word);
 //   - a press of Save straight after typing in a box that draws the form again is the save, once, with what was typed;
+//   - fields named "method" and "action" (a health event's method, a design's buttons) do not lead the form astray (UI-9);
 //   - what is typed while a draft is out stays in its box, with the focus and the caret; a box that belongs to something else
 //     by then never gets it, and the dialog says what was not kept; a row asked for meanwhile is added;
 //   - of two drafts the later one is drawn, whichever answers first; a dialog closed meanwhile stays closed;
@@ -49,6 +50,7 @@ function form(location: string, figures: Partial<Figures> = {}, weight = false):
   const row = (index: string, value = '') => `<label for="found-${index}">Found</label><input id="found-${index}" name="found-${index}-quantity" value="${value}">`;
   return `<div class="modal-head"><h2 id="modal-title">Count</h2><button type="button" data-modal-close>Close</button></div>
     <div class="modal-body"><form method="post" action="/count/" class="record-form">
+      <input type="hidden" name="method" value="hand"><input type="hidden" name="action" value="count">
       <label for="location">Location</label><select id="location" name="location" data-refresh="_draft">${['store', 'silo', 'shed'].map(option).join('')}</select>
       ${weight ? weighed : `<p id="listed">lots of ${location}</p>`}
       <label for="quantity">Quantity</label><input id="quantity" name="quantity" value="${quantity}">
@@ -321,8 +323,6 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
         sent(1);
       });
     }
-    await check('a dialog closed while a draft is out stays closed and opens again', async (tab) => {
-      answers = [{ wait: 400 }];
     // UI-6: the focus stood on Close in every dialog, so Enter after a refused save threw the entry away
     await check('the focus is on the first field when a dialog opens, and on the wrong one after a refused save', async (tab) => {
       assert.equal(await focused(tab), 'location');
@@ -359,12 +359,14 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
         assert.equal(await open(tab), 0);
       }, 'untouched');
     }
+    await check('a dialog closed while a draft is out stays closed and opens again', async (tab) => {
+      answers = [{ wait: 400 }];
       await tab.selectOption('[name="location"]', 'silo');
       await drafting(tab);
       await tab.click('[data-modal-close]');
+      await tab.click(`button:text-is("${TEXTS.discard}")`);       // a quantity was entered
       await tab.waitForTimeout(700);
       assert.equal(await tab.evaluate(() => document.querySelector<HTMLDialogElement>('#modal')?.open), false);
-      await tab.click(`button:text-is("${TEXTS.discard}")`);       // a quantity was entered
       await tab.click('#opener');
       await listed(tab, 'store');
       assert.equal(await savable(tab), true);

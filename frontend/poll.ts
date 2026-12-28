@@ -417,7 +417,7 @@ function live(form: HTMLFormElement): void {
   const url = form.dataset.live ?? '';
   if (!url) return;
   const pause = Number(form.dataset.liveDelay) || TYPING_PAUSE;
-  const page = new URL(form.action, window.location.href);
+  const page = new URL(form.getAttribute('action') ?? '', window.location.href);
   let timer = 0;
   let pending: AbortController | null = null;
 

@@ -328,8 +328,8 @@ class WaterHealthStory(FeedingStory):
 
         # 10.7 A sea-lice count in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached. A second count of the same unit
         # and day is refused: a correction is a void and a new count. TT-01 is a freshwater tank on a land site, where
-        # sea lice do not live: the count (and 10.3's bath) stand in until salmon are at sea, and nothing refuses them
-        # (10-G5).
+        # sea lice do not live: the count (and 10.3's bath) stand in until salmon are at sea; nothing refuses them, and
+        # each says so (10-G5).
         lice = f"{reverse('farm:lice_record')}?unit={tank.pk}"
         count = {'unit': str(tank.pk), 'date': '2026-12-12', 'fish_counted': '20', 'adult_females': '3', 'mobile': '5',
                  'attached': '8'}
@@ -338,10 +338,13 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(admin.post(lice, {**_sent(admin.get(lice), 'date'), **count}).context['form'].errors['date'],
                       ['TT-01 already has a count on 12.12.2026: void it first to correct it.'])
         t.assertEqual(LiceCount.objects.get().adult_females, 3)
-        # North's week 50: one unit counted, so the site's averages are TT-01's: 3 ÷ 20 = 0.15 adult females, 5 ÷ 20 = 0.25
-        # mobile, 8 ÷ 20 = 0.4 attached per fish.
-        week = next(week for week in admin.get(reverse('farm:lice_counts')).context['weeks'] if week.site == f['north'])
-        t.assertEqual((week.week, week.adult_females, week.mobile, week.attached), (50, D('0.15'), D('0.25'), D('0.4')))
+        # TT-01's averages per fish: 3 ÷ 20 = 0.15 adult females, 5 ÷ 20 = 0.25 mobile, 8 ÷ 20 = 0.4 attached. North is on
+        # land, so they are no weekly average judged by the sea's limit; the page names it, and lists the count.
+        page = admin.get(reverse('farm:lice_counts'))
+        [row] = page.context['rows']
+        t.assertEqual([row['count'].per_fish(stage) for stage in ('adult_females', 'mobile', 'attached')],
+                      [D('0.15'), D('0.25'), D('0.4')])
+        t.assertEqual((page.context['weeks'], page.context['on_land']), ([], f['north'].name))
 
         # 10.8 Rights: the operator's role reaches neither the treatments nor the counts.
         for name in ('farm:treatments', 'farm:lice_counts'):

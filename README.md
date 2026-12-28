@@ -4651,8 +4651,9 @@ the treatment's (HLT-01). An event that a live treatment or operation names is n
 
 **Sea-lice counts** (a read page with dialogs): per unit and day, the fish examined and the lice of each stage
 found on them in total (adult females, mobile, attached); the averages per fish are worked out, never stored
-rounded. One live count per unit and day; a correction is a void and a new count (HLT-19). The page shows each
-site's **weekly averages** for the latest 12 weeks, as lakselusforskriften (FOR-2012-12-05-1140, read on Lovdata
+rounded. One live count per unit and day; a correction is a void and a new count (HLT-19). The page shows the
+**weekly averages** of each site at sea for its latest 12 weeks of counts (a site on land or in fresh water has none:
+the page names it, and a count or a sea-lice treatment recorded there says so), as lakselusforskriften (FOR-2012-12-05-1140, read on Lovdata
 on 2026-11-03) has them:
 
 - Vedlegg 1 point 6: a unit's average is its lice / its fish examined, the site's average **the mean of the
@@ -4663,7 +4664,7 @@ on 2026-11-03) has them:
   the limit is over it ("færre enn"). The area is the site's (Facility › Sites, Location: Sea-lice limit area);
   a site without one is judged by the stricter of the two, and the page says so;
 - Vedlegg 1 points 2 and 3: at least 20 fish a cage in weeks 14–21 (south) or 19–26 (north), 10 otherwise; a
-  smaller sample is pointed out; how many of the units with fish were counted is shown. The weekly table is always the
+  smaller sample is pointed out; how many of the units with production fish that week were counted is shown. The weekly table is always the
   site's whole weeks: the filters of the list below choose which sites and weeks it shows (a unit: its site; a date
   range: the weeks it touches), never which counts make an average (audit F-082).
 

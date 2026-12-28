@@ -157,6 +157,7 @@ class TreatmentHandling:
     assessments: list = field(default_factory=list)
     reported: list = field(default_factory=list)
     paperwork: list = field(default_factory=list)
+    said: list = field(default_factory=list)        # said and never asked: a treatment for sea lice away from the sea
 
     @property
     def handling_warnings(self):
@@ -169,8 +170,8 @@ class TreatmentHandling:
     @property
     def notes(self):
         if len(self.assessments) == 1:
-            return self.assessments[0].notes
-        return [f'{assessment.unit.code}: {note}' for assessment in self.assessments for note in assessment.notes]
+            return [*self.said, *self.assessments[0].notes]
+        return self.said + [f'{assessment.unit.code}: {note}' for assessment in self.assessments for note in assessment.notes]
 
     @property
     def fingerprint(self):
@@ -205,6 +206,14 @@ class LeftOutOfLiceReport:
         return _('%(medicine)s is a sea-lice medicine, given here for “%(reason)s”: the weekly sea-lice report to '
                  'Mattilsynet lists only the treatments for sea lice, so this one will not be in it.') % {
             'medicine': self.medicine, 'reason': TreatmentReason(self.reason).label}
+
+
+def not_at_sea(site):
+    """What a sea-lice count, or a treatment for sea lice, on a site that is not at sea says (10-G5): nothing is refused,
+    the wrong unit or a site set up as the wrong type is seen."""
+    return _('%(site)s is not a sea site (%(type)s): sea lice live in sea water, and its counts are in no weekly average '
+             'and no sea-lice report. Is it the right unit, and is the site’s type right?') % {
+        'site': site.name, 'type': site.get_type_display()}
 
 
 @dataclass(frozen=True)
@@ -244,9 +253,11 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
     missing = paperwork(medicine if method in MEDICINAL else None, source, supplier)
+    away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
+    said = [not_at_sea(site) for site in sorted(away, key=str) if not lice.at_sea(site)]
     if day is None or not units or method == TreatmentMethod.IN_FEED:
-        return TreatmentHandling(reported=reported, paperwork=missing)
-    return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing)
+        return TreatmentHandling(reported=reported, paperwork=missing, said=said)
+    return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing, said)
 
 
 def _lock_fish(unit_ids, first):

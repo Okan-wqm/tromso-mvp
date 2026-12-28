@@ -8,15 +8,16 @@ average is the sum of the units' averages divided by the number of units counted
 same. The limit is § 8's for the site's area and that week (farm/health/lice.py)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import OuterRef, Q, Subquery, Sum
-from django.db.models.functions import Coalesce
+from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
+from django.db.models.functions import Coalesce, DenseRank, TruncWeek
 
-from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from farm.models import Batch, HealthEvent, LiceCount, StockMovement, Tank, Treatment
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
+from farm.stock import read as stock_read
 from farm.stock.dates import earliest_today, local_today
 
 from . import lice
@@ -73,7 +74,7 @@ class LiceWeek:
     year: int
     week: int
     counts: list = field(default_factory=list)    # the latest live count of each unit counted that week
-    stocked: int = None                            # units of the site holding fish now (for "3 of 4 counted")
+    stocked: int = None                            # units of the site with fish that week (`count_stocked`: "3 of 4 counted")
 
     @property
     def area(self):
@@ -119,11 +120,16 @@ class LiceWeek:
         return [count for count in self.counts if count.fish_counted < self.minimum_fish]
 
 
-def lice_weeks(counts):
-    """[LiceWeek] of the live counts given (a queryset), newest week first, sites by name."""
+def lice_weeks(counts, last=None):
+    """[LiceWeek] of the live counts given (a queryset), newest week first, sites by name; with `last`, the latest that many
+    weeks of counts of each site (chosen in the database: the page never reads a farm's whole history of counts)."""
+    counts = counts.filter(is_deleted=False)
+    if last is not None:
+        counts = counts.annotate(week_from_newest=Window(
+            DenseRank(), partition_by=[F('unit__production_department__site')],
+            order_by=TruncWeek('date').desc())).filter(week_from_newest__lte=last)
     latest = {}
-    for count in counts.filter(is_deleted=False).select_related('unit__production_department__site').order_by(
-            'date', 'created_at'):
+    for count in counts.select_related('unit__production_department__site').order_by('date', 'created_at'):
         site = count.unit.production_department.site
         latest[(site.pk if site else None, iso_week(count.date), count.unit_id)] = count
     weeks = {}
@@ -135,6 +141,28 @@ def lice_weeks(counts):
     for item in weeks.values():
         item.counts.sort(key=lambda count: count.unit.code)
     return sorted(weeks.values(), key=lambda item: (-item.year, -item.week, item.site.name if item.site else ''))
+
+
+def count_stocked(weeks):
+    """Gives each of these LiceWeeks the units of its site that held production fish at any moment of that week, a cage that
+    was counted among them (it held fish that day): of these, `counts` were counted. Not the units with fish today, of
+    which a week a month ago could have counted "5 of 1" (HLT-5). Three queries whatever the number of weeks."""
+    sites = {week.site.pk for week in weeks if week.site is not None}
+    units = defaultdict(set)
+    for unit_id, site_id in Tank.objects.filter(production_department__site__in=sites).values_list(
+            'pk', 'production_department__site'):
+        units[site_id].add(unit_id)
+    presence = stock_read.Presence.of_units({unit_id for each in units.values() for unit_id in each})
+    cleaner = set(Batch.objects.filter(pk__in=presence.units).exclude(species__cleaner_fish_type='').values_list(
+        'pk', flat=True))
+    for week in weeks:
+        if week.site is None:
+            continue
+        monday = date.fromisocalendar(week.year, week.week, 1)
+        stocked = {unit_id for unit_id in units[week.site.pk]
+                   if any(presence.during_between(unit_id, batch_id, monday, monday + timedelta(days=6))
+                          for batch_id in presence.batches.get(unit_id, set()) - cleaner)}
+        week.stocked = len(stocked | {count.unit_id for count in week.counts})
 
 
 def latest_counts(unit_ids):
@@ -200,14 +228,6 @@ def open_events(units):
         for unit in by_site[event.site_id]:
             if concerns(named, unit.pk):
                 found[unit.pk].append(event)
-    return found
-
-
-def stocked_by_site(units_with_fish):
-    """{site id: units holding fish}, for "N of M units counted"."""
-    found = defaultdict(int)
-    for unit in units_with_fish:
-        found[unit.production_department.site_id] += 1
     return found
 
 

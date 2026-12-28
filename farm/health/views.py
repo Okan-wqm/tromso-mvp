@@ -32,7 +32,7 @@ from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import notices, pages, read, services, store, withdrawal
+from . import lice, notices, pages, read, services, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -359,7 +359,9 @@ def _filtered_counts(params, request):
 def _site_weeks(params):
     """The weekly table: each site's average over every cage counted that week (Vedlegg 1 point 6) and its badge. The
     filters choose which sites and weeks are shown (a unit filter: its site; a date range: the weeks it touches), never
-    which counts make an average: one cage's average is not the site's (audit F-082)."""
+    which counts make an average: one cage's average is not the site's (audit F-082). The average and its limit are of the
+    salmonids at sea (farm.health.lice.at_sea), so a site on land is no row of it (10-G5): returned beside, by name, so
+    that it is said and never just missing. The latest LICE_WEEKS weeks of counts of each site."""
     counts = LiceCount.objects.all()
     if params['unit']:
         unit = Tank.all_objects.select_related('production_department').get(pk=params['unit'])
@@ -372,7 +374,11 @@ def _site_weeks(params):
         counts = counts.filter(date__gte=first - timedelta(days=first.weekday()))          # its week's Monday
     if last:
         counts = counts.filter(date__lte=last + timedelta(days=6 - last.weekday()))      # its week's Sunday
-    return read.lice_weeks(counts)
+    on_land = Site.objects.filter(pk__in=counts.values('unit__production_department__site')).exclude(
+        type=Site.Type.SEA_CAGE).order_by('name')
+    weeks = read.lice_weeks(counts.exclude(unit__production_department__site__in=on_land), last=LICE_WEEKS)
+    read.count_stocked(weeks)
+    return weeks, [site.name for site in on_land]
 
 
 @permission_required(COUNTS['view'], raise_exception=True)
@@ -380,16 +386,13 @@ def lice_counts(request):
     """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, then every count."""
     params = {key: request.GET.get(key, '').strip() for key in COUNT_FILTERS}
     counts, choices = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
-    weeks = _site_weeks(params)[:LICE_WEEKS]
-    stocked = read.stocked_by_site(_units_with_fish(production=True))
-    for week in weeks:
-        week.stocked = stocked.get(week.site.pk if week.site else None, 0)
+    weeks, on_land = _site_weeks(params)
     page = Paginator(counts, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
     can_void = request.user.has_perm(COUNTS['delete'])
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/lice_list.html', _context(
-        COUNTS['view'], weeks=weeks, weeks_shown=LICE_WEEKS,
+        COUNTS['view'], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
         rows=[{'count': count, 'void_url': dialog_url('farm:lice_void', here, args=[count.pk]) if can_void else ''}
               for count in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
@@ -421,6 +424,8 @@ def record_lice_count(request):
             else:
                 messages.success(request, _('Sea-lice count recorded: %(unit)s on %(date)s.') % {
                     'unit': count.unit.code, 'date': shown_date(count.date)})
+                if not lice.at_sea(count.unit.production_department.site):
+                    messages.warning(request, services.not_at_sea(count.unit.production_department.site))
                 return done(request, back)
         return dialogs.page(request, 'farm/lice_form.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/lice_form.html', {**context, 'form': LiceCountForm(units=units, unit=unit)})

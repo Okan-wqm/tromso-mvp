@@ -177,8 +177,8 @@ def _week_row(week):
     counted = ', '.join(count.unit.code for count in week.counts)
     sub = []
     if week.stocked:
-        sub.append(_('%(counted)s of %(stocked)s units with fish now') % {'counted': len(week.counts),
-                                                                          'stocked': week.stocked})
+        sub.append(_('%(counted)s of %(stocked)s units with fish that week') % {'counted': len(week.counts),
+                                                                                'stocked': week.stocked})
     if week.small_samples:
         sub.append(_('Fewer than %(fish)s fish examined in:') % {'fish': week.minimum_fish} + ' '
                    + ', '.join(count.unit.code for count in week.small_samples))
@@ -217,6 +217,12 @@ def _count_row(row):
     }, actions, voided=count.is_deleted)
 
 
+def _on_land(context):
+    """The line of the sites whose counts are in no weekly average (farm/lice_list.html's words), when there are any."""
+    return [_('Not in these averages, as they are not at sea: %(sites)s. Their counts are in the list below.') % {
+        'sites': context['on_land']}] if context['on_land'] else []
+
+
 def lice_props(request, context):
     """Sea-lice counts: the sites' weekly averages against the statutory limit (a section above the list), then every
     count."""
@@ -231,7 +237,7 @@ def lice_props(request, context):
             L.column('attached', str(words.ATTACHED_PER_FISH), numeric=True), L.column('units', str(words.UNITS_COUNTED))],
             [_week_row(week) for week in context['weeks']], lines=[' '.join([ngettext(
                 'The latest week of counts, per site.', 'The latest %(weeks)s weeks of counts, per site.', shown)
-                % {'weeks': shown}, str(words.A_SITE_AVERAGES_THE_AVERAGES_OF_ITS)])])
+                % {'weeks': shown}, str(words.A_SITE_AVERAGES_THE_AVERAGES_OF_ITS)]), *_on_land(context)])
     columns = [L.column('date', str(words.DATE)), L.column('unit', str(words.UNIT)), L.column('fish', str(words.FISH_EXAMINED), numeric=True),
                L.column('adult', str(words.ADULT_FEMALES), numeric=True), L.column('mobile', str(words.MOBILE), numeric=True),
                L.column('attached', str(words.ATTACHED), numeric=True), L.column('by', str(words.RECORDED_BY))]
@@ -250,6 +256,7 @@ def lice_props(request, context):
                  'link': None, 'add': None}
     props = L.page_props(request, label=context['title'], columns=columns, rows=[_count_row(row) for row in context['rows']],
                          filters=filters, add=(context['record_url'], str(words.RECORD_SEA_LICE_COUNT))
-                         if context['record_url'] else None, lines=[context['count_line']], empty=empty,
+                         if context['record_url'] else None,
+                         lines=[*([] if weeks else _on_land(context)), context['count_line']], empty=empty,
                          page=context['page'], pager_query=context['pager_query'], sections=[weeks] if weeks else ())
     return props

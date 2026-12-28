@@ -1,5 +1,7 @@
-"""How the health figures read on the page, in the person's language: a lice average to two decimals, a
+"""How the health figures read on the page, in the person's language: a lice average to three decimals, a
 medicine's withdrawal rules per species, the withdrawal line of a unit or a batch, and whether a record may still be voided."""
+from decimal import ROUND_HALF_UP, Decimal
+
 from django import template
 
 from ..handling import withdrawal as registry
@@ -12,8 +14,12 @@ register = template.Library()
 
 @register.filter
 def lice(value):
-    """An average of lice per fish: 0.18"""
-    return DASH if value in (None, '') else number(value, 2)
+    """An average of lice per fish: 0.18, and 0.496 where the third decimal says something: 0.50 beside the limit 0.50,
+    with no "Over the limit", contradicted the judgement (HLT-5). The filed report writes three decimals."""
+    if value in (None, ''):
+        return DASH
+    value = Decimal(value).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP)
+    return number(value, 2 if value == round(value, 2) else 3)
 
 
 @register.filter

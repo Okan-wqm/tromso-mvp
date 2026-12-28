@@ -1552,6 +1552,7 @@ class EarliestTodayTests(FrozenClock, TokyoCase):
 
 class LicePageTests(HealthTestCase):
     def test_record_read_void(self):
+        Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE)       # the average is of a site at sea
         back = reverse('farm:lice_counts')
         response = self.client.post(f"{reverse('farm:lice_record')}?next={back}", {
             'token': str(uuid.uuid4()), 'unit': str(self.t1.pk), 'date': self.day(1).isoformat(),

@@ -58,11 +58,10 @@
 
 {% if page.paginator.num_pages > 1 or before %}
 <nav class="pager" aria-label="{% trans "Pages" %}">
-  {% if page.has_previous %}<a class="button button-ghost" href="?{{ query }}&page={{ page.previous_page_number }}">{% trans "Newer" %}</a>{% endif %}
-  {% if before %}<a class="button button-ghost" href="?{{ newest }}">{% trans "Newest" %}</a>
-  <span>{% blocktrans trimmed with moment=before.created_at|company_clock|date:"DATETIME_FORMAT" %}Entries older than {{ moment }}.{% endblocktrans %}</span>{% endif %}
+  {% if page.has_previous or before %}<a class="button button-ghost" href="?{% if page.has_previous %}{{ query }}&page={{ page.previous_page_number }}">{% trans "Newer" %}{% else %}{{ newest }}">{% trans "Newest" %}{% endif %}</a>{% endif %}
+  {% if before %}<span>{% blocktrans trimmed with moment=before.created_at|company_clock|date:"DATETIME_FORMAT" %}Entries older than {{ moment }}.{% endblocktrans %}</span>{% endif %}
   <span>{% if page.paginator.more %}{% blocktrans trimmed with number=page.number %}Page {{ number }}. More than {{ most }} entries: choose the days to see fewer.{% endblocktrans %}{% else %}{% blocktrans trimmed with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktrans %}{% endif %}</span>
-  {% if page.has_next %}<a class="button button-ghost" href="?{{ query }}&page={{ page.next_page_number }}">{% trans "Older" %}</a>{% elif older %}<a class="button button-ghost" href="?{{ older }}">{% trans "Older" %}</a>{% endif %}
+  {% if page.has_next or older %}<a class="button button-ghost" href="?{% if page.has_next %}{{ query }}&page={{ page.next_page_number }}{% else %}{{ older }}{% endif %}">{% trans "Older" %}</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

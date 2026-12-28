@@ -73,7 +73,7 @@ class PagesTests(IngestCase):
         """{connection: the words of its State} on the list, the same in both looks."""
         new = self.client.get(reverse('sensors:connection_list'), {'ui': 'next'}).content.decode()
         found = {}
-        for row in props_of(new, 'list-page')['rows']:
+        for row in props_of(new, 'list-page')['table']['rows']:
             state = row['cells']['state']
             found[row['cells']['connection']['text']] = [
                 *[chip['text'] for chip in [state['chip'], *state['chips']] if chip], *state['sub']]

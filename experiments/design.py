@@ -249,6 +249,12 @@ def check_places(design):
                 yield Finding(ERROR, 'window_outside_span', _('%(tank)s of %(replicate)s is booked outside the days '
                                                               'of the experiment.') % {
                     'tank': row.unit.code, 'replicate': label}, f'{label}/{row.unit.code}')
+            elif window is not None and (row.from_on, row.until_on) != window:
+                yield Finding(WARNING, 'window_inside_span', _(
+                    '%(tank)s of %(replicate)s is booked from %(first)s to %(last)s, not for all the days of the experiment: '
+                    'its diet begins and ends with those days.') % {
+                    'tank': row.unit.code, 'replicate': label, 'first': date_format(row.from_on, 'DATE_FORMAT'),
+                    'last': date_format(row.until_on, 'DATE_FORMAT')}, f'{label}/{row.unit.code}')
         in_replicate = {row.unit.system_id for row in rows if row.unit.system_id}
         if len(in_replicate) > 1:
             yield Finding(WARNING, 'replicate_in_systems', _('The tanks of %(replicate)s are in different systems: the '

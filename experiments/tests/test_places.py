@@ -7,7 +7,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import IntegrityError, connection
+from django.db import IntegrityError, connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
 from django.urls import reverse
 
@@ -17,7 +17,7 @@ from farm.stock.dates import site_today
 from farm.tests.helpers import role
 from farm.tests.test_stock import make_unit
 
-from .. import allocation, read, services
+from .. import allocation, design, read, services
 from ..models import Experiment, ReplicateUnit
 from . import ExperimentTestCase
 from .test_pages import RESEARCHER, PageTestCase, person
@@ -464,6 +464,39 @@ class MoveSpanTests(PageTestCase):
         response = self.post(duration_days='80')
         self.assertEqual(response.context['form'].errors['duration_days'], held)
         self.assertEqual(Experiment.objects.get(pk=self.trial.pk).starts_on, self.day(7))
+
+    def test_day_0_is_not_taken_away_while_tanks_are_placed(self):
+        """EXP-7: day 0 cleared and set again left the tanks on the old days, and nothing said so: the trial's last 44 days
+        had no diet and no seal."""
+        self.start_places()
+        before = self.cells()
+        response = self.post(starts_on='')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['form'].errors['starts_on'], [
+            'Tanks are placed for the days of the experiment: take them out on the Places tab before you take day 0 away.'])
+        self.assertEqual((Experiment.objects.get(pk=self.trial.pk).starts_on, self.cells()), (self.day(7), before))
+        self.trial.refresh_from_db()
+        services.save_places(self.user, self.trial, [], self.trial.version)
+        self.assertEqual(self.post(starts_on='').status_code, 302)
+        self.assertIsNone(Experiment.objects.get(pk=self.trial.pk).starts_on)
+
+    def test_the_service_refuses_it_for_any_caller(self):
+        self.start_places()
+        trial = Experiment.objects.get(pk=self.trial.pk)
+        old, trial.starts_on = services.span(trial), None
+        with self.assertRaises(ValidationError) as caught, transaction.atomic():
+            services.move_span(self.user, trial, old)
+        self.assertEqual(caught.exception.message_dict[NON_FIELD_ERRORS], [str(services.DAYS_TAKEN_AWAY)])
+
+    def test_the_design_warns_of_a_tank_booked_for_fewer_days_than_the_experiment(self):
+        self.start_places()
+        start = self.day(7)
+        found = [finding for finding in design.problems(Experiment.objects.get(pk=self.trial.pk))
+                 if finding.code == 'window_inside_span']
+        first, last = (f'{day:%d.%m.%Y}' for day in (start + timedelta(days=7), start + timedelta(days=40)))
+        self.assertEqual([(finding.level, finding.text) for finding in found], [
+            ('warning', f'T-02 of Test R1 is booked from {first} to {last}, not for all the days of the experiment: its diet '
+                        'begins and ends with those days.')])
 
 
 class PlacesPageTests(PageTestCase):

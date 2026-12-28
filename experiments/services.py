@@ -648,10 +648,13 @@ def randomise(user, experiment, pool, seed, version):
 def move_span(user, experiment, old_span):
     """After a draft's day 0 or duration changed (inside the saving transaction): the windows that equalled the old span
     move to the new one, the others stay (a window of its own days is the person's; the design says when it is outside the
-    span). Logged on the experiment as "Places". `old_span` is (first, last) before the change, or None."""
+    span). Logged on the experiment as "Places". `old_span` is (first, last) before the change, or None. Taking day 0 away
+    while tanks are placed is refused (`days_taken_away`)."""
     access.require(user, CHANGE)
     atomic.required('experiments.services.move_span')
     new = span(experiment)
+    if days_taken_away(experiment, old_span, new):
+        raise _refused(DAYS_TAKEN_AWAY)
     if old_span is None or new is None or old_span == new or experiment.status != Status.DRAFT:
         return
     rows = list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment, from_on=old_span[0],
@@ -668,6 +671,18 @@ def move_span(user, experiment, old_span):
             from_on=new[0], until_on=new[1], updated_by=user, updated_at=timezone.now())
         _tag(experiment)
         audit.record(user, AuditLog.Action.UPDATE, experiment, {str(PLACES): [before, describe_places(experiment)]})
+
+
+DAYS_TAKEN_AWAY = gettext_lazy('Tanks are placed for the days of the experiment: take them out on the Places tab before you '
+                               'take day 0 away.')
+
+
+def days_taken_away(experiment, old_span, new):
+    """Whether the change would leave placed tanks booked for days the experiment no longer has: set again, day 0 would find
+    them on the old days (their window no longer equals the span, so nothing moves it), and their diet and their seal
+    would end with those."""
+    return (old_span is not None and new is None and experiment.status == Status.DRAFT
+            and ReplicateUnit.objects.filter(replicate__group__experiment=experiment).exists())
 
 
 def clashes_when_moved(experiment, old_span, new):

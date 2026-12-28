@@ -92,12 +92,14 @@ class ExperimentForm(TabbedForm):
 
     def clean(self):
         """A draft's span cannot move onto days another experiment holds a tank for: the placements that follow it are
-        checked, and the clash is said on the field that moved it."""
+        checked, and the clash is said on the field that moved it. Nor can it be taken away while tanks are placed."""
         cleaned = super().clean()
         if self.errors or self.instance._state.adding or self.instance.status != Status.DRAFT:
             return cleaned
         new = services.span_of(cleaned.get('starts_on'), cleaned.get('duration_days'))
         field = 'starts_on' if cleaned.get('starts_on') != self.initial.get('starts_on') else 'duration_days'
+        if services.days_taken_away(self.instance, self.old_span, new):
+            self.add_error(field, services.DAYS_TAKEN_AWAY)
         for tank, days in services.clashes_when_moved(self.instance, self.old_span, new).items():
             self.add_error(field, read.booked_text(tank.code, days))
         return cleaned

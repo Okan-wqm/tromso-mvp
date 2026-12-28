@@ -255,6 +255,8 @@ SYSTEM_CALLS = {
                                      'again is offered for one',
     'inventory/takings.py:TakingsProvider.live_draw_days': 'the days of a treatment’s live takings, for its own void '
                                                            'and last day: one the person may not see still stops them',
+    'tasks/services.py:materialise': 'the days of a recurring task that have their task already: one moved to a place the '
+                                     'person does not see still has its day (12b-G11); only the days are read',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
@@ -529,6 +531,8 @@ SEALED_PAST_THE_SEAL = {
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',
+    'farm/models/species.py:SpeciesLinked.linked_species': 'the link rows of a document or an entry the caller holds, by its own '
+                                                           'id, to species: reference data, which no seal hides',
     'farm/feeding/services.py:record_feeding': 'the once check of a feeding entered again: whether any record, one the '
                                                 'person may not see too, already replaces the voided one (else the '
                                                 'one-to-one refused it with a server error)',

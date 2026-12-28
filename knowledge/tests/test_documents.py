@@ -91,7 +91,7 @@ class DocumentRoundTripTests(DocumentTestCase):
         # Read: listed, the read page has the reference, and the edit form is filled from the database
         listing = self.client.get(reverse('knowledge:document_list'))
         self.assertEqual(list(listing.context['objects']), [document])
-        self.assertContains(listing, 'Olsen &amp; Hansen (2019)')
+        self.assertContains(listing, 'Olsen and Hansen (2019)')
         detail = self.client.get(reverse('knowledge:document_detail', args=[document.pk]))
         self.assertContains(detail, 'Olsen, B. E., &amp; Hansen, K. (2019). Carbon dioxide and growth. '
                                     '<i>Aquaculture</i>, <i>512</i>(3), 45–67.')

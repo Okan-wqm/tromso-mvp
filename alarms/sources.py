@@ -41,7 +41,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from core import audit, elapsed, sealing
+from core import audit, elapsed, platform, sealing
 from farm.models import SamplingPoint, Tank, WaterLimit
 from farm.stock import read as stock_read
 from farm.templatetags.water import figure_past
@@ -716,12 +716,10 @@ def _refused_subjects(units, found_water, unevaluated, failed, now):
 # The owner's decision of 2026-12-02 (review 10, R10-2), as the coordinator reads it (review 11, R11-1, R11-4; review 12,
 # R12-2, R12-3): a unit marked fresh water looks continuously salted when its conductivity proves salt on proofs (typed
 # at its own points, and the hours of the probe the read takes for it, from the 1 h rollup) within the calendar window
-# (today and the 6 local days before it: `SALTED_WINDOW`) whose first and last are more than `SALTED_SPREAD` apart (one
-# bath across midnight, a weekly bath, or a bath of less than a day never counts; a gap or a dip in a salted run
+# (today and the 6 local days before it) whose first and last are more than 24 h apart, both the platform owner's to
+# change (core.platform.salted_rules; one bath across midnight, a weekly bath, or a bath of less than a day never counts; a gap or a dip in a salted run
 # changes nothing). Salt-free evidence ends a run and the proofs before it: a typed salt-free conductivity, or
 # `SALTED_PROBE_HOURS` salt-free probe hours within `SALTED_PROBE_FOR` (a day of them: a dip hour or two never does).
-SALTED_WINDOW = timedelta(days=7)
-SALTED_SPREAD = timedelta(hours=24)
 SALTED_PROBE_FOR = timedelta(hours=24)
 SALTED_PROBE_HOURS = 22
 WATER_ORIGIN_LABELS = ('Water origin', 'Water type')     # the msgids a change of them is logged under (core.audit)
@@ -821,7 +819,8 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
     """The owner's decision of 2026-12-02 (review 10 of water-salinity-followups, R10-2; reviews 11 and 12): a unit marked
     fresh water (fresh water's 0 assumed for it: `read.assumed_salinity`), holding fish or active (R11-9), whose
     conductivity proves salt (`read.Context.proves_salt`) on the proofs of a salted run within the calendar window whose
-    first and last are more than `SALTED_SPREAD` apart (`_salted_run`), is a WARNING of the alarm system, one per unit
+    first and last are far enough apart (core.platform.salted_rules, `_salted_run`), is a WARNING of the alarm system, one
+    per unit
     (subject `system:unit:<unit>:looks_salted`), on its site, notified the usual way: "<unit>: This unit looks
     continuously salted; if salt is added continuously, set its water origin (a bath is a treatment and is not
     counted); a salt-free conductivity measured here ends this warning."
@@ -840,6 +839,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
     from farm.stock.dates import day_of, start_of
     fresh_units = [unit for unit in units if found_water.get(unit.pk) is not None and unit.pk not in unevaluated
                    and found_water[unit.pk].taken_as_fresh]
+    window, spread = platform.salted_rules() if fresh_units else (None, None)
     switched = _switched_to_fresh(fresh_units)
     states = {state.key: state for state in AlarmSubjectState.objects.filter(
         key__in=[f'system:{unit_subject(unit.pk, LOOKS_SALTED)}' for unit in fresh_units])}
@@ -850,7 +850,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
 
     def window_of(unit):
         """The calendar window's start on the unit's clock, the pass's day (R12-6), no earlier than its last switch."""
-        return max([start_of(day_of(now, unit) - (SALTED_WINDOW - timedelta(days=1)), unit),
+        return max([start_of(day_of(now, unit) - (window - timedelta(days=1)), unit),
                     *([switched[unit.pk]] if unit.pk in switched else [])])
 
     # The probe history of the units that have a probe now or an alarm open or pending, read at once and on its own: a
@@ -885,7 +885,7 @@ def _salted_subjects(units, found_water, unevaluated, failed, now):
                               + [(hour, proves, True) for hour, proves in hours.items()])
             proofs, evidence = _salted_run(measured)
             holds = ((found.holds_fish or unit.status == Tank.Status.ACTIVE)
-                     and bool(proofs) and proofs[-1] - proofs[0] > SALTED_SPREAD)
+                     and bool(proofs) and proofs[-1] - proofs[0] > spread)
             bad_at = proofs[0] if holds else None
         summary = ''
         if holds:

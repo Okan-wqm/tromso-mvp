@@ -220,5 +220,5 @@ class AttendanceActionsTests(PeopleTestCase):
         old = self.client.get(url, {'ui': 'classic'}).content.decode()
         self.assertEqual(unsaid(old, props_of(new), new_html=new), [])
         for offered in (own_edit, own_void):
-            self.assertNotIn(offered, old)
-        self.assertIn(edit, old)
+            self.assertNotIn(f'"{offered}"', old)         # its read page's address begins the same
+        self.assertIn(f'"{edit}"', old)

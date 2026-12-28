@@ -20,8 +20,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, atomic, audit
-from core.models import AuditLog
+from core import access, atomic, audit, platform, sealing
+from core.models import AuditLog, EntryKey
 from farm.clocks import clocks
 from farm.stock.dates import site_today
 
@@ -35,6 +35,7 @@ ADD_SERIES, EDIT_SERIES = 'tasks.add_taskseries', 'tasks.change_taskseries'
 LOCATION = gettext_lazy('Location')
 CHECKLIST = gettext_lazy('Checklist')
 NOTE = gettext_lazy('Note')
+OUT_OF_SIGHT = gettext_lazy('Do not see it')
 # What the activity log keeps of a task, besides its place.
 LOGGED = ['title', 'description', 'category', 'priority', 'status', 'due_date', 'due_time']
 LOGGED_AFTER = ['batch', 'assignees', 'started_by', 'completed_by', 'completion_note', 'cancelled_by', 'cancel_reason']
@@ -89,15 +90,23 @@ def may_work_on(user, task):
 
 
 def _locked(task):
-    return (Task.objects.select_for_update(of=('self',))
-            .select_related('site', 'production_department', 'system', 'unit', 'equipment', 'batch')
-            .get(pk=task.pk))
+    """The task as it is now, locked. One that went after its page was read (deleted, or planned again with its recurring
+    task) is refused in words (COM-V1)."""
+    found = (Task.objects.select_for_update(of=('self',))
+             .select_related('site', 'production_department', 'system', 'unit', 'equipment', 'batch')
+             .filter(pk=task.pk).first())
+    if found is None:
+        raise ValidationError({NON_FIELD_ERRORS: _('This task is no longer there: it was deleted, or its recurring task '
+                                                   'was changed and planned again. Nothing was saved; look in the list '
+                                                   'for the task as it is now.')})
+    return found
 
 
 def _changed(user, task, before):
     """Saves a change of the task's own fields as an edit by `user` (a new version) and logs it."""
     task.version += 1
     task.updated_by = user
+    task.touch()
     task.save()
     with audit.source_language():
         audit.record_update(user, task, before, snapshot(task))
@@ -197,7 +206,10 @@ def tick(user, item, done):
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('The task is %(status)s: its checklist can no longer be '
                                                        'ticked.') % {'status': str(task.get_status_display()).lower()}})
-        item = TaskChecklistItem.objects.select_for_update().get(pk=item.pk, task=task)
+        item = TaskChecklistItem.objects.select_for_update().filter(pk=item.pk, task=task).first()
+        if item is None:
+            raise ValidationError({NON_FIELD_ERRORS: _('This line is no longer on the checklist: the list was changed '
+                                                       'meanwhile. Nothing was ticked; look at the list as it is now.')})
         if bool(item.done_at) == bool(done):
             return item
         before = checklist_text(item)
@@ -208,10 +220,12 @@ def tick(user, item, done):
         return item
 
 
-def add_note(user, task, body):
+def add_note(user, task, body, key=None):
     """A note on the task, kept on it for good (never edited or removed: task notes are part of the work record). The
     activity log says that a note was added, by whom and when, with the keyed digest of its text and never the text
-    (core.audit.private): the words are read on the task, and the log, which nobody can erase from, holds none."""
+    (core.audit.private): the words are read on the task, and the log, which nobody can erase from, holds none. `key`: the
+    one-time key of the form it was written in (core.models.EntryKey): the same words sent again with it are the note that is
+    there, since a note cannot be taken back; other words are a note of their own."""
     access.require(user, VIEW)
     body = body.strip()
     if not body:
@@ -220,10 +234,22 @@ def add_note(user, task, body):
         raise ValidationError({'body': _('A note is at most %(count)d characters.') % {'count': TaskNote.MAX_LENGTH}})
     with transaction.atomic():
         task = _locked(task)
+        first = EntryKey.record_of(key, TaskNote) if key is not None else None
+        if first is not None and (first.task_id, first.author_id, first.body) == (task.pk, user.pk, body):
+            return first
         note = TaskNote.objects.create(task=task, author=user, body=body)
+        if key is not None and first is None:
+            EntryKey.note(key, note)
         with audit.source_language():
             audit.record(user, AuditLog.Action.UPDATE, task, {str(NOTE): [None, audit.private(body)]})
         return note
+
+
+def note_out_of_sight(user, record, people):
+    """Logs on a task or a recurring task that it is for people who do not see it, as `user` was told (12b-G7): warned and
+    logged, never blocked, for the work may be meant for someone who is given access tomorrow."""
+    with audit.source_language():
+        audit.record(user, AuditLog.Action.UPDATE, record, {str(OUT_OF_SIGHT): [None, read.names(people)]})
 
 
 # ---- recurring tasks -------------------------------------------------------------------------------------
@@ -236,7 +262,8 @@ def _locked_series(series):
 
 def materialise(series):
     """Makes the tasks of an active recurring task from the day after the last one made (from its first day,
-    the first time) up to TASK_HORIZON_DAYS after its site's today, but never more than TASK_BACKFILL_DAYS
+    the first time) up to the platform owner's days (core.platform.task_ahead_days) after its site's today, but never
+    more than TASK_BACKFILL_DAYS
     back: missed days after a gap are made and are overdue, which is the truth about them (owner decision 3).
     A day that has a task already, live or deleted, is skipped: a task deleted by a person stays deleted. Each
     task gets the recurring task's title, place, people who can still read tasks, due time and checklist; it is
@@ -248,14 +275,17 @@ def materialise(series):
         if series is None or not series.is_active:
             return []
         today = site_today(series.place_site)
-        last = today + timedelta(days=settings.TASK_HORIZON_DAYS)
+        last = today + timedelta(days=platform.task_ahead_days())
         first = series.generated_until + timedelta(days=1) if series.generated_until else series.starts_on
         first = max(first, today - timedelta(days=settings.TASK_BACKFILL_DAYS))
         if first > last:
             return []
         days = list(series.dates(first, last))
-        taken = set(Task.all_objects.filter(series=series, occurrence_date__in=days)
-                    .values_list('occurrence_date', flat=True))
+        # Every day taken, whoever saves the recurring task: one of its tasks moved to a place they do not see has its day
+        # all the same, and making the day again was refused by the unique key, a server error (12b-G11).
+        with sealing.system('the days of a recurring task that have their task already'):
+            taken = set(Task.all_objects.filter(series=series, occurrence_date__in=days)
+                        .values_list('occurrence_date', flat=True))
         people = list(read.readers().filter(pk__in=series.assignees.values('pk')))
         lines = list(series.checklist.values_list('text', flat=True))
         made = []
@@ -281,7 +311,7 @@ def materialise_due():
     """Makes the planned tasks of every active recurring task that is behind: the task job's work (`manage.py
     generate_tasks`, scheduled on the server). Never called by a page: a page reads (read.unplanned says when the job
     is behind)."""
-    latest = max(clock.today for clock in clocks()) + timedelta(days=settings.TASK_HORIZON_DAYS)
+    latest = max(clock.today for clock in clocks()) + timedelta(days=platform.task_ahead_days())
     behind = TaskSeries.objects.filter(is_active=True).exclude(generated_until__gte=latest)
     return [task for series in behind for task in materialise(series)]
 
@@ -289,8 +319,14 @@ def materialise_due():
 def withdraw(user, series):
     """Removes the tasks of a recurring task that are only its plan (Task.planned: untouched, due today or
     later) and logs each as deleted by `user`. They are its projection: no one did anything with them. Inside its
-    caller's transaction (replan's), with the recurring task locked."""
+    caller's transaction (replan's), with the recurring task locked.
+
+    Its open tasks are locked first, in a statement of its own, and judged after it: whoever starts, ticks or writes a
+    note on one at this moment (each locks the task) is waited for, and what they did is seen. In one statement the ticks
+    and notes would be judged as they were before the wait, and the work was deleted with the task (COM-5)."""
     atomic.required('tasks.services.withdraw')
+    list(Task.objects.select_for_update(of=('self',)).filter(series=series, status=Status.OPEN).order_by('pk')
+         .values_list('pk', flat=True))
     for task in Task.planned(Task.objects.filter(series=series)):
         with audit.source_language():
             audit.record_delete(user, task)

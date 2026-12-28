@@ -45,8 +45,8 @@ SCREENS = {
         unread={'is_primary': elsewhere('the contacts stand in this order, the primary one first (farm/models/contact.py)')},
     ),
     'Species': Screen(
-        unread={name: given('XCK-3: stocking will ask whether the species lives in the unit’s water')
-                for name in ('freshwater', 'brackish', 'saltwater')},
+        unread={'brackish': elsewhere('whether the species lives in a unit’s water reads it by the water’s name '
+                                      '(Species.lives_in)')},
     ),
     'Feed': Screen(
         unread={name: information('the feed’s analysis from its label: no ration and no growth figure uses it')
@@ -106,10 +106,6 @@ SCREENS = {
 
     # --- the stock: one write path (farm/stock/services.py), shown on Production units ---
     'Batch': Screen(
-        unread={name: given('XCK-6: the dialog Batch details will show and correct it')
-                for name in ('supplier', 'strain', 'supplier_batch_ref')},
-        unseen={name: given('XCK-6: the dialog Batch details will show and correct it')
-                for name in ('supplier', 'strain', 'supplier_batch_ref')},
         create=(stock.stock_input, opening.opening_balance_create),
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
@@ -137,8 +133,6 @@ SCREENS = {
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),
     'StockOperation': Screen(
-        unseen={name: given('XCK-7: the page Warnings gone past will show it')
-                for name in ('over_capacity_ack', 'size_mix_ack')},
         create=STOCK_WRITE,
         edit=no(LEDGER),
         delete=(stock.void_operation,),

@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets %}
+{% load i18n assets crud %}
 {% comment %} Messages in the new look (messaging.views.inbox and conversation behind ?ui=next): the classic page's two panes
    (messaging/inbox.html, the same context) as two plates, the conversations beside the open one. The list and the open
    conversation's new messages are the classic fragments the poll renders again (_conversation_list.html, _messages.html,
@@ -29,14 +29,15 @@
     </div>
     <div class="ui-plate-body"><a href="{% url 'messaging:inbox' %}">{% trans "All conversations" %}</a></div>
     <ol class="chat-messages" {% if poll_url %}data-poll="{{ poll_url }}" data-poll-every="{{ poll_messages }}" data-poll-append {% endif %}data-scroll-end aria-live="polite">
-      {% if earlier_url %}<li class="chat-more"><a href="{{ earlier_url }}">{% trans "Show earlier messages" %}</a></li>{% endif %}
+      {% if earlier_url %}<li class="chat-more"><a href="{{ earlier_url }}">{% if above %}{% blocktrans trimmed count count=above %}Show earlier messages, {{ count }} unread{% plural %}Show earlier messages, {{ count }} unread{% endblocktrans %}{% else %}{% trans "Show earlier messages" %}{% endif %}</a></li>{% endif %}
       {% include "messaging/_messages.html" %}
       {% if not shown %}<li class="chat-empty">{% trans "No messages yet: write the first one." %}</li>{% endif %}
     </ol>
     {% if latest_url %}<div class="ui-plate-body"><a href="{{ latest_url }}">{% trans "Back to the latest messages" %}</a></div>{% endif %}
     <div class="ui-plate-body">
+      {% if unread_by %}<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with name=unread_by %}{{ name }} can no longer use Messages: what you write is kept here, but they do not see it.{% endblocktrans %}</div></div>{% endif %}
       <form method="post" action="{% url 'messaging:post' conversation.pk %}" id="latest" novalidate>
-        {% csrf_token %}
+        {% csrf_token %}{% entry_key %}
         {% if form.non_field_errors %}<div class="ui-notice" data-tone="critical" role="alert">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body">{{ form.non_field_errors }}</div></div>{% endif %}
         <div class="field{% if form.body.errors %} has-error{% endif %}">
           <label class="sr-only" for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>

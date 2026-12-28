@@ -196,7 +196,7 @@ class SitePermissionTests(TestCase):
         response = self.client.get(reverse('farm:site_list'))
         self.assertContains(response, 'Site A')
         self.assertNotContains(response, reverse('farm:site_create'))
-        self.assertNotContains(response, reverse('farm:site_edit', args=[self.site.pk]))
+        self.assertNotContains(response, reverse('farm:site_edit', args=[self.site.pk]) + '"')      # its read page's begins the same
         self.assertNotContains(response, reverse('farm:site_delete', args=[self.site.pk]))
         for url in (reverse('farm:site_create'), reverse('farm:site_edit', args=[self.site.pk]),
                     reverse('farm:site_delete', args=[self.site.pk]),

@@ -60,9 +60,13 @@ def review_entry(request, pk):
         return HttpResponseBadRequest()
     url = reverse('knowledge:knowledgeentry_detail', args=[pk])
     try:
-        services.review(request.user, pk, status, request.POST.get('version'))
+        services.review(request.user, pk, status, request.POST.get('version'), request.POST.get('source_version'))
     except KnowledgeEntry.DoesNotExist:
         raise Http404 from None
+    except services.SourceChanged:
+        messages.error(request, _('Someone changed the document this entry cites while you were reading it. Read both '
+                                  'again before you review it.'))
+        return done(request, url, stay=True)
     except Crossed:
         messages.error(request, _('Someone changed this entry while you were reading it. Read it again before '
                                   'you review it.'))

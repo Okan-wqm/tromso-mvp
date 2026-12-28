@@ -714,7 +714,7 @@ class EquipmentPermissionTests(EquipmentTestCase):
         feeder = self.make(kind=self.feeder, specifications={'capacity': 1, 'siloVolume': 1})
         response = self.client.get(reverse('farm:equipment_list'))
         self.assertContains(response, 'Pump')
-        self.assertNotContains(response, reverse('farm:equipment_edit', args=[feeder.pk]))
+        self.assertNotContains(response, reverse('farm:equipment_edit', args=[feeder.pk]) + '"')   # its read page's begins the same
         self.assertNotContains(response, reverse('farm:equipment_create'))
         for url in (reverse('farm:equipment_create'), reverse('farm:equipment_edit', args=[feeder.pk]),
                     reverse('farm:equipment_delete', args=[feeder.pk]),

@@ -3813,7 +3813,9 @@ operation to the item in the same transaction; it is refused for a deleted or ca
 already, another kind of operation or other fish. Voiding that operation plans the item again with nothing to
 change. Planned against actual: the fish and kilos of the linked operation (a harvest's round kilos, a
 transfer's book kilos). Each open item shows the fast it asks of its unit ("Fasting before the harvest of 15 Nov
-2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day. A plan names fish that are in the
+2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day, and a harvest is warned, on the list and when it is
+saved, when more is planned for its slaughter day than its facility takes a day, or when plans without kilos keep that from being
+known (XCK-12, `farm.harvest.read.day_loads`; never refused, and only the plans the reader may see are added up). A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
 never refused for lacking one (the source's HRV-05).
@@ -3941,7 +3943,7 @@ last feeding's read of every feeding since the fish came in.
 to 6 letters or digits, stored in capitals, unique among live facilities; the format is the source's and is not
 verified with Mattilsynet), the operator (a supplier of the new category **Slaughter and processing**, which
 keeps that category while it operates a facility), address, municipality, coordinates (both or neither), the
-species it takes (none: every species), capacity in tonnes a day, active or inactive, notes. There is no
+species it takes (none: every species), capacity in tonnes a day (round weight; the harvest plan warns of a day with more), active or inactive, notes. There is no
 "default" facility (HRV-09): every harvest names its own (HRV-08). A facility harvests went to is not deleted
 ("1 harvest record still belongs to it. Set it inactive instead."), and a supplier named as a harvest's transport
 keeps its category and is not deleted either (`Supplier.delete_blockers` asks every SupplierLink, and a link from

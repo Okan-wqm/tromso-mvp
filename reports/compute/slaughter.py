@@ -16,7 +16,7 @@ from django.utils.translation import gettext as _
 
 from farm import organisation
 from farm.handling.fasting import fast_of
-from farm.harvest.read import not_for_food
+from farm.harvest.read import not_for_food, placed
 from farm.models import HandlingPlanItem, Site, SlaughterFacility, StockOperation, Tank
 from farm.models.stock import OperationKind
 from farm.stock import read as stock_read
@@ -49,17 +49,6 @@ def plans():
         cancelled_reason='', batch__is_deleted=False)
         .select_related('unit__production_department__site', 'batch__species', 'facility',
                         'operation__harvest_record__facility'))
-
-
-def placed(item):
-    """THE facility and day a harvest plan counts at (the due list and the report): the plan's, on the slaughter day it
-    gives or the day the fish are to leave; once its harvest is recorded, where and on the day it was, or the slaughter day
-    given when that is later (the fish waited)."""
-    if not item.done:
-        return item.facility, item.slaughter_on or item.date
-    record = getattr(item.operation, 'harvest_record', None)
-    return (record.facility if record is not None else item.facility,
-            max(item.operation.date, item.slaughter_on or item.operation.date))
 
 
 def items_of(facility, period):

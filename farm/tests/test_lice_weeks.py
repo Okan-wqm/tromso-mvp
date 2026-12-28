@@ -20,6 +20,7 @@ class LiceWeeksTestCase(HealthTestCase):
         Site.objects.filter(pk__in=[self.bergen.pk, self.tromso.pk]).update(
             type=Site.Type.SEA_CAGE, lice_area='south', latitude=Decimal('60.1'), longitude=Decimal('5.2'))
         self.north_cage = make_unit('M-01', self.sea)
+        self.t3 = make_unit('T-03', self.hall)
 
     def counted(self, unit, days_ago, females=2, fish=20):
         return LiceCount.objects.create(unit=unit, date=self.day(days_ago), fish_counted=fish, adult_females=females,

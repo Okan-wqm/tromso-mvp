@@ -328,10 +328,11 @@ class WithdrawalTests(HealthTestCase):
         with minimum_withdrawal(0):
             [counted] = self.held()
             self.assertEqual((counted.holds_on(self.day(-170)), counted.holds_on(self.day(-400))), (True, False))
+            self.assertNotIn('record the water temperature', withdrawal.describe(counted))
         text = withdrawal.describe(held)
         self.assertIn('No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › '
                       'Medicines.', text)
-        self.assertNotIn('record the water temperature', text)
+        self.assertIn('for at least 500 degree-days, and those cannot be counted: record the water temperature', text)
         [block] = registry.blocks(self.t1, self.today)
         self.assertEqual((block.until, block.approximate), (None, False))
         # The harvest is warned: an unknown end is never clear.
@@ -814,7 +815,7 @@ class TreatmentServiceTests(HealthTestCase):
             ({'medicine': bath, 'units': [self.t1, self.p1]}, 'units'),
             ({'medicine': bath, 'units': [self.t2]}, 'units'),             # no fish in T-02
             ({'medicine': bath, 'dose_value': Decimal('1')}, 'dose_unit'),
-            ({'medicine': bath, 'amount_value': None, 'amount_unit': 'KILO'}, 'amount_value'),
+            ({'medicine': bath, 'amount_unit': ''}, 'amount_unit'),
         ]
         for fields, field in cases:
             with self.subTest(fields=fields):
@@ -1590,7 +1591,8 @@ class EarliestTodayTests(FrozenClock, TokyoCase):
 
 class LicePageTests(HealthTestCase):
     def test_record_read_void(self):
-        Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE)       # the average is of a site at sea
+        Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE, latitude=Decimal('60.1'),
+                                                      longitude=Decimal('5.2'))      # the average is of a site at sea
         back = reverse('farm:lice_counts')
         response = self.client.post(f"{reverse('farm:lice_record')}?next={back}", {
             'token': str(uuid.uuid4()), 'unit': str(self.t1.pk), 'date': self.day(1).isoformat(),

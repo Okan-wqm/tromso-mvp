@@ -7,10 +7,15 @@ from django.urls import reverse
 
 from core.tests_e2e_story import form_on
 from ..models import Species
+from .helpers import may_record
 from .test_health import HealthTestCase
 
 
 class AssumedTemperatureTests(HealthTestCase):
+    def setUp(self):
+        super().setUp()
+        may_record(self.user, 'view_species', 'change_species')
+
     def saved(self, **temperatures):
         """Saves the salmon's page with these temperatures and returns what the page then says."""
         address = reverse('farm:species_edit', args=[self.salmon.pk])

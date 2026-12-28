@@ -11,10 +11,12 @@ from django.urls import reverse
 
 from core import audit
 from core.models import AuditLog
+from .. import withdrawal_gate
 from ..health import diseases
+from ..health.services import void_event
 from ..models import HealthEvent, StockOperation
 from ..stock import services
-from .helpers import make_facility
+from .helpers import make_facility, may_record
 from .test_health import HealthTestCase
 from .test_stock import make_unit
 
@@ -28,6 +30,7 @@ class ListedDiseaseTestCase(HealthTestCase):
         super().setUp()
         self.other_site = make_unit('M-01', self.sea)               # at Tromso; T-01 and T-02 are Bergen's
         self.facility = make_facility()
+        may_record(self.user, 'view_harvestrecord')
 
     def event(self, diagnosis='isa', days_ago=3, site=None, **fields):
         return HealthEvent.objects.create(site=site or self.bergen, date=self.day(days_ago), kind='vet_visit',
@@ -46,7 +49,7 @@ class ListedDiseaseTestCase(HealthTestCase):
                                         legs=[(target, 100)], reason='density', **fields)
 
     def entry(self, operation):
-        return AuditLog.objects.get(entity_type='stockoperation', entity_id=str(operation.pk), action='create')
+        return AuditLog.objects.get(entity_type='stock operation', entity_id=str(operation.pk), action='create')
 
 
 class ServiceTests(ListedDiseaseTestCase):
@@ -107,7 +110,7 @@ class ServiceTests(ListedDiseaseTestCase):
         self.event('isa', days_ago=5, closed_on=self.today)
         self.event('pd', days_ago=0)
         gone = self.event('bkd')
-        gone.soft_delete(self.user)
+        void_event(self.user, gone, 'Entered twice')
         self.assertFalse(self.harvest(days_ago=1, disease=TICKED).listed_disease_ack)     # a tick not needed is not stored
         self.assertEqual(StockOperation.objects.latest('created_at').mattilsynet_permission, '')
 
@@ -134,7 +137,8 @@ class ServiceTests(ListedDiseaseTestCase):
         death = self.mortality(self.batch, 5, days_ago=1)
         caught = self.harvest()
         for operation, fields in ((death, {'listed_disease_ack': True}), (caught, {'mattilsynet_permission': '2026/1'})):
-            with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
+            with (self.subTest(fields=fields), withdrawal_gate.opened('test: the constraint alone'),
+                  self.assertRaises(IntegrityError), transaction.atomic()):
                 StockOperation.objects.filter(pk=operation.pk).update(**fields)
 
 
@@ -153,8 +157,8 @@ class PageTests(ListedDiseaseTestCase):
                 with self.subTest(address=address, look=look):
                     answer = self.client.get(address, {'ui': look})
                     self.assertContains(answer, said.split(' (')[0])
-                    self.assertContains(answer, '§ 9')
-        self.assertNotContains(self.client.get(reverse('farm:stock_mortality', args=[self.t1.pk])), '§ 9')
+                    self.assertContains(answer, 'until Mattilsynet has ruled the disease out')
+        self.assertNotContains(self.client.get(reverse('farm:stock_mortality', args=[self.t1.pk])), 'ruled the disease out')
 
     def test_the_box_and_the_permission_come_with_the_question_and_the_lists_show_the_answer(self):
         event = self.event()

@@ -310,7 +310,9 @@ class HiddenPlacesTests(PastCellWorld):
             for model, found in rows.items():
                 with self.subTest(person=name, model=model.__name__), sealing.as_viewer(person):
                     seal = sealing.hidden_among(model, [pk for pk, _places in found])
-                    places = sealing.hidden_places(model, [place for _pk, each in found for place in each])
+                    # the treatments' seal has a second parent, the batch a medicine came with (HLT-2): none here has one
+                    places = sealing.hidden_places(model, [place for _pk, each in found for place in each],
+                                                   own=model is Treatment)
                     asked = {pk for pk, each in found if any(place in places for place in each)}
                     self.assertEqual(asked, seal)
                     hidden_somewhere |= bool(seal)

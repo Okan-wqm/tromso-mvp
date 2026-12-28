@@ -131,7 +131,7 @@ class RowTheVetHasSetTests(MinimumTestCase):
                 ({'days': 7}, 500, 7, '7 days (set by the vet: at least 500 degree-days)'),
                 ({'degree_days': 0}, 500, None, '0 degree-days (set by the vet: at least 500 degree-days)'),
                 ({'degree_days': 600}, 600, None, '600 degree-days (set by the vet)'),
-                ({'degree_days': 450, 'safety_margin_pct': 20}, 540, None,
+                ({'degree_days': 450, 'safety_margin_pct': Decimal(20)}, 540, None,
                  '450 degree-days + 20 % safety margin = 540 degree-days (set by the vet)')):
             with self.subTest(values=values):
                 rule = self.rule(**values)

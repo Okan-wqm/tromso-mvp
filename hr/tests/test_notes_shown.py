@@ -46,14 +46,17 @@ class NotesShownTests(PlanCase):
             self.assertNotIn(NOTE, page)
 
     def test_the_week_costs_the_same_for_few_and_many_plans(self):
-        def cost():
+        """HR-C6: the new look asked the database once for each planned day whose plan it is."""
+        def cost(ui):
             self.client.force_login(self.lead)
             with CaptureQueriesContext(connection) as queries:
-                self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat()})
+                self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat(), 'ui': ui})
             return len(queries)
-        cost()                                          # what a first page of the process looks up once
-        few = cost()
+        few = {}
+        for ui in ('classic', 'next'):
+            cost(ui)                                    # what a first page of the process looks up once
+            few[ui] = cost(ui)
         for day in (MON, TUE):
             for person in (self.person, self.in_a):
                 self.raw(day, self.early, person)
-        self.assertEqual(cost(), few)
+        self.assertEqual({ui: cost(ui) for ui in few}, few)

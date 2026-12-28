@@ -1,4 +1,4 @@
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core import listprops as L
@@ -19,7 +19,7 @@ class RecipientRuleResource(Resource):
     url_prefix = 'alarms/recipients'
     list_template = 'alarms/recipientrule_list.html'
     # The page's safety lines, one template for every look: whether the alarms are checked and sent, then its notices
-    # (nothing is sent; a rule that names people without Oversee). The classic list draws them in its `above` and
+    # (nothing is sent; a rule that names people without Oversee; a time nobody is on shift) and who would be told now. The classic list draws them in its `above` and
     # `notice` blocks, the new look above its list (landing review 5, N7).
     list_above_next = 'alarms/_recipient_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/recipientrule_list.html).
@@ -35,7 +35,9 @@ class RecipientRuleResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {'connected': read.connected(), 'outsiders': read.rules_naming_outsiders()}
+        now = timezone.now()
+        return objects, {'connected': read.connected(), 'outsiders': read.rules_naming_outsiders(),
+                         'told': read.told_now(request.user, now), 'told_at': now, 'empty_shifts': read.empty_shifts(now)}
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -81,6 +83,7 @@ class SeverityPolicyResource(Resource):
     SETTINGS = (('on', _('Raise after (seconds)'), 'on_delay_seconds'), ('off', _('Clear after (seconds)'), 'off_delay_seconds'),
                 ('escalate', _('Escalate after (minutes)'), 'escalation_minutes'),
                 ('repeat', _('Tell again after (minutes)'), 'repeat_minutes'),
+                ('shift', _('Warn of an empty shift ahead (days)'), 'shift_ahead_days'),
                 ('attempts', _('Delivery attempts'), 'delivery_attempts'), ('retry', _('Retry after (seconds)'), 'retry_seconds'),
                 ('snooze', _('Longest snooze (minutes)'), 'shelve_max_minutes'),
                 ('flood', _('A flood from (alarms)'), 'flood_count'), ('window', _('Flood window (seconds)'), 'flood_window_seconds'),

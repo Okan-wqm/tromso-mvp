@@ -223,6 +223,14 @@ def team(user, day=None, realm=None):
     return (people.filter(in_realm(realm, day)) if realm is not None else people).order_by(*by_name())
 
 
+def duty_known(user, accounts):
+    """Those of `accounts` (ids) of whom `user` may know whether they are on shift now: with the right to read the schedule
+    or the attendance, the people they reach today (`team`)."""
+    if not accounts or not (user.has_perm('hr.view_shiftassignment') or user.has_perm('hr.view_attendancerecord')):
+        return set()
+    return set(team(user).filter(user__in=accounts).values_list('user', flat=True))
+
+
 def can_reach(user, employee, day=None):
     return team(user, day).filter(pk=employee.pk).exists()
 

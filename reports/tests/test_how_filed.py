@@ -8,6 +8,8 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
+from farm.stock import services as stock_services
+
 from .. import services
 from ..kinds import KINDS
 from ..models import Channel, OpenQuestion, Report, ReportKind
@@ -24,6 +26,12 @@ class HowItIsFiledTests(ReportTestCase):
         report.refresh_from_db()
         return services.submit(self.user, report, submitted_at=at, channel=channel, reference=reference,
                                version=report.version, content_sha256=previewed(report))
+
+    def escape(self):
+        """A notice of 20 fish that escaped from the sea site on 20.10.2026."""
+        batch = self.stock(self.m1, 3000, '200', day(9, 25))
+        found = stock_services.record_escape(self.user, unit=self.m1, batch=batch, day=day(10, 20), count=20, cause='A hole')
+        return self.report('escape', site=self.sea, occurred_on=day(10, 20), escape=found.escape_record)
 
     def page(self, report, name='report_detail', **query):
         return self.client.get(reverse(f'reports:{name}', args=[report.pk]), query)
@@ -50,14 +58,15 @@ class HowItIsFiledTests(ReportTestCase):
     def test_the_dialog_starts_on_the_way_the_authority_takes_it(self):
         for kind, period, way in (('biomass', OCTOBER, 'api'), ('smolt', OCTOBER, 'altinn'), ('escape', None, 'form'),
                                   ('site_emptied', None, None)):
-            report = self.report(kind, period, site=self.sea if kind == 'biomass' else self.hatchery,
-                                 **({} if period else {'occurred_on': day(10, 20)}))
+            report = self.escape() if kind == 'escape' else self.report(
+                kind, period, site=self.sea if kind == 'biomass' else self.hatchery,
+                **({} if period else {'occurred_on': day(10, 20)}))
             field = self.page(report).context['submit_form']['channel']
             self.assertEqual(field.initial, way, kind)
             self.assertEqual(field.field.choices[0], ('', '---------'), kind)      # never one nobody chose
 
     def test_an_escape_is_filed_on_the_authoritys_own_site(self):
-        report = self.report('escape', site=self.sea, occurred_on=day(10, 20))
+        report = self.escape()
         shown = self.page(report)
         self.assertContains(shown, 'FD-1019')
         self.assertNotContains(shown, 'Altinn: ')

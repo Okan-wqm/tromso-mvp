@@ -35,7 +35,8 @@ class WrongNumberTests(ReportTestCase):
         self.facility.save()
         result = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, WEEK_47))
         self.assertIn(f'{WRONG} is not a Norwegian organisation number', ' '.join(result.problems))
-        self.assertIn('Correct it on Fjord Slakteri AS, which files for', ' '.join(result.problems))
+        self.assertIn('Correct it on Fjord Slakteri AS (FSL), which files for Fjord Slakteri (M123) (Purchasing › Suppliers).',
+                      ' '.join(result.problems))
         self.assertEqual(result.content['facility']['organisation_number'], WRONG)
 
     def test_one_filed_before_the_check_was_asked_needs_no_correction(self):

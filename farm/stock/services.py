@@ -343,7 +343,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             before = read.unit_counts(list(units))
             looks_wrong = [] if answer is None else unusual.questions(
                 kind, day, entries, answer, earliest_today(units.values()),
-                species=new_batch.fields['species'] if new_batch is not None else None)
+                species=new_batch.fields['species'] if new_batch is not None else None, by=user)
             if new_batch is not None:
                 stocked = new_batch.input_date or day
                 batch = Batch(**new_batch.fields, code=next_code(Batch, f'B-{stocked.year}-'), input_date=stocked,

@@ -193,6 +193,13 @@ class RecordedTwiceTests(AtOnceCase, UnusualCase):
         self.assertGoesOn(url, data, 'by kari')
         self.assertEqual(self.fish(self.t1), 1000 - 10 - 11 - 10 - 10 - 10)
 
+    def test_as_many_dead_of_another_cause_by_the_same_person_are_not_the_same_fish(self):
+        """The day's dead sorted by cause, five of each: the authority wants them so, and each was asked about."""
+        for cause in ('infection', 'egg_fry', 'injury'):
+            self.assertSaved('mortality', count='5', cause=cause)
+        said, *_rest = self.asked('mortality', count='5', cause='injury')
+        self.assertIn('The same is recorded already: Mortality', said[0])
+
     def test_a_voided_one_and_a_weighing_are_not_asked_about(self):
         dead = services.record_mortality(self.other, unit=self.t1, batch=self.batch, day=self.day(1), count=10,
                                          cause='disease')

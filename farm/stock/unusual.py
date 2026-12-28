@@ -47,10 +47,10 @@ class Answer:
     opened: date | None = None
 
 
-def questions(kind, day, entries, answer, today, species=None):
+def questions(kind, day, entries, answer, today, species=None, by=None):
     """What looks typed wrong of an operation about to be written: a list of `() -> words`, each said in the language of
     whoever reads it. Read before its rows are written: the book and the estimate are those without it. `species`: a
-    stocking's, whose batch is not there yet."""
+    stocking's, whose batch is not there yet; `by`: who writes it."""
     found = []
     if answer.opened is not None and day == answer.opened < today:
         found.append(lambda: _('This was opened on %(opened)s and is still dated that day; today is %(today)s. Change the '
@@ -69,7 +69,7 @@ def questions(kind, day, entries, answer, today, species=None):
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
             found.append(_sample(entry, day, book[_key(entry)]))
     found.extend(_weights(kind, day, entries, book))
-    found.extend(_twice(kind, day, entries, species))
+    found.extend(_twice(kind, day, entries, species, by))
     return found
 
 
@@ -210,8 +210,13 @@ def _fish(lines, species):
                    for line in lines if line.reason != AdjustmentReason.UNACCOUNTED_LOSS)
 
 
-def _twice(kind, day, entries, species):
-    """The live operations that recorded the very same fish of that day."""
+def _reasons(lines):
+    return sorted(line.reason for line in lines if line.count_delta < 0)
+
+
+def _twice(kind, day, entries, species, by):
+    """The live operations that recorded the very same fish of that day. Not the same: as many fish the same person records
+    for another reason, who sorts the day's dead by their cause; someone else's of another cause may be the same fish."""
     if not any(entry.count_delta for entry in entries):
         return []
     recorded = (StockOperation.objects.filter(kind=kind, date=day, movements__unit__in={entry.unit.pk for entry in entries})
@@ -221,6 +226,8 @@ def _twice(kind, day, entries, species):
     for operation in recorded:
         lines = list(operation.movements.all())
         if species is not None and {line.batch.species_id for line in lines} != {species.pk}:
+            continue
+        if by is not None and operation.created_by_id == by.pk and _reasons(lines) != _reasons(entries):
             continue
         if _fish(lines, species) == _fish(entries, species):
             found.append(_again(operation, entries))

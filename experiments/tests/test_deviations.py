@@ -12,6 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
+from core.dates import day_name
 from farm.feeding import assignments, services as feeding_services
 from farm.handling import check
 from farm.models import Feed, ProtocolAssignment, Site, Tank
@@ -106,7 +107,7 @@ class TransferTests(DeviationCase):
         moves = self.found('transfer')
         self.assertEqual([(item.cell.unit.code, item.first, item.last) for item in moves],
                          [('T-01', self.day(8), self.day(8))])
-        self.assertEqual(moves[0].text, f'100 fish were moved from T-01 to T-03 on {self.day(8).isoformat()}, between two '
+        self.assertEqual(moves[0].text, f'100 fish were moved from T-01 to T-03 on {day_name(self.day(8))}, between two '
                                         'replicates.')
         # and the batch that came into T-03 is read as a batch that came in
         self.assertEqual([(item.code, item.cell.unit.code) for item in self.found()],
@@ -119,8 +120,8 @@ class TransferTests(DeviationCase):
         self.move(self.tanks[7], batch, self.tanks[3], 30, days_ago=6)
         moves = self.found('transfer')
         self.assertEqual([item.text for item in moves], [
-            f'50 fish were moved from T-02 to T-07 on {self.day(7).isoformat()}, and T-07 is not a tank of the experiment.',
-            f'30 fish were moved from T-08 to T-04 on {self.day(6).isoformat()}, and T-08 is not a tank of the '
+            f'50 fish were moved from T-02 to T-07 on {day_name(self.day(7))}, and T-07 is not a tank of the experiment.',
+            f'30 fish were moved from T-08 to T-04 on {day_name(self.day(6))}, and T-08 is not a tank of the '
             'experiment.'])
         self.assertEqual([item.cell.unit.code for item in moves], ['T-02', 'T-04'])
 
@@ -139,7 +140,7 @@ class TransferTests(DeviationCase):
                               Experiment.objects.get(pk=self.trial.pk).version)
         self.move(self.tanks[0], self.batches[0], self.tanks[2], 100, days_ago=0)
         self.assertEqual([(item.cell.unit.code, item.text) for item in self.found('transfer')], [
-            ('T-01', f'100 fish were moved from T-01 to T-03 on {self.today.isoformat()}, and T-03 was not in the experiment '
+            ('T-01', f'100 fish were moved from T-01 to T-03 on {day_name(self.today)}, and T-03 was not in the experiment '
                      'that day.')])
 
     def test_a_move_back_to_the_tank_the_replicate_left_long_ago_is_read(self):
@@ -151,7 +152,7 @@ class TransferTests(DeviationCase):
         self.stock(self.tanks[4], count=800, weight='60', days_ago=8)
         self.move(self.tanks[4], read_batch(self.tanks[4]), self.tanks[0], 50, days_ago=2)
         self.assertEqual([item.text for item in self.found('transfer')], [
-            f'50 fish were moved from T-05 to T-01 on {self.day(2).isoformat()}, and T-01 was not in the experiment that '
+            f'50 fish were moved from T-05 to T-01 on {day_name(self.day(2))}, and T-01 was not in the experiment that '
             'day.'])
 
     def test_a_voided_transfer_is_not_read(self):
@@ -203,7 +204,7 @@ class RationTests(DeviationCase):
         self.assertEqual([(item.cell.unit.code, item.first, item.last, item.about) for item in found],
                          [('T-01', self.day(5), self.today, 'High protein')])
         self.assertEqual(found[0].text, 'The ration of T-01 follows High protein, though Low protein is the diet of its '
-                                        f'group, from {self.day(5).isoformat()} to {self.today.isoformat()}.')
+                                        f'group, from {day_name(self.day(5))} to {day_name(self.today)}.')
 
     def test_a_tank_whose_diet_row_was_ended_has_no_protocol_for_the_days_after(self):
         row = ProtocolAssignment.objects.get(unit=self.tanks[1], notes__startswith=self.trial.code)
@@ -212,7 +213,7 @@ class RationTests(DeviationCase):
         self.assertEqual([(item.cell.unit.code, item.first, item.last, item.about) for item in found],
                          [('T-02', self.today, self.today, '')])
         self.assertEqual(found[0].text, 'No feeding protocol reaches T-02, though Low protein is the diet of its group, '
-                                        f'from {self.today.isoformat()} to {self.today.isoformat()}.')
+                                        f'from {day_name(self.today)} to {day_name(self.today)}.')
 
     def test_separate_runs_of_days_are_separate_deviations(self):
         ProtocolAssignment.objects.create(protocol=self.high, unit=self.tanks[0], batch=self.batches[0], valid_from=self.day(9),

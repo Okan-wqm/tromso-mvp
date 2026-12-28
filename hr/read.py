@@ -780,6 +780,91 @@ def _averages(user, employees, start, realm):
     return found
 
 
+# ---- the hours worked ----------------------------------------------------------------------------------------------
+@dataclass
+class HoursWeek:
+    """One person's week of presence: the minutes between clock-in and clock-out of its closed stretches. A stretch still
+    open has no time yet and a forgotten clock-out never had one: they are counted beside the minutes, never in them."""
+    start: date
+    minutes: int = 0
+    stretches: int = 0
+    open: int = 0
+    forgotten: int = 0
+
+    @property
+    def hours(self):
+        return Decimal(self.minutes) / 60
+
+    @property
+    def complete(self):
+        return not self.open and not self.forgotten
+
+
+@dataclass
+class HoursRow:
+    employee: object
+    weeks: list
+
+    @property
+    def total(self):
+        """The period's sum, as a week is: with what is open or forgotten in it."""
+        return HoursWeek(self.weeks[0].start, sum(week.minutes for week in self.weeks),
+                         sum(week.stretches for week in self.weeks), sum(week.open for week in self.weeks),
+                         sum(week.forgotten for week in self.weeks))
+
+
+@dataclass
+class Hours:
+    weeks: list            # the Mondays
+    last: date
+    rows: list
+    total: int
+    page: int
+    pages: int
+
+
+def hours_worked(user, first, last, query='', page=1, per_page=50, realm=None):
+    """The hours each person was present, a week at a time (the Working Environment Act § 10-7 asks for an overview of what
+    each employee has worked), over the whole weeks from the one of `first` to the one of `last`: from the closed stretches
+    the viewer reaches (hr.scope.stretches, as the Attendance page), each in the week of the day it is a day's work of
+    (`presence_days_of`: a night begun on Sunday is Sunday's). Nothing is stored and breaks are not taken off: a stretch does
+    not say whether one was held. `per_page` None: everyone, for the file."""
+    first, last = rules.monday(first), rules.monday(last) + timedelta(days=6)
+    zone, now = zone_of(None), timezone.now()
+    # a day either side: the day a stretch belongs to is the site's or the shift's, not the company's
+    records = scope.stretches(user, governed(AttendanceRecord.objects.filter(
+        clock_in__gte=clock.start_of_day(first - timedelta(days=1), zone),
+        clock_in__lt=clock.start_of_day(last + timedelta(days=3), zone))), realm)
+    if query:
+        records = records.filter(person_match(query, 'employee__'))
+    people = Employee.objects.filter(pk__in=records.values('employee')).select_related('user').order_by(*by_name())
+    paginator = Paginator(people, per_page or max(people.count(), 1))
+    shown = paginator.get_page(page)
+    limit, mondays = SchedulingSettings.get().forgotten_after_hours, [
+        first + timedelta(weeks=n) for n in range((last - first).days // 7 + 1)]
+    stretches = defaultdict(list)
+    for pk, start, end in records.filter(employee__in=[person.pk for person in shown]).values_list(
+            'employee', 'clock_in', 'clock_out'):
+        stretches[pk].append((start, end))
+    days = presence_days_of({pk: [start for start, _end in found] for pk, found in stretches.items()})
+    rows = []
+    for person in shown:
+        weeks = {monday: HoursWeek(monday) for monday in mondays}
+        for start, end in stretches[person.pk]:
+            week = weeks.get(rules.monday(days[person.pk][start]))
+            if week is None:
+                continue
+            week.stretches += 1
+            if end is not None:
+                week.minutes += clock.minutes(start, end)
+            elif rules.forgotten(start, end, now, limit):
+                week.forgotten += 1
+            else:
+                week.open += 1
+        rows.append(HoursRow(person, list(weeks.values())))
+    return Hours(mondays, last, rows, paginator.count, shown.number, paginator.num_pages)
+
+
 PRODUCTION_ROOT = 'production_root'
 PEOPLE_READER = 'hr.view_employee'     # who may read people at all; names and titles on the chart are for them only
 

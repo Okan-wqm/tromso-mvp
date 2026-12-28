@@ -1,6 +1,7 @@
 {% extends "crud/list.html" %}
 {% load i18n crud assets hr dates %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}">{% endblock %}
+{% block above %}{% include "hr/_attendance_above.html" %}{% endblock %}
 {% block search_placeholder %}{% trans "Search by name or number" %}{% endblock %}
 {% block filters %}
 <form method="get" class="toolbar-filter">

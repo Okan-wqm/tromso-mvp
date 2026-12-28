@@ -2,6 +2,7 @@
 team overview and the organisation chart. Each is served in Company › HR and again under Production › Team (core.crud.Mount):
 the request carries the mount, the reads take its realm, and every link and return stays in it."""
 import uuid
+from datetime import timedelta
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -13,7 +14,7 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_POST
 
-from core import dialogs, navigation, query, stack
+from core import csvfile, dialogs, navigation, query, stack
 from core.crud import done, mount_of, mounted_name
 from core.dates import read_day
 from core.ui import is_next
@@ -321,6 +322,46 @@ def team_overview(request):
         return render(request, 'hr/overview_next.html', {**context, 'rows_next': [(row, _meter(row, row.standard_minutes))
                                                                                   for row in found.rows]})
     return render(request, 'hr/overview.html', context)
+
+
+HOURS_WEEKS = 4            # the weeks the page opens with, the running one the last
+HOURS_MOST = 53            # the most weeks one page or file holds (a year), so a mistyped year reads no more
+
+
+def hours_worked(request):
+    """Hours worked: the presence of the viewer's people, week by week (`?from=`, `?to=`, `?q=`, `?page=`), and the same
+    as a file (`?format=csv` for a program, `?format=excel` for a spreadsheet), of every person the search finds."""
+    if not request.user.has_perm('hr.view_attendancerecord'):
+        raise PermissionDenied
+    today = site_today(None)
+    last = read_day(request.GET.get('to', ''), request) or today
+    first = read_day(request.GET.get('from', ''), request) or last - timedelta(weeks=HOURS_WEEKS - 1)
+    first = min(first, last)
+    cut = rules.monday(last) - timedelta(weeks=HOURS_MOST - 1)
+    shortened, first = first < cut, max(first, cut)
+    searched, realm = request.GET.get('q', '').strip(), scope.realm_for(request)
+    wanted = request.GET.get('format', '')
+    if wanted in ('csv', 'excel'):
+        found = read.hours_worked(request.user, first, last, searched, per_page=None, realm=realm)
+        return csvfile.answer(_hours_rows(found), f'hours-{found.weeks[0].isoformat()}-{found.last.isoformat()}', wanted == 'excel')
+    found = read.hours_worked(request.user, first, last, searched, query.number(request.GET.get('page', ''), least=1) or 1,
+                              realm=realm)
+    place = navigation.page(mounted_name('hr:attendancerecord_list', mount_of(request)))
+    return render(request, 'hr/hours_next.html' if is_next(request) else 'hr/hours.html', {
+        'title': _('Hours worked'), 'eyebrow': f'{place.heading} · {place.entry.label}', 'base_template': 'app_base.html',
+        'hours': found, 'first': found.weeks[0], 'last': found.last, 'query': searched, 'shortened': shortened,
+        'most': HOURS_MOST, 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
+
+
+def _hours_rows(found):
+    """The file: one line per person and week, a person's empty weeks too. The hours are the closed stretches'; the open
+    and the forgotten ones stand in columns of their own, so a sum over the file is never taken for a complete one."""
+    yield ('employee_number', 'employee', 'week', 'week_start', 'hours', 'stretches', 'still_open', 'forgotten_clock_out')
+    for row in found.rows:
+        for week in row.weeks:
+            year, number, _day = week.start.isocalendar()
+            yield (csvfile.Name(row.employee.employee_number), csvfile.Name(row.employee.full_name), f'{year}-W{number:02}',
+                   week.start.isoformat(), round(week.hours, 2), week.stretches, week.open, week.forgotten)
 
 
 def _meter(row, standard):

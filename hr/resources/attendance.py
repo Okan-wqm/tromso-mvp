@@ -31,6 +31,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
     url_prefix = 'hr/time/attendance'
     mounts = (Mount(scope.PRODUCTION, 'production/team/attendance'),)
     list_template = 'hr/attendance_list.html'
+    list_above_next = 'hr/_attendance_above.html'
     page_size = 50
     icon = 'user-check'
     private_fields = tuple(services.PRIVATE_PUNCH)

@@ -32,7 +32,7 @@ from farm.models.site import zone_of
 from . import design as design_module, rawdata, read, sealing, services, words
 from .dialogs import findings_blocks
 from .forms import (
-    CopyForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
+    CopyForm, EndForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
     place_rows, places_forms,
 )
 from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateUnit,
@@ -234,6 +234,11 @@ class ExperimentResource(Resource):
             'rows': rows}
 
     @classmethod
+    def recorded(cls, obj):
+        """As every record's, with a copy's words that are still its source's sealed with the source."""
+        return services.sealed_with_source(obj, super().recorded(obj))
+
+    @classmethod
     def detail_extras(cls, request, experiment):
         """The read page: the details, and one of its three parts (`?tab=`): the Overview (where the experiment is in its
         days, what is wrong with a draft or what a started one deviated from, and a replicate a row with its figures read from
@@ -247,6 +252,9 @@ class ExperimentResource(Resource):
         tab = tab if tab in offered else offered[0]
         cls.log_read(request, experiment, TAB_PARTS.get(tab, ''))
         today = sealing.today(experiment.site)
+        # what the team does with a running experiment (its tanks leave, it ends): never offered to a share (EXP-12)
+        can_amend = (experiment.status == Status.RUNNING and request.user.has_perm(cls.perm('change'))
+                     and sealing.in_team(experiment))
         extras = {
             'tab': tab, 'tabs': [(key, READ_TABS[key], f'?tab={key}') for key in offered],
             'parts': parts, 'is_lead': lead, 'in_team': sealing.in_team(experiment),
@@ -256,7 +264,11 @@ class ExperimentResource(Resource):
             'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
             'can_start': request.user.has_perm(cls.perm('change')) and experiment.status == Status.DRAFT
             and not experiment.is_template and sealing.in_team(experiment),
-            'phase': read.progress(experiment, today), 'today': today}
+            'can_end': can_amend, 'end_url': reverse('experiments:experiment_end', args=[experiment.pk]),
+            'phase': read.progress(experiment, today), 'today': today,
+            # through the seal, never `experiment.copied_from`: a copy may be open while its source is not
+            'source': Experiment.all_objects.filter(pk=experiment.copied_from_id).first()
+            if experiment.copied_from_id else None}
         if tab == 'overview':
             extras['rows'] = read.overview(experiment, today)
             if experiment.status == Status.DRAFT and not experiment.is_template:
@@ -267,7 +279,6 @@ class ExperimentResource(Resource):
             extras['looked'] = AccessEvent.objects.filter(entity_type=cls.entity_type(),
                                                           entity_id=str(experiment.pk))[:200]
         elif tab == 'data':
-            can_amend = experiment.status == Status.RUNNING and request.user.has_perm(cls.perm('change'))
             extras['raw_data_url'] = reverse('experiments:experiment_raw_data', args=[experiment.pk])
             extras['tanks'] = [{'data': item, 'links': data_links(request.user, item.cell),
                                 'actions': amend_links(experiment, item.cell) if can_amend and item.cell.last >= today
@@ -296,13 +307,14 @@ class ExperimentResource(Resource):
                 'design_url': reverse('experiments:experiment_design', args=[experiment.pk]),
                 'places_form': places_form, 'places': place_forms, 'span': window,
                 'cells': read.cells(experiment) if frozen else [],
+                'kept': [] if frozen else [words.kept_place(cell) for cell in services.kept_places(experiment)],
                 'allocation': allocation_banner(experiment), 'error_df': read.error_df(experiment),
                 'places_url': reverse('experiments:experiment_places', args=[experiment.pk]),
                 'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),
                 'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk])}
 
     next_extras = frozenset({'design_form', 'factors', 'groups', 'frozen', 'findings', 'table', 'add_factor', 'design_url',
-                             'places_form', 'places', 'span', 'cells', 'allocation', 'error_df', 'places_url', 'start_url',
+                             'places_form', 'places', 'span', 'cells', 'kept', 'allocation', 'error_df', 'places_url', 'start_url',
                              'copy_url'})
 
     @classmethod
@@ -327,6 +339,7 @@ class ExperimentResource(Resource):
                 path(f'{p}/<uuid:pk>/design/', ExperimentDesignView.as_view(resource=cls), name='experiment_design'),
                 path(f'{p}/<uuid:pk>/places/', ExperimentPlacesView.as_view(resource=cls), name='experiment_places'),
                 path(f'{p}/<uuid:pk>/start/', ExperimentStartView.as_view(resource=cls), name='experiment_start'),
+                path(f'{p}/<uuid:pk>/end/', ExperimentEndView.as_view(resource=cls), name='experiment_end'),
                 path(f'{p}/<uuid:pk>/copy/', ExperimentCopyView.as_view(resource=cls), name='experiment_copy'),
                 path(f'{p}/<uuid:pk>/sharing/', ExperimentSharingView.as_view(resource=cls), name='experiment_sharing'),
                 path(f'{p}/<uuid:pk>/sharing/<int:share>/revoke/', ExperimentRevokeView.as_view(resource=cls),
@@ -433,6 +446,7 @@ def places_panel(experiment, extra):
                 formpanels.grid(places, [words.REPLICATE, words.TANKS, words.ADD_THE_TANKS_OF_A_SYSTEM, words.FROM, words.UNTIL],
                                 lambda row: [[row['tanks']], [row['system']], [row['first']], [row['last']]],
                                 legend=words.REPLICATE, empty_text='', head=lambda row: row.label),
+                *(formpanels.notice(said) for said in extra.get('kept', ())),
                 formpanels.fields(form['note'])],
                 hidden=[form['version']], errors=[*form.non_field_errors(), *places.non_form_errors()],
                 actions=[formpanels.button(words.SAVE_PLACES, 'action', 'save', primary=True)])]
@@ -442,7 +456,11 @@ def places_panel(experiment, extra):
 def allocation_banner(experiment):
     """How the tanks were given to the replicates, as the Places tab says it (nothing, while they have not been)."""
     if experiment.allocation_method == AllocationMethod.RANDOMISED:
-        return gettext('Randomised, seed %(seed)d.') % {'seed': experiment.allocation_seed}
+        said = gettext('Randomised, seed %(seed)d.') % {'seed': experiment.allocation_seed}
+        if experiment.allocation_deal is None:                       # dealt before the list was kept (migration 0014)
+            return f"{said} {gettext('The codes the tanks had that day are in the activity log.')}"
+        return '%s %s' % (said, gettext('Dealt, with the codes of that day: %(deal)s.') % {'deal': '; '.join(
+            f"{row['group']} R{row['number']}: {row['code']}" for row in experiment.allocation_deal)})
     if experiment.allocation_method == AllocationMethod.MANUAL:
         return gettext('Placed by hand: %(reason)s') % {'reason': experiment.allocation_note}
     return ''
@@ -637,7 +655,8 @@ class ExperimentCopyView(ResourceView):
 
 class ExperimentAmendView(ResourceView):
     """A tank of a running experiment leaves or is replaced (the change permission): a dialog with the tank, its replicate and
-    its days, the fields of its form and the reason, which is asked (experiments.services.release_unit, replace_unit)."""
+    its days, the fields of its form and the reason, which is asked (experiments.services.release_unit, replace_unit). The day
+    offered is today, or the tank's first day in the experiment while that is ahead."""
 
     action = 'change'
     template = 'experiments/experiment_amend.html'
@@ -650,6 +669,7 @@ class ExperimentAmendView(ResourceView):
 
     def page(self, form, experiment, placement, status=200):
         context = self.context(form=form, object=experiment, placement=placement, heading_text=self.heading,
+                               leaving=read.leaving(experiment, [placement]),
                                back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]) + '?tab=data')
         response = dialogs.page(self.request, self.template, {
             **context, 'heading': self.heading, 'eyebrow': f'{context["group"]} · {experiment.code}'})
@@ -660,7 +680,7 @@ class ExperimentAmendView(ResourceView):
         experiment = self.get_object(pk)
         row = self.get_placement(experiment, placement)
         today = sealing.today(experiment.site)
-        return self.page(self.form(experiment, row, initial={'version': experiment.version, **self.initial(today)}),
+        return self.page(self.form(experiment, row, initial={'version': experiment.version, **self.initial(max(today, row.from_on))}),
                          experiment, row)
 
     def post(self, request, pk, placement):
@@ -684,8 +704,8 @@ class ExperimentReleaseView(ExperimentAmendView):
     heading = _('Release a tank')
     done_text = _('%(tank)s left “%(experiment)s”.')
 
-    def initial(self, today):
-        return {'last_day': today}
+    def initial(self, day):
+        return {'last_day': day}
 
     def form(self, experiment, placement, data=None, initial=None):
         return ReleaseForm(data, initial=initial)
@@ -694,12 +714,52 @@ class ExperimentReleaseView(ExperimentAmendView):
         services.release_unit(user, row, data['last_day'], data['reason'], data['version'])
 
 
+class ExperimentEndView(ResourceView):
+    """A running experiment is ended (the change permission; its team, as a release): what ending does, the fish that stay in its
+    tanks and what opens, the last day and the reason while tanks are booked after today (experiments.services.end)."""
+
+    action = 'change'
+    template = 'experiments/experiment_end.html'
+
+    def page(self, form, experiment, placed, status=200):
+        heading = gettext('End the experiment')
+        context = self.context(form=form, object=experiment, placed=placed, heading_text=heading,
+                               leaving=read.leaving(experiment, placed or services.last_placed(experiment)),
+                               back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]))
+        response = dialogs.page(self.request, self.template, {
+            **context, 'heading': heading, 'eyebrow': f'{context["group"]} · {experiment.code}'})
+        response.status_code = status
+        return response
+
+    def get(self, request, pk):
+        experiment = self.get_object(pk)
+        placed = services.still_placed(experiment)
+        return self.page(EndForm(still_placed=bool(placed), initial={
+            'version': experiment.version, 'last_day': sealing.today(experiment.site)}), experiment, placed)
+
+    def post(self, request, pk):
+        experiment = self.get_object(pk)
+        placed = services.still_placed(experiment)
+        form = EndForm(request.POST, still_placed=bool(placed))
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                services.end(request.user, experiment, data.get('last_day'), data['reason'], data['version'])
+            except ValidationError as error:
+                for message in error.messages:
+                    form.add_error(None, message)
+            else:
+                messages.success(request, gettext('“%(experiment)s” ended.') % {'experiment': experiment})
+                return done(request, reverse(self.resource.url_name('detail'), args=[pk]))
+        return self.page(form, experiment, placed, status=422)
+
+
 class ExperimentReplaceView(ExperimentAmendView):
     heading = _('Replace a tank')
     done_text = _('%(tank)s was replaced in “%(experiment)s”.')
 
-    def initial(self, today):
-        return {'from_day': today}
+    def initial(self, day):
+        return {'from_day': day}
 
     def form(self, experiment, placement, data=None, initial=None):
         return ReplaceForm(data, initial=initial, experiment=experiment, leaving=placement.unit)
@@ -803,9 +863,14 @@ class ExperimentSharingView(ResourceView):
     def post_audience(self, request, experiment):
         form = AudienceForm(request.POST)
         if form.is_valid():
-            services.set_audience(request.user, experiment, form.cleaned_data['audience'])
-            messages.success(request, gettext('Saved.'))
-            return done(request, reverse('experiments:experiment_sharing', args=[experiment.pk]))
+            try:
+                services.set_audience(request.user, experiment, form.cleaned_data['audience'])
+            except ValidationError as error:
+                for message in error.messages:
+                    form.add_error(None, message)
+            else:
+                messages.success(request, gettext('Saved.'))
+                return done(request, reverse('experiments:experiment_sharing', args=[experiment.pk]))
         return self.page(ShareForm(), experiment, status=422, audience_form=form)
 
 

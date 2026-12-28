@@ -116,8 +116,8 @@ def batches():
 def parts(request, batch):
     """(Part of each unit the batch is in now, by unit code; its production plan or None)."""
     from ..resources.harvest_plan import _plan_date, share_row
-    unit_ids = stock_read.present('unit_id', batch_id=batch.pk).values('unit_id')
-    units = list(Tank.objects.filter(pk__in=unit_ids).select_related('production_department__site').order_by('code'))
+    units = list(Tank.objects.filter(pk__in=stock_read.fish_of_batch(batch.pk))
+                 .select_related('production_department__site').order_by('code'))
     stock = stock_read.stock_of(units)
     shares = [(unit, share) for unit in units for share in (stock[unit.pk].counted if unit.pk in stock else ())
               if share.batch.pk == batch.pk]

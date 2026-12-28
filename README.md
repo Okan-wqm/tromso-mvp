@@ -599,10 +599,12 @@ with "part of the batch is in confidential work", the stay's (and its losses, th
 stay is in confidential work" when a line of the stay lies in a confidential cell they may not read, a past one too (a
 trial tank's fish that stayed after the trial: REVIEW-1 M5; the count of fish there now is the tank's stock, shown as for
 any tank out of a cell; `farm.stock.read.LinesSeen`: one grouped statement, only for a person from whom work is hidden,
-and only when such a figure is shown, read as the person the stock was read for). Not closed: `stock_of` finds a unit's
-batches through the lines the person may read, so a tank all of whose lines are hidden from them reads as empty when it
-is asked alone (a monitoring page of that tank only) and stocked beside a unit that holds a line of the same batch they
-may read (Production units, the hall's page). A row
+and only when such a figure is shown, read as the person the stock was read for). **Whether a unit holds fish, and how many,
+is read as stored** (`farm.stock.read.fish_now`), whoever asks: a tank released from a confidential experiment with its fish
+in it never reads as empty to a person outside it, and its fish of a batch they may not see are said as "In confidential work
+— fish data not shared" (`withheld`), on Production units, the stock dialogs and the feeding dialog, never by batch or count.
+Such a unit is never stocked, resized, set to a status of a unit without fish or deleted as empty. The first line of the
+batch recorded in the open (a weighing, a count, a death) opens the unit's fish to everyone. A row
 picked (accent tint and bar) and a row over its max biomass (amber, an "Over" mark, a rust bar) look
 different. A unit holding lots of one species further apart in weight than the species' size limit (stocked with the
 acknowledgement, or weighed apart since) has a warning chip by its code, on this page and on the Meal board, at the
@@ -4990,22 +4992,30 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   tanks to one replicate) and a seed, dealt by the fixed method `sha256_v1` (`experiments/allocation.py`: the items sorted by the
   SHA-256 of "seed:code", the i-th taking the i-th replicate in the order of the groups and the replicate numbers; fixed test
   vectors guard it, and it is not `random.shuffle(seed)`, which only `random()` of Python's generators keeps stable across
-  versions); the method and the seed are stored with the placements, so the deal can be repeated and checked. Or **by hand**: a row
+  versions); the method, the seed and what was dealt with the codes of that day (`allocation_deal`: replicate, tank or system,
+  code) are stored with the placements and said on the tab, so the deal can be repeated and checked though a tank is renamed
+  later (a deal made before migration 0014 has no list: its codes are in the activity log). Or **by hand**: a row
   a replicate with its tanks (a multiple choice), "add the tanks of a system" (the tanks of the system and of the systems nested in
-  it are added; a system is never stored, only a shortcut, because `Tank.system` changes and keeps no history) and a reason, which is
+  it are added, and the system is booked whole with them: no tank joins or leaves it, and no system is put under or above it,
+  while it is booked; the tank's and the system's forms say until when, never by what) and a reason, which is
   needed (a placement that is not randomised is registered as "placed by hand: why"). A banner says which. A tank another
-  experiment holds on those days (drafts included: a draft reserves its tanks) is shown with that experiment's number and cannot
-  be chosen. Both are one transaction that locks the tanks (primary-key order) and then the experiment, refuses a stale version, a
+  experiment holds on those days (drafts included: a draft reserves its tanks) is shown with the days of that booking, never
+  whose it is, and cannot be chosen. A placement of the draft on a tank the person is not shown now (it is in another,
+  confidential experiment) is said above the rows and kept by a save; a deal, which places every tank anew, is refused
+  while there is one. Both are one transaction that locks the tanks (primary-key order) and then the experiment, refuses a stale version, a
   started experiment, a template, a tank off the site, days outside the experiment, a tank in two places on one day and a booking by
-  another experiment (named by its number; the exclusion constraint holds it for any writer, and a booking that comes in between
-  is told the same way), and writes one row on the experiment ("Places", and "Allocation" when it changed). A draft's placements
+  another experiment (said by its days, never its number; the exclusion constraint holds it for any writer, and a booking that
+  comes in between is told the same way), and writes one row on the experiment ("Places", and "Allocation" when it changed). A draft's placements
   are not evidence: the ones replaced are removed for good and the change is that one row. Changing a draft's day 0 or duration
   moves the placements that equalled the old span (a placement with days of its own stays; the design says when it is outside the
   span), and the form refuses a move onto days another experiment holds the tank, on the field that moved it. A template has no
   tanks; a started experiment shows where its tanks stand.
 - **The design's warnings and errors about the tanks** (`design.problems`): errors, the tanks not allocated, a replicate without a
   tank, a tank off the site, a placement outside the experiment's days; warnings, the tanks of one replicate in different systems,
-  and one system holding tanks of different groups (water-borne confounding, from the current `Tank.system`). The reads
+  and one system holding tanks of different groups (water-borne confounding, from the current `Tank.system`); a tank booked for
+  fewer days than the experiment; and **the design changed after a seeded deal** (a diet, a role, a factor or a number of
+  replicates differs from what the deal was made for, `design.check_deal`): whoever changed it could see the tanks, so it is a
+  warning to acknowledge, never a refusal. The reads
   (`experiments/read.py`): `cells` is the one definition of what belongs to the trial (each placement with its replicate, group,
   tank and days), `booked` says which experiment holds which tanks on some days, and `error_df` is the replicates less the groups.
 - **Start** (the dialog `<id>/start/`, from the Design tab and the read page; `services.start`) fixes the design and applies the
@@ -5038,16 +5048,27 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   **Data** or **Team**. The **Overview** says where the experiment is ("Day 23 of 56", "Day 0 is in 5 days", "The final weighing was
   4 days ago"), lists what is wrong with a draft (the errors and warnings of `design.problems`), and gives a row a replicate, by
   group with a control badge: its tanks and their days, the batches of the species that were in them on those days (cleaner fish
-  never count), the fish and biomass now while it runs, the survival, and bFCR and eFCR. **Every figure is the farm's own number for the
+  never count), the fish and biomass now while it runs, the survival with what became of the fish (died, culled, missing, came
+  in, left alive), the biomass gain, and bFCR and eFCR. **Every figure is the farm's own number for the
   same stay and the same days** (`experiments/read.overview`): the conversion is `Conversion` of `feeding.read.windows_in`
   bounded by the placement's days (from the baseline weighing on day 0 to the latest weighing, or to the weighing of the
   placement's last day once it has come), summed over the replicate's tanks as a ratio of sums, the fish and biomass come from
-  `stock_of`, the survival from the fish there on the first day (in the tanks the replicate began with: a replacement's are the same fish) less the fish lost since (mortality, culls, an adjustment down),
+  `stock_of`, the gain is the one the conversion is worked out from,
   all bounded by the days: **no "since stocking" figure ever sits beside a trial figure**, no figure is stored or copied, and a draft
   has none. A dash says why (hover it: not weighed, no feed, no growth); a replacement tank without a measured point at the
   move leaves a gap in the replicate's conversion window, and the page says which tank it leaves out. No figure of a group is
   made: a mean over replicates is a statistic, which the statistics come with. The queries do not grow with the tanks (a test counts
-  them for 6 and for 60). The **Data** tab lists each tank with its days, the feeding records of them and the feed given (one read of the feeding),
+  them for 6 and for 60).
+  **Survival** is the product-limit estimate (Kaplan and Meier 1958; with entry after the start: Pollock and others 1989),
+  day by day from the end of the replicate's first day (`read._survive`): of the fish there on a day, the share not lost on it,
+  multiplied over the days. Lost is dead, culled (a fish culled at its humane endpoint is lost to the trial) or missing (an
+  adjustment down); the row says how many of each. Fish that come in count from the day they came, fish that leave alive
+  (moved out, harvested, delivered, or gone with a tank that left) until the day they left: they are neither dead nor known to
+  have lived to the end. A move between two tanks of the replicate changes nothing, and count corrections of a batch in a tank
+  that take each other back leave nothing lost. While no fish move it is the plain share of the first day's fish still
+  alive. It answers another question than the farm unit's "Survival here" (deaths only, of every fish since it came into
+  the unit, before day 0 too), so the two may differ for one tank. Before the first day there is none, and the dash says so.
+  The **Data** tab lists each tank with its days, the feeding records of them and the feed given (one read of the feeding),
   and links, for those who may read them, to the farm's own lists with the tank and the days chosen: Feeding records, Treatments,
   Sea-lice counts, Water chemistry (its history) and the unit's drawer. `read.placements(unit_ids, day)` says which placement each
   tank has on a day (at most one: the exclusion constraint), for whoever asks which experiment a tank is in (the record lock to
@@ -5055,15 +5076,32 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
 - **Running amendments** (the **Release** and **Replace** buttons on the Data tab of a running experiment, for those who may
   edit; `services.release_unit`, `replace_unit`). A tank that leaves is released: its placement ends on the last day it was in
   the experiment (yesterday at the earliest, the farm's rule for ending a row that has started; never later than it was booked,
-  never before it began), with its **reason**, which is asked. A tank that is replaced ends the day before the new tank's first day
+  never before it began; the dialog says that a tank whose first day is still ahead gives that day as its last, or is
+  replaced), with its **reason**, which is asked. A tank that is replaced ends the day before the new tank's first day
   (today at the earliest) and the new tank takes its replicate's place to the day the old one was booked to, so **the replicate keeps
-  its number**; the new tank must be on the site and free of every booking for those days (another experiment's, or this one's, named
-  by its number) and no assignment of its own may stand in the way of the diet. The diet follows through the farm's own
+  its number**; the new tank must be on the site and free of every booking for those days (another experiment's, or this one's, said
+  by its days) and no assignment of its own may stand in the way of the diet. While the tank's first day is ahead (an experiment
+  started before its day 0) the new tank may take the place whole, from that first day: the old placement is taken back, kept
+  as deleted with its reason (migration 0012 lets the database take one back only then). **A system booked whole ends with the
+  last of its tanks** (`services._end_bookings`: the systems nested in it with it, on the latest last day of their tanks), so
+  the loop is the farm's again; a booking left over from before that is left as it is, and ends on its own last day. The diet follows through the farm's own
   assignments (`farm/feeding/assignments.py`, as at the start): the old tank's row ends the same day (`assignments.end`, logged as an
   edit of the assignment), the new tank gets its row for the group's protocol. The days the old tank was in stay as they are and what it
   gave up to its last day stays in the figures (the figures are bounded by the placement's days, so a replacement without a
   weighing at the move leaves a gap that the Overview names). One row "Places" and one "Reason it left" go on the experiment's log; the
   tanks and batches are locked before the experiment, and a form older than the stored version is refused.
+- **What a tank that leaves leaves behind** (`read.leaving`, said in the Release, Replace and End dialogs before they are
+  confirmed): the fish that stay in it, by batch; of a confidential experiment also that people outside it who do not hold
+  Oversee read the tank as being in confidential work, and cannot record a death in it, until something of those fish is
+  recorded after the last day; and the records on it dated today or later (counted by kind, tasks by title), which after the
+  last day are the farm's and read by everyone who may read the tank. The kinds are every model the seal finds on a unit or a
+  system on a day (`core.sealing.registry`), so a new kind of record is counted without a line here.
+- **End the experiment** (the button on the read page of a running experiment, for its team with the right to edit; the dialog
+  `<id>/end/`, `services.end`). It asks the last day, today or yesterday, and the reason: every tank still booked leaves on
+  that day as a release would end it (its diet's assignment and its system's booking with it; a tank whose first day is still
+  ahead is taken back), and the status goes running to closed, for good (the database lets it only go forward and holds a
+  closed experiment's placements as they are). When its tanks' days have all run out neither is asked. One row on the
+  experiment: "Status", "Places" when tanks left and "Reason it ended".
 - **The chip beside a tank** (`farm/placements.py`, filled by `experiments.read.chips`, registered in `experiments.ready()`). Production
   units (the row and the drawer) and the meal board show "E-2026-001 · Control · R2" beside a tank that is booked to an experiment today
   (the unit's site's today; a draft reserves its tank, so it shows too, as a draft), linking to the experiment, for those who may read
@@ -5111,7 +5149,8 @@ record of a tank before its experiment starts stays the farm's own. Starting a s
 has already passed, or making a started open experiment sealed or private, seals the records of the days already
 passed, so a person who holds Oversee does it (`experiments.services._may_seal_past`); anyone else is refused. The platform admin's account is not an overseer, whatever its roles (it is a support account), and is told so.
 
-A **share** gives a person or a role one or more of five parts until a day (at most two years), with a reason; the
+A **share** gives a person or a role one or more of five parts until a day (at most the same date two years on, both days
+on the site's clock), with a reason; the
 results bring the data, the design and the systems with them, the data the design and the systems, the water the
 systems. Revoked or ended shares
 stay as history; each share and revoke is one activity-log entry on the experiment. A member of the team has a window
@@ -5173,7 +5212,9 @@ never the design or the pathogen (migration 0006 lets the lead change it after t
 sealed cell goes to the people of the rules who may see it; when none may, to the experiment's lead and the Oversee
 holders. Regulatory reports and their due list, the medicine withdrawal's reader, the stock fold and the store's feed
 book count every unit whoever asks; what a page prints of them is read as the person (a unit or batch they may not see
-is "a restricted unit"). Every read of a sealed experiment by someone outside its team (its pages, the list, the
+is "a restricted unit"), **except the regulatory reports**: a legal figure is never partial, so a report names every unit by
+its code with its stock, feed, treatments and deaths, a confidential experiment's tanks too, to whoever holds the right to
+read reports; the Sharing page and the role matrix say so. Every read of a sealed experiment by someone outside its team (its pages, the list, the
 activity log, the database viewer, the admin, the Oversee card) is in the read log (the Oversee cards of a wall in one
 statement, one row per experiment); the monitoring screens' change token moves only with what the person may read,
 at the cost it had before: each activity-log entry is stamped when it is written with the works its record lies in

@@ -19,16 +19,19 @@ from decimal import Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, atomic, audit, softdelete
+from core import access, atomic, audit, sealing as core_sealing, softdelete
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
 from farm.feeding import assignments
 from farm.handling import check
 from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
+from farm.models.site import zone_of
 from farm.models.stock import on_a_closed_site
 from farm.stock.read import batches_ever_in
 from farm.stock.services import locked as stock_locked
@@ -43,6 +46,7 @@ from .models import (
 # Who may (asked by each act itself, whoever calls: the data-layering audit, L-6): the experiment pages' rights.
 CHANGE, ADD = 'experiments.change_experiment', 'experiments.add_experiment'
 DESIGN = gettext_lazy('Design')
+COPIED_FROM = 'Copied from'                 # the label of `Experiment.copied_from` in the log (English, as every label)
 
 
 # ---- what the grid gives ------------------------------------------------------------------------
@@ -226,7 +230,8 @@ def save_design(user, experiment, factors, groups, version):
                 locked.version += 1
                 locked.updated_by = user
                 locked.save(update_fields=['version', 'updated_by', 'updated_at'])
-                audit.record(user, AuditLog.Action.UPDATE, locked, {str(DESIGN): [before, after]})
+                first, then = (sealed_with_source(locked, {str(DESIGN): words})[str(DESIGN)] for words in (before, after))
+                audit.record(user, AuditLog.Action.UPDATE, locked, {str(DESIGN): [first, then]})
         return locked
 
 
@@ -371,16 +376,20 @@ def tanks_of(item):
 
 
 def describe_places(experiment):
-    """The placements as the activity log keeps them, in English: one line a replicate with tanks."""
-    lines = []
+    """The placements as the activity log keeps them, in English: one line a replicate with tanks, a system booked whole
+    with its days when they are not the experiment's."""
+    lines, window = [], span(experiment)
     for replicate, rows in itertools.groupby(read.cells(experiment), key=lambda cell: cell.replicate):
         rows = list(rows)
         windows = {(row.first, row.last) for row in rows}
         days = f' ({rows[0].first.isoformat()} to {rows[0].last.isoformat()})' if len(windows) == 1 else ''
         tanks = ', '.join(row.unit.code if len(windows) == 1 else
                           f'{row.unit.code} ({row.first.isoformat()} to {row.last.isoformat()})' for row in rows)
-        systems = ', '.join(booking.system.code for booking in ReplicateSystem.objects.filter(replicate=replicate)
-                            .select_related('system').order_by('system__code'))
+        systems = ', '.join(
+            booking.system.code + ('' if (booking.from_on, booking.until_on) == window else
+                                   f' ({booking.from_on.isoformat()} to {booking.until_on.isoformat()})')
+            for booking in ReplicateSystem.objects.filter(replicate=replicate).select_related('system')
+            .order_by('system__code'))
         whole_systems = f' (whole: {systems})' if systems else ''
         lines.append(f'{replicate.group.name} R{replicate.number}: {tanks}{days}{whole_systems}')
     return '\n'.join(lines) or None
@@ -441,6 +450,28 @@ def _wanted(experiment, places):
     if errors:
         raise _refused(*dict.fromkeys(errors))
     return wanted
+
+
+def kept_places(experiment):
+    """The placements of a draft whose tank is hidden from whoever is looking (another confidential work holds it today):
+    its form cannot offer them, so saving what it shows would take them out and say nothing. They are kept as they are
+    (`save_places`) and shown as kept."""
+    cells = read.cells(experiment)
+    hidden = core_sealing.hidden_among(Tank, {cell.unit.pk for cell in cells})
+    return [cell for cell in cells if cell.unit.pk in hidden]
+
+
+def _with_kept(experiment, places):
+    """`places` and the ones kept for the person (`kept_places`, and the whole-system bookings of a hidden system)."""
+    places = list(places)
+    asked = {(place.replicate.pk, tank.pk) for place in places for tank in place.tanks}
+    places += [Place(cell.replicate, [cell.unit], cell.first, cell.last) for cell in kept_places(experiment)
+               if (cell.replicate.pk, cell.unit.pk) not in asked]
+    bookings = list(ReplicateSystem.objects.filter(replicate__group__experiment=experiment)
+                    .select_related('replicate__group', 'system'))
+    hidden = core_sealing.hidden_among(System, {booking.system_id for booking in bookings})
+    return places + [Place(booking.replicate, [], booking.from_on, booking.until_on, [booking.system])
+                     for booking in bookings if booking.system_id in hidden]
 
 
 def closed_site_refusal(code, site):
@@ -534,10 +565,11 @@ def save_places(user, experiment, places, version, note=''):
     a whole. A system in the form is the tanks of it and of the systems nested in it (`tanks_of`), expanded before the
     call. The tanks and the experiment are locked (tanks first, in primary-key order, the experiment last), the sites,
     the span, the days and the bookings are checked and named, and the allocation becomes "placed by hand" with its
-    reason `note`, which is needed (unless nothing changed, or nothing is placed). Logged on the experiment as "Places"
-    and "Allocation", before and after."""
+    reason `note`, which is needed (unless nothing changed, or nothing is placed). A tank the person is not shown now keeps
+    its place (`kept_places`). Logged on the experiment as "Places" and "Allocation", before and after."""
     access.require(user, CHANGE)
     with transaction.atomic():
+        places = _with_kept(experiment, places)
         _lock_tanks(places)
         locked = locked_draft(experiment, version)
         if locked.is_template:
@@ -566,22 +598,26 @@ def save_places(user, experiment, places, version, note=''):
             return _log_places(user, locked, before, before_allocation)
 
 
-def _set_allocation(experiment, method, seed=None, note=''):
+def _set_allocation(experiment, method, seed=None, note='', dealt=None):
     experiment.allocation_method, experiment.allocation_seed, experiment.allocation_note = method, seed, note
+    experiment.allocation_deal = dealt
 
 
-def _log_places(user, experiment, before, before_allocation):
-    """Bumps the version and logs "Places" and "Allocation", when either changed; returns the experiment."""
+def _log_places(user, experiment, before, before_allocation, dealt_again=False):
+    """Bumps the version and logs "Places" and "Allocation", when either changed, or the same places were dealt again for a
+    design changed since (`dealt_again`); returns the experiment."""
     after, after_allocation = describe_places(experiment), describe_allocation(experiment)
     changes = {}
     if before != after:
         changes[str(PLACES)] = [before, after]
     if before_allocation != after_allocation:
         changes[str(ALLOCATION)] = [before_allocation, after_allocation]
+    elif dealt_again:
+        changes[str(ALLOCATION)] = [before_allocation, f'{after_allocation}, dealt again']
     if changes:
         experiment.version += 1
         experiment.updated_by = user
-        experiment.save(update_fields=['allocation_method', 'allocation_seed', 'allocation_note', 'version',
+        experiment.save(update_fields=['allocation_method', 'allocation_seed', 'allocation_deal', 'allocation_note', 'version',
                                        'updated_by', 'updated_at'])
         audit.record(user, AuditLog.Action.UPDATE, experiment, changes)
     return experiment
@@ -590,8 +626,9 @@ def _log_places(user, experiment, before, before_allocation):
 def randomise(user, experiment, pool, seed, version):
     """Deals the tanks of `pool` (tanks and systems of the site) to the replicates of a draft by the seeded method
     `sha256_v1` (experiments/allocation.py): as many items as replicates, each item the tanks of a tank or a system,
-    booked for the whole span; the method and the seed are stored with the placements, so the deal can be repeated and
-    checked. The same checks and locks as `save_places`."""
+    booked for the whole span; the method, the seed and what was dealt with the codes of that day (`allocation_deal`: a
+    tank or a group may be renamed later) are stored with the placements, so the deal can be repeated and checked. The same checks and locks as `save_places`. It gives every replicate its tank anew, so it is refused while a
+    tank the person is not shown is placed: it would take that one out, or leave a replicate out of the deal."""
     access.require(user, CHANGE)
     if not isinstance(seed, int) or not 0 <= seed < SEED_LIMIT:
         raise _refused(_('The seed is a whole number from 0 to %(top)d.') % {'top': SEED_LIMIT - 1})
@@ -621,14 +658,21 @@ def randomise(user, experiment, pool, seed, version):
         locked = locked_draft(experiment, version)
         if locked.is_template:
             raise _refused(_('A template has no tanks: it is a design to copy.'))
+        kept = kept_places(locked)
+        if kept:
+            raise _refused(_('A deal places every tank anew, and these are not shown to you now: %(tanks)s. Place the others '
+                             'by hand, or deal when they are shown again.') % {
+                'tanks': ', '.join(dict.fromkeys(cell.unit.code for cell in kept))})
         slots = [(group, replicate) for group in ExperimentGroup.objects.filter(experiment=locked)
                  .order_by('position', 'name') for replicate in Replicate.objects.filter(group=group)
                  .order_by('number')]
         if not slots:
             raise _refused(_('The design has no replicate to place tanks in.'))
         if len(items) != len(slots):
-            raise _refused(_('The pool has %(items)d items for %(slots)d replicates: choose as many tanks or systems as '
-                             'there are replicates.') % {'items': len(items), 'slots': len(slots)})
+            raise _refused(ngettext(
+                'The pool has %(items)d item for %(slots)d replicates: choose as many tanks or systems as there are replicates.',
+                'The pool has %(items)d items for %(slots)d replicates: choose as many tanks or systems as there are replicates.',
+                len(items)) % {'items': len(items), 'slots': len(slots)})
         dealt = allocation.deal(list(items), [replicate for _group, replicate in slots], seed)
         by_code = {code: place for code, place in zip(tanks, places)}
         for replicate, code in dealt:
@@ -639,17 +683,24 @@ def randomise(user, experiment, pool, seed, version):
         with audit.source_language():
             before, before_allocation = describe_places(locked), describe_allocation(locked)
             _write_places(user, locked, wanted, systems)
-            _set_allocation(locked, AllocationMethod.RANDOMISED, seed=seed)
-            return _log_places(user, locked, before, before_allocation)
+            given, was = design_module.given(design_module.load(locked)), locked.allocation_deal
+            _set_allocation(locked, AllocationMethod.RANDOMISED, seed=seed, dealt=[
+                {'replicate': str(replicate.pk), 'group': replicate.group.name, 'number': replicate.number,
+                 'given': given[str(replicate.pk)], 'kind': 'system' if isinstance(items[code], System) else 'unit',
+                 'id': str(items[code].pk), 'code': code} for replicate, code in dealt])
+            return _log_places(user, locked, before, before_allocation, dealt_again=was != locked.allocation_deal)
 
 
 def move_span(user, experiment, old_span):
     """After a draft's day 0 or duration changed (inside the saving transaction): the windows that equalled the old span
     move to the new one, the others stay (a window of its own days is the person's; the design says when it is outside the
-    span). Logged on the experiment as "Places". `old_span` is (first, last) before the change, or None."""
+    span). Logged on the experiment as "Places". `old_span` is (first, last) before the change, or None. Taking day 0 away
+    while tanks are placed is refused (`days_taken_away`)."""
     access.require(user, CHANGE)
     atomic.required('experiments.services.move_span')
     new = span(experiment)
+    if days_taken_away(experiment, old_span, new):
+        raise _refused(DAYS_TAKEN_AWAY)
     if old_span is None or new is None or old_span == new or experiment.status != Status.DRAFT:
         return
     rows = list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment, from_on=old_span[0],
@@ -666,6 +717,18 @@ def move_span(user, experiment, old_span):
             from_on=new[0], until_on=new[1], updated_by=user, updated_at=timezone.now())
         _tag(experiment)
         audit.record(user, AuditLog.Action.UPDATE, experiment, {str(PLACES): [before, describe_places(experiment)]})
+
+
+DAYS_TAKEN_AWAY = gettext_lazy('Tanks are placed for the days of the experiment: take them out on the Places tab before you '
+                               'take day 0 away.')
+
+
+def days_taken_away(experiment, old_span, new):
+    """Whether the change would leave placed tanks booked for days the experiment no longer has: set again, day 0 would find
+    them on the old days (their window no longer equals the span, so nothing moves it), and their diet and their seal
+    would end with those."""
+    return (old_span is not None and new is None and experiment.status == Status.DRAFT
+            and ReplicateUnit.objects.filter(replicate__group__experiment=experiment).exists())
 
 
 def clashes_when_moved(experiment, old_span, new):
@@ -763,6 +826,33 @@ def start(user, experiment, seen, version):
 
 
 # ---- copying ------------------------------------------------------------------------------------
+NOT_SHARED = gettext_lazy('It was copied from an experiment that is not shared with you.')
+
+
+def sealed_with_source(experiment, values):
+    """`values` ({label: words}) of a copy as the activity log keeps them: the source's name and the words that are still the
+    source's own (its hypothesis, its notes, its design) are sealed with the source (core.audit.sealed). The log is opened
+    with the copy: a lead who rewrote a text and then opened their copy to everyone opened the source's first version of
+    it too (EXP-5). Words changed since are the copy's."""
+    if experiment.copied_from_id is None:
+        return values
+    with core_sealing.system('what a copy took from its source, to seal it in the copy’s log'), audit.source_language():
+        source = Experiment.all_objects.get(pk=experiment.copied_from_id)
+        own = audit.snapshot(source, ['hypothesis', 'notes'])
+        own[COPIED_FROM] = str(source)
+        if str(DESIGN) in values:
+            own[str(DESIGN)] = describe(source)
+
+    def sealed(words):
+        def say():
+            core_sealing.name(Experiment, [source.pk])
+            reader = core_sealing.who()
+            return words if reader is None or reader.user_id is not None else audit.message(NOT_SHARED)
+        return audit.sealed(say)
+    return {label: sealed(words) if words is not None and words == own.get(label) else words
+            for label, words in values.items()}
+
+
 def copy(user, source, name, starts_on=None, as_template=False, token=None):
     """A new draft with the design of `source` (an experiment of any status, or a template): the factors, the levels (the
     same feeding-protocol rows, so a repeat of a started experiment feeds identically: an assigned protocol is frozen),
@@ -770,7 +860,7 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
     seed, or the team, but the copier, who leads it. `as_template` makes a design to copy (no day 0); else `starts_on` is
     the new day 0, which may be left for later. `copied_from` says where it came from. The number comes from
     core.codes.next_code inside the transaction; a form sent twice (`token`) makes one copy. Logged as created, with
-    its design, and the copier's team row as any other."""
+    its design and what came from the source sealed with it (`sealed_with_source`), and the copier's team row as any other."""
     access.require(user, ADD)
     with transaction.atomic():
         # The source first, as every write path takes its locks before it looks the form's key up: the same form sent
@@ -818,7 +908,7 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
         with audit.source_language():
             values = audit.snapshot(new, [*DETAIL_FIELDS, 'copied_from'])
             values[str(DESIGN)] = describe(new)
-            audit.record_create(user, new, values)
+            audit.record_create(user, new, sealed_with_source(new, values))
         return new
 
 
@@ -826,7 +916,10 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
 LEFT = gettext_lazy('Reason it left')
 
 
-def _locked_running(experiment, version):
+NOT_RUNNING = gettext_lazy('The experiment is not running: only a running experiment has tanks to release or replace.')
+
+
+def _locked_running(experiment, version, refusal=NOT_RUNNING):
     """The experiment, locked for this transaction, when it is running and `version` is the one the person's form was built
     on. A running experiment's design is fixed, but a tank may leave or be replaced (the trigger lets a placement get
     shorter and a replacement come in, migration 0002)."""
@@ -834,7 +927,7 @@ def _locked_running(experiment, version):
     if locked is None:
         raise _refused(_('This experiment was deleted meanwhile.'))
     if locked.status != Status.RUNNING:
-        raise _refused(_('The experiment is not running: only a running experiment has tanks to release or replace.'))
+        raise _refused(refusal)
     if version != locked.version:
         raise _refused(_('Someone else changed this experiment while you were editing it. The page now shows their '
                          'version; make your changes again.'))
@@ -859,13 +952,60 @@ def _the_placement(experiment, placement, reason):
 
 
 def _end_diet(user, row, protocol, last_day):
-    """The assignment rows the start wrote for this placement (unit scope, its protocol, its first day: found by those, there
-    is no link column) end on `last_day`."""
+    """The diet of this placement stops with it on `last_day`. Its assignment rows are found by the tank, the diet's protocol
+    and the days given up (no link column; not by the first day, which a person may move on the Assignments page before it
+    comes: such a row ran on in a tank that had left). A row that began by `last_day` ends on it, one that began since on
+    its own first day, and one that has not begun is removed; a row that ended by `last_day` needs nothing done (the
+    farm only ever shortens one, so ending it again was refused, and the tank could not leave)."""
     if protocol is None:
         return
-    for assignment in ProtocolAssignment.objects.filter(unit=row.unit, batch__isnull=True, protocol=protocol,
-                                                        valid_from=row.from_on):
-        assignments.end(user, assignment, last_day)
+    given_up = ProtocolAssignment.objects.filter(
+        Q(valid_until__isnull=True) | Q(valid_until__gt=last_day), unit=row.unit, batch__isnull=True, protocol=protocol,
+        valid_from__lte=row.until_on)
+    for assignment in given_up.order_by('valid_from'):
+        if assignment.valid_from > last_day and not assignment.started():
+            _remove(user, assignment)
+        else:
+            assignments.end(user, assignment, max(last_day, assignment.valid_from))
+
+
+def _end_bookings(user, row, reason):
+    """After the tank of placement `row` left: the whole-system booking it was a tank of ends with the last tank of that
+    system and of the systems booked with it (nested in it, or it in them), so that the loop does not stay closed to the
+    farm to the experiment's last day with nothing of the experiment in it. All of them end on the last of the tanks' days; when
+    no tank was ever in (each was replaced before its first day) they are taken back, as the placements were. The tanks
+    first: the database holds a booking to the days of its tanks."""
+    if row.booking_id is None:
+        return
+    bookings = {booking.system_id: booking for booking in ReplicateSystem.objects.filter(replicate=row.replicate)
+                .select_related('system')}
+
+    def top(system_id):
+        parent = bookings[system_id].system.parent_id
+        return top(parent) if parent in bookings else system_id
+    of = {booking.pk: top(system_id) for system_id, booking in bookings.items()}
+    together = [booking for booking in bookings.values() if of[booking.pk] == of[row.booking_id]]
+    last = max(ReplicateUnit.objects.filter(booking__in=together).values_list('until_on', flat=True), default=None)
+    now = {'left_reason': reason, 'updated_by': user, 'updated_at': timezone.now()}
+    for booking in together:
+        if last is None:
+            left = {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user}
+        elif last < booking.until_on:
+            left = {'until_on': max(last, booking.from_on)}
+        else:
+            continue
+        ReplicateSystem.objects.filter(pk=booking.pk).update(**left, **now, version=booking.version + 1)
+
+
+def _leave(user, row, protocol, last_day, reason):
+    """The placement ends on `last_day` with its reason, or, when its first day is still ahead, is taken back (kept as
+    deleted: migration 0012); its whole-system booking and its diet with it (`_end_bookings`, `_end_diet`)."""
+    left = ({'until_on': last_day} if last_day >= row.from_on
+            else {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user})
+    ReplicateUnit.objects.filter(pk=row.pk).update(
+        **left, left_reason=reason, version=row.version + 1, updated_by=user, updated_at=timezone.now())
+    _end_bookings(user, row, reason)
+    _end_diet(user, row, protocol, last_day)
 
 
 def _log_amendment(user, experiment, before, reason, unit):
@@ -881,7 +1021,8 @@ def release_unit(user, placement, last_day, reason, version):
     """A tank leaves a running experiment: its placement ends on `last_day` (the last day it was in it; never later than
     it was, never before the placement began, and yesterday at the earliest, the farm's rule for ending a row that has
     started), with the `reason`, which is needed. The diet's assignment row for it ends the same day (the farm's own
-    `assignments.end`, logged as an edit of the assignment). The replicate keeps its number, and what the tank gave up to
+    `assignments.end`, logged as an edit of the assignment), and a system booked whole with the last of its tanks
+    (`_end_bookings`). The replicate keeps its number, and what the tank gave up to
     its last day stays in its figures. Logged on the experiment as "Places" and "Reason it left"; the tank is locked before
     the experiment."""
     access.require(user, CHANGE)
@@ -892,7 +1033,9 @@ def release_unit(user, placement, last_day, reason, version):
         row, reason, protocol = _the_placement(locked, placement, reason)
         yesterday = sealing.today(locked.site) - timedelta(days=1)
         if last_day < row.from_on:
-            raise _refused(_('The last day comes on or after the first day (%(day)s).') % {'day': row.from_on.isoformat()})
+            raise _refused(_('The tank comes into the experiment on %(day)s: give that day as its last and it is free from '
+                             'the day after, or replace it with another tank from its first day.') % {
+                'day': date_format(row.from_on, 'DATE_FORMAT')})
         if last_day >= row.until_on:
             raise _refused(_('The tank is booked until %(day)s already: a placement is only ever shortened.') % {
                 'day': row.until_on.isoformat()})
@@ -901,10 +1044,7 @@ def release_unit(user, placement, last_day, reason, version):
                              'earliest.'))
         with audit.source_language():
             before = describe_places(locked)
-            ReplicateUnit.objects.filter(pk=row.pk).update(
-                until_on=last_day, left_reason=reason, version=row.version + 1, updated_by=user,
-                updated_at=timezone.now())
-            _end_diet(user, row, protocol, last_day)
+            _leave(user, row, protocol, last_day, reason)
             _log_amendment(user, locked, before, reason, row.unit)
         return locked
 
@@ -913,8 +1053,9 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
     """A tank in a running experiment is replaced by another: the placement ends the day before `from_day` (with the `reason`,
     which is needed) and `new_unit` takes its replicate's place from `from_day` to the day the old one was booked to,
     so the replicate keeps its number. `from_day` is today at the earliest (the old tank's last day is then yesterday at
-    the earliest) and after the placement began. The new tank must be on the site and free of every booking for those
-    days (another experiment's, named by its number, or this one's own), and its own feeding assignments must not stand
+    the earliest) and after the placement began; a placement that has not begun may be taken whole, from its first day: the
+    old tank was never in the experiment, its row is kept as deleted with the reason (migration 0012). The new tank must be on the site and free of every booking for those
+    days (another experiment's or this one's own, said by their days), and its own feeding assignments must not stand
     in the way of the diet (`design.feeding_conflicts`); the diet's rows are ended for the old tank and written for
     the new one through the farm's own assignments. A replacement with no weighing at the move leaves a gap in the
     replicate's feed conversion window: the overview says so. Logged on the experiment as "Places" and "Reason it left";
@@ -940,9 +1081,11 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
         today = sealing.today(locked.site)
         if from_day < today:
             errors.append(_('The new tank comes in today at the earliest.'))
-        if from_day <= row.from_on:
-            errors.append(_('The new tank comes in after the day the placement began (%(day)s).') % {
-                'day': row.from_on.isoformat()})
+        if from_day <= row.from_on and not from_day == row.from_on > today:     # not begun: nothing of it to keep (`_leave`)
+            errors.append(_('The tank comes into the experiment on %(day)s: the new tank takes its place from that day, or a '
+                            'later one.') % {'day': date_format(row.from_on, 'DATE_FORMAT')} if row.from_on > today else
+                          _('The new tank comes in after the day the placement began (%(day)s).') % {
+                              'day': row.from_on.isoformat()})
         if from_day > row.until_on:
             errors.append(_('The new tank comes in on or before the last day of the placement (%(day)s).') % {
                 'day': row.until_on.isoformat()})
@@ -963,10 +1106,7 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
                 raise _refused(*dict.fromkeys(f'{new_unit.code}: {error.message}' for error in found))
         with audit.source_language():
             before = describe_places(locked)
-            ReplicateUnit.objects.filter(pk=row.pk).update(
-                until_on=from_day - timedelta(days=1), left_reason=reason, version=row.version + 1, updated_by=user,
-                updated_at=timezone.now())
-            _end_diet(user, row, protocol, from_day - timedelta(days=1))
+            _leave(user, row, protocol, from_day - timedelta(days=1), reason)
             try:
                 with transaction.atomic():
                     ReplicateUnit.objects.create(replicate=row.replicate, unit=new_unit, from_on=from_day,
@@ -975,6 +1115,75 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
             except IntegrityError:
                 raise _refused(BOOKED_MEANWHILE)
             _log_amendment(user, locked, before, reason, row.unit)
+        return locked
+
+
+# ---- ending -------------------------------------------------------------------------------------
+ENDED = gettext_lazy('Reason it ended')
+NOT_TO_END = gettext_lazy('The experiment is not running: only a running experiment is ended.')
+
+
+def still_placed(experiment):
+    """The placements of a running experiment that ending it now would shorten or take back: those booked after today (one
+    whose last day is today, or past, has ended by its days)."""
+    return list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment,
+                                             until_on__gt=sealing.today(experiment.site))
+                .select_related('replicate__group', 'unit__production_department__site').order_by('unit__code'))
+
+
+def last_placed(experiment):
+    """The placements that were in the experiment on its tanks' last day: whose fish an ending by the days leaves behind."""
+    rows = list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
+                .select_related('replicate__group', 'unit__production_department__site').order_by('unit__code'))
+    last = max((row.until_on for row in rows), default=None)
+    return [row for row in rows if row.until_on == last]
+
+
+def end(user, experiment, last_day, reason, version):
+    """Ends a running experiment (Closed), for good: the database lets a status only go forward, and holds a closed
+    experiment's placements as they are. The tanks booked after today leave it first, on `last_day` (today or yesterday:
+    the days before keep what happened in them, and an experiment is ended once its last day has come), as a release would
+    end each (`_leave`: its diet's assignment, its system's booking); one whose first day is still ahead is taken back. The
+    `reason` is needed then; an experiment whose tanks' days have all run out needs neither. The figures stay as they are,
+    read to each tank's last day. Logged on the experiment: "Status", "Places" when tanks left and "Reason it ended". The
+    tanks are locked before the experiment."""
+    access.require(user, CHANGE)
+    with transaction.atomic():
+        stock_locked(Tank, set(ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
+                               .values_list('unit_id', flat=True)))
+        locked = _locked_running(experiment, version, refusal=NOT_TO_END)
+        today, rows, reason = sealing.today(locked.site), still_placed(locked), reason.strip()
+        errors = []
+        if rows and last_day is None:
+            errors.append(_('Give the last day: tanks are still booked to the experiment.'))
+        elif rows and not today - timedelta(days=1) <= last_day <= today:
+            errors.append(_('The last day is today or yesterday: an experiment is ended once its last day has come, and the '
+                            'days before keep what happened in them.'))
+        elif rows:
+            errors += [_('%(tank)s came into the experiment today: today is its last day at the earliest.') % {
+                'tank': row.unit.code} for row in rows if last_day < row.from_on <= today]
+        if rows and not reason:
+            errors.append(_('Say why: an experiment ended before its last day is registered with its reason.'))
+        if len(reason) > ReplicateUnit._meta.get_field('left_reason').max_length:
+            errors.append(_('The reason is too long.'))
+        if errors:
+            raise _refused(*errors)
+        with audit.source_language():
+            before = describe_places(locked)
+            for row in rows:
+                placed, _reason, protocol = _the_placement(locked, row, reason)
+                _leave(user, placed, protocol, last_day, reason)
+            after = describe_places(locked)
+            locked.status = Status.CLOSED
+            locked.version += 1
+            locked.updated_by = user
+            locked.save(update_fields=['status', 'version', 'updated_by', 'updated_at'])
+            changes = {str(STATUS): [audit.message(Status.RUNNING.label), audit.message(Status.CLOSED.label)]}
+            if before != after:
+                changes[str(PLACES)] = [before, after]
+            if reason:
+                changes[str(ENDED)] = [None, reason]
+            audit.record(user, AuditLog.Action.UPDATE, locked, changes)
         return locked
 
 
@@ -995,9 +1204,19 @@ def _lead_only(user, experiment):
 
 
 def describe_share(share):
-    """A share as the activity log keeps it, in English: who, which part, until when, why."""
+    """A share as the activity log keeps it, in English: who, which part, its last day (on the site's clock, as it was
+    typed: read back from the database the moment is in UTC, another day on a site west of it), why."""
     grantee = share.user.get_username() if share.user_id else f'role {share.group.name}'
-    return f'{grantee}: {share.part} until {share.valid_until.date().isoformat()} ({share.reason})'
+    last = share.valid_until.astimezone(zone_of(share.experiment.site)).date()
+    return f'{grantee}: {share.part} until {last.isoformat()} ({share.reason})'
+
+
+def _two_years_on(day):
+    """The same date two years later (28 February for a 29th)."""
+    try:
+        return day.replace(year=day.year + 2)
+    except ValueError:
+        return day.replace(year=day.year + 2, day=28)
 
 
 def share(user, experiment, grantee, parts, until, reason, group=None):
@@ -1010,6 +1229,10 @@ def share(user, experiment, grantee, parts, until, reason, group=None):
     reason = (reason or '').strip()
     if not reason or not parts or until is None or (grantee is None) == (group is None):
         raise _refused(_('Say who, which parts, until when and why.'))
+    last, longest = until.astimezone(zone_of(experiment.site)).date(), _two_years_on(sealing.today(experiment.site))
+    if last > longest:                                                                   # days, on the site's clock
+        raise _refused(_('A share lasts at most two years: %(day)s is the last day it can have today.') % {
+            'day': date_format(longest, 'DATE_FORMAT')})
     now = timezone.now()
     made = []
     with transaction.atomic():

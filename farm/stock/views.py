@@ -508,11 +508,12 @@ def record_operation(request, pk, kind):
     if form_class is HarvestForm:
         present = [share for share in present if not share.cleaner]      # cleaner fish are culled, not harvested
     plan = _plan(request, unit, form_class)
+    withheld = bool(read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       window_days=correction_window_days())
-    if not present:
-        # No fish now and none on a day that may still be dated: said, on a GET and on a POST alike (a POST saves
-        # nothing, and says so with a refusal's status).
+                       window_days=correction_window_days(), withheld=withheld)
+    if not present or (withheld and request.method == 'GET'):
+        # No fish now and none on a day that may still be dated, or fish whose data the person may not read: said, on a
+        # GET and on a POST alike (a POST saves nothing, and says so with a refusal's status).
         response = dialogs.page(request, 'farm/stock_operation.html', context)
         if request.method == 'POST':
             response.status_code = 422

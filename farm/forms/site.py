@@ -47,6 +47,7 @@ class SiteForm(CodedFormMixin, TabbedForm):
         # they are text inputs: a number input would use the browser's own language instead.
         localized_fields = ['area_m2', 'latitude', 'longitude', 'altitude']
         field_classes = {'organisation_number': OrganisationNumberField}
+        labels = {'state': _('State or province')}      # of the address; "State" alone is a record's condition
         help_texts = {
             'lokalitetsnummer': _('Akvakulturregisteret locality number (5 digits). '
                                   'Norwegian regulatory reports cannot be filed without it.'),

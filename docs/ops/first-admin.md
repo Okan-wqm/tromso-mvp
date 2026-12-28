@@ -27,7 +27,8 @@ Signed in as the platform admin (`https://<SITE_HOST>`):
 
 1. Company › Administration › Platform settings: the correction window, second approvals, alarm escalation.
 2. The production roles: `dc run --rm manage python manage.py hr_roles` makes the Production manager and
-   Production worker roles when they are missing; other roles are made in Company › Administration › Roles.
+   Production worker roles when they are missing. The others are chosen in Company › Administration › Roles › Start from a
+   ready role (site manager, fish keeper, fish health, store keeper, HR, visitor), looked through and changed before they are saved.
 3. The sites, systems, units and reference data, then Opening balances for the fish already on the farm.
 4. `dc run --rm manage python manage.py check --database default`: quiet (core.W003, core.W004).
 

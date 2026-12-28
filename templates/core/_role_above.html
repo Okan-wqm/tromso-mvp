@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} Above the Roles list, in both looks (RoleResource.list_above_next, core/role_list.html): the way to the ready
+   roles (core.resources.ReadyRolesView). {% endcomment %}
+{% if can_add %}<p class="{% if UI_NEXT %}ui-cell-sub{% else %}muted{% endif %}"><a href="{% url 'core:group_ready' %}">{% trans "Start from a ready role" %}</a></p>{% endif %}

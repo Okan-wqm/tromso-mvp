@@ -458,6 +458,9 @@ COMPANY_NAME = os.environ.get('COMPANY_NAME', '')
 
 # What a role can be given (core.access).
 ACCESS_AREAS = 'config.access.AREAS'
+# The roles the platform admin may start from, and the areas none of them opens (core.roles).
+READY_ROLES = 'config.roles.READY_ROLES'
+READY_ROLES_LEFT_OUT = 'config.roles.LEFT_OUT'
 
 # What Administration › Database shows (core.database).
 DATABASE_VIEWER = 'config.database.VIEWER'

@@ -91,7 +91,11 @@ def implied(names):
 
 def summary(permissions):
     """What the permissions allow, area by area: 'Sites: read, create; Activity log: read'."""
-    names = {perm_name(permission) for permission in permissions}
+    return summary_of({perm_name(permission) for permission in permissions})
+
+
+def summary_of(names):
+    """`summary` of permission names ('farm.view_site')."""
     parts = []
     for area in areas():
         allowed = [label.lower() for action, label in ACTIONS

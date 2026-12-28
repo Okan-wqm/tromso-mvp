@@ -1,5 +1,6 @@
 {% extends "crud/list.html" %}
 {% load access i18n %}
+{% block above %}{% include "core/_role_above.html" %}{% endblock %}
 {% block search_placeholder %}{% trans "Search by name" %}{% endblock %}
 {% block empty_text %}{% trans "Add the first role, then give it to people on the Users page." %}{% endblock %}
 {% block items %}

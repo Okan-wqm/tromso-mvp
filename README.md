@@ -7780,7 +7780,7 @@ The page lists every setting the form has (`core.readable`), so a new one is on 
 
 ## Roles and users
 
-There are no built-in roles. The platform admin (a Django superuser) can open everything (but a private experiment,
+There are no built-in roles; there are ready ones to start from (below). The platform admin (a Django superuser) can open everything (but a private experiment,
 whose lead keeps it from them: Research › Experiments, Confidentiality) and is the only one who manages roles and
 users; everyone else gets exactly what their roles allow. The Oversee column (Experiments) is under that section too.
 
@@ -7821,6 +7821,30 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   sets exactly the ticked boxes (the model's standard view/add/change/delete permissions). The
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
   role removes it from its people: the confirmation names them, and each one's History and the role's own entry say it.
+- **Ready roles** (`/roles/ready/`, "Start from a ready role" on Roles; `core/roles.py`, the company's in `config/roles.py`):
+  a proposal to choose from and change. The page says in plain words what each is for and what it leaves out, with its
+  rights as the list of roles says them; "Start from this role" opens the new-role form filled in, and what the platform
+  admin saves there is a role like any other. Nothing is made by itself, on migrate or for a person, and a role that has the
+  name (in any of the three languages, whatever its letters) is named there and left as it is. `manage.py ready_roles`
+  lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged.
+
+  | Ready role | Is for | Leaves out |
+  |---|---|---|
+  | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, plans harvests and production, gives out tasks, acknowledges alarms | Voiding, treatments, the setup, people, regulatory reports |
+  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding, health events and treatments, plans, the store, people, reports |
+  | Fish health | The vet or fish-health biologist: treatments and health events (create and edit), sea lice; reads the fish, water, feeding, harvests, limits, library | Voiding, recording deaths, feedings or water, the medicines' and limits' own lists, the store, people, reports |
+  | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding, feedings, the lists it reads, the pages of the fish |
+  | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason | Deleting, planning shifts, attendance, the fish, accounts and roles |
+  | Visitor, read only | Reads sites, tanks, equipment, the fish, feeding, water, harvests | Writing anything, health, the store, alarms, reports, library, people, confidential experiments' fish |
+  | Production manager, Production worker | The people of Production › Team, and one's own shifts and leave there (`hr/roles.py`) | The pages of the fish, the office's people |
+  | Research collaborator | The experiments shared with an outside researcher (`experiments/roles.py`) | Every farm page |
+
+  Each errs on the side of less: none of the first six deletes or voids, changes the setup (HR its own), or opens the
+  activity log, the platform's settings, the regulatory reports, the sensors' setup or the alarms' rules; the page names
+  the areas no ready role opens (`config.roles.LEFT_OUT`). The three that record on the fish have Experiments: Oversee, as
+  every such role (owner decision C2.3), so no tank is out of sight of who keeps its fish alive. A role holds for the whole
+  company, never one site. **A new area must be decided about**: `core/tests_ready_roles.py` fails until it is in a ready role
+  or in `LEFT_OUT`, and when a ready role names a right the matrix does not offer.
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
   badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
   account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
@@ -10212,7 +10236,7 @@ runs the server:
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |
-| `/roles/` | Administration › Roles (platform admin) |
+| `/roles/` | Administration › Roles (platform admin); `ready/` the ready roles in words, `new/?ready=<role>` a new role filled in from one |
 | `/users/` | Administration › Users (platform admin); `<id>/invite/` sends a person their invitation (again; POST) |
 | `/database/` | Administration › Database: every table (platform admin) |
 | `/database/<table>/` | One table: Data and Structure tabs; `export.csv` below it downloads the filtered rows |
@@ -10337,6 +10361,7 @@ under the wrong kind, fails.
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
+| `ready_roles` | core | product | Lists the ready roles in words; with names (`fish-health store-keeper`, `--language nb`) creates those when no role has the name, gives them to nobody, never overwrites a role (Roles and users) | The platform admin, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
 | `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); asks a migration's own `preflight` too (core 0032: two accounts or roles of one name, by name); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |

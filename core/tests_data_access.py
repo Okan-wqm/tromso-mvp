@@ -91,7 +91,8 @@ WRITES_ALLOWED = {
     'core/language.py': (1, "a person's language, their own profile's one field (core.language.set_language)"),
     'core/readlog.py': (2, 'the read log (core.AccessEvent): who read which confidential record, its one write path, '
                            'called by core.sealing where a read happens (one row, or one statement for a page)'),
-    'experiments/roles.py': (1, 'the recommended roles of manage.py experiments_roles (a command, as hr/roles.py)'),
+    'core/roles.py': (1, 'the ready roles of manage.py ready_roles, hr_roles and experiments_roles, each logged as the roles '
+                         'tab logs a new role (L-3)'),
     'core/rev.py': (2, "the revision counters' repair (manage.py core_rev_*): the database moves them, these "
                        'restore them'),
     'farm/equipment_types.py': (2, "the equipment types' seed, run by a migration's RunPython on the historical "
@@ -99,8 +100,6 @@ WRITES_ALLOWED = {
     'farm/forms/equipment.py': (2, "an equipment's system links saved with the record as one list, inside crud's "
                                    "transaction (form.save_m2m, as Django saves a form's many-to-many; the "
                                    'data-layering audit, L-2)'),
-    'hr/roles.py': (1, 'the two role presets of manage.py hr_roles, each logged as the roles tab logs a new role '
-                       '(L-3)'),
     'sensors/demo.py': (7, "the development tool's demo configuration (core/management/devtool.py: refused outside "
                             'development)'),
     'hr/demo_company.py': (8, "the demonstration company's reference rows (site, departments, shifts, holiday, leave "

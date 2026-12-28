@@ -6,17 +6,33 @@ from django.contrib.auth.models import Group
 from django.db import transaction
 from django.db.models import Prefetch
 from django.urls import path, reverse
-from django.utils.translation import gettext, gettext_lazy as _, ngettext
+from django.utils.http import urlencode
+from django.utils.translation import get_language, gettext, gettext_lazy as _, ngettext
 
-from . import access, accountmail, audit, formpanels, listprops as L, readable
-from .crud import Resource, ResourceView, done, tab_fields
+from . import access, accountmail, audit, formpanels, listprops as L, readable, roles
+from .crud import Resource, ResourceView, done, render_page, tab_fields
 from .forms import PlatformSettingsForm, RoleForm, User, UserForm
 from .language import account_language
 from .models import AccountMail, AuditLog, PlatformSettings
 
 
 
+class ReadyRolesView(ResourceView):
+    """The ready roles (core.roles) in words, each a way into the new-role form filled in with it: nothing is made here. One
+    whose name a role has already is not offered again; that role is named."""
+    action = 'add'
+
+    def get(self, request):
+        taken = roles.taken()
+        return render_page(request, 'core/role_ready.html', self.context(
+            heading=gettext('Ready roles'), left_out=[str(area.label) for area in roles.left_out()],
+            ready=[{'preset': preset, 'name': preset.name_in(get_language()), 'taken': taken.get(preset.key),
+                    'start_url': f'{self.url("create")}?{urlencode({RoleResource.READY: preset.key})}'}
+                   for preset in roles.ready()]))
+
+
 class RoleResource(Resource):
+    READY = 'ready'          # ?ready=fish-health on the new-role form: filled in with that ready role
     model = Group
     form_class = RoleForm
     name, plural = _('role'), _('roles')
@@ -28,6 +44,24 @@ class RoleResource(Resource):
     # The list in the new look (core/listprops.py), in the classic list's words (core/role_list.html).
     search_placeholder = _('Search by name')
     empty_text = _('Add the first role, then give it to people on the Users page.')
+    list_above_next = 'core/_role_above.html'
+
+    @classmethod
+    def urls(cls):
+        return [path(f'{cls.url_prefix}/ready/', ReadyRolesView.as_view(resource=cls), name='group_ready'), *super().urls()]
+
+    @classmethod
+    def form(cls, request, *args, **kwargs):
+        """The new-role page opened from a ready role is filled in with its name and rights: a form like any other from there,
+        changed and saved, or left, by the platform admin."""
+        preset = roles.ready_role(request.GET.get(cls.READY)) if request.method == 'GET' and not args and not kwargs else None
+        if preset is None:
+            return super().form(request, *args, **kwargs)
+        form = cls.form_class(initial={
+            'name': preset.name_in(get_language()), 'permissions': [roles.permission(right) for right in preset.permissions]})
+        form.fields['name'].help_text = _('Filled in from a ready role. Change the name and the rights as the farm needs them: '
+                                          'there is no role until you save, and nobody has it until you give it to them.')
+        return form
 
     @classmethod
     def queryset(cls):

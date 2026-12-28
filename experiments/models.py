@@ -104,6 +104,12 @@ class Experiment(AuditedModel):
     allocation_method = models.CharField(_('Allocation'), max_length=10, choices=AllocationMethod.choices,
                                          blank=True, default=AllocationMethod.NONE)
     allocation_seed = models.BigIntegerField(_('Allocation seed'), null=True, blank=True)
+    # What a seeded deal dealt, as it was that day (`services.randomise`), in the order of the slots: the replicate (its id,
+    # its group's name, its number and what its group was given, design.given) and the tank or system it got (its id and
+    # its code). The method sorts by the codes,
+    # and a tank or a group may be renamed since: this is the list the seed is checked against. Empty for a deal made before
+    # it was kept (its codes are in the activity log).
+    allocation_deal = models.JSONField(_('What the deal gave'), null=True, blank=True)
     allocation_note = models.CharField(_('Reason for placing by hand'), max_length=500, blank=True)
     # The experiment this was copied from. A copy outlives a deleted source and keeps pointing at it (history, as
     # a unit's feeding records): setting it to nothing would change a started experiment.
@@ -170,6 +176,10 @@ class Experiment(AuditedModel):
                    & ~Q(allocation_note='')),
                 name='chk_experiments_allocation',
                 violation_error_message=_('A randomised allocation has its seed; one placed by hand has its reason.')),
+            models.CheckConstraint(
+                condition=Q(allocation_deal__isnull=True) | Q(allocation_method=AllocationMethod.RANDOMISED),
+                name='chk_experiments_allocation_deal',
+                violation_error_message=_('Only a randomised allocation has the list of its deal.')),
         ]
         indexes = [models.Index(fields=['status'], name='idx_experiments_status')]
 

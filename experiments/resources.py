@@ -454,7 +454,11 @@ def places_panel(experiment, extra):
 def allocation_banner(experiment):
     """How the tanks were given to the replicates, as the Places tab says it (nothing, while they have not been)."""
     if experiment.allocation_method == AllocationMethod.RANDOMISED:
-        return gettext('Randomised, seed %(seed)d.') % {'seed': experiment.allocation_seed}
+        said = gettext('Randomised, seed %(seed)d.') % {'seed': experiment.allocation_seed}
+        if experiment.allocation_deal is None:                       # dealt before the list was kept (migration 0014)
+            return f"{said} {gettext('The codes the tanks had that day are in the activity log.')}"
+        return '%s %s' % (said, gettext('Dealt, with the codes of that day: %(deal)s.') % {'deal': '; '.join(
+            f"{row['group']} R{row['number']}: {row['code']}" for row in experiment.allocation_deal)})
     if experiment.allocation_method == AllocationMethod.MANUAL:
         return gettext('Placed by hand: %(reason)s') % {'reason': experiment.allocation_note}
     return ''

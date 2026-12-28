@@ -598,22 +598,26 @@ def save_places(user, experiment, places, version, note=''):
             return _log_places(user, locked, before, before_allocation)
 
 
-def _set_allocation(experiment, method, seed=None, note=''):
+def _set_allocation(experiment, method, seed=None, note='', dealt=None):
     experiment.allocation_method, experiment.allocation_seed, experiment.allocation_note = method, seed, note
+    experiment.allocation_deal = dealt
 
 
-def _log_places(user, experiment, before, before_allocation):
-    """Bumps the version and logs "Places" and "Allocation", when either changed; returns the experiment."""
+def _log_places(user, experiment, before, before_allocation, dealt_again=False):
+    """Bumps the version and logs "Places" and "Allocation", when either changed, or the same places were dealt again for a
+    design changed since (`dealt_again`); returns the experiment."""
     after, after_allocation = describe_places(experiment), describe_allocation(experiment)
     changes = {}
     if before != after:
         changes[str(PLACES)] = [before, after]
     if before_allocation != after_allocation:
         changes[str(ALLOCATION)] = [before_allocation, after_allocation]
+    elif dealt_again:
+        changes[str(ALLOCATION)] = [before_allocation, f'{after_allocation}, dealt again']
     if changes:
         experiment.version += 1
         experiment.updated_by = user
-        experiment.save(update_fields=['allocation_method', 'allocation_seed', 'allocation_note', 'version',
+        experiment.save(update_fields=['allocation_method', 'allocation_seed', 'allocation_deal', 'allocation_note', 'version',
                                        'updated_by', 'updated_at'])
         audit.record(user, AuditLog.Action.UPDATE, experiment, changes)
     return experiment
@@ -622,8 +626,9 @@ def _log_places(user, experiment, before, before_allocation):
 def randomise(user, experiment, pool, seed, version):
     """Deals the tanks of `pool` (tanks and systems of the site) to the replicates of a draft by the seeded method
     `sha256_v1` (experiments/allocation.py): as many items as replicates, each item the tanks of a tank or a system,
-    booked for the whole span; the method and the seed are stored with the placements, so the deal can be repeated and
-    checked. The same checks and locks as `save_places`."""
+    booked for the whole span; the method, the seed and what was dealt with the codes of that day (`allocation_deal`: a
+    tank or a group may be renamed later) are stored with the placements, so the deal can be repeated and checked. The same checks and locks as `save_places`. It gives every replicate its tank anew, so it is refused while a
+    tank the person is not shown is placed: it would take that one out, or leave a replicate out of the deal."""
     access.require(user, CHANGE)
     if not isinstance(seed, int) or not 0 <= seed < SEED_LIMIT:
         raise _refused(_('The seed is a whole number from 0 to %(top)d.') % {'top': SEED_LIMIT - 1})
@@ -676,8 +681,12 @@ def randomise(user, experiment, pool, seed, version):
         with audit.source_language():
             before, before_allocation = describe_places(locked), describe_allocation(locked)
             _write_places(user, locked, wanted, systems)
-            _set_allocation(locked, AllocationMethod.RANDOMISED, seed=seed)
-            return _log_places(user, locked, before, before_allocation)
+            given, was = design_module.given(design_module.load(locked)), locked.allocation_deal
+            _set_allocation(locked, AllocationMethod.RANDOMISED, seed=seed, dealt=[
+                {'replicate': str(replicate.pk), 'group': replicate.group.name, 'number': replicate.number,
+                 'given': given[str(replicate.pk)], 'kind': 'system' if isinstance(items[code], System) else 'unit',
+                 'id': str(items[code].pk), 'code': code} for replicate, code in dealt])
+            return _log_places(user, locked, before, before_allocation, dealt_again=was != locked.allocation_deal)
 
 
 def move_span(user, experiment, old_span):

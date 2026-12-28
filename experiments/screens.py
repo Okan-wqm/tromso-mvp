@@ -26,6 +26,8 @@ SCREENS = {
                  'status': system('moved by Start (draft to running) and by closing; the database allows only that order'),
                  'allocation_method': system('set by the Places tab: randomised with a seed, or placed by hand with a reason'),
                  'allocation_seed': system('the seed of a randomised deal, written by the Places tab'),
+                 'allocation_deal': system('what a randomised deal gave, with the codes of that day, written by the Places tab '
+                                           'and said on it'),
                  'allocation_note': system('the reason a placement by hand was made, written by the Places tab'),
                  'copied_from': system('the experiment a copy was made from, written by the Copy dialog')},
         forms=(AudienceForm,),

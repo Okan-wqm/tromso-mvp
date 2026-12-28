@@ -110,6 +110,19 @@ def load(experiment):
     return Design(experiment, factors, groups, levels, replicates, placements, lead)
 
 
+def given(design):
+    """{replicate id: what being in its group means}: the group's role and its level of each factor, as text to compare. What
+    a deal keeps of the design it was made for (`services.randomise`, `check_deal`): not the names, which change nothing."""
+    def level(factor, group):
+        found = design.level_of(group, factor)
+        if found is None:
+            return ''
+        return str(found.protocol_id) if found.protocol_id else f'{found.label.casefold()} {found.value}'
+    return {str(replicate.pk): [group.role, *(f'{factor.pk}: {level(factor, group)}' for factor in
+                                             sorted(design.factors, key=lambda factor: str(factor.pk)))]
+            for group, replicate in design.slots()}
+
+
 def table(design):
     """The stored design as a table to show: its factors, and for each group its level of each factor (None: none) and
     its replicates."""

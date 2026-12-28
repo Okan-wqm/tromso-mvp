@@ -352,6 +352,32 @@ class RandomiseTests(PlacesTestCase):
         self.assertEqual(Experiment.objects.get(pk=self.trial.pk).allocation_seed, 5)
         self.assertEqual(ReplicateUnit.all_objects.count(), 4)
 
+    def test_what_was_dealt_is_kept_with_the_codes_of_that_day_whatever_is_renamed_later(self):
+        # EXP-16: the method sorts by the codes, so the same seed over a renamed tank gives another deal
+        saved = self.randomise()
+        pool = {tank.code: tank for tank in self.pool()}
+        dealt = [('Control', 1, 'T-04'), ('Control', 2, 'T-03'), ('Test', 1, 'T-02'), ('Test', 2, 'T-01')]
+        self.assertEqual([(row['group'], row['number'], row['code'], row['kind'], row['id']) for row in saved.allocation_deal],
+                         [(*slot, 'unit', str(pool[slot[2]].pk)) for slot in dealt])
+        self.assertEqual([row['replicate'] for row in saved.allocation_deal], [str(slot.pk) for slot in self.slots])
+        type(self.t1).objects.filter(pk=pool['T-04'].pk).update(code='A-99')
+        kept = Experiment.objects.get(pk=self.trial.pk)
+        slots = [(row['group'], row['number']) for row in kept.allocation_deal]
+        self.assertEqual([(*slot, code) for slot, code in
+                          allocation.deal([row['code'] for row in kept.allocation_deal], slots, kept.allocation_seed)], dealt)
+        url = reverse('experiments:experiment_edit', args=[self.trial.pk]) + '?tab=places'
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(f'{url}&ui={look}'), 'Dealt, with the codes of that day: Control R1: T-04; '
+                                                                    'Control R2: T-03; Test R1: T-02; Test R2: T-01.')
+        # a deal of before has no list, and the page says where its codes are
+        Experiment.objects.filter(pk=self.trial.pk).update(allocation_deal=None)
+        self.assertContains(self.client.get(url), 'The codes the tanks had that day are in the activity log.')
+        # placed by hand afterwards: the deal is no longer what the places are
+        self.randomise(seed=5)
+        self.trial.refresh_from_db()
+        services.save_places(self.user, self.trial, [services.Place(self.slots[0], [self.tanks[0]])], self.trial.version, 'x')
+        self.assertIsNone(Experiment.objects.get(pk=self.trial.pk).allocation_deal)
+
     def test_a_pool_item_that_is_a_system_gives_all_its_tanks_to_one_replicate(self):
         ras = System.objects.create(site=self.bergen, name='RAS 1', code='R1')
         type(self.t1).objects.filter(pk__in=[self.tanks[4].pk, self.tanks[5].pk]).update(system=ras)

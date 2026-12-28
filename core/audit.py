@@ -155,9 +155,10 @@ def _sealed_types():
 
 def stamp(entries):
     """Gives each new entry about a sealed record the works its record lies in now (core.sealing.works_of: its own
-    work, its cells, its parents' and children's), read as the system in one statement per kind of record and level.
-    AuditLog.save and the log's bulk_create call it, so every entry written through the ORM is stamped when it is
-    made; the stamp never changes after (the log is append-only). An entry about any other record keeps no work."""
+    work, its cells, its parents' and children's), read as the system in one statement per kind of record and level, and
+    those its name may come from (core.sealing.named_from: an entry's label is plain text). AuditLog.save and the log's
+    bulk_create call it, so every entry written through the ORM is stamped when it is made; the stamp never changes after
+    (the log is append-only). An entry about any other record keeps no work."""
     groups = {}
     for found in entries:
         model = _sealed_types().get(found.entity_type)
@@ -165,8 +166,10 @@ def stamp(entries):
             groups.setdefault(model, []).append(found)
     for model, group in groups.items():
         works = sealing.works_of(model, sorted({found.entity_id for found in group}))
+        named = sealing.named_from(model, set().union(*works.values()))
         for found in group:
-            found.works = sorted(works.get(found.entity_id, ()))
+            own = works.get(found.entity_id, ())
+            found.works = sorted(set(own).union(*(named.get(work, ()) for work in own)))
 
 
 def _left_out(reach, only=None):

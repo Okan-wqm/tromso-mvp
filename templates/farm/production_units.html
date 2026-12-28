@@ -19,6 +19,7 @@
   <div class="units-main">
     <nav class="ui-tabs" aria-label="{% trans "Fish" %}">
       <span class="ui-tab" aria-current="page">{% trans "Production" %} <span class="ui-count">{{ stocked }}</span></span>
+      {% for href, label, current in tabs %}{% if not current %}<a class="ui-tab" href="{{ href }}">{{ label }}</a>{% endif %}{% endfor %}
     </nav>
 
     <div class="ui-toolbar units-toolbar">

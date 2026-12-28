@@ -11,6 +11,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import SimpleTestCase, TransactionTestCase
 from django.urls import reverse
 
+from core.dates import day_name
 from core.models import AuditLog
 from farm.models import System
 from farm.stock.dates import site_today
@@ -138,9 +139,9 @@ class SavePlacesTests(PlacesTestCase):
         cases = [
             ([services.Place(self.slots[0], [self.p1])], ['P-01 is not on the site of the experiment (Bergen).']),
             ([services.Place(self.slots[0], [self.tanks[0]], self.today - timedelta(days=1), self.end)],
-             [f'Control R1: the days are outside the experiment ({self.today.isoformat()} to {self.end.isoformat()}).']),
+             [f'Control R1: the days are outside the experiment ({day_name(self.today)} to {day_name(self.end)}).']),
             ([services.Place(self.slots[0], [self.tanks[0]], self.today, self.end + timedelta(days=1))],
-             [f'Control R1: the days are outside the experiment ({self.today.isoformat()} to {self.end.isoformat()}).']),
+             [f'Control R1: the days are outside the experiment ({day_name(self.today)} to {day_name(self.end)}).']),
             ([services.Place(self.slots[0], [self.tanks[0]], self.end, self.today)],
              ['Control R1: the last day comes on or after the first day.']),
             ([services.Place(self.slots[0], [self.tanks[0]]), services.Place(self.slots[1], [self.tanks[0]])],
@@ -185,8 +186,8 @@ class SavePlacesTests(PlacesTestCase):
         self.assertEqual(self.refused(self.place, places=[
             services.Place(self.slots[0], [self.tanks[0]], self.today, before),
             services.Place(self.slots[1], [self.tanks[1]], self.today, closes, systems=[loop])]), [
-            f'T-02 is on Bergen, which is closed from {closes.isoformat()}: nothing on it is booked from that day.',
-            f'LP is on Bergen, which is closed from {closes.isoformat()}: nothing on it is booked from that day.'])
+            f'T-02 is on Bergen, which is closed from {day_name(closes)}: nothing on it is booked from that day.',
+            f'LP is on Bergen, which is closed from {day_name(closes)}: nothing on it is booked from that day.'])
 
     def test_a_tank_may_be_in_two_replicates_on_days_that_do_not_meet(self):
         middle = self.today + timedelta(days=28)
@@ -206,7 +207,7 @@ class SavePlacesTests(PlacesTestCase):
         mine = self.replicate(self.group(other, 'X'), 1)
         services.save_places(self.user, other, [services.Place(mine, [self.tanks[0]], self.today + timedelta(days=50),
                                                                self.end)], other.version, 'one tank')
-        held = f'T-01 is booked by another experiment from {(self.today + timedelta(days=50)).isoformat()} to {self.end.isoformat()}.'
+        held = f'T-01 is booked by another experiment from {day_name(self.today + timedelta(days=50))} to {day_name(self.end)}.'
         self.assertEqual(self.refused(self.place), [held])
         self.assertEqual(self.stored(), [])
         Experiment.objects.filter(pk=other.pk).update(
@@ -265,8 +266,8 @@ class SavePlacesTests(PlacesTestCase):
         services.save_places(self.user, other, [services.Place(self.replicate(self.group(other, 'X'), 1), [],
                                                                systems=[ras])], other.version, 'the loop')
         refused = self.refused(self.place, places=[services.Place(self.slots[0], [self.tanks[0]], systems=[ras])])
-        self.assertEqual(refused, [f'R1 is booked by another experiment from {self.today.isoformat()} to '
-                                   f'{self.end.isoformat()}.'])
+        self.assertEqual(refused, [f'R1 is booked by another experiment from {day_name(self.today)} to '
+                                   f'{day_name(self.end)}.'])
         self.assertNotIn(other.code, ' '.join(refused))
 
     def test_the_booking_check_reads_bookings_the_person_may_not_read_and_answers_days_only(self):
@@ -286,7 +287,7 @@ class SavePlacesTests(PlacesTestCase):
                                                                [self.tanks[0]])], other.version, 'one tank')
         form, rows = places_forms(self.trial)
         rendered = str(form['pool']) + str(rows.forms[0]['tanks'])
-        self.assertIn(f'booked {self.today.isoformat()} to {self.end.isoformat()}', rendered)
+        self.assertIn(f'booked {day_name(self.today)} to {day_name(self.end)}', rendered)
         self.assertNotIn(other.code, rendered)
 
     def test_a_moved_span_moves_the_bookings_with_their_tanks(self):
@@ -418,7 +419,7 @@ class RandomiseTests(PlacesTestCase):
         services.save_places(self.user, other, [services.Place(self.replicate(self.group(other, 'X'), 1),
                                                                [self.tanks[3]])], other.version, 'one tank')
         self.assertEqual(self.refused(self.randomise), [
-            f'T-04 is booked by another experiment from {self.today.isoformat()} to {self.end.isoformat()}.'])
+            f'T-04 is booked by another experiment from {day_name(self.today)} to {day_name(self.end)}.'])
         empty = self.experiment('Empty', starts_on=self.today)
         self.assertEqual(self.refused(self.randomise, pool=[], trial=empty),
                          ['The design has no replicate to place tanks in.'])
@@ -485,8 +486,8 @@ class MoveSpanTests(PageTestCase):
         services.save_places(self.user, other, [late], other.version, 'one tank')      # after this one ends: free now
         response = self.post(starts_on=self.today.isoformat())         # T-01 would meet Other's days
         self.assertEqual(response.status_code, 200)
-        held = [f'T-01 is booked by another experiment from {(self.today + timedelta(days=50)).isoformat()} to '
-                f'{(self.today + timedelta(days=56)).isoformat()}.']
+        held = [f'T-01 is booked by another experiment from {day_name(self.today + timedelta(days=50))} to '
+                f'{day_name(self.today + timedelta(days=56))}.']
         self.assertEqual(response.context['form'].errors['starts_on'], held)
         response = self.post(duration_days='80')
         self.assertEqual(response.context['form'].errors['duration_days'], held)
@@ -557,13 +558,13 @@ class PlacesPageTests(PageTestCase):
         self.assertContains(page, 'data-tab="places"')
         rows = page.context['places']
         self.assertEqual([row.label for row in rows], ['Control R1', 'Control R2', 'Test R1', 'Test R2'])
-        self.assertContains(page, f'T-03 · Unit T-03 — booked {self.today.isoformat()} to '
-                                  f'{(self.today + timedelta(days=56)).isoformat()}')
+        self.assertContains(page, f'T-03 · Unit T-03 — booked {day_name(self.today)} to '
+                                  f'{day_name(self.today + timedelta(days=56))}')
         self.assertNotContains(page, other.code)
         self.assertContains(page, 'disabled')
         self.assertTrue(page.context['places_form'].initial['seed'] in range(10 ** 9))
         self.assertEqual(page.context['places_form'].fields['pool'].widget.booked, {
-            f'tank:{self.tanks[2].pk}': f'booked {self.today.isoformat()} to {(self.today + timedelta(days=56)).isoformat()}'})
+            f'tank:{self.tanks[2].pk}': f'booked {day_name(self.today)} to {day_name(self.today + timedelta(days=56))}'})
         pool = [value for _group, options in page.context['places_form'].fields['pool'].choices
                 for value, _label in options]
         self.assertEqual(pool[:3], [f'tank:{tank.pk}' for tank in self.tanks[:3]])

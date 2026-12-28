@@ -293,7 +293,6 @@ def form_payload(form, *, action):
         'hidden': hidden,
         'errors': [str(error) for error in form.errors.get(NON_FIELD_ERRORS, [])],
         'tabs': tabs,
-        'bound': bool(form.is_bound),
     }
 
 
@@ -332,9 +331,8 @@ def delete_payload(obj, plan, name, *, action, cancel, losing=()):
     def records(items):
         return [str(item) for item in items]
 
-    found = {'action': action, 'cancel': cancel, 'object': str(obj),
+    found = {'action': action, 'cancel': cancel,
              'question': _('Delete “%(object)s”?') % {'object': obj},
-             'heading': _('Delete %(name)s') % {'name': name},
              'submit': _('Delete %(name)s') % {'name': name},
              'cancelLabel': _('Cancel'),
              'blocked': None, 'groups': [], 'canDelete': plan is None or plan.can_delete,

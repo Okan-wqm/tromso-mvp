@@ -119,9 +119,9 @@ class EnteredAgain:
 
 def acknowledgement():
     return forms.BooleanField(
-        label=_('Stock above the max density'), required=False,
-        help_text=_('The unit will hold more fish than its max density allows. Tick it only when that is meant, '
-                    'e.g. for a few days before a split.'))
+        label=_('Stock above the max density or biomass'), required=False,
+        help_text=_('The unit will hold more fish than its max density allows, or its system more than its max biomass. Tick '
+                    'it only when that is meant, e.g. for a few days before a split.'))
 
 
 def size_mix_acknowledgement():
@@ -132,6 +132,14 @@ def size_mix_acknowledgement():
         help_text=_('The unit will hold batches of one species further apart in weight than the species allows: the '
                     'bigger fish outcompete the smaller at feeding. Tick it only when that is meant, e.g. for the days '
                     'before a grading.'))
+
+
+def water_type_acknowledgement():
+    """The box that puts fish into water their species is not marked for (farm/stock/services.py, `_other_water`)."""
+    return forms.BooleanField(
+        label=_('Put the fish in this water'), required=False,
+        help_text=_('Tick it only when the unit and the fish are right. When the species does live in this water, mark it on '
+                    'Species, and it is not asked again.'))
 
 
 class Acknowledged:
@@ -526,8 +534,9 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     medicine_prescription = medicine_prescription_field()
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    water_type_ack = water_type_acknowledgement()
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', *DISEASE_FIELDS, 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', *DISEASE_FIELDS, 'unusual_ack')
     service_fields = {'date': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
                       'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
@@ -552,7 +561,8 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
 
     field_order = ['species', 'input_stage', 'input_date', 'count', 'avg_weight_g', 'origin', 'provenance',
                    'supplier', 'supplier_batch_ref', *MEDICINE_FIELDS, 'strain', 'year_class', 'name',
-                   'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack']
+                   'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack',
+                   'water_type_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -601,8 +611,9 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], year_class=data['year_class'], ack=data['over_capacity_ack'],
-            size_mix_ack=data['size_mix_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], disease=self.disease, **{name: data[name] for name in MEDICINE_FIELDS})
+            size_mix_ack=data['size_mix_ack'], water_type_ack=data['water_type_ack'], replaces=data['replaces'],
+            answer=self.answer, token=data['token'], withdrawal_ack=data['withdrawal_ack'], disease=self.disease,
+            **{name: data[name] for name in MEDICINE_FIELDS})
 
 
 class OpeningBalanceForm(BatchInputForm):
@@ -622,7 +633,8 @@ class OpeningBalanceForm(BatchInputForm):
                       'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
     field_order = ['species', 'input_stage', 'input_date', 'year_class', 'day', 'count', 'avg_weight_g', 'document',
                    'origin', 'provenance', 'supplier', 'supplier_batch_ref', *MEDICINE_FIELDS, 'strain', 'name',
-                   'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack']
+                   'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack',
+                   'water_type_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, unit=unit, **kwargs)
@@ -647,14 +659,15 @@ class OpeningBalanceForm(BatchInputForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            replaces=data['replaces'], answer=self.answer, token=data['token'], withdrawal_ack=data['withdrawal_ack'],
-            **{name: data[name] for name in MEDICINE_FIELDS})
+            water_type_ack=data['water_type_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'],
+            withdrawal_ack=data['withdrawal_ack'], **{name: data[name] for name in MEDICINE_FIELDS})
 
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
-    """The year class, whether the fish are farmed or wild-caught, and whether they were given medicine before they came, of a
-    batch stocked without them (farm/stock/services.py `correct_batch`), of the batch as the person saw it (`version`). A
-    question never answered may stay so here: the year class of old fish is given without it."""
+    """What a batch says of itself, put right after the stocking (farm/stock/services.py `correct_batch`), of the batch as
+    the person saw it (`version`), and whether its fish were given medicine before they came. Fish that were not bought have
+    no supplier and no number of the supplier's. The question about medicine never answered may stay so here: the rest is
+    put right without it."""
 
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
@@ -665,27 +678,45 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
 
     class Meta:
         model = Batch
-        fields = ['year_class', 'provenance', 'medicine_before']
-        help_texts = {field: BatchInputForm.Meta.help_texts[field] for field in ('year_class', 'provenance',
-                                                                                 'medicine_before')}
+        fields = ['name', 'supplier', 'supplier_batch_ref', 'strain', 'year_class', 'provenance', 'medicine_before',
+                  'expected_harvest_date', 'notes']
+        field_classes = {'supplier': SupplierChoice}
+        widgets = {'expected_harvest_date': DATE, 'notes': NOTES}
+        help_texts = {field: BatchInputForm.Meta.help_texts[field]
+                      for field in ('supplier', 'strain', 'year_class', 'provenance', 'medicine_before')}
+
+    field_order = ['name', 'supplier', 'supplier_batch_ref', 'strain', 'year_class', 'provenance', *MEDICINE_FIELDS,
+                   'expected_harvest_date', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.initial['version'] = self.instance.version
+        self.stored = {name: getattr(self.instance, name) for name in ('year_class', 'provenance')}
         self.fields['provenance'].choices = [('', _('Not given')), *self.fields['provenance'].choices[1:]]
         self.fields['medicine_before'].choices = [
             *([('', _('Not asked'))] if not self.initial.get('medicine_before') else []),
             *self.fields['medicine_before'].choices[1:]]
         self.fields['medicine_given'].help_text = _('With “Yes”: the medicine to add, as in Reference data › Medicines; '
                                                     'none when nothing is added to what is recorded.')
+        if self.instance.origin == Origin.PURCHASED:
+            self.fields['supplier'].required = True
+            self.fields['supplier'].error_messages['required'] = _('Who sold the fish?')
+        else:
+            del self.fields['supplier'], self.fields['supplier_batch_ref']
+        # A field the page did not send stays as stored: a dialog opened before the field was on it does not empty it.
+        if self.is_bound:
+            for name in self.Meta.fields:
+                if name in self.fields and self.fields[name].widget.value_omitted_from_data(
+                        self.data, self.files, self.add_prefix(name)):
+                    del self.fields[name]
 
     def save(self, user):
         data = self.cleaned_data
-        said = data['medicine_before'] or any(data[name] for name in MEDICINE_FIELDS)
-        return services.correct_batch(user, batch=self.instance, year_class=data['year_class'],
-                                      provenance=data['provenance'], seen=data['version'],
-                                      withdrawal_ack=data['withdrawal_ack'],
-                                      **({name: data[name] for name in MEDICINE_FIELDS} if said else {}))
+        given = {name: data[name] for name in services.CORRECTED_FIELDS if name in self.fields}
+        said = data.get('medicine_before') or any(data[name] for name in MEDICINE_FIELDS[1:])
+        medicine = {name: data.get(name, '') for name in MEDICINE_FIELDS} if said else {}
+        return services.correct_batch(user, batch=self.instance, seen=data['version'], withdrawal_ack=data['withdrawal_ack'],
+                                      **{**self.stored, **given}, **medicine)
 
 
 class UnitChoice(forms.ModelChoiceField):
@@ -779,21 +810,23 @@ class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     reason = forms.ChoiceField(label=_('Reason'), choices=TransferReason.choices, initial=TransferReason.DENSITY)
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    water_type_ack = water_type_acknowledgement()
 
     handling_kind = HandlingKind.TRANSPORT
     plan_kind = HandlingPlanItem.Kind.TRANSPORT
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', *DISEASE_FIELDS, 'unusual_ack')
-    field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack']
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', *DISEASE_FIELDS, 'unusual_ack')
+    field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack']
 
     def save(self, user, rows):
         data = self.cleaned_data
         return services.record_transfer(
             user, source=self.unit, batch=data['batch'], day=data['date'],
             legs=[(row['unit'], row['count']) for row in rows], reason=data['reason'], notes=data['notes'],
-            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
+            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
+            water_type_ack=data['water_type_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
@@ -810,13 +843,15 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
         help_text=_('Required when fish stay in this unit: the grading weighs them too.'))
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    water_type_ack = water_type_acknowledgement()
 
     handling_kind = HandlingKind.GRADING
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', *DISEASE_FIELDS, 'unusual_ack')
-    field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack']
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', *DISEASE_FIELDS, 'unusual_ack')
+    field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack',
+                   'water_type_ack']
 
     def save(self, user, rows):
         data = self.cleaned_data
@@ -824,7 +859,8 @@ class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
             user, source=self.unit, batch=data['batch'], day=data['date'],
             outputs=[(row['unit'], row['count'], row['avg_weight_g'], row['size_class'].strip()) for row in rows],
             remainder_avg_weight_g=data['remainder_avg_weight_g'], notes=data['notes'],
-            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
+            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
+            water_type_ack=data['water_type_ack'], handling_ack=data['handling_ack'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
 

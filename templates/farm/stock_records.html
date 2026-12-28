@@ -1,0 +1,102 @@
+{% extends base_template %}
+{% load i18n stock dates farm_words %}
+{% comment %} Operations › Production units › Stock records (farm.stock.records.stock_records): one row per stock operation,
+   newest first, filters in the address. The fish and the average are the operation's own; one of several lines says each
+   under its name. Voided ones, struck through with who and why, when asked for. New look: farm/stock/records_next.py.{% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}{% farm_words as fw %}
+<nav class="ui-tabs" aria-label="{% trans "Fish" %}">
+  {% for href, label, current in tabs %}<a class="ui-tab" href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<div class="ui-toolbar">
+  <form method="get" class="toolbar-filter feeding-filters" data-omit-empty>
+    <label class="sr-only" for="site-filter">{{ fw.site }}</label>
+    <select id="site-filter" name="site" data-autosubmit>
+      <option value="">{{ fw.all_sites }}</option>
+      {% for value, label in choices.site %}<option value="{{ value }}"{% if params.site == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="unit-filter">{{ fw.unit }}</label>
+    <select id="unit-filter" name="unit" data-autosubmit>
+      <option value="">{{ fw.all_units }}</option>
+      {% for value, label in choices.unit %}<option value="{{ value }}"{% if params.unit == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="batch-filter">{{ fw.batch }}</label>
+    <select id="batch-filter" name="batch" data-autosubmit>
+      <option value="">{{ fw.all_batches }}</option>
+      {% for value, label in choices.batch %}<option value="{{ value }}"{% if params.batch == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="kind-filter">{% trans "Operation" %}</label>
+    <select id="kind-filter" name="kind" data-autosubmit>
+      <option value="">{% trans "All operations" %}</option>
+      {% for value, label in choices.kind %}<option value="{{ value }}"{% if params.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="supplier-filter">{% trans "Supplier" %}</label>
+    <select id="supplier-filter" name="supplier" data-autosubmit>
+      <option value="">{% trans "All suppliers" %}</option>
+      {% for value, label in choices.supplier %}<option value="{{ value }}"{% if params.supplier == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="sr-only" for="strain-filter">{% trans "Strain" %}</label>
+    <select id="strain-filter" name="strain" data-autosubmit>
+      <option value="">{% trans "All strains" %}</option>
+      {% for value, label in choices.strain %}<option value="{{ value }}"{% if params.strain == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="date-filter">{{ fw.from }} {% day_input "from" params.from %}</label>
+    <label class="date-filter">{{ fw.to }} {% day_input "to" params.to %}</label>
+    <label class="check"><input type="checkbox" name="voided" value="1"{% if params.voided %} checked{% endif %} data-autosubmit> {{ fw.show_voided }}</label>
+    <button type="submit" class="ui-btn">{% trans "Filter" %}</button>
+  </form>
+</div>
+
+<p class="units-count">{{ count_line }}{% if rows %} · {% trans "Every line of these records is in the file." %} <a href="{{ files.csv }}">{% trans "Download the records (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a>{% endif %}</p>
+
+{% if not rows %}
+<div class="empty">
+  {% include "icons/_icon.html" with name="layers" %}
+  {% if filtered %}
+  <h2>{% trans "No stock record matches these filters." %}</h2>
+  <p><a href="{{ clear_url }}">{{ fw.clear_filters }}</a></p>
+  {% else %}
+  <h2>{% trans "No stock record yet." %}</h2>
+  <p>{% trans "Fish are recorded from their unit on Production units." %}</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+  <table class="ui-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ fw.date }}</th>
+        <th scope="col">{{ fw.unit }}</th>
+        <th scope="col">{{ fw.batch }}</th>
+        <th scope="col">{% trans "Operation" %}</th>
+        <th scope="col" class="num">{{ fw.fish }}</th>
+        <th scope="col" class="num">{{ fw.avg_weight }}</th>
+        <th scope="col">{% trans "Reason" %}</th>
+        <th scope="col">{{ fw.recorded_by }}</th>
+        <th scope="col">{{ fw.notes }}</th>
+        <th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}{% with operation=row.operation department=row.unit.production_department %}
+      <tr{% if operation.is_deleted %} class="is-voided"{% endif %}>
+        <td class="nowrap"><time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time></td>
+        <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ department.name }}{% if department.site %} · {{ department.site.name }}{% endif %}</span></td>
+        <td>{% for batch, origin in row.batches %}{{ batch.code }}<span class="row-sub">{{ batch.species.common_name }}</span>{% if origin %}<span class="row-sub">{{ origin }}</span>{% endif %}{% endfor %}</td>
+        <td><span class="row-title">{{ operation.kind_label }}</span>{% for line in row.more %}<span class="row-sub">{{ line }}</span>{% endfor %}{% for said in row.accepted %}<span class="row-sub"><span class="ui-chip" data-status="critical">{{ said }}</span></span>{% endfor %}</td>
+        <td class="num">{{ row.fish|signed }}</td>
+        <td class="num">{{ row.average|grams }}</td>
+        <td>{% for reason in row.reasons %}{% if not forloop.first %}, {% endif %}{{ reason }}{% empty %}—{% endfor %}</td>
+        <td>{{ operation.created_by.get_username|default:"system" }}<span class="row-sub">{{ operation.created_at|site_clock:department.site|date:"DATETIME_FORMAT" }}</span></td>
+        <td>{{ operation.notes }}{% if row.voided_by %}<span class="row-sub">{{ row.voided_by }}</span>{% endif %}</td>
+        <td>{% if row.void_url %}<a class="op-void" href="{{ row.void_url }}" data-modal>{{ fw.void }}</a>{% elif operation.is_deleted %}<span class="ui-chip">{{ fw.voided }}</span>{% if row.again_url %} <a class="op-again" href="{{ row.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}{% endif %}</td>
+      </tr>
+      {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}{% include "crud/_pager.html" %}{% endif %}
+{% endif %}
+{% endblock %}

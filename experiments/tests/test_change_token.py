@@ -100,9 +100,17 @@ class CostTests(TokenCase):
             after = {name: [len(each) for each in self.poll(user)] for name, user in people.items()}
         with own_walk, mock.patch.object(sealing, 'reach', return_value=sealing.SEES_ALL):
             plain = {name: [len(each) for each in self.poll(user)] for name, user in people.items()}
+        # The fill also asks, for a person from whom work is hidden, which batches are in the units now and which of them are
+        # hidden (farm.stock.read.withheld, EXP-17: a tank a trial left with its fish in it read as empty): two statements,
+        # however many experiments and tanks (above), and none on the unchanged poll.
+        asks = {}
+        for name, user in people.items():
+            with sealing.as_viewer(user):
+                asks[name] = 2 if any(sealing.reach().hidden.values()) else 0
+        self.assertEqual((asks['outsider'], asks['lead']), (2, 0))
         for name, (fill, unchanged) in plain.items():
             with self.subTest(person=name):
-                self.assertIn(after[name][0], (fill, fill + 1))
+                self.assertIn(after[name][0] - asks[name], (fill, fill + 1))
                 self.assertEqual(after[name][1], unchanged + 1)
 
     def test_the_token_never_reads_the_seal(self):

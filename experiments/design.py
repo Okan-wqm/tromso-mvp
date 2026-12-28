@@ -300,8 +300,9 @@ def check_places(design):
 
 def _period(first, last):
     if last is None:
-        return _('from %(first)s, with no last day') % {'first': first.isoformat()}
-    return _('%(first)s to %(last)s') % {'first': first.isoformat(), 'last': last.isoformat()}
+        return _('from %(first)s, with no last day') % {'first': date_format(first, 'DATE_FORMAT')}
+    return _('%(first)s to %(last)s') % {'first': date_format(first, 'DATE_FORMAT'),
+                                          'last': date_format(last, 'DATE_FORMAT')}
 
 
 def feeding_conflicts(entries):

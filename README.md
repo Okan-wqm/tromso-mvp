@@ -176,6 +176,10 @@ Differences from the source:
   the units in each system instead (linked to the units list). The second status flag `isActive` is not
   carried over either.
 - A system cannot be moved to another production department while units of another are in it.
+- **Max biomass** is what the system's water treatment carries: the list says what the fish in its units weigh now against
+  it ("160 kg of max 150 kg", a gauge, "Above its max"), or "No limit set"; so do the drawer of each of its units and its
+  water page. An arrival that takes it over is asked about, never refused (Operations › Production units). The fish are
+  shown to people who may read the stock.
 - Code is unique within a site among live systems.
 - **The water flow** (`water_flow`, migration farm 0058; the owner's answer of 2026-11-30): a hatchery, a nursery or an
   "other" system may be recirculating (a RAS) or flow-through (the water comes in, may pass the oxygenator, goes
@@ -642,7 +646,17 @@ and max biomass and "Stock this unit" with the unit chosen, or why it cannot be 
 with the water read, its **Water**: the latest value of every parameter with its age, status and limits,
 the worked-out NH₃-N and O₂ saturation, **Record water sample** (the unit fixed, back to the drawer) and
 **History**, the unit's Tank › Water (`farm:tank_water`; in the classic look that address redirects to the unit's history on Water chemistry); for every unit its last 20 operations and 10 feedings, voided ones struck through with
-their reason, each with **Void** while it may be voided.
+their reason, each with **Void** while it may be voided, and **All stock records of** the unit.
+
+**Stock records** (`/operations/units/records/`, the tab beside the units; XCK-1: the drawer's last 20 were all there was, so
+an older record could be neither read nor put right). Every stock operation, newest first, 50 a page: its day, units,
+batches (with the supplier, its batch number and the strain), kind, fish, average weight, reason, the facts of its own
+record (an escape's, a delivery's, a harvest's, an opening balance's), what was accepted, the notes and who. Filters: site,
+unit, batch, supplier, strain, kind (an escape and an opening balance are kinds of their own), days, voided too; all in the
+address. **Void** and **Enter again** are the drawer's own. Download gives every line of the records shown, a row each (CSV,
+or for Excel). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
+unit whose fish data is withheld offers no link. The words of an operation come from one place, `farm/stock/said.py`, and
+its reading from `farm/stock/records.py`: the drawer and the page say the same.
 
 **Operations**, each a dialog (in the shared dialog, or as a page) whose form is one call of the stock
 service, with the server's reason on the field it concerns: a new batch (species, stage at input,
@@ -796,12 +810,21 @@ book had. `check_stock` names such an operation; it stops no other record of its
 loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
 (10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
 further from that day's estimate than the farm's limit (50 %: a weighing, the kilos of a harvest or a delivery; dead fish
-only when heavier; the lots of a grading together, as its large lot is above the mean, and one alone when lighter), the same fish recorded already by someone (the same kind, day, units, batch and
+only when heavier; the lots of a grading together, as its large lot is above the mean, one alone when lighter, and one heavier than the
+largest so many of the fish average where weights spread by that limit: truncation selection of a normal spread, Falconer &
+Mackay 1996, ch. 11, so a few large fish sorted out are not asked about and a small lot ten times too heavy is), the same fish recorded already by someone (the same kind, day, units, batch and
 numbers, with who and when; a stocking by its species), and a dialog opened on an earlier day and still dated that day.
 Nothing is refused: the box "The figures are right" appears with what was typed kept, its tick is the fingerprint of the
 questions shown (another figure asks again), and the operation's log entry keeps their words ("Unusual figures confirmed")
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
+
+**Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
+sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The
+water of S-01 is “Saltwater”, and Rainbow trout is not marked for it". Never refused, since the unit's or the species' own
+record may be the wrong one; the tick is stored on the operation (`water_type_ack`, farm 0080, a database check keeps it to
+these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
+is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
 
 **A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
 time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day
@@ -838,7 +861,12 @@ several batches of it; on a sea site cleaner fish may join the production specie
 writes and folds every batch involved from its first line, so a backdated
 operation is accepted only if every later day stays right (no share ever below 0 fish, and every feeding
 recorded in the unit still finds fish there on its day: "The feeding of 2 Nov in T-01 would have no fish:
-void it first."); above a unit's max biomass it asks for an acknowledgement, stored on the operation. The same way, a
+void it first."); above a unit's max biomass it asks for an acknowledgement, stored on the operation. **A system's max
+biomass** (Facility › Systems) is asked about with it, on the same tick (XCK-2, `farm/stock/loops.py`; it was typed and
+read by nothing): "System RAS 1 would hold 160 kg on 4 Nov 2026, above its max biomass of 150 kg", the fish of every unit of
+the system and of the systems nested in it, at the estimates of the day, for the operation's day and every later one; fish
+moved between two units of one system bring it none and are not asked about. A system with a unit in
+confidential work the person may not read says that it would be over, without a figure. No max set: no question. The same, a
 stocking, a transfer or split and a grading that would leave a unit holding lots of one species further apart in
 weight than the species' size limit (Setup › Species; none set: no check) ask for an acknowledgement of their own ("T-01
 would hold Atlantic salmon (SAL) of very different sizes on 4 Nov 2026: B-2026-004 at 4,217 g as stocked 10 Oct 2026
@@ -892,11 +920,14 @@ batches of the plan are read with the columns the database holds (`stored`: a co
 tables, the unit's water origin of farm 0041 for one, is left out, whichever it is), and the stock without the opening
 balances.
 
-**Batch details.** A batch's year class (årsklasse) and whether its fish are farmed or wild-caught are what the reports
-ask of a batch and what fish stocked before they were asked for do not have; stock is never edited, so the drawer's batch
-table has a **Batch details** dialog (who may record stock) that sets the two, logged as an update of the batch whose version
-moves on, so a report filed from the batch is told to need a correction. The own hatchery's fish are farmed and the farm's
-catch wild-caught whatever is typed; a bought cleaner fish must say which.
+**Batch details.** What a batch says of itself, opened from the drawer's batch table: who may read the stock reads all of it
+(origin, species, stage, stocking date, supplier, the supplier's batch number, strain, name, year class, farmed or
+wild-caught, expected harvest, notes; XCK-6: half of it was entered and shown nowhere), and who may record stock puts the rest
+right in the same dialog, all but the four facts of the stocking: to change its origin, species, stage or date, void the
+stocking and stock again. Logged as an update of the batch with every value before and after, and the batch's version moves
+on, so a report filed from it is told to need a correction; a dialog opened before someone else's change is told so and
+writes nothing over it. The own hatchery's fish are farmed and the farm's catch wild-caught whatever is typed, with no
+supplier; bought fish have one, and a bought cleaner fish must say farmed or wild-caught.
 
 **Void** is the undo: the operation stops counting, the stock is folded again without it, and it is
 refused when later operations need its fish (the message names them). A correction is a void and a new
@@ -968,7 +999,7 @@ answers for many units at once (the table is `monitoring/read.py`'s docstring):
 | open health events (every card), treatments and the latest sea-lice count (detailed) | `health.read.open_events`, `recent_treatments`, `latest_counts` |
 | open, overdue and due-today tasks (detailed) | `tasks.read.per_unit` |
 | the Deffeyes chart in its window | `water.calculation.chart_of` through `farm:water_unit_chart` (see Water chemistry) |
-| a unit's or a system's water history (Tank › Water, System › Water, behind `?ui=next`) | `farm:water_unit_chart` / `farm:water_system_chart` with `?view=history`: `sensors.read.water_history` (every parameter's `series` on one window, the NH₃-N worked out per sample, every live sample judged as the history page judges it, `judged` by the sample's id, sent as each sample's `status` and `status_text`, and its `point` where a chart holds samples of several; two samples of one minute are two dots, each with its own status: UI-3, 27.12.2026; the limit bands `bands_of`), each chart in words (`sensors.chart.said`: latest, lowest, highest, gaps; `gap_text`) with its buckets from a backup or the system's channel marked (`buckets.other`, drawn as points of their own as the SVG chart's circles), the events each read by its area's reader (`farm.water.read.history_events` over `farm.feeding.read.fed_in`, `farm.health.read.treatments_on`, `farm.stock.read.harvests_on`, `alarms.read.opened_at`) for the person who may read that area, a day-dated one (treatment, harvest) said as its day or days, never 00:00 (`all_day`, `when`), the Deffeyes replay's address and the Deffeyes for the range (`range_deffeyes`: about 120 replay frames of the window, the diagram of the newest frame that has one from `deffeyes.render` with the pH labels the server placed, its star named with its time, "No diagram after <time>: <why>" in the warning's colour when the window's end has none, the water's path through the time broken where a frame has no diagram, a lone frame a dot, else the reason); a system's points side by side. The page's from and to are the shared date box (dd.mm.yyyy HH:MM); `?around=` 12 hours or more after now is refused (400). Its events are marks on every chart for the pointer (a 24 px handle; the plot under it free for the cursor and the zoom) and a list of links, the keyboard's and the screen reader's path; under 480 px the Deffeyes chart's labels give way to their words. In the new look a unit's row on Water chemistry opens `farm:tank_water`, and an alarm's detail at a unit's point links its water 12 hours each side of its opening (`?around=` on the site's clock); the classic look keeps its links |
+| a unit's or a system's water history (Tank › Water, System › Water, behind `?ui=next`) | `farm:water_unit_chart` / `farm:water_system_chart` with `?view=history`: `sensors.read.water_history` (every parameter's `series` on one window, the NH₃-N worked out per sample, every live sample judged as the history page judges it, `judged` by the sample's id, sent as each sample's `status` and `status_text`, and its `point` where a chart holds samples of several; two samples of one minute are two dots, each with its own status: UI-3, 27.12.2026; the limit bands `bands_of`), each chart in words (`sensors.chart.said`: latest, lowest, highest, gaps; `gap_text`) with its buckets from a backup or the system's channel marked (`buckets.other`, drawn as points of their own as the SVG chart's circles), the events each read by its area's reader (`farm.water.read.history_events` over `farm.feeding.read.fed_in`, `farm.health.read.treatments_on`, `farm.stock.read.harvests_on`, `alarms.read.opened_at`) for the person who may read that area, a day-dated one (treatment, harvest) said as its day or days, never 00:00 (`all_day`, `when`), the Deffeyes for the range (`range_deffeyes`: about 120 replay frames of the window, the diagram of the newest frame that has one from `deffeyes.render` with the pH labels the server placed, its star named with its time, "No diagram after <time>: <why>" in the warning's colour when the window's end has none, the water's path through the time broken where a frame has no diagram, a lone frame a dot, else the reason); a system's points side by side. The page's from and to are the shared date box (dd.mm.yyyy HH:MM); `?around=` 12 hours or more after now is refused (400). Its events are marks on every chart for the pointer (a 24 px handle; the plot under it free for the cursor and the zoom) and a list of links, the keyboard's and the screen reader's path; under 480 px the Deffeyes chart's labels give way to their words. In the new look a unit's row on Water chemistry opens `farm:tank_water`, and an alarm's detail at a unit's point links its water 12 hours each side of its opening (`?around=` on the site's clock); the classic look keeps its links |
 | the calculated CO₂ and the pH window of a card that shows them (the Small card) | `water.calculation.charts_of`: every such unit's chart at once, from the water the card read already holds and one read of the fish's limits |
 
 **The page** has a toolbar (a GET form that works without script: site, department, system, kind, fish (stocked by default,
@@ -5206,7 +5237,13 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   places, the hypothesis, endpoint, duration and notes; never the placements, the allocation or its seed, or the team, but the
   copier, who leads it. `copied_from` says where it came from (and outlives a deleted source). A template is a design without a
   day 0 (the list's Templates view); a copy of a template is an experiment. The number is the next one (never reused), a form
-  sent twice makes one copy, and the new experiment is logged as created with its design and its source.
+  sent twice makes one copy, and the new experiment is logged as created with its design and its source. A copy may be opened
+  while its source stays confidential (EXP-5), so its log tells the source's words to those who may read the source alone
+  (`services.sealed_with_source`; the others read "It was copied from an experiment that is not shared with you."): the
+  source's number and name, and every hypothesis, note, design and draft's places written until the copy is open to everyone;
+  an entry about a part of its design, named as the source named it, is stamped with the source (`core.sealing.named_from`). For a copy
+  of a copy that is every experiment it came down from (`sealing.lineage`). The form proposes no name for a copy of a
+  confidential experiment. Migration 0016 did the same to the log of the copies made before.
 - **The team** is a list saved as a whole (`RowList`, logged on the experiment as "Team"): a person and their part,
   exactly one lead; only people who can read Experiments are offered, and one kept from before stays in the list.
 - **The read page** (`<id>/view/`, for everyone who may read the tab) shows the details and, in the address's `?tab=`, **Overview**,
@@ -5523,7 +5560,9 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
+was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
 (`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 
@@ -8386,6 +8425,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 
 - `nav-boot.ts` sets the rail state before the first paint and owns the open/collapsed rule;
 - `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More) and the popup menus;
+- `panel.ts` the side panel of a list (`?task=`, `?unit=`; `data-panel` with its Close link `data-panel-close`): it has the
+  focus when its page comes, Escape closes it, and closed the focus is back on its row;
 - `components.ts` the shared parts every tab uses through data attributes: the dialog
   (`data-modal`), inner tabs, upper-case inputs, row lists and check boxes that need another one
   (`data-requires`, the role matrix), GET forms that leave empty fields out of the address
@@ -8480,6 +8521,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
+  A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `announce.ts` what the monitoring wall says aloud: after each merge of the grid poll.ts sends `poll:merged` (what it replaced,
   inserted and removed); a card whose `data-state` got worse (ok, note, no recent data, warning, critical) is said in one of two
   live regions beside the grid (`#monitor-announce`, never inside the polled grid): a critical one assertively, the others

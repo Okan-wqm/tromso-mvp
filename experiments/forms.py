@@ -7,6 +7,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.codes import next_code
@@ -386,7 +387,8 @@ SEED_TOP = 10 ** 9
 
 def booked_label(days):
     """What an option booked by another experiment says beside its name: the days, never the experiment."""
-    return _('booked %(first)s to %(last)s') % {'first': days[0].isoformat(), 'last': days[1].isoformat()}
+    return _('booked %(first)s to %(last)s') % {'first': date_format(days[0], 'DATE_FORMAT'),
+                                                 'last': date_format(days[1], 'DATE_FORMAT')}
 
 
 class BookableSelect(forms.SelectMultiple):

@@ -148,7 +148,7 @@ roles() {
   psql_as balik_app db_app_password "INSERT INTO django_session (session_key, session_data) VALUES ('stack-canary', 'stack-canary')" \
     > /dev/null 2>&1 && { echo "FAIL: a session without its date was taken"; exit 1; }
   psql_as balik_app db_app_password "SELECT pg_sleep(2.5) FROM (SELECT 'stack-canary') AS said" > /dev/null
-  "${DC[@]}" logs db 2>&1 | grep -qF 'null value in column "expire_date"' || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
+  "${DC[@]}" logs db 2>&1 | grep -F 'null value in column "expire_date"' > /dev/null || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
   if "${DC[@]}" logs db 2>&1 | grep -F stack-canary; then echo "FAIL: a value is in the database's log"; exit 1; fi
   local slow
   slow=$(COMPOSE="${DC[*]}" sh deploy/scripts/slow-queries.sh)
@@ -420,6 +420,8 @@ catchup() {
 }
 
 smoke() {
+  say "the proxy as nginx has it: in every location a body is counted, or refused where none is expected"
+  "${DC[@]}" exec -T proxy nginx -T 2> /dev/null | python3 deploy/ci/proxy_bodies.py
   python3 deploy/ci/smoke.py --host "$HOST" --ca "$SECRETS_DIR/proxy-ca/ca.crt" --user ci-admin \
     --password-file "$ADMIN_PASSWORD_FILE"
   say "the proxy's log: what was asked for, without the words that were searched for"
@@ -436,9 +438,26 @@ smoke() {
   if "${DC[@]}" exec -T proxy sh -c 'touch /srv/media/x' 2> /dev/null; then echo "FAIL: the proxy may write the uploads"; exit 1; fi
 }
 
+server_lines() {  # what the heartbeat's last run wrote for the console's Server page: name|state|the kind of fact
+  psql_as balik_app db_app_password "SELECT name, state, CASE WHEN moment IS NOT NULL THEN 'a moment'
+    WHEN amount IS NOT NULL THEN 'an amount' ELSE '' END FROM core_server_lines ORDER BY name"
+}
+
 heartbeat() {
   say "the heartbeat's checks (scripts/heartbeat.sh): services, disk, certificates, backup, sensors"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
+  say "what it found is in the table of the console's Server page, a run by hand (--say) writes nothing there"
+  local lines said_at name
+  lines=$(server_lines); echo "$lines"
+  if echo "$lines" | grep -E '\|(failing)\|'; then echo "FAIL: a green heartbeat wrote a failing line"; exit 1; fi
+  for name in 'service web|ok' 'service proof|ok' 'jobs|ok' 'backup|ok' 'upgrade|ok' 'disk|ok' 'certificate mqtt/server.crt|ok' \
+      'last dump||a moment' 'last ship||a moment' 'disk used||an amount'; do
+    echo "$lines" | grep -q "^$name" || { echo "FAIL: no line '$name' for the Server page"; exit 1; }
+  done
+  said_at=$(psql_as balik_app db_app_password "SELECT max(said_at) FROM core_server_lines")
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh --say > /dev/null
+  [ "$(psql_as balik_app db_app_password "SELECT max(said_at) FROM core_server_lines")" = "$said_at" ] \
+    || { echo "FAIL: --say wrote the Server page's lines"; exit 1; }
   say "a WAL segment that cannot be archived turns the backup unhealthy and the heartbeat red"
   "${DC[@]}" exec -T -u root db chmod 0500 /wal-archive
   "${DC[@]}" exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/postgres_password) psql -X -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -At -c "CREATE TEMP TABLE heartbeat_wal AS SELECT 1" -c "SELECT pg_switch_wal()"' > /dev/null
@@ -451,6 +470,7 @@ heartbeat() {
   echo "backup health: $out"
   case "$out" in *"archiver is failing"*) ;; *) echo "FAIL: a failing archiver was not seen"; exit 1 ;; esac
   heartbeat_red "^FAIL  backup: the WAL archiver is failing" "the archiver"
+  server_lines | grep -q '^backup|failing|' || { echo "FAIL: the Server page's line of the backup is not failing"; exit 1; }
   say "the archive writable again: the archiver catches up and the heartbeat is green"
   "${DC[@]}" exec -T -u root db chmod 0700 /wal-archive
   for _ in $(seq 1 60); do
@@ -928,7 +948,7 @@ restore() {
   echo "the worker container: status, exit code, restarts: $state"
   [ "$state" = "exited 1 0" ] || { echo "FAIL: expected it exited with 1 and never restarted"; exit 1; }
   docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" | sed 's/^/expected: /'
-  docker logs farm-restore-alarms-1 2>&1 | grep -q "runs no alarm worker" || { echo "FAIL: it did not say why"; exit 1; }
+  docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" > /dev/null || { echo "FAIL: it did not say why"; exit 1; }
   docker rm -f farm-restore-alarms-1 > /dev/null
   say "a second, empty installation: its database made by the image's first start"
   "${RC[@]}" up -d --wait db
@@ -1016,7 +1036,7 @@ rotate() {
   [ "$(signin "$new")" = 1 ] || { echo "FAIL: the new password does not sign in"; exit 1; }
   if [ "$(signin "$old")" = 1 ]; then echo "FAIL: the old password still signs in"; exit 1; fi
   echo "the new password signs in, the old one is refused"
-  if "${DC[@]}" logs db 2>&1 | grep -qF "$new"; then echo "FAIL: the new password is in the database's log"; exit 1; fi
+  if "${DC[@]}" logs db 2>&1 | grep -F "$new" > /dev/null; then echo "FAIL: the new password is in the database's log"; exit 1; fi
   for _ in $(seq 1 40); do
     [ "$(health farm-ci-web-1)" = healthy ] && [ "$(health farm-ci-jobs-1)" = healthy ] \
       && [ "$(health farm-ci-alarms-1)" = healthy ] && break
@@ -1144,7 +1164,7 @@ ts_manage() {  # ts_manage HOST: manage.py of the project's image against the da
 }
 ts_wait() {  # ts_wait NAME [first]: the server answers (a first start makes the database on a server of its own first)
   if [ "${2:-}" = first ]; then
-    for _ in $(seq 1 120); do docker logs "$1" 2>&1 | grep -q 'init process complete' && break; sleep 2; done
+    for _ in $(seq 1 120); do docker logs "$1" 2>&1 | grep 'init process complete' > /dev/null && break; sleep 2; done
   fi
   for _ in $(seq 1 60); do docker exec "$1" pg_isready -q -U balik && return 0; sleep 2; done
   echo "FAIL: $1 did not start"; docker logs --tail 30 "$1"; exit 1

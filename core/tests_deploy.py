@@ -1,6 +1,7 @@
 """The go-live package's files hold together (deploy/, docker/testrunner.Dockerfile stage `web`, docs/ops/): the
 production image holds every application, every image a server runs is pinned by digest, and no secret is in the
 repository. What the files do is proved by the production stack's workflow (.github/workflows/go-live-stack.yml)."""
+import importlib.util
 import os
 import re
 import subprocess
@@ -118,6 +119,9 @@ def megabytes(size):
     return int(number) * (1024 if unit == 'g' else 1)
 
 
+TEMPLATES = BASE / 'deploy' / 'proxy' / 'templates'
+
+
 def proxy_conf():
     """The proxy's configuration without its comments, its locations {name: text}, and the text outside them."""
     text = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm.conf.template').read_text(encoding='utf-8')
@@ -143,7 +147,7 @@ class SlowConnectionTests(SimpleTestCase):
         return found[0]
 
     def test_every_body_is_read_whole_by_the_proxy_before_the_web_server_sees_it(self):
-        include = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm-proxy.inc.template').read_text(encoding='utf-8')
+        include = ''.join(path.read_text(encoding='utf-8') for path in TEMPLATES.glob('*.inc.template'))
         self.assertIn('/knowledge/library/', self.locations)
         for name in ('proxy_request_buffering', 'proxy_buffering'):
             self.assertNotRegex(self.conf + include, rf'{name}\s+off')
@@ -186,6 +190,66 @@ class SlowConnectionTests(SimpleTestCase):
         self.assertEqual(self.setting('limit_conn_status', self.outside), '429')
         for location in ('/', '/knowledge/library/'):
             self.assertIn('error_page 429 @busy;', self.locations[location])
+
+
+class ProxyBodiesTests(SimpleTestCase):
+    """SEC-3: no location of the proxy takes in a body that nobody counts. deploy/ci/proxy_bodies.py reads that from the
+    configuration as nginx has it; here from the templates, on every push, and with a location that forgets it."""
+
+    def problems(self, *changes, file='farm.conf'):
+        spec = importlib.util.spec_from_file_location('proxy_bodies', BASE / 'deploy' / 'ci' / 'proxy_bodies.py')
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        dump = '# configuration file /etc/nginx/nginx.conf:\nhttp { include /etc/nginx/conf.d/*.conf; }\n'
+        for path in sorted(TEMPLATES.iterdir()):
+            text, name = path.read_text(encoding='utf-8'), path.name.removesuffix('.template')
+            for old, new in changes if name == file else ():
+                self.assertIn(old, text)
+                text = text.replace(old, new)
+            text = re.sub(r'\$\{((?:SITE_HOST|PROXY_)\w*)\}', '192.0.2.0/24', text)
+            dump += f'# configuration file /etc/nginx/conf.d/{name}:\n{text}\n'
+        found = check.problems(dump)
+        self.assertTrue({'/', '/knowledge/library/', '/admin/', '= /accounts/login/', '@reading'} <= set(found), set(found))
+        return {name: faults for name, faults in found.items() if faults}
+
+    def test_every_body_is_counted_or_refused_in_every_location(self):
+        self.assertEqual(self.problems(), {})
+
+    def test_a_new_location_that_forgets_it_is_found(self):
+        place = '    location / {\n'
+        for body in ('proxy_pass $farm_web;', 'include /etc/nginx/conf.d/farm-web.inc;', 'client_max_body_size 1m; proxy_pass $farm_web;',
+                     'if ($reads) { proxy_pass $farm_web; }', 'location /new/in/ { proxy_pass $farm_web; }'):
+            with self.subTest(body=body):
+                found = self.problems((place, f'    location /new/ {{ {body} }}\n{place}'))
+                self.assertEqual(len(found), 1)
+                self.assertIn('GET stays where bodies have room', ' '.join(*found.values()))
+        self.assertEqual(self.problems((place, f'    location /new/ {{ include /etc/nginx/conf.d/farm-proxy.inc; }}\n{place}')), {})
+
+    def test_each_part_of_the_rule_is_needed(self):
+        admins, asks = 'set $reading_place @reading_admin;', 'include /etc/nginx/conf.d/farm-proxy.inc;'
+        for changes, file, words in (
+                ([('client_max_body_size 1k;', '')], 'farm.conf', 'goes on to a place where bodies have room'),
+                ([('"~^(GET|HEAD):0*$" 1;', '"~^GET:0*$" 1;')], 'farm.conf', 'HEAD is refused though it brings no body'),
+                ([('"~^(GET|HEAD):0*$" 1;', '"~^GET:0*$" 1;'), ('"~^(GET|HEAD):" body;', '')], 'farm.conf', 'HEAD stays'),
+                ([('    if ($reads = body) { return 413; }\n', '')], 'farm.conf', 'that brings a body is not refused'),
+                ([('    default $binary_remote_addr;\n}\n# A request', '    default "";\n}\n# A request')], 'farm.conf', 'POST is not counted'),
+                ([('        set $reading_place @reading_admin;\n', '')], 'farm.conf', 'who may come'),
+                ([(f'        {admins}\n        {asks}\n', f'        {asks}\n        {admins}\n')], 'farm.conf', 'who may come'),
+                ([('error_page 418 = $reading_place;', '')], 'farm-proxy.inc', 'GET stays')):
+            with self.subTest(words=words):
+                self.assertIn(words, str(self.problems(*changes, file=file)))
+
+
+class StackLogChecksTests(SimpleTestCase):
+    """What the stack's steps read out of a log is read to its end: grep -q stops at the first match, the log's reader dies of
+    the closed pipe, and with pipefail the pipe has failed though the words were there. A check that a password is NOT in the
+    database's log passed that way whatever the log held."""
+
+    def test_a_log_is_read_to_its_end(self):
+        stack = (BASE / 'deploy' / 'ci' / 'stack.sh').read_text(encoding='utf-8')
+        self.assertIn('set -euo pipefail', stack)
+        self.assertGreater(len(re.findall(r'\blogs\b[^|\n]*\| grep ', stack)), 3)
+        self.assertEqual(re.findall(r'(?m)^.*\blogs\b[^|\n]*\| grep -\w*q.*$', stack), [])
 
 
 class UploadedFileTests(SimpleTestCase):

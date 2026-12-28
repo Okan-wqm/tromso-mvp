@@ -17,6 +17,7 @@ read, so a rule that depends on one cannot read it its own way.
   `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
+  `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
   rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
   (farm/stock/at_sea.py); `chitin_months()`: the months between two courses of a chitin synthesis inhibitor in the feed on a
@@ -141,6 +142,11 @@ def salted_rules():
 def device_offline_intervals():
     """How many of its expected intervals a device may miss before it is offline (sensors/read.py)."""
     return current().device_offline_intervals
+
+
+def server_silent_minutes():
+    """How many minutes after the server's heartbeat last spoke it counts as silent (core/server.py)."""
+    return current().server_silent_minutes
 
 
 def sea_unit_max_fish():

@@ -1,0 +1,24 @@
+{% load i18n %}{% comment %} The body of the Server page (core.server.state): how the server is, or that this is not known; the last
+   backups and the disk; every check of the server's heartbeat, the worst first. {% endcomment %}
+<div class="ui-plates">
+<div class="ui-notice" data-tone="{{ told.tone }}" role="status">{% if told.tone == "ok" %}{% include "icons/_icon.html" with name="check-circle" %}{% elif told.tone == "critical" %}{% include "icons/_icon.html" with name="octagon" %}{% else %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<div class="ui-notice-body"><strong class="ui-notice-title">{{ told.title }}</strong>{{ told.words }}{% if told.items %}<ul class="ui-notice-items">{% for item in told.items %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}</div></div>
+{% if tiles %}
+<section class="ui-plate" aria-labelledby="server-last">
+  <div class="ui-plate-head"><h2 id="server-last">{% trans "Last heard" %}</h2><span class="ui-plate-meta">{% blocktrans trimmed count minutes=limit %}silent after {{ minutes }} minute{% plural %}silent after {{ minutes }} minutes{% endblocktrans %}</span></div>
+  <div class="ui-tiles">
+    {% for tile in tiles %}<div class="ui-tile"{% if tile.status %} data-status="{{ tile.status }}"{% endif %}><span class="ui-tile-label">{% if tile.status %}{% include "icons/_icon.html" with name="alert" %}{% endif %}<span class="ui-tile-label-text">{{ tile.label }}</span></span><span class="ui-tile-value">{{ tile.figure }}</span>{% if tile.sub %}<span class="ui-tile-sub">{{ tile.sub }}</span>{% endif %}</div>
+    {% endfor %}
+  </div>
+</section>
+{% for label, rows in groups %}
+<section class="ui-plate" data-span="6" aria-labelledby="server-{{ forloop.counter }}">
+  <div class="ui-plate-head"><h2 id="server-{{ forloop.counter }}">{{ label }}</h2></div>
+  <ul class="ui-list" role="list">
+    {% for row in rows %}<li class="ui-list-item"{% if row.status %} data-status="{{ row.status }}"{% endif %}><span class="ui-list-main"><span>{{ row.label }}</span>{% if row.words %}<span class="ui-cell-sub">{{ row.words }}</span>{% endif %}</span>{% include "ui/_chip.html" with kind=row.chip text=row.said %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+<p class="panel-help">{% trans "This is the server’s own check of itself, as it was when it was last heard. What exactly is wrong is not shown here: whoever runs the server reads it there." %}</p>
+{% endif %}
+</div>

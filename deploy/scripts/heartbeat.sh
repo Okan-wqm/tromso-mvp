@@ -16,7 +16,10 @@
 #     F4-2). None for the kept loss is said, a failure once HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 (set at go-live).
 # Which monitors take which addresses: docs/ops/monitoring.md. The ping goes from the server straight to the monitor,
 # past neither the proxy nor Cloudflare. Exit 1 on a failure of the main check.
-#   heartbeat.sh --say    the same lines, no monitor asked (scripts/go-live.sh)
+# The console's Server page (core.server) shows what the last run found: each line's check and state are written to the
+# table core_server_lines, as the backup role, which may write that table alone. Never a line's words: they may name the
+# server's folders and addresses, and stay here.
+#   heartbeat.sh --say    the same lines, no monitor asked and nothing written (scripts/go-live.sh)
 #
 # Checks (each threshold from farm.env), each line named by the words before its first ":", a name of its own per check
 # (REVIEW-followups-3 F3-2: `service <name>`, `jobs <job>` and `jobs loop`, `alarms worker`, `alarms dead man`, ...):
@@ -53,6 +56,8 @@
 #               deletes sensor data by age (no retention policy, no job calling drop_chunks), the rollups' refresh,
 #               compression and daily jobs there and none failing, the late limit inside their window, the readings and
 #               every rollup compressed per channel
+#   server page  these lines written for the console's Server page: said only when that failed (the page then says itself that
+#               it hears nothing)
 #   too old     no message refused as too old in the last HEARTBEAT_TOO_OLD_MINUTES (60; 0 turns it off): each such
 #               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
 #               --too-old names the devices); on its own monitor check when one is set
@@ -184,7 +189,7 @@ call() {  # call COMMAND...: its output (and errors); "no answer within CALL_SEC
   case "$status" in 124|137) echo "no answer within $CALL_SECONDS s" ;; esac
   return "$status"
 }
-ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, writes nothing)
+ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, writes the Server page's lines alone)
   call $COMPOSE exec -T -e SQL="$1" db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_backup_password) psql -X -At \
     -v ON_ERROR_STOP=1 -h 127.0.0.1 -U balik_backup -d "$POSTGRES_DB" -c "$SQL"'
 }
@@ -442,6 +447,36 @@ fi
 if [ "$say_only" = 1 ]; then kept_check=0 too_old_check=0 URL='' FAIL_URL=''; fi
 [ "$kept_check" = 0 ] || own_ping "kept loss check" "$KEPT_URL" "$KEPT_FAIL_URL" "$kept_line"
 [ "$too_old_check" = 0 ] || own_ping "too old check" "$TOO_OLD_URL" "$TOO_OLD_FAIL_URL" "$too_old_line"
+# The Server page's rows, tab-separated: name, state, moment, amount. A row per check, its state the worst of its lines:
+# failing (FAIL), warning (its words begin with WARNING), none (nothing is set up, made or heard yet) or ok;
+# then the facts no check judges, without a state: when a dump, a ship and a proof last succeeded, how full the disk is.
+page_rows() {
+  printf '%s' "$report" | awk 'BEGIN { split("ok none warning failing", states, " ") }
+    /^(ok    |FAIL  )/ {
+      line = substr($0, 7); name = line; sub(/:.*/, "", name)
+      if (match(line, /^(disk|release|(service|certificate) [^ :]+)/)) name = substr(line, 1, RLENGTH)
+      said = substr(line, length(name) + 1)
+      state = /^FAIL/ ? 4 : said ~ /^: WARNING/ ? 3 : said ~ /^: (none( yet)?( \(|:)|no status of the ingest yet)/ ? 2 : 1
+      gsub(/[^A-Za-z0-9 ._\/-]/, "?", name); name = substr(name, 1, 80)
+      if (!(name in worst)) order[++rows] = name
+      if (state > worst[name]) worst[name] = state
+    }
+    END { for (i = 1; i <= rows; i++) printf "%s\t%s\t\\N\t\\N\n", order[i], states[worst[order[i]]] }'
+  { call $COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh times
+    call $COMPOSE exec -T proof sh /usr/local/lib/balik-backup/agent.sh proof-times
+  } | sed -nE 's/^(dump|ship|proof) ([0-9]{9,11})$/\1 \2/p' | while read -r job at; do
+    printf 'last %s\t\t%s\t\\N\n' "$job" "$(date -u -d "@$at" '+%Y-%m-%d %H:%M:%S+00')"
+  done
+  case "$used" in ''|*[!0-9]*) ;; *) printf 'disk used\t\t\\N\t%s\n' "$used" ;; esac
+}
+# Written after the checks' own pings (their failures are lines too) and before the main one, which says a write that failed.
+# Not by --say: a run by hand would make a timer that has stopped look alive on the page.
+if [ "$say_only" = 0 ]; then
+  written=$(page_rows | call $COMPOSE exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/db_backup_password) psql -X -q -1 \
+    -v ON_ERROR_STOP=1 -h 127.0.0.1 -U balik_backup -d "$POSTGRES_DB" -c "DELETE FROM core_server_lines" \
+    -c "COPY core_server_lines (name, state, moment, amount) FROM STDIN"') \
+    || bad "server page: these lines could not be written for it ($(echo "$written" | tail -n 1))"
+fi
 # The main check. Its last line names every failing check (the words before the first ":" of each FAIL line, a name of
 # its own for each check: REVIEW-followups-3 F3-2), so the body a monitor shows says what fails without reading it all.
 names=$(printf '%s' "$report" | sed -n 's/^FAIL  \([^:]*\):.*/\1/p' | LC_ALL=C sort -u | paste -sd ',' - \

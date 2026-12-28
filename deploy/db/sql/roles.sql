@@ -10,7 +10,7 @@
 --                   the readings and its runtime tables), nothing more. Made here so that it can sign in; the
 --                   migration finds it and only grants.
 --   balik_backup    pg_dump and pg_basebackup (deploy/backup): reads every row (pg_read_all_data) and streams the WAL
---                   (REPLICATION); writes nothing.
+--                   (REPLICATION); writes one table, the lines of the server's heartbeat, which signs in as it (grants.sql).
 \set ON_ERROR_STOP on
 -- A failed statement is written to the server's log with its text, and these hold passwords: this session logs none.
 SET log_min_error_statement = panic;

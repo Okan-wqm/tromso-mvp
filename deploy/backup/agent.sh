@@ -43,6 +43,7 @@
 #                             HEARTBEAT_DISK_PERCENT, 80, with it) or memory; stopped when the disk reaches that meanwhile, or
 #                             after BACKUP_PROOF_MINUTES (180)
 #   agent.sh proof-health     what the last one showed and how long ago; exit 1 when it failed or is overdue
+#   agent.sh times            when each job last succeeded, "job seconds since 1970" a line; proof-times: the proof's
 #   agent.sh prepare-pitr BASEDIR WALDIR PGDATA [TARGET_TIME]
 #                             a data folder for a point-in-time restore: the base backup of BASEDIR, the WAL of WALDIR
 #                             replayed up to TARGET_TIME (UTC, "2026-11-23 14:05:00+00") or to the end of the WAL
@@ -397,6 +398,9 @@ verify_counts() {
   fi
 }
 
+succeeded() {  # every job's name and when it last succeeded, for the heartbeat's Server page
+  for made in "$STATE"/*.ok; do [ ! -f "$made" ] || echo "$(basename "$made" .ok) $(marked "$made")"; done
+}
 said_at() { date -u -d "@$1" '+%Y-%m-%d %H:%M UTC'; }
 
 disk_with() {  # disk_with KB: how full, in %, the disk of the proof is with KB more on it
@@ -569,6 +573,7 @@ case "${1:-run}" in
   _proof) proof ;;
   _proof_work) proof_work ;;
   proof-health) proof_health ;;
+  times|proof-times) succeeded ;;
   init) restic init ;;
   now) job dump && job base && job ship ;;
   dump|base|ship|forget|check|prunecheck) job "$1" ;;

@@ -3361,7 +3361,8 @@ warehouse, a silo, a cold room, a chemical store, a medicine cabinet or an outdo
 with its code, site, kind, feeder, capacity, **on hand now** worked out from the book with its number of
 lots, status), search by name or code, filters by site, kind and status, a form in the dialog with two inner
 tabs (General: site, name, code, kind, status, feeder; Capacity and notes) and a third, **Reorder levels**,
-saved as a list (one row per feed: the quantity below which the overview says the stock is low). The site is
+saved as a list (one row per feed: the quantity below which the overview says the stock is low; a medicine has none, see
+**What a medicine was ordered for**). The site is
 chosen once, at creation. A silo is a location, not equipment, and may name the feeder it fills (a feeder of
 its site; only a silo has one). The capacity is optional, in kg or in units counted (owner decision Q-S2):
 above it the overview warns and nothing is refused. An inactive location takes no new stock; what it holds
@@ -3443,6 +3444,20 @@ registers when it starts; the farm never imports the store): with no store regis
 not available, never "nothing taken". `check_inventory` names a taking that is not an issue for a treatment, has notes,
 is of another medicine, lies outside its course, or belongs to a voided treatment or one not from the store, and an
 issue "for a treatment" with no taking.
+
+**What a medicine was ordered for** (`inventory/ordered.py`; LAW-2, 28.12.2026). Mattilsynet's guidance on medicines for
+fish: what is left of a medicine after a treatment is not stored at the site for later use, and it is not used at another
+site. A delivery's line therefore says, for a medicine, the **prescription number** and the site it was **ordered for**
+(empty: the storage location's own site); they belong to the line and not to the lot, since one lot number may come twice
+for two prescriptions, and are corrected as the rest of a delivery is, by a void and Enter again. The store then asks,
+with a box to tick (`medicine_ack`), when a taking is of a lot ordered on another prescription than the treatment's, of
+one ordered for another site than its fish are at, or of what an earlier treatment on another prescription left; and when
+a transfer brings a medicine to a site it was not ordered for. It is never refused: ticked, it is stored on the operation,
+said in Movements, and the activity log's entry is critical with the words, which name a treatment in confidential work
+only to those who may see it. A delivery that says no prescription is not compared by one. The overview lists
+**Medicine left over**: every medicine lot with stock whose treatments are all over, with the way out (Write off: returned
+to the pharmacy, or handed in for destruction). A medicine has no **reorder level**: the list offers feed only, one kept
+from before warns of nothing and is refused at the list's next save until its row is removed.
 
 **What the pages show of a taking** (SPEC 6.1, 7.2; L2, M4, M7). Someone outside a confidential work sees its takings
 on Movements and on the lot page as one anonymous row per day, location and lot, "Taken for confidential work", with
@@ -3582,7 +3597,7 @@ reasons on their fields, back to the page it came from):
   cover** (on hand ÷ the kilos fed a day there over the last 7 days, or over the days since the feed was first given
   there when it is newer, 1 at least, the page then saying "over 2 days, since it was first fed": divided by 7, 700 kg of a
   feed started today at 100 kg a day read 49 days, INV-V4), a row at 0 too for an item with a reorder level
-  there and for a feed fed there in those days (INV-2: the last kilo gone, the row and its warning went with it); low stock (on hand of an item in a
+  there and for a feed fed there in those days (INV-2: the last kilo gone, the row and its warning went with it); low stock (on hand of a feed in a
   location below its reorder level, owner decision Q-S4: what a purchasing agent will read to propose
   orders); over capacity; lots expiring within the platform setting's days (30 until the owner sets another) and
   expired lots with stock, medicines' and feed's alike; the value on hand per site and currency (on hand × what the lot
@@ -3629,7 +3644,7 @@ them schema-only (the generated column removed and added again by hand: Django r
 populated ledger by `inventory/tests/test_migration_medicine_items.py`. The delivery line and the count's found rows
 choose a **product** (a feed or a medicine: "Grower 4 (GR-4)", "Salmosan (medicine)") and ask "Counted in" for a
 medicine the store never held; the suppliers of medicines are offered beside those of feed (each line checked against
-what its supplier supplies); a reorder level names a feed or a medicine the store holds, in its unit; the locations list
+what its supplier supplies); a reorder level names a feed only (LAW-2); the locations list
 says what a location holds in kg and in L apart, never added; the company overview's feed block lists feed's low stock
 only. **A treatment's medicine is not read like the feeding** (this note said so before): a feeding names no lot and is
 only estimated, while a treatment must name its lot, never use an expired one and never take stock below 0, so it will

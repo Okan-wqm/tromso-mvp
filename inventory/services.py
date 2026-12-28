@@ -22,7 +22,7 @@
 5. writes the activity log.
 
 A failure raises ValidationError (a dict of field to message: 'date', 'at', 'location', 'destination', 'lot',
-'supplier', 'quantity', 'lines', 'reason', 'notes', 'replaces', one of DELIVERY_ACKS or NON_FIELD_ERRORS) and nothing
+'supplier', 'quantity', 'lines', 'reason', 'notes', 'replaces', one of ACKS or NON_FIELD_ERRORS) and nothing
 is written. A void
 is the undo: the farm's one void (farm.stock.services.voided) and step 4 without the operation; a lot left
 without live lines goes with it."""
@@ -39,17 +39,17 @@ from django.utils.translation import gettext as _, gettext_lazy
 from core import access, audit, sealing
 from core.models import AuditLog, EntryKey
 from core.text import lower
-from farm.models.feed import currency_code
+from farm.models.feed import Feed, currency_code
 from farm.models.site import zone_of
 from farm.models.supplier import SupplyCategory
 from farm.stock.dates import check_date, check_site_date, shown_date, site_today
 from farm.stock.services import AlreadyRecorded, locked, needs_notes, voided
 from farm.templatetags.feeding import amount
 
-from . import read
+from . import ordered, read
 from .fold import made_short, occurred, physical_end
 from .models import (
-    DELIVERY_ACKS, MEDICINE_UNITS, NOTED_WRITE_OFFS, CountSide, InventoryItem, InventoryLine, InventoryLot,
+    DELIVERY_ACKS, MEDICINE_ACK, MEDICINE_UNITS, NOTED_WRITE_OFFS, CountSide, InventoryItem, InventoryLine, InventoryLot,
     InventoryOperation, IssueReason, LineKind, OperationKind, ReorderLevel, StorageLocation, TreatmentDraw, Unit,
     WriteOffReason,
 )
@@ -93,6 +93,8 @@ class Entry:
     pair: int = None
     unit_cost: object = None
     currency: str = ''
+    prescription_ref: str = ''  # what a delivered medicine was ordered for (inventory/ordered.py)
+    ordered_for: object = None
 
 
 # ---- items and lots ------------------------------------------------------------------------------
@@ -195,8 +197,8 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
     """Writes an operation and its lines (see the module's docstring); returns the operation, placed in its day at the
     time it happened (`_placed`: `at`, `side`, `replaces`). `link(operation)` writes what the operation is linked to
     (a taking's draw) after its lines and before its log entry, so the entry is stamped with what it is about (M1).
-    `taking`: the treatment a taking is for (Enter again never crosses the seal, M2). `acks`: the names of DELIVERY_ACKS
-    the person ticked."""
+    `taking`: the treatment a taking is for (Enter again never crosses the seal, M2). `acks`: the names of the questions
+    (`_asked`) the person ticked."""
     with transaction.atomic():
         items = locked(InventoryItem, {entry.lot.item.pk for entry in entries}
                        | set(_items_at(location) if location is not None else ()))
@@ -221,7 +223,8 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
                 raise ValidationError({'lines': _('Lot %(lot)s of %(item)s in %(location)s is listed twice.') % {
                     'lot': lot_label(entry.lot), 'item': entry.lot.item, 'location': entry.location.code}})
             seen.add(key)
-        warned = _delivery_warnings(supplier, day, entries) if kind == OperationKind.RECEIPT else {}
+        with sealing.as_viewer(user):
+            warned = _asked(kind, supplier, day, entries, taking)
         if any(name not in acks for name in warned):
             raise ValidationError({name: said for name, said in warned.items() if name not in acks})
         clock = locations[(location or entries[0].location).pk]     # the site whose clock `at` is read on
@@ -240,7 +243,8 @@ def _commit(user, kind, day, entries, *, location=None, supplier=None, reference
         InventoryLine.objects.bulk_create([
             InventoryLine(operation=operation, lot=entry.lot, location=locations[entry.location.pk], kind=entry.kind,
                           quantity=entry.quantity, pair=entry.pair, unit_cost=entry.unit_cost,
-                          currency=entry.currency)
+                          currency=entry.currency, prescription_ref=entry.prescription_ref,
+                          ordered_for=entry.ordered_for)
             for entry in entries])
         if link is not None:
             link(operation)
@@ -450,6 +454,19 @@ def _delivery_warnings(supplier, day, lines):
     return found
 
 
+def _asked(kind, supplier, day, lines, taking=None):
+    """{name of ACKS: [what is unusual]} of an operation, asked for a tick and never refused: a delivery's
+    (`_delivery_warnings`), a medicine taken for `taking` or moved to another site (inventory.ordered.asked; LAW-2)."""
+    if kind == OperationKind.RECEIPT:
+        return _delivery_warnings(supplier, day, lines)
+    if kind == OperationKind.TRANSFER:
+        said = [text for line in lines if line.kind == LineKind.TRANSFER_IN
+                for text in ordered.asked(kind, line.lot, location=line.location)]
+    else:
+        said = [text for line in lines for text in ordered.asked(kind, line.lot, treatment=taking)] if taking else []
+    return {MEDICINE_ACK: said} if said else {}
+
+
 def _check_timeline(item_ids, new_op_id=None, removed_op_id=None):
     """Step 4: the physical book of every item (its lines alone) taken below 0 by no departure the write makes short
     (`fold.made_short`: a shortfall already in the book, a past one no void can reach any more, is not this write's,
@@ -533,6 +550,10 @@ def describe(line):
              f'{audit.english(Unit(line.lot.item.unit).label)}')
     if line.unit_cost is not None:
         text += f' at {line.unit_cost.normalize():f} {line.currency}'
+    if line.prescription_ref:
+        text += f', prescription {line.prescription_ref}'
+    if line.ordered_for_id:
+        text += f', ordered for {line.ordered_for.name}'
     return text
 
 
@@ -548,7 +569,7 @@ def label(operation, lines=None):
 
 
 def _log(user, action, operation, zone):
-    lines = list(operation.lines.select_related('location', 'lot__item__feed', 'lot__item__medicine'))
+    lines = list(operation.lines.select_related('location__site', 'lot__item__feed', 'lot__item__medicine', 'ordered_for'))
     with audit.source_language():
         names = ['kind', 'date', 'location', 'supplier', 'reference', 'notes']
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
@@ -564,8 +585,14 @@ def _log(user, action, operation, zone):
             said = _delivery_warnings(operation.supplier, operation.date, lines)
             for name in accepted:
                 changes[str(InventoryOperation._meta.get_field(name).verbose_name)] = [None, ' '.join(said[name])]
+        if operation.medicine_ack:          # it may name a treatment in confidential work: said to each reader as they may read
+            with sealing.system('the store'):
+                draw = TreatmentDraw.objects.select_related('treatment').filter(operation=operation.pk).first()
+            changes[str(InventoryOperation._meta.get_field(MEDICINE_ACK).verbose_name)] = [None, audit.sealed(
+                lambda: ' '.join(_asked(operation.kind, None, operation.date, lines, draw and draw.treatment)[MEDICINE_ACK]))]
         audit.record(user, action, operation, changes, label=label(operation, lines),
-                     severity=AuditLog.Severity.CRITICAL if accepted else AuditLog.Severity.NORMAL)
+                     severity=AuditLog.Severity.CRITICAL if accepted or operation.medicine_ack
+                     else AuditLog.Severity.NORMAL)
 
 
 # ---- the operations ------------------------------------------------------------------------------
@@ -577,15 +604,17 @@ RECORD, VOID = 'inventory.add_inventoryoperation', 'inventory.delete_inventoryop
 def receive(user, *, supplier, day, lines, reference='', notes='', token=None, at=None, side=None, replaces=None,
             units=None, acks=()):
     """A delivery from a supplier: `lines` = [(product, lot number, expiry, location, quantity, unit cost,
-    currency)], a product a feed or a medicine; a lot named for the first time is made, a known one reused (its expiry
-    must agree). `units`: {medicine: 'kg' or 'l'}, what a medicine the store never held is counted in (item_for).
+    currency)], a product a feed or a medicine; a medicine's may go on with what it was ordered for: its prescription
+    number and its site, None for its location's (LAW-2; inventory/ordered.py). A lot named for the first time is made, a
+    known one reused (its expiry must agree). `units`: {medicine: 'kg' or 'l'}, what a medicine the store never held is counted in (item_for).
     `acks`: what the person ticked of what is asked (DELIVERY_ACKS, `_delivery_warnings`)."""
     access.require(user, RECORD)
     if not lines:
         raise ValidationError({'lines': _('List what was delivered.')})
-    given = [(product, number, expiry, location, quantity, unit_cost, (currency or '').strip().upper())
-             for product, number, expiry, location, quantity, unit_cost, currency in lines]
-    for *_line, unit_cost, currency in given:
+    given = [(product, number, expiry, location, quantity, unit_cost, (currency or '').strip().upper(),
+              *_ordered(product, location, *order))
+             for product, number, expiry, location, quantity, unit_cost, currency, *order in lines]
+    for *_line, unit_cost, currency, _prescription, _site in given:
         if currency:
             try:
                 currency_code(currency)      # the database check's rule (G-B: "kr" was a server error)
@@ -595,10 +624,21 @@ def receive(user, *, supplier, day, lines, reference='', notes='', token=None, a
             raise ValidationError({'lines': _('A unit cost needs its currency, and a currency a unit cost.')})
     with transaction.atomic():          # the items found or made go with a refused delivery (REVIEW-slice1 L3)
         entries = [Entry(NewLot(item_for(product, user, (units or {}).get(product)), number, expiry), location,
-                         LineKind.IN, quantity, unit_cost=unit_cost, currency=currency)
-                   for product, number, expiry, location, quantity, unit_cost, currency in given]
+                         LineKind.IN, quantity, unit_cost=unit_cost, currency=currency, prescription_ref=prescription,
+                         ordered_for=site)
+                   for product, number, expiry, location, quantity, unit_cost, currency, prescription, site in given]
         return _commit(user, OperationKind.RECEIPT, day, entries, supplier=supplier, reference=reference,
                        notes=notes, token=token, at=at, side=side, replaces=replaces, acks=acks)
+
+
+def _ordered(product, location, prescription='', site=None):
+    """What a delivered line was ordered for, as it is stored: (prescription number, site), the site None when it is the
+    location's own; only a medicine is ordered for a treatment."""
+    prescription = (prescription or '').strip()
+    if (prescription or site is not None) and isinstance(product, Feed):
+        raise ValidationError({'lines': _('Only a medicine has a prescription and a site it was ordered for: leave them empty '
+                                          'for %(product)s.') % {'product': product}})
+    return prescription, None if site is not None and site.pk == location.site_id else site
 
 
 def _departure(user, kind, *, location, lot, day, quantity, notes='', token=None, **fields):
@@ -650,7 +690,7 @@ def may_void(user, taking=False):
 
 
 def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None, side=None, replaces=None,
-                       token=None):
+                       token=None, acks=()):
     """Take from the store (plan/medicine-stock/SPEC.md v2, 2.4, 4.2): `quantity` of a medicine's `lot` out of
     `location` on `day`, for `treatment`, a course whose medicine comes from the store. An issue for the treatment with
     no notes, one lot in one location; its draw (TreatmentDraw) links it to the treatment, written inside `_commit` after
@@ -658,7 +698,9 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
     (through all_objects, L8) before the store's items and locations: one order (4.6). Refused, in plain text, for a
     treatment the person may not read, a voided one, one whose medicine was not from the store, a lot of another
     medicine, a day outside the course or one that has not come where the fish are, a lot expired on the day (usable
-    through its expiry date: 5.1), and by the store's own rules (the time question, the shortfall)."""
+    through its expiry date: 5.1), and by the store's own rules (the time question, the shortfall). Asked for a tick
+    (`acks`, MEDICINE_ACK), never refused: a lot ordered for another site or on another prescription, or what is left of
+    one after an earlier treatment (inventory/ordered.py; LAW-2)."""
     from farm.health import read as health_read
     from farm.health.services import _units_of, treatment_label
     from farm.stock.services import refuse_withheld
@@ -695,7 +737,7 @@ def draw_for_treatment(user, *, treatment, location, lot, day, quantity, at=None
 
         operation = _commit(user, OperationKind.ISSUE, day, [Entry(lot, location, LineKind.OUT, -quantity)],
                             reason=IssueReason.TREATMENT, token=token, at=at, side=side, replaces=replaces, link=link,
-                            taking=treatment)
+                            taking=treatment, acks=acks)
         with audit.source_language():
             audit.record_create(user, drawn[0], {str(_('Operation')): label(operation),
                                                  str(_('Treatment')): treatment_label(treatment, units)},
@@ -727,16 +769,18 @@ def return_to_supplier(user, *, location, lot, day, quantity, supplier, referenc
                       replaces=replaces)
 
 
-def transfer(user, *, source, lot, destination, day, quantity, notes='', token=None, at=None, side=None, replaces=None):
+def transfer(user, *, source, lot, destination, day, quantity, notes='', token=None, at=None, side=None, replaces=None,
+             acks=()):
     """A lot moved from one location to another, on the same site or another one (owner decision Q-S6),
-    dated on both sites' clocks: a pair of lines, out and in, of the same lot."""
+    dated on both sites' clocks: a pair of lines, out and in, of the same lot. A medicine moved to a site it was not
+    ordered for is asked about (`acks`, MEDICINE_ACK; LAW-2), never refused."""
     access.require(user, RECORD)
     if destination == source:
         raise ValidationError({'destination': _('Choose another location than the one it leaves.')})
     entries = [Entry(lot, source, LineKind.TRANSFER_OUT, -quantity, pair=1),
                Entry(lot, destination, LineKind.TRANSFER_IN, quantity, pair=1)]
     return _commit(user, OperationKind.TRANSFER, day, entries, notes=notes, token=token, at=at, side=side,
-                   replaces=replaces)
+                   replaces=replaces, acks=acks)
 
 
 def count(user, *, location, day, lines, found=(), notes='', token=None, at=None, side=None, replaces=None,

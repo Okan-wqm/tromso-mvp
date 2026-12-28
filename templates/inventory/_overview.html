@@ -50,6 +50,12 @@
   <ul class="warning-list">{% for location, item, held, level in s.low %}<li>{% blocktrans trimmed with location=location.code site=location.site.name held=held|quantity:item.get_unit_display level=level|quantity:item.get_unit_display %}{{ item }} in {{ location }} ({{ site }}): {{ held }}, below the reorder level of {{ level }}.{% endblocktrans %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
+{% if leftover %}
+<section class="overview-block">
+  <h2>{% trans "Medicine left over" %}</h2>
+  <ul class="warning-list">{% for each in leftover %}<li>{% blocktrans trimmed with held=each.row.quantity|quantity:each.row.item.get_unit_display item=each.row.item lot=each.row.lot location=each.row.location.code site=each.row.site.name %}{{ held }} of {{ item }}, lot {{ lot }}, is left in {{ location }} ({{ site }}) after its treatment: return it to the pharmacy or hand it in for destruction.{% endblocktrans %}{% if each.url %} <a href="{{ each.url }}" data-modal>{% trans "Write off" %}</a>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if s.over %}
 <section class="overview-block">
   <h2>{% trans "Over capacity" %}</h2>

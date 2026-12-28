@@ -68,6 +68,12 @@
   <div class="ui-table-foot">{% trans "On hand times what each lot cost when it was delivered, per currency; lots delivered without a cost are not counted." %}</div>
 </section>
 {% endif %}
+{% if leftover %}
+<section class="ui-plate" data-span="12" aria-labelledby="leftover-title">
+  <div class="ui-plate-head"><h2 class="ui-plate-title" id="leftover-title">{% trans "Medicine left over" %}</h2></div>
+  <ul class="ui-list" role="list">{% for each in leftover %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span>{% blocktrans trimmed with held=each.row.quantity|quantity:each.row.item.get_unit_display item=each.row.item lot=each.row.lot location=each.row.location.code site=each.row.site.name %}{{ held }} of {{ item }}, lot {{ lot }}, is left in {{ location }} ({{ site }}) after its treatment: return it to the pharmacy or hand it in for destruction.{% endblocktrans %}{% if each.url %} <a class="ui-btn" data-variant="link" href="{{ each.url }}">{% trans "Write off" %}</a>{% endif %}</span></span></li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if s.over %}
 <section class="ui-plate" data-span="12" aria-labelledby="over-title">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="over-title">{% trans "Over capacity" %}</h2></div>

@@ -354,11 +354,11 @@ class PageTests(MedicineFixtures):
         self.assertContains(page, '1,250 kg · 2.5 L')
         self.assertContains(page, '2 lots')
 
-    def test_the_company_overview_shows_feed_low_stock_only(self):
+    def test_low_stock_is_of_feed_only_on_the_store_and_the_company_overview(self):
         from config.company import _feed
         self.stock()
         ReorderLevel.objects.create(location=self.cabinet, item=self.item(), level=D(5))
-        self.assertEqual([item for _location, item, _held, _level in read.overview().low], [self.item()])
+        self.assertEqual(read.overview().low, [])                       # LAW-2: a level kept from before warns of nothing
         self.assertEqual(_feed(self.user)['low'], [])
 
     def test_a_medicine_reads_on_the_stock_tab_its_book_and_its_lot(self):
@@ -370,19 +370,22 @@ class PageTests(MedicineFixtures):
         self.assertNotContains(book, 'Fed from the book')                    # a medicine is never fed
         self.assertContains(self.client.get(reverse('inventory:lot', args=[lot.pk])), 'S1')
 
-    def test_a_reorder_level_names_a_stocked_medicine_in_its_unit(self):
+    def test_a_medicine_has_no_reorder_level_and_one_kept_from_before_is_shown_and_removed(self):
+        """LAW-2: a level asks to buy a medicine back into the store, which no prescription is for."""
         url = reverse('inventory:storagelocation_reorder', args=[self.cabinet.pk])
-        unstocked = self.client.get(reverse('inventory:storagelocation_edit', args=[self.cabinet.pk]))
-        self.assertNotIn(f'medicine:{self.medicine.pk}', dict(unstocked.context['reorder'].empty_form.fields['product']
-                                                              .choices))
+        edit = reverse('inventory:storagelocation_edit', args=[self.cabinet.pk])
         self.stock()
-        response = self.client.post(url, rows_data('reorder', [{'product': f'medicine:{self.medicine.pk}',
-                                                                 'level': '1.5'}], record=self.cabinet), headers=MODAL)
-        self.assertEqual(response.status_code, 204)
-        self.assertEqual(ReorderLevel.objects.get().item, self.item())
-        changes = [entry.changes for entry in AuditLog.objects.filter(entity_type='storage location',
-                                                                      entity_id=str(self.cabinet.pk))]
-        self.assertIn({'Reorder levels': [None, 'Test Florfenicol: 1.5 L']}, changes)
+        offered = dict(self.client.get(edit).context['reorder'].empty_form.fields['product'].choices)
+        self.assertNotIn(f'medicine:{self.medicine.pk}', offered)
+        level = ReorderLevel.objects.create(location=self.cabinet, item=self.item(), level=D('1.5'))
+        [row] = self.client.get(edit).context['reorder'].initial_forms
+        self.assertEqual(row.initial['product'], f'medicine:{self.medicine.pk}')
+        kept = {'id': str(level.pk), 'product': f'medicine:{self.medicine.pk}', 'level': '1.5'}
+        refused = self.client.post(url, rows_data('reorder', [kept], initial=1, record=self.cabinet), headers=MODAL)
+        self.assertContains(refused, 'A medicine has no reorder level', status_code=422)
+        gone = self.client.post(url, rows_data('reorder', [{**kept, 'DELETE': 'on'}], initial=1, record=self.cabinet),
+                                headers=MODAL)
+        self.assertEqual((gone.status_code, ReorderLevel.objects.exists()), (204, False))
 
     def test_the_platform_settings_hold_the_expiry_days_with_their_bounds(self):
         from core.forms import PlatformSettingsForm

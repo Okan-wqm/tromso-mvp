@@ -46,9 +46,24 @@ def role(name, *codenames):
     return group
 
 
-class correction_window(ContextDecorator):
-    """The platform owner's correction window (core.platform) set to `days` for a block or a test method, and put
-    back after it."""
+class SettingFor(ContextDecorator):
+    """A platform setting for a block, a test method or every test of a class, its setUp too. ContextDecorator alone made a
+    function of a decorated class: the runner found no test in it, and none of them ever ran."""
+
+    def __call__(self, tested):
+        if not isinstance(tested, type):
+            return super().__call__(tested)
+        set_up = tested.setUp
+
+        def setUp(case):
+            case.enterContext(self)
+            set_up(case)
+        tested.setUp = setUp
+        return tested
+
+
+class correction_window(SettingFor):
+    """The platform owner's correction window (core.platform) set to `days`, and put back after it."""
 
     def __init__(self, days):
         self.days = days
@@ -65,9 +80,9 @@ class correction_window(ContextDecorator):
         return False
 
 
-class minimum_withdrawal(ContextDecorator):
+class minimum_withdrawal(SettingFor):
     """The platform's minimum withdrawal in degree-days (LAW-4: a row the vet has set, an unknown end) set to
-    `degree_days` for a block or a test, and put back after it. 0: none, so that an unknown end is the days of rule 8
+    `degree_days`, and put back after it. 0: none, so that an unknown end is the days of rule 8
     alone, as the tests of those days read it."""
 
     def __init__(self, degree_days):

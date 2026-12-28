@@ -26,8 +26,9 @@ class SealedPlaceTestCase(TestCase):
     def setUpTestData(cls):
         world.build_open(cls)
         world.build_sealed(cls, mixed=False)
+        planner = role('task planner', *SUPERVISOR)
         for user in (cls.staff, cls.lead):
-            user.groups.add(role('task planner', *SUPERVISOR))
+            user.groups.add(planner)
         cls.sealed_tank = cls.sealed_tanks[2]
 
     def said(self, response):

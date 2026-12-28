@@ -1,6 +1,6 @@
 """tasks 0004 runs on rows (audit of 26.12.2026, COM-1): which tasks a person touched is read from their version and their
 entries in the activity log, a delete and a restore being no touch. No task goes, moves or changes its version."""
-from django.db import connection
+from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 
 from core import softdelete
@@ -20,6 +20,12 @@ def migrate(name):
 
 
 class TouchedMigrationTests(NoMidnightInside, MigrationTestCase):
+    def away_and_back(self, record, user):
+        with transaction.atomic():
+            softdelete.execute(softdelete.plan_delete(type(record).objects.get(pk=record.pk)), user)
+        with transaction.atomic():
+            softdelete.restore(type(record).all_objects.get(pk=record.pk), user)
+
     def test_each_task_gets_what_its_version_and_its_log_say(self):
         boss = person('boss', *SUPERVISOR)
         site = Site.objects.create(name='Bergen', code='BG', timezone='Europe/Oslo')
@@ -32,11 +38,9 @@ class TouchedMigrationTests(NoMidnightInside, MigrationTestCase):
         services.cancel(boss, reopened, 'the pump was off')
         services.reopen(boss, reopened)
         services.add_note(boss, noted, 'Two dead fish')                        # asked on its own, no touch
-        softdelete.execute(softdelete.plan_delete(deleted), boss)              # by hand, then restored
-        softdelete.restore(Task.all_objects.get(pk=deleted.pk), boss)
+        self.away_and_back(deleted, boss)                                      # by hand
         for record in (series, unit):                                          # every open one untouched goes along, twice
-            softdelete.execute(softdelete.plan_delete(type(record).objects.get(pk=record.pk)), boss)
-            softdelete.restore(type(record).all_objects.get(pk=record.pk), boss)
+            self.away_and_back(record, boss)
         Task.objects.filter(pk=unlogged.pk).update(version=9)                  # a change the log says nothing of
         before = list(Task.all_objects.order_by('pk').values_list('pk', 'version', 'updated_at', 'due_date', 'is_deleted'))
         self.assertEqual({version for _pk, version, *_rest in before}, {1, 3, 5, 7, 9})

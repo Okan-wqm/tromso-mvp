@@ -89,6 +89,7 @@ class HeartbeatRuleTests(AlarmsCase):
 SCANNED = ['alarms/*.py', 'farm/water/evaluate.py', 'farm/water/freshness.py', 'sensors/clock.py']
 NAMED = {
     ('alarms/engine.py', 'LOCK'): "the advisory lock's key: an identity, not a threshold",
+    ('alarms/watch.py', 'SECRET_LETTERS'): 'the least length of a setting kept out of an error\'s text: not an alarm decision',
     ('alarms/worker.py', 'LOCK'): "the worker's session lock's key: an identity, not a threshold",
     ('alarms/worker.py', 'MS'): 'milliseconds in a second: a unit, not a threshold',
     ('alarms/worker.py', 'KEEPALIVE'): "shares of the worker's own stale_after (settings.ALARM_WORKER, the "

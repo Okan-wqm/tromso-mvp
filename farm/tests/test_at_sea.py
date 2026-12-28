@@ -14,7 +14,7 @@ from core.models import AuditLog, PlatformSettings
 from .. import withdrawal_gate
 from ..models import ProductionDepartment, Site, StockOperation
 from ..stock import at_sea, services
-from .helpers import correction_window, make_facility, make_species
+from .helpers import correction_window, leave_without_site, make_facility, make_species
 from .test_stock import StockTestCase, make_unit
 
 MODAL = {'X-Modal': '1'}
@@ -218,6 +218,14 @@ class FallowTests(SeaTestCase):
                 self.assertContains(sites, 'Not known: no production fish that left the site are in the stock records')
                 drawer = self.client.get(reverse('farm:production_units'), {'unit': self.m2.pk, 'ui': look})
                 self.assertContains(drawer, f'Fallow of the site: {until}')
+
+    def test_a_unit_whose_department_has_no_site_opens_and_says_nothing_of_a_fallow(self):
+        loose = make_unit('L-01', leave_without_site(ProductionDepartment.objects.create(site=self.site, name='Old', code='OLD')))
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                drawer = self.client.get(reverse('farm:production_units'), {'unit': loose.pk, 'ui': look})
+                self.assertContains(drawer, 'L-01')
+                self.assertNotContains(drawer, 'Fallow of the site')
 
     def test_the_dialog_asks_with_its_box_and_the_stock_records_say_it(self):
         url = reverse('farm:stock_input')

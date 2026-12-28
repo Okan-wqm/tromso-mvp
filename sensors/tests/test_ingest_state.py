@@ -102,7 +102,7 @@ class PagesTests(IngestCase):
         self.beat(off, connected=False, queue_depth=12)
 
         def when(moment):
-            return moment.strftime('%d.%m.%Y %H:%M')
+            return timezone.localtime(moment).strftime('%d.%m.%Y %H:%M')     # the company's clock
         beat = f'Last heartbeat {when(self.now - timedelta(seconds=3))} · version 0.7.1'
         self.assertEqual(self.states(), {
             'Hall broker': ['Active', 'Connected', beat, 'Messages waiting in the ingest: 12'],

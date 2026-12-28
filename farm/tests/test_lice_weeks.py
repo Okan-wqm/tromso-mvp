@@ -74,6 +74,7 @@ class LiceWeeksTests(LiceWeeksTestCase):
 
     def test_cleaner_fish_alone_are_no_unit_to_count(self):
         self.stock(unit=self.t2, count=100, days_ago=25)
+        type(self.t3).objects.filter(pk=self.t3.pk).update(water_type='saltwater')         # lumpfish are stocked in the sea
         self.stock(unit=self.t3, count=100, days_ago=25, species=self.cleaner_species())
         self.counted(self.t2, 15)
         [week] = self.weeks()

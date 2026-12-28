@@ -47,7 +47,7 @@ class CountsSaidTests(SensorsCase):
                                       payload_sha256=str(number) * 64, payload_len=1, first_at=first, last_at=last, **fields)
 
         def when(moment):
-            return moment.strftime('%d.%m.%Y %H:%M')
+            return timezone.localtime(moment).strftime('%d.%m.%Y %H:%M')     # the company's clock
         came = f'First {when(first)}'
         self.assertEqual(self.lines('sensors:dead_letters', 'last', 'topic', show='all'), {
             'farm/open': [came], 'farm/resolved': [came, f'Resolved by Kari Nordmann, {when(resolved)}'],

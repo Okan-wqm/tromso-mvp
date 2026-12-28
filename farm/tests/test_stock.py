@@ -130,7 +130,8 @@ def make_unit(code, department, kind='tank', status=Status.PREPARING, **fields):
                  'max_density_kg_m3': 50},
         'pond': {'pond_type': 'earthen', 'surface_area_m2': 1000, 'depth': Decimal('1.5'), 'max_density_kg_m3': 2},
     }[kind]
-    water = 'saltwater' if department.site.type == 'sea_cage' else 'freshwater'          # the water a sea site's units hold
+    at_sea = department.site is not None and department.site.type == 'sea_cage'
+    water = 'saltwater' if at_sea else 'freshwater'                 # the water a sea site's units hold
     unit = Tank.objects.create(name=f'Unit {code}', code=code, kind=kind, production_department=department,
                                status=status, **{**measures, 'water_type': water, **fields})
     unit.refresh_from_db()

@@ -126,7 +126,8 @@ def too_early(operation, units):
     `units`: the units fish come into."""
     with sealing.system('the stock: the sites of the units fish come into'):
         sites = {unit.production_department.site_id: unit.production_department.site for unit in units
-                 if unit.production_department.site.type == Site.Type.SEA_CAGE}
+                 if unit.production_department.site_id is not None
+                 and unit.production_department.site.type == Site.Type.SEA_CAGE}
     if not sites:
         return []
     months, found = platform.fallow_months(), []

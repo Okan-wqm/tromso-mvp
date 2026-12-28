@@ -286,8 +286,8 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
 def _fallow_said(unit):
     """What the ledger says of the fallow of the unit's site, '' on land."""
     site = unit.production_department.site
-    found = at_sea.standing([site])
-    if site.pk not in found:
+    found = at_sea.standing([site]) if site is not None else {}       # a department without a site (F-212)
+    if site is None or site.pk not in found:
         return ''
     fallow = found[site.pk]
     return at_sea.WITHHELD if fallow is None else fallow.said(services.local_today(unit))

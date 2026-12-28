@@ -29,6 +29,7 @@ NEVER, STOPPED, STALE, FAILING, SENDER, UNDELIVERABLE = (
     'never', 'stopped', 'stale', 'failing', 'sender', 'undeliverable')
 
 HIDDEN = '…'
+SECRET_LETTERS = 4             # a shorter setting ("x", "no") is no secret: its letters would be cut out of every sentence
 # The names a secret goes by, in a setting's name and in a text.
 _SECRET = r'passw|passphrase|pwd|secret|token|api.?key|credential|authorization|cookie'
 _HIDES = (
@@ -46,7 +47,7 @@ def _secrets(value, named=False):
     if isinstance(value, dict):
         for key, each in value.items():
             yield from _secrets(each, bool(re.search(rf'(?i){_SECRET}|_key$', str(key))))
-    elif named and isinstance(value, str) and len(value) >= 4:
+    elif named and isinstance(value, str) and len(value) >= SECRET_LETTERS:
         yield value
 
 

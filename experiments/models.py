@@ -144,7 +144,9 @@ class Experiment(AuditedModel):
         permissions = [('oversee_experiment', 'Can oversee the tanks of experiments')]
         constraints = [
             # Never reused, not even the number of a deleted experiment (as batches).
-            models.UniqueConstraint(fields=['code'], name='uq_experiments_code'),
+            models.UniqueConstraint(
+                fields=['code'], name='uq_experiments_code',
+                violation_error_message=_('This experiment number was taken meanwhile: save again for the next one.')),
             models.CheckConstraint(condition=Q(code__regex=CODE_PATTERN), name='chk_experiments_code'),
             models.CheckConstraint(condition=Q(status__in=Status.values), name='chk_experiments_status'),
             models.CheckConstraint(condition=Q(audience__in=Audience.values), name='chk_experiments_audience'),

@@ -58,3 +58,15 @@ class CitedOnThePagesTests(KnowledgeTestCase):
             self.assertContains(listed, 'Olsen and Hansen (2019), pp. 12–13')
             self.assertContains(self.client.get(reverse('knowledge:document_detail', args=[document.pk]), {'ui': look}),
                                 'pp. 12–13')
+
+    def test_a_pdf_without_pages_is_not_called_a_scan(self):
+        """COM-13."""
+        empty = make_pdf()
+        self.client.post(reverse('knowledge:document_create'), document_data(title='Empty', file=upload(empty)))
+        document = Document.objects.get(title='Empty')
+        with translation.override('en'):
+            self.assertEqual((document.text_status, document.page_count), ('no_text', 0))
+            self.assertEqual(document.text_summary(), 'The file has no pages: check that it is the right one, and complete.')
+            page = self.client.get(reverse('knowledge:document_detail', args=[document.pk]))
+        self.assertContains(page, 'The file has no pages')
+        self.assertNotContains(page, 'scan')

@@ -247,6 +247,8 @@ class Document(SpeciesLinked, AuditedModel):
             found = self.pages.exclude(text='').count()
             return ngettext('Text found on %(found)d of %(count)d page.', 'Text found on %(found)d of %(count)d pages.',
                             self.page_count) % {'found': found, 'count': self.page_count}
+        if self.text_status == TextStatus.NO_TEXT and not self.page_count:
+            return gettext('The file has no pages: check that it is the right one, and complete.')
         if self.text_status == TextStatus.NO_TEXT:
             return gettext('No text found: the pages are images, as in a scan. Its text needs OCR, which the '
                            'library does not do yet.')

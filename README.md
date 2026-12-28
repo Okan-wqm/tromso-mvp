@@ -6026,19 +6026,26 @@ password is read, with `cryptography`). The PDF is kept whatever the outcome. Th
 
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
-(title weighted A, authors B, abstract C, venue D), one per page of its PDF (so no vector meets PostgreSQL's 1 MB
-limit and a hit names its page), and an entry's (statement A, quote B, section and citation C, person D). The
-stored texts are analysed with the **`simple`** configuration: lower case, every word as written, whatever the
-language. The library holds English, Norwegian and Turkish texts, often mixed in one document (a Norwegian
+(title weighted A, authors B, abstract C, venue D), one per page of its PDF (so a hit names its page; of a page of more
+than 200,000 characters, a table printed as one, the beginning is searched: PostgreSQL keeps at most 1 MB in one vector;
+`knowledge/0002` works the vectors out again with the library locked, about 8 s for each 1,000 full pages on the audit's machine),
+and an entry's (statement A, quote B, section and citation C, person D). The
+stored texts are analysed with the **`simple`** configuration: every word as written, whatever the
+language, its letters folded by the one rule of every search (`core/find.py`): CO₂ is found by co2, "SAĞLIK" by sağlık,
+"Balık" by balik; a letter's own mark counts ("ciftlik" does not find "çiftlik"). A word that a line's end breaks in a PDF
+("nephro-" and "calcinosis") is found whole and by its parts. The library holds English, Norwegian and Turkish texts, often mixed in one document (a Norwegian
 report with an English abstract, a Turkish thesis with an English one), so no single language's stemmer suits
 the stored side, and a per-document language would stem half of such a document wrongly. The stemming is
 done on the **query** side instead: each word typed is analysed with the `english`, `norwegian` and `turkish`
 stemmers and with `simple`, and each stem is a prefix, so "diseases" finds "disease", "fisken" finds
-"fiskehelse", "balıklar" finds "balıklarda"; stems shorter than three letters and numbers match whole ("pH" is
+"fiskehelse", "balıklar" finds "balıklarda", "sağlık" finds "sağlığı" (a Turkish stem's last letter softens before a
+vowel: k and ç always, p and t only in a word with a letter that Turkish alone has, so "feet" does not find "feed"); stems
+shorter than three letters and numbers match whole ("pH" is
 not "phosphorus", "15" is not "150"). Every word must be in the document, in its own vector or on any of its
 pages ("Olsen nephrocalcinosis" finds Olsen's article that speaks of it on page 4); an entry matches by its own
 words or those of the document it cites. Results are ranked by `ts_rank` (a title hit above an abstract hit
-above a hit in the text), the best page's passage shown with the words marked. What is typed is turned into
+above a hit in the text), the best page's passage shown with the words marked (one written otherwise than typed, "m³" for
+"m3", is found but not marked). What is typed is turned into
 quoted lexemes, never read as query syntax.
 
 **Knowledge entries.** An entry is a statement in the person's own words (at most 2000 characters), its topics

@@ -21,7 +21,7 @@ from core.models import AuditedModel
 from farm.models.species import Species, SpeciesLinked
 
 from .. import citation, extraction
-from .common import Language, Topic, search_vector, topic_labels
+from .common import Language, Topic, page_vector, search_vector, topic_labels
 
 # A DOI as stored: the prefix 10.<registrant>/ and a suffix without spaces; no https://doi.org/ before it.
 DOI = r'^10\.[0-9]{4,9}/\S+$'
@@ -273,7 +273,7 @@ class DocumentPage(models.Model):
     label = models.CharField(_('Page label'), max_length=extraction.LABEL_LENGTH, blank=True)
     text = models.TextField(_('Text'), blank=True)
     search_vector = models.GeneratedField(
-        expression=search_vector(('text', 'D')), output_field=SearchVectorField(), db_persist=True,
+        expression=page_vector('text'), output_field=SearchVectorField(), db_persist=True,
         verbose_name=_('Search vector'),
     )
 

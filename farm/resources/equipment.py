@@ -1,5 +1,5 @@
 from django.db.models import Count, Q
-from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext
 
 from core import audit, formpanels, listprops as L, sealing
 from core.crud import NONE, Resource, RowList, filter_by
@@ -87,7 +87,7 @@ class EquipmentResource(Resource):
     @staticmethod
     def _describe_link(link):
         """e.g. "Smolt RAS 1 (R1): primary, main pump, criticality 4"; a deleted system says so."""
-        details = [gettext('primary')] if link.is_primary else []
+        details = [pgettext('link', 'primary')] if link.is_primary else []
         details += [link.role] if link.role else []
         details.append(gettext('criticality %(level)d') % {'level': link.criticality})
         if link.system.is_deleted:

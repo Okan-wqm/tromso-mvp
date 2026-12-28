@@ -26,7 +26,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Value
 from django.db.models.functions import Lower, Now
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
 from core.dates import day_name
 from core.models import AuditedModel, SealedManager
@@ -45,7 +45,7 @@ DETAIL_FIELDS = ['name', 'species', 'site', 'hypothesis', 'primary_endpoint', 's
 class Status(models.TextChoices):
     DRAFT = 'draft', _('Draft')
     RUNNING = 'running', _('Running')
-    CLOSED = 'closed', _('Closed')
+    CLOSED = 'closed', pgettext_lazy('experiment status', 'Closed')     # ended; not a shut door, as a site's
 
 
 # The status machine, in one place (as farm/models/tank.py): from each status, the ones an experiment can move to.

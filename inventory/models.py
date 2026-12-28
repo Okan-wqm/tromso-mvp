@@ -448,7 +448,7 @@ class LineKind(models.TextChoices):
     OUT = 'out', _('Taken out')
     TRANSFER_OUT = 'transfer_out', _('Moved out')
     TRANSFER_IN = 'transfer_in', _('Moved in')
-    COUNT = 'count', _('Counted')
+    COUNT = 'count', pgettext_lazy('stock line', 'Counted')      # was counted; the form's field is the amount counted
 
 
 ARRIVALS = (LineKind.IN, LineKind.TRANSFER_IN)

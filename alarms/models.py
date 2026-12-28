@@ -17,7 +17,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
 from core.dates import moment_name
 from core.models import AuditedModel, SealedManager
@@ -49,7 +49,7 @@ class ClearCause(models.TextChoices):
     EVENT_CLOSED = 'event_closed', _('The sensor rule no longer holds')
     STRUCTURAL = 'structural', _('No fish in the unit any more')
     LIMIT_REMOVED = 'limit_removed', _('The water limit was removed')
-    RESTORED = 'restored', _('Restored')
+    RESTORED = 'restored', pgettext_lazy('alarm', 'Restored')      # it works again; no deleted record brought back
     UNIT_REMOVED = 'unit_removed', _('The unit was removed')
     MERGED = 'merged', _('Merged into the unit’s one alarm of that level')
     DEVICE_REMOVED = 'device_removed', _('The device was removed or deactivated')

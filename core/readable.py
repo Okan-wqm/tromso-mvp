@@ -17,7 +17,7 @@ from decimal import Decimal
 from django import forms
 from django.utils import formats
 from django.utils.encoding import force_str
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, pgettext
 
 from .formpanels import list_words
 from .formpayload import kind_of, widget_payload
@@ -72,7 +72,7 @@ def _linked(field, links):
         record = records.get(str(link['pk']))
         if record is None:
             continue
-        said = [_('Primary')] if link.get('primary') else []
+        said = [pgettext('link', 'Primary')] if link.get('primary') else []
         if field.details_form:
             for detail in field.details_form(initial={name: link.get(name) for name in field.detail_names}):
                 shown = said_of(detail)

@@ -77,3 +77,27 @@ class NobodyStoresTheWordsAloneTests(SimpleTestCase):
                  for path in sorted((Path(settings.BASE_DIR) / app).rglob('*.py')) if 'test' not in path.name
                  for hit in re.finditer(r'\bmessage\([\w.\[\]]*get_\w+_display\(\)\)', path.read_text(encoding='utf-8'))]
         self.assertEqual(found, [])
+
+
+class OneEnglishWordTwoMeaningsTests(SimpleTestCase):
+    """Words one English label shares: each is said as what it is (docs/i18n.md)."""
+
+    def test_closed_done_primary_restored_and_counted(self):
+        from alarms.models import ClearCause
+        from experiments.models import Status
+        from farm.models import EquipmentSystem, SiteContact
+        from inventory.models import LineKind
+        from sensors.models.binding import Role
+
+        words = {
+            'nb': ('Avsluttet', 'Stengt', 'Primær', 'Hovedkontakt', 'Primær', 'Gjenopprettet', 'Telt'),
+            'tr': ('Kapatıldı', 'Kapalı', 'Birincil', 'Birincil', 'Birincil', 'Düzeldi', 'Sayıldı'),
+            'en': ('Closed', 'Closed', 'Primary', 'Primary', 'Primary', 'Restored', 'Counted'),
+        }
+        for language, expected in words.items():
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual(tuple(str(label) for label in (
+                    Status.CLOSED.label, Site.Status.CLOSED.label, Role.PRIMARY.label,
+                    SiteContact._meta.get_field('is_primary').verbose_name,
+                    EquipmentSystem._meta.get_field('is_primary').verbose_name,
+                    ClearCause.RESTORED.label, LineKind.COUNT.label)), expected)

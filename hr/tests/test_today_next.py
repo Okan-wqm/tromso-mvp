@@ -215,6 +215,15 @@ class TodayRosterTests(TestCase):
         self.assertEqual((parts['upcoming'], parts['here'], parts['not_in'], parts['on_leave'], parts['done']), (1, 2, 1, 1, 1))
         self.assertGreaterEqual(parts['absent'], 1)
 
+    def test_who_went_home_is_finished_not_carried_out_as_a_task(self):
+        for language, done, carried_out in (('nb', 'Ferdig', 'Utført'), ('tr', 'Bitirdi', 'Tamamlandı')):
+            self.client.cookies['django_language'] = language
+            for look in ('classic', 'next'):
+                with self.subTest(language=language, look=look):
+                    page = self.client.get(reverse('hr:production_today'), {'ui': look})
+                    self.assertContains(page, done)
+                    self.assertNotContains(page, carried_out)
+
     def test_the_planned_board_says_everything_the_classic_board_says_in_three_languages(self):
         for language in ('en', 'nb', 'tr'):
             with self.subTest(language=language):

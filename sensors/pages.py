@@ -7,7 +7,7 @@ alarm_events.html), so core.pagesays holds each new page to its old one. A stale
 state is the classic page's (read.latest's `fresh`), its chip the stale one."""
 from django.template.defaultfilters import truncatechars
 from django.urls import reverse
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, ngettext, pgettext
 
 from core import listprops as L
 from core.dates import company_zone
@@ -155,8 +155,9 @@ def alarm_events_props(request, events, *, page, connected, acknowledgeable):
                        labelled=True)]
 
     columns = [L.column('rule', _('Rule')), L.column('channel', _('Channel')), L.column('place', _('Place')),
-               L.column('severity', _('Severity')), L.column('opened', _('Opened')), L.column('closed', _('Closed')),
-               L.column('peak', _('Furthest value'), numeric=True), L.column('acknowledged', _('Acknowledged'))]
+               L.column('severity', _('Severity')), L.column('opened', _('Opened')),
+               L.column('closed', pgettext('alarm', 'Closed')), L.column('peak', _('Furthest value'), numeric=True),
+               L.column('acknowledged', _('Acknowledged'))]
     table = [L.row(event.pk, {
         'rule': L.cell(str(event.rule), strong=True),
         'channel': L.cell(f'#{event.channel_no}'),

@@ -298,13 +298,14 @@ class ExperimentResource(Resource):
                 'design_url': reverse('experiments:experiment_design', args=[experiment.pk]),
                 'places_form': places_form, 'places': place_forms, 'span': window,
                 'cells': read.cells(experiment) if frozen else [],
+                'kept': [] if frozen else [words.kept_place(cell) for cell in services.kept_places(experiment)],
                 'allocation': allocation_banner(experiment), 'error_df': read.error_df(experiment),
                 'places_url': reverse('experiments:experiment_places', args=[experiment.pk]),
                 'start_url': reverse('experiments:experiment_start', args=[experiment.pk]),
                 'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk])}
 
     next_extras = frozenset({'design_form', 'factors', 'groups', 'frozen', 'findings', 'table', 'add_factor', 'design_url',
-                             'places_form', 'places', 'span', 'cells', 'allocation', 'error_df', 'places_url', 'start_url',
+                             'places_form', 'places', 'span', 'cells', 'kept', 'allocation', 'error_df', 'places_url', 'start_url',
                              'copy_url'})
 
     @classmethod
@@ -435,6 +436,7 @@ def places_panel(experiment, extra):
                 formpanels.grid(places, [words.REPLICATE, words.TANKS, words.ADD_THE_TANKS_OF_A_SYSTEM, words.FROM, words.UNTIL],
                                 lambda row: [[row['tanks']], [row['system']], [row['first']], [row['last']]],
                                 legend=words.REPLICATE, empty_text='', head=lambda row: row.label),
+                *(formpanels.notice(said) for said in extra.get('kept', ())),
                 formpanels.fields(form['note'])],
                 hidden=[form['version']], errors=[*form.non_field_errors(), *places.non_form_errors()],
                 actions=[formpanels.button(words.SAVE_PLACES, 'action', 'save', primary=True)])]

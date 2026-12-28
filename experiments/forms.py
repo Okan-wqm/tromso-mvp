@@ -484,7 +484,7 @@ def place_rows(experiment, places):
 def places_forms(experiment, data=None):
     """(PlacesForm, PlaceFormSet) of an experiment: bound to `data` (a save or a deal), or from the stored placements.
     The tanks and systems offered are those of the experiment's site; a tank booked to another experiment on the days of
-    this one is offered, disabled, with that experiment's number."""
+    this one is offered, disabled, with the days of that booking (never whose it is)."""
     loaded = load(experiment)
     window = services.span(experiment)
     # nothing on a site closed on the experiment's first day is offered (behaviour catalogue 2-G11; H2-11 of REVIEW-2 of
@@ -525,8 +525,9 @@ def places_forms(experiment, data=None):
     whole_systems = {}
     for booking in ReplicateSystem.objects.filter(replicate__group__experiment=experiment).order_by('from_on'):
         whole_systems.setdefault(booking.replicate_id, booking)
+    kept = {cell.id for cell in services.kept_places(experiment)}      # not offered here: listed beside the grid
     for group, replicate in loaded.slots():
-        rows = loaded.placements.get(replicate.pk, [])
+        rows = [row for row in loaded.placements.get(replicate.pk, []) if row.pk not in kept]
         windows = {(row.from_on, row.until_on) for row in rows}
         first, last = windows.pop() if len(windows) == 1 and windows != {window} else (None, None)
         booking = whole_systems.get(replicate.pk)

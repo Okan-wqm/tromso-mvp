@@ -445,6 +445,28 @@ def _wanted(experiment, places):
     return wanted
 
 
+def kept_places(experiment):
+    """The placements of a draft whose tank is hidden from whoever is looking (another confidential work holds it today):
+    its form cannot offer them, so saving what it shows would take them out and say nothing. They are kept as they are
+    (`save_places`) and shown as kept."""
+    cells = read.cells(experiment)
+    hidden = core_sealing.hidden_among(Tank, {cell.unit.pk for cell in cells})
+    return [cell for cell in cells if cell.unit.pk in hidden]
+
+
+def _with_kept(experiment, places):
+    """`places` and the ones kept for the person (`kept_places`, and the whole-system bookings of a hidden system)."""
+    places = list(places)
+    asked = {(place.replicate.pk, tank.pk) for place in places for tank in place.tanks}
+    places += [Place(cell.replicate, [cell.unit], cell.first, cell.last) for cell in kept_places(experiment)
+               if (cell.replicate.pk, cell.unit.pk) not in asked]
+    bookings = list(ReplicateSystem.objects.filter(replicate__group__experiment=experiment)
+                    .select_related('replicate__group', 'system'))
+    hidden = core_sealing.hidden_among(System, {booking.system_id for booking in bookings})
+    return places + [Place(booking.replicate, [], booking.from_on, booking.until_on, [booking.system])
+                     for booking in bookings if booking.system_id in hidden]
+
+
 def closed_site_refusal(code, site):
     """Why a tank or a system on a Closed site is not booked: a Closed site takes no fish, and no experiment (behaviour
     catalogue 2-G11, review 1 of core-fixes-1, L5), from the day it is closed."""
@@ -536,10 +558,11 @@ def save_places(user, experiment, places, version, note=''):
     a whole. A system in the form is the tanks of it and of the systems nested in it (`tanks_of`), expanded before the
     call. The tanks and the experiment are locked (tanks first, in primary-key order, the experiment last), the sites,
     the span, the days and the bookings are checked and named, and the allocation becomes "placed by hand" with its
-    reason `note`, which is needed (unless nothing changed, or nothing is placed). Logged on the experiment as "Places"
-    and "Allocation", before and after."""
+    reason `note`, which is needed (unless nothing changed, or nothing is placed). A tank the person is not shown now keeps
+    its place (`kept_places`). Logged on the experiment as "Places" and "Allocation", before and after."""
     access.require(user, CHANGE)
     with transaction.atomic():
+        places = _with_kept(experiment, places)
         _lock_tanks(places)
         locked = locked_draft(experiment, version)
         if locked.is_template:
@@ -623,6 +646,11 @@ def randomise(user, experiment, pool, seed, version):
         locked = locked_draft(experiment, version)
         if locked.is_template:
             raise _refused(_('A template has no tanks: it is a design to copy.'))
+        kept = kept_places(locked)
+        if kept:
+            raise _refused(_('A deal places every tank anew, and these are not shown to you now: %(tanks)s. Place the others '
+                             'by hand, or deal when they are shown again.') % {
+                'tanks': ', '.join(dict.fromkeys(cell.unit.code for cell in kept))})
         slots = [(group, replicate) for group in ExperimentGroup.objects.filter(experiment=locked)
                  .order_by('position', 'name') for replicate in Replicate.objects.filter(group=group)
                  .order_by('number')]

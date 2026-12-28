@@ -1,13 +1,12 @@
 from django import forms
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import CodedFormMixin, TabbedForm, tab_fields
 from farm.models import Site
 
 from ..models import OfficeDepartment
+from .department_manager import offer_manager
 
 TABS = [('details', _('Details'), ['name', 'code', 'parent', 'site', 'manager', 'status', 'description'])]
 
@@ -45,17 +44,7 @@ class OfficeDepartmentForm(CodedFormMixin, TabbedForm):
         site.queryset = Site.objects.all()
         site.required = adding
         site.empty_label = _('Select a site') if adding else _('No site')
-        self.fields['manager'].queryset = get_user_model().objects.filter(
-            Q(is_active=True) | Q(pk=self.instance.manager_id)).order_by('username')
-        self.fields['manager'].empty_label = _('No manager')
-        # The Manager reaches the department's people and those of every department below it, so whoever may only edit
-        # departments names neither the manager nor, once the department is there, what it stands under: they could put
-        # themselves over people their role does not show them. As for a production department (farm/forms).
-        if editor is None or not editor.has_perm('hr.all_employee'):
-            for name in ('manager',) if adding else ('manager', 'parent'):
-                self.fields[name].disabled = True
-                self.fields[name].help_text = _('Decides whose people a person sees: chosen by those whose role has '
-                                                'Everyone on Employees.')
+        offer_manager(self, editor)
 
     def clean(self):
         cleaned = super().clean()

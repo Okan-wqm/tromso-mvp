@@ -126,6 +126,12 @@ class AuditedModel(models.Model):
         the model's own rules (clean): none by default (a unit's loop asks the medicine withdrawals)."""
         return []
 
+    def withheld_on_restore(self, user):
+        """The links of this record that do not come back with it when `user` restores it, as {field name: why, a
+        sentence}: none by default. For a link that gives a person a right its editor's form would not let `user` give (the
+        manager of a department, hr.scope.withheld_from). The restore clears each, logs it and says it."""
+        return {}
+
     @classmethod
     def deleted_with(cls, link, target):
         """Records of this model that point at `target` through `link`, a DO_NOTHING link, and are deleted

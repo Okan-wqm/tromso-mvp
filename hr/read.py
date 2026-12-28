@@ -441,88 +441,132 @@ class Board:
         return self.count(rules.LATE)
 
 
-def current_shift(plan, employee_id, today, zone, moment):
+def current_shift(plan, employee_id, today, zone, moment, zone_before=None):
     """The shift a person's plan has running or ahead at `moment`: (shift, its span, its day) of the night that began
     yesterday while it is still running, else of the shift that starts today; None when neither is planned. `plan` is
-    {(employee id, day): ShiftAssignment}. The board and `on_shift` read this one rule."""
+    {(employee id, day): ShiftAssignment}; `zone` the clock of today, `zone_before` that of yesterday (the same one when
+    not given). `Now` is the one reader."""
     options = {}
-    for day in (today - timedelta(days=1), today):
+    for day, clock_of_day in ((today - timedelta(days=1), zone_before or zone), (today, zone)):
         cell = plan.get((employee_id, day))
         if cell is not None and cell.shift is not None:
-            options[day] = (cell.shift, clock.span(day, cell.shift, zone), day)
+            options[day] = (cell.shift, clock.span(day, cell.shift, clock_of_day), day)
     yesterday = options.get(today - timedelta(days=1))
     return yesterday if yesterday is not None and yesterday[1][1] > moment else options.get(today)
 
 
+@dataclass(frozen=True)
+class Now:
+    """What a person's records say of them at a moment (`person_now`): the placement, site, day and clock that govern it, the
+    shift running or ahead with its span and its day, whether they are on approved leave for it, and whether their
+    employment is over (`gone`)."""
+    governs: Governing
+    shift: object
+    span: tuple
+    day: date
+    on_leave: bool
+    gone: bool
+
+
+def person_now(employee, placed, plan, away, moment):
+    """THE rule of who is on duty at `moment`, of the board and of `on_shift` (so of who an alarm for the people on shift
+    reaches). A shift belongs to the day it starts on, past midnight too, as the rules of the plan and the schedule judge
+    it (hr.rules.findings, `planned_shifts`): the night begun yesterday is read on yesterday's clock and with yesterday's
+    leave, so the last night before a holiday is worked and a night given to someone else stays theirs. A person past
+    their last day has nothing but the night begun on it, still governed by the placement that ended with that day.
+    `placed`, `plan` and `away` are read from the day before the first day any site's clock reads now."""
+    governs = governing_of(placed, moment)
+    if governs.posting is None and employee.left_on is not None:
+        posting = placed_on(placed, employee.left_on)
+        if posting is not None:
+            site = site_of_posting(posting)
+            zone = zone_of(site)
+            governs = Governing(posting, site, timezone.localdate(moment, zone), zone, governs.company_day)
+    today = governs.day
+    before = placed_on(placed, today - timedelta(days=1))
+    chosen = current_shift(plan, employee.pk, today, governs.zone, moment,
+                           zone_of(site_of_posting(before)) if before is not None else None)
+    shift, span, day = chosen if chosen is not None else (None, None, today)
+    gone = employee.left_on is not None and today > employee.left_on
+    return Now(governs, shift, span, day, day in away.get(employee.pk, set()), gone)
+
+
+def _on_duty_reads(employees, low, high):
+    """What `person_now` reads for `employees`, from the day before `low` (the night begun then) to `high`: their placements,
+    their plan and their days of approved leave, one query each."""
+    ids = [employee.pk for employee in employees]
+    since = low - timedelta(days=1)
+    plan = {(row.employee_id, row.day): row for row in ShiftAssignment.objects.filter(
+        employee__in=ids, day__range=(since, high)).select_related('shift')}
+    return placements(ids, since, high), plan, leave.approved_days(ids, since, high)
+
+
 def on_shift(moment=None):
-    """The ids of the accounts whose planned shift runs at `moment` on their site's clock (current_shift), not on approved
-    leave that day: who an alarm for the people on shift reaches (alarms/routing.py). People without an account are never
-    in it. In a fixed number of queries whatever the number of people."""
+    """The ids of the accounts whose planned shift runs at `moment` on their site's clock, not on approved leave for that
+    shift (`person_now`, the board's rule): who an alarm for the people on shift reaches (alarms/routing.py). People
+    without an account are never in it. In a fixed number of queries whatever the number of people."""
     moment = moment or timezone.now()
     clocks_now = clocks(moment)            # the days the sites' clocks read now: the placements and the plan to read
     low, high = min(c.today for c in clocks_now), max(c.today for c in clocks_now)
+    # a person whose last day was yesterday may still be in the night begun on it
     people = list(Employee.objects.filter(user__isnull=False, user__is_active=True, joined_on__lte=high)
-                  .filter(Q(left_on__isnull=True) | Q(left_on__gte=low)))
-    ids = [employee.pk for employee in people]
-    postings = defaultdict(list)
-    for posting in Posting.objects.filter(scope.overlapping(low, high), employee__in=ids).select_related(
-            'production_department__site', 'office_department__site').order_by('valid_from'):
-        postings[posting.employee_id].append(posting)
-    plan = {(row.employee_id, row.day): row for row in ShiftAssignment.objects.filter(
-        employee__in=ids, day__range=(low - timedelta(days=1), high)).select_related('shift')}
-    away = leave.approved_days(ids, low, high)
+                  .filter(Q(left_on__isnull=True) | Q(left_on__gte=low - timedelta(days=1))))
+    placed, plan, away = _on_duty_reads(people, low, high)
     found = set()
     for employee in people:
-        governs = governing_of(postings.get(employee.pk, []), moment)
-        today, zone = governs.day, governs.zone
-        chosen = current_shift(plan, employee.pk, today, zone, moment)
-        if chosen is None:
-            continue
-        _shift, (start, end), _day = chosen
-        if start <= moment < end and today not in away.get(employee.pk, set()):      # the board's leave rule
+        now = person_now(employee, placed.get(employee.pk, []), plan, away, moment)
+        if now.span is not None and now.span[0] <= moment < now.span[1] and not now.on_leave:
             found.add(employee.user_id)
     return found
 
 
+def _on_the_board(user, low, high, realm):
+    """The people today's board may list: those `user` reaches today, and those whose last day was yesterday (or is today
+    somewhere, the placement ending with it) reached on that day, the day of the night they may still be in."""
+    listed = Q(pk__in=scope.team(user, high, realm).filter(joined_on__lte=high).filter(
+        Q(left_on__isnull=True) | Q(left_on__gte=low)).values('pk'))
+    day = low - timedelta(days=1)
+    while day < high:
+        listed |= Q(left_on=day, pk__in=scope.team(user, day, realm).values('pk'))
+        day += timedelta(days=1)
+    return Employee.objects.filter(listed)
+
+
 def board(user, moment=None, realm=None):
     """Who is where now, for the people `user` may reach: each person's planned shift today (or the night shift that began
-    yesterday and is still running), their punches, their leave, and the state worked out from them (rules.status) on their
-    site's clock. People planned off, on a holiday or with nothing planned are not listed, unless they are there all the
+    yesterday and is still running), their punches, their leave for that shift (`person_now`), and the state worked out from
+    them (rules.status) on their site's clock. A person past their last day is listed while the night begun on it runs, or
+    while their clock-in is open. People planned off, on a holiday or with nothing planned are not listed, unless they are there all the
     same. In a fixed number of queries whatever the number of people. With a realm, only the people in it today.
     Closed stretches are read from two days back; an open clock-in whatever its age: one open longer than HR's limit
     (SchedulingSettings.forgotten_after_hours) is a forgotten clock-out (rules.forgotten), a state of its own with the
     stretch a lead closes on the Attendance page: listed planned or not, never counted as here or done.
+    Somebody with nothing planned today is listed for the work of today: a stretch that ended before it is not theirs.
     `on_site` is the muster count: every open clock-in on the farm whoever looks, a number only (no names past the team);
     it keeps the forgotten ones (one may be a person back at work who could not clock in) and says how many they are."""
     moment = moment or timezone.now()
     clocks_now = clocks(moment)            # the days the sites' clocks read now: the placements and the plan to read
     low, high = min(c.today for c in clocks_now), max(c.today for c in clocks_now)
     hr_settings = SchedulingSettings.get()
-    people = list(scope.team(user, high, realm).filter(joined_on__lte=high).filter(Q(left_on__isnull=True) | Q(left_on__gte=low))
-                  .select_related('user').order_by('last_name', 'first_name', 'employee_number'))
+    people = list(_on_the_board(user, low, high, realm).select_related('user').order_by(*by_name()))
     ids = [employee.pk for employee in people]
-    postings = defaultdict(list)
-    for posting in Posting.objects.filter(scope.overlapping(low, high), employee__in=ids).select_related(
-            'production_department__site', 'office_department__site').order_by('valid_from'):
-        postings[posting.employee_id].append(posting)
-    plan = {(row.employee_id, row.day): row for row in ShiftAssignment.objects.filter(
-        employee__in=ids, day__range=(low - timedelta(days=1), high)).select_related('shift')}
+    placed, plan, away = _on_duty_reads(people, low, high)
     punches = defaultdict(list)
     for record in AttendanceRecord.objects.filter(Q(clock_in__gte=moment - timedelta(days=2)) | Q(clock_out__isnull=True),
                                                   employee__in=ids, clock_in__lte=moment):
         punches[record.employee_id].append(record)
-    away = leave.approved_days(ids, low, high)
     rows = []
     counts = defaultdict(int)
     planned = unplanned = unplanned_done = unplanned_forgotten = 0
     for employee in people:
-        governs = governing_of(postings.get(employee.pk, []), moment)
-        head, today, zone = governs.posting, governs.day, governs.zone
-        chosen = current_shift(plan, employee.pk, today, zone, moment)
+        now = person_now(employee, placed.get(employee.pk, []), plan, away, moment)
+        head, zone, shift, span, day = now.governs.posting, now.governs.zone, now.shift, now.span, now.day
         mine = [(record.clock_in, record.clock_out) for record in punches.get(employee.pk, [])]
-        on_leave = today in away.get(employee.pk, set())
-        shift, span, day = chosen if chosen is not None else (None, None, today)
-        standing = rules.status(span, mine, on_leave, moment, shift.grace_minutes if shift else 0,
+        if span is None:
+            # nothing planned today: work that ended before today is yesterday's; past the last day, only while still in
+            mine = [punch for punch in mine if punch[1] is None
+                    or (not now.gone and timezone.localdate(punch[1], zone) >= now.governs.day)]
+        standing = rules.status(span, mine, now.on_leave, moment, shift.grace_minutes if shift else 0,
                                 hr_settings.absent_after_minutes, hr_settings.punch_window_minutes,
                                 hr_settings.forgotten_after_hours)
         if standing is None or (span is None and standing.state == rules.ON_LEAVE):

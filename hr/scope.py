@@ -13,6 +13,8 @@ live production department (Production › Team); everyone else is the office's 
 is never lost. It is read from the placements, never stored, and only narrows the reach above: `realm=None` is the
 reach as it is."""
 from datetime import timedelta
+from functools import reduce
+from operator import and_
 
 from django.db.models import Exists, OuterRef, Q
 
@@ -115,14 +117,21 @@ def by_day(user, objects, employee='employee', day='day', realm=None):
     a record belongs to the manager of the department the person was placed in on its day, so a person who moved leaves
     their old records with the old manager. A holder of Everyone reaches all; a person always reaches their own. With a
     realm, only the records whose person was in it on the record's day."""
+    reached = _reached(user, employee, day, realm)
+    return objects if reached is None else objects.filter(reached)
+
+
+def _reached(user, employee, day, realm):
+    """`by_day` as a condition on the record's own row, or None when every record is reached."""
+    conditions = []
     if realm is not None:
-        inside = _placed_in_production(OuterRef(f'{employee}_id'), OuterRef(day))
-        objects = objects.filter(inside if realm == PRODUCTION else ~inside)
-    if user.has_perm(ALL):
-        return objects
-    placed = Posting.objects.filter(managed(user), employee=OuterRef(f'{employee}_id'), valid_from__lte=OuterRef(day)).filter(
-        Q(valid_until__isnull=True) | Q(valid_until__gte=OuterRef(day)))
-    return objects.filter(Q(**{f'{employee}__user': user}) | Exists(placed))
+        inside = Q(_placed_in_production(OuterRef(f'{employee}_id'), OuterRef(day)))
+        conditions.append(inside if realm == PRODUCTION else ~inside)
+    if not user.has_perm(ALL):
+        placed = Posting.objects.filter(managed(user), employee=OuterRef(f'{employee}_id'), valid_from__lte=OuterRef(day)).filter(
+            Q(valid_until__isnull=True) | Q(valid_until__gte=OuterRef(day)))
+        conditions.append(Q(**{f'{employee}__user': user}) | Q(Exists(placed)))
+    return reduce(and_, conditions) if conditions else None
 
 
 def stretches(user, objects, realm=None, day='company_day'):
@@ -131,9 +140,12 @@ def stretches(user, objects, realm=None, day='company_day'):
     the same placement gives the stretch its clock), and while it is still open also to whoever reaches the person
     today. An open stretch is today's business: a person who moved since they clocked in is told to
     ask their lead, and their lead of today is who closes a forgotten clock-out (review R9). Once closed it is history of
-    its day. The SQL form of `reaches_stretch`, held to it by a test."""
-    still_open = Q(clock_out__isnull=True, employee__in=team(user, realm=realm).values('pk'))
-    return objects.filter(Q(pk__in=by_day(user, objects, 'employee', day, realm).values('pk')) | still_open)
+    its day. The SQL form of `reaches_stretch`, held to it by a test. Asked of each row, never through the list of all the
+    stretches ever reached: that list grows with every day the farm runs."""
+    reached = _reached(user, 'employee', day, realm)
+    if reached is None:
+        return objects
+    return objects.filter(reached | Q(clock_out__isnull=True, employee__in=team(user, realm=realm).values('pk')))
 
 
 def reaches_stretch(user, employee, day, still_open=False):

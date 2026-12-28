@@ -1,6 +1,7 @@
 """What the feeding pages say, held to what the ration and the conversion are worked out from: the two columns an SFR lies
 between (FED-8), why there is no FCR yet (FED-9), an SFR as it was entered (FED-12), the days an estimate is incomplete for
 (8-G7), a row that ended and is opened again (FED-7), and the farm's own limits (Platform settings)."""
+import json
 import re
 from datetime import date
 from decimal import Decimal
@@ -77,7 +78,7 @@ class ThePagesTests(ProtocolTestCase):
         self.smooth()
         page = self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}).content.decode()
         self.assertIn('title="1.70 % at 12.0 °C, 1.95 % at 14.0 °C"', page)
-        self.assertIn('1.70 % at 12.0 °C, 1.95 % at 14.0 °C',
+        self.assertIn(json.dumps('1.70 % at 12.0 °C, 1.95 % at 14.0 °C'),       # in the island's props
                       self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode())
 
     def test_an_sfr_of_three_decimals_is_shown_as_entered(self):

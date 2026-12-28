@@ -62,6 +62,10 @@ class FixturesAreFreshTests(TestCase):
         self.assertIsNone(recorded_fixtures.first_difference('panel/x.html', one, two))
         changed = two.replace('13:41', '13:42')
         self.assertIn('panel/x.html, line 1', recorded_fixtures.first_difference('panel/x.html', one, changed))
+        # a record's id in a log address is one id, whatever digits it begins with
+        logged = '<a href="/activity/?record=task%3A{}-ced0-4bed-8bad-d36646408272">'
+        for each in ('c34b94ef', '62e13daf', '11110306'):
+            self.assertEqual(recorded_fixtures.normalised(logged.format(each)), '<a href="/activity/?record=task%3A<id 1>">')
         # a person in a list by their user name, never a number that only looks like an id
         people = {'7': [('role', {'Test role'}, 'Test role'), ('user', {'test.admin', 'Test Admin'}, 'test.admin')]}
         self.assertEqual(recorded_fixtures._stable_people('<option value="7">Test Admin</option><option value="7">7 kg</option>'

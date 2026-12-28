@@ -12,7 +12,6 @@ from django.urls import reverse
 from core.testing import StartedClock
 
 from ..feeding import read, services
-from ..forms.harvest import HandlingPlanItemForm
 from ..handling import check, fasting
 from ..models import FeedingRecord, HandlingPlanItem, HandlingRule
 from ..models.feeding import FeedTarget
@@ -117,16 +116,21 @@ class NoFeedingOnRecordTests(CleanerFastTestCase):
 
     @override_settings(ISLANDS_MANIFEST=MANIFEST)
     def test_a_planned_harvest_and_its_dialog_say_it(self):
-        item = HandlingPlanItem.objects.create(kind='harvest', date=self.today + timedelta(days=9), unit=self.cage2,
-                                               batch=self.alone, facility=make_facility())
-        for look in ('classic', 'next'):
-            with self.subTest(look=look):
-                self.assertContains(self.client.get(reverse('farm:handlingplanitem_list'), {'ui': look}), self.SAID)
-        form = HandlingPlanItemForm(None, instance=HandlingPlanItem(kind='harvest', unit=self.cage2, batch=self.alone))
-        self.assertIn(self.SAID, form.fields['date'].help_text)
-        self.feed_lump(5)
-        self.assertNotContains(self.client.get(reverse('farm:handlingplanitem_list'), {'ui': 'classic'}), self.SAID)
-        self.assertTrue(item.is_open)
+        """The salmon of T-01, never fed either: a planned harvest is of production fish (cleaner fish are culled, and the
+        dialog does not offer them)."""
+        HandlingPlanItem.objects.create(kind='harvest', date=self.today + timedelta(days=9), unit=self.t1, batch=self.batch,
+                                        facility=make_facility())
+
+        def said():
+            """How the plan's page, in both looks, and the dialog Plan harvest opens (no day in its address) say it."""
+            form = self.client.get(reverse('farm:handlingplanitem_create'), {
+                'kind': 'harvest', 'unit': self.t1.pk, 'batch': self.batch.pk}).context['form']
+            pages = [self.client.get(reverse('farm:handlingplanitem_list'), {'ui': look}).content.decode()
+                     for look in ('classic', 'next')]
+            return [self.SAID in text for text in (*pages, form.fields['date'].help_text)]
+        self.assertEqual(said(), [True, True, True])
+        self.record(kilos='2', days_ago=5)
+        self.assertEqual(said(), [False, False, False])
 
 
 class TheFirstDayOfAFastTests(CleanerFastTestCase):

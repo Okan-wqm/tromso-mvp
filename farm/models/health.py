@@ -353,8 +353,10 @@ class MedicineSource(models.TextChoices):
 
 # The details only a medicine brought for the treatment has (chk_treatments_outside_fields).
 OUTSIDE_FIELDS = ('outside_supplier', 'outside_lots', 'outside_reference')
+# Who prescribed the medicine and the prescription's number, which a prescription-only medicine has.
+PRESCRIPTION_FIELDS = ('prescribed_by', 'prescription_ref')
 # The details Complete the paperwork fills when they are missing (farm.health.services.complete_paperwork).
-PAPERWORK_FIELDS = ('medicine_source', *OUTSIDE_FIELDS)
+PAPERWORK_FIELDS = ('medicine_source', *OUTSIDE_FIELDS, 'amount_value', 'amount_unit', *PRESCRIPTION_FIELDS)
 
 
 def source_errors(method, source, amount_value, amount_unit, outside):

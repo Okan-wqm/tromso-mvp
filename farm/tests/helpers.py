@@ -1,4 +1,5 @@
 from contextlib import ContextDecorator
+from decimal import Decimal
 """Shared test helpers for the farm tabs."""
 from django.contrib.auth.models import Group, Permission
 
@@ -157,20 +158,26 @@ def going_on(call, *args, **kwargs):
 
 
 def brought(supplier=None):
-    """Where a treatment's medicine came from, as most tests give it: brought for the treatment with its supplier said,
-    so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1; farm/tests/test_treatment_source.py
-    tests the warning itself). `supplier`: a supplier of medicines; default a test pharmacy, made when missing."""
+    """The medicine record of a treatment, as most tests give it: brought for the treatment with its supplier said, the
+    amount used and the prescription, so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1; LAW-6;
+    farm/tests/test_treatment_source.py and test_treatment_record.py test the warnings themselves). `supplier`: a supplier of
+    medicines; default a test pharmacy, made when missing."""
     from ..models import Supplier
     if supplier is None:
         supplier, _made = Supplier.objects.get_or_create(code='TAP', defaults={'name': 'Test Apotek',
                                                                                 'supplies': ['medicines']})
-    return {'medicine_source': 'outside', 'outside_supplier': supplier}
+    return {'medicine_source': 'outside', 'outside_supplier': supplier, 'amount_value': Decimal('0.4'),
+            'amount_unit': 'KILO', **PRESCRIBED}
+
+
+# The prescription of a prescription-only medicine, which every medicine is unless it says otherwise.
+PRESCRIBED = {'prescribed_by': 'Dr. Test', 'prescription_ref': 'RX-1'}
 
 
 def brought_data(supplier=None):
     """`brought` as a treatment dialog posts it."""
     found = brought(supplier)
-    return {'medicine_source': found['medicine_source'], 'outside_supplier': str(found['outside_supplier'].pk)}
+    return {**found, 'outside_supplier': str(found['outside_supplier'].pk), 'amount_value': str(found['amount_value'])}
 
 
 def inputs_at(code, at, fresh=None):

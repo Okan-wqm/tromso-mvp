@@ -218,11 +218,12 @@ def not_at_sea(site):
 
 @dataclass(frozen=True)
 class MissingPaperwork:
-    """A detail of where a treatment's medicine came from that is not said (plan/medicine-stock/SPEC.md 4.1, 5.9; H1):
-    the source, or who supplied a medicine brought for the treatment. A warning gone past with the dialog's box, never a
+    """A detail of a treatment's medicine record that is not said (farm.health.read.missing_details;
+    plan/medicine-stock/SPEC.md 4.1, 5.9; H1; LAW-6): the source, who supplied a medicine brought for the treatment, the
+    amount used, the prescriber or the prescription's number. A warning gone past with the dialog's box, never a
     refusal: the treatment is saved (its withdrawal counts), its log entry is critical, and it is marked until Complete
     the paperwork fills the detail (farm.health.read.missing_paperwork)."""
-    field: str                              # medicine_source or outside_supplier
+    field: str                              # one of farm.models.health.PAPERWORK_FIELDS
     medicine: Medicine
 
     warning = ''                             # not a handling warning: nothing is stored but the log entry
@@ -234,25 +235,38 @@ class MissingPaperwork:
         if self.field == 'medicine_source':
             return _('Where the medicine came from is not said: the treatment is saved and marked until it is '
                      'completed.')
-        return _('Who supplied it is not said: the treatment is saved and marked until it is completed.')
+        if self.field == 'outside_supplier':
+            return _('Who supplied it is not said: the treatment is saved and marked until it is completed.')
+        if self.field == 'amount_value':
+            return _('The amount used is not said, and the medicine record must hold it: the treatment is saved and '
+                     'marked until it is completed.')
+        if self.field == 'prescribed_by':
+            return _('%(medicine)s is prescription only, and who prescribed it is not said: the treatment is saved and '
+                     'marked until it is completed.') % {'medicine': self.medicine}
+        return _('%(medicine)s is prescription only, and the prescription’s number is not said: the treatment is saved '
+                 'and marked until it is completed.') % {'medicine': self.medicine}
 
 
-def paperwork(medicine, source, supplier):
-    """[MissingPaperwork] of a treatment with `medicine` from `source` brought from `supplier`, by the one rule of what
-    is missing (farm.health.read.missing_details, which the treatment's marker reads too)."""
-    return [MissingPaperwork(name, medicine) for name in health_read.missing_details(medicine, source, supplier)]
+def paperwork(units, last_day, medicine, source, supplier, amount=None, prescribed_by='', prescription_ref=''):
+    """[MissingPaperwork] of a treatment with `medicine` to `last_day`, by the one rule of what is missing
+    (farm.health.read.missing_details, which the treatment's marker reads too)."""
+    over = last_day is None or last_day <= _today(units)
+    return [MissingPaperwork(name, medicine) for name in health_read.missing_details(
+        medicine, source, supplier, amount, prescribed_by, prescription_ref, over=over)]
 
 
-def handling(units, day, method, medicine=None, reason=None, source='', supplier=None):
-    """What a treatment of `units` from `day` with `medicine` for `reason` asks before it is saved (TreatmentHandling):
-    the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly sea-lice report
-    leaves it out, and the paperwork not said of where its medicine came from (`source`, `supplier`); no fast before a
-    day is chosen."""
+def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
+             prescribed_by='', prescription_ref=''):
+    """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
+    (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
+    sea-lice report leaves it out, and what its medicine record does not say (`paperwork`: where the medicine came from,
+    the amount, the prescription); no fast before a day is chosen."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
-    missing = paperwork(medicine if method in MEDICINAL else None, source, supplier)
+    missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
+                        prescribed_by, prescription_ref)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
     said = [not_at_sea(site) for site in sorted(away, key=str) if not lice.at_sea(site)]
     if day is None or not units or method == TreatmentMethod.IN_FEED:
@@ -298,8 +312,8 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
                      outside_reference=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
-    `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork
-    of where the medicine came from: `medicine_source`, and for one brought for the treatment `outside_supplier`,
+    `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
+    the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment `outside_supplier`,
     `outside_lots`, `outside_reference`). The withdrawal it creates goes through the withdrawal guard (harvests already
     recorded inside it are asked about)."""
     access.require(user, TREATMENTS['add'])
@@ -336,7 +350,9 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         refused = source_errors(method, medicine_source, amount_value, amount_unit, outside)
         if refused:
             raise ValidationError(refused)
-        checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier)
+        checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
+                           last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
+                           prescription_ref=prescription_ref)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
@@ -488,9 +504,11 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
 
 
 def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=None, outside_lots='',
-                       outside_reference='', withdrawal_ack=None):
-    """Complete the paperwork (plan/medicine-stock/SPEC.md 4.7; N1): the details of where a treatment's medicine came
-    from that were not said when it was saved past their warning, filled in later with Treatments: Edit. It fills empty
+                       outside_reference='', amount_value=None, amount_unit='', prescribed_by='', prescription_ref='',
+                       withdrawal_ack=None):
+    """Complete the paperwork (plan/medicine-stock/SPEC.md 4.7; N1; LAW-6): the details of a treatment's medicine record
+    (where the medicine came from, the amount used, the prescription) that were not said when it was saved past their
+    warning, or not known before its course was over, filled in later with Treatments: Edit. It fills empty
     fields only: the source is set only from blank, and a value already recorded is never changed nor cleared (void the
     treatment and record it again), so no taking from the store ends on a treatment whose source is not the store. The
     completed record is held to the same rules as a new one (source_errors). Refused for a voided treatment; logged
@@ -498,7 +516,9 @@ def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=
     these fields change no withdrawal, so it asks nothing."""
     access.require(user, TREATMENTS['change'])
     given = {'medicine_source': medicine_source or '', 'outside_supplier': outside_supplier,
-             'outside_lots': (outside_lots or '').strip(), 'outside_reference': (outside_reference or '').strip()}
+             'outside_lots': (outside_lots or '').strip(), 'outside_reference': (outside_reference or '').strip(),
+             'amount_value': amount_value, 'amount_unit': amount_unit or '',
+             'prescribed_by': (prescribed_by or '').strip(), 'prescription_ref': (prescription_ref or '').strip()}
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
         refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD)
@@ -518,9 +538,13 @@ def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=
                 raise ValidationError({name: _('%(field)s is already recorded: a treatment’s recorded details are not '
                                                'changed; void it and record it again.') % {
                     'field': capfirst(Treatment._meta.get_field(name).verbose_name)}})
-        outside = {name: changes.get(name, getattr(treatment, name)) for name in OUTSIDE_FIELDS}
-        refused = source_errors(treatment.method, changes.get('medicine_source', treatment.medicine_source),
-                                treatment.amount_value, treatment.amount_unit, outside)
+        as_completed = {name: changes.get(name, getattr(treatment, name)) for name in PAPERWORK_FIELDS}
+        amount, unit = as_completed['amount_value'], as_completed['amount_unit']
+        refused = source_errors(treatment.method, as_completed['medicine_source'], amount, unit,
+                                {name: as_completed[name] for name in OUTSIDE_FIELDS})
+        if (amount is None) != (not unit):
+            refused.setdefault('amount_value' if amount is None else 'amount_unit',
+                               _('An amount needs its unit, and a unit its amount.'))
         if refused:
             raise ValidationError(refused)
         if not changes:

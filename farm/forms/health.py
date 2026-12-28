@@ -14,7 +14,9 @@ from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from ..health import read as health_read, services
 from ..health.withdrawal import rules_text
 from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
-from ..models.health import OUTSIDE_FIELDS, PAPERWORK_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource
+from ..models.health import (
+    OUTSIDE_FIELDS, PAPERWORK_FIELDS, PRESCRIPTION_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource,
+)
 from ..models.handling import HandlingKind
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
@@ -254,6 +256,9 @@ PAPERWORK_HELP = {
     'medicine_source': SOURCE_HELP,
     'outside_lots': _('The lot numbers on the packs, when known.'),
     'outside_reference': _('The delivery note or invoice the medicine came with.'),
+    'amount_value': _('The amount of the medicine used, as the lice report asks for it; empty for a medicine '
+                      'from the store (what is taken from the store).'),
+    'prescription_ref': _('The prescription’s number, for a prescription-only medicine.'),
 }
 
 
@@ -282,11 +287,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
                         'is given; the others without one.'),
             'start_date': _('The first day of the course.'),
             'end_date': _('The last day of the course, planned up to 28 days ahead. The withdrawal counts from it.'),
-            'amount_value': _('The amount of the medicine used, as the lice report asks for it; empty for a medicine '
-                              'from the store (what is taken from the store).'),
             **PAPERWORK_HELP,
             'bath_minutes': _('A bath, a dip or a freshwater bath only.'),
-            'prescription_ref': _('The prescription’s number, for a prescription-only medicine.'),
         }
 
     def __init__(self, *args, units, unit=None, **kwargs):
@@ -334,9 +336,12 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             reason = data.get('reason') or self['reason'].value()
             source = data['medicine_source'] if 'medicine_source' in data else self['medicine_source'].value()
             supplier = data['outside_supplier'] if 'outside_supplier' in data else self.current('outside_supplier')
+            said = {name: data[field] if field in data else self.current(field) for name, field in (
+                ('last_day', 'end_date'), ('amount', 'amount_value'), ('prescribed_by', 'prescribed_by'),
+                ('prescription_ref', 'prescription_ref'))}
             self._handling = services.handling(list(units), day, method, medicine,
                                                reason if reason in Treatment.Reason.values else None,
-                                               source if source in MedicineSource.values else '', supplier)
+                                               source if source in MedicineSource.values else '', supplier, **said)
             self.fields['handling_ack'].widget.fingerprint = self._handling.fingerprint
         return self._handling
 
@@ -362,9 +367,10 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
 
 
 class PaperworkForm(ServiceErrors, forms.Form):
-    """Complete the paperwork (SPEC 4.7): the details of where a treatment's medicine came from that are still empty,
-    and only those (a recorded value is never changed here): the source while it is not said, and while the medicine
-    may be or is brought for the treatment, who supplied it, its lots and its document."""
+    """Complete the paperwork (SPEC 4.7; LAW-6): the details of a treatment's medicine record that are still empty, and
+    only those (a recorded value is never changed here): the source while it is not said, and while the medicine may be or
+    is brought for the treatment, who supplied it, its lots and its document; the amount used, unless it is what was taken
+    from the store; who prescribed a prescription-only medicine and the prescription's number."""
 
     def __init__(self, *args, treatment, **kwargs):
         super().__init__(*args, **kwargs)
@@ -373,9 +379,15 @@ class PaperworkForm(ServiceErrors, forms.Form):
         for name in PAPERWORK_FIELDS:
             if name in OUTSIDE_FIELDS and treatment.medicine_source not in ('', MedicineSource.OUTSIDE):
                 continue
+            if name in ('amount_value', 'amount_unit') and (treatment.medicine_source == MedicineSource.STORE
+                                                            or health_read.running(treatment)):
+                continue
+            if name in PRESCRIPTION_FIELDS and not (treatment.medicine and treatment.medicine.prescription_only):
+                continue
             if getattr(treatment, name) not in (None, ''):
                 continue
-            field = Treatment._meta.get_field(name).formfield(required=False)
+            typed = {'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)} if name == 'amount_value' else {}
+            field = Treatment._meta.get_field(name).formfield(required=False, **typed)
             apply_limit_choices_to_to_formfield(field)
             if name in PAPERWORK_HELP:
                 field.help_text = PAPERWORK_HELP[name]
@@ -385,6 +397,8 @@ class PaperworkForm(ServiceErrors, forms.Form):
         if 'outside_supplier' in fields:
             fields['outside_supplier'].empty_label = _('Not said')
             fields['outside_supplier'].label_from_instance = supplier_label
+        if 'amount_unit' in fields:
+            fields['amount_unit'].choices = [('', '—')] + list(Treatment.AmountUnit.choices)
         # the paperwork's fields first, the withdrawal guard's box (ServiceErrors) after them
         self.fields = {**fields, **self.fields}
 

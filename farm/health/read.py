@@ -272,22 +272,33 @@ def treatment_works(pks):
     return sealing.works_of(Treatment, list(pks))
 
 
-def missing_details(medicine, source, supplier):
-    """The details of where a treatment's medicine came from that are not said, by field name: the source, or who
-    supplied a medicine brought for it; none without a medicine. THE rule of the paperwork warning (H1: gone past, never
-    refused) and of the treatment's marker, which Complete the paperwork takes away."""
+def missing_details(medicine, source, supplier, amount=None, prescribed_by='', prescription_ref='', over=True):
+    """What the medicine record of a treatment lacks of what the law asks of it, by field name; none without a medicine:
+    where the medicine came from, or who supplied one brought for it; the amount used, once the course is `over` (nobody
+    knows it before; a store treatment's is what is taken from the store, marked by itself); who prescribed a
+    prescription-only medicine and the prescription's number (regulation (EU) 2019/6 Art. 108(2), akvakulturdriftsforskriften
+    § 41 f, restkontrollforskriften § 8: LAW-6). THE rule of the paperwork warning (H1: gone past, never refused) and of the
+    treatment's marker, which Complete the paperwork takes away."""
     if medicine is None:
         return []
+    missing = []
     if not source:
-        return ['medicine_source']
-    if source == MedicineSource.OUTSIDE and supplier is None:
-        return ['outside_supplier']
-    return []
+        missing.append('medicine_source')
+    elif source == MedicineSource.OUTSIDE and supplier is None:
+        missing.append('outside_supplier')
+    if over and amount is None and source != MedicineSource.STORE:
+        missing.append('amount_value')
+    if medicine.prescription_only:
+        missing += [name for name, value in (('prescribed_by', prescribed_by), ('prescription_ref', prescription_ref))
+                    if not (value or '').strip()]
+    return missing
 
 
 def missing_paperwork(treatment):
-    """missing_details of a stored treatment: what its marker says is missing."""
-    return missing_details(treatment.medicine_id, treatment.medicine_source, treatment.outside_supplier_id)
+    """missing_details of a stored treatment: what its marker says is missing today."""
+    return missing_details(treatment.medicine, treatment.medicine_source, treatment.outside_supplier_id,
+                           treatment.amount_value, treatment.prescribed_by, treatment.prescription_ref,
+                           over=not running(treatment))
 
 
 @dataclass(frozen=True)

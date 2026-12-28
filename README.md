@@ -4283,8 +4283,9 @@ answers. **Where the medicine came from** is asked with no default (plan/medicin
 farm's store (its amount is what is taken from the store, so none is typed: a refusal and a database check), brought
 for this treatment (who supplied it, a supplier of medicines, Art. 108(2)(d); its lots when known; the document it came
 with, Art. 108(2)(e)), or in medicated feed (an in-feed treatment only). **A treatment is always saved** (H1): a source
-not said, or a medicine brought with no supplier, is a warning gone past with the same box as the fast, the log entry
-critical ("Paperwork warnings acknowledged"), and the Treatments list marks it "Paperwork missing" until **Complete the
+not said, a medicine brought with no supplier, an amount used not said (once the course is over: nobody knows it before),
+and for a prescription-only medicine no prescriber or no prescription number (regulation (EU) 2019/6 Art. 108(2),
+restkontrollforskriften § 8; LAW-6) is a warning gone past with the same box as the fast, the log entry critical ("Paperwork warnings acknowledged"), and the Treatments list marks it "Paperwork missing" until **Complete the
 paperwork** (a row action with Treatments: Edit) fills what is missing. It fills empty fields only: the source is set
 only from blank and a recorded value is never changed nor cleared ("… is already recorded: a treatment's recorded
 details are not changed; void it and record it again."), and the completed record meets the same rules as a new one.

@@ -216,7 +216,8 @@ class WaterHealthStory(FeedingStory):
         # 10.3 A bath with the salmon's lice medicine (chapter 4: prescription only, 150 degree-days + 12.5 % = 169 for
         # salmon) in TT-01 today, answering the event. Refused first: as medicated feed ("given as bath"). Then the fast
         # before a treatment (24 hours, the seeded rule): fed this morning, no fast at all: asked, and taken once the box
-        # carries what was shown. Nobody is asked for the prescription (4-G2).
+        # carries what was shown. The medicine is prescription only and nobody says who prescribed it, nor the number: asked
+        # beside the fast (4-G2), gone past with the same box, and the treatment is marked until it is completed.
         record = f"{reverse('farm:treatment_record')}?unit={tank.pk}"
         page = admin.get(record)
         bath = {**_sent(page, 'start_date'), 'units': [str(tank.pk)], 'method': 'bath', 'medicine': str(salmosan.pk),
@@ -229,6 +230,11 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])
         warning = asked.context['form'].handling.messages()[0]
         t.assertTrue(warning.startswith('Fed on the day of the handling itself'), warning)
+        t.assertEqual(asked.context['form'].handling.messages()[1:], [
+            'Test Salmosan is prescription only, and who prescribed it is not said: the treatment is saved and marked until '
+            'it is completed.',
+            'Test Salmosan is prescription only, and the prescription’s number is not said: the treatment is saved and '
+            'marked until it is completed.'])
         _saved(t, admin.post(record, {**bath, 'handling_ack': asked.context['form'].handling.fingerprint}))
         treatment = Treatment.objects.get()
         t.assertEqual((treatment.medicine, treatment.prescribed_by, treatment.prescription_ref, treatment.vet,
@@ -236,6 +242,7 @@ class WaterHealthStory(FeedingStory):
         logged = self.entries('treatment', AuditLog.Action.CREATE, entity_id=str(treatment.pk)).get()
         t.assertEqual(logged.severity, 'critical')
         t.assertIn('Handling warnings acknowledged', logged.changes)
+        t.assertIn('Paperwork warnings acknowledged', logged.changes)
 
         # 10.3b Its medicine is from the farm's store (plan/medicine-stock/SPEC.md 4.2): the save went on to Take from the
         # store. Chapter 5's S-2599 expired on 10.12.2026 and is never given; 0.4 kg of S-2611 is taken from TMC-1 on the
@@ -292,7 +299,8 @@ class WaterHealthStory(FeedingStory):
         # feeding itself.
         record = f"{reverse('farm:treatment_record')}?unit={tt03.pk}"
         in_feed = {**_sent(admin.get(record), 'start_date'), 'units': [str(tt03.pk)], 'method': 'in_feed',
-                   'medicine': str(florfenicol.pk), 'reason': 'bacterial', 'medicine_source': 'medicated_feed'}
+                   'medicine': str(florfenicol.pk), 'reason': 'bacterial', 'medicine_source': 'medicated_feed',
+                   'amount_value': '0.05', 'amount_unit': 'KILO', 'prescribed_by': 'Test Vet', 'prescription_ref': 'RX-2'}
         asked = admin.post(record, in_feed)
         t.assertEqual(asked.status_code, 422)
         change = asked.context['form'].withdrawal_change

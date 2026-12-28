@@ -40,7 +40,7 @@ from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
 from .helpers import (
-    brought, brought_data, going_on, logged, make_facility, make_species, may_record, point_of, role, rows_data,
+    PRESCRIBED, brought, brought_data, going_on, logged, make_facility, make_species, may_record, point_of, role, rows_data,
 )
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
@@ -86,8 +86,8 @@ class HealthTestCase(StockTestCase):
     def treat(self, medicine, start_ago, end_ago, units=None, reason='sea_lice', **fields):
         """A course from `start_ago` to `end_ago` days back (negative: ahead), through the service."""
         method = fields.pop('method', medicine.administration if medicine else 'thermal')
-        if medicine is not None and 'medicine_source' not in fields:
-            fields.update(brought())                  # a pharmacy of its own: the maker's links stay the test's
+        if medicine is not None:                  # a pharmacy of its own: the maker's links stay the test's
+            fields = {**(PRESCRIBED if 'medicine_source' in fields else brought()), **fields}
         return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
                                          start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
                                          **fields)
@@ -770,10 +770,10 @@ class TreatmentServiceTests(HealthTestCase):
         medicine = self.medicine(days=7, degree_days=100)
         treatment = services.record_treatment(
             self.user, units=[self.t1], method='bath', reason='sea_lice', start_date=self.day(2),
-            end_date=self.day(1), medicine=medicine, dose_value=Decimal('0.2'), dose_unit='mg_l',
-            amount_value=Decimal('1.5'), amount_unit='KILO', bath_minutes=60, prescribed_by='Dr. Hansen',
-            prescription_ref='RX-77', vet=self.vet, health_event=event, notes='Calm sea', token=uuid.uuid4(),
-            **brought(self.pharma))
+            end_date=self.day(1), medicine=medicine, dose_value=Decimal('0.2'), dose_unit='mg_l', bath_minutes=60,
+            vet=self.vet, health_event=event, notes='Calm sea', token=uuid.uuid4(),
+            **{**brought(self.pharma), 'amount_value': Decimal('1.5'), 'prescribed_by': 'Dr. Hansen',
+               'prescription_ref': 'RX-77'})
         treatment.refresh_from_db()
         self.assertEqual(
             (list(treatment.units.all()), treatment.method, treatment.medicine, treatment.reason, treatment.start_date,
@@ -1411,9 +1411,8 @@ class TreatmentPageTests(HealthTestCase):
         back = reverse('farm:treatments')
         response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", treatment_data(
             [self.t1], method='bath', medicine=str(medicine.pk), start_date=self.day(2).isoformat(),
-            end_date=self.day(1).isoformat(), dose_value='0,2', dose_unit='mg_l', amount_value='1.5',
-            amount_unit='KILO', bath_minutes='45', prescribed_by='Dr. Hansen', prescription_ref='RX-1',
-            vet=str(self.vet.pk), notes='Calm', **brought_data(self.pharma)), headers={'Accept-Language': 'nb'})
+            end_date=self.day(1).isoformat(), dose_value='0,2', dose_unit='mg_l', bath_minutes='45',
+            vet=str(self.vet.pk), notes='Calm', **{**brought_data(self.pharma), 'amount_value': '1.5'}), headers={'Accept-Language': 'nb'})
         self.assertRedirects(response, back, fetch_redirect_response=False)
         treatment = Treatment.objects.get()
         self.assertEqual((list(treatment.units.all()), treatment.medicine, treatment.dose_value, treatment.dose_unit,

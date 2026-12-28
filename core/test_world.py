@@ -1067,7 +1067,8 @@ def health_ops_world(admin):
     cage = Tank.objects.get(code='TM-01')
     day = _days_back(cage, 2)
     medicine = Medicine.objects.get(name='Test Medicine')
-    seen = services.handling([cage], day, 'bath', medicine, 'sea_lice').fingerprint
+    seen = services.handling([cage], day, 'bath', medicine, 'sea_lice', last_day=day, prescribed_by='Test Vet',
+                             prescription_ref='RX-TEST-1').fingerprint
     services.record_treatment(admin, units=[cage], method='bath', reason='sea_lice', start_date=day, end_date=day,
                               medicine=medicine, dose_value=D('0.1'), dose_unit='mg_l', prescribed_by='Test Vet',
                               prescription_ref='RX-TEST-1', handling_ack=seen or None)

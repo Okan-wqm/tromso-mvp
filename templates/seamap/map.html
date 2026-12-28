@@ -1,0 +1,11 @@
+{% extends base_template %}
+{% load i18n assets %}
+{% comment %} Production › Operations › Sea chemistry map (seamap.views.page): the island draws the map, the water of the
+   chosen site and its days from this server's answers; the choice is the address. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% asset 'css/seamap.css' %}">{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+{% trans "Loading the map…" as loading %}{% island "sea-map" props label=loading %}
+{% endblock %}

@@ -55,6 +55,7 @@ package-lock.json (every package that is not dev), served beside them.
 | `react`, `react-dom` (19.3.1) | MIT | The islands' rendering; with `scheduler` (MIT) |
 | `react-aria-components` (1.22.1) | Apache-2.0 | Accessible controls of the islands (buttons, tabs); pulls in `react-aria`, `react-stately`, `@react-types/*`, `@internationalized/*` (Apache-2.0), `@swc/helpers` (Apache-2.0), `client-only`, `clsx`, `aria-hidden`, `use-sync-external-store` (MIT), `tslib` (0BSD) |
 | `uplot` (1.6.32) | MIT | Interactive time series (the one chart library for them; frontend redesign, decision 3) |
+| `leaflet` (1.9.4) | BSD-2-Clause | The map of Operations › Sea chemistry map (`frontend/islands/sea-map.tsx`), in that page's bundle only |
 
 ## Development-only tools (`package.json` devDependencies)
 
@@ -68,6 +69,7 @@ Used to build and test the browser code on a developer's machine or in CI; never
 | `axe-core` | MPL-2.0 | Accessibility rules run in the browser tests on the designer and the islands' gallery (serious and critical violations fail them); a reviewed exception of the licence gate, never shipped |
 | `vite` (8.3.8, pinned exactly) | MIT | Builds the islands (`vite.config.mjs`, `scripts/islands.mjs`): production builds only, no dev server. It pulls in `rolldown` and `@rolldown/*`, `@oxc-project/*` (MIT, the bundler and the JSX transformer, prebuilt per platform), `postcss`, `nanoid`, `tinyglobby`, `fdir`, `picomatch` (MIT), `@napi-rs/*`, `@emnapi/*`, `@tybys/*` (MIT) and `lightningcss` (MPL-2.0, reviewed: build only) |
 | `@types/react`, `@types/react-dom` (19.3.0) | MIT | React's types for the islands' type check (`tsconfig.islands.json`); with `csstype` (MIT) |
+| `@types/leaflet` (1.9.23) | MIT | Leaflet's types for the islands' type check; with `@types/geojson` (MIT) |
 | `tailwindcss`, `@tailwindcss/cli` (4.3.5, pinned exactly) | MIT | Build `static/css/tw.css` from `frontend/tailwind.css` and the templates' `tw:` classes (`npm run build:css`, `scripts/tailwind.mjs`); only the built CSS is served, with Tailwind's MIT notice at its head. They pull in `lightningcss` (MPL-2.0, the CSS transformer, used unmodified), `@tailwindcss/oxide` and `@parcel/watcher` (MIT, native scanners, one prebuilt package per platform), `@tailwindcss/oxide-wasm32-wasi` (MIT, the scanner's WebAssembly fallback, installed on every platform since 4.3.4 but loaded only where no native scanner exists, so not on ours; it bundles MIT helpers and `tslib`, 0BSD), `detect-libc` (Apache-2.0), `graceful-fs` (BlueOak-1.0.0, a permissive licence, since 4.2.12), `picocolors` (ISC), `source-map-js` (BSD-3-Clause) and small MIT helpers (`enhanced-resolve`, `jiti`, `magic-string`, `picomatch`, `is-glob`, `mri`, `node-addon-api`, `tapable`, `@jridgewell/*`) |
 
 ## Test-only Python packages (`scripts/testrunner/requirements.txt`)

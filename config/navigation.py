@@ -100,6 +100,8 @@ WORKSPACES = [
                 # A live card per unit for the control room's wall, from the same records (the page needs the same right).
                 Entry(_('Monitoring'), 'monitoring:monitor', 'monitor', 'farm.view_stockoperation'),
                 Entry(_('Water chemistry'), 'farm:water', 'droplet', 'farm.view_watermeasurement', area='water'),
+                # Copernicus Marine's oxygen, pH, chlorophyll and more over the open sea, with the sites on it.
+                Entry(_('Sea chemistry map'), 'seamap:map', 'waves', 'farm.view_watermeasurement', area='water'),
                 # The store: what is on hand where, deliveries, moves, write-offs and counts; the feed fed is read
                 # from the feeding records.
                 Entry(_('Storage'), 'inventory:storage', 'package', 'inventory.view_inventoryoperation', area='feed'),

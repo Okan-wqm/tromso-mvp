@@ -363,7 +363,8 @@ def _histories(found, rows, address, own):
         by_account = Q(user_id=history.account) | Q(user__isnull=True, user_name__in=history.names)
         for start, _how, until, _end in history.own:
             written = AuditLog.objects.filter(by_account, created_at__gte=start).exclude(
-                action=AuditLog.Action.PASSWORD, entity_type=user_type(), entity_id=str(history.account))
+                action=AuditLog.Action.PASSWORD, entity_type=user_type(), entity_id=str(history.account),
+                changes__has_key=link_to)       # set through a link, by whoever held it; a change needs the old password
             history.used += (written.filter(created_at__lt=until) if until is not None else written).count()
     return [histories[key] for key in sorted(histories, key=int)]
 

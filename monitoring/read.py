@@ -50,6 +50,7 @@ from django.utils.timesince import timesince
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import audit, sealing
+from core.find import matches
 from core.text import lower as text_lower
 from farm.feeding import read as feeding_read, services as feeding_services
 from farm.handling.withdrawal import harvest_from
@@ -226,7 +227,7 @@ def units_for(params, board=None):
     if chosen:
         found = found.filter(pk__in=chosen)
     units = [unit for unit in found
-             if not params.q or any(params.q.lower() in word.lower() for word in (unit.code, unit.name) if word)]
+             if not params.q or matches(params.q, unit.code, unit.name)]
     units.sort(key=lambda unit: (unit.production_department.site.name if unit.production_department.site else '',
                                  unit.production_department.name, unit.code))
     return units

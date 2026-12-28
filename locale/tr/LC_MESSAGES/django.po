@@ -1596,6 +1596,10 @@ msgid "%(name)s is inactive: an inactive person cannot sign in."
 msgstr "%(name)s pasif: pasif bir kişi giriş yapamaz."
 
 #, python-format
+msgid "%(name)s is this name already: capital and small letters make no other name."
+msgstr "%(name)s zaten bu ad: büyük ve küçük harf başka bir ad yapmaz."
+
+#, python-format
 msgid "%(name)s per day"
 msgstr "Gün gün %(name)s"
 
@@ -4256,6 +4260,15 @@ msgstr ""
 msgid "After this count"
 msgstr "Bu sayımdan sonra"
 
+msgid ""
+"After this many wrong passwords for one username the next try has to wait. A browser the person "
+"has signed in on before counts its own tries, so nobody else can keep them out of it. 1 to 20; 5 "
+"until you set another."
+msgstr ""
+"Bir kullanıcı adı için bu kadar yanlış paroladan sonra bir sonraki deneme bekletilir. Kişinin "
+"daha önce oturum açtığı tarayıcı kendi denemelerini sayar; böylece başka kimse onu o tarayıcının "
+"dışında bırakamaz. 1–20; siz değiştirene kadar 5."
+
 msgid "Against its limits"
 msgstr "Sınırlara göre"
 
@@ -5102,6 +5115,9 @@ msgstr "Soruldu"
 msgid "Asked by"
 msgstr "Soran"
 
+msgid "Asked for by"
+msgstr "İsteyen"
+
 msgid "Asked of"
 msgstr "Sorulan kurum"
 
@@ -5449,6 +5465,9 @@ msgstr "Bu sayımdan önce"
 msgid "Begun at"
 msgstr "Başlangıç"
 
+msgid "Being sent"
+msgstr "Gönderiliyor"
+
 msgid "Below"
 msgstr "Altında"
 
@@ -5638,6 +5657,9 @@ msgstr "Bu tedavi için getirildi"
 
 msgid "Brought; supplier not recorded"
 msgstr "Getirildi; tedarikçi kaydedilmedi"
+
+msgid "Browser"
+msgstr "Tarayıcı"
 
 msgid "Browser default"
 msgstr "Tarayıcı varsayılanı"
@@ -6003,6 +6025,10 @@ msgstr "Son günü değiştir"
 
 msgid "Changed"
 msgstr "Değiştirildi"
+
+#, python-format
+msgid "Changed by the person %(when)s."
+msgstr "Kişinin kendisi değiştirdi: %(when)s."
 
 msgid "Changes"
 msgstr "Değişiklikler"
@@ -7890,6 +7916,9 @@ msgstr "Zayıflamış"
 
 msgid "Email"
 msgstr "E-posta"
+
+msgid "Emails about the password"
+msgstr "Parola e-postaları"
 
 msgid "Emamectin benzoate"
 msgstr "Emamektin benzoat"
@@ -10057,6 +10086,9 @@ msgstr "Isıtma kapasitesi"
 msgid "Height"
 msgstr "Yükseklik"
 
+msgid "Held back after wrong passwords"
+msgstr "Yanlış parolalardan sonra bekletildi"
+
 #, python-format
 msgid ""
 "Held to %(floor)s by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: the "
@@ -10252,6 +10284,15 @@ msgstr ""
 "Bunlar çiftliğin kendi kurallarıdır: başlangıç değerleri veterinerinizle kontrol edilmelidir."
 
 msgid ""
+"How long it is kept who signed in, was refused or signed out, and when (Users › the person › "
+"Sign-in). Older rows are deleted every day and do not come back. 30 to 1095; 365 until you set "
+"another."
+msgstr ""
+"Kimin ne zaman oturum açtığı, reddedildiği veya oturumu kapattığı bu kadar süre saklanır "
+"(Kullanıcılar › kişi › Oturum açma). Daha eski satırlar her gün silinir ve geri gelmez. 30–1095; "
+"siz değiştirene kadar 365."
+
+msgid ""
 "How long one probe reading stands for the water when no next one comes: its part of the daily "
 "mean. 60 to 3600 (an hour at most); 3600 until you set another. A closed day keeps the value it "
 "was closed with."
@@ -10274,6 +10315,13 @@ msgid ""
 msgstr ""
 "Alarm başlatılmadan önce, limiti aşan ilk değerden itibaren durumun ne kadar sürmesi gerektiği. "
 "0: hemen."
+
+msgid ""
+"How long the first wait is; each wrong password after it doubles the wait. The right password "
+"clears the count. 5 to 900; 30 until you set another."
+msgstr ""
+"İlk beklemenin süresi; sonraki her yanlış parola beklemeyi ikiye katlar. Doğru parola sayacı "
+"sıfırlar. 5–900; siz değiştirene kadar 30."
 
 msgid "How long the people notified at one level have to acknowledge before the next level is notified."
 msgstr ""
@@ -12305,6 +12353,9 @@ msgstr "Yeni parti"
 msgid "New channel"
 msgstr "Yeni kanal"
 
+msgid "New for the person"
+msgstr "Kişi için yeni"
+
 msgid "New last day"
 msgstr "Yeni son gün"
 
@@ -12497,6 +12548,9 @@ msgstr "Diyagram yok: sensörün pH’ı NBS ölçeğine dönüştürülemiyor (
 
 msgid "No dosing advice"
 msgstr "Dozlama önerisi yok"
+
+msgid "No email was sent to this person."
+msgstr "Bu kişiye hiç e-posta gönderilmedi."
 
 msgid "No estimate of these fish today."
 msgstr "Bu balıklar için bugün tahmin yok."
@@ -13025,6 +13079,9 @@ msgstr ""
 msgid "Nobody else is placed in your department this week."
 msgstr "Bu hafta departmanınızda başka kimse yok."
 
+msgid "Nobody has tried to sign in with this account."
+msgstr "Bu hesapla oturum açmayı deneyen olmadı."
+
 msgid "Nobody is alerted: critical values are shown here, not sent."
 msgstr "Kimse uyarılmaz: kritik değerler burada gösterilir, gönderilmez."
 
@@ -13263,11 +13320,18 @@ msgstr "Henüz incelenmedi. Yapay zekâ ajanları yalnızca incelenmiş kayıtla
 msgid "Not said"
 msgstr "Belirtilmedi"
 
+msgid "Not saved"
+msgstr "Kaydedilmedi"
+
 msgid "Not saved; unverified"
 msgstr "Kaydedilmedi; doğrulanmadı"
 
 msgid "Not sent"
 msgstr "Gönderilmedi"
+
+#, python-format
+msgid "Not sent: %(reason)s"
+msgstr "Gönderilmedi: %(reason)s"
 
 msgid "Not set"
 msgstr "Girilmedi"
@@ -13893,6 +13957,10 @@ msgstr "Yalnızca bir sistem birincil olabilir."
 msgid "Only suspected"
 msgstr "Yalnızca şüpheli"
 
+#, python-format
+msgid "Only the changes of %(record)s."
+msgstr "Yalnızca şu kaydın değişiklikleri: %(record)s."
+
 msgid "Only the cleaner-fish report says that no feed was given."
 msgstr "Yalnızca temizleyici balık raporu yem verilmediğini söyler."
 
@@ -13994,6 +14062,9 @@ msgstr "Büyük kartı genel görünümün yanında aç"
 
 msgid "Open the draft"
 msgstr "Taslağı aç"
+
+msgid "Open the page again"
+msgstr "Sayfayı yeniden aç"
 
 msgid "Open the record"
 msgstr "Kaydı aç"
@@ -16543,6 +16614,10 @@ msgstr "Sensörlere genel bakış"
 msgid "Sent"
 msgstr "Gönderildi"
 
+#, python-format
+msgid "Sent %(when)s"
+msgstr "Gönderildi: %(when)s"
+
 msgid "Sent at"
 msgstr "Gönderilme zamanı"
 
@@ -16740,8 +16815,26 @@ msgstr "Giriş yap"
 msgid "Sign out"
 msgstr "Çıkış yap"
 
+msgid "Sign-in"
+msgstr "Oturum açma"
+
+msgid "Sign-ins"
+msgstr "Oturum açmalar"
+
+msgid "Sign-ins are kept for (days)"
+msgstr "Oturum açma kayıtları saklanır (gün)"
+
+msgid "Signed in"
+msgstr "Oturum açıldı"
+
+msgid "Signed out"
+msgstr "Oturum kapatıldı"
+
 msgid "Signed out, or no longer available"
 msgstr "Oturum kapandı veya artık kullanılamıyor"
+
+msgid "Signed out: the session’s time was up"
+msgstr "Oturum kapandı: oturum süresi doldu"
 
 msgid "Signs"
 msgstr "Belirtiler"
@@ -16918,6 +17011,9 @@ msgstr "Göremediğiniz bazı kayıtlar da etkilenir."
 msgid "Some values are not right; the results show again once they are:"
 msgstr "Bazı değerler doğru değil; düzeltildiklerinde sonuçlar yeniden görünür:"
 
+msgid "Someone at the sign-in page"
+msgstr "Oturum açma sayfasındaki biri"
+
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Siz okurken biri bu kaydı değiştirdi. İncelemeden önce yeniden okuyun."
 
@@ -16954,6 +17050,16 @@ msgstr "Başka biri aynı anda kaydetti: hiçbir şey kaydedilmedi. Yeniden gön
 
 msgid "Someone planned one of these days at the same time. Look at the week again."
 msgstr "Biri bu günlerden birini aynı anda planladı. Haftaya yeniden bakın."
+
+msgid ""
+"Someone signed in on this browser after this page was opened, so nothing was saved. Check who is "
+"signed in, then press Save again."
+msgstr ""
+"Bu sayfa açıldıktan sonra bu tarayıcıda birisi oturum açtı, bu yüzden hiçbir şey kaydedilmedi. "
+"Kimin oturumunun açık olduğuna bakın, sonra yeniden Kaydet’e basın."
+
+msgid "Someone signed in on this browser after this page was opened."
+msgstr "Bu sayfa açıldıktan sonra bu tarayıcıda birisi oturum açtı."
 
 msgid "Something went wrong"
 msgstr "Bir şeyler ters gitti"
@@ -17996,6 +18102,9 @@ msgstr ""
 "Cihazın yayın yaparken kullandığı broker kimlik bilgisi; bir ağ geçidi birçok cihaza hizmet "
 "edebilir."
 
+msgid "The browser did not show that this form came from this site: its cookies may be switched off."
+msgstr "Tarayıcı bu formun bu siteden geldiğini göstermedi: çerezler kapalı olabilir."
+
 msgid ""
 "The calculated ration of a day counts each recorded meal at the ration it had when it was given "
 "(the estimated weight then), and the meals still to come at the estimate now; a record that does "
@@ -18552,6 +18661,9 @@ msgstr ""
 "Sahanın balık almadığı ilk gün; önceki günlerde açıktır. Kapandığı gün balık geldiyse, ertesi "
 "günden itibaren kapatın. Boş bırakılırsa bugünden itibaren kapalıdır."
 
+msgid "The first wait (seconds)"
+msgstr "İlk bekleme (saniye)"
+
 msgid "The fish cannot move into the unit they leave."
 msgstr "Balıklar çıktıkları birime taşınamaz."
 
@@ -18693,6 +18805,13 @@ msgid ""
 msgstr ""
 "Parola belirleme daveti buraya gönderilir. Adres olmadan kişi davet edilemez ve bir adres "
 "eklenene kadar giriş yapamaz."
+
+msgid ""
+"The invitations and password resets sent to this person, the newest first (at most 20). A reset "
+"that the person did not ask for means that somebody knows the address."
+msgstr ""
+"Bu kişiye gönderilen davetler ve parola sıfırlamaları, en yenisi önce (en çok 20). Kişinin "
+"istemediği bir sıfırlama, birinin adresi bildiği anlamına gelir."
 
 msgid "The item's day-by-day book"
 msgstr "Kalemin günlük kaydı"
@@ -18854,6 +18973,9 @@ msgstr "Elipsin en uzun çapı."
 
 msgid "The longest fast must be longer than the fast the rule asks for."
 msgstr "En uzun aç bırakma, kuralın istediği aç bırakmadan uzun olmalıdır."
+
+msgid "The longest wait (minutes)"
+msgstr "En uzun bekleme (dakika)"
 
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr ""
@@ -20057,6 +20179,9 @@ msgid ""
 " is saved."
 msgstr "Hacim, su hacmi ve azami biyokütle, birim kaydedildiğinde boyutlardan hesaplanır."
 
+msgid "The wait never grows past this. 1 to 60; 15 until you set another."
+msgstr "Bekleme bundan uzun olmaz. 1–60; siz değiştirene kadar 15."
+
 msgid "The warnings changed since the form was shown: read them again, and tick the box to go on."
 msgstr ""
 "Form gösterildiğinden beri uyarılar değişti: yeniden okuyun ve devam etmek için kutuyu "
@@ -21086,6 +21211,14 @@ msgstr "Hepsini göstermeye yer yok: birimin sayfasını açın"
 msgid "Too many mails are waiting to be sent."
 msgstr "Gönderilmeyi bekleyen çok fazla e-posta var."
 
+#, python-format
+msgid ""
+"Too many wrong passwords for this username. The password was not tried: wait %(wait)s and try "
+"again."
+msgstr ""
+"Bu kullanıcı adı için çok fazla yanlış parola girildi. Parola denenmedi: %(wait)s bekleyip "
+"yeniden deneyin."
+
 msgid "Topic"
 msgstr "Konu"
 
@@ -21458,6 +21591,9 @@ msgstr "Yalnızca harf, rakam, nokta, tire, eğik çizgi ve alt çizgi kullanın
 
 msgid "Use your username and password to open the farm console."
 msgstr "Çiftlik konsolunu açmak için kullanıcı adınızı ve parolanızı kullanın."
+
+msgid "Used by the person before"
+msgstr "Kişinin daha önce kullandığı"
 
 msgid "Used for production of reduced capacity"
 msgstr "Azaltılmış kapasiteli üretim için kullanıldı"
@@ -21901,6 +22037,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Ne oldu"
 
+msgid "What happens after wrong passwords, and how long it is kept who signed in."
+msgstr "Yanlış parolalardan sonra ne olduğu ve kimin oturum açtığının ne kadar saklandığı."
+
 msgid "What holds them is in confidential work that is not shared with you."
 msgstr "Onları tutan şey, sizinle paylaşılmayan gizli bir çalışmadadır."
 
@@ -22290,6 +22429,15 @@ msgid "Who received them: the customer or the receiving site."
 msgstr "Kimin teslim aldığı: müşteri veya alıcı saha."
 
 msgid ""
+"Who signed in with this account, was refused or signed out, the newest first (at most 50), as "
+"long as Platform settings › Sign-in keeps it. Wrong passwords from a browser that is new for the "
+"person can be somebody else trying."
+msgstr ""
+"Bu hesapla kimin oturum açtığı, reddedildiği veya oturumu kapattığı, en yenisi önce (en çok 50), "
+"Platform ayarları › Oturum açma sakladığı sürece. Kişi için yeni olan bir tarayıcıdan gelen "
+"yanlış parolalar başka birinin denemesi olabilir."
+
+msgid ""
 "Who sold the fish: a supplier of live fish and eggs (Purchasing › Suppliers); none for the own "
 "hatchery or wild-caught fish."
 msgstr ""
@@ -22565,6 +22713,12 @@ msgstr "Yemleme kendi saatinde düşülmeden önce yazıldı"
 
 msgid "Written before the store read a day in order"
 msgstr "Depo bir günü sırasıyla okumadan önce yazıldı"
+
+msgid "Wrong password"
+msgstr "Yanlış parola"
+
+msgid "Wrong passwords before a wait"
+msgstr "Bekletmeden önceki yanlış parola sayısı"
 
 msgid "Year"
 msgstr "Yıl"
@@ -23075,6 +23229,9 @@ msgstr "<strong>%(name)s</strong> tarafından"
 
 msgid "by its recurring task"
 msgstr "yinelenen görevi tarafından"
+
+msgid "by the person, who typed the old one"
+msgstr "kişinin kendisi, eskisini yazarak"
 
 msgid "calc."
 msgstr "hesap"
@@ -24775,6 +24932,12 @@ msgstr "vardiya"
 msgid "shifts"
 msgstr "vardiyalar"
 
+msgid "sign-in"
+msgstr "oturum açma"
+
+msgid "sign-ins"
+msgstr "oturum açmalar"
+
 #, python-format
 msgid "since %(date)s"
 msgstr "%(date)s tarihinden beri"
@@ -25358,6 +25521,14 @@ msgid ""
 msgstr ""
 "“%(text)s” bu sayfanın okuyabildiği bir tarih değil: gg.aa.yyyy olarak girin, ör. 06.11.2026, "
 "01.01.1900 ile 31.12.2100 arasında."
+
+#, python-format
+msgid "“%(typed)s” can be read two ways: write %(whole)s or %(decimal)s."
+msgstr "“%(typed)s” iki şekilde okunabilir: %(whole)s ya da %(decimal)s yazın."
+
+#, python-format
+msgid "“%(typed)s” is not how this page writes a number: write it like %(plain)s or %(grouped)s."
+msgstr "“%(typed)s” bu sayfanın sayı yazımına uymuyor: %(plain)s ya da %(grouped)s gibi yazın."
 
 #, python-format
 msgid "“%(value)s” is not a temperature."

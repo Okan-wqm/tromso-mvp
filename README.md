@@ -6364,7 +6364,8 @@ reads that run over several days). A manager without a role, or a role without a
 themselves. The Departments page counts, per department, the people placed there today that the viewer may reach.
 
 The activity log shows the employees and their placements only to holders of Everyone (`core.audit.restrict`); a lead
-who reads the log sees everything else but not the people.
+who reads the log sees everything else but not the people. The rows about the accounts and the roles
+(addresses, who holds what, where a link was sent) are shown to the platform admin only (`core/apps.py`).
 
 ### Time & shifts › Scheduling settings (`/hr/settings/scheduling/`), Shifts and Holidays
 
@@ -7053,6 +7054,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   value the code held; plan/medicine-stock/SPEC.md 2.3): from how many days before its expiry the Storage overview lists
   a lot, a medicine's or a feed's, as expiring ("Expiring within 30 days"). `core.platform.expiry_warning_days()` is its
   one reader (`inventory/read.py` `overview`).
+- **Sign-in**: wrong passwords before a wait (1 to 20, 5), the first wait (5 to 900 seconds, 30), the longest wait (1 to 60
+  minutes, 15), and for how many days the record of sign-ins is kept (30 to 1095, 365): Security in the pages, Wrong
+  passwords wait.
 
 ## Roles and users
 
@@ -7096,7 +7100,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   Delete, and Crew, All production and Everyone where an area offers them: see Row scope). Create, Edit and Delete include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
   sets exactly the ticked boxes (the model's standard view/add/change/delete permissions). The
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
-  role removes it from its people.
+  role removes it from its people: the confirmation names them, and each one's History and the role's own entry say it.
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
   badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
   account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
@@ -7105,7 +7109,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   every other way an account is made or renamed is held to it by a `pre_save` of the user model
   (`core.people.refuse_address_username`: `createsuperuser` stops with the same sentence); an account named so before
   the rule still signs in and is saved until a person renames it, and `manage.py check --database default` counts such
-  accounts (core.W007, naming none). A new user has no password and cannot sign in until they set one: creating them queues the
+  accounts (core.W007, naming none). **One name is one account, and one role, however it is written** (1-G10): the forms refuse
+  Test.Lead beside test.lead and VET beside Vet and name the one there is (`core.people.same_name`, the fold of every search),
+  and unique indexes hold it for every other way (core 0032). A new user has no password and cannot sign in until they set one: creating them queues the
   **invitation**, a mail with a one-time link that sets their first password, which is sent right after the save
   (see Email: a mail leaves after the request). The Invitation column says where each person stands: "The
   invitation to kari@example.com is being sent", "Invitation sent 10.11.2026 14:05 to kari@example.com. Password
@@ -7113,6 +7119,8 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   not sent" with the reason (the mail server's own words, or that the sending was interrupted), "Not invited yet",
   or "Password set", with when and through which link when it was set through one ("through the link sent to
   wrong@…, which is not this account's address now" tells a link used before a mistyped address was put right).
+  The person's page has a tab **Sign-in** with the mails about their password (the resets asked for at the sign-in page
+  too, which leave no row in the activity log: anybody could fill it).
   While the password is not set, the row has **Send invitation (again)** (POST `/users/<id>/invite/`, the platform
   admin only, never to someone who has set a password, is inactive, has no address or has an invitation under way).
   The activity log and the person's History tab have a row for every invitation (Invited: by whom, when, to which
@@ -7141,6 +7149,20 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   the tiles a person's roles allow, and the person's own password; the clock-in/out route, whose argument is a word, not a record). A new page without a check fails it. A page that
   writes asks for its right before it reads the request (the shift plan answered such a person 400 for a malformed
   request before; now 403).
+- **Wrong passwords wait; nobody is locked out** (0-G2, 0-G4; `core/signin.py`). After five wrong passwords for one
+  username the next try waits 30 seconds, twice as long after each wrong one, 15 minutes at most (Platform settings ›
+  Sign-in); while it lasts no password is tried, the right one neither, and the page says how long. The right password
+  clears the count, and a try older than a day is not counted. A browser the person has signed in on (or set their password
+  on, by the mailed link) is remembered for a year in a signed cookie (`known_browser`: an id and keyed hashes of the names,
+  50 at most) and has a count of its own for them, so whoever knows a username cannot keep the night shift out of the PC it
+  works on; on a browser new for them a person can be held by others' tries, and the way in is "Forgot your password?". A name
+  no account has is answered the same, and what was typed is kept nowhere. The same form part (`Held`) is in Django's
+  admin's sign-in; the password on "Change password" is not counted. The proxy's limit per address stays in front.
+  **What is kept**: a row of `core_sign_ins` per sign-in, wrong password, wait (one, however often it is tried), sign-out and
+  session whose time was up (at the next request), with when, whose account and whether the browser was one of theirs; no
+  address of the device. The platform admin alone sees a person's rows (Users › the person › Sign-in); a session ended by a
+  password change or a deactivation leaves none. Not the activity log, which is never cleared: these rows are deleted
+  after the days Platform settings says, by the daily `clear_kept_sendings`.
 - **How long a session lasts** (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call of
   2026-12-11; `core.middleware.SessionTimeMiddleware`): it ends **8 hours after its last use** (`SESSION_IDLE_MINUTES`,
   480) and, whatever the use, **14 days after its sign-in** (`SESSION_MAX_DAYS`), then the sign-in page brings the
@@ -7178,7 +7200,11 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped. It is for the
   person whose form it was (NIT A): a sign-in tells the browser who signed in (the cookie `signed_in_as`, a keyed hash
   of their id, kept as long as a session may last), the mark names them, and anyone else signing in on that browser is
-  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
+  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). **A button's own address** (Clock in,
+  Acknowledge, Start a task) only takes a form sent, so the way back to it was an empty page (COR-1): the mark also holds
+  the page the button was on (`sent_from`, this site's own addresses only), and the person is taken there, or to the
+  overview; an address of that kind typed or kept in the browser opens the overview, while a poll, a dialog and a
+  script's request keep the plain refusal (405). Open: the form itself is not kept across the sign-in (a short-lived copy
   for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
   given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
@@ -7419,7 +7445,7 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   replica sessions only, on a table or on a chunk of the `water_measurements` hypertable: a change to its table would
   pass unseen. Quiet until core/0014 has run. It checks that each trigger is there and fires, not its definition.
   TimescaleDB refuses to disable a trigger on a hypertable or a chunk; a chunk's trigger can still be dropped.
-- `manage.py check --database default` also names (core.W006) every index PostgreSQL marks invalid, what a
+- `manage.py check --database default` also names (core.W008) every index PostgreSQL marks invalid, what a
   CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed part-way leaves (written on every change, never read,
   and a migration that makes an index of that name stops at "already exists"), with the `DROP INDEX ... IF EXISTS
   ...` that removes each (CONCURRENTLY, except on a partitioned table's index, where PostgreSQL refuses it;
@@ -8501,7 +8527,10 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   activity log's entries of that record), and the form says whether this sending holds what the page showed for the
   stored record (the fields its tabs draw; a list of links compared as text): then "Already saved", else their earlier
   save was recorded and this one was not; someone else's change in between is someone else's (`UpdateView.crossed`,
-  `resent_unchanged`, `own_changes_since`). An edit page's save writes nothing when nothing changed, whether the tab or
+  `resent_unchanged`, `own_changes_since`). A person's account and a role have no version (Django's own tables): their
+  edit form carries a mark of what it showed instead, the groups, the permissions and the language included
+  (`core.crud.TabbedForm.mark`, compared under the record's lock), so an admin whose page was open since before no longer
+  takes away a role a colleague has just given (0-G5, `core/tests_shown_mark.py`). An edit page's save writes nothing when nothing changed, whether the tab or
   its service writes the record (a person, a leave request, a punch, a planned day), so its steps leave their entries
   (`core.tests_noop_edits` walks every edit page with a record in the test world, the few it cannot reach named with why), and a person's placement saved alone is logged on the person too.
   Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an
@@ -8643,11 +8672,14 @@ refuses editing, voiding and planning one's own attendance and plan).
 
 A delete is refused in one order on every tab (`DeleteView.post`): the scope (a record the person does not reach is a
 404), the record's own rule (`Resource.allowed`, a 403), a service's own refusals (HR: the reach of the day, under its
-lock), and last whether it is the record the confirmation showed. Both looks of the confirmation post the version they
-showed; `core.confirmed.as_confirmed` compares it with the record as read now (`unchanged`, the one comparison of an
-edit, a row list and a delete, below the views, so a service that locks in its own order asks the same): a versioned
-record posted without one confirmed nothing and is refused (400, said), one changed since is not deleted (said, back on
-the confirmation), a record without a version (a hard-deleted one) has nothing to confirm.
+lock) or what is in its way, and last whether it is the record the confirmation showed. Both looks of the confirmation
+post what they showed (`core.confirmed.confirmation`: the record's version and, when the delete takes other records along
+or clears their link, a digest of which those are); `core.confirmed.as_confirmed` compares it with the record as read
+now, below the views, so a service that locks in its own order asks the same: a versioned record posted without one
+confirmed nothing and is refused (400, said); one changed since, or one that would take along a record the confirmation
+did not name (a hall made under a site meanwhile, COR-4), is not deleted (said, back on the confirmation, which names it
+now); a record without a version (a hard-deleted one) has nothing to confirm. What the delete leaves as it is (a unit's
+samples) changes all day and is not compared.
 
 Every model form class of the project derives from `core.crud.BoundedModelForm` (`TabbedForm` too;
 `core/tests_forms_bounded.py` holds it; the one form built by Django's `modelform_factory`, a link list's details in
@@ -8743,8 +8775,12 @@ up (production departments, then sites: a unit's save, `Tank._lock_place`). A de
 deepest first and the record last (`lock_along`), a restore the same, so a department deleted while one of its units
 is saved waits for the save instead of deadlocking (merge review, finding 1). A cycle no write can foresee is still
 failed by the database, whole: a deadlock or a serialization failure on a write comes back as "Someone else saved at
-the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`), never a
-server error.
+the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`; for a
+button, the page that held it), never a server error.
+
+**A NUL character**, which PostgreSQL's text cannot hold, never fails a page (`core.middleware.NulMiddleware`): in an
+address (`?q=%00`) it is dropped before anything reads the address, a cookie that holds one is taken as not given, a form
+refuses it on the field, and a posted text a view reads by itself is answered 400 with nothing saved.
 
 **Restoring** (the admin's action, `core.softdelete.restore`): a delete stamps every record it deletes with one
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
@@ -8809,11 +8845,21 @@ What one tab needed and the next ones will too lives in `core/`:
   every page (F-006, F-176, F-120): a number in ASCII digits within its bounds, a year of the calendar `core.dates`
   reads; anything else is taken as not given and the page shows its default, as for a stale link, never a server error.
   Days, moments and periods are `core.dates`' (`read_day`, `read_moment`, `read_period`); `core/tests_query_pages.py`
-  asks every page with malformed values of both.
+  asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
+  ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
+  the page's way and they save as what they are.
+- `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
+  writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
+  Numbers and dates).
 - A tab's page heading is what the menu calls it (`Resource.title`, from the menu entry), so
   "Tanks, ponds & cages" lists units.
 - `Resource.search`: what the list's search box does; by default the text in one of `search_fields`, a
   full-text search where a tab needs one (the library, `knowledge/search.py`).
+- `core/signin.py`: the wait after wrong passwords and the record of sign-ins, one table (`core_sign_ins`) and its one writer.
+- `core/find.py`: what a search counts as the same letters, one rule for every search box, in the database
+  (`matching(query, *fields)`) and over rows already read (`matches(query, *texts)`): capitals and small letters; İ, I, ı
+  and i (İzmir is found by izmir and by IZMIR); a letter typed in two parts (Å as A and a ring) or in another form (the ₂ of
+  CO₂). Other marks count: cift does not find çift. No code uses `icontains` (`core/tests_find.py`).
 - `Resource.detail_template`: a read page for one record (`<prefix>/<id>/view/`, `templates/crud/detail.html`)
   for everyone who may read the tab, with Edit and Delete for those who may; the edit form needs the change
   permission, so a reader would otherwise see only the list (a library document, a knowledge entry).
@@ -8881,7 +8927,10 @@ shows the current tab, the charts' text size):
 - **Error pages** (`templates/403.html`, `404.html`, `500.html`): a refused or a missing page says what happened and offers
   the way back to the overview, in the dialog's frame when the dialog asked for the page (a stale row opened in it), in the
   console's shell for a person signed in (the menu stays) and on the sign-in page's for a visitor (`core.navigation.page_base`);
-  a broken page is a page of its own that needs neither the person nor the database.
+  a broken page is a page of its own that needs neither the person nor the database. A form sent from a page opened
+  before someone signed in on that browser (another tab, the next person on a shared tablet) is refused with "Not saved"
+  (`403_csrf.html`, `core.views.not_saved`), never "you do not have permission"; its answer to a dialog carries the marks
+  the dialog needs to keep what was typed (COR-2).
 - **One rule for a mass** (`farm/templatetags/feeding.py` `amount`, behind the feeding's kilograms and the store's kg
   items): under a kilogram to the gram (0.035 kg), from a kilogram at most two decimals (251.8 kg, 1,420 kg), digits grouped
   as the language writes them; three decimals after the separator would read as a thousands group. Masses are still
@@ -8966,7 +9015,8 @@ their own, see Alarms).
   the link went to) and shows on the person's row on Users: "Password set 10.11.2026 14:05 through an emailed link",
   and, when the account's address has been changed since, "through the link sent to wrong@…, which is not this
   account's address now". An invitation that went to a mistyped address and was used before the address was put
-  right is seen there. There is no "take the password back" action: the right person uses "Forgot your password?"
+  right is seen there. A password the person changes themselves (Change password, `core.views.ChangePasswordView`) is
+  logged too, and the row adds "Changed by the person 12.11.2026 08:30." There is no "take the password back" action: the right person uses "Forgot your password?"
   (the owner's decision if more is wanted).
 
 ### A mail leaves after the request, never in it
@@ -9165,7 +9215,7 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY_FILE`, `DJANGO_AUDIT_DIGEST_KEY_FILE`,
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot
 be read or is empty, stop the server). The stack gives every secret as a Docker secret file this way. The deploy
-check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E007) and a missing digest key, or one equal to the secret
+check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E012) and a missing digest key, or one equal to the secret
 key or shorter than 32 characters (core.E009). In the release step it refuses a proxy that anyone may reach
 (`HTTPS_BIND` or `HTTP_BIND` 0.0.0.0, `::` or a public address, core.E011) unless `PUBLIC_ACCESS_ACCEPTED=1` says the
 farm means it (`docs/ops/access.md`, C). `core/tests_production_settings.py` holds all of this, each unsafe value
@@ -9419,13 +9469,13 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
-| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay | The server's jobs, once a day |
+| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
-| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
+| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); asks a migration's own `preflight` too (core 0032: two accounts or roles of one name, by name); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |

@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
+from core.fields import StoredJSONField
 from farm.forms.freshness import AsksLongerFresh
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
 from farm.models.site import zone_of
@@ -196,7 +197,7 @@ def number(value):
     return format(Decimal(value).normalize(), 'f')
 
 
-class AddressField(forms.JSONField):
+class AddressField(StoredJSONField):
     """A channel's address: a JSON object (an empty one for MQTT)."""
 
     def to_python(self, value):

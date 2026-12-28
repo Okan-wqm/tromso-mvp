@@ -1582,6 +1582,10 @@ msgid "%(name)s is inactive: an inactive person cannot sign in."
 msgstr "%(name)s er inaktiv: en inaktiv person kan ikke logge inn."
 
 #, python-format
+msgid "%(name)s is this name already: capital and small letters make no other name."
+msgstr "%(name)s er allerede dette navnet: store og små bokstaver gir ikke et annet navn."
+
+#, python-format
 msgid "%(name)s per day"
 msgstr "%(name)s per dag"
 
@@ -4238,6 +4242,15 @@ msgstr ""
 msgid "After this count"
 msgstr "Etter denne tellingen"
 
+msgid ""
+"After this many wrong passwords for one username the next try has to wait. A browser the person "
+"has signed in on before counts its own tries, so nobody else can keep them out of it. 1 to 20; 5 "
+"until you set another."
+msgstr ""
+"Etter så mange feil passord for ett brukernavn må neste forsøk vente. En nettleser personen har "
+"logget inn i før, teller sine egne forsøk, så ingen andre kan holde dem ute av den. 1 til 20; 5 "
+"til du velger noe annet."
+
 msgid "Against its limits"
 msgstr "Mot grensene"
 
@@ -5083,6 +5096,9 @@ msgstr "Spurt"
 msgid "Asked by"
 msgstr "Spurt av"
 
+msgid "Asked for by"
+msgstr "Bedt om av"
+
 msgid "Asked of"
 msgstr "Stilt til"
 
@@ -5432,6 +5448,9 @@ msgstr "Før denne tellingen"
 msgid "Begun at"
 msgstr "Startet"
 
+msgid "Being sent"
+msgstr "Sendes nå"
+
 msgid "Below"
 msgstr "Under"
 
@@ -5617,6 +5636,9 @@ msgstr "Skaffet til denne behandlingen"
 
 msgid "Brought; supplier not recorded"
 msgstr "Skaffet; leverandør ikke registrert"
+
+msgid "Browser"
+msgstr "Nettleser"
 
 msgid "Browser default"
 msgstr "Nettleserens standard"
@@ -5982,6 +6004,10 @@ msgstr "Endre siste dag"
 
 msgid "Changed"
 msgstr "Endret"
+
+#, python-format
+msgid "Changed by the person %(when)s."
+msgstr "Endret av personen selv %(when)s."
 
 msgid "Changes"
 msgstr "Endringer"
@@ -7865,6 +7891,9 @@ msgstr "Radmager"
 
 msgid "Email"
 msgstr "E-post"
+
+msgid "Emails about the password"
+msgstr "E-poster om passordet"
 
 msgid "Emamectin benzoate"
 msgstr "Emamektinbenzoat"
@@ -10014,6 +10043,9 @@ msgstr "Varmekapasitet"
 msgid "Height"
 msgstr "Høyde"
 
+msgid "Held back after wrong passwords"
+msgstr "Holdt tilbake etter feil passord"
+
 #, python-format
 msgid ""
 "Held to %(floor)s by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: the "
@@ -10210,6 +10242,15 @@ msgstr ""
 "kontrolleres med veterinæren din."
 
 msgid ""
+"How long it is kept who signed in, was refused or signed out, and when (Users › the person › "
+"Sign-in). Older rows are deleted every day and do not come back. 30 to 1095; 365 until you set "
+"another."
+msgstr ""
+"Hvor lenge det beholdes hvem som logget inn, ble avvist eller logget ut, og når (Brukere › "
+"personen › Innlogging). Eldre rader slettes hver dag og kommer ikke tilbake. 30 til 1095; 365 til"
+" du velger noe annet."
+
+msgid ""
 "How long one probe reading stands for the water when no next one comes: its part of the daily "
 "mean. 60 to 3600 (an hour at most); 3600 until you set another. A closed day keeps the value it "
 "was closed with."
@@ -10231,6 +10272,13 @@ msgid ""
 msgstr ""
 "Hvor lenge tilstanden må vare, regnet fra den første verdien over grensen, før alarmen utløses. "
 "0: med en gang."
+
+msgid ""
+"How long the first wait is; each wrong password after it doubles the wait. The right password "
+"clears the count. 5 to 900; 30 until you set another."
+msgstr ""
+"Hvor lang den første ventetiden er; hvert feil passord etter den dobler den. Riktig passord "
+"nullstiller tellingen. 5 til 900; 30 til du velger noe annet."
 
 msgid "How long the people notified at one level have to acknowledge before the next level is notified."
 msgstr "Hvor lenge de som er varslet på ett nivå har på å kvittere før neste nivå varsles."
@@ -12253,6 +12301,9 @@ msgstr "Ny fiskegruppe"
 msgid "New channel"
 msgstr "Ny kanal"
 
+msgid "New for the person"
+msgstr "Ny for personen"
+
 msgid "New last day"
 msgstr "Ny siste dag"
 
@@ -12445,6 +12496,9 @@ msgstr "Ingen diagram: sensorens pH kan ikke regnes om til NBS-skalaen (%(why)s)
 
 msgid "No dosing advice"
 msgstr "Ingen doseringsråd"
+
+msgid "No email was sent to this person."
+msgstr "Ingen e-post er sendt til denne personen."
 
 msgid "No estimate of these fish today."
 msgstr "Ingen estimat for disse fiskene i dag."
@@ -12981,6 +13035,9 @@ msgstr ""
 msgid "Nobody else is placed in your department this week."
 msgstr "Ingen andre er plassert i avdelingen din denne uken."
 
+msgid "Nobody has tried to sign in with this account."
+msgstr "Ingen har prøvd å logge inn med denne kontoen."
+
 msgid "Nobody is alerted: critical values are shown here, not sent."
 msgstr "Ingen blir varslet: kritiske verdier vises her, de sendes ikke."
 
@@ -13221,11 +13278,18 @@ msgstr "Ikke gjennomgått ennå. KI-agentene vil bare handle på gjennomgåtte o
 msgid "Not said"
 msgstr "Ikke oppgitt"
 
+msgid "Not saved"
+msgstr "Ikke lagret"
+
 msgid "Not saved; unverified"
 msgstr "Ikke lagret; ikke bekreftet"
 
 msgid "Not sent"
 msgstr "Ikke sendt"
+
+#, python-format
+msgid "Not sent: %(reason)s"
+msgstr "Ikke sendt: %(reason)s"
 
 msgid "Not set"
 msgstr "Ikke satt"
@@ -13848,6 +13912,10 @@ msgstr "Bare ett system kan være det primære."
 msgid "Only suspected"
 msgstr "Bare mistenkt"
 
+#, python-format
+msgid "Only the changes of %(record)s."
+msgstr "Bare endringene av %(record)s."
+
 msgid "Only the cleaner-fish report says that no feed was given."
 msgstr "Bare rensefiskrapporten sier at det ikke ble gitt fôr."
 
@@ -13949,6 +14017,9 @@ msgstr "Åpne det store kortet ved siden av oversikten"
 
 msgid "Open the draft"
 msgstr "Åpne utkastet"
+
+msgid "Open the page again"
+msgstr "Åpne siden på nytt"
 
 msgid "Open the record"
 msgstr "Åpne registreringen"
@@ -16497,6 +16568,10 @@ msgstr "Sensoroversikt"
 msgid "Sent"
 msgstr "Sendt"
 
+#, python-format
+msgid "Sent %(when)s"
+msgstr "Sendt %(when)s"
+
 msgid "Sent at"
 msgstr "Sendt"
 
@@ -16694,8 +16769,26 @@ msgstr "Logg inn"
 msgid "Sign out"
 msgstr "Logg ut"
 
+msgid "Sign-in"
+msgstr "Innlogging"
+
+msgid "Sign-ins"
+msgstr "Innlogginger"
+
+msgid "Sign-ins are kept for (days)"
+msgstr "Innlogginger beholdes i (dager)"
+
+msgid "Signed in"
+msgstr "Logget inn"
+
+msgid "Signed out"
+msgstr "Logget ut"
+
 msgid "Signed out, or no longer available"
 msgstr "Logget ut, eller ikke lenger tilgjengelig"
+
+msgid "Signed out: the session’s time was up"
+msgstr "Logget ut: øktens tid var ute"
 
 msgid "Signs"
 msgstr "Symptomer"
@@ -16872,6 +16965,9 @@ msgstr "Noen poster du ikke kan se, berøres også."
 msgid "Some values are not right; the results show again once they are:"
 msgstr "Noen verdier er ikke riktige; resultatene vises igjen når de er det:"
 
+msgid "Someone at the sign-in page"
+msgstr "Noen på innloggingssiden"
+
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Noen endret denne oppføringen mens du leste den. Les den igjen før du gjennomgår den."
 
@@ -16908,6 +17004,16 @@ msgstr "Noen andre lagret i samme øyeblikk: ingenting ble lagret. Send det på 
 
 msgid "Someone planned one of these days at the same time. Look at the week again."
 msgstr "Noen planla en av disse dagene samtidig. Se på uken igjen."
+
+msgid ""
+"Someone signed in on this browser after this page was opened, so nothing was saved. Check who is "
+"signed in, then press Save again."
+msgstr ""
+"Noen logget inn i denne nettleseren etter at denne siden ble åpnet, så ingenting ble lagret. Se "
+"hvem som er logget inn, og trykk Lagre igjen."
+
+msgid "Someone signed in on this browser after this page was opened."
+msgstr "Noen logget inn i denne nettleseren etter at denne siden ble åpnet."
 
 msgid "Something went wrong"
 msgstr "Noe gikk galt"
@@ -17939,6 +18045,11 @@ msgstr "Pausen må være kortere enn skiftet."
 msgid "The broker credential the device publishes with; one gateway may serve many devices."
 msgstr "Broker-legitimasjonen apparatet publiserer med; én gateway kan betjene mange apparater."
 
+msgid "The browser did not show that this form came from this site: its cookies may be switched off."
+msgstr ""
+"Nettleseren viste ikke at dette skjemaet kom fra dette nettstedet: informasjonskapslene kan være "
+"slått av."
+
 msgid ""
 "The calculated ration of a day counts each recorded meal at the ration it had when it was given "
 "(the estimated weight then), and the meals still to come at the estimate now; a record that does "
@@ -18498,6 +18609,9 @@ msgstr ""
 "Den første dagen lokaliteten ikke tar imot fisk; den er åpen dagene før. Kom det fisk inn den "
 "dagen den stenges, steng den fra dagen etter. Står det tomt, er den stengt fra i dag."
 
+msgid "The first wait (seconds)"
+msgstr "Den første ventetiden (sekunder)"
+
 msgid "The fish cannot move into the unit they leave."
 msgstr "Fisken kan ikke flyttes til enheten den forlater."
 
@@ -18640,6 +18754,13 @@ msgid ""
 msgstr ""
 "Invitasjonen til å velge passord sendes hit. Uten adresse kan ikke personen inviteres, og kan "
 "ikke logge inn før en adresse er lagt til."
+
+msgid ""
+"The invitations and password resets sent to this person, the newest first (at most 20). A reset "
+"that the person did not ask for means that somebody knows the address."
+msgstr ""
+"Invitasjonene og tilbakestillingene av passord som er sendt til denne personen, de nyeste først "
+"(høyst 20). En tilbakestilling personen ikke har bedt om, betyr at noen kjenner adressen."
 
 msgid "The item's day-by-day book"
 msgstr "Varens register dag for dag"
@@ -18803,6 +18924,9 @@ msgstr "Den lengste avstanden over ellipsen."
 
 msgid "The longest fast must be longer than the fast the rule asks for."
 msgstr "Den lengste sultingen må være lengre enn sultingen regelen krever."
+
+msgid "The longest wait (minutes)"
+msgstr "Den lengste ventetiden (minutter)"
 
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr "Tapet er bekreftet: hjerteslaget og oversikten er stille til innhentingstjenesten taper flere."
@@ -20000,6 +20124,9 @@ msgid ""
 " is saved."
 msgstr "Volumet, vannvolumet og maks. biomasse beregnes ut fra målene når enheten lagres."
 
+msgid "The wait never grows past this. 1 to 60; 15 until you set another."
+msgstr "Ventetiden blir aldri lengre enn dette. 1 til 60; 15 til du velger noe annet."
+
 msgid "The warnings changed since the form was shown: read them again, and tick the box to go on."
 msgstr ""
 "Advarslene har endret seg siden skjemaet ble vist: les dem igjen, og kryss av i boksen for å "
@@ -21023,6 +21150,14 @@ msgstr "For fullt til å vise alt: åpne enhetens side"
 msgid "Too many mails are waiting to be sent."
 msgstr "For mange e-poster venter på å bli sendt."
 
+#, python-format
+msgid ""
+"Too many wrong passwords for this username. The password was not tried: wait %(wait)s and try "
+"again."
+msgstr ""
+"For mange feil passord for dette brukernavnet. Passordet ble ikke prøvd: vent %(wait)s og prøv "
+"igjen."
+
 msgid "Topic"
 msgstr "Emne"
 
@@ -21394,6 +21529,9 @@ msgstr "Bruk bare bokstaver, sifre, punktum, bindestrek, skråstrek og understre
 
 msgid "Use your username and password to open the farm console."
 msgstr "Bruk brukernavn og passord for å åpne driftskonsollen."
+
+msgid "Used by the person before"
+msgstr "Brukt av personen før"
 
 msgid "Used for production of reduced capacity"
 msgstr "Brukt til produksjon med redusert kapasitet"
@@ -21837,6 +21975,9 @@ msgstr ""
 msgid "What happened"
 msgstr "Hva som skjedde"
 
+msgid "What happens after wrong passwords, and how long it is kept who signed in."
+msgstr "Hva som skjer etter feil passord, og hvor lenge det beholdes hvem som logget inn."
+
 msgid "What holds them is in confidential work that is not shared with you."
 msgstr "Det som holder dem tilbake, er i konfidensielt arbeid som ikke er delt med deg."
 
@@ -22227,6 +22368,15 @@ msgid "Who received them: the customer or the receiving site."
 msgstr "Hvem som mottok dem: kunden eller mottakslokaliteten."
 
 msgid ""
+"Who signed in with this account, was refused or signed out, the newest first (at most 50), as "
+"long as Platform settings › Sign-in keeps it. Wrong passwords from a browser that is new for the "
+"person can be somebody else trying."
+msgstr ""
+"Hvem som logget inn med denne kontoen, ble avvist eller logget ut, de nyeste først (høyst 50), så"
+" lenge Plattforminnstillinger › Innlogging beholder det. Feil passord fra en nettleser som er ny "
+"for personen, kan være noen andre som prøver."
+
+msgid ""
 "Who sold the fish: a supplier of live fish and eggs (Purchasing › Suppliers); none for the own "
 "hatchery or wild-caught fish."
 msgstr ""
@@ -22498,6 +22648,12 @@ msgstr "Registrert før fôring ble trukket på sitt klokkeslett"
 
 msgid "Written before the store read a day in order"
 msgstr "Registrert før lageret leste en dag i rekkefølge"
+
+msgid "Wrong password"
+msgstr "Feil passord"
+
+msgid "Wrong passwords before a wait"
+msgstr "Feil passord før en ventetid"
 
 msgid "Year"
 msgstr "År"
@@ -23009,6 +23165,9 @@ msgstr "av <strong>%(name)s</strong>"
 
 msgid "by its recurring task"
 msgstr "av den gjentakende oppgaven"
+
+msgid "by the person, who typed the old one"
+msgstr "av personen, som skrev inn det gamle"
 
 msgid "calc."
 msgstr "ber."
@@ -24706,6 +24865,12 @@ msgstr "skift"
 msgid "shifts"
 msgstr "skift"
 
+msgid "sign-in"
+msgstr "innlogging"
+
+msgid "sign-ins"
+msgstr "innlogginger"
+
 #, python-format
 msgid "since %(date)s"
 msgstr "siden %(date)s"
@@ -25289,6 +25454,14 @@ msgid ""
 msgstr ""
 "«%(text)s» er ikke en dato denne siden leser: oppgi den som dd.mm.åååå, f.eks. 06.11.2026, fra "
 "01.01.1900 til 31.12.2100."
+
+#, python-format
+msgid "“%(typed)s” can be read two ways: write %(whole)s or %(decimal)s."
+msgstr "«%(typed)s» kan leses på to måter: skriv %(whole)s eller %(decimal)s."
+
+#, python-format
+msgid "“%(typed)s” is not how this page writes a number: write it like %(plain)s or %(grouped)s."
+msgstr "«%(typed)s» er ikke slik denne siden skriver tall: skriv det som %(plain)s eller %(grouped)s."
 
 #, python-format
 msgid "“%(value)s” is not a temperature."

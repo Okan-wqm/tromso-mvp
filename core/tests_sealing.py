@@ -319,6 +319,7 @@ RAW_SQL = {
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',
+    'core/signin.py:begin': 'the lock that lets one try of a name in at a time: no row is read',
     'core/versions.py:as_of': 'the versions of kept rows (core_row_versions); a sealed model’s are those its sealed '
                               'manager’s own query returns, run over each version as it was and over the row now',
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '

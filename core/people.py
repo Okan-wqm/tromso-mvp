@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
+from .find import fold, folded
+
 # REVIEW-12b M1 (12b-G1, a go-live gate: before the first real account): every activity-log row keeps the username of
 # who wrote it for good (`user_name`, docs/erasure.md), and every History tab, the activity log and the knowledge pages
 # print it to colleagues, so a username that is an e-mail address could never be erased from them. A username is a
@@ -36,6 +38,25 @@ def refuse_address_username(sender, instance, update_fields=None, raw=False, **k
         if stored == username:
             return
     raise ValidationError({sender.USERNAME_FIELD: username_problem(username)})
+
+
+SAME_NAME = _('%(name)s is this name already: capital and small letters make no other name.')
+
+
+def same_name(model, field, value, but=None):
+    """The record of `model` whose `field` is `value` but for its letters (core.find.fold), other than `but` (an id): a second
+    account Test.Lead beside test.lead, a second role VET beside Vet (1-G10). None when there is none. The database holds
+    it for every way one is made (core 0032's unique indexes)."""
+    return (model._default_manager.annotate(name_folded=folded(field)).filter(name_folded=fold(value)).exclude(pk=but)
+            .order_by('pk').first())
+
+
+def refuse_same_name(form, field, value):
+    """In a form's clean_<field>: refuses a name another record has with other letters, and names that one. The very same
+    name is left to Django's own unique check, which has its own sentence."""
+    same = same_name(form._meta.model, field, value, but=form.instance.pk)
+    if same is not None and getattr(same, field) != value:
+        raise ValidationError(SAME_NAME % {'name': getattr(same, field)})
 
 
 def person_name(user):

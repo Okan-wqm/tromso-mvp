@@ -21,6 +21,7 @@ from core.testing import MigrationTestCase
 
 # (app, migration): the test module that runs it through the migration executor on a database holding rows.
 EXECUTED = {
+    ('core', '0032_one_name_one_account'): 'core/tests_migration_one_name.py',
     ('farm', '0019_water_points'): 'farm/tests/test_migration_points.py',
     ('farm', '0021_medicine_withdrawals'): 'farm/tests/test_migration_withdrawals.py',
     ('farm', '0022_purging_degree_days'): 'farm/tests/test_migration_purging.py',

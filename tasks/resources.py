@@ -11,7 +11,7 @@ from django.utils import formats
 from django.utils.html import strip_tags
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
-from core import formpanels, listprops as L
+from core import formpanels, listprops as L, ui
 from core.crud import Resource, RowList
 from core.dates import read_day
 from core.widgets import NONE
@@ -270,7 +270,8 @@ class TaskSeriesResource(Resource):
         for series in objects:
             today = site_today(series.place_site)
             series.next_on = series.next_date(today - timedelta(days=1)) if series.is_active else None
-        return objects, {'state': state, 'tasks_url': reverse('tasks:task_list'), 'unplanned': len(read.unplanned())}
+        return objects, {'state': state, 'tasks_url': ui.url_open(request.user, 'tasks:task_list'),
+                         'unplanned': len(read.unplanned())}
 
     # The new look (core/listprops.py): the classic list's words (tasks/series_list.html), its rows as the island's.
     search_placeholder = _('Search recurring tasks')

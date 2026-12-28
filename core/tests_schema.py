@@ -83,6 +83,17 @@ class SchemaFormTests(SimpleTestCase):
                                   'calibrated': '2026-03-01'})
         self.schema.check(stored)
 
+    def test_a_nought_is_a_value(self):
+        """FAC-3: 0 was taken for an empty value (0 == False), so a feeder's capacity set to 0 was lost and its form then
+        refused as incomplete."""
+        for nought in (0, Decimal('0'), Decimal('0.000'), 0.0):
+            with self.subTest(nought=nought):
+                self.assertEqual(self.schema.to_json({'flowRate': nought, 'autoFilling': False, 'note': '', 'parameters': []}),
+                                 {'flowRate': 0})
+        self.schema.check({'flowRate': 0})
+        with audit.source_language():
+            self.assertEqual(self.schema.logged({'flowRate': 0})['Flow rate'], '0 m³/h')
+
     def test_stored_values_are_checked_as_the_form_would(self):
         for stored, words in [
             ([], 'set of named values'),

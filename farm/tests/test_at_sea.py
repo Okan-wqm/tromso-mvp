@@ -171,10 +171,12 @@ class CageDensityTests(SeaTestCase):
         said = self.refused(self.stock, unit=self.c1, count=11_000, weight='1000', days_ago=5)
         self.assertEqual((list(said), len(said['over_capacity_ack'])), (['over_capacity_ack'], 2))
         self.assertIn('110 % of its max biomass', said['over_capacity_ack'][0])
-        self.assertEqual(said['over_capacity_ack'][1:], self.words('110', 5))
+        self.assertEqual(said['over_capacity_ack'][1:], self.words('110.0', 5))
 
     def test_the_drawer_says_it_in_both_looks(self):
         self.stock(unit=self.c1, count=3000, weight='1000', days_ago=5, ack=True)
+        self.assertEqual(self.refused(self.stock, unit=make_cage('C-02', self.moorings), count=2750, weight='1000', days_ago=5),
+                         {'over_capacity_ack': [self.words('27.5', 5)[0].replace('C-01', 'C-02')]})        # the same decimals
         for look in ('classic', 'next'):
             with self.subTest(look=look):
                 drawer = self.client.get(reverse('farm:production_units'), {'unit': self.c1.pk, 'ui': look})

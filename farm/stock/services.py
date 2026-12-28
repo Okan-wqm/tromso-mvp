@@ -1079,7 +1079,9 @@ def _density_message(unit, day, share, estimated):
             _('%(unit)s would hold %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow trout may stand at in '
               'an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). Tick the box below to go on '
               'anyway.'))
-    return text % {'unit': unit.code, 'density': _above(share * most, most), 'date': shown_date(day), 'max': floatformat(most, '-2g')}
+    density = share * most
+    shown = number(density, 1) if round(density, 1) > most else _above(density, most)          # as the drawer says it
+    return text % {'unit': unit.code, 'density': shown, 'date': shown_date(day), 'max': floatformat(most, '-2g')}
 
 
 def _crowd_message(unit, day, fish, most):

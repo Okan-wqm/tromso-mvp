@@ -662,15 +662,19 @@ def check_days(first_day, last_day):
 
 
 def _check_leave(employee, leave_type, first_day, last_day, exclude=None):
-    """What a request for these days must keep, with the person's row locked: the days inside the employment, at least one
-    day charged, and the type's yearly allowance (the other requests of the year, `exclude` left out)."""
+    """What a request for these days must keep, with the person's row locked: the days inside the employment, the type's
+    yearly allowance (the other requests of the year, `exclude` left out), and, for a type that has one, a day charged or a
+    planned shift to be away from."""
     check_days(first_day, last_day)
     if leave_type.status != LeaveType.Status.ACTIVE:
         raise ValidationError({'leave_type': _('This leave type is no longer offered.')})
     check_employed(employee, first_day, last_day)
     # each day by the holidays of the site the person is placed on that day (hr.leave.holidays_on)
     charged = leave.charged_by_year(first_day, last_day, placements([employee.pk], first_day, last_day)[employee.pk])
-    if not charged:
+    if not charged and leave_type.annual_days is not None and not ShiftAssignment.objects.filter(
+            employee=employee, day__range=(first_day, last_day), shift__isnull=False).exists():
+        # Of a yearly allowance such a request would take nothing and mean nothing. A person who falls ill for a weekend
+        # shift is away all the same: that request stands, charged 0 days, and nobody is told they are on duty.
         raise ValidationError({'last_day': _('These days are all weekends or holidays: nothing would be charged.')})
     if leave_type.annual_days is not None:
         for year, days in charged.items():

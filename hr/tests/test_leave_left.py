@@ -49,3 +49,30 @@ class WhatIsLeftTests(PlanCase):
         over = services.file_leave(self.lead, self.person, self.holiday, d(30, 12), d(4, 1, 2027))
         self.assertEqual([(item.year, item.left) for item in leave.left_of(over)],
                          [(2026, Decimal(20)), (2027, Decimal(23))])
+
+
+class IllOnAWeekendTests(PlanCase):
+    """Ola is planned on Saturday and Sunday and falls ill."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan(SAT, self.early)
+        self.plan(SUN, self.early)
+
+    def test_it_is_kept_charged_nothing_and_the_board_knows(self):
+        self.assertIn(self.ola.pk, read.on_shift(at(SAT, 8)))
+        request = services.file_leave(self.lead, self.person, self.sick, SAT, SUN)
+        self.assertEqual((request.status, leave.leave_days(SAT, SUN, [])), ('approved', Decimal(0)))
+        self.assertNotIn(self.ola.pk, read.on_shift(at(SAT, 8)))
+        self.assertEqual(self.state(at(SAT, 8)), 'on_leave')
+
+    def test_a_limited_type_too_when_there_is_a_shift_to_be_away_from(self):
+        LeaveType.objects.filter(pk=self.sick.pk).update(annual_days=10)
+        self.sick.refresh_from_db()
+        self.assertEqual(services.file_leave(self.lead, self.person, self.sick, SAT, SUN).status, 'approved')
+
+    def test_an_allowance_is_not_asked_for_a_free_weekend(self):
+        LeaveType.objects.filter(pk=self.annual.pk).update(annual_days=25)
+        self.annual.refresh_from_db()
+        with self.assertRaisesMessage(ValidationError, 'nothing would be charged'):
+            services.file_leave(self.lead, self.person, self.annual, d(14), d(15))

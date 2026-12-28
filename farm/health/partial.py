@@ -2,7 +2,9 @@
 7: before it, the lice are counted in every production unit; § 9: a medicine is given in every unit, unless it can be documented
 that this is obviously unnecessary. Asked where the treatment is recorded and never refused: which cages have no count of the last
 days (a warning gone past with the dialog's box), and, of a medicine, why the others are left out (the treatment's
-`partial_reason`; left empty, a warning gone past). Only of salmonids at sea, as the regulation is."""
+`partial_reason`; left empty, a warning gone past). Only of salmonids at sea, as the regulation is; of every cage that holds them
+that day, one filled the same day too (the regulation excepts none, and they can be counted before they are treated), and no empty
+one."""
 from dataclasses import dataclass
 from datetime import timedelta
 

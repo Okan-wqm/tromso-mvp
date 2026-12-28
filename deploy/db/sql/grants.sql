@@ -13,8 +13,8 @@ REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM balik_app;
 -- to the tables with such a trigger). `alarms` keeps UPDATE: the alarm service locks an alarm's row (SELECT ... FOR
 -- UPDATE), which needs it; its trigger still refuses every change.
 REVOKE UPDATE, DELETE ON audit_log, core_access_events, alarm_clearances, alarm_notifications, alarm_delivery_attempts,
-  alarm_escalations, alarm_acknowledgements, alarm_shelves, alarm_shelve_ends, withdrawal_acknowledgements,
-  regulatory_report_snapshots, stock_movements, harvest_records, escape_records, delivery_records, opening_balances,
+  alarm_escalations, alarm_acknowledgements, alarm_acknowledgement_notes, alarm_shelves, alarm_shelve_ends,
+  withdrawal_acknowledgements, regulatory_report_snapshots, stock_movements, harvest_records, escape_records, delivery_records, opening_balances,
   handling_acknowledgements, probe_day_closings, inventory_lines, inventory_treatment_draws, sensors_kept_loss_acks,
   task_notes FROM balik_app;
 REVOKE DELETE ON alarms FROM balik_app;

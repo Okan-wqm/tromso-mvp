@@ -410,6 +410,7 @@
    the octagon and a 2 px critical edge. */
 [data-ui="next"] .field { margin-bottom: 0; display: flex; flex-direction: column; gap: 6px; }
 [data-ui="next"] .form-grid { row-gap: var(--space-4); }      /* a label right under another box is read as that box's */
+[data-ui="next"] .ui-plates .filters > .field { margin-bottom: 1.25rem; }      /* as its button's (components.css .filters-actions) */
 [data-ui="next"] :is(.field label, .field > legend, .field .field-label) { margin: 0; font-size: var(--fs-label); font-weight: 600; line-height: 1.3; color: var(--text-1); }
 [data-ui="next"] :is(.field input:not([type="checkbox"], [type="radio"], [type="hidden"]), .field select, .field textarea, .ui-control, .ui-select, .search input,
     :is(.ui-toolbar, .toolbar, .filters, .filter-bar) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select)) {

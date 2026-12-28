@@ -2,7 +2,7 @@
 {% load alarm_watch dates durations i18n readpage %}
 {% comment %} One alarm (alarms.views.alarm_detail): what it is and where, and everything that happened to it in time order:
    opened, each notification queued (recipient, channel, level, state) and each delivery attempt, the escalations, the
-   acknowledgements (who, when, from which device and app, how late) and when it cleared. Nothing here is ever edited.
+   acknowledgements (who, when, from which device and app, how late) with their notes and each correction, and when and why it cleared. Nothing here is ever edited.
    In the new look its two parts are plates and its notices ui-notices (core/templatetags/readpage.py), under the
    page's safety lines. {% endcomment %}
 {% block title %}{{ alarm.summary }}{% endblock %}
@@ -18,10 +18,22 @@
     <div><dt>{% trans "Source" %}</dt><dd>{{ alarm.get_source_display }}</dd></div>
     <div><dt>{% trans "Where" %}</dt><dd>{{ alarm.production_department|default:alarm.site|default:"—" }}</dd></div>
     {% if water_url %}<div><dt>{% trans "Water" %}</dt><dd><a href="{{ water_url }}">{% trans "The water 12 hours each side of the alarm" %}</a></dd></div>{% endif %}
-    <div><dt>{% trans "State" %}</dt><dd>{% if is_open %}{% trans "Open" %}{% else %}{% trans "Cleared" %}{% endif %} · {% blocktrans trimmed with level=level %}level {{ level }}{% endblocktrans %}</dd></div>
+    <div><dt>{% trans "State" %}</dt><dd>{% if is_open %}{% trans "Open" %}{% else %}{% trans "Cleared" %}: {{ alarm.clearance.get_cause_display }}{% endif %} · {% blocktrans trimmed with level=level %}level {{ level }}{% endblocktrans %}</dd></div>
   </dl>
   {% if nobody %}{% notice "warning" as="p" %}{% trans "Nobody to notify: no alarm recipient rule reaches this alarm. Add one under Alarm recipients." %}{% endnotice %}{% endif %}
-  {% if can_acknowledge %}<form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}">{% csrf_token %}{% if UI_NEXT %}<button type="submit" class="ui-btn" data-variant="primary">{% else %}<button type="submit" class="button button-inline">{% endif %}{% trans "Acknowledge" %}</button></form>{% endif %}
+  {% if can_acknowledge %}
+  <form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}" class="filters">{% csrf_token %}
+    <div class="filters-actions">{% if UI_NEXT %}<button type="submit" class="ui-btn" data-variant="primary">{% else %}<button type="submit" class="button button-inline">{% endif %}{% trans "Acknowledge" %}</button></div>
+    <div class="field"><label for="alarm-note">{% trans "Note (optional)" %}</label><input id="alarm-note" type="text" name="note" maxlength="300" autocomplete="off"></div>
+  </form>
+  {% endif %}
+  {% if mine %}
+  <form method="post" action="{% url 'alarms:alarm_note' alarm.pk %}" class="filters">{% csrf_token %}
+    <div class="field"><label for="alarm-note">{% trans "Your note" %}</label><input id="alarm-note" type="text" name="note" maxlength="300" autocomplete="off" value="{{ note.note }}" required></div>
+    {% if note %}<div class="field"><label for="alarm-note-why">{% trans "Why it is corrected" %}</label><input id="alarm-note-why" type="text" name="why" maxlength="300" autocomplete="off" required></div>{% endif %}
+    <div class="filters-actions"><button type="submit" class="ui-btn">{% if note %}{% trans "Correct" %}{% else %}{% trans "Add a note" %}{% endif %}</button></div>
+  </form>
+  {% endif %}
   {% if snooze %}
   {% notice "warning" as="p" %}{% blocktrans trimmed with until=snooze.until|site_clock:alarm.site|date:"DATETIME_FORMAT" person=snooze.user.get_full_name|default:snooze.user.get_username reason=snooze.reason %}Snoozed by {{ person }} until {{ until }}: {{ reason }}. Nobody is notified of it and it is not escalated until then; it is still raised and kept.{% endblocktrans %}{% endnotice %}
   {% if can_snooze %}<form method="post" action="{% url 'alarms:alarm_snooze_end' alarm.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "End snooze" %}</button></form>{% endif %}
@@ -46,7 +58,8 @@
       {% elif event.kind == "snoozed" %}{% with snooze=event.row %}{% blocktrans trimmed with person=snooze.user.get_full_name|default:snooze.user.get_username until=snooze.until|site_clock:alarm.site|date:"DATETIME_FORMAT" reason=snooze.reason %}Snoozed by {{ person }} until {{ until }}: {{ reason }}{% endblocktrans %}{% endwith %}
       {% elif event.kind == "snooze_ended" %}{% with end=event.row %}{% blocktrans trimmed with person=end.user.get_full_name|default:end.user.get_username %}Snooze ended by {{ person }}{% endblocktrans %}{% endwith %}
       {% elif event.kind == "acknowledged" %}{% with ack=event.row %}{% blocktrans trimmed with person=ack.user.get_full_name|default:ack.user.get_username|default:"—" app=ack.app delay=ack.delay|span_said %}Acknowledged by {{ person }} from {{ app }}, {{ delay }} after it opened{% endblocktrans %}{% if ack.device %} · {{ ack.device }}{% endif %}{% endwith %}
-      {% else %}{% trans "Cleared" %}{% endif %}
+      {% elif event.kind == "noted" %}{% with note=event.row %}{% if note.why %}{% blocktrans trimmed with person=note.acknowledgement.user.get_full_name|default:note.acknowledgement.user.get_username note=note.note why=note.why %}Note corrected by {{ person }}: {{ note }} (why: {{ why }}){% endblocktrans %}{% else %}{% blocktrans trimmed with person=note.acknowledgement.user.get_full_name|default:note.acknowledgement.user.get_username note=note.note %}Note by {{ person }}: {{ note }}{% endblocktrans %}{% endif %}{% if event.state == "corrected" %} · {% trans "Corrected" %}{% endif %}{% endwith %}
+      {% else %}{% trans "Cleared" %}: {{ event.row.get_cause_display }}{% endif %}
     </li>
     {% endfor %}
   </ol>

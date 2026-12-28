@@ -10,8 +10,8 @@ from django.utils import timezone
 
 from core import elapsed
 
-from .models import (OPEN, Acknowledgement, Alarm, AlarmClearance, AlarmShelve, Channel, DeliveryAttempt, Escalation,
-                     Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
+from .models import (OPEN, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
+                     DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
 from .rules import current as current_rules
 from .transports import connected_channels
 
@@ -106,6 +106,11 @@ def acknowledgeable(user, alarms):
     return set(Notification.objects.filter(alarm__in=alarms, recipient=user).values_list('alarm_id', flat=True))
 
 
+def note_of(ack):
+    """The note in force on an acknowledgement: the last one written (each replaces the one before it), or None."""
+    return AcknowledgementNote.objects.filter(acknowledgement=ack).order_by('-id').first()
+
+
 def _in_force(now):
     """The snoozes in force at `now`: begun, not past their `until`, not ended by then. One stamped ahead of the clock,
     which was set back since, has ended (`ended`): how much of it is left is not known, and it never comes into force
@@ -164,9 +169,9 @@ def listing(state='open', now=None):
 @dataclass(frozen=True)
 class Event:
     at: object
-    kind: str            # opened, notified, delivered, escalated, acknowledged, snoozed, snooze_ended, cleared
+    kind: str            # opened, notified, delivered, escalated, acknowledged, noted, snoozed, snooze_ended, cleared
     row: object
-    state: str = ''      # a notification's: queued, sent or failed
+    state: str = ''      # a notification's: queued, sent or failed; a note's: corrected (another replaced it)
 
 
 def history(alarm):
@@ -176,8 +181,11 @@ def history(alarm):
         events.append(Event(notification.queued_at, 'notified', notification, status(notification)))
         events += [Event(attempt.attempted_at, 'delivered', attempt) for attempt in notification.attempts.all()]
     events += [Event(escalation.escalated_at, 'escalated', escalation) for escalation in alarm.escalations.all()]
-    events += [Event(ack.acknowledged_at, 'acknowledged', ack)
-               for ack in alarm.acknowledgements.select_related('user', 'notification')]
+    for ack in alarm.acknowledgements.select_related('user', 'notification').prefetch_related('notes'):
+        events.append(Event(ack.acknowledged_at, 'acknowledged', ack))
+        notes = [*ack.notes.all()]
+        corrected = {note.replaces_id for note in notes}
+        events += [Event(note.written_at, 'noted', note, 'corrected' if note.pk in corrected else '') for note in notes]
     for shelve in alarm.shelves.select_related('user', 'end', 'end__user'):
         events.append(Event(shelve.shelved_at, 'snoozed', shelve))
         if getattr(shelve, 'end', None) is not None:
@@ -185,7 +193,7 @@ def history(alarm):
     clearance = AlarmClearance.objects.filter(alarm=alarm).first()
     if clearance is not None:
         events.append(Event(clearance.cleared_at, 'cleared', clearance))
-    order = ['opened', 'notified', 'delivered', 'escalated', 'acknowledged', 'snoozed', 'snooze_ended', 'cleared']
+    order = ['opened', 'notified', 'delivered', 'escalated', 'acknowledged', 'noted', 'snoozed', 'snooze_ended', 'cleared']
     return sorted(events, key=lambda event: (event.at, order.index(event.kind)))
 
 

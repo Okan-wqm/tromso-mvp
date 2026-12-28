@@ -7330,7 +7330,8 @@ from which device, how late) is logged. The server side is built; the push trans
   moved values, cross review F2), for the off-delay; at once when the unit has no fish ("no fish in the unit any more") or
   its fish no limit row ("the water limit was removed", the log entry naming the row, who removed it and when, F12). A value that only goes
   stale never clears it. While the live sources cannot be read nothing clears, and that is a critical system alarm of its
-  own, restored when they answer (defect 3). A clearance says why. The timers are each subject's row
+  own, restored when they answer (defect 3). A clearance says why, on the alarm's page (its state and its history) and under
+  its time in the list, in the cause's one name (`ClearCause`; the database keeps no clearance without one). The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
   A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.alarms._over_for`,
@@ -7550,9 +7551,16 @@ from which device, how late) is logged. The server side is built; the push trans
   (`alarms.read.may_acknowledge`), asked by the service itself (`alarms.services.acknowledge`), whoever calls it. The
   sensors' Alarm events page acknowledges through the same service and the same rule (Alarm events has Read only; the
   data-layering audit, L-5): the event's own acknowledgement columns were carried over by a migration and removed.
-- **Append-only**: alarms, clearances, notifications, delivery attempts, escalations and acknowledgements are never changed
+  A note may go with it (`alarms.AcknowledgementNote`, `alarms` 0032): the person's own words, with the press on the
+  alarm's page or later, never asked for, so one press still acknowledges. The alarm's history shows it with who and when.
+  Only the person who acknowledged writes or corrects it (`alarms.services.write_note`): a correction is a new note that
+  says why, the one before stays and is marked corrected. The activity log says that it was written, never its words;
+  a hidden trial's are sealed with its alarm.
+- **Append-only**: alarms, clearances, notifications, delivery attempts, escalations, acknowledgements and their notes are never changed
   or deleted (a database trigger, as for the activity log), and each is written with its activity-log entry (critical for
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
+  An open alarm nobody has acknowledged has its Acknowledge button on its row too, for who may: one alarm a press, back to
+  the same page of the list, and never several at once (an alarm acknowledged unread stops its escalation).
   The list does not follow new alarms by itself: it says as of when it is and offers to load it again, and like an
   alarm's page it keeps asking whether the alarms are checked (`{% alarm_watch live=True %}`).
   Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading
@@ -10155,7 +10163,7 @@ runs the server:
 | `/knowledge/entries/<id>/review/` | Marks an entry reviewed, or takes it back to draft (POST) |
 | `/activity/` | Activity log |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
-| `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too); `<id>/` an alarm's history, `<id>/acknowledge/` (POST) |
+| `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |

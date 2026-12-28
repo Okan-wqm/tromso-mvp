@@ -6,9 +6,10 @@ alarm rules (sensors/alarms.py); this app keeps what follows, append-only:
 - `Notification`: the outbox, one row per alarm, recipient, channel and level (0 first, then each escalation);
   `DeliveryAttempt`: each time a transport took it or failed; a notification is queued until one is sent;
 - `Escalation`: the alarm went on to the next level because nobody acknowledged it in time;
-- `Acknowledgement`: who said they saw it, when, from which device and app (the delay is computed, never stored).
+- `Acknowledgement`: who said they saw it, when, from which device and app (the delay is computed, never stored);
+  `AcknowledgementNote`: what they wrote with it, and each correction of it.
 
-A database trigger refuses UPDATE and DELETE on these six tables (migration 0001), as on the activity log: the history of
+A database trigger refuses UPDATE and DELETE on these tables (`APPEND_ONLY`), as on the activity log: the history of
 an alarm cannot be edited, not even by the platform admin. Who is notified is configuration (`RecipientRule`, an ordinary
 tab: edited, soft-deleted, logged)."""
 from django.conf import settings
@@ -519,6 +520,39 @@ class Acknowledgement(models.Model):
         return self.acknowledged_at - self.alarm.opened_at
 
 
+class AcknowledgementNote(models.Model):
+    """What a person wrote about the alarm they acknowledged (what they found or did), with the press or later; never
+    asked for. Theirs alone: the acknowledgement says whose. Never edited: a correction is a new row that `replaces` the
+    last one and says `why`, and the alarm's history shows both (alarms/services.py write_note)."""
+
+    id = models.BigAutoField(primary_key=True)
+    acknowledgement = models.ForeignKey(Acknowledgement, on_delete=models.PROTECT, related_name='notes',
+                                        verbose_name=_('Acknowledgement'))
+    note = models.CharField(_('Note'), max_length=300)
+    written_at = models.DateTimeField(_('Written at'))
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
+                                    verbose_name=_('Corrects'))
+    why = models.CharField(_('Why it is corrected'), max_length=300, blank=True)
+
+    objects = SealedManager()      # sealed with its alarm (alarms/sealing.py)
+
+    class Meta:
+        db_table = 'alarm_acknowledgement_notes'
+        ordering = ['id']
+        verbose_name = _('alarm acknowledgement note')
+        verbose_name_plural = _('alarm acknowledgement notes')
+        constraints = [
+            models.UniqueConstraint(fields=['acknowledgement'], condition=Q(replaces__isnull=True),
+                                    name='uq_alarm_acknowledgement_notes_first'),
+            models.CheckConstraint(condition=~Q(note=''), name='chk_alarm_acknowledgement_notes_note'),
+            models.CheckConstraint(condition=Q(replaces__isnull=True, why='') | Q(replaces__isnull=False) & ~Q(why=''),
+                                   name='chk_alarm_acknowledgement_notes_why'),
+        ]
+
+    def __str__(self):
+        return f'{self.acknowledgement} · {self.note}'
+
+
 class AlarmShelve(models.Model):
     """A person snoozed an open alarm (ISA-18.2 shelving; owner decision Q5): from `shelved_at` until `until`, for
     `reason`. While it lasts the alarm is still raised, kept and shown, and clears as any other; nobody is notified of it,
@@ -825,6 +859,6 @@ class ParameterDeadband(AuditedModel):
             'band': narrowest.normalize()}]
 
 
-# The tables a database trigger keeps append-only (migrations 0001 and 0017).
+# The tables a database trigger keeps append-only (migrations 0001, 0017 and 0032).
 APPEND_ONLY = ('alarms', 'alarm_clearances', 'alarm_notifications', 'alarm_delivery_attempts', 'alarm_escalations',
-               'alarm_acknowledgements', 'alarm_shelves', 'alarm_shelve_ends')
+               'alarm_acknowledgements', 'alarm_acknowledgement_notes', 'alarm_shelves', 'alarm_shelve_ends')

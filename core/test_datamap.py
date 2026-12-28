@@ -3,6 +3,7 @@ on a form or says why not, and docs/data-map.md and .json are what the code says
 added without its declaration fails here, naming the model and where to declare it."""
 import sys
 from contextlib import ExitStack
+from dataclasses import replace
 from importlib import import_module
 from pathlib import Path
 from unittest import mock
@@ -11,10 +12,11 @@ from django import forms
 from django.conf import settings
 from django.core.management import CommandError, call_command
 from django.db import models
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import isolate_apps
 
-from . import datamap
+from . import datamap, readers
+from .crud import INFORMATION
 from .datamap import Screen, computed, gap, no
 
 
@@ -27,6 +29,24 @@ def messages(screens=None, **patched):
         for name, replacement in patched.items():
             stack.enter_context(mock.patch.object(datamap, name, replacement))
         return datamap.build()[0].problems
+
+
+class InformationTests(TestCase):
+    """Forms ask the database for their choices, so these need one."""
+
+    def test_a_column_marked_as_information_says_so_beside_its_box(self):
+        marked = 0
+        for label, screen in datamap.declarations().items():
+            model = {model._meta.label: model for model in datamap.project_models()}[label]
+            for name, reason in screen.unread.items():
+                if reason.kind != 'information':
+                    continue
+                for tab in datamap.tabs_of(model):
+                    with self.subTest(column=f'{label}.{name}'):
+                        form = tab.form_class()
+                        self.assertIn(str(INFORMATION), str(form.fields[name].help_text))
+                        marked += 1
+        self.assertGreater(marked, 5)
 
 
 class DataMapTests(SimpleTestCase):
@@ -55,6 +75,47 @@ class DataMapTests(SimpleTestCase):
     def test_every_table_has_a_screen_path_and_every_column_a_reason(self):
         found = datamap.problems()
         self.assertEqual(found, [], 'The data map is incomplete (README, "Data map"):\n- ' + '\n- '.join(found))
+
+    def test_every_column_is_read_and_seen_or_says_why(self):
+        """A question answered for nothing, and a limit nothing follows, are found the day they are written (the cross check
+        of 2026-12: a system's largest biomass was typed and compared with nothing)."""
+        found = datamap.reading_problems()
+        self.assertEqual(found, [], 'A column has no reader or no page (README, "Data map"):\n- ' + '\n- '.join(found))
+
+    def test_a_column_nothing_reads_fails_and_an_entry_whose_reader_is_there_goes(self):
+        def said(**screens):
+            with mock.patch.object(datamap, 'declarations', return_value={**self.screens, **{
+                    label.replace('_', '.', 1): screen for label, screen in screens.items()}}):
+                return datamap.reading_problems()
+
+        found = said(farm_Feed=Screen())
+        self.assertTrue(any(line.startswith('farm.Feed.ash_pct is read by nothing') and 'farm/screens.py' in line
+                            for line in found), found)
+        # `notes` is a column of many tables: what reads another table's proves nothing for a report's
+        found = said(reports_Report=replace(self.screens['reports.Report'], unread={}, unseen={}))
+        self.assertEqual({line.split(' is ')[0] for line in found}, {'reports.Report.notes'})
+        self.assertEqual(len(found), 2)                 # it has no reader, and no page
+        found = said(farm_Site=replace(self.screens['farm.Site'], unread={
+            **self.screens['farm.Site'].unread, 'timezone': datamap.given('XCK-0: a reader is being built')}))
+        self.assertTrue(any('farm.Site.timezone has a reader now' in line and 'remove it' in line for line in found), found)
+
+    def test_a_reader_is_a_file_that_takes_the_value(self):
+        def names(text, path='farm/stock/read.py'):
+            reading = readers.Reading()
+            readers._Python(reading, models_file='models' in path).visit(readers._module(text, Path(path)))
+            return set(reading.names) | reading.quoted
+
+        for text, read in (
+                ('x = batch.strain', True), ("rows.values('strain')", True), ("rows.filter(strain__in=['a'])", True),
+                ("getattr(batch, 'strain')", True), ('batch.strain = typed', False), ("Batch(strain='a')", False),
+                ("LOGGED = ['strain']", False), ("audit.snapshot(batch, ['strain'])", False),
+                ("strain = form.cleaned_data['strain']", False), ("rows.create(strain='a')", False)):
+            with self.subTest(text=text):
+                self.assertEqual('strain' in names(text), read)
+        model = ('class Batch(AuditedModel):\n    strain = models.CharField()\n    class Meta:\n'
+                 '        constraints = [check(Q(strain=""))]\n    def clean(self):\n        return self.strain\n')
+        self.assertNotIn('strain', names(model, 'farm/models/stock.py'))
+        self.assertIn('strain', names(model + '    def label(self):\n        return self.strain\n', 'farm/models/stock.py'))
 
     def test_every_table_of_the_project_is_on_the_map(self):
         built = datamap.build()[0]

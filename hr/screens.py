@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the HR tables: the placements a person's form writes through
 a service, the decisions on a leave request, a person's own clock-in, the roster's batch plan, and the rows nobody deletes.
 The tabs of people, attendance, leave requests and plans hand every save to hr.services, their one writer."""
-from core.datamap import Screen, no, system
+from core.datamap import Screen, given, machine, no, system
 
 from . import views
 
@@ -28,12 +28,16 @@ SCREENS = {
         note='One placement covers any day (exclusion constraint); a move closes the open one the day before.',
     ),
     'ShiftAssignment': Screen(
+        unread={'note': given('XCK-16: the note will stand in the shift’s box for the person and for who plans')},
+        unseen={'note': given('XCK-16: the note will stand in the shift’s box for the person and for who plans')},
         restore=RESTORE,
         create=(views.plan,), edit=(views.plan,), delete=(views.plan,),
         note='A cell is planned on its own dialog (hr.services.plan_day) or in a batch (hr.services.plan_shifts): all '
              'cells or none, by the same rules.',
     ),
     'AttendanceRecord': Screen(
+        unread={'note': given('XCK-16: the reason will stand on the row for the person and for who may edit it')},
+        unseen={'note': given('XCK-16: the reason will stand on the row for the person and for who may edit it')},
         restore=RESTORE,
         create=(views.punch,), edit=(views.punch,), read=(views.today,),
         columns={'via': system('self for a person\'s own clock-in and out, entered for a lead\'s form and for a stretch '
@@ -55,6 +59,7 @@ SCREENS = {
              'changed through hr.services.file_leave and change_leave.',
     ),
     'SchedulingSettings': Screen(
+        unread={'singleton': machine('keeps the table to one row')},
         create=no('the migration makes the one row'),
         delete=no('there is always exactly one row (the database refuses a delete)'),
     ),

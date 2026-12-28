@@ -38,7 +38,7 @@ from django.db import connection, models
 from django.urls import URLResolver, get_resolver
 from django.utils import translation
 
-from . import database
+from . import database, readers as reads
 from .crud import ENTRY_KEY, Resource, constrained_fields
 from .models import AuditedModel
 from .modules import is_test_module
@@ -87,6 +87,34 @@ def system(why):
     return Reason('system', why)
 
 
+def information(why):
+    """A column that looks like a rule or a figure and that nothing works with: people read it. Its form says so beside
+    the box (`information_columns`, core.crud.TabbedForm): nobody relies on a limit nothing follows."""
+    return Reason('information', why)
+
+
+def machine(why):
+    """A column kept for the code's own work or for whoever runs the system, shown on no page."""
+    return Reason('machine', why)
+
+
+def private(why):
+    """A column whose words only some may read: no page shows them to whoever may read the record."""
+    return Reason('private', why)
+
+
+def elsewhere(why):
+    """A column that is read or shown through a name made when the code runs, which no reading of the files finds: say
+    where."""
+    return Reason('elsewhere', why)
+
+
+def given(why):
+    """A column nothing reads or shows yet, and whose reader is being built: say the item. The entry goes with it: once
+    the reader is there the test asks for the entry to be removed."""
+    return Reason('given', why)
+
+
 @dataclass(frozen=True)
 class Screen:
     """What the code cannot say about a table that is not a tab. `create`, `edit`, `delete` and `read` are each the
@@ -99,6 +127,10 @@ class Screen:
     fills     form field -> the column or columns it fills, where the names differ (a count typed in a dialog is the
               ledger line's `count_delta`; an amount and a unit are stored as hours)
     columns   column -> computed / system / dynamic / gap, for a column no form covers; '*' for all the rest
+    unread    column -> information / machine / elsewhere / given, for a column no file of the project reads
+              (core/readers.py) beyond the form that writes it and the log that keeps it. Words (a note, a street) need
+              none when a page shows them: people read them
+    unseen    column -> private / machine / elsewhere / given, for a column a person writes and no page shows
     extra_fields   a form field that is not a column and fills none -> why (a form's token, a choice that only
               narrows another)
     restore   for a record that is deleted softly and that the admin does not restore: `no(why)` (the admin restores
@@ -112,6 +144,8 @@ class Screen:
     forms: tuple = ()
     fills: dict = field(default_factory=dict)
     columns: dict = field(default_factory=dict)
+    unread: dict = field(default_factory=dict)
+    unseen: dict = field(default_factory=dict)
     extra_fields: dict = field(default_factory=dict)
     restore: object = None
     note: str = ''
@@ -242,6 +276,29 @@ def form_fields(form):
     return {name: tabs.get(name, '') for name in form.base_fields}
 
 
+def record_pages(model, column):
+    """The read pages that show a column because the tab's form has it (core.readable: every tab without a page of its own,
+    and its row lists on the parent's), less what they keep private there."""
+    def shows(tab, form, private):
+        return tab.detail_template == Resource.detail_template and column.name in form.base_fields \
+            and column.name not in set(private) - set(tab.read_private)
+
+    found = [tab for tab in Resource.registry if tab.model is model and shows(tab, tab.form_class, tab.private_fields)]
+    found += [tab for tab in Resource.registry for rows in tab.row_lists
+              if rows.formset.model is model and column.name in rows.formset.form.base_fields
+              and tab.detail_template == Resource.detail_template]
+    links = [parent for parent, link in m2m_links(model)]
+    found += [tab for tab in Resource.registry if tab.model in links and tab.detail_template == Resource.detail_template]
+    return list(dict.fromkeys(f'the read page of {tab.plural}' for tab in found))
+
+
+@cache
+def information_columns(model):
+    """The columns of a table its form marks "Information only": what `Screen.unread` declares as `information`."""
+    screen = declarations().get(model._meta.label)
+    return frozenset(name for name, reason in screen.unread.items() if reason.kind == 'information') if screen else frozenset()
+
+
 AUDIT_COLUMNS = {f.name for f in AuditedModel._meta.fields}
 
 
@@ -311,6 +368,7 @@ class Map:
         self.routes = routes()
         self.screens = declarations()
         self.problems = []
+        self.reading_problems = []
         self.resolved = {}
         self.test_modules = test_modules()
         self.viewer = {table.name: (str(table.section), sorted(table.masked))
@@ -457,6 +515,7 @@ class Map:
                     f'(SCREENS[{model._meta.object_name!r}] = Screen({capability}=<views> | no(why) | gap(why)); '
                     f'see "Data map" in the README).')
         columns = self.columns(model, screen)
+        self.read_and_seen(model, screen, columns)
         soft = issubclass(model, AuditedModel)
         db_table = model._meta.db_table
         section, masked = self.viewer.get(db_table, (None, []))
@@ -601,6 +660,44 @@ class Map:
                 self.problems.append(f'{label}: Screen.columns names {name!r}, which is not a column of the table.')
         return result
 
+    def read_and_seen(self, model, screen, columns):
+        """Who reads each column and where a person sees it (core/readers.py), and what has neither and does not say why.
+        A column that is record keeping (its author, times, version, its parent, a link's two ends) is read by the History,
+        the delete plan and the parent's page, and one declared a `gap` says so already."""
+        label, by_name = model._meta.label, {column.name: column for column in model._meta.concrete_fields}
+        where = f'{model._meta.app_label}/screens.py (SCREENS[{model._meta.object_name!r}])'
+        kept = {rows.formset.fk.name for tab in Resource.registry for rows in tab.row_lists if rows.formset.model is model}
+        kept |= {name for _, link in m2m_links(model) for name in (link.m2m_field_name(), link.m2m_reverse_field_name())}
+        for entry in columns:
+            column = by_name[entry['field']]
+            unread, unseen = screen.unread.get(column.name), screen.unseen.get(column.name)
+            keeping = (column.primary_key or column.name in AUDIT_COLUMNS or column.name in kept
+                       or entry['how'] in ('m2m', 'gap'))
+            readers = [] if keeping else reads.of(model, column)
+            seen_at = [*record_pages(model, column), *reads.areas(reads.pages(readers))]
+            entry.update(read_by=reads.areas(readers), shown_at=seen_at, unread='', unseen='')
+            typed = entry['how'] in ('form', 'dynamic')
+            words = isinstance(column, (models.CharField, models.TextField)) and not column.choices
+            wants_reader = not keeping and not readers and not (words and seen_at)
+            wants_page = not keeping and typed and not seen_at
+            for reason, wanted, name, what in ((unread, wants_reader, 'unread', 'read by nothing but its form and the log'),
+                                               (unseen, wants_page, 'unseen', 'typed by people and shown on no page')):
+                if reason is not None:
+                    entry[name] = f'{reason.kind}: {reason.why}'
+                if wanted and reason is None:
+                    self.reading_problems.append(
+                        f'{label}.{column.name} is {what}: give it its reader or its page, or say why in {where}: '
+                        f'Screen({name}={{{column.name!r}: ...}}).')
+                # information about a column pages alone draw is no reader's work: it stays true
+                if reason is not None and not wanted and not (
+                        reason.kind == 'information' and set(readers) <= set(reads.pages(readers))):
+                    self.reading_problems.append(
+                        f'{label}.{column.name} has {"a reader" if name == "unread" else "a page"} now '
+                        f'({", ".join((readers if name == "unread" else seen_at)[:3]) or "it is record keeping"}): remove it from '
+                        f'Screen.{name} in {where}.')
+        for name in {*screen.unread, *screen.unseen} - set(by_name):
+            self.reading_problems.append(f'{label}: Screen.unread or unseen names {name!r}, which is no column of the table.')
+
     # -- the output ----------------------------------------------------------------------------------------------
     def gaps(self):
         """Every table or column with no frontend path, ranked: nobody can fill it, nobody can read it, ..."""
@@ -658,6 +755,11 @@ def build():
 def problems():
     """What the rules find wrong: a table, a column or a form field without a declared or derived screen."""
     return build()[0].problems
+
+
+def reading_problems():
+    """The columns nothing reads or no page shows, and that do not say why."""
+    return build()[0].reading_problems
 
 
 # --- Markdown ---------------------------------------------------------------------------------------------------
@@ -741,7 +843,8 @@ def table_block(table):
         shown_tests = ', '.join(f'`{t}`' for t in table['tests'][:3])
         more = f' and {len(table["tests"]) - 3} more' if len(table['tests']) > 3 else ''
         lines.append(f'- **tests that mention it**: {shown_tests}{more}')
-    lines += ['', '| Column | Type | Null | Link (on delete) | On a form / why not |', '|---|---|---|---|---|']
+    lines += ['', '| Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |',
+              '|---|---|---|---|---|---|---|']
     for column in table['columns']:
         link = column['link']
         target = f'{link["table"]} ({link["on_delete"]})' if link else ''
@@ -750,5 +853,6 @@ def table_block(table):
         else:
             where = f'{column["how"]}: {column["why"]}' if column['why'] else column['how']
         lines.append(f'| {column["name"]} | {column["type"]} | {"yes" if column["null"] else ""} | {target} | '
-                     f'{cell(where)} |')
+                     f'{cell(where)} | {cell(", ".join(column["read_by"]) or column["unread"])} | '
+                     f'{cell(", ".join(column["shown_at"]) or column["unseen"])} |')
     return lines + ['']

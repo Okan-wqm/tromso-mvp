@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the report tables the Reports tab does not save:
 the filing freezes a snapshot, and a correction starts a new report. The rows a report owns (treatment answers,
 resistance suspicions, sensitivity tests, unit answers) are row lists of the tab and come from the code."""
-from core.datamap import Screen, no, system
+from core.datamap import Screen, elsewhere, given, machine, no, system
 
 from . import views
 from .forms import CloseForm, DutyDoneForm, SubmitForm
@@ -10,6 +10,22 @@ from .resources import ReportResource
 APPEND_ONLY = 'append-only: a database trigger refuses UPDATE and DELETE'
 
 SCREENS = {
+    'ResistanceSuspicion': Screen(
+        unread={'other_substance': elsewhere('the lice report made of it (reports/compute/lice.py)')},
+        unseen={name: elsewhere('the lice report made of it: its page, print and file (reports/compute/lice.py)')
+                for name in ('substance', 'other_substance', 'cause')},
+    ),
+    'SensitivityTest': Screen(
+        unread={'other_substance': elsewhere('the lice report made of it (reports/compute/lice.py)')},
+        unseen={name: elsewhere('the lice report made of it: its page, print and file (reports/compute/lice.py)')
+                for name in ('substance', 'other_substance')},
+    ),
+    'TreatmentAnswer': Screen(
+        unseen={'treatment': elsewhere('the treatment’s line of the lice report (reports/compute/lice.py)')},
+    ),
+    'UnitAnswer': Screen(
+        unseen={'unit': elsewhere('the unit’s line of the monthly report (reports/compute/biomass.py)')},
+    ),
     'LossPlacement': Screen(
         create=no('the migrations make one row per cause (0015)'),
         delete=no('there is one row per cause; one without a category is “not placed”'),
@@ -17,6 +33,7 @@ SCREENS = {
                  'cause': system('the cause, one row each (0015)')},
     ),
     'OutsideDutyDone': Screen(
+        unread={'recorded_at': machine('when it was recorded: the activity log says it with who')},
         create=(views.duty_done,),
         edit=no('a record is undone, not edited: undoing deletes it'),
         delete=(views.duty_undo,),
@@ -39,6 +56,8 @@ SCREENS = {
                  'closed_by': system('the person who closed it')},
     ),
     'Report': Screen(
+        unread={'notes': given('XCK-9: the report’s page will end with its notes, kept here and never sent')},
+        unseen={'notes': given('XCK-9: the report’s page will end with its notes, kept here and never sent')},
         create=(views.correct,),
         edit=(views.submit,),
         read=(views.print_page, views.export),

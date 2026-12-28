@@ -7495,6 +7495,27 @@ SCREENS = {
   the rest. The audit columns, a primary key, an uneditable column and the parent of a row list need nothing.
 - `extra_fields`: a form field that is not a column and fills none. `restore=no(why)`: a soft-deleted record the admin
   does not restore. `note`: a line the paths do not say.
+- `unread`, `unseen`: a column nothing reads, and one people type and no page shows, with the reason (below).
+
+**Every column has a reader and a page, or says why.** The map has two columns more, "Read by" and "Shown at", and
+`core.test_datamap` fails for a column with neither: a question somebody answers for nothing, or a limit the farm believes
+in and nothing follows (a system's largest biomass was typed and compared with nothing). `core/readers.py` reads the
+project's files once (Python by its syntax tree, the templates, the ingest's SQL; about four seconds idle) for who takes
+each column's value; the field's own line, the constraints, a record's checks of itself, forms, `screens.py`, the admin,
+migrations, tests and the lists of what the log compares are no readers. A name several tables share (`notes`, `status`)
+counts only in a file that names the table or reads it off something called so (`batch.notes`). A tab's read page shows
+every field of its form (The read page); words (a note, a street) need no other reader than the people who read them
+there, a number, a choice, a date or a tick does. What is missing is said in `Screen`:
+
+- `information(why)`: it looks like a rule or a figure and nothing works with it. The form then says "Information only:
+  nothing is worked out from it." beside the box, by itself (`core.crud.INFORMATION`): the declaration is the one place;
+- `machine(why)`: for the code or for whoever runs the server. `private(why)`: words only some may read;
+- `elsewhere(why)`: read or shown by a name made when the code runs, which no reading of the files finds: say where;
+- `given('XCK-7: ...')`: its reader is being built, with the item. The test asks for the entry to be removed as soon as
+  the reader is there, so none stays behind.
+
+What it cannot see: a column whose only use is to be drawn in a list counts as read (a system's status), and in a file that
+names two tables a shared name proves both.
 
 `core.test_datamap.DataMapTests` enforces it: a model with no create, edit, delete or read path, a column on no form
 with no reason, a form field that is no column, a declaration for what is not there or already covered, a declared
@@ -9105,7 +9126,7 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`
-   (Data map); `core.test_datamap` fails otherwise.
+   (Data map); `core.test_datamap` fails otherwise, and for a column nothing reads or no page shows.
 8. **Translatable text**: names, labels, help texts, choices and messages written with
    `gettext_lazy` / `{% trans %}`, `manage.py update_catalogs`, and the Turkish and Norwegian
    translations (`docs/i18n.md`); `TabTranslationTests` and the catalog tests in `core/test_catalogs.py`

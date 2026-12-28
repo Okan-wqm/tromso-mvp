@@ -45,8 +45,8 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
 from django.utils.crypto import salted_hmac
-from django.utils.text import capfirst
-from django.utils.translation import gettext as _
+from django.utils.text import capfirst, format_lazy
+from django.utils.translation import gettext as _, gettext_lazy
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, readable, softdelete
 from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
@@ -175,6 +175,17 @@ class BoundedModelForm(forms.ModelForm):
         bounded_inputs(self)
 
 
+# What the form says of a column nothing works with (the data map's `information`, `information_columns`).
+INFORMATION = gettext_lazy('Information only: nothing is worked out from it.')
+
+
+def information_columns(model):
+    """The columns `<app>/screens.py` declares as information: read when a form is made, since the screens import the
+    views (core.datamap), once per table."""
+    from .datamap import information_columns as declared
+    return declared(model)
+
+
 class TabbedForm(BoundedModelForm):
     """A model form whose fields are split over inner tabs: `tabs = [(key, label, [fields])]`, where a
     tab can group some of its fields under a heading (Fieldset) and say a word about itself (`tab_help`).
@@ -214,6 +225,9 @@ class TabbedForm(BoundedModelForm):
             for name in self.fixed_after_creation:
                 self.fields[name].disabled = True
                 self.fields[name].required = False
+        for name in information_columns(self._meta.model) & self.fields.keys():
+            field = self.fields[name]
+            field.help_text = format_lazy('{} {}', field.help_text, INFORMATION) if field.help_text else INFORMATION
         if not any(f.name == 'version' for f in self._meta.model._meta.fields):
             del self.fields['version']
         elif not self.instance._state.adding and not self.is_bound:

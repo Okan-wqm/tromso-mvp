@@ -2,7 +2,7 @@
 payload formats, devices, channels and their calibrations, credentials) is ordinary tabs and a row list. The other
 tables are written by the ingest service (sensors-ingest/, sensors/CONTRACT.md) or seeded by the migrations; Django
 reads them."""
-from core.datamap import Screen, computed, no, system
+from core.datamap import Screen, computed, given, no, system
 
 from .forms import DeviceMoveForm
 from .views import (alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home, kept_loss,
@@ -53,6 +53,7 @@ SCREENS = {
         columns={'total': computed('the total of the ingest the person saw on the page, or its total now for the command'),
                  'acknowledged_by': system('the person who acknowledged it')}),
     'DeadLetter': Screen(
+        unread={'resolved_by': given('XCK-11: Dead letters will say who resolved it')},
         create=no(INGEST), edit=(dead_letter_resolve,),
         delete=no('pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a '
                   'reading and is kept for ever'),

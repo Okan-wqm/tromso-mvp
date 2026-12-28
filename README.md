@@ -4988,8 +4988,8 @@ date has passed, or on its due date once its due time has passed, each on the cl
 
 **The page** has three views, each a query of its own, filtered and paged on the server (50 a page):
 **Today** (the overdue first, then the ones due today by time and priority, then the ones done today),
-**Open** (every open one and in progress, by due date) and **Completed** (done and cancelled, latest first),
-with the number of each, a search, filters (site or "without a site", place, assignee or **My tasks**,
+**Open** (every open one and in progress, by due date), each with its number, and **Completed** (done and cancelled,
+latest first; no number: it only grows), a search, filters (site or "without a site", place, assignee or **My tasks**,
 priority, category, due from and to) and the overdue count. A row is one link: it opens **the drawer**
 (`?task=`) with the place (shown "Place deleted" once its place is deleted), batch, due date, people,
 recurring task, who started, completed or cancelled it, the checklist with a tick per line, the notes, and

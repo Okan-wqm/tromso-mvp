@@ -44034,6 +44034,7 @@
         "hr/tests/test_menu_access.py",
         "hr/tests/test_migration_working_time.py",
         "hr/tests/test_night_shift.py",
+        "hr/tests/test_notes_shown.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_person_names.py",
         "hr/tests/test_production_team.py",

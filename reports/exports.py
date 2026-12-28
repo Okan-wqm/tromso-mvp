@@ -12,7 +12,7 @@ from django.utils.translation import gettext
 from core import csvfile
 
 from .kinds import ReportKind
-from .labels import names
+from .labels import TABLED, names
 
 # The reports Mattilsynet's reporting API takes: the kinds `api_json` builds.
 API_KINDS = (ReportKind.SEA_LICE, ReportKind.SMOLT, ReportKind.CLEANER_FISH, ReportKind.SLAUGHTER_PLANNED)
@@ -190,6 +190,30 @@ def api_json(report, content):
 
 HEADER = ('section', 'field', 'value')
 PART = re.compile(r'[.\[\]]+')
+def daily_shape(content):
+    """The days of a monthly report from January 2027 with the field names of Fiskeridirektoratet's reporting interface (its
+    "tap" and "beholdning" requests; OpenAPI read 26.12.2026): what a person types from or checks a sender against. It is no
+    body to send: the interface wants its own codes (the category's, from a list behind a login, and a species code of 4 to
+    6 characters, where the farm holds the FAO one), so a category's name stands beside its code and no JSON is offered."""
+    losses, holdings = [], []
+    for day, held in sorted(content['days'].items()):
+        lost, stock = [], []
+        for unit in sorted(held['units'].values(), key=lambda unit: unit['number']):
+            cohorts = [({'fiskeart': row['species'], 'aarsklasse': row['year_class']}, row)
+                       for _key, row in sorted(unit['cohorts'].items())]
+            stock.append({'enhetId': unit['number'], 'beholdningPerKohort': [
+                {'kohort': cohort, 'utgaaendeBeholdning': row['fish'], 'snittvekt': row['avg_weight_g']}
+                for cohort, row in cohorts]})
+            per_cohort = [{'kohort': cohort, 'tap': [
+                {'tapskategoriKode': content['categories'][key]['official_code'],
+                 'tapskategori': content['categories'][key]['category'], 'antall': fish}
+                for key, fish in sorted(row['lost'].items())]} for cohort, row in cohorts if row.get('lost')]
+            if per_cohort:
+                lost.append({'enhetId': unit['number'], 'tapPerKohort': per_cohort})
+        holdings.append({'dato': day, 'beholdningPerEnhet': stock})
+        if lost:
+            losses.append({'dato': day, 'tapPerEnhet': lost})
+    return {'tap': losses, 'beholdning': holdings}
 
 
 def csv_text(report, content):
@@ -218,9 +242,11 @@ def excel_text(report, content):
 
 def rows(report, content):
     """(section, field, value) of every leaf: of the API's shape, with its Norwegian field names, for a kind the API
-    takes; else of the content, the contact person first."""
+    takes; else of the content, the contact person first (its days by `daily_shape`)."""
     shaped = api_json(report, content)
     source = shaped if shaped is not None else {'kontaktperson': contact(report), **content}
+    if 'days' in content:
+        source = {**{key: value for key, value in source.items() if key not in TABLED}, **daily_shape(content)}
     found = []
     for key, value in source.items():
         found += _leaves(key, value)

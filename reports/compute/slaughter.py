@@ -16,6 +16,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from farm.handling.fasting import fast_of
+from farm.harvest.read import not_for_food
 from farm.models import HandlingPlanItem, Site, SlaughterFacility, StockOperation, Tank
 from farm.models.stock import OperationKind
 from farm.stock import read as stock_read
@@ -62,16 +63,34 @@ def placed(item):
 
 
 def items_of(facility, period):
-    """The harvest plans that count at the facility in the week (placed)."""
+    """The harvest plans that count at the facility in the week (placed), but for those whose fish were destroyed or sent to
+    ensilage when it came to it (`wasted_of`)."""
+    return _planned(facility, period)[0]
+
+
+def _planned(facility, period):
+    """(the harvest plans that count at the facility in the week (`placed`); those planned for it that were done on another day
+    or at another facility, and count there; those of both whose fish did not go to food, left out of the first two)."""
     week = (period.start, period.end)
-    found = plans().filter(Q(date__range=week) | Q(slaughter_on__range=week) | Q(operation__date__range=week),
-                           Q(facility=facility) | Q(operation__harvest_record__facility=facility))
-    return sorted((item for item in found if _is_in(placed(item), facility, period)),
+    found = list(plans().filter(Q(date__range=week) | Q(slaughter_on__range=week) | Q(operation__date__range=week),
+                                Q(facility=facility) | Q(operation__harvest_record__facility=facility)))
+    here = sorted((item for item in found if _is_in(placed(item), facility, period)),
                   key=lambda item: (placed(item)[1], item.created_at))
+    gone = [item for item in found if item.done and item not in here
+            and _is_in((item.facility, item.slaughter_on or item.date), facility, period)]
+    wasted = wasted_of(here + gone)
+    return [item for item in here if item not in wasted], [item for item in gone if item not in wasted], wasted
 
 
 def _is_in(place, facility, period):
     return place[0].pk == facility.pk and period.start <= place[1] <= period.end
+
+
+def wasted_of(items):
+    """Those of `items` (plan items) recorded as a harvest whose fish were destroyed or sent to ensilage: the report is
+    about fish slaughtered to be eaten, so nothing of them is in it, nor owed for them (reports/due.py; HRP-3)."""
+    found = not_for_food(item.operation_id for item in items if item.done)
+    return [item for item in items if item.operation_id in found]
 
 
 def plans_of(operation_ids):
@@ -82,14 +101,26 @@ def plans_of(operation_ids):
 
 
 def _harvests_of(facility, period):
-    return StockOperation.objects.filter(kind=OperationKind.HARVEST, harvest_record__facility=facility,
-                                         date__gte=period.start, date__lte=period.end).order_by('date', 'created_at')
+    """The harvests for food to the facility in the week: the rule is about fish slaughtered to be eaten, so one whose fish
+    were destroyed or sent to ensilage is not in it (HRP-3)."""
+    found = list(StockOperation.objects.filter(kind=OperationKind.HARVEST, harvest_record__facility=facility,
+                                               date__gte=period.start, date__lte=period.end).order_by('date', 'created_at'))
+    wasted = not_for_food(operation.pk for operation in found)
+    return [operation for operation in found if operation.pk not in wasted]
+
+
+def _wasted_warnings(wasted, warnings):
+    """The plans of the week whose fish were destroyed or sent to ensilage: said, since a notice that was filed holds them."""
+    for item in wasted:
+        warnings.append(_('The fish of the planned harvest of %(unit)s on %(date)s did not go to food (destroyed or '
+                          'ensilage): it is not in this report; correct the notice if it was filed.') % {
+            'unit': item.unit.code, 'date': shown_date(item.date)})
 
 
 def unplanned_of(facility, period):
     """The harvests to the facility in the week that fulfil no plan (plans_of): the fish went and nobody planned them
     (the duty arises from the harvest, § 9a), read from the harvest's own weighed kilos."""
-    operations = list(_harvests_of(facility, period))
+    operations = _harvests_of(facility, period)
     planned = plans_of(operation.pk for operation in operations)
     found = []
     for operation in (each for each in operations if each.pk not in planned):
@@ -99,13 +130,13 @@ def unplanned_of(facility, period):
     return found
 
 
-def entries_of(facility, period):
-    """Every harvest of the week the report is about: the planned ones, then the unplanned."""
+def entries_of(facility, period, items=None):
+    """Every harvest of the week the report is about: the planned ones (`items`: items_of, when read), then the unplanned."""
     return [Entry(str(item.pk), item.unit, item.batch, placed(item)[1], item.planned_kg, True)
-            for item in items_of(facility, period)] + unplanned_of(facility, period)
+            for item in (items if items is not None else items_of(facility, period))] + unplanned_of(facility, period)
 
 
-def _moved_warnings(facility, period, items, warnings):
+def _moved_warnings(items, gone, warnings):
     """Where the harvests recorded on another day or at another facility than planned count (placed): said in the report that
     has them, and in that of the plan's own week and facility, which no longer does."""
     for item in items:
@@ -114,15 +145,11 @@ def _moved_warnings(facility, period, items, warnings):
                               'as it was recorded; correct a notice filed before with the planned day.') % {
                 'unit': item.unit.code, 'date': shown_date(item.operation.date), 'planned': shown_date(item.date),
                 'facility': item.facility.name})
-    counted = {item.pk for item in items}
-    for item in plans().filter(facility=facility, operation__isnull=False).filter(
-            Q(date__range=(period.start, period.end)) | Q(slaughter_on__range=(period.start, period.end))):
-        if item.done and item.pk not in counted and _is_in((item.facility, item.slaughter_on or item.date), facility, period):
-            elsewhere, day = placed(item)
-            warnings.append(_('The harvest of %(unit)s planned for %(planned)s was recorded on %(date)s to %(facility)s: it is '
-                              'reported there, not here.') % {
-                'unit': item.unit.code, 'planned': shown_date(item.date), 'date': shown_date(item.operation.date),
-                'facility': elsewhere.name})
+    for item in gone:
+        warnings.append(_('The harvest of %(unit)s planned for %(planned)s was recorded on %(date)s to %(facility)s: it is '
+                          'reported there, not here.') % {
+            'unit': item.unit.code, 'planned': shown_date(item.date), 'date': shown_date(item.operation.date),
+            'facility': placed(item)[0].name})
 
 
 def planned_late(items, deadline):
@@ -138,9 +165,10 @@ def planned_late(items, deadline):
 def compute(facility, period, correction=False):
     """The week's Result; a `correction` of a filed notice may say that nothing was slaughtered after all."""
     problems, warnings = [], []
-    planned_items = items_of(facility, period)
-    items = entries_of(facility, period)
-    _moved_warnings(facility, period, planned_items, warnings)
+    planned_items, gone, wasted = _planned(facility, period)
+    items = entries_of(facility, period, planned_items)
+    _moved_warnings(planned_items, gone, warnings)
+    _wasted_warnings(wasted, warnings)
     late = planned_late(planned_items, deadline(facility, period, planned_items))
     if late:
         warnings.append(f'{late}.')
@@ -216,14 +244,19 @@ def scope(facility, period, version=SCOPE_VERSION):
 
 def _units_before_version_3(facility, week):
     """{unit id: site id} of the week's plans by the plan's own day and of its unplanned harvests, as versions 1 and 2 of
-    the scope read them (a deleted unit's plans left out)."""
+    the scope read them (a deleted unit's plans left out), but for fish that did not go to food (`wasted_of`): a notice
+    filed with them is to be corrected."""
     live = HandlingPlanItem.objects.filter(kind=HandlingPlanItem.Kind.HARVEST, cancelled_reason='')
-    harvests = stock_read.live_lines().filter(
+    of_week = list(live.filter(facility=facility, date__range=week).select_related('operation', 'unit__production_department'))
+    wasted = wasted_of(of_week)
+    harvests = list(stock_read.live_lines().filter(
         kind='harvest', operation__kind=OperationKind.HARVEST,
         operation__harvest_record__facility=facility, operation__date__range=week).exclude(
-        operation__in=live.filter(operation__isnull=False).values('operation'))
-    return dict([*live.filter(facility=facility, date__range=week).values_list('unit', 'unit__production_department__site'),
-                 *harvests.values_list('unit', 'unit__production_department__site')])
+        operation__in=live.filter(operation__isnull=False).values('operation')).values_list(
+        'operation', 'unit', 'unit__production_department__site'))
+    ensiled = not_for_food(operation for operation, _unit, _site in harvests)
+    return {**{item.unit_id: item.unit.production_department.site_id for item in of_week if item not in wasted},
+            **{unit: site for operation, unit, site in harvests if operation not in ensiled}}
 
 
 def _filer(facility):

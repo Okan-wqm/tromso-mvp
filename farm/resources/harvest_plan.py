@@ -17,6 +17,8 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import Resource
 from core.models import AuditLog
 from core.dates import read_day
+from core.find import matches
+from core.query import starting
 
 from ..feeding import read as feeding_read
 from ..forms.harvest import FROM_ADDRESS, HandlingPlanItemForm, ProductionPlanForm, planned_kg
@@ -37,7 +39,7 @@ class FromAddress:
     @classmethod
     def form(cls, request, *args, **kwargs):
         if not args and 'instance' not in kwargs and 'draft' not in kwargs:
-            kwargs['initial'] = {key: request.GET[key] for key in cls.from_address if request.GET.get(key)}
+            kwargs['initial'] = starting(cls.form_class, request.GET, cls.from_address)
         return cls.form_class(*args, **kwargs)
 
 
@@ -231,7 +233,7 @@ class ProductionPlanResource(FromAddress, Resource):
             chosen_unit = ''
         if chosen_batch not in {str(batch.pk) for batch in batches}:
             chosen_batch = ''
-        query = request.GET.get('q', '').strip().lower()
+        query = request.GET.get('q', '').strip()
         estimates = forecast.forecasts([(item.unit, share) for item in stock.values() for share in item.counted],
                                        {batch_id: plan.target_weight_g for batch_id, plan in plans.items()})
         shown = []
@@ -245,9 +247,8 @@ class ProductionPlanResource(FromAddress, Resource):
                 batch = share.batch
                 if chosen_batch and str(batch.pk) != chosen_batch:
                     continue
-                words = [unit.code, unit.name, batch.code, batch.name, batch.species.common_name,
-                         batch.species.local_name]
-                if query and not any(query in word.lower() for word in words if word):
+                if query and not matches(query, unit.code, unit.name, batch.code, batch.name, batch.species.common_name,
+                                          batch.species.local_name):
                     continue
                 shown.append((unit, share))
         # The withdrawals in force and the earliest dates of every row in one read each, not one per row.

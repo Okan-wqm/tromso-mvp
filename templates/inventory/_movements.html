@@ -46,7 +46,7 @@
   <table class="data-table">
     <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Feed" %}</th><th scope="col" class="num">{% trans "Feed given" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>
-      {% for row in feeding_rows %}<tr><td class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</td><td>{{ row.site.name }}</td><td>{{ row.feed }}</td><td class="num">{{ row.kilos|feed_kg }}</td><td><a href="{{ row.url }}">{% trans "Feeding records" %}</a></td></tr>{% endfor %}
+      {% for row in feeding_rows %}<tr><td class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</td><td>{{ row.site.name }}</td><td>{{ row.feed }}</td><td class="num">{{ row.kilos|feed_kg }}</td><td>{% if row.url %}<a href="{{ row.url }}">{% trans "Feeding records" %}</a>{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

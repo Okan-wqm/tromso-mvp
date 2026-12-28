@@ -6,6 +6,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core.dates import show_day
 from core.models import AuditLog
 from farm.models import ProductionDepartment, Site
 
@@ -78,7 +79,8 @@ class CellFormTests(RosterTestCase):
         self.client.force_login(self.planner)
         response = self.client.get(reverse('hr:production_shiftassignment_create'), {'employee': str(self.in_a.pk),
                                                                           'day': MONDAY.isoformat()})
-        self.assertEqual(response.context['form']['day'].value(), MONDAY.isoformat())
+        self.assertEqual(response.context['form']['day'].value(), MONDAY)        # a day, so its box says it dd.mm.yyyy
+        self.assertContains(response, f'value="{show_day(MONDAY)}"')
         self.post_cell(self.in_a, MONDAY, self.early, note='Covers for Bo')
         row = ShiftAssignment.objects.get()
         self.assertEqual({name: getattr(row, name) for name in fields_of(ShiftAssignment)},

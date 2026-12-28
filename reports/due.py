@@ -27,7 +27,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from farm.models import (
     Batch, EscapeRecord, HarvestRecord, HealthEvent, OpeningBalance, Site, SlaughterFacility, StockMovement, Tank,
 )
-from farm.models.harvest import FacilityStatus
+from farm.models.harvest import NOT_FOR_FOOD, FacilityStatus
 from farm.models.species import SALMONID_CODES
 from farm.stock.dates import shown_date, titled
 from farm.stock.read import Presence
@@ -431,7 +431,11 @@ def _slaughter(today, existing, rows):
     too, and a week stays owed after it has passed until the notice is filed or a person closes it with a reason."""
     weeks, planned = {}, {}
     # Open or done, where it counts (slaughter.placed): a plan whose harvest was voided is planned again and still owed.
-    for item in compute.slaughter.plans():
+    plans = list(compute.slaughter.plans())
+    wasted = {item.pk for item in compute.slaughter.wasted_of(plans)}      # destroyed or ensiled: no slaughter to report
+    for item in plans:
+        if item.pk in wasted:
+            continue
         site = item.unit.production_department.site
         facility, day = compute.slaughter.placed(item)
         if site is None or site.reports_from is None or day < site.reports_from:
@@ -444,7 +448,7 @@ def _slaughter(today, existing, rows):
     records = list(HarvestRecord.objects.select_related('facility', 'operation').prefetch_related(lines))
     from_plans = compute.slaughter.plans_of(record.operation_id for record in records)   # owed with their plan
     for record in records:
-        if record.operation_id in from_plans:
+        if record.operation_id in from_plans or record.purpose in NOT_FOR_FOOD:
             continue
         first = next(iter(record.operation.movements.all()), None)
         site = first.unit.production_department.site if first is not None else None

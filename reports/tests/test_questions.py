@@ -1,4 +1,5 @@
-"""The register of questions for the authority: the twelve of the coverage review are there as open, and the reports area creates,
+"""The register of questions for the authority: the twelve of the coverage review and the six of the loss report from January
+2027 are there as open, and the reports area creates,
 reads, answers and deletes them through the pages, each checked against the stored rows and the database's rules."""
 from datetime import date
 
@@ -27,9 +28,10 @@ class QuestionTests(ReportTestCase):
                 'affects': 'Biomass report, channel', 'status': 'open', 'asked_by': 'Kari Nord',
                 'asked_on': '2026-11-04', 'answer': '', 'answered_on': '', **overrides}
 
-    def test_the_twelve_questions_of_the_coverage_review_are_listed_as_open(self):
-        codes = list(OpenQuestion.objects.order_by('created_at').values_list('code', flat=True))
-        self.assertEqual(sorted(codes, key=lambda code: int(code[1:])), [f'Q{number}' for number in range(1, 13)])
+    def test_the_questions_the_system_starts_with_are_listed_as_open(self):
+        codes = OpenQuestion.objects.values_list('code', flat=True)
+        self.assertEqual(sorted(codes, key=lambda code: (code[0], int(code[1:]))),
+                         [f'Q{number}' for number in range(1, 13)] + [f'T{number}' for number in range(1, 7)])
         self.assertEqual(set(OpenQuestion.objects.values_list('status', flat=True)), {'open'})
         page = self.client.get(reverse('reports:openquestion_list'))
         self.assertContains(page, 'Questions for the authority')

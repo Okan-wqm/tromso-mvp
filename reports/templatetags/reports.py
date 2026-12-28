@@ -38,3 +38,10 @@ def coded(value, kind):
     """A coded value of the content in words (reports.labels.CODES: 'method', 'loss_cause', 'condition', 'feed_type'); other text as written."""
     from ..labels import CODES, shown
     return shown(value, codes=CODES.get(kind))
+
+
+@register.simple_tag
+def daily(content):
+    """The days of a monthly report as the page shows them (reports.labels.daily)."""
+    from ..labels import daily as days_of
+    return days_of(content)

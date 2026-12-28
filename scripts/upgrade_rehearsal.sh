@@ -9,7 +9,7 @@
 #      never the development database, the repository is public);
 #   4. this checkout's code (the head) runs the release's database steps as deploy/web/release.sh does on a farm:
 #      check_pending_constraints, then migrate;
-#   5. the head's database checks (check --database default --tag database --fail-level WARNING: core.W003 to W007,
+#   5. the head's database checks (check --database default --tag database --fail-level WARNING: core.W003 to W008,
 #      alarms.W001 and W002), the stock's and the store's checks (check_stock, check_inventory), and a crawl of every
 #      page as the world's platform admin (scripts/upgrade_rehearsal.py crawl).
 # Any failure stops it (exit 1). The deploy check and the static files of release.sh are the go-live stack's to prove

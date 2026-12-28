@@ -2,8 +2,8 @@
 per production unit that held fish in the month, its number, species, the fish at the month's end and their average
 weight, and the fish culled, dead and moved out of the site in the month.
 
-Read from the ledger: the fold at the month's last day; the month's lines (culls, deaths, transfers out whose other
-end is on another site). A unit emptied in the month reports the fish and their average just before the operation
+Read from the ledger: the fold at the month's last day; the month's lines (culls, with the fish harvested but destroyed or
+sent to ensilage, since the field is "avlivet og/eller destruert"; deaths; transfers out whose other end is on another site). A unit emptied in the month reports the fish and their average just before the operation
 that emptied it, since the authority wants an average above 0 ("eller når produksjonsenheten ble tømt"; whether its
 count is that one or 0 is unverified, D-8), less the fish moved that day to another unit of the site: those are in that
 unit's count, and counting them twice would put them in the site's total twice. Moves between units of the site are not
@@ -11,6 +11,7 @@ reported ("Intern flytting mellom kar skal ikke rapporteres"). A unit that held 
 in the month is listed once for each. Until a start-feeding rule is set (D-8), every unit holding fish is listed."""
 from django.utils.translation import gettext as _
 
+from farm.harvest.read import not_for_food
 from farm.models import Batch, Tank
 from farm.models.stock import MovementKind
 from farm.stock import read
@@ -35,6 +36,11 @@ def compute(site, period):
         {line.batch_id for line in lines} | {share.batch.pk for found in (closing, opening) for unit_stock in
                                              found.values() for share in unit_stock.shares}
         | {batch_id for events in emptied.values() for event in events for batch_id in event.batches})
+
+    wasted = not_for_food(line.operation_id for line in lines if line.kind == MovementKind.HARVEST)
+
+    def not_food(line):
+        return line.kind == MovementKind.HARVEST and line.operation_id in wasted
 
     def within_site(line):
         return others[line.other_unit_id].production_department.site_id == site.pk
@@ -89,7 +95,8 @@ def compute(site, period):
                 'species': species_code(species, problems),
                 'fish_at_end': count,
                 'avg_weight_g': text(average, 2) if average is not None else None,
-                'culled': -sum(line.count for line in species_lines if line.kind == MovementKind.CULL),
+                'culled': -sum(line.count for line in species_lines if line.kind == MovementKind.CULL
+                               or not_food(line)),
                 'died': -sum(line.count for line in species_lines if line.kind == MovementKind.MORTALITY),
                 'moved_out_of_site': -sum(line.count for line in out_of_site),
                 'lines': sorted(line.line_id for line in species_lines),
@@ -97,7 +104,8 @@ def compute(site, period):
             if average is None:
                 problems.append(_('%(unit)s has no average weight to report (the authority wants one above 0).') % {
                     'unit': unit.code})
-            other = [line for line in species_lines if line.kind in (MovementKind.HARVEST, MovementKind.ADJUSTMENT)]
+            other = [line for line in species_lines if line.kind == MovementKind.ADJUSTMENT
+                     or (line.kind == MovementKind.HARVEST and not not_food(line))]
             if other:
                 warnings.append(_('%(unit)s has harvests or count adjustments in the month, which this report has no '
                                   'field for.') % {'unit': unit.code})

@@ -42,7 +42,7 @@ dc up -d                                                           # 6. release 
 dc logs release                                                    #    "release: done"
 dc ps                                                              # 7. every service healthy
 sh scripts/check-roles.sh                                          # 8. the roles hold on the new tables
-dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W007, alarms.W001, W002
+dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W008, alarms.W001, W002
 ```
 
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
@@ -62,7 +62,8 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
 
 - **`release` exits with an error before `migrate`**: the deploy check (a setting is unsafe or missing, its id says
   which: fix `farm.env` or the secret), or `check_pending_constraints` (rows that a new CHECK constraint would refuse,
-  named by migration and constraint: correct them with the old release running, or as the release notes say). Then
+  named by migration and constraint: correct them with the old release running, or as the release notes say; two accounts
+  or two roles whose names differ by their letters alone, named: rename one on Users or Roles). Then
   `dc up -d` again. Nothing has changed in the database.
 - **`migrate` fails half-way**: a migration runs in a transaction unless it says `atomic = False`, and then the
   failed one left nothing; the ones before it are applied. A migration that is not atomic runs each of its steps on
@@ -70,7 +71,7 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
   continuous aggregate and its policies, each its own step). No migration here builds an index CONCURRENTLY, but an
   administrator's CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed leaves the index invalid, and a
   migration that makes an index of that name stops at "already exists": `dc run --rm manage python manage.py check
-  --database default` names each invalid index (core.W006) with the `DROP INDEX ...` that removes it (CONCURRENTLY,
+  --database default` names each invalid index (core.W008) with the `DROP INDEX ...` that removes it (CONCURRENTLY,
   except on a partitioned table's index). Do not start the old code on the new schema. Either fix forward (a corrected
   release), or go back:
   1. `dc down` (volumes stay);

@@ -2,6 +2,7 @@
 place), and the upcoming reports of the company overview."""
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -270,6 +271,20 @@ class UpcomingTests(DueTestCase):
         block = self.client.get(reverse('home')).context['upcoming']
         total = len(due.due().rows)
         self.assertEqual(len(block['rows']) + block['more'], total)
+
+    def test_both_overviews_count_every_overdue_one_also_beyond_the_ones_listed(self):
+        """COR-3: Production counted the overdue among the rows it lists, so past the list its number never grew."""
+        self.october()
+        owed = due.due()
+        late = sum(1 for row in owed.rows if row.overdue) + sum(1 for line in owed.duties if line.status == 'overdue')
+        self.assertGreater(late, 1)
+        with mock.patch('reports.views.UPCOMING', 1):
+            for look in ('classic', 'next'):
+                with self.subTest(look=look):
+                    self.assertContains(self.client.get(reverse('home'), {'ui': look}), f'{late} overdue')
+                    page = self.client.get(reverse('production_home'), {'ui': look})
+                    self.assertContains(page, f'{late} overdue')
+                    self.assertNotContains(page, '1 overdue')
 
 
 class EscapeLabelTests(DueTestCase):

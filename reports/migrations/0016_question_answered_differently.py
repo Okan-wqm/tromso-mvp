@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('reports', '0014_snapshot_scope_version'),
+        ('reports', '0015_loss_categories'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

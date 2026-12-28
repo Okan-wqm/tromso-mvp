@@ -29,6 +29,7 @@ every record it touches gets its own activity-log row, written in English like e
 back the record and what that delete took along (`restore`), never what was deleted on its own before.
 """
 import contextvars
+import functools
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
@@ -45,7 +46,8 @@ from .models import AuditedModel, AuditLog, DetachedLink, violated_constraint
 # sites: a unit's save, Tank._lock_place). A delete and a restore lock the records they take along the deepest first
 # and what they delete or restore last; a record is never locked after one above it. Two writes that both follow it
 # wait for each other; the database still fails one of a cycle no write can foresee (core.middleware.
-# CrossedWritesMiddleware says "try again").
+# CrossedWritesMiddleware says "try again"). A record made, moved or brought back under others locks those the same way
+# (`lock_parents`), so it never stays live under one whose delete was under way.
 
 
 @dataclass
@@ -322,6 +324,57 @@ def _locked_keys(keys):
     return found
 
 
+# The fish, locked before any place (LOCK ORDER above): batches, then units.
+FISH = ('farm.batch', 'farm.tank')
+
+
+def lock_parents(*records, before=None):
+    """The other side of a delete's locks (COR-5): locks what `records`, about to be saved live, point at, so that one
+    being deleted at the same moment is waited for, and refuses a record under one deleted meanwhile, on its field. A
+    department made in a site while the site was being deleted stayed live under it, where no page shows it.
+
+    Only the links a delete follows (taken along, detached or refused: `_collect`): one it leaves alone (DO_NOTHING, a
+    sample of a deleted unit) may point at a deleted record. `before`: the record as stored; of an edit only the links it
+    changes are locked, as a delete locks the record itself. FOR NO KEY UPDATE: the delete's own lock and UPDATE wait, a
+    row that only names the parent does not. The deepest first (LOCK ORDER above); inside the caller's transaction."""
+    atomic.required('core.softdelete.lock_parents')
+    own = {(type(record), record.pk) for record in records}
+    links = [(record, link) for record in records for link in record._meta.concrete_fields
+             if link.is_relation and issubclass(link.related_model, AuditedModel)
+             and link.remote_field.on_delete is not models.DO_NOTHING
+             and getattr(record, link.attname) is not None
+             and (link.related_model, getattr(record, link.attname)) not in own
+             and (before is None or getattr(before, link.attname) != getattr(record, link.attname))]
+    pks = {}
+    for record, link in links:
+        pks.setdefault(link.related_model, set()).add(getattr(record, link.attname))
+    found = {}
+    for model in sorted(pks, key=_lock_rank):
+        for row in model.all_objects.select_for_update(of=('self',), no_key=True).filter(pk__in=pks[model]).order_by('pk'):
+            found[(model, row.pk)] = row
+    for record, link in links:
+        parent = found.get((link.related_model, getattr(record, link.attname)))
+        if parent is not None and parent.is_deleted:
+            raise ValidationError({link.name: ValidationError(
+                _('%(field)s “%(record)s” is deleted.'),
+                params={'field': capfirst(link.verbose_name), 'record': parent})})
+
+
+def _lock_rank(model):
+    """Where a model stands in the LOCK ORDER: the fish first, then the deepest first (a system before its department,
+    a department before its site)."""
+    label = model._meta.label_lower
+    return FISH.index(label) if label in FISH else len(FISH), -_depth(model), label
+
+
+@functools.cache
+def _depth(model, below=frozenset()):
+    """How many records stand above one of `model`, at most: 0 for a site, 1 for its department."""
+    above = {link.related_model for link in model._meta.concrete_fields if link.is_relation
+             and issubclass(link.related_model, AuditedModel)} - below - {model}
+    return max((1 + _depth(parent, below | {model}) for parent in above), default=0)
+
+
 def _still_under(row, link, parent, gone):
     """Whether `row`, as locked now, is live and still points through `link` at `parent`, a record the delete takes."""
     if row is None or row.is_deleted or parent not in gone:
@@ -390,6 +443,7 @@ def restore(record, user):
                 raise ValidationError(_('%(kind)s “%(record)s” is written on its own page only, by the rules of that '
                                         'page: it is not restored here; enter it again there.'),
                                       params={'kind': capfirst(item._meta.verbose_name), 'record': item})
+        lock_parents(*records)
         coming = {(type(item), item.pk) for item in records}
         for item in records:
             for link in item._meta.concrete_fields:

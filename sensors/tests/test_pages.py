@@ -275,7 +275,7 @@ class ChannelPageTests(PagesCase):
              'heartbeat_s': 120, 'range_min': 4.0, 'range_max': 10.0, 'state': 'active'},
             {'name': 'pH T-01 inlet', 'note': '', 'unit_factor': '0.01', 'unit_offset': '-1', 'address_protocol': 'mqtt',
              'address': '{}', 'reduction': 'all', 'deadband': '0', 'heartbeat_s': '600', 'range_min': '',
-             'range_max': '', 'state': 'maintenance'},
+             'range_max': '', 'state': 'maintenance', 'longer_fresh_ack': 'on'},          # 1800 s: over pH's usual 900
             {'name': 'pH T-01 inlet', 'note': '', 'unit_factor': 0.01, 'unit_offset': -1.0, 'address': {},
              'reduction': 'all', 'deadband': 0.0, 'heartbeat_s': 600, 'range_min': None, 'range_max': None,
              'state': 'maintenance'})
@@ -306,7 +306,11 @@ class ChannelPageTests(PagesCase):
                 ({'range_min': '1', 'range_max': '13'}, 'outside what pH (NBS scale) can be: 2 to 12'),
                 ({'value_path': '', 'item_name': 'ph'}, 'the device’s payload format is one object'),
                 ({'address_protocol': 'opcua', 'address': '{}'}, 'The address lacks a key its protocol needs.'),
-                ({'address': '[1, 2]'}, 'The address is a JSON object')):
+                ({'address': '[1, 2]'}, 'The address is a JSON object'),
+                # JSON that Python reads and PostgreSQL's jsonb does not hold (HR-23)
+                ({'address': r'{"a": "\u0000"}'}, 'Enter a valid JSON.'),
+                ({'address': r'{"a": ["\ud800"]}'}, 'Enter a valid JSON.'),
+                ({'address': '{"a": NaN}'}, 'Enter a valid JSON.')):
             with self.subTest(changes=changes):
                 response = self.create(**changes)
                 if text is None:

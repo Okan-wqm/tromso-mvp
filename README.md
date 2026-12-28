@@ -639,7 +639,12 @@ for the own hatchery's fish and the farm's catch; bought fish say it, which a cl
 and its batch number, strain, year class, name, expected harvest, notes, and the units the fish go into, whose
 fish must add up to the fish arriving); mortality (fish, cause, the weighed kilos if known); cull (fish,
 reason: a cleaner fish's are the six causes of Mattilsynet's cleaner-fish report, a production fish's the
-others, each batch offered its own); a sampling
+others, each batch offered its own; none is chosen beforehand). **The causes name every case the authority asks for from
+1 January 2027** (LAW-1, farm 0068; `MortalityCause`, `PRODUCTION_CULL_REASONS`): a mortality also has infectious disease
+("Disease" does not say whether it was one), injury, poisoning, egg or fry mortality, smoltification, failed adaptation, deficiency disease and tumour; a cull also infectious disease, injured, harmed by
+handling or a treatment, harmed by the environment, healthy to stop an infection spreading, smoltification, failed
+adaptation, deficiency disease, tumour and taken as samples; a cause recorded before keeps its value and its name, and
+both dialogs say why the cause is asked: nobody can find it out when the report is due. Then a sampling
 weigh-in (fish weighed and their weight together, or a measured average); transfer / split (to one or
 several units, a reason); grading (per size class a unit, fish and measured average, and the average of
 the fish that stay); harvest (fish and their round kilos as weighed, the slaughter facility, the transport and
@@ -652,7 +657,7 @@ escape from several units is recorded for each); **count correction** (REVIEW-06
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
 correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, survival and
-mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error", fish
+mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error" (from January 2027 it is in the day's fish and in no loss, question T2), fish
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
 the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
 an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
@@ -1426,7 +1431,7 @@ board is refused) and one activity-log entry. Tables `monitor_boards` and `monit
 hold is a constraint (the name, the modes, the refresh range, one card per unit and board). A board holds only live units: the
 form offers live units, and a unit that is deleted keeps its row (a configuration, not history), its card hidden by the live join
 and back when the unit is restored; saving the list drops the row. There is no position: cards go in the farm's one order. A
-board is deleted and restored like any record (nothing depends on it). Its **Wall screen** tab says which screen the board is shown on (a
+board is deleted and restored like any record (nothing depends on it); a wall that still shows a deleted board says so. Its **Wall screen** tab says which screen the board is shown on (a
 standard screen: 24″, 27″, 32″, 34″ and 49″ monitors, 55″ and 65″ TVs, or another screen with its diagonal typed) and
 from how far it is read (0.5 to 20 m; the owner's presets 1, 2, 3, 5 m in the help) (frontend-redesign CONSENSUS §9). With
 both, a wall of fitted cards never sets its type smaller than can be read from there: a state's word subtends at least
@@ -1699,8 +1704,9 @@ system, system type, species, kind (none: every unit); the list is in the ladder
 cannot be deleted or narrowed. Role matrix areas **Card templates** and **Card template rules** (after Handling rules);
 reading Monitoring needs neither, and a reader of cards without them cannot open the designer. A template saved writes an
 activity-log entry, so every wall's change token moves. The designer's **preview** (`POST /card-templates/preview/`, JSON `{layout,
-unit, name, state}`, the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
-draws the same card the wall would for that one unit with the previewer's own rights, marked `data-preview`; it writes and
+unit, name, state}`, the add or the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
+draws the same card the wall would for that one unit with the previewer's own rights (one who may not
+read the fish is told so and sees no card), marked `data-preview`; it writes and
 logs nothing, and `state` (a forced state for a look at it) is accepted there only.
 
 **The frame says more** (owner decision 4: a unit in maintenance, cleaning or quarantine rolls up as before): the unit's status
@@ -2217,7 +2223,8 @@ bounds hold 10 digits, 4 of them decimals, so a conductivity's limit fits:
 | `phosphate_p_mg_l` | Phosphate (mg/L PO₄ as P) | 2 | 0 … 100 | 7 days |
 
 "Fresh" is the seeded default of Setup › Reference data › Water freshness, the user's rows (`farm/water/freshness.py`);
-a live value is fresh for its channel's heartbeats instead. **A worked-out value is never fresher than its oldest
+a live value is fresh for its channel's heartbeats instead. A row made longer is asked first with one box and logged as
+critical, never refused (9-G3; `farm/forms/freshness.py`, the channel's form too). **A worked-out value is never fresher than its oldest
 input** (the coordinator's decision of 2026-11-26). Each worked-out parameter declares the measured values it is worked
 out from (`farm/water/parameters.py` `inputs`; the NH₃-N and the NH₄-N: the TAN, the pH, the temperature and the
 salinity), and it stops being fresh at the first moment one of them does (`freshness.derived_until`), never later than
@@ -3778,7 +3785,9 @@ plan it fulfilled and a badge when a handling warning was acknowledged. Filters 
 production department, unit, batch, species, facility, from and to, and "Show voided" (struck through with
 the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
 book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
-difference). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
+difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
+kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one
+place it is asked, the reports to the authorities read it too). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
 filters choose (`summary`), the page cut in the database and only its 50 rows built with their records, plans and
 acknowledgements (`harvests`; the data-layering audit, L-12).
 
@@ -3972,7 +3981,12 @@ unknown one) a harvest for food is refused before the box is asked, whatever is 
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
 "Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
-says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
+says it beside the facility in both looks. **A harvest not for food says why** (`HarvestRecord.loss_reason`, farm 0068:
+sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it, "Other" needs
+notes, fish for food have none, held by the database): from January 2027 the authority counts those fish as a loss with
+its cause. Fish sorted out of a harvest for food are recorded as a harvest of their own, Destroyed or Ensilage, "Sorted
+out at the slaughterhouse". A harvest recorded before it was asked has none: the monthly report says so, nobody guesses
+it. The blocks are the check's, worked out as the system (the registry's
 provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
 treatment, the medicine or confidential work. A withdrawal's words are `farm.health.withdrawal.describe`'s alone
 (every registry block is the provider's, and the guard's warnings and the Treatments page call it), and they say what
@@ -5413,7 +5427,7 @@ says its zone.
 | Sea lice (lakselusforskriften § 10) | a sea site, an ISO week | Tuesday of the next week |
 | Smolt (akvakulturdriftsforskriften § 58) | a juvenile site, a month | the 7th of the next month |
 | Cleaner fish (§ 44, § 3 h) | every sea site, whatever its permit, a month in which it held cleaner fish | the 7th of the next month |
-| Monthly biomass (§ 44; Fiskeridirektoratet's form is to be confirmed) | a sea site of food fish or broodstock, a month | the 7th of the next month |
+| Monthly biomass (§ 44; Fiskeridirektoratet's form is to be confirmed), from January 2027 with the losses and the fish of every day | a sea site of food fish or broodstock, a month | the 7th of the next month (January 2027: 7 February 2027) |
 | Planned slaughter (restkontrollforskriften § 9a) | a slaughter facility, a week | Thursday 24:00 before, or when the fish start fasting if earlier |
 | A land site's yearly stock, a site taken into use, a site emptied (§ 44a) | a food-fish or broodstock site on land, and a hatchery of cleaner-fish juveniles (§ 3 i) | 7 January, when it happens |
 | Escape (§ 38), disease (dyrehelseforskriften § 7), welfare (§ 14) | a notice, started by a person from the escape or the health event | at once |
@@ -5425,7 +5439,8 @@ with its deadline and an **Overdue** mark. A site that holds fish and has no rep
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
-recorded with no plan at all each owe their week. A plan counts on its slaughter day (the day the fish leave when none is
+recorded with no plan at all each owe their week, but not one whose fish were destroyed or sent to ensilage: nothing of it is
+slaughtered to be eaten (HRP-3). A plan counts on its slaughter day (the day the fish leave when none is
 given), and once its harvest is recorded on the day and at the facility of the record (12a-G3); the harvests of a unit deleted
 since still count (HRP-5). A land site of food fish or broodstock owes the notice that it was taken into use the day
 fish came to the empty site, and that it was emptied the day the last left, both read from the stock (12a-G8). A slaughter planned after the deadline keeps it: the row and the report say "planned after the
@@ -5536,18 +5551,45 @@ the records now, and say which.
   reads what decides whether a cage was due a count: its earlier counts and the harvest plans (audit F-206).
 - *Smolt*: per tank and species that held fish, its number, species, the fish and average weight at the month's end (a tank
   emptied in the month reports the fish just before, less those moved to another tank of the site, which are in that tank's
-  count), and the fish dead, culled and moved out of the site, deliveries included. A tank that held two species one after the
+  count), and the fish dead, culled (with those harvested but destroyed or ensiled) and moved out of the site, deliveries included. A tank that held two species one after the
   other is listed once for each, with a warning.
 - *Cleaner fish*: per unit, species and origin the fish at the end of the month before, those stocked and moved in, those taken out
   by the six causes, dead and moved out, the month's count adjustments netted (an escape and a recount up in one month are
   warned about, so the netting does not hide the escape), and the dry and wet feed of the cleaner fish.
 - *Monthly biomass*: per production unit the fish stocked, the stock and its biomass at the month's end with how it was worked out
-  (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest, the live fish moved to another
-  site, the losses by cause and the feed; the day the site was left fallow. Broodstock at sea is warned that the season it was put
+  (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest for food, the live fish moved to another
+  site, the losses by cause and the feed; the day the site was left fallow. Fish harvested but destroyed or sent to ensilage are
+  lost ("Discarded", the form's *utkast*), never harvested, with a warning and question T3 (HRP-3). Broodstock at sea is warned that the season it was put
   out in and the permit it is reported for (§ 44 second paragraph) have no field yet.
+- *Monthly biomass from January 2027* (LAW-1; `DAILY_LOSSES_FROM` in `reports/kinds.py`, `reports/compute/daily.py`): instead of
+  the month's losses by cause, **every day** of the month per unit and cohort (species and year class): the fish at the day's end,
+  their average weight in whole grams (the month-end rule applied to that day) and the fish lost, each under the authority's
+  category of its recorded cause. See **Losses from January 2027** below. A period before it keeps the form it had, and a filed
+  report stays as it was filed.
 - *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility, on the
-  day each counts (above; a cancelled one is left out; a correction may say that none was slaughtered), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
+  day each counts (above; a cancelled one is left out, and one whose fish were destroyed or sent to ensilage is left out with a
+  warning; a correction may say that none was slaughtered), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
   Purchasing › Suppliers), never by a farm whose fish it slaughters.
+
+**Losses from January 2027** (LAW-1). Mattilsynet's page "Nye krav til rapportering av tap i oppdrett fra januar 2027" (reviewed
+09.11.2026, read 26.12.2026) asks for every loss per day, production unit and cohort, as one of four kinds (*dødelighet*, *avliving*,
+*rømming*, *utkast slakteri*) with its cause. What the system does with it:
+- **The cause is recorded on the day.** The mortality and cull dialogs hold every case the page names, and a harvest that does not go to
+  food says why.
+- **Production › Reports › Loss categories** (`reports.LossCategory`): the page's thirteen categories with its own words. *The authority's
+  code* is an empty field: the list is Fiskeridirektoratet's, behind a login, so the farm fills it in from there; the system invents none.
+- **Production › Reports › Causes of loss** (`reports.LossPlacement`): one row per cause recorded here and the category it is reported
+  under, with why. It is filled in only where the page itself names the case. The rest (Unknown, Stress, Disease, Grading, ...) is
+  **Not placed**, and a report with fish lost to such a cause is not ready until a person has placed it: it is never guessed. Changing a
+  row changes the drafts and shows a filed report as computed by another rule; what was filed stays.
+- **The days are the ledger's.** One fold of the month (`reports.compute.stock.each_day`) gives what `farm.stock.read.stock_on` gives for
+  each day, and the tests hold the two together on random histories. A count adjustment (a recount, fish found missing when a unit
+  was emptied) is in the day's fish and in no loss: it is shown and warned about (question T2), since the page names no category for it.
+- **Not ready** also when the month is not over, a batch has no year class or a harvest not for food does not say why. A weight not
+  measured in the last 30 days that cannot be projected is marked on its days and said once per batch and unit.
+- **Exports.** The CSV gives the days with the field names of Fiskeridirektoratet's reporting interface (`tap` and `beholdning`). No JSON
+  is offered: the interface needs its own category and species codes, and the farm's Maskinporten access; nothing is sent.
+- Open questions T1 to T6 of the register say what the page leaves unanswered.
 
 **`manage.py check_reports`** checks every report from scratch (a filed one has its content and the content its hash, a draft has
 none, a correction corrects a filed report of the same key, a notice is of its event's site); the tests run it after their writes.
@@ -5868,12 +5910,13 @@ What works:
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
-  limit bands for a person who may read the water, the channel's newest value with its freshness, whether the drawn
+  limit bands for a person who may read the water, the place's value now with its freshness (below), whether the drawn
   values come from the live demo's channels ("Simulated values", `sensors/demo.py` `demo_channels`), and with
   `compare=<place>` and `compare_quantity` a second chart read on exactly the same window; each bucket's sum adds its
   rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
   own, as the water pages say it: `sensors/templatetags/sensors.py` `measured`, also the alarm thresholds and peaks; its
-  age, fresh or stale, where it is bound),
+  age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
+  "Nothing measured here yet"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
   person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
@@ -6131,7 +6174,17 @@ the device.
   minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
   rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
   (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
-  (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
+  (`read.parts_of`). **A reading belongs to where the probe was at its time, and a place has one order of its probes**:
+  its tier (a unit's own points, then its system), the point (the middle first), primary before backup
+  (`read.order_of`). In each hour (five minutes on the finer tiers) the first probe in that order with a clean reading
+  speaks, every stay of it is merged, and the buckets drawn are made of those hours (`read.place_rows`, the one
+  statement the charts, their CSV, the Deffeyes trail and the alarms' salted-water history read), so a day in which a
+  probe was replaced, lifted or died keeps every reading of the rest of it. Values on two pH scales are never one mean.
+  A bucket that holds a reading of a backup, another point or the system is marked; what another place measured beside
+  the line is said under the chart with its lowest and highest ("Drawn: Middle. Also measured, not drawn: Bottom drain,
+  4.0 mg/L to 4.2 mg/L."), since a unit is judged by the worst fresh value of its places. "Now" is of the probe bound
+  there now, and only a value it took there (`read.now_of`). Within one hour a later probe does not fill the minutes
+  after the first one stopped: those are shaded as "No value" (a finer window draws them). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
   compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days, so no
   reading stays out of a rollup for more than a day. A day with no change there costs it nothing (35 ms); a write
   there costs the whole time span the write touched, for every channel: the rollups log the span of a transaction's
@@ -6175,6 +6228,10 @@ the device.
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
   application deletes readings.
+- A channel whose values would be fresh for longer than they were and than its quantity's default (its heartbeat, three
+  times) is asked first with one box and logged as critical, never refused; one fresh for less than two of its device's
+  intervals, or than its heartbeat and one interval, is saved and said: messages that come in time would show as "no
+  recent data". A gap of a chart is counted from the freshness and one interval of the device.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh. Of a value
   that waited at the broker without a device time nobody knows how old it is: it does not count as new, on the Sensors
@@ -6211,11 +6268,14 @@ the device.
 - `manage.py sensor_broker_sync [--passwd PATH] [--acl PATH] [--extra OPS_LINES] [--check]` writes Mosquitto's files from
   the credentials and devices (atomic replace; by default into `SENSORS_BROKER_AUTH_DIR`, `.sensors/broker-auth`), then
   `docker compose kill -s HUP mosquitto` makes the broker read them. Replacing a credential's secret (Credentials, Replace the secret)
-  shows the new secret once; the broker takes it at the next sync.
+  shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
+  a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
+  before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
-  or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
+  or the system, a simulator credential with its secret shown once); a place with a probe of the farm's own is left out and
+  said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
@@ -6338,7 +6398,8 @@ reads that run over several days). A manager without a role, or a role without a
 themselves. The Departments page counts, per department, the people placed there today that the viewer may reach.
 
 The activity log shows the employees and their placements only to holders of Everyone (`core.audit.restrict`); a lead
-who reads the log sees everything else but not the people.
+who reads the log sees everything else but not the people. The rows about the accounts and the roles
+(addresses, who holds what, where a link was sent) are shown to the platform admin only (`core/apps.py`).
 
 ### Time & shifts › Scheduling settings (`/hr/settings/scheduling/`), Shifts and Holidays
 
@@ -7027,6 +7088,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   value the code held; plan/medicine-stock/SPEC.md 2.3): from how many days before its expiry the Storage overview lists
   a lot, a medicine's or a feed's, as expiring ("Expiring within 30 days"). `core.platform.expiry_warning_days()` is its
   one reader (`inventory/read.py` `overview`).
+- **Sign-in**: wrong passwords before a wait (1 to 20, 5), the first wait (5 to 900 seconds, 30), the longest wait (1 to 60
+  minutes, 15), and for how many days the record of sign-ins is kept (30 to 1095, 365): Security in the pages, Wrong
+  passwords wait.
 
 ## Roles and users
 
@@ -7070,7 +7134,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   Delete, and Crew, All production and Everyone where an area offers them: see Row scope). Create, Edit and Delete include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
   sets exactly the ticked boxes (the model's standard view/add/change/delete permissions). The
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
-  role removes it from its people.
+  role removes it from its people: the confirmation names them, and each one's History and the role's own entry say it.
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
   badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
   account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
@@ -7079,7 +7143,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   every other way an account is made or renamed is held to it by a `pre_save` of the user model
   (`core.people.refuse_address_username`: `createsuperuser` stops with the same sentence); an account named so before
   the rule still signs in and is saved until a person renames it, and `manage.py check --database default` counts such
-  accounts (core.W007, naming none). A new user has no password and cannot sign in until they set one: creating them queues the
+  accounts (core.W007, naming none). **One name is one account, and one role, however it is written** (1-G10): the forms refuse
+  Test.Lead beside test.lead and VET beside Vet and name the one there is (`core.people.same_name`, the fold of every search),
+  and unique indexes hold it for every other way (core 0032). A new user has no password and cannot sign in until they set one: creating them queues the
   **invitation**, a mail with a one-time link that sets their first password, which is sent right after the save
   (see Email: a mail leaves after the request). The Invitation column says where each person stands: "The
   invitation to kari@example.com is being sent", "Invitation sent 10.11.2026 14:05 to kari@example.com. Password
@@ -7087,6 +7153,8 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   not sent" with the reason (the mail server's own words, or that the sending was interrupted), "Not invited yet",
   or "Password set", with when and through which link when it was set through one ("through the link sent to
   wrong@…, which is not this account's address now" tells a link used before a mistyped address was put right).
+  The person's page has a tab **Sign-in** with the mails about their password (the resets asked for at the sign-in page
+  too, which leave no row in the activity log: anybody could fill it).
   While the password is not set, the row has **Send invitation (again)** (POST `/users/<id>/invite/`, the platform
   admin only, never to someone who has set a password, is inactive, has no address or has an invitation under way).
   The activity log and the person's History tab have a row for every invitation (Invited: by whom, when, to which
@@ -7115,6 +7183,20 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   the tiles a person's roles allow, and the person's own password; the clock-in/out route, whose argument is a word, not a record). A new page without a check fails it. A page that
   writes asks for its right before it reads the request (the shift plan answered such a person 400 for a malformed
   request before; now 403).
+- **Wrong passwords wait; nobody is locked out** (0-G2, 0-G4; `core/signin.py`). After five wrong passwords for one
+  username the next try waits 30 seconds, twice as long after each wrong one, 15 minutes at most (Platform settings ›
+  Sign-in); while it lasts no password is tried, the right one neither, and the page says how long. The right password
+  clears the count, and a try older than a day is not counted. A browser the person has signed in on (or set their password
+  on, by the mailed link) is remembered for a year in a signed cookie (`known_browser`: an id and keyed hashes of the names,
+  50 at most) and has a count of its own for them, so whoever knows a username cannot keep the night shift out of the PC it
+  works on; on a browser new for them a person can be held by others' tries, and the way in is "Forgot your password?". A name
+  no account has is answered the same, and what was typed is kept nowhere. The same form part (`Held`) is in Django's
+  admin's sign-in; the password on "Change password" is not counted. The proxy's limit per address stays in front.
+  **What is kept**: a row of `core_sign_ins` per sign-in, wrong password, wait (one, however often it is tried), sign-out and
+  session whose time was up (at the next request), with when, whose account and whether the browser was one of theirs; no
+  address of the device. The platform admin alone sees a person's rows (Users › the person › Sign-in); a session ended by a
+  password change or a deactivation leaves none. Not the activity log, which is never cleared: these rows are deleted
+  after the days Platform settings says, by the daily `clear_kept_sendings`.
 - **How long a session lasts** (behaviour catalogue 7-G9 and 0-G8; REVIEW-06-08 M4, the coordinator's call of
   2026-12-11; `core.middleware.SessionTimeMiddleware`): it ends **8 hours after its last use** (`SESSION_IDLE_MINUTES`,
   480) and, whatever the use, **14 days after its sign-in** (`SESSION_MAX_DAYS`), then the sign-in page brings the
@@ -7152,7 +7234,11 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped. It is for the
   person whose form it was (NIT A): a sign-in tells the browser who signed in (the cookie `signed_in_as`, a keyed hash
   of their id, kept as long as a session may last), the mark names them, and anyone else signing in on that browser is
-  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
+  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). **A button's own address** (Clock in,
+  Acknowledge, Start a task) only takes a form sent, so the way back to it was an empty page (COR-1): the mark also holds
+  the page the button was on (`sent_from`, this site's own addresses only), and the person is taken there, or to the
+  overview; an address of that kind typed or kept in the browser opens the overview, while a poll, a dialog and a
+  script's request keep the plain refusal (405). Open: the form itself is not kept across the sign-in (a short-lived copy
   for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
   given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
@@ -7393,7 +7479,7 @@ there was then (`core_rev_ensure`). A reader ensures its keys, then stamps them,
   replica sessions only, on a table or on a chunk of the `water_measurements` hypertable: a change to its table would
   pass unseen. Quiet until core/0014 has run. It checks that each trigger is there and fires, not its definition.
   TimescaleDB refuses to disable a trigger on a hypertable or a chunk; a chunk's trigger can still be dropped.
-- `manage.py check --database default` also names (core.W006) every index PostgreSQL marks invalid, what a
+- `manage.py check --database default` also names (core.W008) every index PostgreSQL marks invalid, what a
   CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed part-way leaves (written on every change, never read,
   and a migration that makes an index of that name stops at "already exists"), with the `DROP INDEX ... IF EXISTS
   ...` that removes each (CONCURRENTLY, except on a partitioned table's index, where PostgreSQL refuses it;
@@ -8475,7 +8561,10 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   activity log's entries of that record), and the form says whether this sending holds what the page showed for the
   stored record (the fields its tabs draw; a list of links compared as text): then "Already saved", else their earlier
   save was recorded and this one was not; someone else's change in between is someone else's (`UpdateView.crossed`,
-  `resent_unchanged`, `own_changes_since`). An edit page's save writes nothing when nothing changed, whether the tab or
+  `resent_unchanged`, `own_changes_since`). A person's account and a role have no version (Django's own tables): their
+  edit form carries a mark of what it showed instead, the groups, the permissions and the language included
+  (`core.crud.TabbedForm.mark`, compared under the record's lock), so an admin whose page was open since before no longer
+  takes away a role a colleague has just given (0-G5, `core/tests_shown_mark.py`). An edit page's save writes nothing when nothing changed, whether the tab or
   its service writes the record (a person, a leave request, a punch, a planned day), so its steps leave their entries
   (`core.tests_noop_edits` walks every edit page with a record in the test world, the few it cannot reach named with why), and a person's placement saved alone is logged on the person too.
   Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an
@@ -8617,11 +8706,14 @@ refuses editing, voiding and planning one's own attendance and plan).
 
 A delete is refused in one order on every tab (`DeleteView.post`): the scope (a record the person does not reach is a
 404), the record's own rule (`Resource.allowed`, a 403), a service's own refusals (HR: the reach of the day, under its
-lock), and last whether it is the record the confirmation showed. Both looks of the confirmation post the version they
-showed; `core.confirmed.as_confirmed` compares it with the record as read now (`unchanged`, the one comparison of an
-edit, a row list and a delete, below the views, so a service that locks in its own order asks the same): a versioned
-record posted without one confirmed nothing and is refused (400, said), one changed since is not deleted (said, back on
-the confirmation), a record without a version (a hard-deleted one) has nothing to confirm.
+lock) or what is in its way, and last whether it is the record the confirmation showed. Both looks of the confirmation
+post what they showed (`core.confirmed.confirmation`: the record's version and, when the delete takes other records along
+or clears their link, a digest of which those are); `core.confirmed.as_confirmed` compares it with the record as read
+now, below the views, so a service that locks in its own order asks the same: a versioned record posted without one
+confirmed nothing and is refused (400, said); one changed since, or one that would take along a record the confirmation
+did not name (a hall made under a site meanwhile, COR-4), is not deleted (said, back on the confirmation, which names it
+now); a record without a version (a hard-deleted one) has nothing to confirm. What the delete leaves as it is (a unit's
+samples) changes all day and is not compared.
 
 Every model form class of the project derives from `core.crud.BoundedModelForm` (`TabbedForm` too;
 `core/tests_forms_bounded.py` holds it; the one form built by Django's `modelform_factory`, a link list's details in
@@ -8717,8 +8809,12 @@ up (production departments, then sites: a unit's save, `Tank._lock_place`). A de
 deepest first and the record last (`lock_along`), a restore the same, so a department deleted while one of its units
 is saved waits for the save instead of deadlocking (merge review, finding 1). A cycle no write can foresee is still
 failed by the database, whole: a deadlock or a serialization failure on a write comes back as "Someone else saved at
-the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`), never a
-server error.
+the same moment: nothing was saved. Send it again." on the page it was sent from (`CrossedWritesMiddleware`; for a
+button, the page that held it), never a server error.
+
+**A NUL character**, which PostgreSQL's text cannot hold, never fails a page (`core.middleware.NulMiddleware`): in an
+address (`?q=%00`) it is dropped before anything reads the address, a cookie that holds one is taken as not given, a form
+refuses it on the field, and a posted text a view reads by itself is answered 400 with nothing saved.
 
 **Restoring** (the admin's action, `core.softdelete.restore`): a delete stamps every record it deletes with one
 moment, so a restore brings back the record and what that delete took along (a site's production departments,
@@ -8783,11 +8879,21 @@ What one tab needed and the next ones will too lives in `core/`:
   every page (F-006, F-176, F-120): a number in ASCII digits within its bounds, a year of the calendar `core.dates`
   reads; anything else is taken as not given and the page shows its default, as for a stale link, never a server error.
   Days, moments and periods are `core.dates`' (`read_day`, `read_moment`, `read_period`); `core/tests_query_pages.py`
-  asks every page with malformed values of both.
+  asks every page with malformed values of both. `query.starting` is what a link that opens a form filled in gives it
+  ("Plan harvest", a roster cell): the numbers and days the address carries as numbers and days, so the form writes them
+  the page's way and they save as what they are.
+- `core/numbers.py`: the one reader of a typed number, installed on every form's number field: the language's own way of
+  writing it (a thousand is `1.000` in Turkish), or a refusal in words when it can be read two ways (docs/i18n.md,
+  Numbers and dates).
 - A tab's page heading is what the menu calls it (`Resource.title`, from the menu entry), so
   "Tanks, ponds & cages" lists units.
 - `Resource.search`: what the list's search box does; by default the text in one of `search_fields`, a
   full-text search where a tab needs one (the library, `knowledge/search.py`).
+- `core/signin.py`: the wait after wrong passwords and the record of sign-ins, one table (`core_sign_ins`) and its one writer.
+- `core/find.py`: what a search counts as the same letters, one rule for every search box, in the database
+  (`matching(query, *fields)`) and over rows already read (`matches(query, *texts)`): capitals and small letters; İ, I, ı
+  and i (İzmir is found by izmir and by IZMIR); a letter typed in two parts (Å as A and a ring) or in another form (the ₂ of
+  CO₂). Other marks count: cift does not find çift. No code uses `icontains` (`core/tests_find.py`).
 - `Resource.detail_template`: a read page for one record (`<prefix>/<id>/view/`, `templates/crud/detail.html`)
   for everyone who may read the tab, with Edit and Delete for those who may; the edit form needs the change
   permission, so a reader would otherwise see only the list (a library document, a knowledge entry).
@@ -8855,7 +8961,10 @@ shows the current tab, the charts' text size):
 - **Error pages** (`templates/403.html`, `404.html`, `500.html`): a refused or a missing page says what happened and offers
   the way back to the overview, in the dialog's frame when the dialog asked for the page (a stale row opened in it), in the
   console's shell for a person signed in (the menu stays) and on the sign-in page's for a visitor (`core.navigation.page_base`);
-  a broken page is a page of its own that needs neither the person nor the database.
+  a broken page is a page of its own that needs neither the person nor the database. A form sent from a page opened
+  before someone signed in on that browser (another tab, the next person on a shared tablet) is refused with "Not saved"
+  (`403_csrf.html`, `core.views.not_saved`), never "you do not have permission"; its answer to a dialog carries the marks
+  the dialog needs to keep what was typed (COR-2).
 - **One rule for a mass** (`farm/templatetags/feeding.py` `amount`, behind the feeding's kilograms and the store's kg
   items): under a kilogram to the gram (0.035 kg), from a kilogram at most two decimals (251.8 kg, 1,420 kg), digits grouped
   as the language writes them; three decimals after the separator would read as a thousands group. Masses are still
@@ -8940,7 +9049,8 @@ their own, see Alarms).
   the link went to) and shows on the person's row on Users: "Password set 10.11.2026 14:05 through an emailed link",
   and, when the account's address has been changed since, "through the link sent to wrong@…, which is not this
   account's address now". An invitation that went to a mistyped address and was used before the address was put
-  right is seen there. There is no "take the password back" action: the right person uses "Forgot your password?"
+  right is seen there. A password the person changes themselves (Change password, `core.views.ChangePasswordView`) is
+  logged too, and the row adds "Changed by the person 12.11.2026 08:30." There is no "take the password back" action: the right person uses "Forgot your password?"
   (the owner's decision if more is wanted).
 
 ### A mail leaves after the request, never in it
@@ -9139,7 +9249,7 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 Every secret may come from a file instead of the environment: `DJANGO_SECRET_KEY_FILE`, `DJANGO_AUDIT_DIGEST_KEY_FILE`,
 `DB_PASSWORD_FILE`, `EMAIL_HOST_PASSWORD_FILE` (the first line; both a variable and its file set, or a file that cannot
 be read or is empty, stop the server). The stack gives every secret as a Docker secret file this way. The deploy
-check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E007) and a missing digest key, or one equal to the secret
+check also refuses `*` among `DJANGO_ALLOWED_HOSTS` (core.E012) and a missing digest key, or one equal to the secret
 key or shorter than 32 characters (core.E009). In the release step it refuses a proxy that anyone may reach
 (`HTTPS_BIND` or `HTTP_BIND` 0.0.0.0, `::` or a public address, core.E011) unless `PUBLIC_ACCESS_ACCEPTED=1` says the
 farm means it (`docs/ops/access.md`, C). `core/tests_production_settings.py` holds all of this, each unsafe value
@@ -9252,6 +9362,7 @@ runs the server:
 | `/research/experiments/` | Research › Experiments; `?view=mine` or `templates`, `new/`, `<id>/` the form, `<id>/view/` the read page, `<id>/design/` saves the design, `<id>/places/` places or randomises the tanks, `<id>/start/` the Start dialog, `<id>/copy/` the copy dialog, `<id>/release/<placement>/` and `<id>/replace/<placement>/` release or replace a tank of a running experiment, `<id>/team/` saves the team, `<id>/delete/` |
 | `/reports/` | Production › Reports › Regulatory reports: a tab for every kind (`?kind=`) with where it stands for each site, what is due, the filed reports whose records changed, the reports and notices; `site=`, `status=` filter, `new/?kind=&site=&period=2026-W45` (or `&facility=`, `&health_event=`, `&escape=`) starts one |
 | `/reports/<id>/view/`, `<id>/`, `<id>/delete/` | A report's page (the figures as filed, or as the records give them now, and the differences), its form, discarding a draft; `<id>/treatments/`, `resistance/`, `sensitivity/`, `units/` save the answers of its kind |
+| `/loss-categories/`, `/loss-causes/` | Production › Reports › Loss categories (`new/`, `<id>/`, `<id>/delete/`) and Causes of loss (`<id>/`: one row per cause, only edited) |
 | `/reports/<id>/submit/`, `correct/`, `export.<csv or json>`, `print/` | Records the filing (POST); starts a correction (POST); the exports; the printable page |
 | `/messages/` | Communication › Messages: the person's conversations |
 | `/messages/<id>/` | A conversation (`?before=<message>`: the messages before one); `post/` sends, `new/?after=<message>` is its poll |
@@ -9372,7 +9483,7 @@ under the wrong kind, fails.
   superuser, which a developer's machine and the scripts' and tests' throwaway databases are and a farm's server is not
   (its app and owner roles are no superusers), so a process started with `DEBUG` on and pointed at a farm's database is
   stopped as well (each command still has its own check besides: a confirmed database name, a flag, the seed's marker).
-  `sensors_demo_setup --remove` logs every row it takes away.
+  `sensors_demo_setup` logs every row it makes, and with `--remove` every row it takes away.
 - **stack**: the go-live stack's synthetic data (`deploy/ci/stack.sh`), written as a farm's server writes (the app
   role, `DEBUG` off, through the services) so that the backup, the restore and the point-in-time restore are proven on
   the product's own rows. No development tool: the stack is the production stack, not a developer's database, and the
@@ -9392,13 +9503,13 @@ under the wrong kind, fails.
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
-| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay | The server's jobs, once a day |
+| `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay. Deletes the record of sign-ins older than Platform settings › Sign-in says (`core.signin.clear`) | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
-| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
+| `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); asks a migration's own `preflight` too (core 0032: two accounts or roles of one name, by name); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |
 | `erase_stranger_address` | core | product | Erases, on the data-protection officer's instruction, an address an invitation was mis-sent to: in `account_mails` and in the activity log's rows of the account (a dry run unless `--apply`; it checks only that no account has the address now) | The database administrator (docs/erasure.md, step 8) |
 | `core_rev_drop_hypertable_triggers` | core | product | Drops the revision triggers of every tracked hypertable before a TimescaleDB update (which cannot rename a chunk's constraint trigger); drops nothing and names it when another constraint trigger sits on a hypertable | `deploy/scripts/timescaledb-move.sh`, before `ALTER EXTENSION timescaledb UPDATE`; `core_rev_repair` after it (Revisions) |

@@ -82,6 +82,27 @@ class WritePathKeyTests(TestCase):
         self.assertEqual(StockOperation.objects.count(), 1)
 
 
+def both_at_once(client, url, data, after=False):
+    """(the second's answer, the first's) of one form sent twice at once: the first sending is saved whole while the second
+    is at its checks (once it has passed them: `after`), having looked for the first in vain."""
+    from unittest import mock
+
+    from core.crud import TabbedForm
+    is_valid, first = TabbedForm.is_valid, []
+
+    def meanwhile(form):
+        if not first:
+            first.append(None)                  # the first sending's own checks come through here too
+            if after:
+                valid = is_valid(form)
+                first[0] = client.post(url, data)
+                return valid
+            first[0] = client.post(url, data)
+        return is_valid(form)
+    with mock.patch.object(TabbedForm, 'is_valid', meanwhile):
+        return client.post(url, data), first[0]
+
+
 class SentBeforeValidationTests(TestCase):
     def test_a_site_sent_twice_opens_the_first_instead_of_saying_its_code_is_taken(self):
         # The second sending of a record with a unique code met "already uses this code" before its key was looked at.
@@ -93,6 +114,23 @@ class SentBeforeValidationTests(TestCase):
         self.assertEqual(second.status_code, 302)
         self.assertEqual(second['Location'], first['Location'])
         self.assertEqual(Site.objects.count(), 1)
+
+    def test_a_double_press_opens_the_record_it_made_never_its_code_is_taken(self):
+        """COR-V1: both sendings at once, the first saved while the second is being checked. The browser showed "already
+        uses this code" about the record it had just made."""
+        from farm.tests.helpers import site_data
+        self.client.force_login(get_user_model().objects.create_superuser('root', 'root@example.com', 'x'))
+        url = reverse('farm:site_create')
+        for number, moment in enumerate(('before its checks', 'after its checks')):
+            with self.subTest(moment=moment):
+                data = site_data(name=f'Site {number}', code=f'S{number}', **{
+                    ENTRY_KEY: str(self.client.get(url).context['form'][ENTRY_KEY].value())})
+                second, first = both_at_once(self.client, url, data, after=moment.startswith('after'))
+                self.assertEqual((second.status_code, second.get('Location')), (302, first['Location']))
+                self.assertEqual(Site.objects.count(), number + 1)
+        # another site with that code is still refused
+        other = {**data, ENTRY_KEY: str(self.client.get(url).context['form'][ENTRY_KEY].value())}
+        self.assertIn('code', self.client.post(url, other).context['form'].errors)
 
 
 class KeyOfAnotherRecordTests(TestCase):

@@ -42,7 +42,9 @@ exports the farm figures a report is computed from (config/access.py:76-80).
 - **The planned slaughter** is owed per slaughter facility and ISO week, from the harvest plan (planned or done, not
   cancelled) and from harvests never planned, from the site's reports-from date; a plan counts on its slaughter day (the
   day the fish leave when none is given), and once its harvest is recorded on that day and at that facility, also when its
-  unit was deleted since (reports/due.py `_slaughter`; reports/compute/slaughter.py `placed`, `plans`).
+  unit was deleted since (reports/due.py `_slaughter`; reports/compute/slaughter.py `placed`, `plans`). A harvest whose fish
+  were destroyed or sent to ensilage owes none, planned or not: nothing of it is slaughtered to be eaten, and its plan's
+  notice says so (HRP-3).
 - **A listed disease** suspected or confirmed since the site's reports-from date, with no filed notice, is owed at once
   (reports/due.py:365-374; farm/health/diseases.py:1-15).
 - Every date is a calendar day in Europe/Oslo, whatever clock a site keeps (reports/due.py:9-10).
@@ -76,11 +78,13 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
 - **North set up** on its site's form: food fish (matfisk), reports from 01.11.2026. It is no longer listed as not set up;
   no sea-lice report is due for a land site, so chapter 10's lice week at North reaches no due report (a report started
   by hand for it is refused, not walked).
-- **The planned-slaughter notice** of Test Slaughter AS for week 51 (14-20.12) is owed: due **10.12** (Thursday of the
-  week before; the first day of the 48 h fast before 17.12 is 15.12). The plan was entered on 15.12: overdue from the
-  start, and the row says "planned after the deadline … notify now, and expect Mattilsynet to ask why".
-- **Started from its due row**, a draft computed from the plan: approval number M123; North, salmon (SAL), Tuesday, the
-  day the harvest was recorded: 5.5 kg planned, reported as **6**. Not ready, three blockers: the facility has no company that files for it, and North
+- **Chapter 11's harvest owes no planned-slaughter notice**, though it was planned: its fish were destroyed (HRP-3).
+- **The planned-slaughter notice** of Test Slaughter AS for week 51 (14-20.12) is owed for a harvest of 100 fish (5.5 kg)
+  planned today for Thursday 17.12: due **10.12** (Thursday of the week before; the first day of the 48 h fast before 17.12
+  is 15.12). The plan was entered on 15.12: overdue from the start, and the row says "planned after the deadline … notify
+  now, and expect Mattilsynet to ask why".
+- **Started from its due row**, a draft computed from the plan: approval number M123; North, salmon (SAL), Thursday:
+  5.5 kg planned, reported as **6**; nothing of the destroyed fish, which it names in a warning. Not ready, three blockers: the facility has no company that files for it, and North
   has neither its organisation number nor its lokalitetsnummer.
 - **A second plan**, 50 fish for Tuesday 22.12 (week 52), 4.5 kg: its notice is due **17.12**, the Thursday of the week
   before, earlier than its fast (20.12). Its draft says Tuesday **5**: 4.5
@@ -93,13 +97,13 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
   is."): channel telephone, no receipt, not late, its content frozen as shown, and the log keeping "Not
   ready when filed". It is then no longer due, and the event no longer asks to notify Mattilsynet.
 - **Overdue**: on Wednesday 16.12 the planned-slaughter notice of week 51, due 10.12 and still a draft, is marked overdue;
-  week 52's, due 17.12, is not.
+  week 52's, due 17.12, is not. Thursday's harvest is then called off, and week 51 owes nothing any more.
 - **Rights**: the operator's role does not reach the reports (403).
 - **Both looks and three languages**: the reports page drawn with Test Slaughter AS on it and the notice's own page with
   M123, and its menu word, in English, Norwegian and Turkish (the looks test of farm/tests/test_e2e_ch11_12.py).
 
 **What 12a leaves** (Wednesday 16.12, 07:00 UTC): North set up for reports (food fish, from 1.11); the week-51
-planned-slaughter notice a draft, overdue; an open harvest plan on TT-01 for Tuesday 22.12 (50 fish, 4.5 kg, its 48 h
+planned-slaughter notice a draft of a harvest called off; an open harvest plan on TT-01 for Tuesday 22.12 (50 fish, 4.5 kg, its 48 h
 fast on 20-21.12) with its week-52 notice a draft, due 17.12; the BKD suspicion in TT-01 and its notice filed by
 telephone. A later chapter that travels past 17.12 or 22.12 sees that notice and that plan overdue, and the plans'
 forecast reads that fast.

@@ -1,7 +1,7 @@
 import uuid
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Prefetch
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
@@ -17,11 +17,13 @@ from farm.stock.dates import titled
 from . import compute, due, exports, labels, periods, services
 from .compute.common import OutsideWarning
 from .forms import (
-    OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
+    LossCategoryForm, LossPlacementForm, OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
     UnitAnswerFormSet,
 )
 from .kinds import EVENTS, SCHEDULED, URGENT, ReportKind
-from .models import ASKED_AT_FILING, OpenQuestion, QuestionStatus, Report
+from .models import (
+    ASKED_AT_FILING, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
+)
 
 STATUSES = [('draft', _('Draft')), ('filed', _('Filed'))]
 
@@ -160,6 +162,88 @@ class OpenQuestionResource(Resource):
                 'answer': L.cell(question.answer or '—',
                                  sub=[day(question.answered_on)] if question.answered_on else []),
             }, L.edit_delete(view, context, question, question.code)) for question in objects]}
+
+
+LOSS_HOW = _('From January 2027 every loss is reported to Fiskeridirektoratet per day, under one of its categories '
+             '(Mattilsynet, “Nye krav til rapportering av tap i oppdrett fra januar 2027”).')
+
+
+class LossCategoryResource(Resource):
+    """Production › Reports › Loss categories: the authority's categories a loss is reported under, with its codes."""
+
+    model = LossCategory
+    form_class = LossCategoryForm
+    name, plural = _('loss category'), _('loss categories')
+    url_prefix = 'loss-categories'
+    search_fields = ['name', 'words', 'official_code']
+    list_template = 'reports/loss_category_list.html'
+    icon = 'list-checks'
+    search_placeholder = _('Search by name, words or code')
+    empty_text = _('The categories the authority takes a loss under.')
+
+    @classmethod
+    def filter_list(cls, request, objects):
+        return objects.prefetch_related(Prefetch('causes', LossPlacement.objects.all())), {'how': LOSS_HOW}
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {
+            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'columns': [L.column('name', _('Category')), L.column('kind', _('Kind of loss')),
+                        L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it')),
+                        L.column('code', _('The authority’s code'))],
+            'rows': [L.row(category.pk, {
+                'name': L.title(view, context, category, str(category)),
+                'kind': L.cell(category.get_kind_display()),
+                'words': L.cell(category.words or '—'),
+                'causes': L.cell(', '.join(str(cause) for cause in category.causes.all()) or '—'),
+                'code': L.cell(category.official_code) if category.official_code
+                else L.cell(chip=L.chip('warning', _('No code yet'))),
+            }, L.edit_delete(view, context, category, str(category))) for category in objects]}
+
+
+class LossPlacementResource(Resource):
+    """Production › Reports › Causes of loss: per cause recorded here, the authority's category it is reported under; one
+    row per cause, seeded, changed only."""
+
+    model = LossPlacement
+    form_class = LossPlacementForm
+    name, plural = _('cause of loss'), _('causes of loss')
+    url_prefix = 'loss-causes'
+    actions = ('change',)
+    search_fields = ['cause', 'category__name', 'basis']
+    list_template = 'reports/loss_placement_list.html'
+    icon = 'list-checks'
+    page_size = 100
+    search_placeholder = _('Search by category or reason')
+    empty_text = _('One row per cause is made by the platform; it is changed, never added or deleted.')
+    PLACED = [('no', _('Not placed')), ('yes', _('Placed'))]
+
+    @classmethod
+    def filter_list(cls, request, objects):
+        chosen = request.GET.get('placed', '')
+        if chosen in dict(cls.PLACED):
+            objects = objects.filter(category__isnull=chosen == 'no')
+        else:
+            chosen = ''
+        return objects.select_related('category'), {'how': LOSS_HOW, 'placed': cls.PLACED, 'chosen_placed': chosen}
+
+    @classmethod
+    def list_filters(cls, view, context):
+        return [L.choice('placed', _('Placed'), context['chosen_placed'], [('', _('All causes')), *context['placed']])]
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {
+            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'columns': [L.column('cause', _('Cause')), L.column('kind', _('Recorded as')),
+                        L.column('category', _('The authority’s category')), L.column('basis', _('Why this category'))],
+            'rows': [L.row(row.pk, {
+                'cause': L.title(view, context, row, str(row.cause_label)),
+                'kind': L.cell(row.get_kind_display()),
+                'category': L.cell(str(row.category)) if row.category_id else L.cell(chip=L.chip('warning', _('Not placed'))),
+                'basis': L.cell(row.basis or '—'),
+            }, L.edit_delete(view, context, row, str(row))) for row in objects]}
 
 
 class ReportResource(Resource):

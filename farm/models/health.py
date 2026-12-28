@@ -19,6 +19,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
+from core import sealing
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel, SealedManager
 
@@ -114,7 +115,15 @@ class Medicine(AuditedModel):
     medicines have none. The strength is a value with its unit, both or neither. The manufacturer is a live
     supplier of medicines and vaccines (a SupplierLink): such a supplier keeps that category while its
     medicines are registered and cannot be deleted while one names it (PROTECT), as a feed's manufacturer.
-    A medicine a treatment used cannot be deleted either (PROTECT): set it inactive."""
+    A medicine a treatment used cannot be deleted either (PROTECT): set it inactive.
+
+    **What a used medicine is stays as it was given** (HLT-3, 28.12.2026): a treatment names its medicine and copies
+    nothing of it, so its kind, how it is given, its substance and its strength (`FIXED`) are fixed once any treatment
+    names it, a voided one too: changing them would rewrite what the fish were given and what the lice report says.
+    Another product is another medicine, and this one is set inactive. Its name, its authorisation number, its notes and
+    a strength that was never given stay open, and its withdrawal rows have a guard of their own."""
+
+    FIXED = ('kind', 'administration', 'active_substance', 'lice_report_code', 'strength_value', 'strength_unit')
 
     Kind, Administration, LiceSubstance, StrengthUnit, Status = (MedicineKind, Administration, LiceSubstance,
                                                                   StrengthUnit, MedicineStatus)
@@ -182,8 +191,28 @@ class Medicine(AuditedModel):
                                                            'report.'))
         _pair_error(self, 'strength_value', 'strength_unit', _('A strength needs its unit, and a unit its strength.'),
                     errors)
+        for name in self._rewritten():
+            errors.setdefault(name, ValidationError(_(
+                'Fixed: treatments were given with this medicine, and this is what the fish got. Add another product as a '
+                'new medicine, and set this one inactive.')))
         if errors:
             raise ValidationError(errors)
+
+    def _rewritten(self):
+        """The FIXED fields whose stored value this one would change although a treatment names the medicine. A value that
+        was never given may be filled in, and the substance written with other capitals."""
+        stored = {} if self._state.adding else Medicine.all_objects.filter(pk=self.pk).values(*self.FIXED).first() or {}
+
+        def plain(value):
+            return value.strip().casefold() if isinstance(value, str) else value
+
+        changed = [name for name in self.FIXED
+                   if stored.get(name) not in (None, '') and plain(stored[name]) != plain(getattr(self, name))]
+        if not changed:
+            return []
+        # as stored, whoever edits: a trial's treatment the person may not read was given with it all the same
+        with sealing.system('the rule that fixes a used medicine: the treatments that name it, wherever they are'):
+            return changed if Treatment.all_objects.filter(medicine=self).exists() else []
 
     @property
     def is_vaccine(self):

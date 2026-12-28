@@ -35,6 +35,7 @@ ADD_SERIES, EDIT_SERIES = 'tasks.add_taskseries', 'tasks.change_taskseries'
 LOCATION = gettext_lazy('Location')
 CHECKLIST = gettext_lazy('Checklist')
 NOTE = gettext_lazy('Note')
+OUT_OF_SIGHT = gettext_lazy('Do not see it')
 # What the activity log keeps of a task, besides its place.
 LOGGED = ['title', 'description', 'category', 'priority', 'status', 'due_date', 'due_time']
 LOGGED_AFTER = ['batch', 'assignees', 'started_by', 'completed_by', 'completion_note', 'cancelled_by', 'cancel_reason']
@@ -242,6 +243,13 @@ def add_note(user, task, body, key=None):
         with audit.source_language():
             audit.record(user, AuditLog.Action.UPDATE, task, {str(NOTE): [None, audit.private(body)]})
         return note
+
+
+def note_out_of_sight(user, record, people):
+    """Logs on a task or a recurring task that it is for people who do not see it, as `user` was told (12b-G7): warned and
+    logged, never blocked, for the work may be meant for someone who is given access tomorrow."""
+    with audit.source_language():
+        audit.record(user, AuditLog.Action.UPDATE, record, {str(OUT_OF_SIGHT): [None, read.names(people)]})
 
 
 # ---- recurring tasks -------------------------------------------------------------------------------------

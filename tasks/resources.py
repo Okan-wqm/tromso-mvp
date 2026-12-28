@@ -29,6 +29,19 @@ FILTERS = ('view', 'q', 'site', 'location', 'assignee', 'priority', 'category', 
 ME = 'me'
 
 
+def say_out_of_sight(request, record):
+    """After a task or a recurring task is saved: names the people it is for who do not see it, to the person who gave it
+    to them, and logs it (12b-G7). `read` as the person looking: who does not see the place is told nothing of it."""
+    record = type(record).objects.filter(pk=record.pk).prefetch_related('assignees').first()
+    blind = read.reaching([record])[record.pk].blind if record is not None else []
+    if blind:
+        services.note_out_of_sight(request.user, record, blind)
+        messages.warning(request, gettext(
+            'Confidential work is done at this place, and these people do not see it: %(names)s. They will not see “%(task)s” '
+            'either. Give it to someone who does, or have them given access to the work.') % {
+                'names': read.names(blind), 'task': record})
+
+
 class TaskChecklist(RowList):
     """A task's checklist, saved as a whole list on its Checklist tab until a line is ticked."""
 
@@ -122,6 +135,10 @@ class TaskResource(Resource):
     @classmethod
     def snapshot(cls, task):
         return services.snapshot(task)
+
+    @classmethod
+    def after_save(cls, request, task, created):
+        say_out_of_sight(request, task)
 
     @classmethod
     def edit_extras(cls, request, task):
@@ -235,6 +252,7 @@ def drawer_context(request, task, here, close_url):
         },
         'note_url': action('note'),
         'is_for_me': services.is_for(user, task),
+        'reached': read.reaching([task])[task.pk] if is_open else None,
     }
 
 
@@ -268,6 +286,7 @@ class TaskSeriesResource(Resource):
     @classmethod
     def after_save(cls, request, series, created):
         services.replan(request.user, series, created=created)
+        say_out_of_sight(request, series)
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -282,6 +301,9 @@ class TaskSeriesResource(Resource):
         for series in objects:
             today = site_today(series.place_site)
             series.next_on = series.next_date(today - timedelta(days=1)) if series.is_active else None
+        reached = read.reaching(objects)
+        for series in objects:
+            series.reached = reached[series.pk]
         return objects, {'state': state, 'tasks_url': ui.url_open(request.user, 'tasks:task_list'),
                          'unplanned': len(read.unplanned())}
 
@@ -296,11 +318,18 @@ class TaskSeriesResource(Resource):
 
     @classmethod
     def list_rows(cls, view, objects, context):
-        from .templatetags.tasks import people, place_context, place_label, rule_text
+        from .templatetags.tasks import out_of_reach, people, place_context, place_label, rule_text
         day = lambda value: formats.date_format(value, 'DATE_FORMAT')     # noqa: E731
         rows = []
+
+        def assignees(names, unreached, seen_by):
+            nobody = None if seen_by else L.chip('warning', gettext('Nobody'))
+            if not names:
+                return L.cell(chip=nobody)
+            return L.cell(names, sub=unreached, chips=[nobody] if nobody else [])
         for series in objects:
             place, names = series.place, people(series.assignees.all())
+            unreached = [str(line) for line in out_of_reach(series.reached)]
             span = [gettext('from %(first)s') % {'first': day(series.starts_on)}]
             if series.ends_on:
                 span.append(gettext('until %(last)s') % {'last': day(series.ends_on)})
@@ -317,7 +346,7 @@ class TaskSeriesResource(Resource):
                 'title': title,
                 'repeats': L.cell(rule_text(series), sub=[' · '.join(span)]),
                 'place': L.cell(place_label(place), sub=[place_context(place)]),
-                'assignees': L.cell(names) if names else L.cell(chip=L.chip('warning', gettext('Nobody'))),
+                'assignees': assignees(names, unreached, series.reached.seen_by),
                 'next': L.cell(day(series.next_on) if series.next_on else '—'),
                 'status': L.cell(chip=L.chip('ok', gettext('Active')) if series.is_active
                                  else L.chip('neutral', gettext('Paused'))),

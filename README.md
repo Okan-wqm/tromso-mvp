@@ -5020,6 +5020,13 @@ does not, since deleting and restoring a recurring task (or its place) steps tha
 recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks, then judges them). The list shows each rule in words ("Every 2 weeks on Monday, Thursday at
 08:00"), the place, the people, the next day and whether it is active.
 
+**People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
+that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
+("Do not see it"); so does booking a tank, starting a trial, replacing a tank or closing who may read it, for the tasks
+already there (`tasks.read.reaching`, `out_of_sight_at`). It is a warning, never a refusal. The list of recurring tasks and
+a task's drawer name them, and those who can no longer read tasks at all; "Nobody" is said when no one is left who does
+both.
+
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
 wait for its tasks (owner decision 7): they keep the link (`DO_NOTHING`), stay in the lists showing "Place
 deleted", and show the place again when it is restored; the confirmation counts them. A recurring task goes

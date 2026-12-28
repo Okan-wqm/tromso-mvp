@@ -46,6 +46,26 @@ class SeriesPagesTests(TasksTestCase):
         return list(Task.objects.filter(series=series).order_by('occurrence_date').values_list('occurrence_date',
                                                                                               flat=True))
 
+    def test_a_recurring_task_whose_people_can_no_longer_read_tasks_says_nobody(self):
+        """12b-G9: its tasks are planned for nobody, and the list named the person as if they came."""
+        series = self.create(assignees=[self.ali.pk, self.kari.pk])
+        lost, nobody = 'Can no longer read tasks: ', 'Nobody'
+        for look in ('classic', 'next'):
+            page = self.client.get(f'{LIST}?ui={look}')
+            self.assertContains(page, 'Ali Kaya, Kari Nord')
+            self.assertNotContains(page, lost)
+        type(self.ali).objects.filter(pk=self.ali.pk).update(is_active=False)
+        for look in ('classic', 'next'):
+            page = self.client.get(f'{LIST}?ui={look}')
+            self.assertContains(page, lost + 'Ali Kaya')
+            self.assertNotContains(page, nobody)
+        self.kari.groups.clear()
+        for look in ('classic', 'next'):
+            page = self.client.get(f'{LIST}?ui={look}')
+            self.assertContains(page, lost + 'Ali Kaya, Kari Nord')
+            self.assertContains(page, nobody)
+        self.assertFalse(read.reaching([series])[series.pk].seen_by)
+
     def test_every_rule_is_created_read_edited_and_deleted(self):
         rules = [
             ('daily', {'interval': '2'}, [self.day(offset) for offset in range(0, HORIZON + 1, 2)]),

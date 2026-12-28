@@ -614,7 +614,7 @@ def _joins(site, paths, why):
 
 
 SEALED_JOINS = {
-    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__attempted_at', 'attempts__outcome'),
+    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__outcome'),
              f'an alarm\'s delivery attempts: {SAME_SEAL}'),
     **_joins('alarms/read.py:listing', ('acknowledgements', 'escalations__level', 'notifications'),
              f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}'),

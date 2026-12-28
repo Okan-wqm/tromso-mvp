@@ -57,6 +57,13 @@ class AtOnceTests(DueTestCase):
         with at(utc_time(11, 4, 11)):
             self.assertTrue(Report.objects.get(pk=report.pk).overdue)
 
+    def test_the_24_hours_are_real_hours_over_the_night_the_clocks_go_back(self):
+        stock.record_escape(self.user, unit=self.m1, batch=self.batch, day=date(2026, 10, 24), count=10, cause='A torn net',
+                            found_time=time(10, 0))                                              # 08:00 UTC, summer time
+        for moment, overdue in ((utc_time(10, 25, 7, 59), False), (utc_time(10, 25, 8), True)):  # 09:00 in Oslo by then
+            with self.subTest(moment), at(moment):
+                self.assertEqual(self.rows(ReportKind.ESCAPE), [(overdue, None)])
+
     def test_an_unexplained_mortality_counts_from_the_day_its_notice_is_owed(self):
         HealthEvent.objects.create(site=self.sea, date=date(2026, 10, 20), kind='mortality')              # owed on 3 November
         for moment, overdue in ((utc_time(11, 4, 22, 59), False), (utc_time(11, 4, 23), True)):

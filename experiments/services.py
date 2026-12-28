@@ -1207,7 +1207,7 @@ def describe_share(share):
     """A share as the activity log keeps it, in English: who, which part, its last day (on the site's clock, as it was
     typed: read back from the database the moment is in UTC, another day on a site west of it), why."""
     grantee = share.user.get_username() if share.user_id else f'role {share.group.name}'
-    last = share.valid_until.astimezone(zone_of(share.experiment.site)).date()
+    last = core_sealing.day_on(share.valid_until, zone_of(share.experiment.site))
     return f'{grantee}: {share.part} until {last.isoformat()} ({share.reason})'
 
 
@@ -1229,7 +1229,7 @@ def share(user, experiment, grantee, parts, until, reason, group=None):
     reason = (reason or '').strip()
     if not reason or not parts or until is None or (grantee is None) == (group is None):
         raise _refused(_('Say who, which parts, until when and why.'))
-    last, longest = until.astimezone(zone_of(experiment.site)).date(), _two_years_on(sealing.today(experiment.site))
+    last, longest = core_sealing.day_on(until, zone_of(experiment.site)), _two_years_on(sealing.today(experiment.site))
     if last > longest:                                                                   # days, on the site's clock
         raise _refused(_('A share lasts at most two years: %(day)s is the last day it can have today.') % {
             'day': date_format(longest, 'DATE_FORMAT')})

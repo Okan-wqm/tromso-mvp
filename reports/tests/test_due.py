@@ -13,7 +13,7 @@ from django.urls import reverse
 from farm.feeding import services as feeding
 from farm.models import Feed, HandlingPlanItem, HealthEvent, Site
 from farm.stock import services as stock
-from farm.tests.helpers import correction_window, role
+from farm.tests.helpers import correction_window, may_record, role
 
 from .. import compute, due, integrity, services
 from ..kinds import ReportKind
@@ -371,8 +371,13 @@ class TheListPageTests(DueTestCase):
         self.hatchery.save()
         page = self.client.get(reverse('reports:report_list'))
         self.assertContains(page, 'Not set up for reports')
-        self.assertContains(page, f'href="{reverse("farm:site_edit", args=[self.hatchery.pk])}">Hatchery (HA)</a>')
         self.assertContains(page, 'no reports-from date')
+        # the link only for who may open the form (COR-7): the name alone for the others
+        link = f'href="{reverse("farm:site_edit", args=[self.hatchery.pk])}">Hatchery (HA)</a>'
+        self.assertNotContains(page, link)
+        self.assertContains(page, '<li>Hatchery (HA) ·')
+        may_record(self.user, 'change_site')
+        self.assertContains(self.client.get(reverse('reports:report_list')), link)
 
 
 class CheckReportsTests(DueTestCase):

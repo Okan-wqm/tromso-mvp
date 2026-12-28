@@ -133,7 +133,6 @@ READS_ALLOWED = {
     ('experiments/design.py', 'Batch'): 2,
     ('experiments/read.py', 'Batch'): 3,
     ('experiments/read.py', 'FeedingRecord'): 3,
-    ('experiments/read.py', 'StockMovement'): 6,
     ('farm/feeding/read.py', 'Batch'): 4,
     ('farm/feeding/read.py', 'StockMovement'): 4,
     ('farm/feeding/views.py', 'Batch'): 6,
@@ -161,7 +160,6 @@ READS_ALLOWED = {
     ('farm/models/harvest.py', 'HarvestRecord'): 1,
     ('farm/models/site.py', 'StockMovement'): 2,
     ('farm/models/stock.py', 'StockMovement'): 2,
-    ('farm/models/tank.py', 'StockMovement'): 2,
     ('farm/models/water_point.py', 'WaterMeasurement'): 1,
     ('farm/resources/feed.py', 'FeedingRecord'): 2,
     ('farm/resources/assignment_tab.py', 'Batch'): 3,
@@ -665,7 +663,7 @@ NON_LITERAL_SQL = {
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "
                                                               'composition (quoted identifiers and literals)'),
-    'sensors/read.py': (4, "the readings' SELECTs, built from module constants only"),
+    'sensors/read.py': (3, "the readings' SELECTs, built from module constants only"),
     'sensors/storage.py': (1, "the storage's catalogue and count SELECTs (_rows), built from literals and the catalogue's "
                               'own view names, quoted'),
 }

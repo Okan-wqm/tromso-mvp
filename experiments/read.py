@@ -36,7 +36,7 @@ from core.people import person_name
 from farm import placements as farm_placements
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import LOST
-from farm.models import Batch, Feed, FeedingRecord, ProtocolBand, StockMovement, System, Tank
+from farm.models import Batch, Feed, FeedingRecord, ProtocolBand, System, Tank
 from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import read as stock_read
@@ -44,7 +44,7 @@ from farm.stock.dates import start_of
 from farm.templatetags.feeding import amount
 
 from . import sealing as experiments_sealing
-from .models import Audience, ExperimentGroup, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status
+from .models import ExperimentGroup, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status
 
 ONE_DAY = timedelta(days=1)
 
@@ -282,8 +282,8 @@ def _survival(rows, units, mine, presence, today):
     of every tank."""
     first = min(cell.first for row in rows for cell in row.cells)
     last = min(max(cell.last for row in rows for cell in row.cells), today)
-    stored = list(StockMovement.objects.filter(
-        unit_id__in=list(units), batch_id__in=mine, operation__is_deleted=False, operation__date__gte=first,
+    stored = list(stock_read.live_lines().filter(
+        unit_id__in=list(units), batch_id__in=mine, operation__date__gte=first,
         operation__date__lte=last).exclude(count_delta=0).order_by('operation__date', 'operation__created_at', 'pk')
         .values_list('unit_id', 'batch_id', 'operation_id', 'pair', 'operation__date', 'kind', 'reason', 'count_delta'))
     ends = {}                          # (transfer, pair) -> its two units, or the one that is a tank of the experiment
@@ -563,10 +563,10 @@ def _transfers(placed, today):
     for cell in placed:
         by_unit.setdefault(cell.unit.pk, []).append(cell)
     kinds = (MovementKind.TRANSFER_OUT, MovementKind.TRANSFER_IN)
-    touching = (StockMovement.objects.filter(kind__in=kinds, unit_id__in=list(by_unit), operation__is_deleted=False,
-                                             operation__date__gte=min(cell.first for cell in placed),
-                                             operation__date__lte=today).values('operation_id'))
-    lines = (StockMovement.objects.filter(kind__in=kinds, operation_id__in=touching)
+    touching = (stock_read.live_lines().filter(kind__in=kinds, unit_id__in=list(by_unit),
+                                               operation__date__gte=min(cell.first for cell in placed),
+                                               operation__date__lte=today).values('operation_id'))
+    lines = (stock_read.live_lines().filter(kind__in=kinds, operation_id__in=touching)
              .values_list('operation_id', 'pair', 'operation__date', 'unit_id', 'kind', 'count_delta'))
     moves = {}
     for operation_id, pair, day, unit_id, kind, delta in lines:
@@ -685,11 +685,11 @@ def leaving(experiment, rows):
     (`services._end_bookings`)."""
     units = [row.unit for row in rows]
     if not units:
-        return Leaving([], [], experiment.audience != Audience.OPEN)
+        return Leaving([], [], experiment.audience in experiments_sealing.barred_audiences(False))
     stock = stock_read.stock_of(units)
     fish = [(unit.code, share.count, share.batch.code) for unit in units if unit.pk in stock
             for share in stock[unit.pk].shares]
-    confidential = experiment.audience != Audience.OPEN
+    confidential = experiment.audience in experiments_sealing.barred_audiences(False)
     if not confidential:
         return Leaving(fish, [], False)
     day = experiments_sealing.today(experiment.site)                      # a tank leaves yesterday at the earliest

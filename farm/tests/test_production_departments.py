@@ -223,7 +223,8 @@ class DepartmentStatusTests(ProductionDepartmentTestCase):
         self.assertEqual(AuditLog.objects.filter(entity_id=str(self.closed.pk)).latest('created_at').changes['Status'],
                          [message('Active'), message('Inactive')])
         for ui in ('classic', 'next'):
-            self.assertContains(self.client.get(reverse('farm:productiondepartment_list'), {'ui': ui}), 'HB · Inactive')
+            page = self.client.get(reverse('farm:productiondepartment_list'), {'ui': ui}).content.decode()
+            self.assertIn('HB · Inactive', page.replace('\\u00b7', '·'), ui)          # the island's props are JSON
         self.assertEqual(self.client.get(self.edit).context['form']['status'].value(), 'inactive')
         self.client.post(self.edit, production_department_data(self.bergen, name='Hall B', code='HB', status='active', version='2'))
         self.closed.refresh_from_db()
@@ -238,7 +239,7 @@ class DepartmentStatusTests(ProductionDepartmentTestCase):
     def test_not_offered_for_a_new_unit_or_system_and_kept_by_those_in_it(self):
         inside = System.objects.create(name='Loop', code='LP', site=self.bergen, production_department=self.closed)
         unit = Tank.objects.create(production_department=self.closed, name='Tank 1', code='T-1', kind='tank', shape='circular',
-                                   diameter=4, depth=2)
+                                   water_type='freshwater', material='fiberglass', diameter=4, depth=2, max_density_kg_m3=25)
         self.close()
         self.assertEqual(self.offered('farm:tank_create', 'production_department'), {self.hall})
         self.assertEqual(self.offered('farm:system_create', 'production_department'), {self.hall})

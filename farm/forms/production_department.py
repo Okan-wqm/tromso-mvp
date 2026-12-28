@@ -41,7 +41,8 @@ class ProductionDepartmentForm(CodedFormMixin, TabbedForm):
             # A department a deleted site left without a site (from before F-212) is put on one now: chosen once,
             # the first time it has one.
             site.disabled, site.required = False, True
-        self.fields['status'].required = False                      # a page opened before the field came holds none: kept
+        if self.is_bound and self.add_prefix('status') not in self.data:
+            self.fields['status'].disabled = True                   # a page opened before the field came: kept as it is
         # Anyone who can sign in; the person already chosen stays offered after their account is deactivated.
         self.fields['manager'].queryset = get_user_model().objects.filter(
             Q(is_active=True) | Q(pk=self.instance.manager_id)).order_by('username')
@@ -51,6 +52,3 @@ class ProductionDepartmentForm(CodedFormMixin, TabbedForm):
         if editor is None or not (editor.has_perm('hr.all_employee') or editor.has_perm('hr.change_officedepartment')):
             self.fields['manager'].disabled = True
             self.fields['manager'].help_text = _('Chosen by the people who administer HR.')
-
-    def clean_status(self):
-        return self.cleaned_data.get('status') or self.instance.status

@@ -25,6 +25,8 @@ export interface RosterCell {
   /** an empty plannable day: its new plan's page and the link's words ("Plan this day") */
   add?: { href: string; label: string } | null;
   holiday?: string | null;
+  /** a day the viewer sees and may not plan (their own): never selected by the paint */
+  fixed?: boolean;
   /** the plan's note, sent only to the person it is for and to who plans */
   note?: string | null;
   /** the rules' findings for the day, in words; `blocks` when one refuses the plan */
@@ -110,7 +112,7 @@ export function RosterGrid({ label, employeeHead, hoursHead, days, rows, paint, 
 
   const content = (row: RosterRow, cell: RosterCell, day: RosterDay) => {
     const chip = cell.chip ? <span className="ui-roster-plan" data-kind={cell.chip.kind} data-tone={cell.chip.tone ?? undefined}>{cell.chip.text}</span> : null;
-    if (painting && cell.key) {
+    if (painting && cell.key && !cell.fixed) {
       const on = selected.includes(cell.key);
       return (
         <button type="button" className="ui-roster-pick" aria-pressed={on}

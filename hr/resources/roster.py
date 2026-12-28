@@ -65,7 +65,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
     def filter_list(cls, request, objects):
         week = objects
         for row in week.rows:
-            row.may_change = cls.allowed(request, row, 'change')      # nobody edits their own plan (allowed)
+            row.may_change = cls.allowed(request, row, 'change')      # nobody plans their own days (allowed)
         return week.rows, {'week': week, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                            'chosen_department': request.GET.get('department', ''),
                            'shifts': cls.shifts(), 'crew': cls.crew(request, week)}
@@ -173,13 +173,14 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             elif item.state == 'off':
                 chip = {'kind': 'off', 'text': words('Off'), 'tone': None, 'title': None}
             found = {'key': f'{row.employee.pk}:{item.day.isoformat()}', 'chip': chip, 'href': None, 'add': None,
+                     'fixed': not row.may_change,
                      'holiday': item.holiday.name if item.holiday else None,
                      'note': item.assignment.note or None if item.assignment is not None and services.may_read_note(
                          request.user, item.assignment, context['can_change']) else None,
                      'finding': item.finding_text or None, 'blocks': bool(item.blocks)}
-            if item.assignment is not None and context['can_change'] and cls.allowed(request, item.assignment, 'change'):
+            if item.assignment is not None and context['can_change'] and row.may_change:
                 found['href'] = mounted('hr:shiftassignment_edit', item.assignment.pk)
-            elif chip is None and context['can_add']:
+            elif chip is None and context['can_add'] and row.may_change:
                 found['add'] = {'href': f"{mounted('hr:shiftassignment_create')}?employee={row.employee.pk}"
                                         f"&day={item.day.isoformat()}", 'label': words('Plan this day')}
             return found
@@ -231,6 +232,9 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             'line': {'text': text, 'links': links},
             'grid': {'label': str(cls.title(view.mount)), 'employeeHead': words('Employee'), 'hoursHead': words('Planned (h)'),
                      'days': [day_head(day) for day in week.days], 'rows': rows, 'paint': paint},
+            'notices': {'title': words('What the marks say'), 'rows': [
+                {'key': str(index), 'name': name, 'text': f'{when}: {said}'}
+                for index, (name, when, said) in enumerate(week.notices)]} if week.notices else None,
             'empty': None if rows else {'title': nothing['title'], 'text': nothing['text']},
             'crew': crew_props,
         }

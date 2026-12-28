@@ -13,7 +13,7 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.dates import company_zone, on_clock_or_earlier
+from core.dates import company_zone, on_clock_or_earlier, weekday_day
 from core.models import in_tree_order
 from core.navigation import Badge
 from farm.clocks import clocks
@@ -272,6 +272,16 @@ class Week:
         return self.days[-1]
 
     @property
+    def notices(self):
+        """[(person, when, what)] of every mark on the page, in words: a mark in a cell has room for a sign only, and its
+        sentence behind the pointer is not there on a phone or on paper."""
+        found = []
+        for row in self.rows:
+            found += [(row.employee.full_name, weekday_day(cell.day), cell.finding_text) for cell in row.cells if cell.findings]
+            found += [(row.employee.full_name, _('the week'), rules.text(item)) for item in row.week_findings]
+        return found
+
+    @property
     def previous(self):
         return self.start - timedelta(days=7)
 
@@ -337,11 +347,11 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         for day in days:
             cell = Cell(day, visible=day in reach, assignment=mine.get(day) if day in reach else None,
                         holiday=holiday_of.get(day) if day in reach else None, on_leave=day in reach and day in away)
-            cell.findings = [item for item in found if item.day == day and day in reach]
+            cell.findings = [item for item in found if item.day == day and day in reach and item.code not in rules.OF_THE_WEEK]
             cells.append(cell)
         total = rules.week_minutes(planned, start, away)      # `planned` holds only the days the viewer reaches
         rows.append(Row(employee, head.department if head is not None else None, cells, total,
-                        [item for item in found if item.code == rules.WEEK_HOURS]))
+                        [item for item in found if item.code in rules.OF_THE_WEEK]))
     return Week(start, days, rows, len(rows), paginator.count, shown.number, paginator.num_pages)
 
 

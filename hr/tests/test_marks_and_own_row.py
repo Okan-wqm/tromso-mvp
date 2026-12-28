@@ -14,6 +14,55 @@ from .helpers_people import employee, place
 from .helpers_plan import MON, TUE, WED, PlanCase, at, d
 
 
+class MarksInWordsTests(PlanCase):
+    def test_each_mark_of_the_page_is_said_under_the_table(self):
+        self.raw(MON, self.late)
+        self.raw(TUE, self.early)                     # 7 hours of rest
+        self.settings(standard_week_minutes=600)
+        self.client.force_login(self.lead)
+        short, long = 'The rest since the last shift is shorter than the minimum.', 'The week is longer than the standard week.'
+        page = self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat()}).content.decode()
+        listed = page[page.index('What the marks say'):]
+        self.assertIn(f'<strong>Ola Haugland</strong>, Tue 03.03.2026: {short}', listed)
+        self.assertIn(f'<strong>Ola Haugland</strong>, the week: {long}', listed)
+        props = self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat(), 'ui': 'next'}).context['props']
+        self.assertEqual([(row['name'], row['text']) for row in props['notices']['rows']],
+                         [('Ola Haugland', f'Tue 03.03.2026: {short}'), ('Ola Haugland', f'the week: {long}')])
+
+    def test_a_week_without_marks_has_no_list(self):
+        self.client.force_login(self.lead)
+        self.assertNotContains(self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat()}), 'What the marks say')
+
+
+class OnesOwnRowTests(PlanCase):
+    """The lead works in their own department: they plan and correct the others, never themself."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = employee('E-60', '', '', user=self.lead)
+        place(self.me, self.dept_a)
+        self.client.force_login(self.lead)
+
+    def test_no_day_of_ones_own_is_offered_for_planning(self):
+        page = self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat()}).content.decode()
+        self.assertNotIn(f'data-cell="{self.me.pk}:', page)
+        self.assertNotIn(f'?employee={self.me.pk}&', page)
+        self.assertIn(f'data-cell="{self.person.pk}:', page)
+        rows = self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat(), 'ui': 'next'}).context['props']['grid']['rows']
+        cells = {row['key']: row['cells'][0] for row in rows}
+        self.assertEqual((cells[str(self.me.pk)]['fixed'], cells[str(self.me.pk)]['add']), (True, None))
+        self.assertFalse(cells[str(self.person.pk)]['fixed'])
+        self.assertIsNotNone(cells[str(self.person.pk)]['add'])
+
+    def test_ones_own_hours_have_no_correct_and_no_void(self):
+        mine = AttendanceRecord.objects.create(employee=self.me, clock_in=at(WED, 6), clock_out=at(WED, 11), via='self')
+        theirs = AttendanceRecord.objects.create(employee=self.person, clock_in=at(WED, 6), clock_out=at(WED, 11), via='self')
+        page = self.client.get(reverse('hr:production_attendancerecord_list')).content.decode()
+        for name in ('edit', 'delete'):
+            self.assertNotIn(reverse(f'hr:production_attendancerecord_{name}', args=[mine.pk]), page)
+            self.assertIn(reverse(f'hr:production_attendancerecord_{name}', args=[theirs.pk]), page)
+
+
 class NamedByItsClockTests(PlanCase):
     def test_a_stretch_and_its_log_say_the_time_of_the_page(self):
         Site.objects.filter(pk=self.dept_a.site_id).update(timezone='Europe/Oslo')

@@ -19,6 +19,7 @@ REST_SHORT = 'rest_short'
 WEEK_HOURS = 'week_hours'
 CONSECUTIVE_DAYS = 'consecutive_days'
 HOLIDAY_WORK = 'holiday_work'
+OF_THE_WEEK = (WEEK_HOURS,)            # about the whole week, not a day of it: said beside the week's total
 
 
 # What a finding says, one sentence per code (msgids: the log stores them in English, a page shows them translated).

@@ -1373,9 +1373,13 @@ class Combined:
         return self.message()
 
     def key(self):
-        # The batch by its code: a batch the operation itself stocks has a new id each time it is sent.
+        # The batch by its code: a batch the operation itself stocks has a new id each time it is sent; so has the
+        # medicine that batch came with (HLT-2), named by what it says.
+        given = self.withdrawal.treatment
+        cause = (f'before:{given.medicine_id}:{given.end_date}' if given is not None and given.before_batch_id
+                 else source_key(self.withdrawal.source))
         return (f'combined:{self.batch.code}:{self.unit.pk}:{self.until}:{self.approximate}:'
-                f'{source_key(self.withdrawal.source)}:{self.withdrawal.via_unit}:{self.withdrawal.via_batch}')
+                f'{cause}:{self.withdrawal.via_unit}:{self.withdrawal.via_batch}')
 
     def message(self):
         """Who the fish wait with: the held fish they are combined with and where; or, when the operation made them

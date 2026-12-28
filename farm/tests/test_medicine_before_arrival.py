@@ -21,7 +21,7 @@ from ..health import read as health_read, services, withdrawal
 from ..models import Batch, StockOperation, Treatment, WithdrawalAcknowledgement
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import make_facility, may_record
+from .helpers import make_facility, may_record, minimum_withdrawal
 from .test_health import HealthTestCase
 from .test_stock import DialogTests
 
@@ -130,6 +130,7 @@ class HeldTests(BeforeArrivalTestCase):
         with self.assertRaises(ValidationError):
             self.harvest(operation.movements.get().batch)
 
+    @minimum_withdrawal(0)                      # the days of rule 8 alone: no temperature is recorded here
     def test_not_known_holds_as_an_unknown_end_and_is_then_listed_as_unresolved(self):
         batch = self.bring('unknown')
         [hold] = self.held(self.t2)
@@ -151,7 +152,9 @@ class HeldTests(BeforeArrivalTestCase):
                       '(Production units).', notes)
         self.assertIsNotNone(self.harvest(batch).pk)                            # it holds nobody
         Batch.objects.filter(pk=self.batch.pk).update(medicine_before='')
-        StockOperation.objects.filter(movements__batch=self.batch).update(date=self.day(unknown_withdrawal_days() + 1))
+        with withdrawal_gate.opened('test fixture: the batch came long ago'):
+            StockOperation.objects.filter(movements__batch=self.batch).update(
+                date=self.day(unknown_withdrawal_days() + 1))
         self.assertIn(NO_WITHDRAWAL, self.assess(self.batch, self.t1).notes)    # too long ago to matter
 
 
@@ -177,7 +180,7 @@ class NotThisFarmsTreatmentTests(BeforeArrivalTestCase):
         self.assertEqual((row['last_day_url'], row['paperwork_url'], row['take_url'], row['source']), ('', '', '', ''))
 
     def test_an_in_feed_medicine_given_before_covers_no_feeding_here(self):
-        medicine = self.medicine('Florfenicol', days=7, administration='in_feed', kind='antibiotic')
+        medicine = self.medicine('Florfenicol', days=7, administration='in_feed', kind='antibacterial')
         self.bring(medicine=medicine, last_ago=1, came_ago=1)
         record = type('Feeding', (), {'date': self.day(1), 'unit_id': self.t2.pk})
         self.assertFalse(withdrawal.covered(record))
@@ -213,7 +216,8 @@ class CorrectedTests(BeforeArrivalTestCase):
 
     def test_a_second_medicine_is_added_and_the_later_end_holds(self):
         batch = self.bring(medicine=self.medicine(days=7))
-        self.correct(batch, 'given', self.medicine('Florfenicol', days=30, administration='in_feed', kind='antibiotic'), 5)
+        self.correct(batch, 'given', self.medicine('Florfenicol', days=30, administration='in_feed',
+                                                   kind='antibacterial'), 5)
         self.assertEqual(sorted(self.held_until()), [self.day(-5), self.day(-26)])
 
     def test_a_wrong_medicine_is_voided_whatever_its_age_and_the_question_is_open_again(self):

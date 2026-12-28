@@ -89,9 +89,9 @@ def draw(chart, title):
         line = ' '.join(f'{_number(px)},{_number(y(b.avg))}' for px, b in middle)
         parts.append(f'<polyline class="chart-line" points="{line}"/>')
         for px, b in middle:
-            if b.role == 'backup' or b.origin == read.SYSTEM_SENSOR:
+            if b.other:
                 parts.append(f'<circle class="chart-other-source" cx="{_number(px)}" cy="{_number(y(b.avg))}" r="2.5">'
-                             f'<title>{escape(_("From the backup or the system’s channel"))}</title></circle>')
+                             f'<title>{escape(other_text(chart))}</title></circle>')
     for at, value, _source in chart.samples:
         parts.append(f'<circle class="chart-sample" cx="{_number(x(at))}" cy="{_number(y(float(value)))}" r="4">'
                      f'<title>{escape(_("Sample"))}: {escape(formats.localize(value))}</title></circle>')
@@ -111,9 +111,54 @@ def draw(chart, title):
     return ''.join(parts)
 
 
+def other_text(chart):
+    """The word for a bucket not (only) from the place's first probe (`read.Bucket.other`)."""
+    if any(bucket.other_point for bucket in chart.buckets):
+        return str(_('From another point, the backup or the system’s channel'))
+    return str(_('From the backup or the system’s channel'))
+
+
+def _where(chart, segment):
+    """Where a segment's probe is, for the target's chart: a point of the target by its name, another place in full; with
+    the scale of a pH that is not on NBS."""
+    place = segment.binding.target
+    owner = getattr(chart.target, 'owner', chart.target)            # a point's chart: of its unit or its system
+    name = place.name if getattr(place, 'owner', None) == owner else str(place)
+    return f'{name} ({messages.PH_SCALES[segment.ph_scale]})' if segment.ph_scale else name
+
+
+def _beside(chart):
+    """[Beside] the chart must name: what another place of the target (or the same on another pH scale) measured while the
+    probe drawn spoke. A backup beside the primary of its own point says nothing new of the place and is left out."""
+    def spot(segment):
+        return segment.binding.target, segment.ph_scale
+    return [item for item in chart.beside
+            if not any(each.order < item.segment.order and spot(each) == spot(item.segment) for each in chart.segments)]
+
+
+def places_note(chart):
+    """Which point the line is and what the target's other places measured beside it, their lowest and highest over the
+    window; '' when nothing was left out. A unit is judged by the worst fresh value of its places (farm.water.read
+    `worst_fresh`), so a low oxygen at the drain is on no line but must be said (MON-2)."""
+    left = {}
+    for item in _beside(chart):
+        low, high = left.get(_where(chart, item.segment), (item.vmin, item.vmax))
+        left[_where(chart, item.segment)] = min(low, item.vmin), max(high, item.vmax)
+    if not left:
+        return ''
+    drawn = list(dict.fromkeys(_where(chart, segment) for segment in sorted(
+        {segment for bucket in chart.buckets for segment in bucket.segments}, key=lambda each: (each.order, each.start))))
+    others = []
+    for name, (low, high) in left.items():
+        words = _('%(place)s, %(low)s to %(high)s') if low != high else _('%(place)s, %(low)s')
+        others.append(words % {'place': name, 'low': _amount(chart, low), 'high': _amount(chart, high)})
+    return _('Drawn: %(drawn)s. Also measured, not drawn: %(others)s.') % {
+        'drawn': ', '.join(drawn), 'others': '; '.join(others)}
+
+
 def notes(chart):
     """What the person should know to read the chart right, translated."""
-    found = []
+    found = [note for note in (places_note(chart),) if note]
     if chart.reduced:
         found.append(_('A channel that stores a value when it moves counts the values it did not store at the row that '
                        'closes their run: less than two heartbeats late.'))
@@ -189,7 +234,7 @@ def data(chart, title, bands=None):
 
     quantity = chart.quantity
     buckets = chart.buckets
-    demo = demo_channels({b.channel_no for b in buckets})
+    demo = demo_channels({number for b in buckets for number in b.channels})
     return {
         'head': head_text(chart, title), 'title': str(title),
         'quantity': {'code': quantity.code, 'label': str(quantity.label), 'unit': quantity.unit,
@@ -202,11 +247,11 @@ def data(chart, title, bands=None):
                     'avg': [b.avg for b in buckets], 'min': [b.vmin for b in buckets], 'max': [b.vmax for b in buckets],
                     'n': [b.n for b in buckets], 'channel': [b.channel_no for b in buckets],
                     'role': [b.role for b in buckets], 'origin': [b.origin for b in buckets],
-                    'other': [b.role == 'backup' or b.origin == read.SYSTEM_SENSOR for b in buckets],
-                    'simulated': [b.channel_no in demo for b in buckets]},
+                    'other': [b.other for b in buckets],
+                    'simulated': [not demo.isdisjoint(b.channels) for b in buckets]},
         'simulated': bool(demo), 'simulated_text': str(_('Simulated values')) if demo else '',
-        # a bucket from a backup channel or from the system's channel (`other`) is drawn as such, as `draw` does
-        'other_text': str(_('From the backup or the system’s channel')),
+        # a bucket from a backup, another point or the system's channel (`other`) is drawn as such, as `draw` does
+        'other_text': other_text(chart),
         'said': said(chart), 'gap_text': str(gap_text(chart)),
         'gaps': [[_epoch(start), _epoch(end)] for start, end in chart.gaps],
         'samples': [{'at': _epoch(at), 'value': float(value), 'source': source} for at, value, source in chart.samples],

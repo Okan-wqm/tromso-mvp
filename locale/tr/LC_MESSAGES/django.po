@@ -1703,6 +1703,14 @@ msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
 
 #, python-format
+msgid "%(place)s, %(low)s"
+msgstr "%(place)s, %(low)s"
+
+#, python-format
+msgid "%(place)s, %(low)s to %(high)s"
+msgstr "%(place)s, %(low)s ile %(high)s arası"
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlandı"
 
@@ -3004,6 +3012,13 @@ msgid "A flow can be stated for an inlet or an outlet only."
 msgstr "Debi yalnızca bir giriş veya çıkış için belirtilebilir."
 
 msgid ""
+"A gateway signs in to the broker with this name (a sensor credential has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"Bir ağ geçidi broker’a bu adla giriş yapıyor (bir sensör kimlik bilgisi bu adı kullanıyor): "
+"broker ikisinden birini reddederdi. Başka bir ad seçin."
+
+msgid ""
 "A group has fewer than two replicates: its variation within the group cannot be told from the "
 "difference between groups."
 msgstr "Bir grubun ikiden az tekrarı var: grup içi değişim, gruplar arası farktan ayırt edilemez."
@@ -3851,6 +3866,17 @@ msgstr "Aşılama bir aşıyla yapılır."
 msgid "A vaccine is given as a vaccination, and a vaccination with a vaccine."
 msgstr "Aşı aşılama olarak verilir, aşılama da aşıyla."
 
+#, python-format
+msgid ""
+"A value is fresh for %(seconds)s seconds only, and this device’s next one may come after "
+"%(enough)s: values that arrive in time will show as “no recent data”, and an alarm on it will "
+"come and go. More heartbeats (3 is the usual) or a longer heartbeat avoid it."
+msgstr ""
+"Bir değer yalnızca %(seconds)s saniye taze kalıyor, bu cihazın bir sonraki değeri ise %(enough)s "
+"saniye sonra gelebilir: zamanında gelen değerler “güncel veri yok” diye görünür ve buna bağlı bir"
+" alarm gelip gider. Daha çok kalp atışı (olağanı 3) veya daha uzun bir kalp atışı aralığı bunu "
+"önler."
+
 msgid ""
 "A value is fresh while both its own time on the device and its arrival here are no older than its"
 " channel’s own number of heartbeats (3 unless the channel is set otherwise). A stale value is not"
@@ -3888,6 +3914,14 @@ msgid ""
 msgstr ""
 "Broker’da ya da burada veritabanı için beklemiş, kendi zamanı olmayan bir değer eskidir: şimdi "
 "geldi, ama ne zaman ölçüldüğünü kimse bilmiyor."
+
+#, python-format
+msgid ""
+"A value will count as fresh for %(new)s (until now %(old)s): for that long after the last value "
+"nothing says “no recent data” and no alarm tells that new ones stopped."
+msgstr ""
+"Bir değer %(new)s boyunca taze sayılacak (şimdiye kadar %(old)s): son değerden sonra bu süre "
+"boyunca hiçbir yerde “güncel veri yok” yazmaz ve yenilerinin kesildiğini hiçbir alarm bildirmez."
 
 msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "Uyarı ya da kritik bir değer alarm açar (Şirket › Alarmlar)."
@@ -7587,6 +7621,10 @@ msgstr "Taslak: hazırlanıyor. Etkin: atanabilir. Emekli: okunduğu günler iç
 msgid "Draw"
 msgstr "Çiz"
 
+#, python-format
+msgid "Drawn: %(drawn)s. Also measured, not drawn: %(others)s."
+msgstr "Çizilen: %(drawn)s. Ayrıca ölçülen, çizilmeyen: %(others)s."
+
 msgid "Drum diameter"
 msgstr "Tambur çapı"
 
@@ -9411,6 +9449,9 @@ msgstr "Bir saturometreden (toplam çözünmüş gaz)."
 msgid "From and to"
 msgstr "Başlangıç ve bitiş"
 
+msgid "From another point, the backup or the system’s channel"
+msgstr "Başka bir noktadan, yedekten veya sistemin kanalından"
+
 msgid "From end to end; each end is a half circle as wide as the tank."
 msgstr "Uçtan uca; her uç, tank genişliğinde bir yarım dairedir."
 
@@ -10778,6 +10819,9 @@ msgstr "Hazır değil: %(problems)s"
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Kaynak belirtmeyen tartımın kaynağıdır: saklanır."
+
+msgid "It may count as fresh for that long"
+msgstr "Bu kadar süre taze sayılabilir"
 
 #, python-format
 msgid "It operates %(count)d slaughter facility: keep “%(category)s” ticked."
@@ -13371,6 +13415,9 @@ msgstr[1] ""
 "Bu balıklar için ölçülen hiçbir şey, varsayılan sıcaklıkla sayılan %(count)d günü sınırlamıyor: "
 "sayılan ilk günden %(days)d gün önce, %(from)s tarihinden boşlukların başına kadar onlar için "
 "hiçbir şey ölçülmedi."
+
+msgid "Nothing measured here yet"
+msgstr "Burada henüz ölçüm yok"
 
 msgid "Nothing needs attention"
 msgstr "Dikkat gerektiren bir şey yok"
@@ -18003,6 +18050,10 @@ msgstr "Kanal %(moment)s tarihinden beri atanmış: bir taşıma bundan sonra ba
 msgid "The channel is not bound anywhere now."
 msgstr "Kanal şu anda hiçbir yere atanmamış."
 
+#, python-format
+msgid "The channel was at %(place)s until %(moment)s: a move starts then or later."
+msgstr "Kanal %(moment)s tarihine kadar %(place)s yerindeydi: taşıma o anda veya daha sonra başlar."
+
 msgid "The channel was in maintenance."
 msgstr "Kanal bakımdaydı."
 
@@ -18606,6 +18657,13 @@ msgstr ""
 "alındığı zamanla değiştirir: değerler doğru kalır ve ileri giden bir cihaz saati en fazla "
 "\"%(seconds)d sn'den fazla ileri\" uyarısına ulaşır. %(levels)s yalnızca geride olan bir saatle "
 "ulaşılır."
+
+msgid ""
+"The ingest service signs in to the broker with this name (a connection has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"Veri alım servisi broker’a bu adla giriş yapıyor (bir bağlantı bu adı kullanıyor): broker "
+"ikisinden birini reddederdi. Başka bir ad seçin."
 
 msgid ""
 "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
@@ -20485,6 +20543,9 @@ msgstr "Bu partinin zaten bir üretim planı var."
 msgid "This batch has been voided."
 msgstr "Bu parti iptal edildi."
 
+msgid "This board was deleted, so no unit is shown."
+msgstr "Bu pano silindi, bu yüzden hiçbir birim gösterilmiyor."
+
 msgid "This cause has a row already."
 msgstr "Bu nedenin zaten bir satırı var."
 
@@ -20857,6 +20918,9 @@ msgstr "En az bir su ortamı işaretleyin."
 
 msgid "Tick at least one weekday."
 msgstr "En az bir hafta günü işaretleyin."
+
+msgid "Tick it only when that is meant. The activity log marks it as critical."
+msgstr "Yalnızca bilerek yapıyorsanız işaretleyin. Etkinlik kaydı bunu kritik olarak işaretler."
 
 msgid "Tick it only when the amount is right, e.g. for fry that are fed more."
 msgstr "Yalnızca miktar doğruysa işaretleyin, örn. daha çok yemlenen yavrular için."

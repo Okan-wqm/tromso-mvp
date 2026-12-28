@@ -1689,6 +1689,14 @@ msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
 
 #, python-format
+msgid "%(place)s, %(low)s"
+msgstr "%(place)s, %(low)s"
+
+#, python-format
+msgid "%(place)s, %(low)s to %(high)s"
+msgstr "%(place)s, %(low)s til %(high)s"
+
+#, python-format
 msgid "%(planned)s planned"
 msgstr "%(planned)s planlagt"
 
@@ -2980,6 +2988,13 @@ msgid "A flow can be stated for an inlet or an outlet only."
 msgstr "En vannføring kan bare oppgis for et innløp eller et utløp."
 
 msgid ""
+"A gateway signs in to the broker with this name (a sensor credential has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"En gateway logger inn på brokeren med dette navnet (en sensorlegitimasjon har det): brokeren "
+"ville avvist en av de to. Velg et annet."
+
+msgid ""
 "A group has fewer than two replicates: its variation within the group cannot be told from the "
 "difference between groups."
 msgstr ""
@@ -3833,6 +3848,16 @@ msgstr "En vaksinasjon gis med en vaksine."
 msgid "A vaccine is given as a vaccination, and a vaccination with a vaccine."
 msgstr "En vaksine gis som vaksinasjon, og en vaksinasjon med en vaksine."
 
+#, python-format
+msgid ""
+"A value is fresh for %(seconds)s seconds only, and this device’s next one may come after "
+"%(enough)s: values that arrive in time will show as “no recent data”, and an alarm on it will "
+"come and go. More heartbeats (3 is the usual) or a longer heartbeat avoid it."
+msgstr ""
+"En verdi er fersk i bare %(seconds)s sekunder, og enhetens neste kan komme etter %(enough)s: "
+"verdier som kommer i tide, vises som «ingen ferske data», og en alarm på dem vil komme og gå. "
+"Flere hjerteslag (3 er det vanlige) eller et lengre hjerteslag unngår det."
+
 msgid ""
 "A value is fresh while both its own time on the device and its arrival here are no older than its"
 " channel’s own number of heartbeats (3 unless the channel is set otherwise). A stale value is not"
@@ -3870,6 +3895,14 @@ msgid ""
 msgstr ""
 "En verdi som ventet hos brokeren, eller her på databasen, uten eget tidspunkt, er utdatert: den "
 "kom nå, men ingen vet når den ble målt."
+
+#, python-format
+msgid ""
+"A value will count as fresh for %(new)s (until now %(old)s): for that long after the last value "
+"nothing says “no recent data” and no alarm tells that new ones stopped."
+msgstr ""
+"En verdi vil regnes som fersk i %(new)s (til nå %(old)s): så lenge etter den siste verdien sier "
+"ingenting «ingen ferske data», og ingen alarm sier at det ikke kommer nye."
 
 msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "En advarsel eller en kritisk verdi utløser en alarm (Selskap › Alarmer)."
@@ -7560,6 +7593,10 @@ msgstr ""
 msgid "Draw"
 msgstr "Tegn"
 
+#, python-format
+msgid "Drawn: %(drawn)s. Also measured, not drawn: %(others)s."
+msgstr "Tegnet: %(drawn)s. Også målt, ikke tegnet: %(others)s."
+
 msgid "Drum diameter"
 msgstr "Trommeldiameter"
 
@@ -9370,6 +9407,9 @@ msgstr "Fra et saturometer (total løst gass)."
 msgid "From and to"
 msgstr "Fra og til"
 
+msgid "From another point, the backup or the system’s channel"
+msgstr "Fra et annet punkt, reserven eller systemets kanal"
+
 msgid "From end to end; each end is a half circle as wide as the tank."
 msgstr "Fra ende til ende; hver ende er en halvsirkel like bred som karet."
 
@@ -10730,6 +10770,9 @@ msgstr "Den er ikke klar: %(problems)s"
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Den er kilden til en veiing som ikke oppgir noen: den beholdes."
+
+msgid "It may count as fresh for that long"
+msgstr "Den kan regnes som fersk så lenge"
 
 #, python-format
 msgid "It operates %(count)d slaughter facility: keep “%(category)s” ticked."
@@ -13328,6 +13371,9 @@ msgstr[1] ""
 "Ingenting målt for denne fisken begrenser %(count)d dager som telles med den antatte "
 "temperaturen: ingenting ble målt for den fra %(from)s, %(days)d dager før den første dagen som "
 "telles, til starten av hullene."
+
+msgid "Nothing measured here yet"
+msgstr "Ingenting målt her ennå"
 
 msgid "Nothing needs attention"
 msgstr "Ingenting trenger oppfølging"
@@ -17949,6 +17995,10 @@ msgstr "Kanalen er knyttet siden %(moment)s: en flytting starter etter det."
 msgid "The channel is not bound anywhere now."
 msgstr "Kanalen er ikke knyttet noe sted nå."
 
+#, python-format
+msgid "The channel was at %(place)s until %(moment)s: a move starts then or later."
+msgstr "Kanalen var ved %(place)s til %(moment)s: en flytting starter da eller senere."
+
 msgid "The channel was in maintenance."
 msgstr "Kanalen var under vedlikehold."
 
@@ -18554,6 +18604,13 @@ msgstr ""
 "Mottaket erstatter en enhetstid som ligger mer enn %(seconds)d s fram (kontraktens fremtidsavvik)"
 " med tiden verdien ble mottatt: verdiene forblir riktige, og en enhetsklokke som går foran når "
 "høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke som går etter."
+
+msgid ""
+"The ingest service signs in to the broker with this name (a connection has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"Innhentingstjenesten logger inn på brokeren med dette navnet (en tilkobling har det): brokeren "
+"ville avvist en av de to. Velg et annet."
 
 msgid ""
 "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
@@ -20416,6 +20473,9 @@ msgstr "Denne fiskegruppen har allerede en produksjonsplan."
 msgid "This batch has been voided."
 msgstr "Denne gruppen er annullert."
 
+msgid "This board was deleted, so no unit is shown."
+msgstr "Dette panelet er slettet, så ingen enhet vises."
+
 msgid "This cause has a row already."
 msgstr "Denne årsaken har allerede en rad."
 
@@ -20795,6 +20855,9 @@ msgstr "Kryss av for minst ett vannmiljø."
 
 msgid "Tick at least one weekday."
 msgstr "Kryss av minst én ukedag."
+
+msgid "Tick it only when that is meant. The activity log marks it as critical."
+msgstr "Kryss av bare når det er ment. Aktivitetsloggen merker det som kritisk."
 
 msgid "Tick it only when the amount is right, e.g. for fry that are fed more."
 msgstr "Kryss av bare når mengden er riktig, f.eks. for yngel som fôres mer."

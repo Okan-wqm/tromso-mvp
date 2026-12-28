@@ -1431,7 +1431,7 @@ board is refused) and one activity-log entry. Tables `monitor_boards` and `monit
 hold is a constraint (the name, the modes, the refresh range, one card per unit and board). A board holds only live units: the
 form offers live units, and a unit that is deleted keeps its row (a configuration, not history), its card hidden by the live join
 and back when the unit is restored; saving the list drops the row. There is no position: cards go in the farm's one order. A
-board is deleted and restored like any record (nothing depends on it). Its **Wall screen** tab says which screen the board is shown on (a
+board is deleted and restored like any record (nothing depends on it); a wall that still shows a deleted board says so. Its **Wall screen** tab says which screen the board is shown on (a
 standard screen: 24″, 27″, 32″, 34″ and 49″ monitors, 55″ and 65″ TVs, or another screen with its diagonal typed) and
 from how far it is read (0.5 to 20 m; the owner's presets 1, 2, 3, 5 m in the help) (frontend-redesign CONSENSUS §9). With
 both, a wall of fitted cards never sets its type smaller than can be read from there: a state's word subtends at least
@@ -1704,8 +1704,9 @@ system, system type, species, kind (none: every unit); the list is in the ladder
 cannot be deleted or narrowed. Role matrix areas **Card templates** and **Card template rules** (after Handling rules);
 reading Monitoring needs neither, and a reader of cards without them cannot open the designer. A template saved writes an
 activity-log entry, so every wall's change token moves. The designer's **preview** (`POST /card-templates/preview/`, JSON `{layout,
-unit, name, state}`, the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
-draws the same card the wall would for that one unit with the previewer's own rights, marked `data-preview`; it writes and
+unit, name, state}`, the add or the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
+draws the same card the wall would for that one unit with the previewer's own rights (one who may not
+read the fish is told so and sees no card), marked `data-preview`; it writes and
 logs nothing, and `state` (a forced state for a look at it) is accepted there only.
 
 **The frame says more** (owner decision 4: a unit in maintenance, cleaning or quarantine rolls up as before): the unit's status
@@ -2222,7 +2223,8 @@ bounds hold 10 digits, 4 of them decimals, so a conductivity's limit fits:
 | `phosphate_p_mg_l` | Phosphate (mg/L PO₄ as P) | 2 | 0 … 100 | 7 days |
 
 "Fresh" is the seeded default of Setup › Reference data › Water freshness, the user's rows (`farm/water/freshness.py`);
-a live value is fresh for its channel's heartbeats instead. **A worked-out value is never fresher than its oldest
+a live value is fresh for its channel's heartbeats instead. A row made longer is asked first with one box and logged as
+critical, never refused (9-G3; `farm/forms/freshness.py`, the channel's form too). **A worked-out value is never fresher than its oldest
 input** (the coordinator's decision of 2026-11-26). Each worked-out parameter declares the measured values it is worked
 out from (`farm/water/parameters.py` `inputs`; the NH₃-N and the NH₄-N: the TAN, the pH, the temperature and the
 salinity), and it stops being fresh at the first moment one of them does (`freshness.derived_until`), never later than
@@ -5874,12 +5876,13 @@ What works:
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
-  limit bands for a person who may read the water, the channel's newest value with its freshness, whether the drawn
+  limit bands for a person who may read the water, the place's value now with its freshness (below), whether the drawn
   values come from the live demo's channels ("Simulated values", `sensors/demo.py` `demo_channels`), and with
   `compare=<place>` and `compare_quantity` a second chart read on exactly the same window; each bucket's sum adds its
   rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
   own, as the water pages say it: `sensors/templatetags/sensors.py` `measured`, also the alarm thresholds and peaks; its
-  age, fresh or stale, where it is bound),
+  age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
+  "Nothing measured here yet"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
   person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
@@ -6137,7 +6140,17 @@ the device.
   minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
   rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
   (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
-  (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
+  (`read.parts_of`). **A reading belongs to where the probe was at its time, and a place has one order of its probes**:
+  its tier (a unit's own points, then its system), the point (the middle first), primary before backup
+  (`read.order_of`). In each hour (five minutes on the finer tiers) the first probe in that order with a clean reading
+  speaks, every stay of it is merged, and the buckets drawn are made of those hours (`read.place_rows`, the one
+  statement the charts, their CSV, the Deffeyes trail and the alarms' salted-water history read), so a day in which a
+  probe was replaced, lifted or died keeps every reading of the rest of it. Values on two pH scales are never one mean.
+  A bucket that holds a reading of a backup, another point or the system is marked; what another place measured beside
+  the line is said under the chart with its lowest and highest ("Drawn: Middle. Also measured, not drawn: Bottom drain,
+  4.0 mg/L to 4.2 mg/L."), since a unit is judged by the worst fresh value of its places. "Now" is of the probe bound
+  there now, and only a value it took there (`read.now_of`). Within one hour a later probe does not fill the minutes
+  after the first one stopped: those are shaded as "No value" (a finer window draws them). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
   compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days, so no
   reading stays out of a rollup for more than a day. A day with no change there costs it nothing (35 ms); a write
   there costs the whole time span the write touched, for every channel: the rollups log the span of a transaction's
@@ -6181,6 +6194,10 @@ the device.
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
   application deletes readings.
+- A channel whose values would be fresh for longer than they were and than its quantity's default (its heartbeat, three
+  times) is asked first with one box and logged as critical, never refused; one fresh for less than two of its device's
+  intervals, or than its heartbeat and one interval, is saved and said: messages that come in time would show as "no
+  recent data". A gap of a chart is counted from the freshness and one interval of the device.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh. Of a value
   that waited at the broker without a device time nobody knows how old it is: it does not count as new, on the Sensors
@@ -6217,11 +6234,14 @@ the device.
 - `manage.py sensor_broker_sync [--passwd PATH] [--acl PATH] [--extra OPS_LINES] [--check]` writes Mosquitto's files from
   the credentials and devices (atomic replace; by default into `SENSORS_BROKER_AUTH_DIR`, `.sensors/broker-auth`), then
   `docker compose kill -s HUP mosquitto` makes the broker read them. Replacing a credential's secret (Credentials, Replace the secret)
-  shows the new secret once; the broker takes it at the next sync.
+  shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
+  a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
+  before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
-  or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
+  or the system, a simulator credential with its secret shown once); a place with a probe of the farm's own is left out and
+  said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
@@ -9379,7 +9399,7 @@ under the wrong kind, fails.
   superuser, which a developer's machine and the scripts' and tests' throwaway databases are and a farm's server is not
   (its app and owner roles are no superusers), so a process started with `DEBUG` on and pointed at a farm's database is
   stopped as well (each command still has its own check besides: a confirmed database name, a flag, the seed's marker).
-  `sensors_demo_setup --remove` logs every row it takes away.
+  `sensors_demo_setup` logs every row it makes, and with `--remove` every row it takes away.
 - **stack**: the go-live stack's synthetic data (`deploy/ci/stack.sh`), written as a farm's server writes (the app
   role, `DEBUG` off, through the services) so that the backup, the restore and the point-in-time restore are proven on
   the product's own rows. No development tool: the stack is the production stack, not a developer's database, and the

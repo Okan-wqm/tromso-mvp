@@ -335,7 +335,7 @@ RAW_SQL = {
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
     'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
-    'sensors/read.py:chart_rows': 'the readings and rollups of the channels the sealed managers returned',
+    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',
     'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned',
     'sensors/storage.py:_rows': 'the catalogue of the sensor data’s storage (jobs, compression, sizes) and the readings '
                                 'counted per channel and day, as the system (a database check, the heartbeat, an '

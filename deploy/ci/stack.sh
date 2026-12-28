@@ -41,7 +41,11 @@
 #   pitr     the base backup and the archived WAL of that snapshot replayed into a third server: the marker row is there
 #   network  who reaches whom, outside names, the way out of every service, and no packet out of the proxy's and the
 #            broker's networks (a capture on the runner's uplink)
-#   rotate   the app role's password rotated, the services signing in as it (web, jobs, alarms) healthy with the new one
+#   rotate   the app role's password rotated, the services signing in as it (web, jobs, alarms) healthy with the new one;
+#            then scripts/upgrade.sh on this running stack (`upgrade` below): to a release whose second migration fails
+#            (stopped, told as half done, by the heartbeat too), forward to a corrected one, and back to the release before,
+#            which is a restore to the moment of the stop: nothing done until that moment is typed, then a row from
+#            before it is there, one from after it and the release's table are gone, and what it replaced is kept
 #   tsmove, tsback, tshalf, tsearly   the TimescaleDB move of docs/ops/upgrade.md on the project's real schema (below)
 #   logs     every service's last lines (on a failure)
 #   down     everything removed: containers, volumes, networks (both projects and the PITR server)
@@ -1026,6 +1030,94 @@ rotate() {
     AND usename = 'balik_app'")" -ge 1 ] || { echo "FAIL: the alarm worker is not signed in with the new password"; exit 1; }
   say "check-roles right after the rotation, with the database container as it was (no recreation)"
   COMPOSE="${DC[*]}" sh deploy/scripts/check-roles.sh
+  upgrade
+}
+
+upgrade() {
+  # The farm's own checkout, with three releases: `now` is this one, `broken` adds a migration that works and one that
+  # fails, `next` keeps the first alone. Their images are built by `docker compose build`, as a farm builds them, from the
+  # images of this run and the release's migrations (build.yml): the real Dockerfiles are the workflow's.
+  local origin=$T/upgrade/origin farm=$T/upgrade/farm record=$T/upgrade/record env=$T/upgrade/farm.env out=$T/upgrade.out
+  local last moment kept
+  rm -rf "$T/upgrade"
+  mkdir -p "$origin"
+  tar --exclude=./.git --exclude=./node_modules -cf - . | tar -C "$origin" -xf -
+  release() { git -C "$origin" add -A && git -C "$origin" -c user.name=ci -c user.email=ci@farm.ci.invalid commit -q -m "$1" && git -C "$origin" tag "$1"; }
+  migration() {  # migration NAME AFTER SQL
+    printf "from django.db import migrations\n\n\nclass Migration(migrations.Migration):\n    dependencies = [('core', '%s')]\n    operations = [migrations.RunSQL('%s')]\n" \
+      "$2" "$3" > "$origin/core/migrations/$1.py"
+  }
+  git -C "$origin" init -q
+  release now
+  last=$(cd core/migrations && printf '%s\n' [0-9]*.py | sort | tail -n 1)
+  migration 9998_stack "${last%.py}" "CREATE TABLE stack_upgrade (id int)"
+  migration 9999_stack 9998_stack "SELECT 1 / 0"
+  release broken
+  rm "$origin/core/migrations/9999_stack.py"
+  release next
+  git clone -q "$origin" "$farm"
+  git -C "$farm" checkout -q --detach now
+  cp "$ENV_FILE" "$env"
+  cat > "$T/upgrade/build.yml" <<'EOF'
+x-web: &web
+  build: !override
+    context: ..
+    dockerfile_inline: |
+      FROM balik-web:ci
+      COPY core/migrations/ /app/core/migrations/
+services:
+  release: *web
+  web: *web
+  manage: *web
+  jobs: *web
+  alarms: *web
+  db: {build: !override {context: ., dockerfile_inline: "FROM balik-db:ci"}}
+  backup: {build: !override {context: ., dockerfile_inline: "FROM balik-backup:ci"}}
+  ingest: {build: !override {context: ., dockerfile_inline: "FROM balik-ingest:ci"}}
+EOF
+  # BUILDX_BUILDER: the runner's own docker, which has the images of this run (the workflow's builder has not)
+  on_the_farm() {
+    (cd "$farm/deploy" && sudo env SECRETS_DIR="$SECRETS_DIR" OFFSITE_DIR="$OFFSITE_DIR" UPGRADE_DIR="$record" ENV_FILE="$env" BUILDX_BUILDER=default \
+      COMPOSE="docker compose --env-file $env -f compose.yml -f ci/compose.ci.yml -f $T/upgrade/build.yml" "$@")
+  }
+  there() { psql_as balik_backup db_backup_password "$1"; }
+  psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value) VALUES (515150, now(), 1)"
+
+  say "an upgrade to a release whose second migration fails: it stops there, says what state the farm is in, and is half done"
+  if on_the_farm sh scripts/upgrade.sh to broken > "$out" 2>&1; then cat "$out"; echo "FAIL: it went through"; exit 1; fi
+  sed 's/^/expected: /' "$out"
+  grep -q "^STOPPED in step 6 start: the release step failed at the migrations" "$out" \
+    && grep -q "^The farm now: .* are STOPPED: .*the release before must not be started on it" "$out" || { echo "FAIL: not told so"; exit 1; }
+  if on_the_farm sh scripts/upgrade.sh state > "$out"; then cat "$out"; echo "FAIL: not told as half done"; exit 1; fi
+  grep "^the upgrade from now to broken is HALF DONE since .*step 6 start" "$out"
+  on_the_farm sh scripts/heartbeat.sh --say > "$out" || true
+  grep "^FAIL  upgrade: the upgrade from now to broken is HALF DONE" "$out" | sed 's/^/expected: /'
+  grep -q "^FAIL  upgrade: " "$out" || { cat "$out"; echo "FAIL: the heartbeat does not say it"; exit 1; }
+  moment=$(sudo sed -n 's/^moment=//p' "$record/record")
+
+  say "forward to the corrected release: the same moment to go back to, every check passed"
+  on_the_farm sh scripts/upgrade.sh to next
+  [ "$(sudo sed -n 's/^moment=//p' "$record/record")" = "$moment" ] || { echo "FAIL: the moment to go back to was taken anew"; exit 1; }
+  [ "$(there "SELECT to_regclass('stack_upgrade') IS NOT NULL")" = t ] || { echo "FAIL: the release's migration did not run"; exit 1; }
+  docker inspect -f '{{.Config.Image}}' farm-ci-web-1 | grep -x balik-web:next
+  on_the_farm sh scripts/upgrade.sh state
+
+  say "a row after the upgrade; going back wants the moment typed, and does nothing without it"
+  psql_as sensors_ingest db_ingest_password "INSERT INTO sensors_reading (channel_no, ts, value) VALUES (515151, now(), 1)"
+  if echo yes | on_the_farm sh scripts/upgrade.sh back > "$out" 2>&1; then cat "$out"; echo "FAIL: it went back unasked"; exit 1; fi
+  sed 's/^/expected: /' "$out"
+  grep -q "Not typed: nothing was done." "$out" && [ "$(there "SELECT count(*) FROM sensors_reading WHERE channel_no = 515151")" = 1 ] \
+    || { echo "FAIL: something was done"; exit 1; }
+  say "typed: the database of that moment on the release before"
+  sed -n 's/^Type that moment, \(.*\), to go back.*/\1/p' "$out" | on_the_farm sh scripts/upgrade.sh back
+  [ "$(there "SELECT string_agg(DISTINCT channel_no::text, ' ') FROM sensors_reading WHERE channel_no IN (515150, 515151)")" = 515150 ] \
+    || { echo "FAIL: not the rows of that moment"; exit 1; }
+  [ "$(there "SELECT to_regclass('stack_upgrade') IS NULL")" = t ] || { echo "FAIL: the release's table is still there"; exit 1; }
+  docker inspect -f '{{.Config.Image}}' farm-ci-web-1 | grep -x balik-web:ci
+  grep "^WEB_IMAGE=balik-web:ci$" "$env"
+  kept=$(sudo sed -n 's/^kept=//p' "$record/record")
+  docker run --rm -v "$kept:/kept:ro" --entrypoint cat balik-db:ci /kept/PG_VERSION
+  on_the_farm sh scripts/heartbeat.sh --say | grep "^ok    upgrade: none half done (the upgrade from now to next was taken back"
 }
 
 # docs/ops/upgrade.md's move of the shared development database, on a copy of it made the way it was made: the old
@@ -1282,6 +1374,8 @@ down() {
   docker volume rm farm-pitr-data > /dev/null 2>&1 || true
   "${RC[@]}" down -v --remove-orphans || true
   "${DC[@]}" --profile ops --profile cloudflare down -v --remove-orphans || true
+  docker volume ls -q | grep '^farm-ci_pgdata-replaced-' | xargs -r docker volume rm > /dev/null || true
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^balik-(web|db|backup|ingest):(broken|next)$' | xargs -r docker image rm > /dev/null || true
 }
 
 for step in "$@"; do

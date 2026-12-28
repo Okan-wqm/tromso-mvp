@@ -7473,6 +7473,20 @@ from which device, how late) is logged. The server side is built; the push trans
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
+  Above the rules the page says **who would be told now** (`alarms.read.told_now`, both looks): per site, and per
+  department a rule names, whom a critical and a warning alarm opened at that moment would reach first and whom after them
+  while nobody acknowledges it, with a level that names nobody now and a place where nobody is told marked. It asks
+  `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
+  named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
+  else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
+  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it and, to
+  who plans those people, on the Shift schedule: only where a rule tells people on shift only and none at its level tells
+  somebody always. A time the plan leaves without any of them, a plan not made yet and rules that name nobody who can be
+  on shift are three different sentences, each with what an alarm does then (it goes past that level at once, or reaches
+  nobody by the rules). How far ahead is "Warn of an empty shift ahead" of the severity (Alarm severity rules: critical 7
+  days, warning 0 = never, at most 28; `alarms` 0033): a farm that plans two weeks ahead never reads it. The plan is read
+  by `hr.read.DutyRoster` alone. A farm whose nights are empty on purpose sets 0. It is no alarm: a critical that did
+  reach nobody raises one of its own.
   A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
   anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
   "Critical, now cleared" (`engine._untold`, ALM-V2). Every message says when the alarm opened, since its figure is the
@@ -8344,9 +8358,11 @@ gets hold of the app's sign-in, rewrites what was harvested, given, measured or 
 
 - **Nothing changes** (`trg_<table>_append_only`): the stock ledger's lines, a harvest's, an escape's, a delivery's and an
   opening balance's record, the handling acknowledgements, a probe day's closing, the store's lines and takings for treatments,
-  a task's notes, who acknowledged a loss of messages. The app role has no UPDATE or DELETE on them either (grants.sql).
+  a task's notes. The app role has no UPDATE or DELETE on them either (grants.sql).
 - **Closed once** (`trg_<table>_written_once`, `once`): who voided a water sample or a probe day, lifted a withdrawal floor,
   revoked an experiment's share or deleted a message, when and why, is written on a row that has none, and then stays.
+- **An account removed** (`people`): a row's link to the account that recorded it goes to nothing, where the model says SET_NULL,
+  and to no other account; who it was stays in the activity log.
 - **May change** (`may_change`): a sample's pH on the NBS scale, which `rederive_ph` works out again from what was measured; a
   binding's end and note. **May go** (`removable`): a document's pages with its file, the demo's bindings, a catch-up's notes.
 - **What must rewrite one all the same** (a migration, the erasure of a person's words: docs/erasure.md) runs as the tables'
@@ -10042,7 +10058,11 @@ backup and restore with the disk budget, monitoring and the outside heartbeat, s
 at (`core/tests_go_live.py`: a point it cannot answer is left to a person, never passed over). The backup proves itself: the
 service `proof` restores the repository's newest dump once a week into a throwaway database of its own, counts every table's
 rows against the dump's and removes it; the heartbeat says what it showed and how long ago (docs/ops/backup-and-restore.md,
-`core/tests_backup_proof.py`). The web image is
+`core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
+back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
+and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
+after a migration is a restore, says from when everything is lost and wants that moment typed (docs/ops/upgrade.md,
+`core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the
 release step (`deploy/web/release.sh`, as the database's owner role) runs, stopping at the first failure:

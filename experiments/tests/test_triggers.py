@@ -235,6 +235,9 @@ class PlacementTriggerTests(TriggerTestCase):
 
     def test_a_running_placement_only_gets_shorter_and_says_why(self):
         pk = self.p1.pk
+        # running since yesterday: its first day has come on the database's clock too, which stands before midnight
+        # when the class's own is just past it (core.testing.NoMidnightInside)
+        sql('UPDATE experiment_replicate_units SET from_on = from_on - 1 WHERE id = %s', [pk])
         cases = [(f'UPDATE experiment_replicate_units SET {clause} WHERE id = %s', [*params, pk]) for clause, params in (
             ('until_on = until_on + 1', []), ('from_on = from_on + 1', []), ('unit_id = %s', [self.tanks[3].pk]),
             ('replicate_id = %s', [self.r2.pk]), ('is_deleted = true, deleted_at = now()', []),

@@ -145,7 +145,13 @@ class ReplicateFigures:
     batches: list = field(default_factory=list)
     fish: int = None                  # in its tanks now (while it runs)
     biomass_kg: Decimal = None
-    survival: Decimal = None          # % of the fish there on its first day that were not lost since
+    survival: Decimal = None          # % that lived through its days (`_survive`), and why there is none:
+    no_survival: str = ''
+    died: int = 0                     # what became of its fish since its first day: lost, by how they were lost
+    culled: int = 0
+    missing: int = 0
+    came_in: int = 0                  # from outside the replicate, and alive out of it
+    left_alive: int = 0
     conversion: object = None         # feeding.read.Conversion over its windows
     gap: list = field(default_factory=list)    # tanks left out of the conversion: no measured point at a move
     unmeasured: str = ''                       # why there is no conversion when a tank's last day has no weighing
@@ -154,6 +160,30 @@ class ReplicateFigures:
     def tanks(self):
         return [cell.unit for cell in self.cells]
 
+    @property
+    def losses(self):
+        """How its fish were lost, said under the survival: "20 died, 5 culled"; '' when none was."""
+        said = [(self.died, ngettext('%(count)s died', '%(count)s died', self.died)),
+                (self.culled, ngettext('%(count)s culled', '%(count)s culled', self.culled)),
+                (self.missing, ngettext('%(count)s missing', '%(count)s missing', self.missing))]
+        return _counted(said)
+
+    @property
+    def moves(self):
+        """The fish that came in and left alive since its first day, said under the survival; '' when none did."""
+        said = [(self.came_in, ngettext('%(count)s fish came in', '%(count)s fish came in', self.came_in)),
+                (self.left_alive, ngettext('%(count)s fish left alive', '%(count)s fish left alive', self.left_alive))]
+        return _counted(said)
+
+    @property
+    def gain_kg(self):
+        """The biomass gain its conversion is made of; None when there is no window to read one from."""
+        return self.conversion.gain_kg if self.conversion is not None and self.conversion.windows else None
+
+
+def _counted(said):
+    return ', '.join(text % {'count': number_format(count, 0, force_grouping=True)} for count, text in said if count)
+
 
 def overview(experiment, today=None):
     """[ReplicateFigures] of an experiment, in the order of its design, every one a slot (a replicate without a tank has
@@ -161,8 +191,8 @@ def overview(experiment, today=None):
     species: cleaner fish never count), the fish now, the losses over the days and one walk of the feeding per distinct
     window. The figures of a draft are not read (nothing has started); a closed experiment shows no "now". Over the days
     means the placement's: the conversion from its first day to the latest weighing, or, once its last day has come (or
-    the experiment closed), to the weighing of that day; the survival from the fish of its first day, less the fish lost
-    since."""
+    the experiment closed), to the weighing of that day; the survival from the end of its first day, of the fish that
+    were there day by day (`_survive`)."""
     today = today or experiments_sealing.today(experiment.site)
     groups = list(ExperimentGroup.objects.filter(experiment=experiment).order_by('position', 'name'))
     replicates = list(Replicate.objects.filter(group__in=groups).order_by('number'))
@@ -213,32 +243,134 @@ def _stock_now(experiment, rows, units, today):
             row.fish, row.biomass_kg = fish, grams / 1000
 
 
+@dataclass
+class _DayOfFish:
+    """What one day did to the fish of a replicate: those that had gone with a tank whose last day was the day before, those
+    that came in from outside, those lost, and those that left alive."""
+    gone: int = 0
+    came: int = 0
+    lost: int = 0
+    left: int = 0
+
+
 def _survival(rows, units, mine, presence, today):
-    """The share of the fish present on a replicate's first day that were not lost (mortality, cull, an adjustment down)
-    since, up to its last day or today: one query for the losses of every tank. Only the tanks the replicate began with
-    give its starting fish: the fish a replacement tank receives are the same fish (moved), not new ones, so what was
-    lost in it from its first day on counts, and what was in it on that day does not."""
+    """Each replicate's survival over its days and what became of its fish (`_survive`), from one query of the stock lines
+    of every tank."""
     first = min(cell.first for row in rows for cell in row.cells)
     last = min(max(cell.last for row in rows for cell in row.cells), today)
-    lines = (StockMovement.objects.filter(unit_id__in=list(units), batch_id__in=mine, operation__is_deleted=False,
-                                          kind__in=LOST, count_delta__lt=0, operation__date__gte=first,
-                                          operation__date__lte=last)
-             .values_list('unit_id', 'batch_id', 'operation__date', 'count_delta'))
-    losses = {}
-    for unit_id, batch_id, day, delta in lines:
-        losses.setdefault((unit_id, batch_id), []).append((day, -delta))
+    stored = list(StockMovement.objects.filter(
+        unit_id__in=list(units), batch_id__in=mine, operation__is_deleted=False, operation__date__gte=first,
+        operation__date__lte=last).exclude(count_delta=0).order_by('operation__date', 'operation__created_at', 'pk')
+        .values_list('unit_id', 'batch_id', 'operation_id', 'pair', 'operation__date', 'kind', 'reason', 'count_delta'))
+    ends = {}                          # (transfer, pair) -> its two units, or the one that is a tank of the experiment
+    for unit_id, _batch, operation_id, pair, *_rest in stored:
+        if pair is not None:
+            ends.setdefault((operation_id, pair), []).append(unit_id)
+    lines = {}
+    for unit_id, batch_id, operation_id, pair, day, kind, reason, count in stored:
+        both = list(ends.get((operation_id, pair), ()))
+        other = None
+        if len(both) == 2:
+            both.remove(unit_id)
+            other = both[0]
+        lines.setdefault(unit_id, []).append((day, batch_id, other, kind, reason, count))
     for row in rows:
-        start = lost = 0
-        began = min((cell.first for cell in row.cells), default=None)
-        for cell in row.cells:
-            initial = cell.first == began
-            for batch in row.batches:
-                if initial:
-                    start += presence.count_at_end(cell.unit.pk, batch.pk, cell.first)
-                lost += sum(count for day, count in losses.get((cell.unit.pk, batch.pk), ())
-                            if (cell.first < day if initial else cell.first <= day) and day <= min(cell.last, today))
-        if start:
-            row.survival = Decimal(100) * (start - lost) / start
+        if row.cells:
+            _survive(row, lines, mine, presence, today)
+
+
+def _survive(row, lines, mine, presence, today):
+    """The survival of a replicate's fish: the product-limit estimate (Kaplan and Meier 1958) with entry after the start
+    (Pollock, Winterstein, Bunck and Curtis 1989). From the end of the first day, day by day, the share of the fish there
+    that day that were not lost on it (dead, culled, missing), multiplied. The fish there on a day are those of the day
+    before and those that came in on it; fish that leave alive (moved out, harvested, delivered, or gone with a tank that
+    left the replicate) are there on the day they leave and not after it: they are not dead, and nobody saw them to the
+    end. So a figure is never below 0 %, fish that come late are not counted as if they had been there from the start,
+    and while no fish move it is the plain share of the first day's fish still alive.
+
+    A move between two tanks of the replicate changes nothing. The count corrections of a batch in a tank are taken
+    together (`_net`): only what they leave short is missing. Worked out in fractions, so 98 % is 98 and not 97.99…."""
+    began, end = min(cell.first for cell in row.cells), min(max(cell.last for cell in row.cells), today)
+    if began > today:
+        row.no_survival = _('Its first day has not come yet.')
+        return
+    own = {}
+    for cell in row.cells:
+        own.setdefault(cell.unit.pk, []).append(cell)
+    days, handed_over = {}, 0
+
+    def held(cell, day):
+        return sum(presence.count_at_end(cell.unit.pk, batch_id, day)
+                   for batch_id in presence.batches.get(cell.unit.pk, ()) if batch_id in mine)
+
+    def of(day):
+        return days.setdefault(day, _DayOfFish())
+
+    def lose(kind, day, count):
+        name = {MovementKind.MORTALITY: 'died', MovementKind.CULL: 'culled'}.get(kind, 'missing')
+        setattr(row, name, getattr(row, name) + count)
+        of(day).lost += count
+
+    there = ever = sum(held(cell, began) for cell in row.cells if cell.first == began)
+    for cell in row.cells:
+        if cell.first > today:
+            continue
+        if cell.first > began:                          # the fish already in a tank that comes in
+            of(cell.first).came += held(cell, cell.first - ONE_DAY)
+        if cell.last < end:                             # a tank that leaves takes its fish with it, alive
+            of(cell.last + ONE_DAY).gone += held(cell, cell.last)
+        corrections = {}
+        for day, batch_id, other, kind, reason, count in lines.get(cell.unit.pk, ()):
+            if not max(cell.first, began + ONE_DAY) <= day <= min(cell.last, today):
+                continue
+            if any(each.first <= day <= each.last for each in own.get(other, ())):
+                continue                                # inside the replicate
+            if kind == MovementKind.ADJUSTMENT and reason == AdjustmentReason.COUNT_CORRECTION:
+                _net(corrections.setdefault(batch_id, []), day, count)
+                continue
+            if count > 0:
+                # out of the tank it replaces: those fish went with that tank (`gone`), and come back here
+                handed_over += count if any(each.last < day for each in own.get(other, ())) else 0
+                of(day).came += count
+            elif kind in LOST:
+                lose(kind, day, -count)
+            else:
+                handed_over -= count if any(day < each.first <= today for each in own.get(other, ())) else 0
+                of(day).left -= count
+        for day, count in itertools.chain.from_iterable(corrections.values()):
+            if count > 0:
+                of(day).came += count                   # fish nobody knew of are there from the day they are found
+            else:
+                lose(MovementKind.ADJUSTMENT, day, -count)
+    share = Fraction(1)
+    for day in sorted(days):
+        change = days[day]
+        there += change.came - change.gone
+        ever += change.came
+        if there > 0:
+            share *= 1 - Fraction(min(change.lost, there), there)
+        there = max(there - change.lost - change.left, 0)
+    # What went from a tank to its replacement left and came in only in the sum, never on the farm.
+    row.came_in = max(sum(change.came for change in days.values()) - handed_over, 0)
+    row.left_alive = max(sum(change.gone + change.left for change in days.values()) - handed_over, 0)
+    if ever:
+        row.survival = Decimal(100 * share.numerator) / Decimal(share.denominator)
+    else:
+        row.no_survival = _('No fish of the species have been in its tanks on their days.')
+
+
+def _net(corrections, day, count):
+    """Adds a count correction to those of its batch and tank before it ([(day, change)]), against the latest of the other
+    sign first: a recount that puts back the fish an earlier one took away leaves neither of them, and what is left are
+    changes of one sign, each on its day."""
+    while count and corrections and (corrections[-1][1] > 0) != (count > 0):
+        earlier, change = corrections.pop()
+        if abs(change) > abs(count):
+            count, day = change + count, earlier
+            break
+        count += change
+    if count:
+        corrections.append((day, count))
 
 
 def window_end(cell, today, closed):

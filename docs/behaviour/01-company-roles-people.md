@@ -44,7 +44,8 @@ platform admin only: `core.browse_database` is in no area, config/navigation.py:
   (GAPS 1-G1). The rail's foot and the mails say the name.
 - **Platform settings** (one row, a database check keeps it one, core/models.py:413-510): correction window (days,
   1-3650, 31), a second person approves a withdrawal acknowledgement (fails closed: the approval is not built,
-  core/forms.py:181-184), an unknown withdrawal end holds for (days, 1-3650, 180), clock tolerance (s, 0-3600, 300),
+  core/forms.py:181-184), an unknown withdrawal end holds for (days, 1-3650, 180), the minimum withdrawal without one in the product text
+  (degree-days, 0-5000, 500; LAW-4), clock tolerance (s, 0-3600, 300),
   plan horizon (days, 7-3650, 730), the default temperature a ration is read at (0-40 °C, 10.0; core/forms.py:202-206), days planned in one go on the shift schedule (1-5000, 500),
   the sign-in's four (wrong passwords before a wait 1-20, 5; first wait 5-900 s, 30; longest 1-60 min, 15; the record kept 30-1095 days, 365), four degree-day
   rules, and the feed plan's four (chapter 11): days fed on past a target (0-365, 10), days counted for a batch without

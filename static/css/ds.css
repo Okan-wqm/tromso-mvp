@@ -497,6 +497,9 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-form-grid-rows .ui-table thead th { padding: var(--space-1) var(--space-2); }
 .ui-form-grid-rows .field { margin: 0; gap: 0; }
 .ui-form-grid-rows :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select) { width: 100%; min-width: 6rem; height: var(--control-h-row); min-height: 0; padding: 0 var(--space-2); }
+/* a choice and a date stay readable in a long row (a delivery's line has ten): the table scrolls in its frame rather than cut them */
+.ui-form-grid-rows select { min-width: 8.5rem; }
+.ui-form-grid-rows input[data-date-input="day"] { min-width: 7.5rem; }
 .ui-form-grid-rows input:is([type="checkbox"], [type="radio"]) { width: var(--icon-inline); height: var(--icon-inline); }
 .ui-form-grid-rows .check { min-height: var(--control-h-row); white-space: nowrap; }
 .ui-form-grid-rows .ui-checks { gap: 0 var(--space-3); }

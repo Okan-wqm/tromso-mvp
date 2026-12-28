@@ -40,7 +40,7 @@ def _today(context, clock):
         units = ngettext('of %(total)s unit', 'of %(total)s units', stock['stocked']['of']) % {'total': stock['stocked']['of']}
         tiles += [_tile('stock-stocked', stock['stocked'], sub=units, source_=said),
                   _tile('stock-fish', fish, sub=batches, source_=said),
-                  _tile('stock-biomass', stock['biomass'], source_=said)]
+                  _tile('stock-biomass', stock['biomass'], sub=stock['biomass'].get('sub'), source_=said)]
     if feeding:
         said = _('Feeding records at %(clock)s') % {'clock': clock}
         tiles += [_tile('feed-today', feeding['today'], sub=feeding['today'].get('sub'), source_=said),

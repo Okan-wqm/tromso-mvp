@@ -22,7 +22,7 @@ DRAWN = {
     'farm/treatment_void.html', 'farm/treatment_paperwork.html', 'farm/lice_form.html', 'farm/lice_void.html',
     'farm/health_event_void.html',
     'tasks/task_action.html', 'hr/leave_approve.html', 'hr/leave_reject.html', 'experiments/experiment_start.html',
-    'experiments/experiment_copy.html', 'experiments/experiment_amend.html',
+    'experiments/experiment_copy.html', 'experiments/experiment_amend.html', 'experiments/experiment_end.html',
     'inventory/dialog.html', 'inventory/void.html', 'messaging/start.html', 'messaging/channel_form.html',
     'messaging/confirm.html', 'reports/close_due.html', 'reports/duty_done.html', 'sensors/device_move.html',
 }

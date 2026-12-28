@@ -4,7 +4,8 @@ pages show, all computed on read from the live lines and the feeding records; no
 - on hand: what a bucket (a lot in a location) holds at the end of its site's today;
 - days of cover = feed on hand at a site ÷ the kilos fed a day there over the last WEEK days, or over the days since the
   feed was first given there when it is newer (INV-V4: a feed started today read 7 times too much);
-- low stock: on hand of an item in a location below its reorder level (owner decision Q-S4);
+- low stock: on hand of a feed in a location below its reorder level (owner decision Q-S4); a medicine has none (LAW-2);
+- left over: a medicine's lot with stock once every treatment that took from it is over (inventory/ordered.py);
 - over capacity: on hand of the items counted in a location's capacity unit above its capacity (Q-S2);
 - expiring: lots with stock whose expiry is within the platform setting's days (core.platform.expiry_warning_days, 30
   until the farm sets another); expired: lots with stock past it;
@@ -26,6 +27,7 @@ from farm.models import Feed, FeedingRecord, Site
 from farm.models.site import zone_of
 from farm.stock.dates import site_earliest, site_today
 
+from . import ordered
 from .fold import ZERO, Folded, Line, Lot, Op, Place, occurred
 from .models import (
     InventoryItem, InventoryLine, InventoryLot, InventoryOperation, OperationKind, ReorderLevel, StorageLocation,
@@ -364,6 +366,7 @@ class Overview:
     expiring: list = field(default_factory=list)       # Bucket rows
     expiring_days: int = 0                             # the setting the expiring list was read with
     expired: list = field(default_factory=list)        # Bucket rows
+    leftover: list = field(default_factory=list)       # Bucket rows: a medicine left after its treatments (ordered.py)
     stranded: list = field(default_factory=list)       # Bucket rows: stock the book has in a deleted location
     values: dict = field(default_factory=dict)         # site -> {currency: value}
 
@@ -422,7 +425,9 @@ def overview():
     # What a site needs has a row when none of it is left too (INV-2: its last kilo gone, the warning went with the row):
     # an item with a reorder level there, and a feed of the store fed there this week. A row for all it ever held would
     # stay for ever.
-    for level in ReorderLevel.objects.filter(location__is_deleted=False).select_related('location__site'):
+    # a medicine is never low: it is ordered for one treatment, none is kept (LAW-2)
+    for level in ReorderLevel.objects.filter(location__is_deleted=False, item__medicine__isnull=True).select_related(
+            'location__site'):
         entry(level.location.site, items[level.item_id])
     by_feed = {item.feed_id: item for item in items.values() if item.feed_id}
     # The week's feeding of each (site, feed), each site on its own clock: one query over the widest of the weeks (the
@@ -444,13 +449,14 @@ def overview():
     for location in StorageLocation.objects.select_related('site').prefetch_related('reorder_levels__item__feed'):
         for level in location.reorder_levels.all():
             quantity = held.get((location.pk, level.item_id), ZERO)
-            if quantity < level.level:
+            if quantity < level.level and level.item.medicine_id is None:
                 found.low.append((location, level.item, quantity, level.level))
         if location.capacity is not None:
             quantity = sum((row.quantity for row in rows if row.location.pk == location.pk
                             and row.item.unit == location.capacity_unit), ZERO)
             if quantity > location.capacity:
                 found.over.append((location, quantity, location.capacity))
+    found.leftover = ordered.leftovers(rows)
     found.values = {site: dict(money) for site, money in found.values.items()}
     return found
 

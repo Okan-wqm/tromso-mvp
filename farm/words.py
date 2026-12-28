@@ -188,6 +188,9 @@ NO_HARVEST_RECORDED_YET = _('No harvest recorded yet')
 A_HARVEST_IS_RECORDED_FROM_ITS_UNIT = _('A harvest is recorded from its unit’s drawer on Production units, or '
                                         'from its plan.')
 HANDLING_WARNING_ACKNOWLEDGED = _('Handling warning acknowledged')
+# An operation gone on with although a listed disease was suspected or confirmed at its site (LAW-3).
+MOVED_LISTED_DISEASE = _('Moved although a listed disease is suspected or confirmed')
+NO_PERMISSION_GIVEN = _('No permission from Mattilsynet was given.')
 PAPERWORK_MISSING = _('Paperwork missing')
 COMPLETE_THE_PAPERWORK = _('Complete the paperwork')
 TAKE_FROM_THE_STORE = _('Take from the store')
@@ -348,7 +351,7 @@ SIGNS = _('Signs')
 MATTILSYNET = _('Mattilsynet')
 EXAMINED_BY = _('Examined by')
 DEATHS = _('Deaths')
-CLOSED = _('Closed')
+CLOSED = pgettext_lazy('health event', 'Closed')
 ALL_KINDS = _('All kinds')
 OPEN_AND_CLOSED = _('Open and closed')
 A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED = _('A listed disease is suspected or confirmed and Mattilsynet has '
@@ -388,3 +391,5 @@ def sfr_at(temperature):
     """A feeding table's SFR column (`temperature` as it is said, e.g. 8 °C)."""
     from django.utils.translation import gettext
     return gettext('SFR at %(temperature)s') % {'temperature': temperature}
+# A total of the units' biomass that is not the book's alone (farm.stock.read.held_together).
+ESTIMATED_SINCE = _('estimated: the feed since the last measured weight counted')

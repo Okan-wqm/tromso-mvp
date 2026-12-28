@@ -38,7 +38,7 @@ class ReleasedTests(StoredWordsWorld):
 
     def asked(self, user):
         response = self.client_of(user).post(reverse('farm:medicine_withdrawals', args=[self.medicine.pk]), rows_data(
-            'withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'safety_margin_pct': '', 'note': ''}],
+            'withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}],
             record=self.medicine))
         self.assertNotEqual(response.status_code, 500, 'a lot in a tank hidden today is looked up as stored')
         self.assertEqual(response.status_code, 422)

@@ -172,7 +172,8 @@ class SignInForm(Held, auth_forms.AuthenticationForm):
 
 
 PLATFORM_TABS = [
-    ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days']),
+    ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days',
+                               'minimum_withdrawal_degree_days']),
     ('clocks', _('Clocks'), ['clock_tolerance_seconds']),
     ('plans', _('Plans'), ['plan_horizon_days', 'ration_default_temperature_c', 'ration_temperature_max_age_hours']),
     ('degree_days', _('Degree-days'), ['sensor_day_hours', 'sensor_hold_seconds', 'assumption_cap_days',
@@ -182,6 +183,7 @@ PLATFORM_TABS = [
                                    'feed_plan_order_margin_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
+    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
 ]
 
 
@@ -210,13 +212,22 @@ class PlatformSettingsForm(TabbedForm):
             'unknown_withdrawal_days': _('How many days after a course’s last day a medicine withdrawal whose end is '
                                          'unknown because nothing says how long it lasts (a medicine with no '
                                          'withdrawal recorded for the species, medicated feed with no treatment) '
-                                         'holds the fish. After them the fish are no longer held, and the course is '
+                                         'holds the fish, and never less than the minimum in degree-days below. '
+                                         'After both the fish are no longer held, and the course is '
                                          'listed as unresolved on the Treatments page until it is given an end. A '
                                          'withdrawal in degree-days is never let go this way: it holds until the water '
                                          'temperature is recorded or the species’ assumed temperature is set. 1 to '
                                          '3650; 180 until you set another. A change that would free fish held today, '
                                          'hold fish again or bring a recorded harvest inside a withdrawal asks '
                                          'first.'),
+            'minimum_withdrawal_degree_days': _('The fewest degree-days a medicine withdrawal holds the fish when no '
+                                                'product text gives one for them: a withdrawal the vet has set, and '
+                                                'one whose end is unknown. Restkontrollforskriften § 9b: at least 500 '
+                                                'for a medicine without a Norwegian withdrawal for fish. It only ever '
+                                                'makes a withdrawal end later. 0 to 5000 (0: none); 500 until you set '
+                                                'another. The farm’s vet confirms it before go-live. A change that '
+                                                'would free fish held today, hold fish again or bring a recorded '
+                                                'harvest inside a withdrawal asks first.'),
             'clock_tolerance_seconds': _('How far ahead of the server’s clock a water value may be stamped and still '
                                          'count as fresh (a device or tablet clock a little fast). A value further ahead, '
                                          'up to an hour, still decides its unit’s status and its alarm, but is not shown '
@@ -273,4 +284,13 @@ class PlatformSettingsForm(TabbedForm):
             'signin_log_days': _('How long it is kept who signed in, was refused or signed out, and when (Users › the '
                                  'person › Sign-in). Older rows are deleted every day and do not come back. 30 to 1095; '
                                  '365 until you set another.'),
+            'unusual_loss_percent': _('A mortality, a cull, an escape or a recount of more than this part of the batch’s '
+                                      'fish in the unit is asked about before it is saved, in case a zero too many was '
+                                      'typed or the unit is the wrong one. It is never refused: the person ticks that it '
+                                      'is right, and the activity log keeps it as critical. 1 to 100 %; 10 until you set '
+                                      'another.'),
+            'unusual_weight_percent': _('An average weight, weighed or worked out from the kilos of a harvest or a '
+                                        'delivery, this far above or below the estimate for the batch that day is asked '
+                                        'about before it is saved, in the same way. 5 to 1000 %; 50 until you set '
+                                        'another.'),
         }

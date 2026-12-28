@@ -56,6 +56,15 @@ class Disease:
     def listing_label(self):
         return LISTINGS[self.listing]
 
+    @property
+    def stops_movements(self):
+        """Whether its suspicion or finding keeps the fish where they are until Mattilsynet has ruled it out or allows them
+        to be moved (dyrehelseforskriften § 9: no aquatic animals out of the site or into it; § 12: no slaughter without
+        permission; LAW-3). § 9 names category F, but not sea lice, and what the EU list has as E only. The EU's other
+        diseases have rules of their own (Regulation (EU) 2016/429), which were not read: they are asked about the same
+        way, the safe side. Category G is notified, and § 9 does not name it."""
+        return self.listing in (EU_A, EU_C, NATIONAL_F) and self.code != 'sea_lice'
+
 
 CATALOGUE = (
     # EU-listed (dyrehelseforskriften § 5).
@@ -98,6 +107,7 @@ CATALOGUE = (
 BY_CODE = {disease.code: disease for disease in CATALOGUE}
 CHOICES = [(disease.code, disease.name) for disease in CATALOGUE]
 NOTIFIABLE = tuple(disease.code for disease in CATALOGUE if disease.notifiable)
+STOPS_MOVEMENTS = tuple(disease.code for disease in CATALOGUE if disease.stops_movements)
 
 
 def get(code):

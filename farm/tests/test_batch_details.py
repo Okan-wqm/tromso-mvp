@@ -31,7 +31,8 @@ class BatchDetailsTests(StockTestCase):
         self.assertEqual((self.bought.year_class, self.bought.provenance), (None, ''))
         form = self.client.get(self.url, headers={'X-Modal': '1'})
         self.assertContains(form, 'Batch details: ' + self.bought.code)
-        response = self.client.post(self.url, {'year_class': '2025', 'provenance': 'wild_caught'},
+        response = self.client.post(self.url, {'version': form.context['form']['version'].value(),
+                                               'year_class': '2025', 'provenance': 'wild_caught'},
                                     headers={'X-Modal': '1'})
         self.assertEqual(response.status_code, 204)
         stored = Batch.objects.get(pk=self.bought.pk)
@@ -79,6 +80,28 @@ class BatchDetailsTests(StockTestCase):
         with self.assertRaises(ValidationError):
             services.correct_batch(self.user, batch=self.bought, year_class=2025, provenance='farmed')
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+    def test_a_correction_made_by_someone_else_since_is_not_written_over(self):
+        """Audit STK-8: two dialogs opened at once, 2026 with farmed and then 2024 without: the second write took the
+        provenance away and nobody was told."""
+        def post(version, **values):
+            return self.client.post(self.url, {'version': version, **values}, headers={'X-Modal': '1'})
+        opened = self.client.get(self.url, headers={'X-Modal': '1'}).context['form']['version'].value()
+        saved = f"{reverse('farm:production_units')}?unit={self.t1.pk}"
+        self.assertEqual(post(opened, year_class='2026', provenance='farmed')['X-Modal-Redirect'], saved)
+        crossed = post(opened, year_class='2024', provenance='')
+        self.assertEqual(crossed['X-Modal-Redirect'], self.url)
+        batch = Batch.objects.get(pk=self.bought.pk)
+        self.assertEqual((batch.year_class, batch.provenance), (2026, 'farmed'))
+        page = self.client.get(self.url)                     # their version, and why
+        self.assertContains(page, 'Someone else changed this batch while you were editing it.')
+        self.assertEqual((page.context['form']['year_class'].value(), page.context['form']['version'].value()),
+                         (2026, batch.version))
+        # the same values sent again (a cut network) are what is stored; an address without a version saves nothing
+        self.assertEqual(post(opened, year_class='2026', provenance='farmed')['X-Modal-Redirect'], saved)
+        self.assertEqual(post('', year_class='2024', provenance='')['X-Modal-Redirect'], self.url)
+        self.assertEqual(Batch.objects.get(pk=self.bought.pk).year_class, 2026)
+        self.assertEqual(post(batch.version, year_class='2024', provenance='farmed').status_code, 204)
 
     def test_only_who_may_record_stock_gets_the_dialog_and_the_drawer_link(self):
         page = self.client.get(reverse('farm:production_units'), {'unit': self.t1.pk})

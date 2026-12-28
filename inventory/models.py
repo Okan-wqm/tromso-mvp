@@ -312,6 +312,10 @@ REASONS = {OperationKind.WRITE_OFF: WriteOffReason, OperationKind.ISSUE: IssueRe
 
 # What a delivery is asked about before it is recorded, each its own tick (inventory.services `_delivery_warnings`).
 DELIVERY_ACKS = ('supplier_ack', 'expired_ack', 'no_lot_ack')
+# What taking or moving a medicine is asked about: other fish than it was ordered for, or another site (LAW-2;
+# inventory/ordered.py).
+MEDICINE_ACK = 'medicine_ack'
+ACKS = (*DELIVERY_ACKS, MEDICINE_ACK)
 
 
 def _reason_rule():
@@ -388,6 +392,9 @@ class InventoryOperation(AuditedModel):
     supplier_ack = models.BooleanField(_('From a blocked or suspended supplier, accepted'), default=False)
     expired_ack = models.BooleanField(_('Expired lot, accepted'), default=False)
     no_lot_ack = models.BooleanField(_('Medicated feed without its lot number or expiry, accepted'), default=False)
+    # The person took a medicine for other fish than it was ordered for, or moved it to another site, all the same
+    # (inventory/ordered.py; LAW-2).
+    medicine_ack = models.BooleanField(_('Medicine ordered for another treatment or site, accepted'), default=False)
 
     class Meta:
         db_table = 'inventory_operations'
@@ -415,6 +422,10 @@ class InventoryOperation(AuditedModel):
                 condition=Q(kind=OperationKind.RECEIPT) | Q(**dict.fromkeys(DELIVERY_ACKS, False)),
                 name='chk_inventory_operations_acks_on_receipt',
             ),
+            models.CheckConstraint(
+                condition=Q(medicine_ack=False) | Q(kind=OperationKind.ISSUE, reason=IssueReason.TREATMENT)
+                | Q(kind=OperationKind.TRANSFER), name='chk_inventory_operations_medicine_ack',
+            ),
         ]
         indexes = [models.Index(fields=['date'])]
 
@@ -427,8 +438,8 @@ class InventoryOperation(AuditedModel):
         return choices(self.reason).label if choices and self.reason else ''
 
     def accepted(self):
-        """What the person accepted to record it (DELIVERY_ACKS), as the ledger says it."""
-        return [self._meta.get_field(name).verbose_name for name in DELIVERY_ACKS if getattr(self, name)]
+        """What the person accepted to record it (ACKS), as the ledger says it."""
+        return [self._meta.get_field(name).verbose_name for name in ACKS if getattr(self, name)]
 
 
 class LineKind(models.TextChoices):
@@ -466,6 +477,12 @@ class InventoryLine(models.Model):
     pair = models.PositiveSmallIntegerField(null=True, blank=True)   # transfer out ↔ in of one operation
     unit_cost = models.DecimalField(_('Unit cost'), max_digits=14, decimal_places=4, null=True, blank=True)
     currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
+    # What a delivered medicine was ordered for (LAW-2; inventory/ordered.py): its prescription, and the site when it is
+    # another than its location's (a central store). Of a delivery's line, never of its lot: one lot number may come twice,
+    # for two prescriptions.
+    prescription_ref = models.CharField(_('Prescription number'), max_length=100, blank=True)
+    ordered_for = models.ForeignKey(Site, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
+                                    verbose_name=_('Ordered for'))
 
     # Sealed with its operation (inventory/sealing.py: a taking for a treatment in confidential work is hidden from
     # whoever may not see that work); the book reads every line as the system (inventory.read).
@@ -484,6 +501,7 @@ class InventoryLine(models.Model):
             _check('cost', Q(unit_cost__isnull=True, currency='')
                    | Q(kind=LineKind.IN, unit_cost__isnull=False, unit_cost__gte=0, currency__regex=CURRENCY),
                    _('A unit cost needs its currency, and a currency a unit cost.')),
+            _check('ordered', Q(prescription_ref='', ordered_for__isnull=True) | Q(kind=LineKind.IN)),
             models.UniqueConstraint(fields=['operation', 'lot', 'location', 'kind', 'pair'], nulls_distinct=False,
                                     name='uq_inventory_lines_line'),
         ]

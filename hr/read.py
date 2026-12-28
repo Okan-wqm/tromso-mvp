@@ -2,7 +2,7 @@
 head count, who is present, on leave or late are worked out when a page is read (docs: Human resources)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -24,7 +24,7 @@ from farm.stock.dates import site_today
 from . import clock, leave, rules, scope, units
 from .names import by_name, person_match
 from .placed import placed_on, placements, site_of_day, site_of_posting
-from .models import (AttendanceRecord, Employee, Holiday, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
+from .models import (AttendanceRecord, Employee, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
                      ShiftAssignment)
 from .models.leave import LeaveStatus
 from .scope import OFFICE, PRODUCTION      # the two kinds of department are the two realms
@@ -117,15 +117,19 @@ class Governing:
     company_day: date
 
 
-def planned_shifts(shifts, placed):
+def planned_shifts(shifts, placed, eve_from=None):
     """[rules.Planned] of a person's plan `shifts` ({day: Shift}): each shift as real instants on the clock of the site
     the person is placed on THAT day (`placed`), in day order. The one reading of a planned day, for the rules of a save
     (hr.services.evaluate) and for the week's grid (`week`): a person who moves between sites on different clocks in a
-    week is read the same by both."""
+    week is read the same by both. `eve_from`: the hour the evening before a holiday counts from (Scheduling settings)."""
     found = []
     for day, shift in sorted(shifts.items()):
         start, end = clock.span(day, shift, zone_of(site_of_day(placed, day)))
-        found.append(rules.Planned(day, start, end, clock.net_minutes(start, end, shift.break_minutes)))
+        overnight = shift.ends_at <= shift.starts_at
+        found.append(rules.Planned(day, start, end, clock.net_minutes(start, end, shift.break_minutes),
+                                   past_midnight=overnight and shift.ends_at > time.min,
+                                   into_evening=eve_from is not None and (overnight or shift.ends_at > eve_from),
+                                   from_midnight=shift.starts_at.hour * 60 + shift.starts_at.minute))
     return found
 
 
@@ -150,27 +154,35 @@ def governing(employee, moment):
 
 
 def presence_days(employee, moments):
-    """{moment: the day it is a day's work of} for clock-ins of one person: the day of the planned shift running at that
-    moment (a night shift is its first day's past midnight too, `person_now`), else the day on the clock that governs it
-    (`governing_of`). THE day of the employment rule, of one clock-in and of all a person has: their placements and their
-    plan are read once."""
-    moments = list(moments)
-    if not moments:
-        return {}
-    company = [timezone.localdate(moment, zone_of(None)) for moment in moments]
+    """{moment: the day it is a day's work of} for clock-ins of one person (`presence_days_of`)."""
+    return presence_days_of({employee.pk: list(moments)})[employee.pk]
+
+
+def presence_days_of(moments_of):
+    """{employee id: {moment: the day it is a day's work of}} for the clock-ins of several people ({employee id: moments}):
+    the day of the planned shift running at that moment (a night shift is its first day's past midnight too, `person_now`),
+    else the day on the clock that governs it (`governing_of`). THE day of the employment rule, of one clock-in and of all
+    a person has, and of the hours worked: placements and plans are read once for all."""
+    company = [timezone.localdate(moment, zone_of(None)) for moments in moments_of.values() for moment in moments]
+    if not company:
+        return {pk: {} for pk in moments_of}
     first, last = min(company) - timedelta(days=2), max(company) + timedelta(days=1)
-    placed = placements([employee.pk], first, last)[employee.pk]
-    plan = {row.day: row.shift for row in ShiftAssignment.objects.filter(
-        employee=employee, day__range=(first, last), shift__isnull=False).select_related('shift')}
-    days = {}
-    for moment in moments:
-        day = governing_of(placed, moment).day
-        before = day - timedelta(days=1)
-        if before in plan:
-            start, end = clock.span(before, plan[before], zone_of(site_of_day(placed, before)))
-            day = before if start <= moment < end else day
-        days[moment] = day
-    return days
+    all_placed, plans = placements(list(moments_of), first, last), defaultdict(dict)
+    for row in ShiftAssignment.objects.filter(employee__in=list(moments_of), day__range=(first, last),
+                                              shift__isnull=False).select_related('shift'):
+        plans[row.employee_id][row.day] = row.shift
+    found = {}
+    for pk, moments in moments_of.items():
+        placed, plan, days = all_placed[pk], plans[pk], {}
+        for moment in moments:
+            day = governing_of(placed, moment).day
+            before = day - timedelta(days=1)
+            if before in plan:
+                start, end = clock.span(before, plan[before], zone_of(site_of_day(placed, before)))
+                day = before if start <= moment < end else day
+            days[moment] = day
+        found[pk] = days
+    return found
 
 
 def governed(objects, moment='clock_in', employee='employee'):
@@ -253,6 +265,11 @@ class Row:
     week_findings: list = field(default_factory=list)
 
     @property
+    def week_text(self):
+        """What the mark beside the week's total says: the sentences of the week's own findings."""
+        return ' '.join(rules.text(item) for item in self.week_findings)
+
+    @property
     def planned_hours(self):
         return Decimal(self.planned_minutes) / 60
 
@@ -314,7 +331,7 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
             scope.overlapping(days[0], days[-1]), **{field_name: department}).values('employee'))
     if query:
         people = people.filter(person_match(query))
-    people = people.select_related('user').order_by(*by_name())
+    people = people.select_related('user', 'working_time_group').order_by(*by_name())
     paginator = Paginator(people, per_page)
     shown = paginator.get_page(page)
     employees = list(shown.object_list)
@@ -326,7 +343,7 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         row.employee = people_of[row.employee_id]          # whose plan it is, asked of every cell: not read again
         plan.setdefault(row.employee_id, {})[row.day] = row
     postings = placements(ids, window[0], window[1])
-    holidays = list(Holiday.objects.filter(day__range=(days[0], days[-1])))
+    holidays = leave.holiday_table([days[0]], [days[-1] + timedelta(days=1)])        # the day after: its eve is Sunday
     on_leave = leave.approved_days(ids, window[0], window[1])
     rows = []
     for employee in employees:
@@ -340,9 +357,10 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         # day on the clock of the site the person is placed on that day (planned_shifts)
         planned = planned_shifts({day: assignment.shift for day, assignment in mine.items()
                                   if assignment.shift is not None and (around is None or day in around[employee.pk])},
-                                 placed)
+                                 placed, settings.holiday_eve_from)
         away = on_leave.get(employee.pk, set())
-        found = rules.findings(planned, away, set(holiday_of), settings, [start])
+        limits = rules.limits_of(settings, employee.working_time_group)
+        found = rules.findings(planned, away, set(holiday_of), limits, [start])
         cells = []
         for day in days:
             cell = Cell(day, visible=day in reach, assignment=mine.get(day) if day in reach else None,
@@ -659,15 +677,20 @@ def muster(moment, forgotten_after_hours):
 # ---- the team overview and the organisation chart -------------------------------------------------------------------
 @dataclass
 class OverviewRow:
-    """One person's week in numbers: days working, planned off and on leave, the planned minutes and how they stand against the
-    standard week."""
+    """One person's week in numbers: days working, planned off and on leave, the planned minutes and how they stand against
+    the person's own ordinary week (their working time group's, else the company's). For hours averaged over several weeks
+    it is the average that is compared (`average_minutes`, over the `averaged` weeks of the period that have a plan)."""
     employee: object
     department: object
     working: int
     off: int
     leave: int
     planned_minutes: int
-    over_minutes: int      # planned minutes above the standard week (negative: below it)
+    over_minutes: int      # planned (or averaged) minutes above the person's ordinary week (negative: below it)
+    standard_minutes: int = 0
+    average_minutes: int | None = None      # None: the hours are not averaged
+    averaged: int = 0
+    averaging_weeks: int = 1
 
     @property
     def planned_hours(self):
@@ -676,6 +699,14 @@ class OverviewRow:
     @property
     def over(self):
         return self.over_minutes > 0
+
+    @property
+    def standard_hours(self):
+        return Decimal(self.standard_minutes) / 60
+
+    @property
+    def average_hours(self):
+        return None if self.average_minutes is None else Decimal(self.average_minutes) / 60
 
 
 @dataclass
@@ -692,10 +723,12 @@ class Overview:
 
 def overview(user, week_start, department=None, page=1, per_page=50, query='', realm=None):
     """The week of the viewer's people as numbers: per person the days working, off and on leave and the planned hours against
-    the standard week; per day how many work, are off or are away. Everything comes from `week` (the same cells, the same scope),
-    so the two pages cannot disagree, and nothing is stored."""
+    the person's ordinary week; per day how many work, are off or are away. Everything comes from `week` (the same cells, the
+    same scope), so the two pages cannot disagree, and nothing is stored."""
     plan = week(user, week_start, department, page, per_page, query, realm)
-    standard = SchedulingSettings.get().standard_week_minutes
+    limits = SchedulingSettings.get()
+    standard = limits.standard_week_minutes
+    averages = _averages(user, [row.employee for row in plan.rows], plan.start, realm)
     footer = [{'working': 0, 'off': 0, 'leave': 0} for _day in plan.days]
     rows = []
     for row in plan.rows:
@@ -712,9 +745,39 @@ def overview(user, week_start, department=None, page=1, per_page=50, query='', r
             elif cell.state == 'off':
                 off += 1
                 footer[index]['off'] += 1
+        own = rules.limits_of(limits, row.employee.working_time_group)
+        average, weeks = averages.get(row.employee.pk, (None, 0))
+        compared = row.planned_minutes if average is None else average
         rows.append(OverviewRow(row.employee, row.department, working, off, away, row.planned_minutes,
-                                row.planned_minutes - standard))
+                                compared - own.standard_week_minutes, own.standard_week_minutes, average, weeks,
+                                own.averaging_weeks))
     return Overview(plan, rows, footer, standard)
+
+
+def _averages(user, employees, start, realm):
+    """{employee id: (planned minutes a week, over how many weeks)} for the people whose working time group averages their
+    hours: over the group's period up to and including the week from `start`, a week with nothing planned left out (a
+    period that reaches before the person's first plan is not a short week). Only the days the viewer reaches, approved
+    leave out of the hours, as in `week`."""
+    periods = {employee.pk: employee.working_time_group.averaging_weeks for employee in employees
+               if employee.working_time_group is not None and employee.working_time_group.averaging_weeks > 1}
+    if not periods:
+        return {}
+    first, last = start - timedelta(weeks=max(periods.values()) - 1), start + timedelta(days=6)
+    reach = scope.visible_days(user, first, last, realm)
+    plans = {pk: {} for pk in periods}
+    for row in ShiftAssignment.objects.filter(employee__in=list(periods), day__range=(first, last),
+                                              shift__isnull=False).select_related('shift'):
+        if reach is None or row.day in reach.get(row.employee_id, ()):
+            plans[row.employee_id][row.day] = row.shift
+    placed, away = placements(list(periods), first, last), leave.approved_days(list(periods), first, last)
+    found = {}
+    for pk, weeks in periods.items():
+        planned = planned_shifts(plans[pk], placed[pk])
+        totals = [rules.week_minutes(planned, week, away.get(pk, set()))
+                  for week in {rules.monday(item.day) for item in planned} if week >= start - timedelta(weeks=weeks - 1)]
+        found[pk] = (round(sum(totals) / len(totals)) if totals else 0, len(totals))
+    return found
 
 
 PRODUCTION_ROOT = 'production_root'

@@ -13,6 +13,7 @@
     <div><dt>{% trans "Account" %}</dt><dd>{% if object.user %}{{ object.user.get_username }}{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Joined on" %}</dt><dd>{{ object.joined_on|date:"DATE_FORMAT" }}</dd></div>
     <div><dt>{% trans "Left on" %}</dt><dd>{% if object.left_on %}{{ object.left_on|date:"DATE_FORMAT" }}{% else %}–{% endif %}</dd></div>
+    <div><dt>{% trans "Working time group" %}</dt><dd>{% if object.working_time_group %}{{ object.working_time_group.name }}{% else %}{% trans "The company’s standard week" %}{% endif %}</dd></div>
   </dl>
 {% endplate %}
 {% trans "Placements" as part %}{% plate part %}

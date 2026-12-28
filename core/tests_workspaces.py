@@ -260,6 +260,7 @@ class MenuPlacementTests(TestCase):
             'hr.LeaveType': 'Company · HR · Time & shifts',
             'hr.Holiday': 'Company · HR · Time & shifts',
             'hr.SchedulingSettings': 'Company · HR · Time & shifts',
+            'hr.WorkingTimeGroup': 'Company · HR · Time & shifts',
             'sensors.Connection': 'Sensors · Setup',
             'sensors.PayloadFormat': 'Sensors · Setup',
             'sensors.Device': 'Sensors · Setup',

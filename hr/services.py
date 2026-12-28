@@ -34,7 +34,8 @@ from .placed import placements
 
 POSTING_FIELDS = ['production_department', 'office_department', 'title', 'valid_from', 'valid_until']
 # A person's own columns: what their form writes (`add_employee`, `change_employee`); the last day is `leave_company`'s.
-PERSON_FIELDS = ['employee_number', 'user', 'first_name', 'last_name', 'employment_type', 'joined_on']
+PERSON_FIELDS = ['employee_number', 'user', 'first_name', 'last_name', 'employment_type', 'joined_on',
+                 'working_time_group']
 
 
 EMPLOYEE_VERBS = ('hr.change_employee', 'hr.add_employee')
@@ -429,9 +430,11 @@ def evaluate_all(changes_of):
     plans = {pk: {} for pk in changes_of}
     for row in ShiftAssignment.objects.filter(employee__in=list(plans), day__range=(first, last)).select_related('shift'):
         plans[row.employee_id][row.day] = row.shift
+    groups = {person.pk: person.working_time_group for person in
+              Employee.objects.filter(pk__in=list(plans)).select_related('working_time_group')}
     all_placed = placements(list(plans), first, last)
     all_away = leave.approved_days(list(plans), first, last)
-    table = leave.holiday_table([first], [last])
+    table = leave.holiday_table([first], [last + timedelta(days=1)])        # the day after: the evening before it counts
     found = {}
     for pk, changes in changes_of.items():
         plan = plans[pk]
@@ -442,8 +445,10 @@ def evaluate_all(changes_of):
                 plan[day] = shift
         # each day on the clock, and with the holidays, of the site the person is placed on that day (read.planned_shifts)
         placed = all_placed[pk]
-        planned = read.planned_shifts({day: shift for day, shift in plan.items() if shift is not None}, placed)
-        found[pk] = rules.findings(planned, all_away.get(pk, set()), set(leave.holidays_on(table, placed)), settings,
+        planned = read.planned_shifts({day: shift for day, shift in plan.items() if shift is not None}, placed,
+                                      settings.holiday_eve_from)
+        found[pk] = rules.findings(planned, all_away.get(pk, set()), set(leave.holidays_on(table, placed)),
+                                   rules.limits_of(settings, groups.get(pk)),
                                    {rules.monday(day) for day in changes}, only=set(changes))
     return found
 

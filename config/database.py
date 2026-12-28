@@ -60,8 +60,10 @@ VIEWER = Viewer(
                        'first and last day. No pay, bank or identity number is kept.'),
         'shifts': _('The shift patterns of the roster: a start and an end on the wall clock of the site, a break and a grace.'),
         'holidays': _('Days that are not working days, for every site or for one.'),
-        'scheduling_settings': _('The one row of scheduling limits and defaults (rest, weekly hours, days in a row, working '
-                                 'weekdays, punch window).'),
+        'scheduling_settings': _('The one row of scheduling limits and defaults (rest, breaks, daily and weekly hours, days in '
+                                 'a row, working weekdays, punch window).'),
+        'working_time_groups': _('The ordinary working time of a kind of work (its week, over how many weeks it is averaged, '
+                                 'its longest day), for the people who do not have the standard week.'),
         'shift_assignments': _('One person’s plan for one day: the shift they start that day, or none for planned off.'),
         'leave_types': _('The kinds of leave the company grants (annual, sick, parental), with the days a year and whether a request needs approval.'),
         'leave_requests': _('A person’s request to be away from a first to a last day, and how it was decided; its reason and note are masked.'),

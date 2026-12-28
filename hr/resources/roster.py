@@ -190,7 +190,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         rows = [{'key': str(row.employee.pk), 'name': row.employee.full_name,
                  'sub': row.department.name if row.department else words('Not placed'),
                  'hours': floatformat(row.planned_hours, '-1'),
-                 'hoursFinding': words('More than the standard week') if row.week_findings else None,
+                 'hoursFinding': row.week_text or None,
                  'cells': [cell(row, item) for item in row.cells]} for row in objects]
         paint = None
         if context['can_add'] or context['can_change'] or context['can_delete']:

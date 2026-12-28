@@ -4,7 +4,7 @@ from .department import OfficeDepartmentResource
 from .employee import EmployeeResource
 from .leave import LeaveRequestResource, LeaveTypeResource
 from .roster import ShiftAssignmentResource
-from .scheduling import HolidayResource, SchedulingSettingsResource, ShiftResource
+from .scheduling import HolidayResource, SchedulingSettingsResource, ShiftResource, WorkingTimeGroupResource
 
 __all__ = ['AttendanceRecordResource', 'EmployeeResource', 'HolidayResource', 'LeaveRequestResource', 'LeaveTypeResource', 'OfficeDepartmentResource', 'SchedulingSettingsResource',
-           'ShiftAssignmentResource', 'ShiftResource']
+           'ShiftAssignmentResource', 'ShiftResource', 'WorkingTimeGroupResource']

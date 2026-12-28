@@ -318,7 +318,7 @@ def team_overview(request):
                'overview': found, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                'chosen_department': units.token(department)}
     if is_next(request):
-        return render(request, 'hr/overview_next.html', {**context, 'rows_next': [(row, _meter(row, found.standard_minutes))
+        return render(request, 'hr/overview_next.html', {**context, 'rows_next': [(row, _meter(row, row.standard_minutes))
                                                                                   for row in found.rows]})
     return render(request, 'hr/overview.html', context)
 

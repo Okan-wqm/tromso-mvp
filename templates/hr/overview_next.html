@@ -39,7 +39,7 @@
         <tr{% if row.over %} data-status="warning"{% endif %}>
           <th scope="row"><span class="ui-cell-strong">{{ row.employee.full_name }}</span><span class="ui-cell-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span></th>
           <td class="num">{{ row.working }}</td><td class="num">{{ row.off }}</td><td class="num">{{ row.leave }}</td>
-          <td class="num"><span class="ui-meter-figure">{{ row.planned_hours|floatformat:"-1" }}</span><svg class="ui-meter" viewBox="0 0 {{ meter.scale }} 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ui-meter-track" x="0" y="0" width="{{ meter.scale }}" height="4"></rect><rect class="ui-meter-bar"{% if row.over %} data-status="warning"{% endif %} x="0" y="0" width="{{ meter.planned }}" height="4"></rect><line class="ui-meter-tick" x1="{{ meter.standard }}" x2="{{ meter.standard }}" y1="-1" y2="5"></line></svg></td>
+          <td class="num"><span class="ui-meter-figure">{{ row.planned_hours|floatformat:"-1" }}</span><svg class="ui-meter" viewBox="0 0 {{ meter.scale }} 4" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ui-meter-track" x="0" y="0" width="{{ meter.scale }}" height="4"></rect><rect class="ui-meter-bar"{% if row.over %} data-status="warning"{% endif %} x="0" y="0" width="{{ meter.planned }}" height="4"></rect><line class="ui-meter-tick" x1="{{ meter.standard }}" x2="{{ meter.standard }}" y1="-1" y2="5"></line></svg>{% include "hr/_ordinary_week.html" with sub="ui-cell-sub" %}</td>
           <td class="num"{% if row.over %} data-status="warning"{% endif %}>{{ row.over_minutes|hours_said:"signed" }}</td>
         </tr>
         {% endfor %}

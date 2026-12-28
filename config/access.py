@@ -118,6 +118,8 @@ AREAS = [
     Area(_('Leave types'), 'hr.LeaveType'),
     Area(_('Holidays'), 'hr.Holiday'),
     Area(_('Scheduling settings'), 'hr.SchedulingSettings', actions=('view', 'change')),
+    # Whose ordinary week, longest day and averaging are not the company's standard (reached from Scheduling settings).
+    Area(_('Working time groups'), 'hr.WorkingTimeGroup'),
     # Experiments: Read the list and the read pages, Create makes an experiment (and copies one), Edit changes it, designs
     # and places it, starts it and releases or replaces a tank, Delete removes a draft. A started experiment is never
     # deleted. Who may do what to which experiment (its team) comes with the permissions plan. An experiment's read page

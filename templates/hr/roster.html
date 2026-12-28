@@ -73,7 +73,7 @@
           {% endif %}
         </td>
         {% endfor %}
-        <td class="num">{{ row.planned_hours|floatformat:"-1" }}{% if row.week_findings %} <span class="roster-finding" title="{% trans 'More than the standard week' %}">!</span>{% endif %}</td>
+        <td class="num">{{ row.planned_hours|floatformat:"-1" }}{% if row.week_findings %} <span class="roster-finding" title="{{ row.week_text }}">!</span>{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

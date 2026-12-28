@@ -14,6 +14,7 @@ from .leave import LeaveRequest, LeaveType
 from .office_department import OfficeDepartment
 from .posting import Posting
 from .roster import ShiftAssignment
-from .scheduling import Holiday, SchedulingSettings, Shift
+from .scheduling import Holiday, SchedulingSettings, Shift, WorkingTimeGroup
 
-__all__ = ['AttendanceRecord', 'Employee', 'EmploymentType', 'Holiday', 'LeaveRequest', 'LeaveType', 'OfficeDepartment', 'Posting', 'SchedulingSettings', 'Shift', 'ShiftAssignment']
+__all__ = ['AttendanceRecord', 'Employee', 'EmploymentType', 'Holiday', 'LeaveRequest', 'LeaveType', 'OfficeDepartment', 'Posting', 'SchedulingSettings', 'Shift', 'ShiftAssignment',
+           'WorkingTimeGroup']

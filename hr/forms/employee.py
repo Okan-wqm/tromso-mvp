@@ -10,12 +10,12 @@ from farm.stock.dates import site_today
 from core.widgets import DayInput
 
 from .. import read, scope, services, units
-from ..models import Employee
+from ..models import Employee, WorkingTimeGroup
 
 PLACEMENT_FIELDS = ('department', 'title', 'from_day')
 TABS = [
     ('person', _('Person'), ['employee_number', 'user', 'first_name', 'last_name', 'employment_type']),
-    ('employment', _('Employment'), ['joined_on', 'left_on']),
+    ('employment', _('Employment'), ['joined_on', 'left_on', 'working_time_group']),
     ('placement', _('Placement'), list(PLACEMENT_FIELDS)),
 ]
 
@@ -73,6 +73,8 @@ class EmployeeForm(TabbedForm):
                       'someone who never signs in (a student, a visiting researcher).'),
             'first_name': _('Only for a person without an account.'),
             'last_name': _('Required for a person without an account.'),
+            'working_time_group': _('Whose ordinary hours the person has (Scheduling settings, Working time groups). Empty: the '
+                                    'company’s standard week.'),
             'joined_on': _('The first day of employment.'),
             'left_on': _('The last day of employment; the placement then ends with it. Empty while they work here.'),
         }
@@ -96,6 +98,9 @@ class EmployeeForm(TabbedForm):
         if editor is None or not editor.has_perm(scope.ALL):
             self.fields['user'].disabled = True
             self.fields['user'].queryset = accounts.filter(pk=self.instance.user_id or 0)
+        self.fields['working_time_group'].queryset = WorkingTimeGroup.objects.filter(
+            Q(status=WorkingTimeGroup.Status.ACTIVE) | Q(pk=self.instance.working_time_group_id))
+        self.fields['working_time_group'].empty_label = _('The company’s standard week')
         self.fields['department'].choices = [('', _('Select a department'))] + units.choices(
             include=[self.current.department] if self.current else [], kinds=[realm] if realm and adding else None,
             allowed=None if editor is None else scope.placeable(editor))

@@ -44,7 +44,7 @@
       <tr>
         <th scope="row"><span class="row-title">{{ row.employee.full_name }}</span><span class="row-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span></th>
         <td class="num">{{ row.working }}</td><td class="num">{{ row.off }}</td><td class="num">{{ row.leave }}</td>
-        <td class="num">{{ row.planned_hours|floatformat:"-1" }}</td>
+        <td class="num">{{ row.planned_hours|floatformat:"-1" }}{% include "hr/_ordinary_week.html" with sub="row-sub" %}</td>
         <td class="num{% if row.over %} is-over{% endif %}">{% if row.over %}+{% endif %}{{ row.over_minutes }}</td>
       </tr>
       {% endfor %}

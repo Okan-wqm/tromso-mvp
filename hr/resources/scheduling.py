@@ -1,14 +1,16 @@
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.utils import dateformat, formats
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from core import listprops as L
 from core.crud import Resource
+from core.durations import minutes_said
 from farm.stock.dates import site_today
 
 from .. import rules, services
-from ..forms.scheduling import HolidayForm, SchedulingSettingsForm, ShiftForm
-from ..models import Holiday, LeaveType, SchedulingSettings, Shift
+from ..forms.scheduling import HolidayForm, SchedulingSettingsForm, ShiftForm, WorkingTimeGroupForm
+from ..models import Holiday, LeaveType, SchedulingSettings, Shift, WorkingTimeGroup
 
 
 class ShiftResource(Resource):
@@ -29,6 +31,7 @@ class ShiftResource(Resource):
         """An edit of the times is asked what it does to the plans on the shift (hr.services.shift_changed): refused once
         days with it are behind, else saved and the rules the coming plans now break are said."""
         saved = write()
+        cls.warn_of_break(request, saved)
         count, codes = services.shift_changed(record, saved)
         if count:
             messages.warning(request, ngettext(
@@ -36,6 +39,23 @@ class ShiftResource(Resource):
                 '%(count)d coming days planned on this shift now break a rule: %(rules)s Look at them on the Shift schedule.',
                 count) % {'count': count, 'rules': ' '.join(rules.text_of(code) for code in codes)})
         return saved
+
+    @classmethod
+    def after_commit(cls, request, obj, created):
+        if created:
+            cls.warn_of_break(request, obj)
+
+    @staticmethod
+    def warn_of_break(request, shift):
+        """A shift whose break is shorter than the settings ask for is saved, and said (LAW-18): it warns, never refuses."""
+        least = rules.break_missing(shift.span_minutes, shift.break_minutes, SchedulingSettings.get())
+        if least == 1:
+            messages.warning(request, _('A shift this long needs a break (Scheduling settings, Breaks): %(shift)s has none.')
+                             % {'shift': shift.name})
+        elif least is not None:
+            messages.warning(request, _('A shift with this much work needs a break of at least %(least)s (Scheduling settings, '
+                                        'Breaks): %(shift)s has %(has)s.')
+                             % {'least': minutes_said(least), 'shift': shift.name, 'has': minutes_said(shift.break_minutes)})
 
     @classmethod
     def list_rows(cls, view, objects, context):
@@ -80,6 +100,43 @@ class HolidayResource(Resource):
         return super().queryset().select_related('site')
 
 
+class WorkingTimeGroupResource(Resource):
+    """The working time groups: whose ordinary hours are not the company's standard week (a hidden menu entry, reached from
+    Scheduling settings). A person is put in one on their own form (Employment)."""
+
+    model = WorkingTimeGroup
+    form_class = WorkingTimeGroupForm
+    name, plural = _('working time group'), _('working time groups')
+    url_prefix = 'hr/settings/working-time'
+    search_fields = ['name', 'code']
+    list_template = 'hr/working_time_group_list.html'
+    icon = 'clock'
+    search_placeholder = _('Search by name or code')
+    empty_text = _('A working time group is the ordinary hours of a kind of work, such as shift work with a shorter week. '
+                   'Everyone in no group has the standard week of Scheduling settings.')
+
+    @classmethod
+    def list_queryset(cls, request):
+        """With how many people are in it (nobody who has left). The list's only: a counted row cannot be locked for a save."""
+        return super().list_queryset(request).annotate(people=Count('employees', filter=Q(employees__is_deleted=False) & (
+            Q(employees__left_on__isnull=True) | Q(employees__left_on__gte=site_today(None)))))
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {'columns': [L.column('group', _('Working time group')), L.column('week', _('Week'), numeric=True),
+                            L.column('averaged', _('Averaged over (weeks)'), numeric=True),
+                            L.column('day', _('Longest day'), numeric=True),
+                            L.column('longest', _('Longest single week'), numeric=True),
+                            L.column('people', _('People'), numeric=True), L.column('status', _('Status'))],
+                'rows': [L.row(group.pk, {
+                    'group': L.title(view, context, group, group.name, sub=[group.code, group.basis] if group.basis else [group.code]),
+                    'week': L.cell(minutes_said(group.week_minutes)), 'averaged': L.cell(group.averaging_weeks),
+                    'day': L.cell(minutes_said(group.max_day_minutes)), 'longest': L.cell(minutes_said(group.max_week_minutes)),
+                    'people': L.cell(group.people),
+                    'status': L.cell(chip=L.chip(L.STATUS_CHIP.get(group.status, 'neutral'), group.get_status_display())),
+                }, L.edit_delete(view, context, group, group.name)) for group in objects]}
+
+
 class SchedulingSettingsResource(Resource):
     """The one row of scheduling limits: it is changed, never added or deleted. The page shows it with the lists it
     leads to."""
@@ -99,4 +156,13 @@ class SchedulingSettingsResource(Resource):
         coming = Holiday.objects.filter(day__gte=site_today(None)).select_related('site')
         shown = list(coming[:cls.HOLIDAYS])
         return objects, {'shifts': Shift.objects.all(), 'holidays': shown, 'more_holidays': coming.count() - len(shown),
-                         'leave_types': LeaveType.objects.all()}
+                         'leave_types': LeaveType.objects.all(), 'working_time_groups': WorkingTimeGroup.objects.all()}
+
+    @classmethod
+    def after_commit(cls, request, obj, created):
+        """A limit looser than the one it starts with is saved and said (LAW-18); the change is in the activity log."""
+        looser = obj.looser()
+        if looser:
+            messages.warning(request, _('Looser than the starting values, which follow the Working Environment Act: %(limits)s. '
+                                        'This needs a written agreement that allows it.') % {
+                'limits': ', '.join(f'{field.verbose_name}: {getattr(obj, field.name)} ({start})' for field, start in looser)})

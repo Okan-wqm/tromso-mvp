@@ -4990,6 +4990,10 @@ it reaches (weighed as it stands live: the readers read live records, so a delet
 all), or while water samples are on the point: its delete page says why (`withdrawal_blockers()`), and the gate refuses
 any other way of flipping the flag, the admin's restore included (shown as a message). A unit's loop changed outside the
 guard is refused when it moves a withdrawal (worked out as the guard works it, rolled back), free when it moves none.
+Which move of a unit to another loop is asked about: one on an earlier moment and one "entered wrongly", which read days
+gone by from other water; a move now only when it holds a harvest or a live delivery recorded today longer. Otherwise a move
+now is free: it changes no day before it, of today the lower of the two loops counts, and the days ahead count in the water
+the fish are in then, as measured there or, where nobody measured, at the assumed temperature under its cap.
 **The data layer holds it** (`farm/withdrawal_gate.py`): those rows and fields refuse a change made anywhere but inside the guard, whatever writes it
 (a model's save or delete, `loaddata`, a treatment's units from either side or through their link table, a queryset's
 update, delete, bulk create or bulk update, a field named by its column alike), so a new path that skips the guard fails

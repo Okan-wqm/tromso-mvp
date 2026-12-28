@@ -17,6 +17,7 @@ import json
 import os
 import re
 import tempfile
+from datetime import timedelta
 from decimal import Decimal
 
 from django.apps import apps
@@ -27,14 +28,16 @@ from django.core.management import call_command
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from core import softdelete
 from core.softdelete import plan_delete
 
-from .. import withdrawal_gate as gate
+from .. import loops, withdrawal_gate as gate
 from ..handling import check
 from ..health import withdrawal
-from ..models import Feed, SamplingPoint, Species, System, Tank, Treatment, WaterMeasurement
+from ..models import Feed, MedicineWithdrawal, SamplingPoint, Species, System, Tank, Treatment, WaterMeasurement
+from ..models.site import zone_of
 from ..stock import services as stock_services
 from .helpers import always_in, going_on, may_record, point_of, role
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
@@ -95,30 +98,65 @@ class LoopTestCase(HarvestInsideTestCase):
 
 
 class LoopTests(LoopTestCase):
-    def test_moving_the_unit_out_of_its_loop_outside_the_guard_is_refused(self):
+    """Which move of a unit is asked about (farm/withdrawal_gate.py): one that changes days gone by, and one now that holds a
+    recorded harvest or delivery longer. A move now that does neither is free: it makes no withdrawal end earlier."""
+
+    def delivered_today(self):
+        """Fish delivered live today, inside a withdrawal whose 20 degree-days are reached today: 10 by yesterday and the 12
+        measured in the loop today. In a unit out of the loop today is counted at 2 °C, as the days before it."""
+        with gate.opened('test fixture: 20 degree-days, and the loop measured today'):
+            MedicineWithdrawal.objects.update(degree_days=20)
+            WaterMeasurement.objects.create(point=point_of(self.loop), measured_at=timezone.now(), source='manual',
+                                            temperature_c=Decimal(12), created_by=self.user)
+        [held] = self.held()
+        self.assertEqual((held.until - self.today).days, 1)
+        seen = check.assess('transport', self.t1, self.today, self.batch, operation='delivery').fingerprint
+        stock_services.record_delivery(self.user, unit=self.t1, batch=self.batch, day=self.today, count=10,
+                                       destination='Nordic Smolt AS', handling_ack=seen)
+
+    def test_moving_the_unit_out_of_its_loop_now_makes_no_withdrawal_end_earlier_and_is_free(self):
         self.t1.system = None
-        with self.assertRaises(gate.UnguardedWithdrawalWrite), transaction.atomic():
-            self.t1.save()
+        self.t1.save()
+        [after] = self.held()
+        self.assertEqual((after.until, after.accrual.counted, after.accrual.projected_at),
+                         (self.before.until, self.before.accrual.counted, Decimal(2)))      # never the 10 °C assumed
+
+    def test_a_move_that_changes_days_gone_by_is_refused_outside_the_guard(self):
+        for said in ({'correct': True}, {'at': timezone.now() - timedelta(days=3)}):
+            with self.subTest(said=said), self.assertRaises(gate.UnguardedWithdrawalWrite), transaction.atomic():
+                loops.move(Tank.objects.get(pk=self.t1.pk), None, zone_of(self.bergen), **said)
+        self.assertEqual(self.held()[0].until, self.before.until)
 
     def test_a_loop_change_that_moves_no_withdrawal_is_free_and_one_that_does_is_refused_row_by_row(self):
         with transaction.atomic():
             Tank.objects.filter(pk=self.t2.pk).update(system=self.loop)          # no fish of T-02 is treated
         self.assertEqual(Tank.objects.get(pk=self.t2.pk).system, self.loop)
+        self.delivered_today()
         with self.assertRaises(gate.UnguardedWithdrawalWrite), transaction.atomic():
             Tank.objects.filter(pk__in=[self.t1.pk, self.t2.pk]).update(system=None)
         self.assertEqual(Tank.objects.get(pk=self.t1.pk).system, self.loop)
 
-    def test_the_units_edit_page_asks_before_moving_it_out_of_its_loop(self):
+    def asked(self, **said):
+        """The unit taken out of its loop on its page, `said` beside it: the withdrawal change asked about, then gone past."""
         self.user.groups.add(role('Unit keeper', 'view_tank', 'change_tank'))
         url = reverse('farm:tank_edit', args=[self.t1.pk])
-        data = edit_data(self.client.get(url).context['form'], system='')
+        data = edit_data(self.client.get(url).context['form'], system='', **said)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)
-        change = refused.context['withdrawal_change']
-        self.assertEqual([each.batch for each in change.released], [self.batch])
         self.assertEqual(Tank.objects.get(pk=self.t1.pk).system, self.loop)
+        change = refused.context['withdrawal_change']
         self.assertEqual(self.client.post(url, {**data, 'withdrawal_ack': change.fingerprint}).status_code, 302)
         self.assertIsNone(Tank.objects.get(pk=self.t1.pk).system)
+        return change
+
+    def test_the_units_edit_page_asks_before_it_says_the_unit_was_never_in_its_loop(self):
+        self.assertEqual([each.batch for each in self.asked(loop_corrected='on').released], [self.batch])
+
+    def test_the_units_edit_page_asks_before_a_move_now_that_holds_a_delivery_longer(self):
+        self.delivered_today()
+        change = self.asked()
+        self.assertEqual(([found.line.batch_id for found in change.harvested], change.released), ([self.batch.pk], []))
+        self.assertGreater((self.held()[0].until - self.today).days, 1)
 
     def test_a_system_whose_units_hold_fish_under_a_withdrawal_is_not_deleted(self):
         blockers = System.all_objects.get(pk=self.loop.pk).delete_blockers()
@@ -271,7 +309,6 @@ class RegistryCoverageTests(LoopTestCase):
         from sensors import bindings
         from sensors.tests import make_channel, make_connection, make_device, make_format
         from ..models import ProbeDay
-        from ..models.site import zone_of
         from ..water import services as water_services
         may_record(self.user, 'add_binding')
         probe = make_channel(make_device(make_connection(), make_format(), self.bergen), heartbeat_s=1200)

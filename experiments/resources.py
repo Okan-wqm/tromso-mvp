@@ -270,6 +270,7 @@ class ExperimentResource(Resource):
             and not experiment.is_template and sealing.in_team(experiment),
             'can_end': can_amend, 'end_url': reverse('experiments:experiment_end', args=[experiment.pk]),
             'phase': read.progress(experiment, today), 'today': today,
+            'sign': read.withdrawal_sign(experiment) if experiment.status != Status.DRAFT and sealing.in_team(experiment) else None,
             # through the seal, never `experiment.copied_from`: a copy may be open while its source is not
             'source': Experiment.all_objects.filter(pk=experiment.copied_from_id).first()
             if experiment.copied_from_id else None}

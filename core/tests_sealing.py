@@ -261,12 +261,10 @@ SYSTEM_CALLS = {
     'farm/health/chitin.py:asked': 'the courses of a chitin synthesis inhibitor in the feed at a site (akvakulturdriftsforskriften '
                                    '§ 15a binds the site, whoever treated); one hidden from the person is said without its '
                                    'medicine and day',
-    'farm/health/controls.py:of_sites': 'how many health controls a site has had against what its production form and its fish ask '
-                                        'for: a duty of the site; the day of a visit hidden from the person is not said',
     'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
                                     'of the site; a unit the person may not read is said as “units of confidential work”',
-    'farm/health/sign.py:of_sites': 'that the withdrawal sign must stand at a site, whoever’s fish are held; units and an '
-                                    'anaesthetic the person may not read are not said',
+    'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
+                                    'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
     'inventory/ordered.py:_used_before': 'whether a lot is left over from an earlier treatment; the day of one hidden from '
                                          'the person is not said (`asked`)',
@@ -336,6 +334,7 @@ SYSTEM_CALLS = {
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
                                    'before: asked of a batch the caller holds, no unit is named',
+    'farm/stock/read.py:partly_hidden': 'which units have a line hidden from the person: left out of a number that is said to them',
     'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
                                              'wrong day; said only to who may read the fish of all its units '
                                              '(at_sea.closed)',

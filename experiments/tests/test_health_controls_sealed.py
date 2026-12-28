@@ -1,87 +1,73 @@
-"""The health controls of a site count every visit (LAW-16; akvakulturdriftsforskriften § 50): one of a confidential cell left out
-would call the site behind when it is not. The count said the day of the last one to everyone, a visit inside the cell among
-them, whose event is on no list of a person outside it. The number is said to everyone; the day of a visit they may not read is
-not, and that some are there is."""
-from datetime import timedelta
-from unittest import mock
-
+"""The health controls of a site (LAW-16; akvakulturdriftsforskriften § 50) and a confidential trial there: a visit of the vet to the
+trial's tank and the trial's fish were counted for everyone, and the day of the last visit said, so a person outside the trial read
+that a hidden trial was there. They are told what the visits and the fish they may read come to, as if the trial were not there;
+whoever may read all of it (the trial's team, a holder of Oversee) is told the whole."""
 from django.test import TestCase
 
 from core import sealing
 from farm.health import controls
-from farm.models import HealthEvent, Site
+from farm.models import HealthEvent, Site, Tank
 from farm.stock.dates import shown_date
 
 from ..models import Member
 from . import world
 from .test_batch_survival_sealed import page
 
-SOME = 'some of them in confidential work that is not shared with you'
-
 
 class SealedVisitTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         world.build_open(cls)
-        world.build_sealed(cls)
+        Site.objects.filter(pk=cls.site.pk).update(production_form='stamfisk')      # 12 a year from 50 fish on
+        cls.site.refresh_from_db()
         rights = world.area_perms(actions=('view', 'add', 'change', 'delete'), exclude_apps=('reports',))
         cls.outsider = world.person('outsider', *rights)
         cls.member = world.person('member', *rights, *world.EXPERIMENT_RIGHTS)
-        Member.objects.create(experiment=cls.experiment, user=cls.member)
-        Site.objects.filter(pk=cls.site.pk).update(production_form='stamfisk')      # 12 a year from 50 fish on
-        cls.site.refresh_from_db()
-        cls.last = cls.today                                            # a visit of this year on every day of the year
-        cls.visit(cls.last, cls.sealed_tanks[0])
-
-    @classmethod
-    def visit(cls, day, unit):
-        event = HealthEvent.objects.create(site=cls.site, date=day, kind='vet_visit', created_by=cls.boss)
-        event.units.set([unit])
-        return event
+        cls.overseer = world.person('overseer', *rights, 'experiments.oversee_experiment')
 
     def of_site(self, user):
-        """The site's controls as `user` reads them, its fish there the whole year."""
-        since = [(self.today - timedelta(days=400), 0, None, 1000)]
-        with mock.patch.object(controls.stock_read, 'production_changes', return_value={self.site.pk: since}), \
-                sealing.as_viewer(user):
+        with sealing.as_viewer(user):
             return controls.of_sites([self.site])[self.site.pk]
 
-    def test_the_number_is_the_same_for_everyone_and_the_hidden_day_is_not_said(self):
-        outside, member = self.of_site(self.outsider), self.of_site(self.member)
-        self.assertEqual((outside.held, outside.asked, outside.by_now, outside.behind),
-                         (member.held, member.asked, member.by_now, member.behind))
-        self.assertIn(SOME, outside.said())
-        self.assertNotIn(shown_date(self.last), outside.said())
-        self.assertNotIn(SOME, member.said())
-        if member.behind:                                               # from February on: the site has made one of twelve
-            self.assertIn(f'the last one was on {shown_date(self.last)}', member.said())
-        with sealing.system('a test: what the system reads'):
-            self.assertEqual(controls.of_sites([self.site])[self.site.pk].unread, False)
+    def notes(self, user, day):
+        with sealing.as_viewer(user):
+            return ' '.join(controls.before_delivery(Tank.objects.get(pk=self.open_tank.pk), day))
 
-    def test_a_visit_everyone_may_read_the_same_day_says_the_day(self):
-        self.visit(self.last, self.open_tank)
-        outside = self.of_site(self.outsider)
-        self.assertEqual((outside.unread, outside.last_unread), (False, False))
-        self.assertEqual(outside.said(), self.of_site(self.member).said())
+    def with_the_trial(self):
+        world.build_sealed(self, mixed=False)
+        world.build_sealed_visit(self)
+        Member.objects.create(experiment=self.experiment, user=self.member)
 
-    def test_neither_the_sites_nor_the_health_events_say_it_in_either_look(self):
-        for name in ('farm:site_list', 'farm:healthevent_list'):
-            for look in ('classic', 'next'):
+    def test_the_trial_makes_no_difference_to_an_outsider_and_its_readers_are_told_the_whole(self):
+        before, note = self.of_site(self.outsider), self.notes(self.outsider, self.today)
+        self.assertEqual(before.held, 0)
+        self.with_the_trial()
+        self.assertEqual(self.of_site(self.outsider), before)
+        self.assertEqual(self.notes(self.outsider, self.today), note)
+        for reader in (self.member, self.overseer):
+            with self.subTest(reader=reader.get_username()):
+                whole = self.of_site(reader)
+                self.assertEqual((whole.held, whole.last), (1, self.today))
+                self.assertIn(f'was on {shown_date(self.today)}', self.notes(reader, self.today))
+        for look in ('classic', 'next'):
+            for name in ('farm:site_list', 'farm:healthevent_list'):
                 with self.subTest(name=name, look=look):
-                    self.assertIn(SOME, page(self, self.outsider, name, look))
-                    self.assertNotIn(SOME, page(self, self.member, name, look))
+                    self.assertIn(before.said().split(' · ')[0], page(self, self.outsider, name, look))
+                    self.assertIn(self.of_site(self.member).said().split(' · ')[0], page(self, self.member, name, look))
 
-    def test_a_live_delivery_is_told_its_age_against_the_rule_and_not_its_day(self):
-        def notes(user, day):
-            with sealing.as_viewer(user):
-                return ' '.join(controls.before_delivery(self.open_tank, day))
-        Site.objects.filter(pk=self.site.pk).update(production_form='settefisk')    # at most 21 days before a delivery
-        self.open_tank.refresh_from_db()
-        late = self.last + timedelta(days=22)
-        self.assertEqual(notes(self.outsider, self.today), 'The last health control at Bergen is in confidential work that is not '
-                                                           'shared with you.')
-        self.assertEqual(notes(self.outsider, late),
-                         'The last health control at Bergen is more than 21 days old, and in confidential work that is not shared '
-                         'with you. Before fish leave alive the last one is at most 21 days old (Akvakulturdriftsforskriften § 62).')
-        for day in (self.today, late):
-            self.assertIn(f'was on {shown_date(self.last)}', notes(self.member, day))
+    def test_a_unit_with_a_line_an_outsider_may_not_read_is_left_out_whole(self):
+        """A count made from the lines they may read alone would be a wrong one."""
+        self.with_the_trial()
+        from farm.stock import read as stock_read
+        with sealing.as_viewer(self.outsider):
+            self.assertEqual(stock_read.partly_hidden([self.site.pk]), {tank.pk for tank in self.sealed_tanks[:2]})
+        for reader in (self.member, self.overseer):
+            with sealing.as_viewer(reader):
+                self.assertEqual(stock_read.partly_hidden([self.site.pk]), set())
+
+    def test_a_visit_everyone_may_read_counts_for_everyone(self):
+        self.with_the_trial()
+        visit = HealthEvent.objects.create(site=self.site, date=self.today, kind='vet_visit', created_by=self.boss)
+        visit.units.set([self.open_tank])
+        self.assertEqual(self.of_site(self.outsider).held, 1)
+        self.assertEqual(self.of_site(self.member).held, 1)                         # two on one day are one

@@ -15,6 +15,7 @@ farm/feeding/read.py) over the days a placement gives, never copied, and the que
 - `data(experiment)`: per tank its days and the feeding records of them, for the Data tab;
 - `chips(units, user)`: the placement registry's provider (farm/placements.py): each unit's experiment, group and replicate
   on its site's today, for those who may read experiments;
+- `withdrawal_sign(experiment)`: what its team is told of the withdrawal sign at the site, which nobody else is told of;
 - `deviations(experiment)`: what happened on the days of the placements that the design did not say (a batch that came in,
   fish moved between replicates or out of the trial, a feed on no band of the diet, a ration that does not follow the diet):
   derived from the farm's own records, never stored, never blocking."""
@@ -36,6 +37,7 @@ from core.people import person_name
 from farm import placements as farm_placements
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import LOST
+from farm.health import sign
 from farm.models import Batch, Feed, FeedingRecord, ProtocolBand, System, Tank
 from farm.models.feeding import FeedTarget
 from farm.models.stock import AdjustmentReason, MovementKind
@@ -503,6 +505,15 @@ def _diet_protocols(experiment):
     rows = (GroupLevel.objects.filter(experiment=experiment, factor__kind=FactorKind.DIET, level__protocol__isnull=False)
             .select_related('level__protocol'))
     return {row.group_id: row.level.protocol for row in rows}
+
+
+def withdrawal_sign(experiment):
+    """(what the withdrawal sign of its site asks, whether it stands) when it is up to the trial's team, else None: nobody else is
+    told of fish held in its tanks (farm/health/sign.py)."""
+    found = sign.of_sites([experiment.site]).get(experiment.site_id)
+    if found is None or not found.confidential.intersection(cell.unit.pk for cell in cells(experiment)):
+        return None
+    return found.said(), found.down is None
 
 
 def deviations(experiment, today=None):

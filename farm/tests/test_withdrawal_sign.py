@@ -56,7 +56,8 @@ class SignTests(HealthTestCase):
 
     def test_it_can_come_down_for_two_weeks_after_the_last_one_ended(self):
         self.treat(self.medicine(name='Short', days=2), 6, 6)                      # held to three days ago
-        self.assertEqual(self.said(), f'It can come down: no fish here is in a withdrawal since {shown_date(self.day(3))}.')
+        self.assertEqual(self.said(), f'No fish shown to you here is in a withdrawal since {shown_date(self.day(3))}: the sign can '
+                                      'come down when that is so of every fish of the site.')
 
     def test_a_medicine_with_no_withdrawal_needs_none_and_an_anaesthetic_says_when(self):
         self.treat(self.medicine(name='None', days=0, kind='antibacterial'), 0, 0, reason='bacterial')

@@ -199,8 +199,8 @@ class NobodyOnShiftTests(NobodyCase):
         person = employee('E-900', '', '', user=self.operator)
         place(person, self.hall)
         oslo = ZoneInfo('Europe/Oslo')
-        critical = services.open_alarm(source='water_limit', point=self.mid1, parameter='ph', severity='critical',
-                                       at=self.now, summary='T-01 pH 5.5')
+        critical = services.open_alarm(source='water_limit', site=self.bergen, point=self.mid1, parameter='ph',
+                                       severity='critical', at=self.now, summary='T-01 pH 5.5')
         own = services.open_alarm(source='system', farm_wide=True, parameter=routing.UNREACHED, severity='critical',
                                   at=self.now, summary='A critical alarm reached nobody')
         for eve, hours in ((date(2027, 3, 27), 7), (date(2027, 10, 30), 9)):      # 22:00 to 06:00 is 7 h, and 9 h
@@ -235,7 +235,8 @@ class EvenThatReachesNobodyTests(NobodyCase):
 
     def test_the_workers_row_is_what_the_watch_says(self):
         now = timezone.now()
-        AlarmWorkerStatus.objects.create(name='alarms', state=WorkerState.RUNNING, started_at=now, last_pass_at=now,
+        AlarmWorkerStatus.objects.create(name='alarms', state=WorkerState.RUNNING, started_at=now, heartbeat_at=now,
+                                         last_pass_at=now,
                                          last_ok_pass_at=now, last_send_at=now, stale_after_seconds=60,
                                          undeliverable=1, undeliverable_since=now - timedelta(minutes=6))
         self.assertEqual(watch.state().reason, watch.UNDELIVERABLE)

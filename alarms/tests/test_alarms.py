@@ -203,6 +203,7 @@ class WarningUnderItsCriticalTests(AlarmsCase):
 
 class ClearedUntoldTests(AlarmsCase):
     """ALM-V2: a critical that came and went while nothing could be notified."""
+    reaches_nobody = 'the step that tells people breaks on purpose'
 
     @override_settings(ALARM_TRANSPORTS=PUSH_DOUBLE)
     def test_it_is_told_once_by_name_when_the_notify_step_works_again(self):

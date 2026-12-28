@@ -88,8 +88,8 @@ class NeedsAttentionTests(OverviewTestCase):
     @override_settings(ALARM_TRANSPORTS={'push': 'alarms.tests.doubles.RecordingTransport'})
     def test_with_alarms_that_are_sent_nothing_says_they_are_not_in_either_look(self):
         now = timezone.now()
-        AlarmWorkerStatus.objects.create(name='alarms', state='running', started_at=now, last_pass_at=now,
-                                         last_ok_pass_at=now, last_send_at=now, stale_after_seconds=600)
+        AlarmWorkerStatus.objects.create(name='alarms', state='running', started_at=now, heartbeat_at=now,
+                                         last_pass_at=now, last_ok_pass_at=now, last_send_at=now, stale_after_seconds=600)
         for look in ('', '?ui=next'):
             page = self.client.get(URL + look).content.decode()
             for said in ('Nobody is alerted', 'Nothing is sent yet', 'NOT being checked'):

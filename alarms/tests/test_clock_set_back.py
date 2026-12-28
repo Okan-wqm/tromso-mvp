@@ -102,7 +102,7 @@ class WatchTests(AlarmsCase):
         AlarmWorkerStatus.objects.update_or_create(name='alarms', defaults={
             'state': WorkerState.RUNNING, 'stale_after_seconds': 60,
             **{field: now + timedelta(minutes=minutes.get(field, 0))
-               for field in ('started_at', 'last_pass_at', 'last_ok_pass_at', 'last_send_at')}})
+               for field in ('started_at', 'heartbeat_at', 'last_pass_at', 'last_ok_pass_at', 'last_send_at')}})
         return watch.state().reason
 
     def test_a_worker_whose_last_sign_of_life_is_still_to_come_is_not_well(self):

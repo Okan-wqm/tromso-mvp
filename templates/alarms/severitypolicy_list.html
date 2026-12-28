@@ -10,7 +10,7 @@
 {% for line in notes %}<p class="notice">{{ line }}</p>{% endfor %}
 <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th scope="col">{% trans "Severity" %}</th><th scope="col" class="num">{% trans "Raise after (seconds)" %}</th><th scope="col" class="num">{% trans "Clear after (seconds)" %}</th><th scope="col" class="num">{% trans "Escalate after (minutes)" %}</th><th scope="col" class="num">{% trans "Tell again after (minutes)" %}</th><th scope="col" class="num">{% trans "Delivery attempts" %}</th><th scope="col" class="num">{% trans "Retry after (seconds)" %}</th><th scope="col" class="num">{% trans "Longest snooze (minutes)" %}</th><th scope="col" class="num">{% trans "A flood from (alarms)" %}</th><th scope="col" class="num">{% trans "Flood window (seconds)" %}</th><th scope="col" class="num">{% trans "Follow-up after (seconds)" %}</th><th scope="col" class="num">{% trans "Device clock off by more than (seconds)" %}</th><th scope="col" class="num">{% trans "Device clock deadband (seconds)" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
+    <thead><tr><th scope="col">{% trans "Severity" %}</th><th scope="col" class="num">{% trans "Raise after (seconds)" %}</th><th scope="col" class="num">{% trans "Clear after (seconds)" %}</th><th scope="col" class="num">{% trans "Escalate after (minutes)" %}</th><th scope="col" class="num">{% trans "Tell again after (minutes)" %}</th><th scope="col" class="num">{% trans "Warn of an empty shift ahead (days)" %}</th><th scope="col" class="num">{% trans "Delivery attempts" %}</th><th scope="col" class="num">{% trans "Retry after (seconds)" %}</th><th scope="col" class="num">{% trans "Longest snooze (minutes)" %}</th><th scope="col" class="num">{% trans "A flood from (alarms)" %}</th><th scope="col" class="num">{% trans "Flood window (seconds)" %}</th><th scope="col" class="num">{% trans "Follow-up after (seconds)" %}</th><th scope="col" class="num">{% trans "Device clock off by more than (seconds)" %}</th><th scope="col" class="num">{% trans "Device clock deadband (seconds)" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
     <tbody>
       {% for policy in objects %}
       <tr>
@@ -19,6 +19,7 @@
         <td class="num">{{ policy.off_delay_seconds }}</td>
         <td class="num">{{ policy.escalation_minutes }}</td>
         <td class="num">{{ policy.repeat_minutes }}</td>
+        <td class="num">{{ policy.shift_ahead_days }}</td>
         <td class="num">{{ policy.delivery_attempts }}</td>
         <td class="num">{{ policy.retry_seconds }}</td>
         <td class="num">{{ policy.shelve_max_minutes }}</td>

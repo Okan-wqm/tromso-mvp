@@ -409,6 +409,11 @@ RAW_SQL = {
     'alarms/worker.py:Worker._holds': 'the worker’s backend pid, no rows',
     'alarms/worker.py:Worker._lead': 'the worker’s advisory lock and backend pid, no rows',
     'alarms/worker.py:Worker._session': 'the worker’s application name, no rows',
+    'core/audit.py:_written.read': 'the record types, or the people, the log has an entry of, from its index: they are only '
+                                   'looked for among the entries the person may read (`values_told`), or pick the seals '
+                                   'that say anything of the log',
+    'core/audit.py:values_told': 'which of those the entries the person may read have: the log’s own sealed read, compiled '
+                                 'into it',
     'core/checks.py:plain_private_values': 'a deployment check over the log’s private values, as the system',
     'core/checks.py:version_columns': 'a deployment check counting kept versions whose keys are not their table’s '
                                       'columns: counts per table, no row, as the system',

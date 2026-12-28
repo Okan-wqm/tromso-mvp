@@ -19,9 +19,8 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.db import connection, models
 from django.db.models import Max
-from django.db.models.functions import Cast
 from django.db.models.signals import m2m_changed, pre_delete, pre_save
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.functional import Promise
 from django.utils.text import capfirst
 from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
@@ -91,7 +90,7 @@ class HiddenEntries(models.Expression):
     looking, as a condition on the rows' own columns, built when the SQL is compiled: FALSE for the system and for a
     person from whom nothing is hidden; otherwise `_hidden_entries`, compiled in place (no join: the record type, the
     record's id and the stamp are the rows' own), each sealed model's hidden rows a statement of its own
-    (sealing.apart), so the log read inside another query keeps the seal's table names apart from it."""
+    (`Named`), so the log read inside another query keeps the seal's table names apart from it."""
 
     contains_aggregate = False
 
@@ -112,20 +111,93 @@ class HiddenEntries(models.Expression):
         found = sealing.reach()
         if not any(found.hidden.values()):
             return 'FALSE', []
-        condition = _hidden_entries(self.model, found, self.only)
+        # Built once for the reads of a request (a page asks for its entries, their number, the people and the record types); a
+        # minute at most, since a cell's today is written into it.
+        minute = timezone.now().replace(second=0, microsecond=0)
+        condition = sealing.memo(('hidden entries', self.model, self.only, minute),
+                                 lambda: _hidden_entries(self.model, found, self.only))
         if condition is None:
             return 'FALSE', []
         where = condition.resolve_expression(compiler.query, allow_joins=False)
         sql, params = compiler.compile(where)
-        return (sql, params) if sql else ('FALSE', [])
+        # The hidden cells once for the whole condition, whatever the number of record types it asks of.
+        return (f'(WITH {sealing.cells_read_once()} SELECT {sql})', params) if sql else ('FALSE', [])
+
+
+class Named(models.Expression):
+    """Whether the record an entry names (`entity_id`, text) is one of `rows`: looked up by its key for each entry asked about.
+    As `entity_id IN (every hidden row, as text)` the newest fifty entries had the database list the hidden rows of every sealed
+    model first, over a minute with ten years of records. OFFSET 0 keeps it a look-up: without it the database may choose that list
+    again (it counts the entries of the log, not those of the page). An id that is none of the model's names no row, and two
+    spellings of one id are two ids, as they were as text. `column`: a text column of `rows` to look in instead of the key.
+
+    `rows` are compiled by a compiler of their own, so their table names are their own, and never resolved against the query the
+    condition goes into. A seal's condition carries subqueries already resolved against the query they were built in (a cell's
+    days against the row's day); resolved again inside a query that is itself a subquery of another (the activity log read in
+    the users' query, core.accountmail.with_password_set), Django renamed its tables for the outer one and left a reference to a
+    name no FROM gave ("missing FROM-clause entry for table W1", run 47282840959). core.sealing.HiddenRows and
+    core.versions.HiddenVersions compile theirs the same way; core/tests_sealed_subqueries.py reads every sealed model inside
+    other queries."""
+
+    contains_aggregate = False
+
+    def __init__(self, rows, column=None):
+        super().__init__(output_field=models.BooleanField())
+        self.rows, self.column, self.named = rows, column, models.F('entity_id')
+
+    def __repr__(self):
+        return f'Named({self.rows.model._meta.label})'
+
+    def get_source_expressions(self):
+        return [self.named]
+
+    def set_source_expressions(self, expressions):
+        (self.named,) = expressions
+
+    def as_sql(self, compiler, connection):
+        rows, params = self.rows.order_by().values(self.column or 'pk').query.sql_with_params()
+        named, own = compiler.compile(self.named)
+        if self.column is not None:
+            return f'EXISTS (SELECT 1 FROM ({rows}) records(id) WHERE records.id = {named} OFFSET 0)', [*params, *own]
+        kind = self.rows.model._meta.pk.rel_db_type(connection)
+        return (f"EXISTS (SELECT 1 FROM ({rows}) records(id) WHERE records.id = CASE WHEN pg_input_is_valid({named}, '{kind}') "
+                f'THEN {named}::{kind} END AND records.id::text = {named} OFFSET 0)', [*params, *own, *own, *own])
+
+
+def _written(column):
+    """The values the log has in `column` (one an index begins with), one look-up a value however long the log, once a request."""
+    def read():
+        table, name = connection.ops.quote_name(AuditLog._meta.db_table), connection.ops.quote_name(column)
+        with connection.cursor() as cursor:
+            cursor.execute(f'WITH RECURSIVE written(value) AS (SELECT min({name}) FROM {table} UNION ALL '
+                           f'SELECT (SELECT min({name}) FROM {table} WHERE {name} > written.value) FROM written '
+                           'WHERE written.value IS NOT NULL) SELECT value FROM written WHERE value IS NOT NULL')
+            return tuple(value for (value,) in cursor.fetchall())
+    return sealing.memo(('written', column), read)
+
+
+def values_told(user, column):
+    """The values of `column` (`entity_type`, `user_name`) of the entries `user` may read (`readable`), in order: each value the
+    log holds is looked for among them until the first is found, so what only entries hidden from the person hold is not
+    named, and three million entries are not read to name fifteen record types."""
+    written = [value for value in _written(column) if column != 'entity_type' or value not in hidden_types(user)]
+    entries, own = readable(user).order_by().values(column).query.sql_with_params()
+    with connection.cursor() as cursor:
+        cursor.execute(f'SELECT written.value FROM unnest(%s::text[]) written(value) WHERE EXISTS (SELECT 1 FROM ({entries}) '
+                       'entries(value) WHERE entries.value = written.value OFFSET 0) ORDER BY 1', [written, *own])
+        return [value for (value,) in cursor.fetchall()]
 
 
 def _hidden_entries(model, found, only=None):
     """The condition (a Q on `model`'s rows) of the rows about a record hidden from a person with the Reach `found`; the
     part of it that can hold for a row of the record types `only`, when they are given."""
     condition = None
+    # Of the log only the record types it has an entry of: the seals of the other models say nothing about any entry, and the
+    # database took seconds to plan them. A type whose first entry is written meanwhile is not judged by its record in this
+    # request; its stamp, written with it, hides it (`_left_out`, which leaves no type out).
+    kinds = _written('entity_type') if only is None and model is AuditLog else only
     for seal in sealing.registry():
-        if not seal.filters or only is not None and not {*only} & {*entity_types(seal.model)}:
+        if not seal.filters or kinds is not None and not {*kinds} & {*entity_types(seal.model)}:
             continue
         # Every level of parents and children the seal follows (sealing.seal_depth): what an entry is about and the
         # records it hangs on, to the record sealed by its own cell (read when a person opens the log; the change token
@@ -136,11 +208,8 @@ def _hidden_entries(model, found, only=None):
             rows = sealing.hidden(seal, part, depth=sealing.seal_depth(seal.model))
             if rows is None:
                 continue
-            ids = sealing.unsealed(seal.model).filter(rows).annotate(log_id=Cast('pk', models.CharField())).values(
-                'log_id').order_by()
-            # A statement of its own (sealing.apart): resolved into a log read nested in another query, its subqueries'
-            # table names were renamed wrongly (the Users list, run 47282840959).
-            each = models.Q(entity_type__in=entity_types(seal.model), entity_id__in=sealing.apart(ids))
+            each = (models.Q(entity_type__in=entity_types(seal.model))
+                    & models.Q(Named(sealing.unsealed(seal.model).filter(rows))))
             condition = each if condition is None else condition | each
     if model is AuditLog:
         # And those stamped, when they were written, with a work hidden from the person (`stamp`): an entry's text was
@@ -159,16 +228,14 @@ def _of_the_gone(left_out, only=None):
     hid the entry of its making, written before a trial was started over it and so without a stamp. Its last entry, the
     removal, is stamped with the trial: the others are hidden with it. Asked of the models that say their rows go while
     their log stays (`removed_for_good`): every other record with entries of its own is deleted softly, and still hides
-    them itself. One statement a model, through the log's index on type and record;
-    none for a read of other record types (`only`)."""
+    them itself. Asked of the entry read, by the log's index on type and record;
+    nothing for a read of other record types (`only`)."""
     condition = models.Q(pk__in=[])
     for model in dict.fromkeys(_sealed_types().values()):
         if getattr(model, 'removed_for_good', False) and (only is None or {*only} & {*entity_types(model)}):
-            there = sealing.unsealed(model).annotate(log_id=Cast('pk', models.CharField())).filter(
-                log_id=models.OuterRef('entity_id'))
-            gone = sealing.unsealed(AuditLog).filter(left_out, ~models.Exists(there), entity_type__in=entity_types(model))
-            condition |= models.Q(entity_type__in=entity_types(model),
-                                  entity_id__in=sealing.apart(gone.values('entity_id').order_by()))
+            theirs = models.Q(entity_type__in=entity_types(model))
+            condition |= (theirs & ~models.Q(Named(sealing.unsealed(model)))
+                          & models.Q(Named(sealing.unsealed(AuditLog).filter(left_out, theirs), 'entity_id')))
     return condition
 
 

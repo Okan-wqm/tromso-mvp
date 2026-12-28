@@ -195,6 +195,9 @@ class OldRecordsTests(TestCase):
         since = timezone.now() - timedelta(days=30)
         self.assert_no_more_rows(lambda: WaterMeasurement.objects.filter(measured_at__gte=since).order_by('-measured_at'))
 
+    def test_the_newest_entries_of_the_activity_log(self):
+        self.assert_no_more_rows(lambda: audit.readable(self.researcher)[:10])
+
     def test_a_sample_is_judged_by_its_own_columns_and_not_looked_up_again(self):
         with sealing.as_viewer(self.researcher):
             sql = str(WaterMeasurement.objects.values('pk').query)

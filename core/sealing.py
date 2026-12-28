@@ -29,7 +29,6 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Case, Exists, ExpressionWrapper, F, Func, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Cast, Coalesce
-from django.db.models.expressions import RawSQL
 from django.db.models.lookups import IsNull
 from django.db.models.sql.datastructures import BaseTable
 
@@ -917,6 +916,14 @@ def hidden(seal, part=None, depth=None):
     return Q(Sealed(result, fact=fact))
 
 
+def cells_read_once():
+    """The sealed cells as a WITH entry under their own name, for a condition asked row by row (core.audit.HiddenEntries): what follows
+    reads the few cells found once, and the database plans their view once instead of at every mention."""
+    from django.db import connection
+    table = connection.ops.quote_name(_provider.cells().model._meta.db_table)
+    return f'{table} AS MATERIALIZED (SELECT * FROM {table})'
+
+
 def _shown(model, part, depth):
     """The rows of a parent or child model the person may see: every row as stored, narrowed by its seal alone (`depth`
     None), or, for a bounded reading, its own condition that far. Never through a manager that also leaves rows out for
@@ -944,19 +951,6 @@ def unsealed(model):
     = 'all_objects': the escape, harvest, delivery and opening-balance records), and narrowed it leaves out the very
     rows the seal asks for: a rule that looks for the hidden rows then finds none and hides nothing."""
     return models.QuerySet(model)
-
-
-def apart(queryset):
-    """`queryset` (a seal's hidden rows) as a statement of its own, for a condition built while the query it goes into
-    is being compiled: compiled now by a compiler of its own, so its table names are its own, and never resolved
-    against that query. A seal's condition carries subqueries already resolved against the query they were built in
-    (a cell's days against the row's day); resolved again inside a query that is itself a subquery of another (the
-    activity log read in the users' query, core.accountmail.with_password_set), Django renamed its tables for the
-    outer one and left a reference to a name no FROM gave ("missing FROM-clause entry for table W1", run 47282840959).
-    HiddenRows and core.versions.HiddenVersions compile theirs the same way; core/tests_sealed_subqueries.py reads
-    every sealed model inside other queries."""
-    sql, params = queryset.query.sql_with_params()
-    return RawSQL(sql, params)
 
 
 # ---- counting and asking through a relation into a sealed model --------------------------------------------------------

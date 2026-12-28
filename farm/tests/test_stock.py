@@ -1053,7 +1053,9 @@ class DialogTests(StockTestCase):
         response = self.post(url, {'reason': 'Wrong unit'})
         self.assertEqual(response['X-Modal-Redirect'], f'{reverse("farm:production_units")}?unit={self.t1.pk}')
         self.assertEqual(StockOperation.all_objects.get(pk=died.pk).void_reason, 'Wrong unit')
-        self.assertEqual(self.client.get(url).status_code, 404)      # voided: no longer offered
+        again = self.client.get(url, follow=True)                     # voided: no longer offered, and why is said
+        self.assertRedirects(again, f'{reverse("farm:production_units")}?unit={self.t1.pk}')
+        self.assertContains(again, 'was voided already by ali')
 
     def test_every_dialog_opens_as_a_page_too(self):
         self.stock()

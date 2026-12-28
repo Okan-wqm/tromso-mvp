@@ -69,7 +69,7 @@ from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
 from django.db.models import Q
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy, gettext_noop
 
 from core import access, atomic, audit, platform, sealing
 from core.already import AlreadyRecorded
@@ -1259,6 +1259,8 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
 # Who may read stock operations, record them and void them (the pages and the readers ask the same). Every public writer below
 # asks itself (core.access.require), so a caller that is not a page cannot skip it (the data-layering audit, L-6).
 VIEW, RECORD, VOID = 'farm.view_stockoperation', 'farm.add_stockoperation', 'farm.delete_stockoperation'
+# What the log's rows said of a large recount while its limit was a tenth for every farm: in the catalogs for those rows.
+LEGACY_LABELS = (gettext_noop('Count correction above a tenth of the book acknowledged'),)
 # The platform owner's right: the opening balance is theirs (it is the one record dated beyond the correction window).
 OPENING_PERM = 'core.change_platformsettings'
 

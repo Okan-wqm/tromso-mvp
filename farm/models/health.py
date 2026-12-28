@@ -17,7 +17,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import sealing
 from core.fields import ChoiceArrayField
@@ -426,6 +426,12 @@ class Treatment(AuditedModel):
     )
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='treatments', verbose_name=_('Health event'))
+    # Given before the fish came (HLT-2; farm/health/arrival.py): the batch that brought its withdrawal with it. Its
+    # units are those the batch was stocked into, its days the real last day; without a medicine (and so without a method)
+    # it is "not known", with the day they came. It is no treatment of this farm: no report lists it, it asks for no
+    # paperwork and takes nothing from the store.
+    before_batch = models.ForeignKey('Batch', null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name='treatments_before', verbose_name=_('Given before the fish came'))
     # Where the medicine came from (SPEC 2.5): asked with no default, completed later when not said (Complete the
     # paperwork); a medicine brought for the treatment names who supplied it (Art. 108(2)(d)), its lots when known and
     # the document of its acquisition (Art. 108(2)(e)).
@@ -450,8 +456,17 @@ class Treatment(AuditedModel):
         verbose_name = _('treatment')
         verbose_name_plural = _('treatments')
         constraints = [
-            models.CheckConstraint(condition=Q(method__in=TreatmentMethod.values), name='chk_treatments_method'),
-            models.CheckConstraint(condition=Q(reason__in=TreatmentReason.values), name='chk_treatments_reason'),
+            # Before the fish came, the reason is not asked, and what is not known has no method either.
+            models.CheckConstraint(condition=Q(method__in=TreatmentMethod.values)
+                                   | Q(method='', medicine__isnull=True, before_batch__isnull=False),
+                                   name='chk_treatments_method'),
+            models.CheckConstraint(condition=Q(reason__in=TreatmentReason.values, before_batch__isnull=True)
+                                   | Q(reason='', before_batch__isnull=False), name='chk_treatments_reason'),
+            models.CheckConstraint(
+                condition=Q(before_batch__isnull=True)
+                | Q(health_event__isnull=True, medicine_source='', dose_value__isnull=True, amount_value__isnull=True,
+                    bath_minutes__isnull=True) & (Q(method='') | Q(method__in=MEDICINAL)),
+                name='chk_treatments_before_batch'),
             models.CheckConstraint(
                 condition=Q(method__in=MEDICINAL, medicine__isnull=False)
                 | (~Q(method__in=MEDICINAL) & Q(medicine__isnull=True)),
@@ -502,8 +517,7 @@ class Treatment(AuditedModel):
         indexes = [models.Index(fields=['start_date']), models.Index(fields=['end_date'])]
 
     def __str__(self):
-        what = self.medicine.name if self.medicine_id else self.get_method_display()
-        return f'{what} {self.start_date.isoformat()}'
+        return f'{self.what} {self.start_date.isoformat()}'
 
     def clean(self):
         """The rules between fields, with the error on the field to change; the database checks them too."""
@@ -523,6 +537,21 @@ class Treatment(AuditedModel):
             errors.setdefault(name, ValidationError(message))
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def what(self):
+        """What was given, as every page names it: the medicine, the method without one, or that it is not known whether the
+        fish were given any before they came."""
+        if self.medicine_id:
+            return self.medicine.name
+        return gettext('Not known whether any medicine was given') if self.before_batch_id else self.get_method_display()
+
+    @property
+    def why(self):
+        """Its reason, or that it was given before the fish came (its reason is not asked)."""
+        if self.before_batch_id:
+            return gettext('given before the fish came') if self.medicine_id else gettext('before the fish came')
+        return self.get_reason_display()
 
     @property
     def date(self):

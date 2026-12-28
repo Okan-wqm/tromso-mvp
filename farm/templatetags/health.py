@@ -73,7 +73,10 @@ def withdrawal_reason(item):
 
 @register.filter
 def unit_voidable(record):
-    """Whether a treatment or a lice count is still inside the backdating window of every one of its units."""
+    """Whether a treatment or a lice count is still inside the backdating window of every one of its units. What fish
+    were given before they came is an answer about them, corrected whenever it is found wrong."""
+    if getattr(record, 'before_batch_id', None) is not None:
+        return not record.is_deleted
     units = list(record.units.all()) if hasattr(record, 'units') else [record.unit]
     return not record.is_deleted and all(record.date >= earliest(unit) for unit in units)
 

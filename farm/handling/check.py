@@ -56,10 +56,11 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
-from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
+from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, StockMovement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
 from core import audit, elapsed, sealing
+from core.platform import unknown_withdrawal_days
 from farm.stock.dates import local_today, start_of
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
@@ -285,7 +286,7 @@ def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=N
     batches = _batches_in(unit, day)
     asked = asks_withdrawal(kind, operation)
     if asked:
-        _withdrawal(result)
+        _withdrawal(result, batches)
     _fasting(result, batches, at)
     if asked and with_earliest:
         _earliest(result, batches)
@@ -368,7 +369,20 @@ def cleaner_text(unit, block, kind=WITHDRAWAL_KIND):
              'harvest.') % params
 
 
-def _withdrawal(result):
+def _not_asked(batches, day):
+    """The codes of the batches nobody was asked of whether they were given medicine before they came
+    (Batch.medicine_before blank: taken in before it was asked, HLT-2), while a withdrawal of unknown end from then could
+    still hold them (the platform's days of an unknown end, from the day they came)."""
+    blank = [batch for batch in batches if not batch.medicine_before]
+    if not blank:
+        return []
+    came = set(StockMovement.objects.filter(
+        batch__in=blank, kind=MovementKind.INPUT, operation__is_deleted=False,
+        operation__date__gte=day - unknown_withdrawal_days() * DAY).values_list('batch_id', flat=True))
+    return sorted(batch.code for batch in blank if batch.pk in came)
+
+
+def _withdrawal(result, batches=()):
     """The withdrawal warnings of a handling of the unit: one per block in force for any production fish in it,
     whichever batch the handling names. A block is `shared` when the unit holds fish of another batch that day too (the
     stock's presence, as the registry's provider reads it), which the warning then says. A block of cleaner fish beside
@@ -393,7 +407,11 @@ def _withdrawal(result):
             latest[block.batch.pk] = block
     result.notes.extend(cleaner_text(unit, block, result.kind) for block in latest.values())
     if not blocks and not beside:
-        result.notes.append(_('No medicine withdrawal in force.'))
+        blank = _not_asked(batches, day)
+        result.notes.append(_('No medicine withdrawal in force.') if not blank else _(
+            'No medicine withdrawal is recorded, and it was not asked whether these fish were given medicine before they '
+            'were taken in (%(batches)s): ask who delivered them, and answer it in the batch’s details (Production '
+            'units).') % {'batches': ', '.join(blank)})
     today = local_today(unit)
     if not blocks and day < today:
         # Dated before a withdrawal that holds the unit's fish today (a harvest for food refused today, entered again

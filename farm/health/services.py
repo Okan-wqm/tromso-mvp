@@ -43,7 +43,7 @@ from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import lice, read as health_read, store, withdrawal
+from farm.health import arrival, lice, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, StockOperation, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
@@ -407,6 +407,14 @@ def taken_said(takings, each):
     return amount(total), unit, said
 
 
+def _not_before_they_came(treatment):
+    """What fish were given before they came is an answer about their batch: its day and its details are not changed here,
+    it is voided and answered again."""
+    if treatment.before_batch_id is not None:
+        raise ValidationError({NON_FIELD_ERRORS: _('This was given before the fish came: void it, and answer the question '
+                                                   'again in the batch’s details.')})
+
+
 def _takings_hold(treatment, end_date=None):
     """A store treatment's live takings hold it (SPEC 4.4, 5.8): it is not voided while one exists, nor its last day
     (`end_date`) moved before one; void the issue first. Read under the treatment's lock, as the system (a taking the
@@ -459,6 +467,7 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         units = list(treatment.units.select_related('production_department__site'))
         if treatment.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
+        _not_before_they_came(treatment)
         _takings_hold(treatment, end_date)
         _check_last_day(treatment.start_date, end_date, units)
         first = max(earliest(unit) for unit in units)
@@ -497,7 +506,11 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
             _takings_hold(treatment)
 
         def write():
-            voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+            if treatment.before_batch_id is None:
+                voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
+            else:                                     # an answer about the fish, corrected whenever it is found wrong
+                voided(user, treatment, reason, (), arrival.label(treatment))
+                arrival.reopened(user, treatment.before_batch)
             return treatment
 
         return withdrawal.guarded(user, batch_ids, _today(units), write, seen=withdrawal_ack)
@@ -527,6 +540,7 @@ def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=
         units = list(treatment.units.select_related('production_department__site'))
         if treatment.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('This treatment is voided.')})
+        _not_before_they_came(treatment)
         changes = {}
         for name, value in given.items():
             if value in (None, ''):

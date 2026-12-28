@@ -256,6 +256,14 @@ REASONS = {
 }
 
 
+class MedicineBefore(models.TextChoices):
+    """Whether the fish were given medicine before they came, with a withdrawal not over yet: what the supplier or the
+    transport papers say. Blank (no choice of its own): it was not asked."""
+    NONE = 'none', _('No')
+    GIVEN = 'given', _('Yes')
+    UNKNOWN = 'unknown', _('Not known')
+
+
 class Batch(AuditedModel):
     """A group of fish that came in together: its identity and origin, no counts. Source table:
     farm.batches_v2.
@@ -298,6 +306,10 @@ class Batch(AuditedModel):
         _('Year class'), null=True, blank=True,
         validators=[MinValueValidator(1980, YEAR_CLASS_MESSAGE), MaxValueValidator(2100, YEAR_CLASS_MESSAGE)])
     strain = models.CharField(_('Strain'), max_length=100, blank=True)
+    # Asked when the fish are stocked or taken over (HLT-2): blank is "not asked", which holds nobody and is said. What
+    # was given is a Treatment of its own (`Treatment.before_batch`), and so is "not known" (one without a medicine).
+    medicine_before = models.CharField(_('Medicine before they came, withdrawal not over?'), max_length=10, blank=True,
+                                       choices=MedicineBefore.choices)
     input_date = models.DateField(_('Stocking date'))
     expected_harvest_date = models.DateField(_('Expected harvest'), null=True, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
@@ -328,6 +340,8 @@ class Batch(AuditedModel):
                 | Q(origin=Origin.WILD, provenance=Provenance.WILD_CAUGHT),
                 name='chk_batches_origin_provenance',
                 violation_error_message=_('Fish of the own hatchery are farmed, fish caught in the wild wild-caught.')),
+            models.CheckConstraint(condition=Q(medicine_before='') | Q(medicine_before__in=MedicineBefore.values),
+                                   name='chk_batches_medicine_before'),
             models.CheckConstraint(
                 condition=Q(year_class__isnull=True) | Q(year_class__gte=1980, year_class__lte=2100),
                 name='chk_batches_year_class', violation_error_message=YEAR_CLASS_MESSAGE),

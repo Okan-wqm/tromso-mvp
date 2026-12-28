@@ -19,7 +19,7 @@ Out of scope here:
 | Production units (`/operations/units/`) | List of units, with filters for site, kind, status and fish/empty, and each unit's fish, biomass, average, density, capacity, survival and days stocked. A unit's **drawer** shows its batches, the latest operations with Void, its feeding and ration, and Record buttons. Buttons on the page: New batch, then per unit Record mortality, Sampling weigh-in, Transfer / split, Grading, Record cull, Harvest, Deliver fish, Record escape. | Production units: Read = view, Create = record, Delete = void (config/access.py:39-41) | farm/stock/views.py:130-190, 211-296, 429-439; farm/urls.py:21-26 |
 | New batch (`/operations/units/new-batch/`) | Stock a new batch into one or several units (a row each). | Production units: Create | farm/stock/views.py:317-350; farm/stock/services.py:956-988 |
 | An operation's dialog (`/operations/units/<unit>/<kind>/`) | Record one of the eight kinds above, with a draft refresh for the weighing estimate. | Production units: Create | farm/stock/views.py:493-554 |
-| Batch details (`/operations/units/batch/<pk>/`) | Give a batch its year class and provenance. | Production units: Create | farm/stock/views.py:594-614; farm/stock/services.py:1012-1041 |
+| Batch details (`/operations/units/batch/<pk>/`) | Give a batch its year class and provenance, and answer what medicine its fish were given before they came. | Production units: Create | farm/stock/views.py:594-614; farm/stock/services.py:1012-1041 |
 | Void (`/operations/units/void/<pk>/`) | Void an operation, with a reason. | Production units: Delete | farm/stock/views.py:617-640; farm/stock/services.py:1243-1288 |
 | Opening balances (`/administration/opening-balances/`) | List; new: fish the farm had before it started using the platform. | Read: Opening balances (config/access.py:180-182). New: the platform owner only (Platform settings: Edit) | farm/stock/opening.py; farm/stock/services.py:988-1009; config/navigation.py:64 |
 
@@ -71,6 +71,10 @@ figures.
   catch (farm/stock/services.py:493-495, 977-978).
 - **One species per unit**. On a sea site, cleaner fish may join the production species (D-1) (farm/stock/services.py:534-540;
   farm/stock/read.py:106-112).
+- **Medicine before they came, withdrawal not over?** (HLT-2) is asked with no default, here and on an opening balance:
+  No, Yes (the medicine, its last day, the prescription number when known) or Not known. It never refuses the fish; Yes
+  and Not known hold them (chapter 10; farm/health/arrival.py). It is answered or changed later in Batch details; a
+  wrong medicine is voided under Health › Treatments, which opens the question again.
 
 ### Opening balance
 The platform owner only (`core.change_platformsettings`, farm/stock/services.py:988).

@@ -51,13 +51,13 @@ def _treatment(treatment):
     medicine = treatment.medicine
     sub = []
     said = [treatment.get_method_display(), medicine.active_substance] if medicine else []
-    said.append(treatment.get_reason_display())
+    said.append(treatment.why)
     if treatment.bath_minutes:
         said.append(_('%(minutes)s min') % {'minutes': treatment.bath_minutes})
     sub.append(' · '.join(str(part) for part in said))
     if treatment.health_event:
         sub.append(str(treatment.health_event))
-    return L.cell(medicine.name if medicine else treatment.get_method_display(), sub=sub)
+    return L.cell(treatment.what, sub=sub)
 
 
 def _dose(row):

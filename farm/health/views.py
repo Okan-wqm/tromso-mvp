@@ -96,7 +96,7 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 
 def _filtered_treatments(params, request):
-    treatments = Treatment.all_objects.select_related('medicine', 'vet', 'health_event', 'created_by', 'deleted_by')\
+    treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by')\
         .prefetch_related('units__production_department__site', 'acknowledgements')
     if params['voided'] != '1':
         params['voided'] = ''
@@ -146,7 +146,7 @@ def source_said(treatment, takings=None):
     store treatment took (`takings`: its farm.health.store.Taking list, None when the store's records are not
     available) or that it took nothing yet; who supplied a medicine brought for it, with its lots and document; in
     medicated feed; not recorded; '' for a treatment without a medicine."""
-    if treatment.medicine_id is None:
+    if treatment.medicine_id is None or treatment.before_batch_id is not None:
         return ''
     source = treatment.medicine_source
     if source == MedicineSource.OUTSIDE:
@@ -208,7 +208,7 @@ def treatments(request):
         rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment),
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
-               if can_change and not treatment.is_deleted else '',
+               if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',
                'source': source_said(treatment, None if taken is None else taken.get(treatment.pk, [])),
                'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
                              and not taken.get(treatment.pk)),

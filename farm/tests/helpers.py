@@ -96,7 +96,7 @@ def stock_fish(user, unit, count=1000, weight='50', days_ago=10, species=None, *
     from ..models import Species
     from ..stock import services
     species = species or Species.objects.first() or make_species()
-    values = {'input_stage': 'fry', 'origin': 'own_hatchery', **fields}
+    values = {'input_stage': 'fry', 'origin': 'own_hatchery', 'medicine_before': 'none', **fields}
     may_record(user, 'add_stockoperation')         # the stock service asks (the data-layering audit, L-6)
     operation = services.record_input(user, species=species, day=services.local_today(unit) - timedelta(days=days_ago),
                                       lines=[(unit, count, Decimal(weight))], **values)

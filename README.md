@@ -693,6 +693,18 @@ was taken over that day. Its log entry is critical, with the document and the re
 stocking (inside the window), which voids its batch. `check_stock` accepts an opening balance dated after its batch's
 stocking date and still finds any other stocking off its batch's date.
 
+**Medicine before the fish came** (HLT-2, farm 0069; `Batch.medicine_before`, `farm/health/arrival.py`): a new batch and an
+opening balance ask "Medicine before they came, withdrawal not over?" with no default: **No**, **Yes** (the medicine, its
+last day and, when known, the prescription number) or **Not known**. The answer never refuses the fish. Yes and Not known
+write a treatment marked as given before the batch came (`Treatment.before_batch`), so its withdrawal holds the whole batch
+from its first day here and follows its fish as any other does (Operations › Health, below): days count from the real last
+day, degree-days only from the day after the fish came, since nobody here knows the water they came from; not known is an
+unknown end from the day they came. A batch from before the question says nothing ("not asked"): it holds nobody, and the
+harvest's handling check says that the question was not asked in the place of "No medicine withdrawal in force.". The answer
+is given or changed in the batch's details: No or Not asked becomes Yes or Not known, a further medicine is added there,
+and a wrong one is voided on the Treatments page with its reason, after which the question is open again. Such a treatment
+is not this farm's: it is in no lice report, asks for no paperwork and takes nothing from the store.
+
 **Density and capacity at the estimate** (REVIEW-06-08 M2; `farm.feeding.read.Estimate`, `UnitStock.held_kg`): the book
 does not grow between weighings, so a unit weighed at 80 % of its max biomass read 80 % a month later at about 125 %, in
 the unsafe direction. Density, capacity, the Over mark and the biomass printed beside them read the estimated biomass
@@ -4398,6 +4410,8 @@ corrected temperature or a backdated transfer changes it at once:
   units as for 24: `farm/tests/test_withdrawal_lots.py`, the ten cases of the rule and the recorded counts), and
   the batches read and locked do not grow with the generations of fish long gone
   (`farm/tests/test_withdrawal_combined.py`, `HistoryTests`);
+- **given before the fish came** (HLT-2; "Medicine before the fish came", above): every lot of the batch from its first day
+  is exposed; its degree-days count from the day after the arrival, and the words say so;
 - **per species**: the medicine's row for the batch's species, else its row for every species, else the end is
   unknown (see Medicines); the margin is applied to both values;
 - **days**: day 1 is the day after the last treatment day, the first day the fish may be harvested is the last

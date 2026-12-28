@@ -76,7 +76,7 @@ from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
 from farm.feeding.projection import outside_said
 from farm.handling import check, fasting
-from farm.health import read as health_read, withdrawal
+from farm.health import arrival, read as health_read, withdrawal
 from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank, Treatment,
@@ -85,7 +85,7 @@ from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
 from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
-    CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
+    CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason, WeightSource,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
@@ -106,7 +106,7 @@ STOCKABLE_SPECIES = (Species.Status.ACTIVE, Species.Status.EXPERIMENTAL)
 EMPTIED = {Status.ACTIVE: Status.FALLOW, Status.HARVESTING: Status.CLEANING, Status.QUARANTINE: Status.CLEANING}
 # The batch fields the activity log shows for a new batch.
 BATCH_FIELDS = ['code', 'name', 'species', 'input_stage', 'origin', 'provenance', 'supplier', 'supplier_batch_ref',
-                'strain', 'year_class', 'input_date', 'expected_harvest_date', 'notes']
+                'strain', 'year_class', 'medicine_before', 'input_date', 'expected_harvest_date', 'notes']
 
 
 @dataclass
@@ -130,6 +130,7 @@ class Entry:
 class NewBatch:
     fields: dict = field(default_factory=dict)
     input_date: object = None          # the stocking date when it is not the operation's (an opening balance)
+    given: dict = field(default_factory=dict)       # medicine before the fish came (farm.health.arrival.write)
 
 
 # ---- the one write path --------------------------------------------------------------------------
@@ -361,6 +362,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
                 with audit.source_language():
                     audit.record_create(user, batch, audit.snapshot(batch, BATCH_FIELDS))
+                arrival.write(user, batch, list(units.values()), day, batch.medicine_before, **new_batch.given)
             over, mixed = _check_timeline(user, operation, batches, units, entries)
             asked = {name: messages for name, messages, ticked in (('over_capacity_ack', over, ack),
                                                                    ('size_mix_ack', mixed, size_mix_ack))
@@ -1126,12 +1128,16 @@ def record_input(user, **fields):
 
 def _input(user, *, species, input_stage, origin, day, lines, supplier=None, supplier_batch_ref='',
                  strain='', name='', expected_harvest_date=None, notes='', provenance='', year_class=None, ack=False,
-                 size_mix_ack=False, token=None, withdrawal_ack=None, stocked_on=None, opening=None):
+                 size_mix_ack=False, token=None, withdrawal_ack=None, stocked_on=None, opening=None,
+                 medicine_before='', medicine_given=None, medicine_last_day=None, medicine_prescription=''):
     """A new batch stocked into one or several units: `lines` = [(unit, fish, average weight in g)].
     The batch has no count of its own: its input lines are the count (STK-05). Its provenance is the origin's when
     the origin says it (the own hatchery, the farm's catch), else as given: required for a cleaner fish, whose
     report asks it. Its year class is as given, never defaulted (D-14). `stocked_on` and `opening` are an opening
-    balance's (record_opening_balance), never a stocking's."""
+    balance's (record_opening_balance), never a stocking's. `medicine_before` and what was given say whether the fish came
+    inside a withdrawal (farm/health/arrival.py): the forms require the answer; blank is kept as "not asked"."""
+    if medicine_before or medicine_given or medicine_last_day or medicine_prescription:
+        arrival.check_answer(medicine_before, medicine_given, medicine_last_day, medicine_prescription, day)
     units = [unit for unit, _count, _weight in lines]
     if len(set(units)) != len(units):
         raise ValidationError({'unit': _('Each unit can be listed once.')})
@@ -1140,8 +1146,10 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
     batch = NewBatch({'species': species, 'input_stage': input_stage, 'origin': origin,
                       'provenance': provenance or PROVENANCE_OF_ORIGIN.get(origin, ''), 'year_class': year_class,
                       'supplier': supplier, 'supplier_batch_ref': supplier_batch_ref, 'strain': strain,
-                      'name': name, 'expected_harvest_date': expected_harvest_date, 'notes': notes},
-                     input_date=stocked_on)
+                      'name': name, 'expected_harvest_date': expected_harvest_date, 'notes': notes,
+                      'medicine_before': medicine_before},
+                     input_date=stocked_on, given={'medicine': medicine_given, 'last_day': medicine_last_day,
+                                                   'prescription_ref': medicine_prescription})
     return _commit(user, OperationKind.INPUT, day, entries, withdrawal_ack=withdrawal_ack, ack=ack,
                    size_mix_ack=size_mix_ack, token=token, new_batch=batch, opening=opening)
 
@@ -1174,20 +1182,25 @@ def record_opening_balance(user, *, species, input_stage, origin, stocked_on, da
                   year_class=year_class, stocked_on=stocked_on, opening={'document': document.strip()}, **fields)
 
 
-def correct_batch(user, *, batch, year_class=None, provenance=''):
-    """Gives a batch its year class and whether its fish are farmed or wild-caught: the two facts of a batch the reports
-    ask for, which fish stocked before they were asked for do not have (stock is never edited, so there is no other way
-    to set them). Logged as an update of the batch, whose version moves on, so a report filed from it is told to need a
-    correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner fish."""
+def correct_batch(user, *, batch, year_class=None, provenance='', medicine_before=None, medicine_given=None,
+                  medicine_last_day=None, medicine_prescription='', withdrawal_ack=None):
+    """Gives a batch its year class, whether its fish are farmed or wild-caught, and whether they were given medicine before
+    they came: the facts of a batch fish stocked before they were asked for do not have (stock is never edited, so there is
+    no other way to set them). Logged as an update of the batch, whose version moves on, so a report filed from it is told
+    to need a correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner
+    fish. `medicine_before` (None: not said here) and what was given: `_answer_medicine`."""
     access.require(user, RECORD)
     with transaction.atomic():
-        found = locked(Batch, {batch.pk}).get(batch.pk)
-        if found is None or found.is_deleted:
-            raise ValidationError({'batch': _('This batch has been voided.')})
         # the lock reads as stored (the locks a write takes, `locked`): whether the person may read the batch is asked
         # of its sealed manager here, as their page reaches it (a batch with no line they read does not exist for them)
         if not Batch.all_objects.filter(pk=batch.pk).exists():
             raise ValidationError({NON_FIELD_ERRORS: [GUARD]})
+        if medicine_before is not None:
+            _answer_medicine(user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription,
+                             withdrawal_ack)
+        found = locked(Batch, {batch.pk}).get(batch.pk)
+        if found is None or found.is_deleted:
+            raise ValidationError({'batch': _('This batch has been voided.')})
         said = PROVENANCE_OF_ORIGIN.get(found.origin)
         if said is not None:
             if provenance not in ('', said):
@@ -1208,6 +1221,50 @@ def correct_batch(user, *, batch, year_class=None, provenance=''):
             found.save()
             audit.record_update(user, found, before, audit.snapshot(found, ['provenance', 'year_class']))
     return found
+
+
+def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, withdrawal_ack):
+    """Answers for a batch already here whether its fish were given medicine before they came (farm/health/arrival.py): a
+    batch taken in before it was asked, an answer that was not known, one more medicine found out later. "Yes" adds the
+    medicine named (none named: what is recorded stands); an answer that takes the place of "not known" voids that record;
+    "No" and "Not known" are refused while a medicine is recorded, which is voided first, with its reason. Whatever the day:
+    it says what was so when they came. Through the withdrawal guard, the fish locked as a treatment locks them: recorded
+    harvests it brings inside a withdrawal, and held fish an answer frees, are asked about."""
+    day, unit_ids = arrival.came(batch)
+    if day is None:
+        raise ValidationError({'batch': _('This batch has been voided.')})
+    refuse_withheld(user, unit_ids)
+    units, batch_ids = lock_fish(unit_ids, day, also={batch.pk})
+    batch = Batch.all_objects.get(pk=batch.pk)
+    if batch.is_deleted:
+        raise ValidationError({'batch': _('This batch has been voided.')})
+    recorded = arrival.rows(batch)
+    known = [each for each in recorded if each.medicine_id is not None]
+    named = bool(medicine or last_day or (prescription_ref or '').strip())
+    if answer == batch.medicine_before and not named:
+        return
+    if not answer:
+        raise ValidationError({'medicine_before': _('An answer is not taken back: answer “Not known” when it is not.')})
+    arrival.check_answer(answer, medicine, last_day, prescription_ref, day)
+    if known and answer != MedicineBefore.GIVEN:
+        raise ValidationError({'medicine_before': _(
+            '%(medicines)s is recorded as given before they came: if that is wrong, void it first under Health › '
+            'Treatments.') % {'medicines': ', '.join(sorted({each.what for each in known}))}})
+    if any((each.medicine_id, each.end_date) == (medicine.pk, last_day) for each in known if medicine is not None):
+        raise ValidationError({'medicine_given': _('It is recorded already with that last day.')})
+
+    def write():
+        for each in recorded:
+            if each.medicine_id is None:                # "not known", answered now
+                with audit.source_language():
+                    reason = str(_('Answered: %(answer)s') % {'answer': MedicineBefore(answer).label})
+                voided(user, each, reason, (), arrival.label(each))
+        written = arrival.write(user, batch, list(units.values()), day, answer, medicine, last_day, prescription_ref)
+        if batch.medicine_before != answer:
+            arrival.answered(user, batch, answer)
+        return written or batch
+
+    withdrawal.guarded(user, batch_ids, earliest_today(units.values()), write, seen=withdrawal_ack)
 
 
 def needs_notes(reason, notes):
@@ -1462,6 +1519,8 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
             _follow_status(user, units, before)
             if operation.kind == OperationKind.INPUT:
                 for batch in batches.values():
+                    for given in arrival.rows(batch):           # what came with the fish goes with them
+                        voided(user, given, reason, (), arrival.label(given))
                     batch.soft_delete(user)
                     with audit.source_language():
                         audit.record_delete(user, batch)

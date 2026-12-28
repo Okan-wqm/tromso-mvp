@@ -32,7 +32,9 @@ def dated_records(unit_ids, since=None):
     treatment on its first day in each of its units, a lice count on its day; `since` leaves out older ones.
     The stock service refuses an operation that would leave one without fish, as it does for a feeding."""
     found = []
-    treatments = Treatment.objects.filter(units__in=unit_ids).distinct().prefetch_related('units')
+    # What fish were given before they came needs no fish here on its day (`before_batch`).
+    treatments = (Treatment.objects.filter(units__in=unit_ids, before_batch__isnull=True).distinct()
+                  .prefetch_related('units'))
     counts = LiceCount.objects.filter(unit_id__in=unit_ids)
     if since is not None:
         treatments, counts = treatments.filter(start_date__gte=since), counts.filter(date__gte=since)
@@ -238,8 +240,8 @@ def running(treatment):
 
 def treatments_on(unit, first, last):
     """The live treatments of `unit` on any day from `first` to `last` (one with no last day still runs), first day
-    first: the treatments a unit's water history marks (Tank › Water)."""
-    return (Treatment.objects.filter(units=unit, start_date__lte=last)
+    first: the treatments a unit's water history marks (Tank › Water), never one given before the fish came."""
+    return (Treatment.objects.filter(units=unit, start_date__lte=last, before_batch__isnull=True)
             .filter(Q(end_date__isnull=True) | Q(end_date__gte=first)).order_by('start_date'))
 
 
@@ -295,7 +297,10 @@ def missing_details(medicine, source, supplier, amount=None, prescribed_by='', p
 
 
 def missing_paperwork(treatment):
-    """missing_details of a stored treatment: what its marker says is missing today."""
+    """missing_details of a stored treatment: what its marker says is missing today; nothing of one given before the
+    fish came (its record is the supplier's)."""
+    if treatment.before_batch_id is not None:
+        return []
     return missing_details(treatment.medicine, treatment.medicine_source, treatment.outside_supplier_id,
                            treatment.amount_value, treatment.prescribed_by, treatment.prescription_ref,
                            over=not running(treatment))

@@ -28,6 +28,9 @@ The rules, for a batch b and a treatment T with a medicine:
       fish came into. A lot ends the day its last fish leave the unit (it still holds that day: a harvest of that
       day lies inside); fish of the same batch that come into the unit later are another lot.
    E. An unknown end (rule 0, rule 6) holds the same fish.
+   F. Medicine given before the fish came (`Treatment.before_batch`, farm/health/arrival.py) reached the whole batch: its
+      lots in the units it was stocked into are held from the day it came, and B and C follow them from there. Not known
+      whether any was given: the same lots, with an end unknown for want of a rule (rule 8) from that day.
    The withdrawal is asked of a DAY: the order of the operations within the day is not read (a move has no time), so
    fish that left a unit on the day held fish came into it are held too (over-warned, never under-warned).
    **Cleaner fish** (the owner, 16.11.2026, decision 6; farm.handling.check.held_apart): a held lot of production
@@ -38,6 +41,8 @@ The rules, for a batch b and a treatment T with a medicine:
    unit that was never treated: the latest end, the safe side), until a vet has said whether they follow the held
    fish alone (RULES F). So for a degree-day medicine an untreated sibling unit's water still moves the end, and
    deleting that unit or its loop stays blocked (`held_reached`).
+   Of a course given before the fish came, the degree-days count from the day after they came: the water before is
+   unknown and counts nothing, so the end is later, never earlier.
 2. **Days**: day 1 is the day after T's last day, so the first day b may be harvested is the last day +
    the row's days (the margin applied) + 1.
 3. **Degree-days**: the daily mean water temperature of b is added up from the day after T's last day until
@@ -205,6 +210,7 @@ class Withdrawal:
     # A catch-up of probe days is under way for it (a ClosingBaseline of its course and batch): it waits until the
     # catch-up has closed its days, never freed on a half-closed state (the review of the catch-up, R7).
     catching_up: bool = False
+    came: object = None                   # of medicine given before the fish came (rule 1 F): the day they came
 
     @property
     def settled(self):
@@ -316,6 +322,8 @@ def _rank(hold):
     return hold.until is None, hold.until or date.min, hold.own, not hold.shared
 
 
+# The courses that can hold fish: those with a medicine, and "not known" of what fish were given before they came.
+HOLDS = Q(medicine__isnull=False) | Q(before_batch__isnull=False)
 LIFE = object()        # Reader(first=LIFE): from the first day that can matter to the batches asked
 
 
@@ -362,16 +370,16 @@ class Reader:
     def __init__(self, batch_ids, today, spans=None, first=None, last=None, also=(), back=None, ceiling=None):
         self.asked, self.today = set(batch_ids), today
         self.spans = stock_read.spans() if spans is None else spans
-        self._withdrawals = self._lots = self._floors = self._catching = None
+        self._withdrawals = self._lots = self._floors = self._catching = self._came = None
         self._ceiling = ceiling
         # A day beyond: a course begun today on a later clock has begun (`there`).
         self.last = max(today, last or today) + DAY
-        every = list(Treatment.objects.filter(medicine__isnull=False, start_date__lte=self.last)
-                     .select_related('medicine').prefetch_related('units').order_by('start_date', 'pk'))
+        every = list(Treatment.objects.filter(HOLDS, start_date__lte=self.last)
+                     .select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk'))
         self.rows = {}                                 # medicine id -> its withdrawal rows
         self.load_rows({each.medicine_id for each in [*every, *also] if each.medicine_id})
         self.first = self._life(every, back) if first is LIFE else (today if first is None else first)
-        self.in_feed = [each for each in every if each.method == TreatmentMethod.IN_FEED]
+        self.in_feed = [each for each in every if each.method == TreatmentMethod.IN_FEED and not each.before_batch_id]
         self.listed = {each.pk for each in also}
         self.treatments = [each for each in every if each.pk in self.listed or not self._over(each)]
         self._counted = [each.pk for each in (*self.treatments, *also)]      # the courses a catch-up can be under way for
@@ -384,8 +392,7 @@ class Reader:
                              if record.date + (self.ceiling + 1) * DAY > self.first]
         exposed = set()
         for treatment in [*self.treatments, *also]:
-            exposed |= stock_read.between(self.spans, [unit.pk for unit in treatment.units.all()],
-                                          treatment.start_date, treatment.end_date)
+            exposed |= met(self.spans, treatment)
         for record in self.feedings:
             exposed |= stock_read.between(self.spans, [record.unit_id], record.date, record.date)
         self.batch_ids = exposed | self.asked
@@ -393,7 +400,7 @@ class Reader:
         water = today - LOOKBACK_DAYS * DAY
         for treatment in [*self.treatments, *also]:        # the temperatures a degree-day end is added up from
             if any(row.degree_days is not None for row in self.rows.get(treatment.medicine_id, ())):
-                water = min(water, treatment.end_date + DAY)
+                water = min(water, self._counts_from(treatment))
         self.water = BatchWater(self.batch_ids, today, water, presence=self.presence)
         self.units, self.batches = self.water.units, self.water.batches
 
@@ -452,8 +459,7 @@ class Reader:
         if harvested is not None:
             days.append(harvested)
         for treatment in treatments:
-            if self.asked & stock_read.between(self.spans, [unit.pk for unit in treatment.units.all()],
-                                               treatment.start_date, treatment.end_date):
+            if self.asked & met(self.spans, treatment):
                 days.append(treatment.start_date)
                 break                                  # they are in the order of their first days
         return min(days)
@@ -492,8 +498,14 @@ class Reader:
         saved yet."""
         if unit_ids is None:
             unit_ids = [unit.pk for unit in treatment.units.all()]
-        first, last = treatment.start_date, min(treatment.end_date, self.there(unit_ids))
         found = defaultdict(dict)
+        if treatment.before_batch_id is not None:                   # given before the fish came: all of them (rule 1 F)
+            batch_id, came = treatment.before_batch_id, self.came(treatment.before_batch_id)
+            for unit_id in unit_ids:
+                if came is not None and came in self.presence.arrived.get((unit_id, batch_id), ()):
+                    found[batch_id][unit_id] = [came]
+            return found
+        first, last = treatment.start_date, min(treatment.end_date, self.there(unit_ids))
         for unit_id in unit_ids:
             for batch_id in self.presence.batches.get(unit_id, ()):
                 days = sorted(day for day in self.presence.arrived.get((unit_id, batch_id), ()) if first < day <= last)
@@ -507,14 +519,28 @@ class Reader:
         """The batches of this reader with fish a treatment reached (`exposed`)."""
         return set(self.exposed(treatment, unit_ids))
 
+    def came(self, batch_id):
+        """The day a batch came to the farm: its first live line (None: it has none)."""
+        if self._came is None:
+            self._came = {}
+            for (_unit_id, batch), (began, _ended) in self.spans.items():
+                self._came[batch] = min(began, self._came.get(batch, began))
+        return self._came.get(batch_id)
+
+    def _counts_from(self, treatment):
+        """The first day degree-days are added up from: the day after the course's last day, and of one given before the
+        fish came the day after they came, the first day wholly in water this farm knows (rule 3)."""
+        came = self.came(treatment.before_batch_id) if treatment.before_batch_id is not None else None
+        return (treatment.end_date if came is None else max(treatment.end_date, came)) + DAY
+
     # ---- the batch's water (farm/water/degree_days.py) ------------------------------------------------
-    def degree_days(self, batch_id, end, needed):
-        """(first day, estimated, Accrual) of a withdrawal of `needed` degree-days after the last day `end` (rules 3 and
-        5): the one walk of farm/water/degree_days.py from the day after `end` until the sum reaches `needed`. The first
-        day is None when it is never reached (nothing to project at, or a projection of 0 °C or below)."""
+    def degree_days(self, batch_id, start, needed):
+        """(first day, estimated, Accrual) of a withdrawal of `needed` degree-days counted from the day `start` (rules 3
+        and 5): the one walk of farm/water/degree_days.py from it until the sum reaches `needed`. The first day is None
+        when it is never reached (nothing to project at, or a projection of 0 °C or below)."""
         if needed <= 0:
-            return end + DAY, False, None
-        accrual = self.water.walk(batch_id, end + DAY, needed=needed)
+            return start, False, None
+        accrual = self.water.walk(batch_id, start, needed=needed)
         if accrual.reached is None:
             return None, True, accrual
         return accrual.reached + DAY, bool(accrual.projected), accrual
@@ -522,10 +548,13 @@ class Reader:
     # ---- the withdrawals ----------------------------------------------------------------------------
     def of_treatment(self, treatment, batch_id):
         """The withdrawal of one batch from one treatment (rules 2 to 5, and 8 for an unknown end)."""
-        return self._bounded(self._of_treatment(treatment, batch_id))
+        held = self._bounded(self._of_treatment(treatment, batch_id))
+        return replace(held, came=self.came(batch_id)) if treatment.before_batch_id is not None else held
 
     def _of_treatment(self, treatment, batch_id):
         end, species = treatment.end_date, self.batches[batch_id].species
+        if treatment.medicine_id is None:   # not known whether any was given before the fish came (rule 1 F)
+            return Withdrawal(batch_id, None, False, treatment, species=species)
         self.load_rows({treatment.medicine_id})
         rule = rule_for(self.rows[treatment.medicine_id], species.pk)
         if rule is None:                    # nothing recorded for this species: unknown, never "no withdrawal"
@@ -533,7 +562,7 @@ class Reader:
         by_days = end + (rule.days + 1) * DAY if rule.days is not None else None
         worked, estimated, accrual, degrees_decide = by_days, False, None, False
         if rule.degree_days is not None:
-            reached, projected, accrual = self.degree_days(batch_id, end, rule.degree_days)
+            reached, projected, accrual = self.degree_days(batch_id, self._counts_from(treatment), rule.degree_days)
             degrees_decide = reached is None or by_days is None or by_days <= reached
             if degrees_decide:
                 worked, estimated = reached, projected
@@ -720,9 +749,19 @@ class Reader:
         return (hold.left is None or hold.left >= self.today) and self.holds(hold.withdrawal)
 
 
+def met(spans, treatment):
+    """The batches a course can have reached, by the spans (farm.stock.read.spans): those with fish in one of its units on
+    its days, and of medicine given before the fish came the batch that came with it."""
+    if treatment.before_batch_id is not None:
+        return {treatment.before_batch_id} & {batch_id for _unit_id, batch_id in spans}
+    return stock_read.between(spans, [unit.pk for unit in treatment.units.all()], treatment.start_date,
+                              treatment.end_date)
+
+
 def covers(treatment, record):
-    """Whether a treatment (live, its units prefetched) is an in-feed course of the feeding's unit on its day."""
-    return (treatment.method == TreatmentMethod.IN_FEED
+    """Whether a treatment (live, its units prefetched) is an in-feed course of the feeding's unit on its day (one given
+    before the fish came covers no feeding here)."""
+    return (treatment.method == TreatmentMethod.IN_FEED and treatment.before_batch_id is None
             and treatment.start_date <= record.date <= treatment.end_date
             and any(unit.pk == record.unit_id for unit in treatment.units.all()))
 
@@ -897,7 +936,7 @@ def of_treatments(treatments):
     spans = stock_read.spans() if every else {}
     batch_ids = set()
     for treatment in treatments:
-        batch_ids |= stock_read.between(spans, given[treatment.pk], treatment.start_date, treatment.end_date)
+        batch_ids |= met(spans, treatment)
     if not batch_ids:
         return found
     # The days of every site with fish: the fish a course holds can be on any of them.
@@ -906,7 +945,7 @@ def of_treatments(treatments):
     today_of = {pk: local_today(unit) for pk, unit in units.items()}
     readers = {today: Reader(batch_ids, today, spans, also=treatments) for today in sorted(set(today_of.values()))}
     for treatment in treatments:
-        live = bool(treatment.medicine_id) and not treatment.is_deleted
+        live = bool(treatment.medicine_id or treatment.before_batch_id) and not treatment.is_deleted
         gone = earliest_today(units[unit_id] for unit_id in given[treatment.pk] if unit_id in units)
         rows, exposed, listed = [], {}, set()
         for today, reader in readers.items():
@@ -1467,6 +1506,11 @@ def _cause(hold):
     return source_key(hold.source), hold.withdrawal.batch_id
 
 
+def _brought(hold):
+    """Whether these fish came to the farm with this withdrawal (rule 1 F): nothing combined them with it here."""
+    return hold.own and hold.treatment is not None and hold.treatment.before_batch_id == hold.batch_id
+
+
 def _combined(before, after, came_from):
     """[Combined]: the lots with fish after a stock operation that now wait for a withdrawal their fish did not wait
     for before it, and wait LONGER by it. "Their fish before" are the lot's own and those of a lot the operation moved
@@ -1494,7 +1538,7 @@ def _combined(before, after, came_from):
         for group in groups:
             prior = list(before.held.get(group, ()))
             known = {_cause(hold) for hold in prior}
-            new = [hold for hold in after.held[lot] if _cause(hold) not in known]
+            new = [hold for hold in after.held[lot] if _cause(hold) not in known and not _brought(hold)]
             if not new:
                 continue
             longest = max(new, key=_rank)
@@ -1685,13 +1729,25 @@ def describe(withdrawal, hidden=None):
     treatment = withdrawal.treatment
     params = {'medicine': treatment.medicine, 'method': str(treatment.get_method_display()).lower(),
               'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)}
+    before = treatment.before_batch_id is not None
+    if before:
+        params['came'] = shown_date(withdrawal.came) if withdrawal.came else '—'
+    if before and treatment.medicine_id is None:
+        text = _('It is not known whether these fish were given medicine before they were taken in on %(came)s: the withdrawal '
+                 'end is unknown. Ask who delivered them, and answer it in the batch’s details (Production units).') % params
+        return f'{text} {floor_sentence(withdrawal)}' if withdrawal.floor is not None else text
     if withdrawal.rule is None:
-        text = (_('%(medicine)s, %(method)s from %(start)s to %(end)s.') % params + ' '
+        text = ((_('%(medicine)s, given before these fish were taken in on %(came)s, last on %(end)s.') if before
+                 else _('%(medicine)s, %(method)s from %(start)s to %(end)s.')) % params + ' '
                 + _('No withdrawal is recorded for %(species)s of %(medicine)s: add it in Reference data › '
                     'Medicines.') % {'species': withdrawal.species.common_name, 'medicine': treatment.medicine})
         return f'{text} {floor_sentence(withdrawal)}' if withdrawal.floor is not None else text
-    text = _('%(medicine)s, %(method)s from %(start)s to %(end)s: withdrawal %(rule)s.') % {
+    text = (_('%(medicine)s, given before these fish were taken in on %(came)s, last on %(end)s: withdrawal '
+              '%(rule)s.') if before
+            else _('%(medicine)s, %(method)s from %(start)s to %(end)s: withdrawal %(rule)s.')) % {
         **params, 'rule': withdrawal.rule.text()}
+    if before and withdrawal.rule.degree_days is not None:
+        text += ' ' + _('Its degree-days count from the day after that: the water before is not known here.')
     if withdrawal.floor is not None:
         text += ' ' + floor_sentence(withdrawal)
     elif withdrawal.until is None:
@@ -1952,19 +2008,19 @@ def unresolved(today=None):
 
 def without_a_rule(today, before=None):
     """[(Batch, Withdrawal)]: every live course with a medicine that has no withdrawal row for the species of a batch
-    it reached, and every medicated feeding no in-feed course covers, with the batch: the withdrawals whose end is
+    it reached, every batch of which it is not known whether it was given medicine before it came, and every medicated
+    feeding no in-feed course covers, with the batch: the withdrawals whose end is
     unknown for want of a rule, which the ceiling of rule 8 bounds. `before`: only those whose last day is before it
     (None: of any age). Only the batches of a species without a row of the medicine are read."""
     days = unknown_withdrawal_days()
     spans = stock_read.spans()
     old = {} if before is None else {'end_date__lt': before}
-    treatments = list(Treatment.objects.filter(medicine__isnull=False, **old)
-                      .select_related('medicine').prefetch_related('units').order_by('start_date', 'pk'))
+    treatments = list(Treatment.objects.filter(HOLDS, **old)
+                      .select_related('medicine', 'before_batch').prefetch_related('units').order_by('start_date', 'pk'))
     rows = defaultdict(list)
     for row in MedicineWithdrawal.objects.filter(medicine__in={each.medicine_id for each in treatments}):
         rows[row.medicine_id].append(row)
-    reached = {each.pk: stock_read.between(spans, [unit.pk for unit in each.units.all()], each.start_date,
-                                           each.end_date) for each in treatments}
+    reached = {each.pk: met(spans, each) for each in treatments}
     batches = Batch.all_objects.select_related('species').in_bulk({pk for ids in reached.values() for pk in ids})
 
     wanted = {each.pk: {pk for pk in reached[each.pk]

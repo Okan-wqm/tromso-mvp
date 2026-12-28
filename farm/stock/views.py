@@ -32,7 +32,7 @@ from core.platform import correction_window_days
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
-from ..health import read as health_read, views as health_views
+from ..health import arrival, read as health_read, views as health_views
 from ..forms.stock import (
     BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
@@ -594,12 +594,13 @@ def _estimate(unit, form, user):
 
 @permission_required(RECORD, raise_exception=True)
 def batch_details(request, pk):
-    """A batch's year class and whether its fish are farmed or wild-caught, for fish stocked before the reports asked
-    for them (who may record stock may give them; logged on the batch)."""
+    """A batch's year class, whether its fish are farmed or wild-caught and whether they were given medicine before they
+    came, for fish stocked before these were asked for (who may record stock may give them; logged on the batch)."""
     batch = get_object_or_404(Batch.objects.select_related('species'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     context = _context(batch=batch, heading=_('Batch details: %(batch)s') % {'batch': batch.code},
+                       came=arrival.came(batch)[0], given=arrival.rows(batch),
                        back_url=_back(request, unit))
     if request.method == 'POST':
         form = BatchDetailsForm(request.POST, instance=batch)

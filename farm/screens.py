@@ -70,7 +70,8 @@ SCREENS = {
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
         read=(stock.production_units, harvest.harvests),
-        note='Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.',
+        note='Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given '
+             'medicine before they came can be corrected afterwards.',
         extra_fields={'token': TOKEN, 'count': 'the fish stocked: a line of the stocking operation',
                       'avg_weight_g': 'the average weight stocked: a line of the stocking operation',
                       'over_capacity_ack': "the person's acknowledgement of a unit over capacity: stored on the "
@@ -78,7 +79,11 @@ SCREENS = {
                       'size_mix_ack': "the person's acknowledgement of batches of very different sizes in a unit: "
                                       'stored on the stocking operation',
                       'day': "an opening balance's takeover day: the date of its stocking operation",
-                      'document': "an opening balance's source document: stored on its OpeningBalance"},
+                      'document': "an opening balance's source document: stored on its OpeningBalance",
+                      'medicine_given': 'the medicine given before the fish came: a Treatment of its own '
+                                        '(before_batch)',
+                      'medicine_last_day': 'its last day: the days of that Treatment',
+                      'medicine_prescription': 'its prescription number: on that Treatment'},
     ),
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),
@@ -238,14 +243,16 @@ SCREENS = {
 
     # --- health ---
     'Treatment': Screen(
-        create=(health.record_treatment,),
+        create=(health.record_treatment, stock.stock_input, opening.opening_balance_create, stock.batch_details),
         edit=(health.change_last_day,),
         delete=(health.void_treatment,),
         read=(health.treatments, stock.production_units),
         note='Only the last day of a course can be changed; anything else is a void and a new treatment.',
         forms=(LastDayForm,),
         extra_fields={'token': TOKEN},
-        columns={'void_reason': VOIDED},
+        columns={'void_reason': VOIDED,
+                 'before_batch': system("the batch whose stocking, opening balance or details said that it was given "
+                                        "medicine before it came")},
     ),
     'Treatment_units': Screen(
         edit=no('the units are chosen when the treatment is recorded; only its last day can be changed'),

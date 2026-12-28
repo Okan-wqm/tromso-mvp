@@ -83,7 +83,8 @@ class Command(StackProofCommand):
                 return unit
             today = local_today(unit)
             stock.record_input(by, species=species, input_stage='fry', origin='own_hatchery',
-                               day=today - timedelta(days=COURSE_DAYS + 5), lines=[(unit, 1000, Decimal('80'))])
+                               day=today - timedelta(days=COURSE_DAYS + 5), lines=[(unit, 1000, Decimal('80'))],
+                               medicine_before='none')
             medicine, _ = Medicine.objects.get_or_create(name='Stack bath', defaults={
                 'kind': 'lice', 'administration': 'bath', 'active_substance': 'azamethiphos',
                 'lice_report_code': 'AZAMETHIPHOS'})

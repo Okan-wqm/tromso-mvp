@@ -52,8 +52,8 @@ def week_treatments(site, period):
 def left_out(site, period):
     """The treatments of the site in the week with a sea-lice medicine given for another reason, which the report leaves
     out (farm.health.lice.left_out_of_lice_report): it says so, so that a reason chosen wrongly is caught before filing
-    (audit F-083, F-239)."""
-    found = (Treatment.objects.filter(medicine__kind=MedicineKind.LICE, units__production_department__site=site,
+    (audit F-083, F-239). What fish were given before they came is not this site's treatment."""
+    found = (Treatment.objects.filter(medicine__kind=MedicineKind.LICE, before_batch__isnull=True, units__production_department__site=site,
                                       start_date__lte=period.end, end_date__gte=period.start)
              .exclude(reason=TreatmentReason.SEA_LICE).select_related('medicine')
              .prefetch_related('units__production_department').distinct().order_by('start_date', 'created_at'))
@@ -169,7 +169,7 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
         ('harvest_plan_operations', StockOperation.all_objects.filter(plan_items__in=plans).distinct()),
         # The treatments for sea lice, and those with a sea-lice medicine the report leaves out and says so (F-239).
         ('treatments', Treatment.all_objects.filter(
-            Q(reason=TreatmentReason.SEA_LICE) | Q(medicine__kind=MedicineKind.LICE),
+            Q(reason=TreatmentReason.SEA_LICE) | Q(medicine__kind=MedicineKind.LICE), before_batch__isnull=True,
             units__production_department__site=site, start_date__lte=period.end, end_date__gte=period.start).distinct()),
         ('medicines', Medicine.all_objects.filter(treatments__in=week_treatments(site, period)).distinct()),
         ('water_samples', depth_samples(site, period)),

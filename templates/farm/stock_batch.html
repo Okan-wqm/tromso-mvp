@@ -1,7 +1,7 @@
 {% extends base_template %}
 {% load i18n %}
-{% comment %} A batch's year class and whether its fish are farmed or wild-caught (farm.stock.views.batch_details): the two
-   facts the reports ask of a batch, for fish stocked before they were asked for. Logged on the batch.{% endcomment %}
+{% comment %} A batch's year class, whether its fish are farmed or wild-caught, and whether they were given medicine before
+   they came (farm.stock.views.batch_details), for fish stocked before these were asked for. Logged on the batch.{% endcomment %}
 {% block title %}{{ heading }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
@@ -11,8 +11,13 @@
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "farm/_withdrawal_change.html" with withdrawal_change=form.withdrawal_change %}
     {% with field=form.year_class %}{% include "registration/_field.html" %}{% endwith %}
     {% with field=form.provenance %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.medicine_before %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.medicine_given %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.medicine_last_day %}{% include "registration/_field.html" %}{% endwith %}
+    {% with field=form.medicine_prescription %}{% include "registration/_field.html" %}{% endwith %}
     <div class="form-actions">
       <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
       <button type="submit" class="button button-inline">{% trans "Save" %}</button>

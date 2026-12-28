@@ -75,6 +75,10 @@ All under Operations › Health (config/navigation.py:128-132).
   every move out of a held lot holds the lot the fish go into; a unit is held as a whole (fish that share it are held,
   and stay held after either moves on); fish that left before the first day are not held
   (farm/health/withdrawal.py:15-30).
+- **Medicine given before the fish came** (HLT-2; farm/health/arrival.py): asked when a batch is stocked or taken over. It
+  holds the whole batch from its first day here. Days count from its real last day; degree-days only from the day after the
+  arrival, as the water before is not known here; "Not known" is an unknown end. A batch never asked holds nobody, and the
+  harvest's check says "not asked" in the place of "No medicine withdrawal in force.".
 - **Days**: the first day the fish may be harvested is the last day + the days + 1 (farm/health/withdrawal.py:41-42).
 - **Degree-days**: the batch's daily mean temperature from the day after the last day until the sum reaches the
   degree-days; the next day is the first free day. The batch's day is the lowest of every unit it is in, a unit never

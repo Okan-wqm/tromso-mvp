@@ -82,7 +82,6 @@ UNREACHED = {
     'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
                        'world has none (its bath’s source is not recorded)'),
     'core:ui_strip': FRAGMENT,
-    'experiments:experiment_end': RUNNING,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,
     'experiments:experiment_revoke': POST_BACK,

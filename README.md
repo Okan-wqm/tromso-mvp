@@ -5205,7 +5205,13 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   places, the hypothesis, endpoint, duration and notes; never the placements, the allocation or its seed, or the team, but the
   copier, who leads it. `copied_from` says where it came from (and outlives a deleted source). A template is a design without a
   day 0 (the list's Templates view); a copy of a template is an experiment. The number is the next one (never reused), a form
-  sent twice makes one copy, and the new experiment is logged as created with its design and its source.
+  sent twice makes one copy, and the new experiment is logged as created with its design and its source. A copy may be opened
+  while its source stays confidential (EXP-5), so its log tells the source's words to those who may read the source alone
+  (`services.sealed_with_source`; the others read "It was copied from an experiment that is not shared with you."): the
+  source's number and name, and every hypothesis, note, design and draft's places written until the copy is open to everyone;
+  an entry about a part of its design, named as the source named it, is stamped with the source (`core.sealing.named_from`). For a copy
+  of a copy that is every experiment it came down from (`sealing.lineage`). The form proposes no name for a copy of a
+  confidential experiment. Migration 0016 did the same to the log of the copies made before.
 - **The team** is a list saved as a whole (`RowList`, logged on the experiment as "Team"): a person and their part,
   exactly one lead; only people who can read Experiments are offered, and one kept from before stays in the list.
 - **The read page** (`<id>/view/`, for everyone who may read the tab) shows the details and, in the address's `?tab=`, **Overview**,
@@ -5522,7 +5528,9 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
+was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
 (`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 

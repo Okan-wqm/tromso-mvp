@@ -10,11 +10,14 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
 from django.urls import reverse
 
+from core import audit
 from core.models import AuditLog
 from core.testing import MigrationTestCase
 
 from .. import services
-from ..models import Experiment, Member
+from ..models import (
+    Experiment, ExperimentGroup, Factor, GroupLevel, Level, Member, Replicate, ReplicateSystem, ReplicateUnit, Status,
+)
 from . import world
 
 BEFORE = [('experiments', '0015_number_taken_message')]
@@ -55,35 +58,56 @@ class CopiedWordsMigrationTests(MigrationTestCase):
         return response.content.decode()
 
     def test_the_sources_words_in_a_copys_log_are_sealed_with_the_source(self):
-        with connection.cursor() as cursor, transaction.atomic():            # the entries of the code now are not the case
+        with connection.cursor() as cursor, transaction.atomic():  # the entries of the code now, its opening too, are not the case
             cursor.execute('ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_append_only')
-            cursor.execute("DELETE FROM audit_log WHERE entity_id = %s AND action = 'create'", [str(self.copy.pk)])
+            cursor.execute("DELETE FROM audit_log WHERE entity_id = %s", [str(self.copy.pk)])
             cursor.execute('ALTER TABLE audit_log ENABLE TRIGGER trg_audit_log_append_only')
         source = {'Copied from': f'{self.experiment.code} · XQZ source', 'Hypothesis': 'XQZ hypothesis', 'Notes': 'XQZ notes',
                   'Design': 'Factors: XQZ diet'}
         created = self.entry('create', {'Name': [None, 'A public copy'], **{label: [None, text]
                                                                            for label, text in source.items()}})
         changed = self.entry('update', {'Hypothesis': ['XQZ hypothesis', 'Ours'], 'Design': ['Factors: XQZ diet', 'Factors: Light']})
-        later = self.entry('update', {'Hypothesis': ['Ours', 'Ours, again']})
+        half = self.entry('update', {'Notes': ['XQZ notes', 'XQZ notes, half rewritten'], 'Places': [None, 'XQZ low R1: T-01']})
+        self.entry('update', {'Who may read it': [{'msgid': 'Team and shares, and the platform admin for support'},
+                                                  {'msgid': 'Everyone who reads experiments'}]})
+        later = self.entry('update', {'Hypothesis': ['Ours', 'Ours, again'], 'Places': [None, 'A R1: T-01']})
         other = self.entry('create', {'Name': [None, 'No copy'], 'Hypothesis': [None, 'XQZ hypothesis']}, self.experiment)
         self.migrate(BEFORE)
         before = self.stored()
         self.migrate(AFTER)
         after = self.stored()
-        self.assertEqual({pk for pk in before if before[pk] != after[pk]}, {str(created.pk), str(changed.pk)})
+        self.assertEqual({pk for pk in before if before[pk] != after[pk]}, {str(created.pk), str(changed.pk), str(half.pk)})
         self.assertEqual((after[str(later.pk)], after[str(other.pk)]), (later.changes, other.changes))
         self.assertEqual(after[str(created.pk)]['Name'], [None, 'A public copy'])
         for label, text in source.items():
             self.assertEqual(after[str(created.pk)][label], [None, {
                 'sealed': [['experiments.Experiment', str(self.experiment.pk)]], 'words': text, 'else': {'msgid': NOT_SHARED}}])
-        self.assertEqual(after[str(changed.pk)]['Hypothesis'][1], 'Ours')
-        self.assertEqual(after[str(changed.pk)]['Hypothesis'][0]['words'], 'XQZ hypothesis')
+        # written before the copy was opened: the source's words may still be in them, in part
+        self.assertEqual([value['words'] for value in after[str(changed.pk)]['Hypothesis']], ['XQZ hypothesis', 'Ours'])
+        self.assertEqual([value['words'] for value in after[str(half.pk)]['Notes']], ['XQZ notes', 'XQZ notes, half rewritten'])
+        self.assertEqual(after[str(half.pk)]['Places'][1]['words'], 'XQZ low R1: T-01')
         self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())            # today's pages read later columns
         outside, inside = self.page(self.researcher), self.page(self.lead)
         self.assertNotIn('XQZ', outside)
         self.assertIn(NOT_SHARED, outside)
         for text in source.values():
             self.assertIn(text, inside)
+
+    def test_the_entry_of_a_part_taken_out_is_stamped_with_the_source(self):
+        with world.as_person(self.lead):
+            group = self.copy.groups.first()
+        entry = AuditLog.objects.create(user=self.lead, user_name=self.lead.get_username(), action='delete',
+                                        entity_type='experiment group', entity_id=str(group.pk), entity_label='XQZ low',
+                                        changes={}, works=[str(self.copy.pk)])       # as the code before stamped it
+        own = self.experiment.groups.first()
+        of_the_source = AuditLog.objects.create(user=self.lead, user_name=self.lead.get_username(), action='delete',
+                                                entity_type='experiment group', entity_id=str(own.pk), entity_label='XQZ low',
+                                                changes={}, works=[str(self.experiment.pk)])
+        self.migrate(BEFORE)
+        self.migrate(AFTER)
+        works = dict(AuditLog._base_manager.values_list('pk', 'works'))
+        self.assertEqual(works[entry.pk], sorted([str(self.copy.pk), str(self.experiment.pk)]))
+        self.assertEqual(works[of_the_source.pk], [str(self.experiment.pk)])
 
     def test_a_second_run_and_the_entries_the_code_writes_now_change_nothing(self):
         before = self.stored()
@@ -103,4 +127,9 @@ class CopiedWordsMigrationTests(MigrationTestCase):
 
     def test_the_migration_says_the_words_the_catalogs_hold(self):
         module = importlib.import_module('experiments.migrations.0016_copied_words_sealed')
-        self.assertEqual((module.NOT_SHARED, module.COPIED_FROM), (str(services.NOT_SHARED), services.COPIED_FROM))
+        self.assertEqual((module.NOT_SHARED, module.COPIED_FROM, module.AUDIENCE, module.PLACES, module.STATUS),
+                         (str(services.NOT_SHARED), services.COPIED_FROM, str(services.AUDIENCE), str(services.PLACES),
+                          str(services.STATUS)))
+        self.assertEqual((module.OPEN, module.DRAFT), (str(Experiment.Audience.OPEN.label), str(Status.DRAFT.label)))
+        self.assertEqual(sorted(module.PARTS), sorted(audit.entity_type_of(model) for model in (
+            Factor, Level, ExperimentGroup, GroupLevel, Replicate, ReplicateUnit, ReplicateSystem)))

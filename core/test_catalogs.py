@@ -107,6 +107,26 @@ class CatalogCompletenessTests(SimpleTestCase):
                             self.assertEqual(named_placeholders(text), allowed)
                             self.assertEqual(tags(text), tags(message.id))
 
+    # Words the glossary (docs/i18n.md) gives one translation: {the English word: {language: what each translation of a text
+    # with it says, a pattern in lower case}}.
+    GLOSSARY = {
+        'overdue': {'nb': 'forfal', 'tr': 'gecik|günü geçti'},
+        'cull': {'nb': 'utsort|avliv', 'tr': 'itlaf'},
+    }
+
+    def test_a_word_of_the_glossary_is_said_as_the_glossary_says(self):
+        """UI-16: Norwegian "overdue" was "forsinket" in three counted texts, Turkish "culled" "ayıklanan" (sorted out) in
+        the feed ratios'."""
+        for word, languages in self.GLOSSARY.items():
+            for language, said in languages.items():
+                messages = [message for message in self.messages(language)
+                            if re.search(rf'\b{word}', ' '.join(forms_of(message.id)), re.I)]
+                self.assertGreater(len(messages), 5, (word, language))
+                for message in messages:
+                    for text in forms_of(message.string):
+                        with self.subTest(word=word, language=language, msgid=message.id):
+                            self.assertRegex(text.replace('İ', 'i').lower(), said)
+
     def test_what_a_form_of_django_says_is_translated_or_named_for_our_catalogs(self):
         """UI-10: "- Select an option -" stood in English on 90 Norwegian pages, and a password that was too short was
         refused in English: Django's own Norwegian catalog lacks them."""

@@ -116,3 +116,47 @@ class ReviewUndoneTests(SourceTestCase):
         first = [('knowledge_entries' in sql.split('WHERE')[0]) for sql in locks]
         self.assertTrue(first[0], locks)
         self.assertIn(False, first)
+
+
+class CheckedAgainstThePdfTests(SourceTestCase):
+    PAGE = 'is not in the PDF, which has 3 pages'
+    QUOTE = 'The quote was not found in the text of the PDF'
+
+    def saved(self, **overrides):
+        """What the page says after an entry is saved."""
+        response = self.client.post(reverse('knowledge:knowledgeentry_create'),
+                                    {**{'statement': 'CO2 harms smolt.', 'topics': ['health'], 'source_kind': 'document',
+                                        'document': str(self.document.pk)}, **overrides}, follow=True)
+        self.assertNotIn('form', response.context, 'the entry was refused')
+        return html.unescape(response.content.decode())
+
+    def test_a_page_or_a_quote_that_is_not_in_the_pdf_is_said_and_saved(self):
+        page = self.saved(pages='900', quote='No fish was harmed')
+        self.assertIn(f'Page 900 {self.PAGE}: check the page.', page)
+        self.assertIn(self.QUOTE, page)
+        self.assertEqual(KnowledgeEntry.objects.get().pages, '900')
+
+    def test_what_is_there_is_not_doubted(self):
+        for pages, quote in (('2', 'Above 15 mg/L, nephrocalcinosis was seen'), ('1–3', 'above 15 mg/l, … was  seen'),
+                             ('', 'First page Above 15'), ('iv', '')):
+            page = self.saved(pages=pages, quote=quote)
+            self.assertNotIn(self.PAGE, page, pages)
+            self.assertNotIn(self.QUOTE, page, quote)
+
+    def test_a_journals_own_page_numbers_count(self):
+        from ..checking import missing_pages
+        self.assertEqual(missing_pages('2, 46–47, 90', self.document), ['46', '47', '90'])
+        self.document.page_range = '45–67'
+        self.assertEqual(missing_pages('2, 46–47, 90', self.document), ['90'])
+        self.document.page_range = ''
+        self.document.file = upload(make_pdf('One', 'Two', first_label=237))
+        self.document.save()
+        self.assertEqual(missing_pages('238', self.document), [])
+        self.assertEqual(missing_pages('239', self.document), ['239'])
+
+    def test_a_document_without_text_is_not_compared(self):
+        self.document.file = upload(make_pdf(None))
+        self.document.save()
+        page = self.saved(pages='900', quote='No fish was harmed')
+        self.assertNotIn('is not in the PDF', page)
+        self.assertNotIn(self.QUOTE, page)

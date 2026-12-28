@@ -12,7 +12,7 @@ from core.crud import Resource, filter_by
 from farm.models import Species
 from farm.models.species import with_linked_species
 
-from .. import words
+from .. import checking, words
 from ..forms import KnowledgeEntryForm
 from ..models import Document, KnowledgeEntry, SourceKind, Topic
 from ..search import search_entries
@@ -158,6 +158,8 @@ class KnowledgeEntryResource(Resource):
         if getattr(entry, 'returned_to_draft', False):
             messages.warning(request, gettext('It was reviewed; after this change it is a draft again, until it is '
                                               'reviewed anew.'))
+        for doubt in checking.doubts(entry):
+            messages.warning(request, doubt)
 
 
 def _is_uuid(text):

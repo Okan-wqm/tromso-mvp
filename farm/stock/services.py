@@ -112,6 +112,9 @@ EMPTIED = {Status.ACTIVE: Status.FALLOW, Status.HARVESTING: Status.CLEANING, Sta
 # The batch fields the activity log shows for a new batch.
 BATCH_FIELDS = ['code', 'name', 'species', 'input_stage', 'origin', 'provenance', 'supplier', 'supplier_batch_ref',
                 'strain', 'year_class', 'input_date', 'expected_harvest_date', 'notes']
+# ... and those put right on the batch itself (`correct_batch`); the others are the stocking's own.
+CORRECTED_FIELDS = ['name', 'supplier', 'supplier_batch_ref', 'strain', 'provenance', 'year_class', 'expected_harvest_date',
+                    'notes']
 
 
 @dataclass
@@ -1343,14 +1346,20 @@ def record_opening_balance(user, *, species, input_stage, origin, stocked_on, da
                   year_class=year_class, stocked_on=stocked_on, opening={'document': document.strip()}, **fields)
 
 
-def correct_batch(user, *, batch, year_class=None, provenance='', seen=ANY_VERSION):
-    """Gives a batch its year class and whether its fish are farmed or wild-caught: the two facts of a batch the reports
-    ask for, which fish stocked before they were asked for do not have (stock is never edited, so there is no other way
-    to set them). Logged as an update of the batch, whose version moves on, so a report filed from it is told to need a
-    correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner fish.
-    `seen`: the version of the batch the person's dialog showed: a batch corrected by someone else since is not changed
-    over them (STK-8), and the same values sent again are what is stored."""
+def correct_batch(user, *, batch, year_class=None, provenance='', seen=ANY_VERSION, **details):
+    """Puts right what a batch says of itself (CORRECTED_FIELDS): its year class, whether its fish are farmed or
+    wild-caught, and with `details` its name, supplier, the supplier's batch number, strain, expected harvest date and
+    notes (XCK-6: a wrong supplier's number stayed for good, or cost a void of every record of the batch). A detail not
+    given stays as stored. Origin, species, stage and stocking date are the stocking's: void it and stock again.
+
+    Logged as an update of the batch with every value before and after, and the version moves on, so a report filed from
+    it is told to need a correction. The provenance follows the origin where the origin says it, and is required for a
+    bought cleaner fish. `seen`: the version of the batch the person's dialog showed: a batch corrected by someone else
+    since is not changed over them (STK-8), and the same values sent again are what is stored."""
     access.require(user, RECORD)
+    values = {'year_class': year_class, 'provenance': provenance, **details}
+    if not values.keys() <= set(CORRECTED_FIELDS):
+        raise TypeError(f'not corrected here: {sorted(values.keys() - set(CORRECTED_FIELDS))}')
     with transaction.atomic():
         found = locked(Batch, {batch.pk}).get(batch.pk)
         if found is None or found.is_deleted:
@@ -1364,22 +1373,23 @@ def correct_batch(user, *, batch, year_class=None, provenance='', seen=ANY_VERSI
             if provenance not in ('', said):
                 raise ValidationError({'provenance': _('Fish of the own hatchery are farmed, fish caught in the wild '
                                                        'wild-caught.')})
-            provenance = said
+            values['provenance'] = said
         elif found.species.is_cleaner_fish and not provenance:
             raise ValidationError({'provenance': _('Farmed or wild-caught? The cleaner-fish report asks it of every '
                                                    'cleaner fish.')})
         with audit.source_language():
-            before = audit.snapshot(found, ['provenance', 'year_class'])
-            if (found.provenance, found.year_class) == (provenance, year_class):
+            before = audit.snapshot(found, CORRECTED_FIELDS)
+            if all(getattr(found, name) == value for name, value in values.items()):
                 return found
             if seen is not ANY_VERSION and not unchanged(seen, found):
                 raise ChangedMeanwhile(changed_meanwhile(Batch._meta.verbose_name))
-            found.provenance, found.year_class = provenance, year_class
+            for name, value in values.items():
+                setattr(found, name, value)
             found.full_clean(exclude=['code'])
             found.version += 1
             found.updated_by = user
             found.save()
-            audit.record_update(user, found, before, audit.snapshot(found, ['provenance', 'year_class']))
+            audit.record_update(user, found, before, audit.snapshot(found, CORRECTED_FIELDS))
     return found
 
 

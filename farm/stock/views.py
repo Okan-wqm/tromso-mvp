@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -601,16 +601,20 @@ def _estimate(unit, form, user):
             'difference_pct': 100 * (entered - share.start_g) / share.start_g if entered is not None else None}
 
 
-@permission_required(RECORD, raise_exception=True)
+@permission_required('farm.view_stockoperation', raise_exception=True)
 def batch_details(request, pk):
-    """A batch's year class and whether its fish are farmed or wild-caught, for fish stocked before the reports asked
-    for them (who may record stock may give them; logged on the batch)."""
-    batch = get_object_or_404(Batch.objects.select_related('species'), pk=pk)
+    """All a batch says of itself (XCK-6: its strain, supplier, the supplier's batch number, name and notes were entered and
+    shown nowhere), for who may read the stock; put right in the same dialog by who may record it, logged on the batch.
+    What the stocking fixed (origin, species, stage, date) is read only."""
+    batch = get_object_or_404(Batch.objects.select_related('species', 'supplier'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
-    context = _context(batch=batch, heading=_('Batch details: %(batch)s') % {'batch': batch.code},
-                       back_url=_back(request, unit))
+    may_correct = request.user.has_perm(RECORD)
+    context = _context(batch=batch, may_correct=may_correct, back_url=_back(request, unit),
+                       heading=_('Batch details: %(batch)s') % {'batch': batch.code})
     if request.method == 'POST':
+        if not may_correct:
+            raise PermissionDenied
         form = BatchDetailsForm(request.POST, instance=batch)
         if form.is_valid():
             try:
@@ -626,7 +630,8 @@ def batch_details(request, pk):
                 messages.success(request, _('Batch details saved: %(batch)s.') % {'batch': batch.code})
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': form}, refused=True)
-    return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': BatchDetailsForm(instance=batch)})
+    form = BatchDetailsForm(instance=batch) if may_correct else None
+    return dialogs.page(request, 'farm/stock_batch.html', {**context, 'form': form})
 
 
 @permission_required(VOID, raise_exception=True)

@@ -70,7 +70,8 @@ SCREENS = {
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
         read=(stock.production_units, records.stock_records, harvest.harvests),
-        note='Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.',
+        note='Voiding a stocking voids its batch. Its origin, species, stage and stocking date are the stocking’s; the rest is '
+             'corrected on Batch details.',
         extra_fields={'token': TOKEN, 'count': 'the fish stocked: a line of the stocking operation',
                       'avg_weight_g': 'the average weight stocked: a line of the stocking operation',
                       'over_capacity_ack': "the person's acknowledgement of a unit or a system over capacity: stored on the "

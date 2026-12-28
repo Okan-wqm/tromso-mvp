@@ -898,11 +898,14 @@ batches of the plan are read with the columns the database holds (`stored`: a co
 tables, the unit's water origin of farm 0041 for one, is left out, whichever it is), and the stock without the opening
 balances.
 
-**Batch details.** A batch's year class (årsklasse) and whether its fish are farmed or wild-caught are what the reports
-ask of a batch and what fish stocked before they were asked for do not have; stock is never edited, so the drawer's batch
-table has a **Batch details** dialog (who may record stock) that sets the two, logged as an update of the batch whose version
-moves on, so a report filed from the batch is told to need a correction. The own hatchery's fish are farmed and the farm's
-catch wild-caught whatever is typed; a bought cleaner fish must say which.
+**Batch details.** What a batch says of itself, opened from the drawer's batch table: who may read the stock reads all of it
+(origin, species, stage, stocking date, supplier, the supplier's batch number, strain, name, year class, farmed or
+wild-caught, expected harvest, notes; XCK-6: half of it was entered and shown nowhere), and who may record stock puts the rest
+right in the same dialog, all but the four facts of the stocking: to change its origin, species, stage or date, void the
+stocking and stock again. Logged as an update of the batch with every value before and after, and the batch's version moves
+on, so a report filed from it is told to need a correction; a dialog opened before someone else's change is told so and
+writes nothing over it. The own hatchery's fish are farmed and the farm's catch wild-caught whatever is typed, with no
+supplier; bought fish have one, and a bought cleaner fish must say farmed or wild-caught.
 
 **Void** is the undo: the operation stops counting, the stock is folded again without it, and it is
 refused when later operations need its fish (the message names them). A correction is a void and a new

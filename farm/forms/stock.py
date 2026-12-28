@@ -598,8 +598,8 @@ class OpeningBalanceForm(BatchInputForm):
 
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
-    """The year class and whether the fish are farmed or wild-caught of a batch stocked without them
-    (farm/stock/services.py `correct_batch`), of the batch as the person saw it (`version`)."""
+    """What a batch says of itself, put right after the stocking (farm/stock/services.py `correct_batch`), of the batch as
+    the person saw it (`version`). Fish that were not bought have no supplier and no number of the supplier's."""
 
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
@@ -607,17 +607,33 @@ class BatchDetailsForm(ServiceErrors, BoundedModelForm):
 
     class Meta:
         model = Batch
-        fields = ['year_class', 'provenance']
-        help_texts = {field: BatchInputForm.Meta.help_texts[field] for field in ('year_class', 'provenance')}
+        fields = ['name', 'supplier', 'supplier_batch_ref', 'strain', 'year_class', 'provenance', 'expected_harvest_date',
+                  'notes']
+        field_classes = {'supplier': SupplierChoice}
+        widgets = {'expected_harvest_date': DATE, 'notes': NOTES}
+        help_texts = {field: BatchInputForm.Meta.help_texts[field]
+                      for field in ('supplier', 'strain', 'year_class', 'provenance')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.initial['version'] = self.instance.version
+        self.stored = {name: getattr(self.instance, name) for name in ('year_class', 'provenance')}
         self.fields['provenance'].choices = [('', _('Not given')), *self.fields['provenance'].choices[1:]]
+        if self.instance.origin == Origin.PURCHASED:
+            self.fields['supplier'].required = True
+            self.fields['supplier'].error_messages['required'] = _('Who sold the fish?')
+        else:
+            del self.fields['supplier'], self.fields['supplier_batch_ref']
+        # A field the page did not send stays as stored: a dialog opened before the field was on it does not empty it.
+        if self.is_bound:
+            for name in self.Meta.fields:
+                if name in self.fields and self.fields[name].widget.value_omitted_from_data(
+                        self.data, self.files, self.add_prefix(name)):
+                    del self.fields[name]
 
     def save(self, user):
-        return services.correct_batch(user, batch=self.instance, year_class=self.cleaned_data['year_class'],
-                                      provenance=self.cleaned_data['provenance'], seen=self.cleaned_data['version'])
+        given = {name: self.cleaned_data[name] for name in self.Meta.fields if name in self.fields}
+        return services.correct_batch(user, batch=self.instance, seen=self.cleaned_data['version'], **{**self.stored, **given})
 
 
 class UnitChoice(forms.ModelChoiceField):

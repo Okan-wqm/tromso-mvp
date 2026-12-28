@@ -8303,6 +8303,8 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 
 - `nav-boot.ts` sets the rail state before the first paint and owns the open/collapsed rule;
 - `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More) and the popup menus;
+- `panel.ts` the side panel of a list (`?task=`, `?unit=`; `data-panel` with its Close link `data-panel-close`): it has the
+  focus when its page comes, Escape closes it, and closed the focus is back on its row;
 - `components.ts` the shared parts every tab uses through data attributes: the dialog
   (`data-modal`), inner tabs, upper-case inputs, row lists and check boxes that need another one
   (`data-requires`, the role matrix), GET forms that leave empty fields out of the address

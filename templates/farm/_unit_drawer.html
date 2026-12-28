@@ -4,7 +4,7 @@
    make sense for it (Record feeding first), and its recent operations and feedings; a harvest shows the book
    against the scale and where it went. Closing it is a link to the page without the unit.{% endcomment %}
 {% with unit=drawer stock=drawer_stock %}
-<aside class="drawer" aria-labelledby="drawer-title">
+<aside class="drawer" aria-labelledby="drawer-title" data-panel="{{ unit.pk }}" tabindex="-1">
   <div class="drawer-head">
     <div>
       <h2 class="drawer-title" id="drawer-title">{{ unit.code }}</h2>
@@ -18,7 +18,7 @@
       {% if stock.cleaner %}<p class="drawer-line">{% blocktrans trimmed with fish=stock.cleaner_stock.count|fish biomass=stock.cleaner_stock.biomass_kg|kilos %}Cleaner fish: {{ fish }} fish, {{ biomass }}: not in the figures below, which are the production fish's.{% endblocktrans %}</p>{% endif %}
       {% endif %}
     </div>
-    <a class="icon-button" href="{{ close_url }}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></a>
+    <a class="icon-button" data-panel-close href="{{ close_url }}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></a>
   </div>
 
   <div class="drawer-body">

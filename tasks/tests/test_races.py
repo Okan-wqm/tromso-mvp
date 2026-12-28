@@ -149,3 +149,34 @@ class PlannedAgainTests(RaceTestCase):
                 self.assertIn(status, (200, 302))
                 self.assertIn('This task is no longer there', said)
                 self.assertFalse(Task.objects.filter(pk=task.pk).exists())
+
+
+class ChecklistTests(RaceTestCase):
+    def setUp(self):
+        super().setUp()
+        self.task = Task(title='Clean the filter', due_date=self.today)
+        self.task.set_place(self.unit)
+        self.task.save()
+        self.task.assignees.set([self.ali])
+        self.lines = [TaskChecklistItem.objects.create(task=self.task, text=text) for text in ('Probe', 'Net')]
+
+    def test_a_list_saved_while_a_line_is_ticked_is_refused_and_the_tick_stays(self):
+        rows = rows_data('checklist', [{'text': 'Probe'}, {'text': 'Net'}, {'text': 'Light'}], record=self.task)
+        first, second = self.one_after_the_other(
+            lambda: services.tick(self.ali, self.lines[0], True),
+            lambda: self.page(self.boss, 'task_checklist', self.task.pk, **rows))
+        self.assertNotIsInstance(first, Exception)
+        self.assertEqual(second[0], 422)
+        self.assertIn('The checklist has been started: its lines can no longer be changed.', second[1])
+        self.assertEqual(list(self.task.checklist.values_list('text', 'done_by')), [('Probe', self.ali.pk), ('Net', None)])
+
+    def test_a_line_ticked_while_its_list_is_saved_is_refused_in_words(self):
+        def save_the_list():
+            task = Task.objects.select_for_update(of=('self',)).get(pk=self.task.pk)
+            TaskChecklist.save(self.boss, task, [{'text': 'Probe'}, {'text': 'Light'}], 'Task')
+        first, second = self.one_after_the_other(
+            save_the_list, lambda: self.page(self.ali, 'task_tick', self.task.pk, self.lines[0].pk, done='1'))
+        self.assertIsNone(first)
+        self.assertEqual(second[0], 302)
+        self.assertIn('This line is no longer on the checklist', second[1])
+        self.assertEqual(list(self.task.checklist.values_list('text', 'done_by')), [('Probe', None), ('Light', None)])

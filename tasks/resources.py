@@ -6,6 +6,8 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import formats
 from django.utils.html import strip_tags
@@ -19,7 +21,7 @@ from farm.clocks import clocks
 from farm.stock.dates import site_today
 
 from . import places, read, services, words
-from .forms import SeriesChecklistLines, TaskChecklistLines, TaskForm, TaskSeriesForm
+from .forms import STARTED, SeriesChecklistLines, TaskChecklistLines, TaskForm, TaskSeriesForm
 from .models import Category, Priority, Status, Task, TaskSeries
 
 PRIORITY_CHIPS = {Priority.URGENT: 'critical', Priority.HIGH: 'warning'}   # the new look's marks of a priority
@@ -44,6 +46,16 @@ class TaskChecklist(RowList):
     @classmethod
     def describe(cls, row):
         return services.checklist_text(row)
+
+    @classmethod
+    def save(cls, user, obj, rows, entity_type, seen=None):
+        """Asked again with the task locked (a tick locks it too): a line ticked since the list was checked
+        (forms.TaskChecklistFormSet) stays ticked, and the list is refused (COM-10)."""
+        if obj.checklist.filter(done_at__isnull=False).exists():
+            raise ValidationError(STARTED)
+        super().save(user, obj, rows, entity_type, seen=seen)
+        obj.touch()
+        obj.save(update_fields=['touched_at'])
 
 
 class SeriesChecklist(RowList):

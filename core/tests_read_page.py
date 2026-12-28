@@ -20,6 +20,7 @@ from core.testing import FrozenClock
 from farm.models import HandlingPlanItem, HealthEvent, ProductionPlan, Site, SiteContact
 from farm.stock.read import fish_now
 from farm.tests.helpers import role
+from hr.models import Employee, LeaveAllowance, LeaveType
 
 LONG = 'MARK ' + 'long advice ' * 40 + 'END'         # longer than a list shows of it
 
@@ -58,6 +59,8 @@ class ReadPageTests(FrozenClock, TestCase):
         ProductionPlan.objects.create(batch_id=stocked['batch_id'], target_weight_g=4000)
         HandlingPlanItem.objects.create(kind='transport', date=MOMENT.date() + timedelta(days=3), unit_id=stocked['unit_id'],
                                         batch_id=stocked['batch_id'])
+        LeaveAllowance.objects.create(employee=Employee.objects.order_by('employee_number').first(), year=MOMENT.year,
+                                      leave_type=LeaveType.objects.order_by('name').first(), days=3, note='Carried over')
 
     def setUp(self):
         self.client.force_login(self.reader)

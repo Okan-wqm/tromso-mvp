@@ -4,7 +4,7 @@ the experiment services, each logged on the experiment: the Design tab saves the
 replicates as one design; the Places tab saves the placements; Start, Release and Replace change the experiment and its
 placements while it runs. None of those rows is a tab of its own, and a started design is never edited (the database
 refuses it: migration 0002), so what is absent is said as absent on purpose."""
-from core.datamap import Screen, computed, given, no, system
+from core.datamap import Screen, computed, no, system
 
 from .forms import FactorRowForm, GroupRowForm, PlaceRowForm
 from .resources import AudienceForm, ShareForm
@@ -61,7 +61,6 @@ SCREENS = {
                  'number': computed('numbered within the group when the replicates count changes; never renumbered')},
         note='One slot for each of the group\'s replicates; a slot holding tanks is never removed. ' + DESIGN_NOTE),
     'ReplicateUnit': Screen(
-        unread={'left_reason': given('XCK-8: the experiment’s tanks will say why one left')},
         create=(PLACES, 'experiments:experiment_replace'), edit=(PLACES, 'experiments:experiment_release'),
         delete=(PLACES,), read=(DETAIL, 'experiments:experiment_detail'), forms=(PlaceRowForm,),
         columns={name: computed('written by the Places tab from the tanks and days of the replicate\'s row')
@@ -71,7 +70,6 @@ SCREENS = {
         note='A draft\'s placements are saved on the Places tab (services.save_places, randomise); a running one only gets '
              'shorter (Release) or a replacement (Replace), and is never deleted.'),
     'ReplicateSystem': Screen(
-        unread={'left_reason': given('XCK-8: the experiment’s tanks will say why one left')},
         create=(PLACES,), edit=(PLACES,), delete=(PLACES,), read=(DETAIL,),
         columns={name: computed('written by the Places tab from a system chosen in the replicate’s row and its days')
                  for name in ('replicate', 'system', 'from_on', 'until_on')} | {

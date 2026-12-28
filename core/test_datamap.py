@@ -99,6 +99,19 @@ class DataMapTests(SimpleTestCase):
             **self.screens['farm.Site'].unread, 'timezone': datamap.given('XCK-0: a reader is being built')}))
         self.assertTrue(any('farm.Site.timezone has a reader now' in line and 'remove it' in line for line in found), found)
 
+    def test_an_entry_goes_only_when_the_reader_names_the_table(self):
+        """A name one table has counts wherever it stands, so nobody is asked for a reader that is there; an entry is taken
+        away on more: a page that draws a voided stock movement's `voided_by` reads no probe day's."""
+        from farm.models import ProbeDay
+        column = ProbeDay._meta.get_field('voided_by')
+        for road, sure in (('row', []), ('probe_day', ['farm/page.py'])):
+            reading = readers.Reading()
+            reading.names['voided_by'].add(road)
+            with self.subTest(road=road), mock.patch.object(readers, '_by_name', return_value={
+                    'voided_by': [('farm/page.py', reading)]}):
+                self.assertEqual(readers.of(ProbeDay, column), ['farm/page.py'])
+                self.assertEqual(readers.of(ProbeDay, column, sure=True), sure)
+
     def test_a_reader_is_a_file_that_takes_the_value(self):
         def names(text, path='farm/stock/read.py'):
             reading = readers.Reading()

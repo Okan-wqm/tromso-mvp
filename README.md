@@ -7810,7 +7810,7 @@ there, a number, a choice, a date or a tick does. What is missing is said in `Sc
 - `machine(why)`: for the code or for whoever runs the server. `private(why)`: words only some may read;
 - `elsewhere(why)`: read or shown by a name made when the code runs, which no reading of the files finds: say where;
 - `given('XCK-7: ...')`: its reader is being built, with the item. The test asks for the entry to be removed as soon as
-  the reader is there, so none stays behind.
+  a reader that names the table is there, so none stays behind.
 
 What it cannot see: a column whose only use is to be drawn in a list counts as read (a system's status), and in a file that
 names two tables a shared name proves both.

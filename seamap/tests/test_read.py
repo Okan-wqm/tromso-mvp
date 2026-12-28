@@ -69,7 +69,7 @@ class PlaceTests(ServiceMixin, SimpleTestCase):
         self.serve(Service(self.service.sea))
         read.wmts.facts.clear()
         one('oxygen', TROMS)
-        self.assertLessEqual(alone, len(self.service.questions('GetFeatureInfo')) + 6)
+        self.assertLessEqual(alone, len(self.service.questions('GetFeatureInfo')) + 3 * 3)      # each its own cell, its open sea, its value
 
     def test_no_quantity_is_lost_from_the_answer(self):
         rows = read.everything_at(QUANTITIES, *TROMS, TODAY, 0, TODAY)

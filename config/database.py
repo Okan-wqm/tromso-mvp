@@ -18,6 +18,7 @@ VIEWER = Viewer(
         Section(_('Monitoring'), ('monitoring',)),
         Section(_('Sensors'), ('sensors',)),
         Section(_('Alarms'), ('alarms',)),
+        Section(_('Sea chemistry map'), ('seamap',)),
         Section(_('Administration'), ('core', 'auth')),
     ],
     # Tables of a listed app that stay hidden, by table name.
@@ -86,6 +87,10 @@ VIEWER = Viewer(
         'document_species': _('Which species each library document is about.'),
         'knowledge_entry_species': _('Which species each knowledge entry holds for.'),
         'slaughter_facility_species': _('Which species each slaughter facility takes.'),
+        'sea_places': _('Where the temperature and the oxygen of the open sea are read for each site: Copernicus Marine’s '
+                        'dataset and its cell, or why there is none.'),
+        'sea_days': _('The days of temperature and oxygen read from Copernicus Marine for the sites’ cells of the sea: public '
+                      'figures kept so that a long history is asked for once.'),
         'sensors_channel_state': _('What the ingest service remembers of each sensor channel: its last value, the last stored '
                                    'value the deadband is measured from and the values not stored since.'),
         'sensors_device_state': _('What the ingest service has seen of each sensor device: its last message and how many '

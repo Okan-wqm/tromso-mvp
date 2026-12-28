@@ -11,7 +11,7 @@ from . import client, wmts
 from .catalogue import OPEN_SEA, SATELLITE, Layer
 
 EARTH_KM = 6371.0
-WORKERS = 8                             # questions out at once for one request (they wait, they do not work)
+WORKERS = 12                            # questions out at once for one request (they wait, they do not work)
 NEAREST_KM = 30                         # how far from a place its nearest sea cell is looked for: further is other water
 RINGS = (0.8, 1.6, 2.6, 4, 6, 9)        # in cells of the product
 LOOK_BACK = 10                          # days a satellite value is looked for behind the day asked
@@ -131,7 +131,7 @@ def _satellite(pool, layer, latitude, longitude, day, today):
 TELLING = (CHANGED, DOWN, NO_VIEW, NO_DAY, NO_SEA, NO_PRODUCT)
 
 
-def _at(pool, quantity, latitude, longitude, day, depth, today):
+def at(pool, quantity, latitude, longitude, day, depth, today):
     """A quantity at a place: Found, or Missing with the most telling reason."""
     misses, models = [], []
     for layer in quantity.layers:
@@ -187,7 +187,7 @@ def everything_at(quantities, latitude, longitude, day, depth, today):
         products = {layer.product for quantity in quantities for layer in quantity.layers
                     if layer.reaches(latitude, longitude)}
         list(pool.map(_try_product, products))
-        rows = each.map(lambda quantity: _at(pool, quantity, latitude, longitude, day, depth, today), quantities)
+        rows = each.map(lambda quantity: at(pool, quantity, latitude, longitude, day, depth, today), quantities)
         return {quantity.key: row for quantity, row in zip(quantities, rows)}
 
 
@@ -212,7 +212,7 @@ def day_by_day(quantity, latitude, longitude, day, depth, today, back):
     (the `back` days are then those before today); from the one product (and the one cell) that has it on `day`; Missing
     when none has."""
     with client.slot('data'), ThreadPoolExecutor(WORKERS) as pool:
-        found = _at(pool, quantity, latitude, longitude, day, depth, today)
+        found = at(pool, quantity, latitude, longitude, day, depth, today)
         if isinstance(found, Missing):
             return found
         held = wmts.versions(found.layer)

@@ -1,7 +1,8 @@
 """Operations › Sea chemistry map: Copernicus Marine's water chemistry at the farm's sites (README, Sea chemistry map). The
 place asked about is always a site's own, the coordinates given on its page. The page's island asks this server for
-everything it draws (the tiles, a site's water, its days); this server asks Copernicus (seamap/client.py). So the browser talks to no other address, and a person without the
-right to read the water gets nothing."""
+everything it draws (the tiles, a site's water, its days, the kept history of its temperature and oxygen); this server asks
+Copernicus (seamap/client.py). So the browser talks to no other address, and a person without the right to read the water
+gets nothing."""
 import csv
 import math
 from datetime import timedelta
@@ -10,21 +11,25 @@ from uuid import UUID
 
 from django.contrib.auth.decorators import permission_required
 from django.http import Http404, HttpResponse, JsonResponse
+from django.middleware.csrf import get_token
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, gettext_lazy, pgettext
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from core import navigation
 from core.crud import render_page
 from core.dates import company_today, read_day, show_day
 from farm.models import Site
 
-from . import client, read, wmts
+from . import client, history as sea_history, read, wmts
 from .catalogue import BY_KEY, DEPTHS, QUANTITIES, SATELLITE, region
 
 READ = 'farm.view_watermeasurement'
 BACK = (30, 90)                     # the days behind today a chart can show
+HISTORY_BACK = (90, 365, 730)       # the same of the kept history
+WEEK = timedelta(days=7)
+YEAR = timedelta(days=365)
 MOST_AHEAD = 30                     # no product forecasts further
 SETTLED, FRESH = 86400, 1800        # seconds a browser keeps a tile: a day long past, a day still worked on
 KINDS = {SATELLITE: gettext_lazy('Satellite'), 'model': gettext_lazy('Model')}
@@ -58,16 +63,22 @@ def _day(request, today):
     return found
 
 
-def _place(request):
-    """The coordinates of the site asked for."""
+def _site(values):
+    """The site asked for, which has coordinates."""
     try:
-        site = Site.objects.filter(pk=UUID(request.GET.get('site', ''))).first()
+        site = Site.objects.filter(pk=UUID(values.get('site', ''))).first()
     except ValueError:
         site = None
     if site is None:
         raise Refused(_('There is no such site.'))
     if site.latitude is None or site.longitude is None:
         raise Refused(_('This site has no coordinates yet.'))
+    return site
+
+
+def _place(request):
+    """The coordinates of the site asked for."""
+    site = _site(request.GET)
     return float(site.latitude), float(site.longitude)
 
 
@@ -168,7 +179,9 @@ def page(request):
     placed.sort(key=lambda site: site.type != Site.Type.SEA_CAGE)
     props = {
         'sites': [{'id': str(site.pk), 'code': site.code, 'name': site.name, 'latitude': float(site.latitude),
-                   'longitude': float(site.longitude), 'region': region(float(site.latitude), float(site.longitude))}
+                   'longitude': float(site.longitude), 'region': region(float(site.latitude), float(site.longitude)),
+                   'depth': site.sea_depth_m, 'temperatureSource': site.get_temperature_source_display(),
+                   'editUrl': reverse('farm:site_edit', args=[site.pk]) if request.user.has_perm('farm.change_site') else ''}
                   for site in placed],
         'unplaced': len(everyone) - len(placed),
         'sitesUrl': reverse('farm:site_list') if request.user.has_perm('farm.view_site') else '',
@@ -178,13 +191,13 @@ def page(request):
             'ranges': {key: list(ends) for key, ends in quantity.ranges.items()},
         } for quantity in QUANTITIES],
         'depths': [{'value': depth, 'label': _('Surface') if depth == 0 else f'{depth} m'} for depth in DEPTHS],
-        'back': list(BACK),
+        'back': list(BACK), 'csrfToken': get_token(request),
         'today': today.isoformat(), 'locale': request.LANGUAGE_CODE,
         'chosen': {name: request.GET.get(name, '') for name in ('site', 'quantity', 'day', 'depth')},
         # what the page asks lies under its own address (seamap/urls.py); an address without its question answers a 400, so
         # none is given as one
         'home': reverse('seamap:map'),
-        'words': words(),
+        'words': words(), 'history': history_words(),
     }
     place = navigation.place(READ)
     return render_page(request, 'seamap/map.html', {
@@ -215,7 +228,21 @@ def words():
         'noSites': _('No site has coordinates yet. Give a site its coordinates and its water is shown here.'), 'sites': _('Sites'),
         'credit': _('Generated using E.U. Copernicus Marine Service Information'), 'baseCredit': _('Base map: EMODnet Bathymetry'),
         'about': _('These are Copernicus’ figures for the open sea round the place, not measurements at the cages. Nothing '
-                   'here raises an alarm or is stored.'),
+                   'here raises an alarm.'),
+    }
+
+
+def history_words():
+    """The words of the kept history's plate, with the stretches it can show and the rows of its table (`_spans`)."""
+    return {
+        'title': _('Temperature and oxygen for the feeding plan'),
+        'back': [{'days': days, 'label': label} for days, label in zip(HISTORY_BACK, (_('3 months'), _('1 year'), _('2 years')))],
+        'spans': [_('The last 7 days'), _('Today'), _('Tomorrow'), _('The next 7 days'), _('The same 7 days a year ago')],
+        'left': _('Reading the history from Copernicus Marine: %(days)s days left.'),
+        'stopped': _('The rest of the history could not be read now'), 'period': _('Period'),
+        'reads': _('The feeding of this site reads its temperature from: %(source)s.'), 'change': _('Change'),
+        'about': _('Figures of Copernicus’ models for the open sea at the site’s own depth, kept day by day; not measured in '
+                   'the pens. The table gives the mean of the days that have a figure.'),
     }
 
 
@@ -324,6 +351,99 @@ def days_csv(request):
                          quantity.kind, int(quantity.kind != SATELLITE and each > today),
                          '' if place.depth is None else round(place.depth, 2), round(place.latitude, 4),
                          round(place.longitude, 4), place.layer.product, place.layer.doi])
+    return response
+
+
+def _spans(kept, quantity, today):
+    """The figures the feeding of the days ahead is planned by, as the page's table shows them."""
+    day = timedelta(days=1)
+    found = []
+    for first, last in ((today - WEEK, today - day), (today, today), (today + day, today + day), (today + day, today + WEEK),
+                        (today + day - YEAR, today + WEEK - YEAR)):
+        span = sea_history.span(kept.days, first, last)
+        sub = []
+        if span.known and span.asked > 1:
+            sub.append(_('%(lowest)s to %(highest)s') % {'lowest': _figure(span.lowest, quantity),
+                                                         'highest': _figure(span.highest, quantity)})
+        if span.known < span.asked and span.asked > 1:
+            sub.append(_('%(known)s of %(asked)s days') % {'known': span.known, 'asked': span.asked})
+        found.append({'text': _figure(span.mean, quantity), 'sub': ' · '.join(sub)})
+    return found
+
+
+def _history_said(site, today):
+    """The kept history of a site as the page draws it: no question abroad."""
+    kept = {key: sea_history.kept(site, key, today) for key in sea_history.KEYS}
+    last = max([today] + [each.place.ends for each in kept.values() if each.layer is not None])
+    days = [today - timedelta(days=sea_history.DAYS_BACK - step)
+            for step in range(sea_history.DAYS_BACK + (last - today).days + 1)]
+    series = []
+    for key, each in kept.items():
+        quantity, place = BY_KEY[key], each.place
+        row = {'key': key, 'name': str(quantity.name), 'unit': quantity.unit, 'decimals': quantity.decimals,
+               'values': [each.days[day].value if day in each.days else None for day in days],
+               'spans': _spans(each, quantity, today), 'reason': '', 'source': '', 'notes': []}
+        if place is not None and place.reason:
+            row['reason'] = _reason(quantity, read.Missing(place.reason))
+        elif each.layer is not None:
+            km = read.distance_km(float(site.latitude), float(site.longitude), float(place.latitude), float(place.longitude))
+            row['source'] = ' · '.join([
+                str(each.layer.name), grid_text(each.layer),
+                _('%(depth)s m deep') % {'depth': formats.number_format(abs(float(place.level or 0)), 0)},
+                _('cell %(km)s km from the site') % {'km': formats.number_format(km, 1)}])
+            if place.begins > days[0]:
+                row['notes'].append(_('Copernicus’ dataset begins on %(day)s.') % {'day': show_day(place.begins)})
+            empty = sum(item.value is None for item in each.days.values())
+            if empty:
+                row['notes'].append(words()['daysEmpty'] % {'days': empty})
+            newest = max((item.read_on for item in each.days.values()), default=None)
+            if newest is not None and today - newest > timedelta(days=1):
+                row['notes'].append(_('Last read on %(day)s: Copernicus Marine has not answered since.') % {
+                    'day': show_day(newest)})
+        series.append(row)
+    return {'days': [day.isoformat() for day in days], 'series': series,
+            'left': sum(sea_history.left(site, key, today) for key in sea_history.KEYS)}
+
+
+@require_GET
+@permission_required(READ, raise_exception=True)
+@answers
+def history(request):
+    """The temperature and the oxygen kept of a site's sea, two years back and the days ahead, and how many days are still
+    to be read."""
+    return JsonResponse(_history_said(_site(request.GET), company_today()))
+
+
+@require_POST
+@permission_required(READ, raise_exception=True)
+@answers
+def history_fill(request):
+    """Reads the next part of a site's history from Copernicus and answers with what is kept then."""
+    site, today = _site(request.POST), company_today()
+    for key in sea_history.KEYS:
+        if sea_history.left(site, key, today):
+            sea_history.fill(site, key, today)
+            break
+    return JsonResponse(_history_said(site, today))
+
+
+@require_GET
+@permission_required(READ, raise_exception=True)
+@answers
+def history_csv(request):
+    """The kept history as CSV: a row per day and quantity, each with its source and the day it was read."""
+    site, today = _site(request.GET), company_today()
+    response = HttpResponse(content_type='text/csv; charset=utf-8',
+                            headers={'Content-Disposition': 'attachment; filename="sea-history.csv"'})
+    writer = csv.writer(response)
+    writer.writerow(['day', 'quantity', 'value', 'unit', 'forecast', 'depth_m', 'cell_latitude', 'cell_longitude', 'product',
+                     'doi', 'read_on'])
+    for key in sea_history.KEYS:
+        kept, quantity = sea_history.kept(site, key, today), BY_KEY[key]
+        for day, row in sorted(kept.days.items()):
+            writer.writerow([day.isoformat(), key, '' if row.value is None else repr(round(row.value, 5)), quantity.unit,
+                             int(day > today), abs(float(row.level or 0)), row.latitude, row.longitude, kept.layer.product,
+                             kept.layer.doi, row.read_on.isoformat()])
     return response
 
 

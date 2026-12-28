@@ -158,6 +158,13 @@ class JobsLoopTests(SimpleTestCase):
         until(lambda: 'clearsessions' in self.ran(), WAIT, 'the job after the killed one')
         self.assertIsNone(loop.poll())
 
+    def test_the_seas_history_is_asked_for_last_within_its_own_seconds(self):
+        loop = self.start(JOBS_SEA_SECONDS='1', JOBS_SEA_BUDGET='7')
+        until(lambda: self.ran().count('sea_history') >= 2, WAIT, 'a second turn of the history')
+        self.assertEqual(self.ran()[:7], [*FIRST_TURN, 'clear_kept_sendings', 'sea_history'])
+        self.assertIn('jobs: sea_history --budget 7', self.output(loop))
+        self.assertEqual(self.health(), (0, 'ok'))
+
     def test_a_loop_that_stops_coming_round_is_unhealthy_and_says_so_beside_the_failing_jobs(self):
         state = self.dir / 'state'
         (state / 'jobs.alive').touch()

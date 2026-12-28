@@ -235,6 +235,9 @@ services:
         limits:
           memory: 1g
           cpus: "1"
+    # data: the database (internal); egress: Copernicus Marine, for the sea sites' history (seamap/client.py: two hosts,
+    # https, nothing of the farm in a question)
+    networks: [data, egress]
 
   # The alarm worker (README, Alarms; alarms/worker.py), as the app role: a pass of the alarms within a tick of anything
   # they read changing and at least every sweep, the outbox sent on a thread of its own, one active worker per database
@@ -543,7 +546,7 @@ networks:
       config:
         - subnet: ${MQTT_EDGE_SUBNET:-172.31.252.0/24}
   # The way out: the web server's mail, the backup repository, cloudflared's tunnel, the alarm worker's dead man and
-  # notifications. Nothing else is on it.
+  # notifications, and what the web server and the jobs ask Copernicus Marine (seamap/client.py). Nothing else is on it.
   egress: {}
 
 volumes:

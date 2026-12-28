@@ -4,6 +4,11 @@
 #   every JOBS_BROKER_SECONDS (60)  sensor_broker_sync: the broker's passwd and acl from the Sensors configuration (a
 #                                   credential or device changed on the pages reaches the broker within a minute plus
 #                                   the broker's own 5 s), with the ingest's own broker user (SENSORS_BROKER_EXTRA)
+#   every JOBS_SEA_SECONDS (300)    sea_history: the temperature and the oxygen of the open sea at the sea cage sites, read
+#                                   from Copernicus Marine and kept (a new site's two years within its first turns, the
+#                                   last month and the days ahead once a day; a turn with nothing to read asks nobody).
+#                                   JOBS_SEA_BUDGET (45) seconds a turn, so it never holds the broker's file up for long;
+#                                   Copernicus not answering is said in the log and is no failure of the job
 #   every JOBS_TASKS_SECONDS (3600) generate_tasks: the planned tasks of the recurring tasks; close_probe_days: the
 #                                   temperature probes' days that are over (what a withdrawal's degree-days read
 #                                   of the sensors; a day is closed once, so the hourly turn only finds new ones; a
@@ -40,6 +45,8 @@ set -u
 STATE=${JOBS_STATE_DIR:-/tmp}
 BROKER_EVERY=${JOBS_BROKER_SECONDS:-60}
 TASKS_EVERY=${JOBS_TASKS_SECONDS:-3600}
+SEA_EVERY=${JOBS_SEA_SECONDS:-300}
+SEA_BUDGET=${JOBS_SEA_BUDGET:-45}
 TIMEOUT=${JOBS_TIMEOUT_SECONDS:-300}
 STALE=${JOBS_STALE_SECONDS:-600}
 TURN=${JOBS_TURN_SECONDS:-15}
@@ -54,6 +61,7 @@ stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 timings() {  # prints what is wrong with the timings; nothing when they make sense
   for setting in JOBS_BROKER_SECONDS="$BROKER_EVERY" JOBS_TASKS_SECONDS="$TASKS_EVERY" \
+                 JOBS_SEA_SECONDS="$SEA_EVERY" JOBS_SEA_BUDGET="$SEA_BUDGET" \
                  JOBS_TIMEOUT_SECONDS="$TIMEOUT" JOBS_STALE_SECONDS="$STALE" JOBS_TURN_SECONDS="$TURN"; do
     case "${setting#*=}" in
       ''|*[!0-9]*|0*)
@@ -151,7 +159,7 @@ esac
 wrong=$(timings)
 if [ -n "$wrong" ]; then echo "$(stamp) jobs: refused to start: $wrong" >&2; exit 1; fi
 cd /app || exit 1
-broker_last=0 tasks_last=0 housekeeping_day= unwritten= child= stopping=
+broker_last=0 tasks_last=0 sea_last=0 housekeeping_day= unwritten= child= stopping=
 
 trap stop TERM INT
 while :; do
@@ -175,6 +183,11 @@ while :; do
     run clearsessions
     run clear_kept_sendings
     housekeeping_day=$today
+  fi
+  # last in the turn: it asks a service abroad, and nothing of the farm's own waits for it
+  if [ $(( now - sea_last )) -ge "$SEA_EVERY" ]; then
+    run sea_history --budget "$SEA_BUDGET"
+    sea_last=$now
   fi
   alive
   sleep "$TURN" &

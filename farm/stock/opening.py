@@ -15,6 +15,7 @@ from core.ui import is_next
 from ..forms.stock import InputLineFormSet, OpeningBalanceForm, stockable_units
 from ..models import OpeningBalance, StockMovement
 from ..templatetags.stock import number
+from . import again
 from .services import OPENING_PERM, AlreadyRecorded
 from .views import _lines, _unit_choices
 
@@ -90,6 +91,7 @@ def opening_balance_create(request):
                             'year class, and their count and average weight on the takeover day. The batch number is '
                             'given on saving.'),
                     submit_label=_('Register the opening balance'))
+    replaced = page['replaced'] = again.asked(request, 'opening')
     if request.method == 'POST':
         form = OpeningBalanceForm(request.POST)
         rows = InputLineFormSet(request.POST, **kwargs)
@@ -109,5 +111,9 @@ def opening_balance_create(request):
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, back)
         return dialogs.page(request, 'farm/stock_input.html', {**page, 'form': form, 'rows': rows}, refused=True)
-    return dialogs.page(request, 'farm/stock_input.html', {**page, 'form': OpeningBalanceForm(),
-                                                           'rows': InputLineFormSet(**kwargs)})
+    form, initial = OpeningBalanceForm(), []
+    if replaced is not None:
+        said, initial = again.initial(replaced)
+        form.initial.update(said)
+    return dialogs.page(request, 'farm/stock_input.html', {**page, 'form': form,
+                                                           'rows': InputLineFormSet(initial=initial, **kwargs)})

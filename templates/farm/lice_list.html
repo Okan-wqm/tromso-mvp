@@ -27,10 +27,11 @@
   {% if record_url %}<a class="button button-inline" href="{{ record_url }}" data-modal>{% include "icons/_icon.html" with name="plus" %}{{ fw.record_sea_lice_count }}</a>{% endif %}
 </div>
 
+{% if on_land and not weeks %}<p class="panel-help">{% blocktrans trimmed with sites=on_land %}Not in these averages, as they are not at sea: {{ sites }}. Their counts are in the list below.{% endblocktrans %}</p>{% endif %}
 {% if weeks %}
 <section class="drawer-section">
   <h2>{{ fw.weekly_averages }}</h2>
-  <p class="panel-help">{% blocktrans trimmed count weeks=weeks_shown %}The latest week of counts, per site.{% plural %}The latest {{ weeks }} weeks of counts, per site.{% endblocktrans %} {{ fw.a_site_averages_the_averages_of_its }}</p>
+  <p class="panel-help">{% blocktrans trimmed count weeks=weeks_shown %}The latest week of counts, per site.{% plural %}The latest {{ weeks }} weeks of counts, per site.{% endblocktrans %} {{ fw.a_site_averages_the_averages_of_its }}{% if on_land %} {% blocktrans trimmed with sites=on_land %}Not in these averages, as they are not at sea: {{ sites }}. Their counts are in the list below.{% endblocktrans %}{% endif %}</p>
   <div class="table-wrap">
     <table class="data-table lice-weeks">
       <thead>
@@ -53,7 +54,7 @@
           <td class="num">{{ week.limit|lice }}</td>
           <td class="num">{{ week.mobile|lice }}</td>
           <td class="num">{{ week.attached|lice }}</td>
-          <td>{% for count in week.counts %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}{% if week.stocked %}<span class="row-sub">{% blocktrans trimmed with counted=week.counts|length stocked=week.stocked %}{{ counted }} of {{ stocked }} units with fish now{% endblocktrans %}</span>{% endif %}{% if week.small_samples %}<span class="row-sub over-text">{% blocktrans trimmed with fish=week.minimum_fish %}Fewer than {{ fish }} fish examined in:{% endblocktrans %} {% for count in week.small_samples %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}</span>{% endif %}</td>
+          <td>{% for count in week.counts %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}{% if week.stocked %}<span class="row-sub">{% blocktrans trimmed with counted=week.counts|length stocked=week.stocked %}{{ counted }} of {{ stocked }} units with fish that week{% endblocktrans %}</span>{% endif %}{% if week.small_samples %}<span class="row-sub over-text">{% blocktrans trimmed with fish=week.minimum_fish %}Fewer than {{ fish }} fish examined in:{% endblocktrans %} {% for count in week.small_samples %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

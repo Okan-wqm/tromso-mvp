@@ -9,12 +9,13 @@ from core.fields import ChoiceArrayField
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 from core.softdelete import held, protected
 
+from .. import organisation
 from .contact import ONE_PRIMARY, Contact
 from .site import Site
 
 # A company registration or VAT number as stored: no spaces, capital letters (normalise_organisation_number).
 ORGANISATION_NUMBER = r'^[A-Z0-9-]+$'
-ORGANISATION_NUMBER_MESSAGE = _('Use letters, digits and hyphens only, e.g. 923456789 or NO923456789MVA.')
+ORGANISATION_NUMBER_MESSAGE = _('Use letters, digits and hyphens only, e.g. 987654325 or NO987654325MVA.')
 SUPPLIES_MESSAGE = _('Tick at least one thing it supplies.')
 RATINGS = [(stars, str(stars)) for stars in range(1, 6)]
 # How many days an order takes to arrive (the feed plan's order-by day, inventory/feed_plan.py): a supplier's, which its
@@ -218,8 +219,10 @@ class Supplier(CodedMixin, AuditedModel):
         """A supplier keeps a category while live records link to it for that category (equipment, which
         can choose another supplier; feeds, made by it; batches of fish, whose origin stays as it was; the
         deliveries and returns of the store): every SupplierLink that points at suppliers is checked, and
-        says so in its own words."""
+        says so in its own words. A Norwegian company's organisation number is one the register can have given: a planned
+        slaughter is filed under it when the company operates the slaughterhouse (reports/compute/slaughter.py)."""
         super().clean()
+        self._clean_organisation_number()
         if self._state.adding:
             return
         supplies, errors = self.supplies or [], []
@@ -229,6 +232,17 @@ class Supplier(CodedMixin, AuditedModel):
                     'count': count, 'category': SupplyCategory(category).label}))
         if errors:
             raise ValidationError({'supplies': errors})
+
+    def _clean_organisation_number(self):
+        """A number written with NO or MVA is Norwegian; nine plain digits are, unless the address names another country."""
+        text = normalise_organisation_number(self.organisation_number)
+        number, country = organisation.nine_digits(text), self.country.strip().casefold()
+        if not number or organisation.fits(number):
+            return
+        if text != number or not country or country in organisation.NORWAY:
+            raise ValidationError({'organisation_number': [organisation.wrong(number)] + (
+                [] if text != number or country else [
+                    _('If it is a company of another country, give the country on the Address tab.')])})
 
     @classmethod
     def links(cls):

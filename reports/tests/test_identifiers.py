@@ -10,10 +10,10 @@ from .. import labels, services
 
 CONTENT = {
     'kind': 'planned_slaughter',
-    'facility': {'name': 'Fjord Slakteri', 'approval_number': '1234', 'organisation_number': '987654321'},
-    'filer': {'organisation_number': '912345678', 'name': 'Fjord AS'},
+    'facility': {'name': 'Fjord Slakteri', 'approval_number': '1234', 'organisation_number': '987654325'},
+    'filer': {'organisation_number': '912345688', 'name': 'Fjord AS'},
     'localities': {'site-1': {
-        'site': 'Kvaløya', 'lokalitetsnummer': 12345, 'organisation_number': '987654321', 'site_code': '10432',
+        'site': 'Kvaløya', 'lokalitetsnummer': 12345, 'organisation_number': '987654325', 'site_code': '10432',
         'species': {'SAL': {'monday': 12500, 'tuesday': None}}}},
     'stock': [{'species': 'SAL', 'year_class': 2026, 'fish': 12500, 'kg': '1234.5'}],
     'units': [{'number': '1001', 'fish': 2000}],
@@ -43,7 +43,7 @@ class NamingLeavesTests(SimpleTestCase):
 
     def test_an_identifier_is_printed_as_written_and_a_count_as_a_number(self):
         shown = values(CONTENT)
-        for written in ('987654321', '912345678', '12345', '10432', '1234', '2026', '1001', '47', '20261115'):
+        for written in ('987654325', '912345688', '12345', '10432', '1234', '2026', '1001', '47', '20261115'):
             self.assertIn(written, shown, written)
         for grouped in ('987,654,321', '912,345,678', '12,345', '10,432', '1,234', '2,026', '1,001', '20,261,115'):
             self.assertNotIn(grouped, shown, grouped)
@@ -54,13 +54,13 @@ class NamingLeavesTests(SimpleTestCase):
     def test_in_norwegian_too(self):
         with translation.override('nb'):
             shown = values(CONTENT)
-        self.assertIn('987654321', shown)
+        self.assertIn('987654325', shown)
         self.assertIn('2026', shown)
-        self.assertFalse([value for value in shown if value.replace('\xa0', ' ') in ('987 654 321', '2 026', '12 345')])
+        self.assertFalse([value for value in shown if value.replace('\xa0', ' ') in ('987 654 325', '2 026', '12 345')])
 
     def test_the_value_filter_is_unchanged_for_what_counts(self):
         self.assertEqual(labels.shown(12500), '12,500')
         self.assertEqual(labels.shown('1234.5'), '1234.5')
         self.assertEqual(labels.shown(12500, naming=True), '12500')
-        self.assertEqual(labels.shown('987654321', naming=True), '987654321')
+        self.assertEqual(labels.shown('987654325', naming=True), '987654325')
         self.assertEqual(labels.shown(None, naming=True), '–')

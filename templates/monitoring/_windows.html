@@ -11,6 +11,6 @@
       <h2 class="monitor-window-title" data-window-title></h2>
       <button type="button" class="icon-button" data-window-close title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></button>
     </header>
-    <div class="monitor-window-body" data-window-body><p class="muted">{% trans "Loading…" %}</p></div>
+    <div class="monitor-window-body" data-window-body><div class="monitor-loading"><p data-loading>{% trans "Loading…" %}</p><p data-unread>{% trans "This cannot be read just now. The page tries again by itself." %}</p></div></div>
   </section>
 </template>

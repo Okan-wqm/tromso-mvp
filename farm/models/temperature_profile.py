@@ -4,9 +4,10 @@ decisions 15–17 of 2026-11-26).
 A profile is reference data for one species, like a feeding protocol: the water temperature the fish are expected to
 be kept at as they grow, as points of weight (g) → temperature (°C). Between two points the temperature follows the
 profile's rule (smooth: read in between; step: the point's value from its weight on), constant before the first point
-and after the last (farm/feeding/growth.py: the same pure functions as a protocol's bands). It is read by the production
-plan for the days ahead only: the temperature of a day ahead is the profile's at the fish's projected weight that day;
-the past keeps the temperatures measured.
+and after the last (farm/feeding/growth.py: the same pure functions as a protocol's bands). It is read where no
+temperature is measured: by the production plan and the feed plan for the days ahead (the profile's at the fish's projected
+weight that day), and by today's ration and a past day's in a unit without a usable reading (farm/feeding/ration.py); a day
+with a measured temperature keeps it.
 
 A profile is assigned as a protocol is (farm/models/assignment.py: the same three targets, the same rules, the same
 resolver), and once assigned its points, species and rule are fixed (Q3): a change is made on a copy."""

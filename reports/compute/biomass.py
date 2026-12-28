@@ -26,7 +26,7 @@ from farm.models import (
     TemperatureProfileAssignment, TemperatureProfilePoint,
 )
 from farm.models.stock import AdjustmentReason, MovementKind
-from farm.stock import read
+from farm.stock import permitted, read
 from farm.stock.dates import shown_date, site_today
 
 from ..kinds import DAILY_LOSSES_FROM
@@ -141,8 +141,10 @@ def compute(site, period, report=None):
         'fallow_since': _fallow_since(units, closing, period),
     }
     questions = []
+    totals = {period.end: sum((figure['grams'] for figure in biomass.values()), ZERO)}
     if period.start >= DAILY_LOSSES_FROM:
-        _add_days(content, site, period, in_operation, lines, batches, wasted, questions, problems, warnings)
+        totals = _add_days(content, site, period, in_operation, lines, batches, wasted, questions, problems, warnings)
+    _against_the_permits(site, totals, warnings)
     if wasted:
         questions.append(daily.NOT_FOOD)
         warnings.append(_('Harvested in the month and then destroyed or sent to ensilage: %(fish)d fish. They are reported as '
@@ -160,7 +162,7 @@ def compute(site, period, report=None):
 def _add_days(content, site, period, units, lines, batches, wasted, questions, problems, warnings):
     """From January 2027 (LAW-1): the fish and the losses of every day (reports.compute.daily), in place of the month's
     losses by the earlier form's causes. A month that is not over has the days up to the site's today and is not ready: the
-    authority takes a figure for every day."""
+    authority takes a figure for every day. Returns {day: the grams the site held}."""
     last = min(period.end, site_today(site))
     if last < period.end:
         problems.append(_('The month is not over: the days after %(day)s are not in the report yet.') % {
@@ -170,8 +172,27 @@ def _add_days(content, site, period, units, lines, batches, wasted, questions, p
             for day, found in stock.each_day(units, period.start - timedelta(days=1), last).items()}
     for unit in content['units'].values():
         del unit['losses']
+    figures = _each_day(units, held)
     daily.add(content, units=units, lines=lines, batches=batches, not_food=wasted, held=held,
-              figures=_each_day(units, held), questions=questions, problems=problems, warnings=warnings)
+              figures=figures, questions=questions, problems=problems, warnings=warnings)
+    totals = {day: ZERO for day in held if day >= period.start}
+    for (day, _unit_id, _batch_id), figure in figures.items():
+        if day in totals:
+            totals[day] += figure['grams']
+    return totals
+
+
+def _against_the_permits(site, totals, warnings):
+    """The day the site held most (`totals`: {day: grams}; the month's end alone before the daily figures of 2027) against what
+    its permits allow at any time (LAW-8): said to who files, no part of what is filed."""
+    if not site.max_biomass_kg:
+        warnings.append(_('The site’s permitted biomass (MTB) is not entered, so the report cannot say whether it was kept: enter '
+                          'it on the site (Facility › Sites, its Reports tab).'))
+    elif totals:
+        day = max(totals, key=lambda day: (totals[day], day))
+        held = permitted.Held(totals[day] / 1000, site.max_biomass_kg)
+        if held.over:
+            warnings.append(held.warning(day))
 
 
 def _each_day(units, held):

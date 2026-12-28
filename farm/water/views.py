@@ -45,6 +45,7 @@ from ..stock.read import unit_counts
 from ..stock.services import AlreadyRecorded
 from . import calculation, messages as words, parameters, read, services
 from .evaluate import ALERTS, Status
+from .messages import rounded
 from .parameters import MEASURED, NH3_N
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -328,7 +329,7 @@ def _calculator_data(query):
                 data[carried] = data[name]
             else:
                 data[carried] = ''                 # nothing loaded: what stands in the field was typed, with its scale
-        data['water_origin'] = calculation.origin_of(owner)       # the unit's (cross review F3)
+        data['water_origin'] = calculation.origin_offered(owner, offers)  # the unit's (cross review F3), as its reading's
     data['loaded'] = chosen
     return data, True
 
@@ -339,7 +340,7 @@ STORED = {parameters.PH: words.ph_stored, parameters.PHOSPHATE: words.phosphate_
 
 def _source(form, owner):
     """Where the values came from, field by field: what the unit or loop offers, whether the form still has it,
-    its time and status; and the measured fields it has no value for."""
+    its time and status; the measured fields it has no value for, and the fields nobody measures there."""
     offers = calculation.offers(owner)
     entered = getattr(form, 'cleaned_data', {})
     rows = []
@@ -350,13 +351,14 @@ def _source(form, owner):
         rows.append({'label': field.label, 'value': value, 'decimals': field.decimal_places, 'offer': offer,
                      'changed': entered.get(name) != value,
                      # a limit of the fish, not a measured value (the new look puts these under a summary)
-                     'limit': offer.reading is None and name != 'altitude_m',
+                     'limit': name in calculation.FISH_FIELDS,
                      # a pH measured on another scale, a phosphate entered as PO₄: what was measured, and that the value
                      # here is the stored one (NBS, as P)
                      'measured': STORED[name](sample) if name in STORED and sample is not None else ''})
     missing = [form.fields[name].label for name in calculation.MEASURED_FIELDS if name not in offers]
+    ungiven = [form.fields[name].label for name in calculation.UNGIVEN_FIELDS]
     limits = [row for row in rows if row['limit']]
-    return {'point': owner, 'rows': rows, 'missing': missing, 'limits': bool(limits),
+    return {'point': owner, 'rows': rows, 'missing': missing, 'ungiven': ungiven, 'limits': bool(limits),
             'limits_changed': any(row['changed'] for row in limits)}
 
 
@@ -505,18 +507,26 @@ def history_window(request, owner, now):
 def _history_of(user, place, start, end, now, title):
     """One place's water over the window, as data (sensors.read.water_history, sensors.chart.data): every parameter's
     chart with its limit band, each sample with its status as the history page judges it (`status`, and `status_text`
-    in words), the NH₃-N worked out per sample with its status. The sensors' values only for a person who may read them
+    in words, and `point`, where it was taken, in a chart with samples of several points: a unit's middle and its drain),
+    the NH₃-N worked out per sample with its status. The sensors' values only for a person who may read them
     (otherwise the samples alone, and the chart says why)."""
     from sensors import chart as sensor_chart, read as sensor_read
 
     found = sensor_read.water_history(place, start, end, now=now)
     sensors = user.has_perm(SENSOR_READ)
+    taken_at = {item.point_id for items in (*(each.samples for each in found.charts), *found.worked.values())
+                for item in items}
+    names = dict(SamplingPoint.all_objects.filter(pk__in=taken_at).values_list('pk', 'name')) if len(taken_at) > 1 else {}
+
+    def named(items):
+        return names if len({item.point_id for item in items}) > 1 else {}
+
     charts = []
     for each in found.charts:
         drawn = sensor_chart.data(each, title, found.bands)
-        judged = {int(at.timestamp()): status for at, status in found.judged.get(each.quantity.code, {}).items()}
-        for sample in drawn['samples']:
-            sample['status'] = judged.get(sample['at'], '')
+        judged, where = found.judged.get(each.quantity.code, {}), named(each.samples)
+        for sample, of in zip(drawn['samples'], each.samples, strict=True):       # each by its own sample, never its moment
+            sample['status'], sample['point'] = judged.get(of.id, ''), where.get(of.point_id, '')
             sample['status_text'] = str(Status(sample['status']).label) if sample['status'] else ''
         if not sensors:
             drawn['buckets'] = {name: [] for name in drawn['buckets']}
@@ -527,6 +537,7 @@ def _history_of(user, place, start, end, now, title):
     worked = {code: {'label': str(parameters.get(code).short), 'decimals': parameters.get(code).decimals,
                      'band': found.bands.get(code, {}),
                      'values': [{'at': int(item.at.timestamp()), 'value': item.value, 'status': item.status,
+                                 'point': named(items).get(item.point_id, ''),
                                  'status_text': str(Status(item.status).label) if item.status else '',
                                  'note': item.note} for item in items]}
               for code, items in found.worked.items()}
@@ -613,9 +624,9 @@ def range_deffeyes(user, owner, start, end):
             'scale': deffeyes_scale(chart['isolines'], box),
             'said': [[str(words['water']), str(_('pH %(ph)s, DIC %(dic)s mmol/L, alkalinity %(alkalinity)s meq/L, CO₂ '
                                                   '%(co2)s mg/L') % {
-                'ph': formats.number_format(newest.point.ph, 2), 'dic': formats.number_format(newest.point.dic, 3),
-                'alkalinity': formats.number_format(newest.point.alkalinity_meq, 3),
-                'co2': formats.number_format(newest.point.co2_mg_l, 1)})]]
+                'ph': rounded(newest.point.ph, 2), 'dic': rounded(newest.point.dic, 3),
+                'alkalinity': rounded(newest.point.alkalinity_meq, 3),
+                'co2': rounded(newest.point.co2_mg_l, 1)})]]
                     + ([[str(_('No diagram')), str(stale)]] if stale else []),
             'words': {key: str(value) for key, value in words.items()}}
 
@@ -643,14 +654,21 @@ def _step_text(step):
 
 
 def history_data(request, owner, now=None):
-    """A unit's water history (Tank › Water) or a system's (System › Water: each of its points side by side), as data:
-    the window, the charts, the values worked out, the events and the address of the Deffeyes replay of the window."""
+    """A unit's water history (Tank › Water) or a system's (System › Water: each of its points side by side, and
+    the system itself while it has no active loop point), as data: the window, the charts, the values worked out, the
+    events and the address of the Deffeyes replay of the window."""
     now = now or timezone.now()
     key, start, end = history_window(request, owner, now)
     user = request.user
     if isinstance(owner, System):
+        points = calculation.points_for(owner)
         places = [{'point': str(point), 'kind': point.kind, **_history_of(user, point, start, end, now, str(point))}
-                  for point in calculation.points_for(owner)]
+                  for point in points]
+        if not any(point.kind == read.MIDDLE for point in points):
+            # without an active loop point nothing above draws what is bound to the system itself (WAT-C5): the system
+            # first, where it has anything
+            own = {'point': str(owner), 'kind': 'system', **_history_of(user, owner, start, end, now, str(owner))}
+            places = [each for each in (own,) if each['charts']] + places
     else:
         places = [{'point': str(owner), 'kind': 'unit', **_history_of(user, owner, start, end, now, str(owner))}]
     query = urlencode({'target': f'{owner_type_of(owner)}:{owner.pk}',
@@ -771,7 +789,9 @@ def record_sample(request):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('Water sample recorded at %(point)s.') % {'point': sample.point})
+                messages.success(request, ' '.join(filter(None, [
+                    _('Water sample recorded at %(point)s.') % {'point': sample.point},
+                    words.pass_taken(sample.measured_at, zone_of(site_of(sample.point)))])))
                 return done(request, back)
         return _refused(request, 'farm/water_record.html', {**context, 'form': form})
     form = WaterSampleForm(owner=place.owner, point=point, limits=limits)
@@ -825,9 +845,9 @@ def record_round(request):
             except ValidationError as error:
                 _round_errors(error, header, entered)
             else:
-                messages.success(request, ngettext('%(count)d water sample recorded.',
-                                                   '%(count)d water samples recorded.', len(samples))
-                                 % {'count': len(samples)})
+                messages.success(request, ' '.join(filter(None, [
+                    ngettext('%(count)d water sample recorded.', '%(count)d water samples recorded.', len(samples))
+                    % {'count': len(samples)}, words.pass_taken(header.cleaned_data['measured_at'], zone_of(site))])))
                 return done(request, context['back_url'])
         return _refused(request, 'farm/water_round.html', context)
     return render_page(request, 'farm/water_round.html', context)
@@ -851,7 +871,8 @@ def void_sample(request, pk):
     sample = get_object_or_404(WaterMeasurement.objects.select_related(*read.POINT_RELATED), pk=pk)
     back = _next(request, history_url(sample.point))
     context = _context(heading=_('Void water sample'), sample=sample, back_url=back,
-                       values=[(parameters.get(code), value) for code, value in sample.values().items()])
+                       values=[(parameters.get(code), value) for code, value in sample.values().items()],
+                       oxygens=read.oxygens_worked_from(sample))
     if request.method == 'POST':
         form = SampleVoidForm(request.POST)
         if form.is_valid():

@@ -274,8 +274,8 @@ class SetReads:
         self.assertEqual({unit.code: last[unit.pk].record.date for unit in (self.t2, self.t4, self.c4)},
                          {'T-02': utc, 'T-04': utc - 3 * DAY, 'C-04': utc - 5 * DAY})
         # The batches a handling takes: at the start of the day or at its end, never the cleaner fish.
-        handled = feeding_read.handled_of([(self.t3, utc), (self.t4, utc), (self.t4, utc - DAY),
-                                           (self.cage, utc - 2 * DAY), (self.cage, utc - 3 * DAY)])
+        handled = self.handled_of([(self.t3, utc), (self.t4, utc), (self.t4, utc - DAY),
+                                   (self.cage, utc - 2 * DAY), (self.cage, utc - 3 * DAY)])
         self.assertEqual(handled, {(self.t3.pk, utc): {self.moved.pk},                 # emptied on the day
                                    (self.t4.pk, utc): {self.moved.pk},                 # filled on the day
                                    (self.t4.pk, utc - DAY): set(),
@@ -285,13 +285,18 @@ class SetReads:
         self.assertTrue(check.holding_of(self.units)[self.cage2.pk])
         self.assertEqual(check.holding_of(self.units, utc + 6 * DAY)[self.cage2.pk], [])
 
+    def handled_of(self, asked):
+        """{(unit id, day): the ids of the batches handled} of a handling that names no batch."""
+        return {(unit_id, day): set(fish.batch_ids) for (unit_id, day, _batch_id), fish
+                in feeding_read.handled_of([(unit, day, None) for unit, day in asked]).items()}
+
     def test_the_set_reads_say_what_mains_reads_said(self):
         for day in (None, self.day(3), self.day(-6)):
             with self.subTest(read='holding_of', day=day):
                 self.assertEqual(check.holding_of(self.units, day),
                                  {unit.pk: main_in_force(unit, day or local_today(unit)) for unit in self.units})
         asked = [(unit, local_today(unit) - n * DAY) for unit in self.units for n in (0, 1, 2, 3)]
-        self.assertEqual(feeding_read.handled_of(asked),
+        self.assertEqual(self.handled_of(asked),
                          {(unit.pk, day): main_handled(unit, day) for unit, day in asked})
         self.assertEqual(feeding_read.last_fed_in(self.stock_now), main_last_fed(self.stock_now))
         for kind in (check.WITHDRAWAL_KIND, 'transport'):
@@ -353,7 +358,11 @@ class BudgetTests(Fixtures, FeedingTestCase):
     #      second time for its forecasts).
     # 63 + 6 - 1 = 68, each once a page whatever its rows (review 1 of the production plan, M2). Never raised without a
     # review.
-    CEILING = 68
+    # 69 since the fish open plans take out are not counted after their day (11-G6, 2026-12-27):
+    #   +1 handling_plan_items: the open plans of the rows' fish, of any day (forecast._Leaving), read before the walk,
+    #      which is given the units their transports go to. The fasts' read of that table is the walk's own: its units
+    #      (where the fish came from too), from its first day, done plans with them; neither holds the other's rows.
+    CEILING = 69
 
     def setUp(self):
         super().setUp()

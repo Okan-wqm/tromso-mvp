@@ -199,6 +199,7 @@ class FeedingStory(StoreStory):
             data = _sent(browser.get(new_batch, {'unit': unit.pk}), 'token')
             return browser.post(new_batch, {**data, 'species': str(salmon.pk), 'input_stage': 'fingerlings',
                                             'count': '1000', 'avg_weight_g': '50', 'origin': 'own_hatchery',
+                                            'medicine_before': 'none',
                                             'units-0-unit': str(unit.pk), 'units-0-count': '1000', **fields})
         # refused first: a discontinued species (the form offers active and experimental ones only: the promise of
         # chapter 4); a day 60 days back (the window is 45 days, chapter 1)

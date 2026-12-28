@@ -41,7 +41,7 @@
           <tbody>
             {% for share, fed in batch_rows %}
             <tr>
-              <td><span class="row-title">{{ share.batch.code }}</span><span class="row-sub">{{ share.batch.get_input_stage_display }} · {% blocktrans trimmed with date=share.since|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% if share.cleaner %} · {% trans "cleaner fish" %}{% endif %}{% if share.siblings > 1 %} · {{ share.percent_of_unit|percent }}{% endif %}</span><span class="row-sub">{% if share.batch.year_class %}{% trans "Year class" %} {{ share.batch.year_class }}{% else %}{% trans "No year class" %}{% endif %} · {% if share.batch.provenance %}{{ share.batch.get_provenance_display }}{% else %}{% trans "Farmed or wild-caught not given" %}{% endif %}{% if can_record %} · <a href="{% url 'farm:stock_batch' share.batch.pk %}?unit={{ unit.pk }}" data-modal>{% trans "Batch details" %}</a>{% endif %}</span></td>
+              <td><span class="row-title">{{ share.batch.code }}</span><span class="row-sub">{{ share.batch.get_input_stage_display }} · {% blocktrans trimmed with date=share.since|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% if share.cleaner %} · {% trans "cleaner fish" %}{% endif %}{% if share.siblings > 1 %} · {{ share.percent_of_unit|percent }}{% endif %}</span><span class="row-sub">{% if share.batch.year_class %}{% trans "Year class" %} {{ share.batch.year_class }}{% else %}{% trans "No year class" %}{% endif %} · {% if share.batch.provenance %}{{ share.batch.get_provenance_display }}{% else %}{% trans "Farmed or wild-caught not given" %}{% endif %}{% if not share.batch.medicine_before %} · <span class="warn-text">{% trans "not asked whether they were given medicine before they came" %}</span>{% endif %}{% if can_record %} · <a href="{% url 'farm:stock_batch' share.batch.pk %}?unit={{ unit.pk }}" data-modal>{% trans "Batch details" %}</a>{% endif %}</span></td>
               <td class="num">{{ share.count|fish }}</td>
               <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{{ share|weighed_said }}</span></td>
               <td class="num">{{ share.biomass_kg|kilos }}</td>
@@ -70,7 +70,7 @@
       {% endwith %}
       <ul class="feeding-window" role="list">
         {% for share, fed in batch_rows %}{% with window=fed.window %}
-        <li>{% if window %}{% blocktrans trimmed with batch=share.batch.code start=window.start.day|date:"DATE_FORMAT" end=window.end.day|date:"DATE_FORMAT" feed=window.feed_kg|kilos gain=window.gain_kg|kilos %}{{ batch }}: {{ start }} – {{ end }}, {{ feed }} fed, {{ gain }} grown{% endblocktrans %}{% else %}{% blocktrans trimmed with batch=share.batch.code %}{{ batch }}: not weighed since it came in, so no FCR yet{% endblocktrans %}{% endif %}</li>
+        <li>{% if window %}{% blocktrans trimmed with batch=share.batch.code start=window.start.day|date:"DATE_FORMAT" end=window.end.day|date:"DATE_FORMAT" feed=window.feed_kg|kilos gain=window.gain_kg|kilos %}{{ batch }}: {{ start }} – {{ end }}, {{ feed }} fed, {{ gain }} grown{% endblocktrans %}{% elif fed.weighed_once %}{% blocktrans trimmed with batch=share.batch.code %}{{ batch }}: weighed once since it came in, the FCR starts at the next weighing{% endblocktrans %}{% else %}{% blocktrans trimmed with batch=share.batch.code %}{{ batch }}: not weighed since it came in, so no FCR yet{% endblocktrans %}{% endif %}</li>
         {% endwith %}{% endfor %}
       </ul>
       <p class="capacity-note">{% trans "FCR runs from stocking to the last weighing, on weighed biomass only. Dead fish leave at the last weighed average, so their growth since is not credited: bFCR reads a little high when many die." %}</p>
@@ -79,8 +79,8 @@
       <ul class="feeding-window ration-lines" role="list">
         {% for batch, share, why in ration_rows %}{% with basis=share.end %}
         <li><strong>{{ batch.code }}</strong>: {% blocktrans trimmed with estimated=share.end_g|grams measured=share.measured_g|grams %}estimated {{ estimated }} (measured {{ measured }}){% endblocktrans %}{% if basis.protocol %} · {{ basis.protocol.name }} {% if basis.scope == "batch_in_unit" %}{% trans "(batch in unit)" %}{% elif basis.scope == "unit" %}{% trans "(unit)" %}{% else %}{% trans "(whole batch)" %}{% endif %}{% endif %}
-          {% if basis.cleaner_fish %}<span class="row-sub">{% trans "Cleaner fish: no feeding table of their own." %}</span>{% elif why %}<span class="row-sub warn-text">{{ why }}</span>{% else %}<span class="row-sub">{% blocktrans trimmed with sfr=basis.sfr.value|percent:2 said=basis.temperature_said ration=share.ration_kg|feed_kg meals=share.planned_meals meal=share.meal_kg|feed_kg %}{{ sfr }} {{ said }}: {{ ration }} a day, {{ meals }} × {{ meal }}{% endblocktrans %} · {% blocktrans trimmed with fed=share.fed_kg|feed_kg remaining=share.left_kg|feed_kg %}fed {{ fed }}, {{ remaining }} to go{% endblocktrans %}{% if share.next_meal_kg is not None %} · {% blocktrans trimmed with meal=share.next_meal_kg|feed_kg %}next meal {{ meal }}{% endblocktrans %}{% endif %}</span>{% if basis.stand_in_note %}<span class="row-sub warn-text">{{ basis.stand_in_note }}</span>{% endif %}{% endif %}
-          {% if share.blind_days %}<span class="row-sub warn-text">{% blocktrans trimmed count days=share.blind_days %}Estimate incomplete: {{ days }} feeding day without an expected FCR{% plural %}Estimate incomplete: {{ days }} feeding days without an expected FCR{% endblocktrans %}</span>{% endif %}
+          {% if basis.cleaner_fish %}<span class="row-sub">{% trans "Cleaner fish: no feeding table of their own." %}</span>{% elif why %}<span class="row-sub warn-text">{{ why }}</span>{% else %}<span class="row-sub">{% blocktrans trimmed with sfr=basis.sfr.value|percent:2 said=basis.temperature_said ration=share.ration_kg|feed_kg meals=share.planned_meals meal=share.meal_kg|feed_kg %}{{ sfr }} {{ said }}: {{ ration }} a day, {{ meals }} × {{ meal }}{% endblocktrans %} · {% blocktrans trimmed with fed=share.fed_kg|feed_kg remaining=share.left_kg|feed_kg %}fed {{ fed }}, {{ remaining }} to go{% endblocktrans %}{% if share.next_meal_kg is not None %} · {% blocktrans trimmed with meal=share.next_meal_kg|feed_kg %}next meal {{ meal }}{% endblocktrans %}{% endif %}{% if share.elsewhere_said %} · {{ share.elsewhere_said }}{% endif %}</span>{% if basis.stand_in_note %}<span class="row-sub warn-text">{{ basis.stand_in_note }}</span>{% endif %}{% endif %}
+          {% if share.blind_days %}<span class="row-sub warn-text">{{ share.blind_said }}</span>{% endif %}
           {% if share.outside_days %}<span class="row-sub warn-text">{{ share.estimate_outside_said }}</span>{% endif %}
         </li>
         {% endwith %}{% endfor %}
@@ -163,7 +163,7 @@
             <time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time>
             <strong>{{ operation.kind_label }}</strong>
             {% if operation.is_deleted %}<span class="badge badge-voided">{% trans "Voided" %}</span>{% endif %}
-            {% if item.void_url %}<a class="op-void" href="{{ item.void_url }}" data-modal>{% trans "Void" %}</a>{% endif %}
+            {% if item.void_url %}<a class="op-void" href="{{ item.void_url }}" data-modal>{% trans "Void" %}</a>{% endif %}{% if item.again_url %}<a class="op-again" href="{{ item.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}
           </div>
           <ul class="op-lines" role="list">
             {% for line in item.lines %}
@@ -175,6 +175,7 @@
           {% if item.delivery %}<p class="op-meta">{% blocktrans trimmed with destination=item.delivery.destination %}To {{ destination }}{% endblocktrans %}{% if item.delivery.destination_site_number %} · {{ item.delivery.destination_site_number }}{% endif %}</p>{% endif %}
           {% if item.record %}<p class="op-meta">{% blocktrans trimmed with facility=item.record.facility %}To {{ facility }}{% endblocktrans %}{% if item.record.transport %} · {{ item.record.transport.name }}{% endif %}{% if item.record.vessel %} · {{ item.record.vessel }}{% endif %}</p>{% endif %}
           {% if operation.acknowledgements.all %}<p class="op-meta"><span class="badge badge-critical">{% trans "Handling warning acknowledged" %}</span></p>{% endif %}
+          {% if operation.listed_disease_ack %}<p class="op-meta">{% include "farm/_listed_disease.html" %}</p>{% endif %}
           {% for found in item.corrections %}<p class="op-meta">{% include "farm/_correction.html" with correction=found.correction batch=found.batch %}</p>{% endfor %}
           <p class="op-meta">{% blocktrans trimmed with name=operation.created_by.get_username|default:"system" %}by {{ name }}{% endblocktrans %}{% if operation.notes %} · {{ operation.notes }}{% endif %}{% if operation.is_deleted %} · {% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}{% endif %}</p>
         </li>

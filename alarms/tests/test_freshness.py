@@ -111,6 +111,10 @@ NAMED = {
                                              "owner's 10 s target), never the delay in force",
     ('alarms/models.py', 'ESCALATION_BOUNDS'): 'the refusal of unsafe escalation times per severity (cross review F9), '
                                                'never the time in force',
+    ('alarms/models.py', 'REPEAT_BOUNDS'): 'the refusal of unsafe times to tell again per severity (a critical at least '
+                                           'every four hours), never the time in force',
+    ('alarms/models.py', 'REPEAT_DEFAULT'): "what a row written without the column gets from the database; the rows' own "
+                                            'value is the time in force (the rules page)',
     ('alarms/models.py', 'ATTEMPTS_BOUNDS'): 'the refusal of nonsense of delivery attempts (§7c)',
     ('alarms/models.py', 'RETRY_BOUNDS'): 'the refusal of nonsense of a retry time (a second to an hour), never the '
                                           'time in force',

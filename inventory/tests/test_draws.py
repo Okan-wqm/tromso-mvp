@@ -22,7 +22,7 @@ from farm.health import services as health_services
 from farm.models import Medicine, Site, Treatment
 from farm.stock import services as stock_services
 from farm.stock.dates import shown_date
-from farm.tests.helpers import going_on, make_species, role
+from farm.tests.helpers import PRESCRIBED, brought, going_on, make_species, role
 from farm.tests.test_stock import make_unit
 
 from .. import integrity, services
@@ -49,7 +49,8 @@ class DrawFixtures(MedicineFixtures):
 
     def course(self, first=3, last=1, **fields):
         values = {'units': [self.t1], 'method': 'bath', 'reason': 'bacterial', 'start_date': self.day(first),
-                  'end_date': self.day(last), 'medicine': self.medicine, 'medicine_source': 'store', **fields}
+                  'end_date': self.day(last), 'medicine': self.medicine, 'medicine_source': 'store',
+                  **PRESCRIBED, **fields}
         return going_on(health_services.record_treatment, self.boss, **values)
 
     def take(self, user=None, **fields):
@@ -102,14 +103,14 @@ class DrawTests(DrawFixtures):
         other_lot = InventoryLot.objects.get(number='S2')
         self.post_delivery([self.row(lot_number='S3', expiry_date=self.day(3).isoformat())], expired_ack='on')
         expired = InventoryLot.objects.get(number='S3')
-        brought = self.course(medicine_source='outside', outside_supplier=self.vet)
+        fetched = self.course(**brought(self.vet))
         ahead = self.course(first=1, last=-2)
         voided = self.course()
         going_on(health_services.void_treatment, self.boss, voided, 'Wrong unit')
         course = f'{shown_date(self.day(3))} to {shown_date(self.day(1))}'
         cases = [
             ({'treatment': Treatment.all_objects.get(pk=voided.pk)}, {'__all__': ['This treatment is voided.']}),
-            ({'treatment': brought}, {'__all__': ['The medicine of this treatment was not from the store.']}),
+            ({'treatment': fetched}, {'__all__': ['The medicine of this treatment was not from the store.']}),
             ({'lot': other_lot}, {'lot': ['Lot S2 is of Test Oxytet, not of Test Florfenicol.']}),
             ({'day': self.day(4)}, {'date': [f'The medicine is taken on a day of the course: {course}.']}),
             ({'treatment': ahead, 'day': self.day(-1)}, {'date': ['The date cannot be in the future.']}),
@@ -222,7 +223,7 @@ class TakeDialogTests(DrawFixtures):
         back = reverse('farm:treatments')
         data = treatment_data([self.t1], method='bath', medicine=str(self.medicine.pk), reason='bacterial',
                               start_date=self.day(1).isoformat(), end_date=self.day(1).isoformat(),
-                              medicine_source='store')
+                              medicine_source='store', **PRESCRIBED)
         response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", data)
         recorded = Treatment.objects.latest('created_at')
         self.assertEqual(response.status_code, 302)
@@ -243,7 +244,7 @@ class TakeDialogTests(DrawFixtures):
         back = reverse('inventory:storage')
         data = treatment_data([self.t1], method='bath', medicine=str(self.medicine.pk), reason='bacterial',
                               start_date=self.day(1).isoformat(), end_date=self.day(1).isoformat(),
-                              medicine_source='store')
+                              medicine_source='store', **PRESCRIBED)
         response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", data)
         recorded = Treatment.objects.latest('created_at')
         self.assertEqual(recorded.medicine_source, 'store')
@@ -274,8 +275,8 @@ class StoreCheckTests(DrawFixtures):
         TreatmentDraw.objects.create(operation=written_off, treatment=self.treatment)
         noted = issue('treatment', notes='by hand')
         TreatmentDraw.objects.create(operation=noted, treatment=self.treatment)
-        brought = self.course(medicine_source='outside', outside_supplier=self.vet)
-        TreatmentDraw.objects.create(operation=issue('treatment'), treatment=brought)
+        fetched = self.course(**brought(self.vet))
+        TreatmentDraw.objects.create(operation=issue('treatment'), treatment=fetched)
         voided = self.course()
         TreatmentDraw.objects.create(operation=issue('treatment'), treatment=voided)
         with withdrawal_gate.opened('test: a treatment voided behind the write path'):

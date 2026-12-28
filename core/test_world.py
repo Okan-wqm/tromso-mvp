@@ -55,6 +55,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 MOMENT = datetime.fromisoformat('2026-11-23T12:42:00+00:00')
 
@@ -233,6 +234,15 @@ def _days_back(tank, days):
     return local_today(tank) - timedelta(days=days)
 
 
+def this_morning(tank, hour, minute):
+    """That time today on the clock of the tank's site, or midnight when it has not come yet: a feeding is entered once it is
+    given (farm.feeding.services, 8-G5), and the tests run at any hour."""
+    from farm.models.site import zone_of
+    at = time(hour, minute)
+    now = timezone.localtime(timezone.now(), zone_of(tank.production_department.site)).time()
+    return at if at <= now else time(0, 0)
+
+
 def _batch_of(tank):
     from farm.models import Batch
     return Batch.objects.filter(movements__unit=tank).distinct().get()
@@ -354,7 +364,7 @@ def forms_world(admin, client):
                                 'max_weight_g': '150', 'notes': ''}])
     medicine = Medicine.objects.create(name='Test Medicine', kind='lice', administration='bath',
                                        active_substance='azamethiphos', lice_report_code='AZAMETHIPHOS')
-    rows(medicine, 'withdrawals', [{'species': '', 'degree_days': '150', 'days': '7', 'safety_margin_pct': '20',
+    rows(medicine, 'withdrawals', [{'species': '', 'degree_days': '150', 'days': '7', 'basis': 'label', 'safety_margin_pct': '20',
                                     'note': ''}])
     # a list is saved as a whole: the store's levels already set (storage_world's) are sent again with this one
     store = StorageLocation.objects.get(code='TS-01')
@@ -1046,10 +1056,10 @@ def feeding_ops_world(admin):
         ProtocolRate.objects.create(band=band, temperature_c=D(column), sfr_pct=D(sfr))
     ProtocolAssignment.objects.create(protocol=protocol, unit=tank, valid_from=_days_back(tank, 10))
     ProtocolAssignment.objects.create(protocol=protocol, unit=stand_in, valid_from=_days_back(tank, 10))
-    services.record_feeding(admin, unit=tank, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.15'), time=time(7, 30),
-                            meals=1)
+    services.record_feeding(admin, unit=tank, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.15'),
+                            time=this_morning(tank, 7, 30), meals=1)
     services.record_feeding(admin, unit=stand_in, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.025'),
-                            time=time(7, 45), meals=1)
+                            time=this_morning(tank, 7, 45), meals=1)
     twice = services.record_feeding(admin, unit=tank, day=_days_back(tank, 2), feed=feed, amount_kg=D('0.6'),
                                     time=time(9, 0), notes='Test entry')
     services.void_feeding(admin, twice, 'Entered twice')
@@ -1067,7 +1077,8 @@ def health_ops_world(admin):
     cage = Tank.objects.get(code='TM-01')
     day = _days_back(cage, 2)
     medicine = Medicine.objects.get(name='Test Medicine')
-    seen = services.handling([cage], day, 'bath', medicine, 'sea_lice').fingerprint
+    seen = services.handling([cage], day, 'bath', medicine, 'sea_lice', last_day=day, prescribed_by='Test Vet',
+                             prescription_ref='RX-TEST-1').fingerprint
     services.record_treatment(admin, units=[cage], method='bath', reason='sea_lice', start_date=day, end_date=day,
                               medicine=medicine, dose_value=D('0.1'), dose_unit='mg_l', prescribed_by='Test Vet',
                               prescription_ref='RX-TEST-1', handling_ack=seen or None)

@@ -1,13 +1,14 @@
 from django.db.models import Q
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.crud import Resource, filter_by
 
 from ..forms.health import HealthEventForm
-from ..health import diseases, lists, notices, read as health_read
+from ..health import diseases, lists, notices, read as health_read, services
 from ..health.read import with_deaths
 from ..models import HealthEvent, Site, Tank
 from ..stock import views as stock_views
+from ..stock.services import locked
 
 OPEN, CLOSED = 'open', 'closed'
 NOTIFIABLE = 'notifiable'
@@ -47,6 +48,18 @@ class HealthEventResource(Resource):
         return cls.form_class(*args, editor=request.user, **kwargs)
 
     @classmethod
+    def edited(cls, request, record, write, seen):
+        """An edit is held to the records that name the event (services.event_named). The units it had and gets are locked
+        before the event is, in the order a mortality or a treatment that names it takes them."""
+        units = set(HealthEvent.units.through.objects.filter(healthevent_id=record.pk).values_list('tank_id', flat=True))
+        locked(Tank, units | {pk for pk in request.POST.getlist('units') if stock_views._is_uuid(pk)}, no_key=True)
+        event = write()
+        after = set(HealthEvent.units.through.objects.filter(healthevent_id=event.pk).values_list('tank_id', flat=True))
+        if event.date != record.date or after != units:
+            services.event_named(request.user, event)
+        return event
+
+    @classmethod
     def queryset(cls):
         return with_deaths(super().queryset().select_related('site', 'vet', 'lab').prefetch_related('units'))
 
@@ -62,7 +75,7 @@ class HealthEventResource(Resource):
         sites = Site.objects.filter(pk__in=health_read.event_sites()).order_by('name')   # seen (core.sealing)
         objects, chosen_site = filter_by(request, objects, 'site', sites, 'site_id')
         objects, chosen_kind = filter_by(request, objects, 'kind', HealthEvent.Kind.choices, 'kind')
-        states = [(OPEN, _('Open')), (CLOSED, _('Closed')), (NOTIFIABLE, _('Notifiable diagnosis'))]
+        states = [(OPEN, _('Open')), (CLOSED, pgettext_lazy('health event', 'Closed')), (NOTIFIABLE, _('Notifiable diagnosis'))]
         chosen_state = request.GET.get('state', '')
         conditions = {OPEN: Q(closed_on__isnull=True), CLOSED: Q(closed_on__isnull=False),
                       NOTIFIABLE: Q(diagnosis__in=diseases.NOTIFIABLE)}

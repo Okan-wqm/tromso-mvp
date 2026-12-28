@@ -193,6 +193,8 @@
 .console { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 
 .topbar { flex-wrap: nowrap; }
+/* what has the focus is never brought under the bar that stays at the top (nor, on a phone, under the one at the bottom) */
+html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3)); }
 .ui-crumbs { flex: 1 1 auto; min-width: 0; }
 .ui-crumbs .eyebrow { margin: 0; overflow: hidden; color: var(--text-2); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .topbar-language { flex: none; margin-left: auto; }
@@ -392,6 +394,7 @@
   /* The room the fixed bottom bar covers, at the end of the console: on body it was lost, as body is the window's
      height (base.css) and a long page runs past it, so a page's last line lay under the bar. */
   .console { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); }
+  html:not([data-wall]) { scroll-padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px) + var(--space-3)); }
 
   .rail,
   [data-nav="collapsed"] .rail {
@@ -586,8 +589,20 @@
    answer (stale) or no longer allowed (gone) is said in words first, never left as "Reading the alarms…" or as an old
    count without a word; an alarms item never read is not shown */
 [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"])::before {
-  content: attr(data-unread-text); display: flex; align-items: center; padding: 0 var(--space-3);
-  background: var(--warn-tint); color: var(--warn-text); font-size: var(--fs-small); font-weight: 600; white-space: nowrap;
+  content: attr(data-unread-text); display: flex; flex: 0 1 auto; align-items: center; min-width: 11em; padding: 0 var(--space-3);
+  background: var(--warn-tint); color: var(--warn-text); font-size: var(--fs-small); font-weight: 600; line-height: 1.15;
+}
+/* the notice takes a second line and, on a narrow window, the clock's place, before a count is cut (UI-13) */
+[data-ui="next"] .ui-strip-item:not([data-strip="alarms"]) { flex: none; }
+@media (max-width: 1599px) {
+  [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > [data-strip="clock"] { display: none; }
+}
+@media (max-width: 1199px) { [data-ui="next"] .ui-strip-item[data-strip="clock"] { display: none; } }
+@media (max-width: 1359px) {
+  [data-ui="next"] .ui-strip-item { padding: 0 var(--space-2); }
+  [data-ui="next"] .ui-strip-item:not([data-strip="alarms"]) { width: min-content; min-width: 4.5em; white-space: normal; line-height: 1.15; }
+  [data-ui="next"] .ui-strip-item[data-strip="clock"] { min-width: 8.5em; }
+  [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > [data-strip="on_site"] { display: none; }
 }
 [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="gone"]) > [data-strip="alarms"] { display: none; }
 [data-ui="next"] .ui-strip:is([data-poll-state="unread"], [data-poll-state="stale"], [data-poll-state="gone"]) > :first-child { border-left: 1px solid var(--line-hair); }

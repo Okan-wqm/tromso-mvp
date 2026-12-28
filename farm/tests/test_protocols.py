@@ -11,7 +11,6 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 from django.test import SimpleTestCase
@@ -19,7 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core import access, database, navigation
+from core import access, database, navigation, platform
 from core.models import AuditLog, PlatformSettings, Profile
 
 from ..feeding import ration, read
@@ -220,6 +219,32 @@ class ProjectionTests(SimpleTestCase):
         self.assertEqual(share.calculated_kg, D('3.5685') + D('10.73844'))
         day = projector.days[('T1', nov(4))]
         self.assertEqual(day.deviation_kg, D('3.6') - D('14.30694'))
+
+    def crossing(self, first, second, meals, kilos):
+        """10,000 fish of 50 g (500 kg) at 2 % a day, `first` meals a day below 50.2 g and `second` above, given `meals`
+        meals of `kilos` kg on 4 Nov: their ShareDay."""
+        two = ((12, '2.00'), (14, '2.00'))
+        found = policy(tables={'P': Table(protocol(), (band(0, D('50.2'), meals=first, table=two, pk=0),
+                                                       band(D('50.2'), None, meals=second, table=two)))})
+        _walked, projector = project([line(1, op(1, 'input', nov(3)), 'input', 10000, weight='50')],
+                                     [fed(nov(4), kilos, name=f'meal {n}', meals=1, order=(n,)) for n in range(meals)],
+                                     [('T1', nov(4))], found)
+        return projector.days[('T1', nov(4))].shares[0]
+
+    def test_a_day_that_crosses_into_a_band_of_other_meals_counts_the_share_given(self):
+        """FED-13. Four meals a day, then two: the first of 2.5 kg is a quarter of 10 kg (50.25 g: the next band), the second
+        half of 10.05 kg; a quarter of the day is to come at 50.5 g, 10.1 kg a day. Counted in meals, two of two were given
+        and only 2.525 kg of about 5 was left. The other way, one of two meals is half the day, not a quarter: 7.575 kg was
+        left of about 5."""
+        fewer = self.crossing(4, 2, 2, '2.5')
+        self.assertEqual((fewer.end_g, fewer.ration_kg), (D('50.5'), D('10.1')))
+        self.assertEqual(fewer.calculated_kg, D('2.5') + D('5.025') + D('2.525'))
+        self.assertEqual((fewer.left_kg, fewer.next_meal_kg, fewer.meals_left), (D('5.05'), D('5.05'), 1))
+        more = self.crossing(2, 4, 1, '5')
+        self.assertEqual((more.end_g, more.calculated_kg), (D('50.5'), D('5') + D('5.05')))
+        self.assertEqual((more.left_kg, more.next_meal_kg, more.meals_left), (D('5.05'), D('2.525'), 2))
+        # the growth's cap reads the same share: 9 kg at once in a band that is left behind is all within the ration
+        self.assertEqual(self.crossing(4, 2, 1, '9').over_kg, 0)
 
     def test_growth_is_credited_only_up_to_the_days_ration(self):
         big = fed(nov(4), '20', name='too much')                      # a day's 14.274 kg and 5.726 kg more
@@ -952,7 +977,7 @@ class BulkFiguresTests(WorkedExampleTestCase):
                              [(line['batch'], line['why'], line['drift'], line['estimate_days']) for line in again])
 
     def test_drift_is_soon_after_the_soon_days_and_now_after_the_now_days(self):
-        today, soon, now = self.today, settings.WEIGH_SOON_DAYS, settings.WEIGH_NOW_DAYS
+        today, soon, now = self.today, *platform.weigh_days()
         self.assertEqual([read.drift(today, None)] + [read.drift(today, today - timedelta(days=days))
                                                       for days in (0, soon, soon + 1, now, now + 1)],
                          ['', '', '', 'soon', 'soon', 'now'])

@@ -93,8 +93,8 @@ class TemperatureProfileResource(Resource):
     page_size = 50
     row_lists = (TemperaturePointList,)
     search_placeholder = _('Search by name, species or notes')
-    empty_text = _('The water temperature the fish are expected to be kept at as they grow, per species: read by the '
-                   'production plans for the days ahead.')
+    empty_text = _('The water temperature the fish are expected to be kept at as they grow, per species: read '
+                   'where no temperature is measured, for today’s ration, past days and the plans ahead.')
 
     @classmethod
     def queryset(cls):

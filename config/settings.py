@@ -97,6 +97,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Every response says where its page may load from (SECURE_CSP below).
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    # A form the page sends itself is told where to go next, so the page stays until the answer has come (frontend/save.ts).
+    'core.middleware.StayMiddleware',
     # A NUL character in an address or a cookie is dropped before anything reads them, the session included.
     'core.middleware.NulMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -445,21 +447,11 @@ DATABASE_VIEWER = 'config.database.VIEWER'
 # Tests hash passwords quickly (config/test_runner.py).
 TEST_RUNNER = 'config.test_runner.FastPasswordRunner'
 
-# A feeding above this % of the unit's biomass estimated at the start of the day (8-G2; the estimate a threshold reads,
-# capped by the ration: REVIEW-06-08 M5) a day asks for an acknowledgement, stored on the record
-# (farm/feeding/services.py; owner decision Q-F5): a kilo typed for a gram is caught, fry may be fed more.
-FEEDING_ACK_PERCENT = 10
-
 # Regulatory reports (Production › Reports): a unit weighed within this many days before a month's end reports its
 # measured biomass; one weighed longer ago reports the feeding projection when it has no blind day, else its last
 # measured biomass marked stale (docs/regulatory-reports.md, D-7).
 REPORT_RECENT_WEIGHING_DAYS = 30
 
-
-# The estimated weight between weighings (farm/feeding/projection.py) is marked "weigh soon" after this many days
-# since the last measured point, and "weigh now: the estimate is unreliable" after the second (owner decision Q6).
-WEIGH_SOON_DAYS = 14
-WEIGH_NOW_DAYS = 28
 
 # Seconds between two asks of a monitoring wall (a board may say its own, 10 to 600): the screen asks "has anything
 # changed?" and is answered without a body while nothing has (monitoring/read.py change_token).

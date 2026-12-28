@@ -427,7 +427,7 @@ def places_panel(experiment, extra):
                            'group': L.cell(cell.group.name), 'replicate': L.cell(f'R{cell.replicate.number}'),
                            'tank': L.cell(f'{cell.unit.code} · {cell.unit.name}'),
                            'from': L.cell(formats.date_format(cell.first, 'DATE_FORMAT')),
-                           'until': L.cell(formats.date_format(cell.last, 'DATE_FORMAT'))})
+                           'until': L.cell(formats.date_format(cell.last, 'DATE_FORMAT'), sub=[words.left(cell)])})
                        for cell in extra.get('cells', ())]),
                    None if extra.get('cells') else formpanels.help_text(words.NO_TANK_IS_PLACED)]
     elif span is None:

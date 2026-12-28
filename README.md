@@ -5364,7 +5364,9 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
+was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
 (`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 

@@ -76,6 +76,21 @@ class ReleaseTests(AmendTestCase):
         ended = AuditLog.objects.get(entity_type='protocol assignment', action='update', entity_id=str(row.pk))
         self.assertEqual(ended.changes, {'Until': [self.end.isoformat(), self.day(1).isoformat()]})
 
+    def test_why_it_left_is_said_under_its_last_day_and_in_the_raw_data(self):
+        """XCK-8: the reason was asked, stored and shown nowhere but in the log."""
+        self.release(self.tanks[1], reason='=The pump failed')
+        with translation.override('en'):
+            said = f"Left {date_format(self.day(1), 'DATE_FORMAT')}: =The pump failed"
+        self.client.force_login(self.user)
+        for look in ('classic', 'next'):
+            for route, tab in (('experiment_detail', {'tab': 'data'}), ('experiment_edit', {})):
+                with self.subTest(look=look, route=route):
+                    page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk]), {**tab, 'ui': look})
+                    self.assertContains(page, said, 1)                                     # the others stay, and say nothing
+        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).content.decode('utf-8-sig')
+        self.assertEqual([line for line in file.splitlines() if ',left,' in line],
+                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed"])
+
     def test_the_figures_of_what_the_tank_gave_stay_bounded_by_its_last_day(self):
         stock_services.record_weighing(self.user, unit=self.tanks[1], batch=self.batches[1], day=self.day(1),
                                        avg_weight_g=D(80))

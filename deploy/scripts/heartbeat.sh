@@ -31,6 +31,8 @@
 #   disk        the disk Docker keeps its volumes on below HEARTBEAT_DISK_PERCENT (80) %
 #   certificates  the console's and the broker's certificate valid for HEARTBEAT_CERT_DAYS (21) days more
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
+#   backup proof  the last backup really restored and counted, within BACKUP_PROOF_DAYS (7) and two days (agent.sh proof,
+#               the compose service `proof`): what it showed, and how long ago
 #   timescaledb the database's own jobs (compression, the rollups' refresh): none whose last run failed, none
 #               switched off, none more than HEARTBEAT_JOB_LATE_MINUTES (60) past its start (the scheduler not
 #               running, or out of background workers: docs/ops/upgrade.md), none running for longer than that (a run
@@ -187,7 +189,7 @@ ask_db() {  # ask_db SQL: one value, asked as the backup role (reads every row, 
 
 states=$(call $COMPOSE ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}') || bad "compose: $states"
 ingest_healthy=0                                   # read by the kept messages' line (REVIEW-followups-5 F5-6)
-for service in db web jobs alarms proxy mosquitto ingest backup; do
+for service in db web jobs alarms proxy mosquitto ingest backup proof; do
   line=$(echo "$states" | grep "^$service " | head -n 1)
   case "$line" in
     "$service running healthy"*) ok "service $service healthy"; [ "$service" != ingest ] || ingest_healthy=1 ;;
@@ -272,6 +274,12 @@ done
 
 backup=$(call $COMPOSE exec -T backup sh /usr/local/lib/balik-backup/agent.sh health)
 if [ "$backup" = ok ]; then ok "backup: last dump, base backup and ship done, archiver ok"; else bad "backup: $backup"; fi
+
+proof=$(call $COMPOSE exec -T proof sh /usr/local/lib/balik-backup/agent.sh proof-health)
+case "$proof" in
+  ok*) ok "backup proof: ${proof#ok }" ;;
+  *) bad "backup proof: $(echo "$proof" | tail -n 1)" ;;
+esac
 
 # Every job of the database's scheduler but the usage report (off: timescaledb.telemetry_level, deploy/compose.yml).
 # A failed one is tried again by the scheduler and clears with its next success. A job running now has its next start

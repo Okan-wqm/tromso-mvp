@@ -33,6 +33,7 @@ if [ -n "${ALL_BAD:-}" ]; then
     *alarm_worker_health*) echo 'The alarms are NOT being checked'; exit 1 ;;
     *printenv*) exit 0 ;;
     *"agent.sh health"*) echo 'the last dump is overdue'; exit 1 ;;
+    *"agent.sh proof-health"*) echo 'overdue: never proven since 2026-12-01 01:00 UTC'; exit 1 ;;
     *SQL=*) echo 'not an answer'; exit 0 ;;
     *sensors_storage*) echo 'a retention job deletes readings'; exit 1 ;;
   esac
@@ -523,7 +524,7 @@ class CheckNameTests(HeartbeatCase):
         names = [line[6:].split(':')[0] for line in done.stdout.splitlines() if line.startswith('FAIL  ')]
         self.assertEqual(len(names), len(set(names)), names)
         for name in ('service db', 'service web', 'client address', 'release', 'jobs loop', 'jobs generate_tasks', 'jobs close_probe_days',
-                     'alarms worker', 'alarms dead man', 'docker', 'disk', 'backup', 'timescaledb', 'probe days',
+                     'alarms worker', 'alarms dead man', 'docker', 'disk', 'backup', 'backup proof', 'timescaledb', 'probe days',
                      'sensors silence', 'kept loss check', 'kept loss', 'sensors storage', 'too old check', 'too old',
                      'main check'):
             with self.subTest(name=name):

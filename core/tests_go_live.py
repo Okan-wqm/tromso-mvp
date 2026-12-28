@@ -17,7 +17,7 @@ from .tests_heartbeat import CURL, STAND_IN
 BASE = Path(settings.BASE_DIR)
 CHECKLIST = (BASE / 'docs' / 'ops' / 'GO-LIVE-CHECKLIST.md').read_text(encoding='utf-8')
 SCRIPT = (BASE / 'deploy' / 'scripts' / 'go-live.sh')
-SERVICES = ('db', 'web', 'jobs', 'alarms', 'proxy', 'mosquitto', 'ingest', 'backup')
+SERVICES = ('db', 'web', 'jobs', 'alarms', 'proxy', 'mosquitto', 'ingest', 'backup', 'proof')
 COMPOSE = """#!/bin/sh
 # every question put to the stack is noted; the go-live command's own are answered here, the heartbeat's by its stand-in
 echo "$1 $2 " >> "$ASKED"

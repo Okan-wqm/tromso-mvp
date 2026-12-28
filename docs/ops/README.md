@@ -38,6 +38,10 @@ Each farm has **its own server, its own installation and its own database**; not
                  | balik_backup: pg_dump, pg_basebackup, archived WAL
             +----v-----+
             |  backup  | restic: encrypted, off the server
+            +----+-----+
+                 | the repository, over the internet
+            +----v-----+
+            |  proof   | once a week the newest dump restored into a throwaway database, its rows counted
             +----------+
 ```
 
@@ -47,7 +51,7 @@ Each farm has **its own server, its own installation and its own database**; not
 - The proof: `.github/workflows/go-live-stack.yml` builds and starts this stack on a throwaway runner and checks it
   from outside (`deploy/ci/stack.sh`): health, database roles, HTTPS and headers, the pages, the heartbeat red for
   real failures and green again, the alarm worker as the app role (stopped and started again), MQTT over TLS, a backup
-  shipped and restored with every table's row count, what is missing before going live by
+  shipped and restored with every table's row count, the backup's own proof, what is missing before going live by
   name, a point-in-time restore. Run it before every release:
   `gh workflow run ci.yml --ref <branch> -f stack=true` (or `gh workflow run go-live-stack.yml` once that file is on
   `main`).

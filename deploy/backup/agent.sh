@@ -34,6 +34,15 @@
 #                             (a dump's own are taken in the dump's snapshot: equal to its rows however busy the
 #                             database is)
 #   agent.sh verify-counts FILE             compares `counts` now with FILE (a dump's .counts): exit 1 on a difference
+#   agent.sh proof            the backup proves itself, now: the newest dump of the repository's newest snapshot fetched and
+#                             restored into a throwaway database server inside this container, every table's rows
+#                             counted against the dump's, all of it removed again. The compose service `proof`: a volume
+#                             of its own, no way to the farm's database, the backups on the server not mounted
+#   agent.sh proof-run        its loop: every BACKUP_PROOF_DAYS (7; 0: never) at BACKUP_PROOF_HOUR (1, UTC: night at the
+#                             farm), the next night again after a failure. Not started without room (the disk stays under
+#                             HEARTBEAT_DISK_PERCENT, 80, with it) or memory; stopped when the disk reaches that meanwhile, or
+#                             after BACKUP_PROOF_MINUTES (180)
+#   agent.sh proof-health     what the last one showed and how long ago; exit 1 when it failed or is overdue
 #   agent.sh prepare-pitr BASEDIR WALDIR PGDATA [TARGET_TIME]
 #                             a data folder for a point-in-time restore: the base backup of BASEDIR, the WAL of WALDIR
 #                             replayed up to TARGET_TIME (UTC, "2026-11-23 14:05:00+00") or to the end of the WAL
@@ -53,12 +62,17 @@ DUMPS=$B/dumps
 BASES=$B/base
 WAL=/wal-archive
 MEDIA=/media-ro
+# the proof's own volume: its throwaway database and its marks
+PROOF=/proof
+MEMINFO=/proc/meminfo
+WHY=""                            # a file that keeps why this shell ended (`die`)
+case "${1:-}" in proof*|_proof*) STATE=$PROOF/state ;; esac
 HOST_TAG=${BACKUP_HOST_TAG:-farm}
 export RESTIC_CACHE_DIR=${RESTIC_CACHE_DIR:-$B/.restic-cache}
 umask 077
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) backup: $*"; }
-die() { log "ERROR: $*"; exit 1; }
+die() { [ -z "$WHY" ] || echo "$*" > "$WHY"; log "ERROR: $*"; exit 1; }
 num() {  # num NAME DEFAULT: a whole number of 1 or more from the environment
   value=$(printenv "$1" || true)
   value=${value:-$2}
@@ -88,6 +102,15 @@ KEEP_MONTHLY=$(num BACKUP_KEEP_MONTHLY 12)
 if [ -z "${RESTIC_CACERT:-}" ] || [ ! -s "${RESTIC_CACERT:-}" ]; then unset RESTIC_CACERT; fi
 PRUNECHECK_EVERY=86400
 PRUNE_AGE_DAYS=$(num BACKUP_PRUNE_AGE_DAYS 35)
+if [ "${BACKUP_PROOF_DAYS:-}" = 0 ]; then PROOF_DAYS=0; else PROOF_DAYS=$(num BACKUP_PROOF_DAYS 7); fi
+PROOF_HOUR=${BACKUP_PROOF_HOUR:-1}
+case "$PROOF_HOUR" in
+  [0-9]) PROOF_HOUR=0$PROOF_HOUR ;;
+  [01][0-9]|2[0-3]) ;;
+  *) die "BACKUP_PROOF_HOUR=$PROOF_HOUR is not an hour of the day (0 to 23)" ;;
+esac
+PROOF_MINUTES=$(num BACKUP_PROOF_MINUTES 180)
+DISK_PERCENT=$(num HEARTBEAT_DISK_PERCENT 80)
 
 if [ -n "${PGPASSWORD_FILE:-}" ]; then
   [ -r "$PGPASSWORD_FILE" ] || die "PGPASSWORD_FILE $PGPASSWORD_FILE cannot be read"
@@ -364,11 +387,133 @@ verify_counts() {
   expected=$1
   [ -f "$expected" ] || die "$expected does not exist"
   counts > /tmp/counts.now
-  if diff -u "$expected" /tmp/counts.now; then
+  diff -u "$expected" /tmp/counts.now > /tmp/counts.diff || true
+  cat /tmp/counts.diff
+  if cmp -s "$expected" /tmp/counts.now; then
     log "row counts agree: $(wc -l < /tmp/counts.now) tables and chunk counts, $(awk '{s += $2} END {print s}' /tmp/counts.now) rows and chunks"
   else
-    die "row counts differ from $expected (above: - in the backup, + restored)"
+    die "row counts differ from $(basename "$expected") (- in the backup, + restored):" \
+      "$(grep '^[-+][^-+]' /tmp/counts.diff | head -n 6 | tr '\n' ' ')"
   fi
+}
+
+said_at() { date -u -d "@$1" '+%Y-%m-%d %H:%M UTC'; }
+
+disk_with() {  # disk_with KB: how full, in %, the disk of the proof is with KB more on it
+  df -P -k "$PROOF" | awk -v more="$1" 'NR == 2 {printf "%d", ($3 + more) * 100 / ($3 + $4)}'
+}
+
+proof_work() {  # the proof itself, in a process group of its own; `proof` watches over it and cleans up after it
+  WHY=$STATE/proof.why
+  step() { log "proof: $1"; echo "$2" > "$WHY"; }                 # what it does now, and why it ended should it end here
+  work=$PROOF/work
+  step "the repository's newest dump looked up" "the repository could not be asked for its newest dump"
+  restic ls --retry-lock 10m --host "$HOST_TAG" --tag balik --long latest /backups/dumps/ > "$work/list" 2> "$work/errors" \
+    || die "the repository could not be read: $(tail -n 3 "$work/errors" | tr '\n' ' ')"
+  snapshot=$(sed -n 's/^snapshot \([0-9a-f]*\) of .*/\1/p' "$work/list" | head -n 1)
+  newest=$(awk '$NF ~ /\/balik-[0-9TZ]*\.dump$/ {print $NF, $4}' "$work/list" | sort | tail -n 1)
+  picked=${newest% *} bytes=${newest##* }
+  if [ -z "$snapshot" ] || [ -z "$newest" ]; then die "the repository's newest snapshot holds no dump"; fi
+
+  # A dump is a third to a half of its database (docs/ops/backup-and-restore.md): three times itself and itself, with a
+  # GB for the server's own log. An estimate: `proof` stops the restore before the disk is full, whatever it comes to.
+  need=$(( bytes / 1024 * 4 + 1048576 ))
+  with=$(disk_with "$need")
+  [ "$with" -lt "$DISK_PERCENT" ] || die "not started: it needs about $(( need / 1048576 )) GB and would leave the disk $with % full (limit $DISK_PERCENT %)"
+  free=$(awk '/^MemAvailable:/ {print $2}' "$MEMINFO")
+  [ "$free" -ge 1572864 ] || die "not started: $(( free / 1024 )) MB of memory free, it waits for 1536 (it may take 1024)"
+
+  step "$picked fetched" "the dump could not be fetched from the repository"
+  restic restore --retry-lock 10m "$snapshot" --target "$work/files" --include "$picked" --include "$picked.counts" --include "$picked.sha256"
+  step "a throwaway database started" "the throwaway database did not start"
+  # The database image's own first start, as a new server's: its roles, its extensions. Nobody reaches it over a network.
+  # It need not survive a crash, so it writes less; the restored jobs of TimescaleDB have nothing to do here.
+  PGDATA=$work/data POSTGRES_USER=postgres POSTGRES_DB=$PGDATABASE POSTGRES_HOST_AUTH_METHOD=trust NO_TS_TUNE=1 \
+    docker-entrypoint.sh postgres -c listen_addresses= -c fsync=off -c full_page_writes=off -c synchronous_commit=off \
+    -c wal_level=minimal -c max_wal_senders=0 -c max_wal_size=512MB -c autovacuum=off -c max_parallel_workers=0 \
+    -c max_parallel_maintenance_workers=0 -c timescaledb.telemetry_level=off > "$work/server.log" 2>&1 &
+  server=$!
+  for _ in $(seq 1 240); do
+    kill -0 "$server" 2> /dev/null || die "the throwaway database did not start: $(tail -n 3 "$work/server.log" | tr '\n' ' ')"
+    if grep -qs 'init process complete' "$work/server.log" && pg_isready -q; then break; fi
+    sleep 0.5
+  done
+  step "the dump restored into it" "the dump could not be restored"
+  restore_dump "$work/files$picked"
+  step "its rows counted" "the restored rows could not be counted"
+  verify_counts "$work/files$picked.counts"
+
+  made=$(basename "$picked" | sed -E 's/^balik-(....)(..)(..)T(..)(..).*/\1-\2-\3 \4:\5 UTC/')
+  echo "the dump of $made, from the repository, was restored and held every row" \
+    "($(awk '!/^chunks:/ {n++; s += $2} END {print n " tables, " s " rows"}' /tmp/counts.now))" > "$STATE/proof.said.part"
+  mv "$STATE/proof.said.part" "$STATE/proof.said"
+}
+
+proof_clean() {  # proof_clean [GROUP]: the throwaway database ended, then whatever GROUP still runs, and all its files gone
+  if [ -f "$PROOF/work/data/postmaster.pid" ]; then
+    server=$(head -n 1 "$PROOF/work/data/postmaster.pid")
+    kill -QUIT "$server" 2> /dev/null || true
+    for _ in $(seq 1 100); do kill -0 "$server" 2> /dev/null || break; sleep 0.1; done
+  fi
+  [ -z "${1:-}" ] || kill -KILL "-$1" 2> /dev/null || true
+  rm -rf "$PROOF/work"
+}
+
+proof_alone() {  # held by this shell and what it starts, to its end: never two at once, and a second one marks nothing
+  mkdir -p "$STATE"
+  exec 9> "$PROOF/lock"
+  flock -n 9 || die "a proof is under way already"
+}
+
+proof() {
+  WHY=$STATE/proof.why
+  proof_clean
+  full=$(disk_with 0)
+  [ "$full" -lt "$DISK_PERCENT" ] || die "not started: the disk is $full % full already (limit $DISK_PERCENT %)"
+  mkdir -p "$PROOF/work"
+  started=$(now) stopped=""
+  setsid nice -n 19 sh "$0" _proof_work 9>&- &
+  worker=$!
+  trap 'proof_clean "$worker"' EXIT
+  trap 'exit 1' INT TERM
+  while kill -0 "$worker" 2> /dev/null; do
+    if [ "$(disk_with 0)" -ge "$DISK_PERCENT" ]; then stopped="the disk reached $DISK_PERCENT %"
+    elif [ "$(( $(now) - started ))" -gt "$(( PROOF_MINUTES * 60 ))" ]; then stopped="not done after $PROOF_MINUTES min"; fi
+    [ -z "$stopped" ] || die "stopped: $stopped"
+    sleep 1
+  done
+  wait "$worker"
+  log "proof done in $(( ($(now) - started) / 60 )) min: $(cat "$STATE/proof.said")"
+}
+
+proof_due() {  # at its hour, once a night; when the last good one is BACKUP_PROOF_DAYS old (half a day less, for the hour) or failed
+  [ "$PROOF_DAYS" != 0 ] && [ "$(date -u +%H)" = "$PROOF_HOUR" ] || return 1
+  [ "$(( $(now) - $(marked "$STATE/proof.since") ))" -gt 7200 ] || return 1          # a new server's first backup is not there yet
+  if [ -f "$STATE/proof.failed" ]; then [ "$(( $(now) - $(marked "$STATE/proof.failed") ))" -gt 43200 ]
+  else [ "$(( $(now) - $(last proof) ))" -gt "$(( PROOF_DAYS * 86400 - 43200 ))" ]; fi
+}
+
+proof_health() {
+  if [ "$PROOF_DAYS" = 0 ]; then
+    echo "ok WARNING switched off (BACKUP_PROOF_DAYS=0): only a restore by hand shows that the backups can be read"
+    return 0
+  fi
+  if [ -f "$STATE/proof.said" ]; then
+    at=$(stat -c %Y "$STATE/proof.said")                                 # what it showed and when, of one and the same proof
+    proven="$(cat "$STATE/proof.said"), $(( ($(now) - at) / 3600 )) h ago"
+  else
+    proven="never proven" at=$(now)
+    [ ! -f "$STATE/proof.since" ] || at=$(marked "$STATE/proof.since")
+  fi
+  if [ -f "$STATE/proof.failed" ]; then
+    echo "failed at $(said_at "$(marked "$STATE/proof.failed")"): $(cat "$STATE/proof.why"); before it: $proven"
+    return 1
+  fi
+  if [ "$proven" = "never proven" ]; then
+    if [ "$(( $(now) - at ))" -gt 172800 ]; then echo "overdue: $proven since $(said_at "$at")"; return 1; fi
+    echo "ok none yet: the first comes at $PROOF_HOUR:00 UTC (now: agent.sh proof)"
+  elif [ "$(( $(now) - at ))" -gt "$(( (PROOF_DAYS + 2) * 86400 ))" ]; then echo "overdue: $proven"; return 1
+  else echo "ok $proven"; fi
 }
 
 prepare_pitr() {
@@ -409,6 +554,21 @@ case "${1:-run}" in
       sleep "$TICK" &
       wait $! || true
     done ;;
+  proof-run)
+    if [ "$PROOF_DAYS" = 0 ]; then log "the proof is switched off (BACKUP_PROOF_DAYS=0)"
+    else log "started: a proof every $PROOF_DAYS days at $PROOF_HOUR:00 UTC"; fi
+    mkdir -p "$STATE"
+    [ -f "$STATE/proof.since" ] || now > "$STATE/proof.since"
+    rm -rf "$PROOF/work"                                                              # what a killed container left
+    while :; do
+      if proof_due; then (proof_alone && job proof) || true; fi
+      sleep "$TICK" &
+      wait $! || true
+    done ;;
+  proof) proof_alone; job proof ;;
+  _proof) proof ;;
+  _proof_work) proof_work ;;
+  proof-health) proof_health ;;
   init) restic init ;;
   now) job dump && job base && job ship ;;
   dump|base|ship|forget|check|prunecheck) job "$1" ;;

@@ -26,8 +26,8 @@ RUN wget -q -O /tmp/restic.bz2 \
  && install -m 0755 /tmp/restic /usr/local/bin/restic \
  && rm -f /tmp/restic \
  && restic version \
- && mkdir -p /backups \
- && chown postgres:postgres /backups
+ && mkdir -p /backups /proof \
+ && chown postgres:postgres /backups /proof
 COPY backup/ /usr/local/lib/balik-backup/
 USER postgres
 ENTRYPOINT ["sh", "/usr/local/lib/balik-backup/agent.sh"]

@@ -156,6 +156,7 @@ fix `farm.env` or the secret, then `dc up -d` again.
 sh scripts/check-roles.sh                                     # every database role holds
 dc exec backup sh /usr/local/lib/balik-backup/agent.sh now    # a dump, a base backup and a ship now
 dc exec backup sh /usr/local/lib/balik-backup/agent.sh snapshots
+dc exec proof sh /usr/local/lib/balik-backup/agent.sh proof   # that backup restored into a throwaway database, and counted
 curl -sI https://<SITE_HOST>/accounts/login/                  # 200, Strict-Transport-Security, Content-Security-Policy
 ```
 

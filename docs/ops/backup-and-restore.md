@@ -34,7 +34,8 @@ compressed to roughly a third to a half of D):
 | Archived WAL on the server | from the last base backup on: at most `BACKUP_BASE_DAYS` × (86400 / `DB_ARCHIVE_TIMEOUT` × 16 MB + the day's writes). A quiet database: 1.5 GB a day, **10.5 GB** a week; each GB the database writes a day adds 7 GB |
 | Dumps | 3 × about D / 3 |
 | Base backup | 1 × about D / 2 |
-| The restic cache | about 5 % of the repository |
+| The restic cache | about 5 % of the repository (and as much again for the proof's own) |
+| The backup's proof | nothing between two; while it runs about 4 × a dump, never over the heartbeat's limit |
 | Images, build cache, logs | about 15 GB (logs are rotated: 50 MB a service) |
 
 For one farm in its first two years (D up to about 40 GB): 40 + 1 + 20 + 40 + 20 + 3 + 15 ≈ 140 GB, so **200 GB** of
@@ -60,6 +61,28 @@ broker's queue (devices resend), the static files (in the image), the secrets (`
   (`dc exec -u root db ls -l /wal-archive`), remove it (`dc exec -u root db rm /wal-archive/<name>`), then take a new
   base backup at once (`dc exec backup sh /usr/local/lib/balik-backup/agent.sh base`, then `... ship`): a short segment
   breaks the point-in-time chain from that segment on, and only a base backup after it starts a whole one again.
+
+## The backup proves itself
+
+Once a week (`BACKUP_PROOF_DAYS`, 7; 0 switches it off), at night (`BACKUP_PROOF_HOUR`, 1 UTC), the service `proof` fetches the
+newest dump of the repository's newest snapshot, restores it into a throwaway database inside its own container as step 4
+below does, compares every table's row count with the dump's own, and removes all of it. The heartbeat says what it showed and
+how long ago (`backup proof: the dump of 2026-12-27 01:02 UTC, from the repository, was restored and held every row (214
+tables, 1234567 rows), 9 h ago`), and fails when the last one failed or is more than two days overdue; after a failure it is
+tried again the next night. Now, and at any time by hand:
+
+```
+dc exec proof sh /usr/local/lib/balik-backup/agent.sh proof
+```
+
+- **It never touches the farm:** it holds the repository's keys and no password of the database, sits on no network with
+  it, and does not mount the backups on the server. It has 1 GB of memory and one processor at the lowest priority.
+- **It never fills the disk:** it needs about four times the dump and 1 GB for as long as it runs. It is not started when that
+  would bring the disk to the heartbeat's limit (`HEARTBEAT_DISK_PERCENT`, 80 %) or with less than 1.5 GB of memory free,
+  and it is stopped, and its room given back, when the disk reaches the limit meanwhile or after `BACKUP_PROOF_MINUTES`
+  (180). Each is a failure that says so: a server too small for it is known before the day it is needed.
+- **What it does not show:** the uploaded files, the base backup with its WAL (a restore to a moment), and that a person can do
+  it on another machine with the keys from the safe. The restore test below stays: at installation, and once a year.
 
 ## The target, and who may delete (one design)
 

@@ -167,7 +167,9 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 ## Backups
 
 - [ ] The repository initialised; `agent.sh now` ran; `agent.sh snapshots` shows it; `backup` healthy.
-      <!-- machine: heartbeat backup -->
+      <!-- machine: heartbeat backup: -->
+- [ ] The backup proves itself: `dc exec proof sh /usr/local/lib/balik-backup/agent.sh proof` ran once, and the heartbeat's
+      `backup proof` line says the dump "was restored and held every row". <!-- machine: heartbeat backup proof -->
 - [ ] A **restore test** done into a throwaway server from the repository (not from the server's disk): row counts
       equal, the console opens on it ([backup-and-restore.md](backup-and-restore.md)); started without the alarm
       worker and with no dead man (its `farm.env` has `COMPOSE_FILE=compose.yml:restore-test.yml`); date and

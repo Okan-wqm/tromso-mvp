@@ -160,22 +160,35 @@ def _views(request, current):
              'current': current == DAYS}]
 
 
+def _deleted_since(first):
+    """The deleted units that held fish on `first` or later (FED-11: a tank emptied and deleted this week had been fed, and
+    the days said 0 kg where the list said 10): their days are the farm's as before, marked as deleted. Through the sealed
+    manager, as every unit of the page."""
+    gone = list(Tank.all_objects.filter(is_deleted=True).select_related('production_department__site'))
+    held = stock_read.left_within(gone, lambda _unit: first) if gone else {}
+    return [unit for unit in gone if unit.pk in held]
+
+
 def _by_day(request):
     """By unit and day: the calculated ration (farm/feeding/projection.py: the meals recorded at the estimate before
     each, the meals to come at the estimate now) against the feed given, the deviation, and the weighings'
     corrections. At most SPAN days a page, the last 7 by default; computed on read in one walk."""
     params = {key: request.GET.get(key, '').strip() for key in DAY_FILTERS}
-    today = local_today()
+    units = list(Tank.objects.select_related('production_department__site').order_by('code'))
+    # Each unit's days end with its own site's today: a site ahead of the company has fed on a day the company has not
+    # begun, and one behind it has no such day yet (section C of the audit).
+    today = max((local_today(unit) for unit in units), default=local_today())
     last = min(read_day(params['to'], request) or today, today)
     first = min(read_day(params['from'], request) or last - timedelta(days=read.WEEK - 1), last)
     clipped = (last - first).days >= SPAN
     if clipped:
         first = last - timedelta(days=SPAN - 1)
     params['from'], params['to'] = first, last              # dates: an input shows them as the language writes them
-    units = list(Tank.objects.select_related('production_department__site').order_by('code'))
+    units = sorted([*units, *_deleted_since(first)], key=lambda unit: unit.code)
     choices = {'site': sorted({unit.production_department.site for unit in units if unit.production_department.site},
                               key=lambda site: site.name),
-               'unit': units, 'batch': Batch.objects.order_by('-input_date', '-code')}
+               'unit': [unit for unit in units if not unit.is_deleted or str(unit.pk) == params['unit']],
+               'batch': Batch.objects.order_by('-input_date', '-code')}
     if params['site'] in {str(site.pk) for site in choices['site']}:
         units = [unit for unit in units if str(unit.production_department.site_id) == params['site']]
     else:
@@ -192,7 +205,8 @@ def _by_day(request):
     span = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     projection = None
     if units:
-        projection = read.project([unit.pk for unit in units], [(unit.pk, day) for unit in units for day in span])
+        projection = read.project([unit.pk for unit in units], [(unit.pk, day) for unit in units for day in span
+                                                                if day <= local_today(unit)])
     # What the production fish were given is what the calculated ration and the deviation are about; the cleaner fish's
     # feed has a line of its own beside it, never in the sum.
     given, cleaner = {}, {}

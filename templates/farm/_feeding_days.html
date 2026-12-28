@@ -59,7 +59,7 @@
       {% for row in day_rows %}{% with unit_day=row.unit_day %}
       <tr>
         <td class="nowrap"><time datetime="{{ row.day|date:'Y-m-d' }}">{{ row.day|date:"DATE_FORMAT" }}</time></td>
-        <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span></td>
+        <td><span class="row-title">{{ row.unit.code }}</span>{% if row.unit.is_deleted %} <span class="badge badge-voided">{{ fw.deleted }}</span>{% endif %}<span class="row-sub nowrap">{{ row.unit.production_department.name }}{% if row.unit.production_department.site %} · {{ row.unit.production_department.site.name }}{% endif %}</span></td>
         <td>
           {% for item in row.shares %}{% with share=item.share basis=item.share.end %}
           <span class="row-line"><strong>{{ item.batch.code }}</strong> · {% blocktrans trimmed with weight=share.end_g|grams fish=share.fish|fish %}{{ fish }} fish at {{ weight }} est.{% endblocktrans %}

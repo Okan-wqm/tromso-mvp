@@ -358,7 +358,8 @@ def days_props(request, context):
         warn = warn or bool(stand_in)
         rows.append(L.row(f'{unit.pk}-{row["day"].isoformat()}', {
             'date': L.cell(_day(row['day'])),
-            'unit': L.cell(unit.code, strong=True, sub=[_department(unit, ' · ')]),
+            'unit': L.cell(unit.code, strong=True, sub=[_department(unit, ' · ')],
+                           chips=[L.chip('neutral', str(words.DELETED))] if unit.is_deleted else ()),
             'batches': L.cell(lines[0], sub=[line for line in lines[1:] if line != stand_in],
                               alert=L.chip('warning', stand_in) if stand_in else None)
             if lines else L.cell(str(words.NO_FISH_AT_THE_END_OF_THE)),

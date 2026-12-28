@@ -10,6 +10,7 @@ from core import audit, formpanels, listprops as L
 from core.dates import company_zone
 from core.crud import Resource, filter_by
 from farm.models import Species
+from farm.models.species import with_linked_species
 
 from .. import words
 from ..forms import KnowledgeEntryForm
@@ -60,7 +61,7 @@ class KnowledgeEntryResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return KnowledgeEntry.objects.select_related('document', 'reviewed_by', 'created_by').prefetch_related('species')
+        return with_linked_species(KnowledgeEntry.objects.select_related('document', 'reviewed_by', 'created_by'))
 
     @classmethod
     def search(cls, objects, query):
@@ -127,7 +128,7 @@ class KnowledgeEntryResource(Resource):
             'rows': [L.row(entry.pk, {
                 'statement': L.cell(entry, href=view.url('detail', entry.pk), strong=True, sub=[added(entry)]),
                 'topics': L.cell(', '.join(str(each) for each in entry.topic_labels())),
-                'species': L.cell(', '.join(species.common_name for species in entry.species.all()) or '–'),
+                'species': L.cell(entry.species_names() or '–'),
                 'source': L.cell(entry.source_label(), sub=[entry.get_source_kind_display()]),
                 'status': L.cell(chip=L.chip(L.BADGE_CHIP.get(entry.status, 'neutral'), entry.get_status_display()),
                                   sub=[entry.reviewed_by or '']),

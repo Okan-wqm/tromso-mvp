@@ -18,7 +18,7 @@
 {% plate %}
   <dl class="facts">
     <div><dt>{% trans "Topics" %}</dt><dd>{{ object.topic_labels|join:", "|default:"–" }}</dd></div>
-    <div><dt>{% trans "Species" context "plural" %}</dt><dd>{% for species in object.species.all %}{{ species }}{% if not forloop.last %}, {% endif %}{% empty %}–{% endfor %}</dd></div>
+    <div><dt>{% trans "Species" context "plural" %}</dt><dd>{{ object.species_titles|default:"–" }}</dd></div>
     <div><dt>{% trans "Language" %}</dt><dd>{{ object.get_language_display|default:"–" }}</dd></div>
     <div><dt>{% trans "DOI" %}</dt><dd>{% if object.doi %}<a href="https://doi.org/{{ object.doi|urlencode:'/' }}" rel="noopener noreferrer">{{ object.doi }}</a>{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Web address" %}</dt><dd>{% if object.url %}<a href="{{ object.url }}" rel="noopener noreferrer">{{ object.url }}</a>{% else %}–{% endif %}</dd></div>

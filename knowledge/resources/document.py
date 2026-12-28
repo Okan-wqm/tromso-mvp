@@ -10,6 +10,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext, pgett
 from core import audit, listprops as L
 from core.crud import Resource, filter_by
 from farm.models import Species
+from farm.models.species import with_linked_species
 
 from ..forms import DocumentForm
 from ..models import Document, KnowledgeEntry, TextStatus, Topic
@@ -46,7 +47,7 @@ class DocumentResource(Resource):
 
     @classmethod
     def queryset(cls):
-        return Document.objects.prefetch_related('species').annotate(entry_count=entry_counts())
+        return with_linked_species(Document.objects.all()).annotate(entry_count=entry_counts())
 
     @classmethod
     def search(cls, objects, query):
@@ -110,7 +111,7 @@ class DocumentResource(Resource):
                 'document': title(document),
                 'year': L.cell(document.year or '–'),
                 'topics': L.cell(', '.join(str(each) for each in document.topic_labels()) or '–'),
-                'species': L.cell(', '.join(species.common_name for species in document.species.all()) or '–'),
+                'species': L.cell(document.species_names() or '–'),
                 'file': file(document),
                 'entries': L.cell(document.entry_count),
             }, L.edit_delete(view, context, document, document.short_title())) for document in objects],

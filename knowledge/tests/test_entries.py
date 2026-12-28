@@ -1,5 +1,6 @@
 """Company › Knowledge › Knowledge entries: every kind of source and every action through the pages, checked
 against the stored rows; exactly one source, held by the database; the review."""
+import html
 from datetime import date
 
 from django.contrib.auth import get_user_model
@@ -7,12 +8,14 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
+from core import softdelete
 from core.audit import message
 from core.crud import DRAFT
 from core.models import AuditLog
 from farm.tests.helpers import make_species, role
 
 from ..models import Document, KnowledgeEntry
+from ..resources import KnowledgeEntryResource
 from .helpers import KnowledgeTestCase, entry_data
 from core.testing import delete_confirmed
 
@@ -98,6 +101,46 @@ class EntryRoundTripTests(EntryTestCase):
         self.assertFalse(KnowledgeEntry.objects.exists())
         self.assertEqual(stored(entry, 'is_deleted', 'deleted_by'), (True, self.user))
         self.assertEqual(list(self.client.get(reverse('knowledge:knowledgeentry_list')).context['objects']), [])
+
+    def test_a_deleted_species_is_still_named_as_what_the_record_is_limited_to(self):
+        """COM-4: a limit for halibut read "Any species" once halibut was deleted, on a reviewed entry too."""
+        halibut = make_species(code='HAL', common_name='Halibut', scientific_name='Hippoglossus hippoglossus')
+        entry, anyone = self.make(statement='CO2 above 10 mg/L harms halibut.'), self.make(statement='Oxygen matters.')
+        entry.species.add(halibut)
+        self.document.species.add(halibut)
+        self.review(entry)
+        softdelete.execute(softdelete.plan_delete(halibut), self.user)
+        halibut.refresh_from_db()
+        self.assertTrue(halibut.is_deleted)
+        note = 'Also set for a deleted species: Halibut.'
+        for look in ('classic', 'next'):
+            def page(name, *args):
+                response = self.client.get(f'{reverse(f"knowledge:{name}", args=args)}?ui={look}')
+                return html.unescape(response.content.decode())
+            with self.subTest(look=look):
+                detail = page('knowledgeentry_detail', entry.pk)
+                self.assertIn('Halibut (HAL) (deleted)', detail)
+                self.assertNotIn('Any species', detail)
+                self.assertIn('Any species', page('knowledgeentry_detail', anyone.pk))
+                self.assertIn('Halibut (HAL) (deleted)', page('document_detail', self.document.pk))
+                self.assertIn('Halibut (deleted)', page('knowledgeentry_list'))
+                self.assertIn('Halibut (deleted)', page('document_list'))
+                self.assertIn(note, page('knowledgeentry_edit', entry.pk))
+                self.assertIn(note, page('document_edit', self.document.pk))
+                self.assertNotIn(note, page('knowledgeentry_edit', anyone.pk))
+        # An edit keeps the limit, and the species restored counts again
+        self.edit(entry, statement='CO2 above 8 mg/L harms halibut.', document=str(self.document.pk))
+        self.assertEqual(KnowledgeEntry.objects.get(pk=entry.pk).species_names(), 'Halibut (deleted)')
+        softdelete.restore(halibut, self.user)
+        self.assertEqual(KnowledgeEntry.objects.get(pk=entry.pk).species_names(), 'Halibut')
+
+    def test_the_lists_read_every_records_species_at_once(self):
+        species = [make_species(), make_species(code='HAL', common_name='Halibut', scientific_name='Hippoglossus hippoglossus')]
+        for number in range(3):
+            self.make(statement=f'Statement {number}').species.set(species)
+        with self.assertNumQueries(2):
+            names = [entry.species_names() for entry in KnowledgeEntryResource.queryset()]
+        self.assertEqual(names, ['Atlantic salmon, Halibut'] * 3)
 
     def test_every_optional_field_can_be_cleared_when_editing(self):
         salmon = make_species()

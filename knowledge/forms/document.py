@@ -15,6 +15,14 @@ DOCUMENT_FORM_TABS = [
 ]
 
 
+def say_deleted_species(form):
+    """Names, at the species field of a stored record's form, the deleted species the record is still linked to: the field
+    cannot offer them, and a save keeps them."""
+    note = form.instance.deleted_species_note()
+    if note:
+        form.fields['species'].help_text = f'{form.fields["species"].help_text} {note}'
+
+
 class DocumentFileInput(forms.ClearableFileInput):
     """The PDF input: a stored file is shown by its own name and opened through the library's file view, never
     through a storage address (there is none: the file is not a public static file)."""
@@ -81,6 +89,7 @@ class DocumentForm(TabbedForm):
             'limit': filesizeformat(settings.KNOWLEDGE_MAX_FILE_BYTES)}
         if not self.instance._state.adding:
             self.tab_help['file'] = self.instance.text_summary()
+            say_deleted_species(self)
 
     def clean_authors(self):
         return normalise_authors(self.cleaned_data['authors'])

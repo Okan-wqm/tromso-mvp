@@ -6060,8 +6060,9 @@ delete; for entries, Edit also reviews. Reading the PDF and its text needs the L
 entry pointing at nothing would say nothing anyone could check, and the "exactly one source" check would refuse
 the detached row anyway. The confirmation says how many entries cite it; re-point or delete them first. A
 deleted entry's document can then go; restoring the entry waits for its document (core.softdelete.restore).
-Deleting a species keeps the documents' and entries' links to it, out of sight, as for feeds. Both are soft
-deletes, restored from the admin.
+Deleting a species keeps the documents' and entries' links to it, and the pages go on naming it ("Halibut (deleted)":
+what holds for one species never reads "Any species"); the form offers the live ones and names the others beside them. Both
+are soft deletes, restored from the admin.
 
 **The activity log** records a document's metadata as for every tab, its file by its own name (never the
 storage's), where each upload is stored as a private value (Stored file, `core.audit.private`: another PDF of the

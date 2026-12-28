@@ -11,7 +11,7 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel
-from farm.models import Species
+from farm.models.species import Species, SpeciesLinked
 
 from .common import Topic, search_vector, topic_labels
 from .document import Document
@@ -43,7 +43,7 @@ ALL_SOURCE_FIELDS = tuple(dict.fromkeys(name for names in SOURCE_FIELDS.values()
 EMPTY = {'document': None, 'observed_on': None}   # the empty value of each source field that is not text
 
 
-class KnowledgeEntry(AuditedModel):
+class KnowledgeEntry(SpeciesLinked, AuditedModel):
     """A piece of knowledge in a person's own words, with its source: "In Atlantic salmon under 50 g, free CO₂
     above 15 mg/L leads to nephrocalcinosis", from a document in the library (with the page, the section and the
     words it says it in), from another published source (its citation or address), or from an expert or the

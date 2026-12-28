@@ -6,6 +6,7 @@ from core.widgets import DayInput
 
 from ..models import Document, KnowledgeEntry, SourceKind
 from ..models.entry import ALL_SOURCE_FIELDS, SOURCE_FIELDS, TOPICS_MESSAGE
+from .document import say_deleted_species
 
 ENTRY_FORM_TABS = [
     ('statement', _('Statement'), ['statement', 'topics', 'species']),
@@ -83,6 +84,8 @@ class KnowledgeEntryForm(TabbedForm):
         key, label, _names = ENTRY_FORM_TABS[1]
         self.tabs = [ENTRY_FORM_TABS[0], (key, label, ['source_kind', *SOURCE_FIELDS.get(kind, ())])]
         self.order_fields(tab_fields(self.tabs))
+        if not self.instance._state.adding:
+            say_deleted_species(self)
 
     def save(self, commit=True):
         entry = self.instance

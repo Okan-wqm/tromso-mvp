@@ -18,7 +18,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 from core.dates import company_today
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel
-from farm.models import Species
+from farm.models.species import Species, SpeciesLinked
 
 from .. import citation, extraction
 from .common import Language, Topic, search_vector, topic_labels
@@ -80,7 +80,7 @@ class TextStatus(models.TextChoices):
     FAILED = extraction.FAILED, _('Could not be read')
 
 
-class Document(AuditedModel):
+class Document(SpeciesLinked, AuditedModel):
     """An article, report, book, guideline or regulation in the library: its reference (authors, year, venue,
     DOI or address), its abstract, what it is about, and optionally its PDF with the text read from it.
 

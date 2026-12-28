@@ -36,7 +36,7 @@ SCREENS = {
         extra_fields={'category': 'narrows the list of types; it is not stored'},
     ),
     'Site': Screen(columns={name: gap('no field on the Site form') for name in (
-        'is_active', 'water_capacity_m3', 'max_biomass_kg', 'established_date', 'facilities', 'settings', 'notes',
+        'is_active', 'water_capacity_m3', 'established_date', 'facilities', 'settings', 'notes',
         'metadata')}),
     'ProductionDepartment': Screen(columns={name: gap('no field on the Production department form')
                                             for name in ('status', 'description')}),

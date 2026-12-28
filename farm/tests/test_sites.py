@@ -32,7 +32,8 @@ class SiteRoundTripTests(SiteTestCase):
     def test_site_create_read_edit_delete(self):
         full = site_data(
             name='Bergen Hatchery', code='bh-01', lokalitetsnummer='12345',
-            organisation_number='987654321', production_form='settefisk', reports_from='2026-01-01',
+            organisation_number='987654325', production_form='settefisk', reports_from='2026-01-01',
+            max_biomass_kg='3120000.00',
             description='Smolt production',
             type='hatchery', status='maintenance', area_m2='50000.50', timezone='Europe/Oslo',
             country='Norway', region='Vestland', street='Kaien 1', city='Bergen', state='Vestland',
@@ -56,6 +57,7 @@ class SiteRoundTripTests(SiteTestCase):
         self.client.post(reverse('farm:site_edit', args=[site.pk]), dict(
             full, name='Bergen Smolt', status='active', latitude='', longitude='', altitude='',
             lokalitetsnummer='', contact_email='', organisation_number='', production_form='', reports_from='',
+            max_biomass_kg='',
             version='1',
         ))
         site.refresh_from_db()
@@ -63,7 +65,8 @@ class SiteRoundTripTests(SiteTestCase):
         self.assertIsNone(site.latitude)
         self.assertIsNone(site.lokalitetsnummer)
         self.assertEqual(site.contact_email, '')
-        self.assertEqual((site.organisation_number, site.production_form, site.reports_from), ('', '', None))
+        self.assertEqual((site.organisation_number, site.production_form, site.reports_from, site.max_biomass_kg),
+                         ('', '', None, None))
 
         # Delete
         delete_confirmed(self.client, reverse('farm:site_delete', args=[site.pk]))

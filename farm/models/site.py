@@ -132,6 +132,7 @@ class Site(CodedMixin, AuditedModel):
     area_m2 = models.DecimalField(_('Total area (m²)'), max_digits=12, decimal_places=2, null=True, blank=True)
     water_capacity_m3 = models.DecimalField(
         _('Water capacity (m³)'), max_digits=12, decimal_places=2, null=True, blank=True)
+    # What the site's permits allow it to hold at any time (MTB; farm/stock/permitted.py)
     max_biomass_kg = models.DecimalField(
         _('Max biomass (kg)'), max_digits=12, decimal_places=2, null=True, blank=True)
     established_date = models.DateField(_('Established'), null=True, blank=True)
@@ -149,9 +150,14 @@ class Site(CodedMixin, AuditedModel):
         """The organisation number is one the register can have given (farm/organisation.py). One stored before this was asked
         stays and is shown; it is asked at the next edit, and the reports say it until then."""
         super().clean()
+        errors = {}
         number = organisation.nine_digits(self.organisation_number)
         if number and not organisation.fits(number):
-            raise ValidationError({'organisation_number': organisation.wrong(number)})
+            errors['organisation_number'] = organisation.wrong(number)
+        if self.max_biomass_kg is not None and self.max_biomass_kg <= 0:
+            errors['max_biomass_kg'] = _('Give the kilos the permits allow, or leave it empty.')
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         """Keeps the first day it is closed (`closed_on`, "Closed from"): the day given, else today on its clock when its

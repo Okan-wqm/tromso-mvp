@@ -114,8 +114,11 @@ delete is a soft delete. Differences from the source:
   digits, a database check; one whose first or last digit cannot be right is refused with the reason, `farm/organisation.py`, the
   one rule for a Norwegian supplier's number too; one stored before that is kept, asked at the next edit, and keeps the site's
   reports from being ready; it replaces the source's free-text override), its **production form** (juveniles,
-  food fish or broodstock, which decides the reports it owes) and **reports from**, the day its reports are listed
-  as due from (the periods before were filed elsewhere).
+  food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
+  as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
+  (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
+  capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
+  person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
 
 ### Production departments (`/production-departments/`)
 
@@ -5550,7 +5553,9 @@ is asked at every filing, with the answer beside it, until the report is changed
 **Filed late.** Recording a filing stores the deadline and whether it came after it (the day in Oslo); the report and the list say
 "Filed 2 days after its deadline" and a notice owed at once is late 24 hours after it was found (12a-G4: the time typed on
 the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
-owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
+owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report
+warns when the site held more than its permits allow (LAW-8: the month's end, the highest day from January 2027 on;
+`farm/stock/permitted.py`) or when that figure is not entered on the site, and files nothing of it; its harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per

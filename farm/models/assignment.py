@@ -214,7 +214,9 @@ class TargetedAssignment(AuditedModel):
             elif self.batch_id and self.batch.species_id != subject.species_id:
                 errors['batch'] = str(self.OTHER_SPECIES) % {
                     'batch': self.batch.code, 'species': self.batch.species, 'protocol_species': subject.species}
-            elif self.unit_id and not self.batch_id and self.valid_from is not None:
+            elif stored is not None and (gained := self._gained(stored)) is not None and 'valid_until' not in errors:
+                errors.update(self._reopened(subject, gained))
+            if not errors and self.unit_id and not self.batch_id and self.valid_from is not None:
                 other = self._other_species(subject, self._asked_days(stored, changed))
                 if other is not None:
                     day, species = other
@@ -223,6 +225,29 @@ class TargetedAssignment(AuditedModel):
                         'date': formats.date_format(day, 'DATE_FORMAT'), 'protocol_species': subject.species}
         if errors:
             raise ValidationError(errors)
+
+    def _gained(self, stored):
+        """The first day a stored row gains by a later last day; None when it gains none."""
+        if stored.valid_until is None or (self.valid_until is not None and self.valid_until <= stored.valid_until):
+            return None
+        return stored.valid_until + timedelta(days=1)
+
+    def _reopened(self, subject, gained):
+        """The refusals of a stored row that ended and is given a later last day (FED-7): the days it gains (from `gained`)
+        are new days of its table as a new row's are, so they start inside the correction window, as `farm.forms.assignment
+        .within_window` asks of a first day, and the table is active. A row that ended by a slip of yesterday is opened
+        again; one that ended months ago is not (it changed the rations of days nobody may enter a feeding on any more, by a
+        table that had been retired)."""
+        from farm.feeding.assignments import places
+        from farm.stock.dates import earliest, too_old
+        errors = {}
+        units = places(self.unit if self.unit_id else None, self.batch if self.batch_id else None)
+        if gained < max((earliest(unit) for unit in units), default=earliest()):
+            errors['valid_until'] = too_old(gettext('A row that ended more than %(days)d days ago is not opened again: assign '
+                                                    'it anew from a later day.'))
+        if subject.status != ProtocolStatus.ACTIVE:
+            errors[self.SUBJECT] = str(self.ONLY_ACTIVE) % {'status': str(subject.get_status_display()).lower()}
+        return errors
 
     def _covered_days(self, first_day, until):
         """The days a unit row from `first_day` until `until` is compared with the fish on: those it covers up to today,

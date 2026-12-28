@@ -166,8 +166,8 @@ MedicineWithdrawalFormSet = forms.inlineformset_factory(
 HEALTH_EVENT_FORM_TABS = [
     ('event', _('Event'), ['site', 'units', 'date', 'kind', 'signs']),
     ('diagnosis', _('Diagnosis'), ['diagnosis', 'confirmation']),
-    ('examination', _('Examination'), ['examined_by', 'vet', 'lab', 'lab_reference', 'findings',
-                                       'recommendations']),
+    ('examination', _('Examination'), ['examined_by', 'vet', 'assessed_on', 'reassessed_on', 'lab',
+                                       'lab_reference', 'findings', 'recommendations']),
     ('closing', _('Closing'), ['closed_on', 'outcome']),
 ]
 
@@ -187,13 +187,19 @@ class HealthEventForm(TabbedForm):
         model = HealthEvent
         fields = tab_fields(HEALTH_EVENT_FORM_TABS)
         field_classes = {'units': UnitsChoice}
-        widgets = {'date': DATE, 'closed_on': DATE, 'findings': NOTES, 'recommendations': NOTES, 'outcome': NOTES}
+        widgets = {'date': DATE, 'closed_on': DATE, 'assessed_on': DATE, 'reassessed_on': DATE, 'findings': NOTES,
+                   'recommendations': NOTES, 'outcome': NOTES}
         help_texts = {
             'units': _('Leave all unticked when it concerns the whole site.'),
             'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion '
                            '(dyrehelseforskriften § 7): the event’s page offers to start the notice.'),
             'examined_by': _('The vet or fish-health biologist, or who observed it.'),
             'vet': _('A supplier of veterinary and fish health services (Purchasing › Suppliers).'),
+            'assessed_on': _('The day a vet or fish-health biologist assessed the whole site: as soon as possible when mortality '
+                             'is abnormal, the fish show other signs of disease, or they grow much less, and nobody knows why '
+                             '(dyrehelseforskriften § 7).'),
+            'reassessed_on': _('If it goes on without a clear cause: a new assessment within 14 days. If the cause is still '
+                               'unclear after it, Mattilsynet is to be told at once: the notice is then on the due list.'),
             'lab': _('A supplier of laboratory analyses.'),
         }
 

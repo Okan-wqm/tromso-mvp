@@ -4,7 +4,7 @@
 {% if events %}
 <p class="op-meta">{% trans "Open health events" %}</p>
 <ul class="op-lines" role="list">
-  {% for event in events %}<li>{{ event.date|date:"DATE_FORMAT" }} · {{ event }}{% if event.pk in notify %} · <strong class="over-text">{% trans "Notify Mattilsynet" %}</strong>{% endif %}</li>{% endfor %}
+  {% for event in events %}<li>{{ event.date|date:"DATE_FORMAT" }} · {{ event }}{% if event.pk in notify %} · <strong class="over-text">{% trans "Notify Mattilsynet" %}</strong>{% endif %}{% if event|assessment_asked %}<span class="row-sub">{{ event|assessment_asked }}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}
 {% if treatments_url or treatments_shown %}

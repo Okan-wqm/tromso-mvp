@@ -20,7 +20,7 @@ from django.db.models import Exists, OuterRef, Prefetch, Q
 from core import sealing
 from core.platform import correction_window_days
 
-from farm.health import diseases, notices
+from farm.health import assessment, diseases, notices
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
@@ -496,21 +496,19 @@ def _diseases(today, existing, rows):
 
 
 def _unexplained(today, existing, rows):
-    """A welfare notice for an increased-mortality event still unexplained after the 14 days the regulation gives for the
-    vet's reassessment (§ 7 second paragraph: notify as soon as practicable when the cause is still unclear after it). The
-    records model it as a health event of the kind increased mortality with no diagnosis and not closed: giving the event a
-    diagnosis, or closing it with its outcome, says the cause is clear and ends the duty. The system holds no field for
-    the reassessment itself, only these two ways to say it is explained. Other signs of disease and a reduced production
-    rate, which the paragraph also names, are not events the records hold. Returns those whose 14 days have not passed,
-    {site id: [event]}: the notice may be owed before (once the second assessment leaves the cause unclear), which the site's
-    line says (`_still_unclear`)."""
-    events = list(HealthEvent.objects.filter(kind=HealthEvent.Kind.MORTALITY, diagnosis='', closed_on__isnull=True)
-                  .select_related('site'))
+    """A welfare notice for an event whose cause is still unclear after its second assessment (§ 7 second paragraph: notify as
+    soon as practicable; farm/health/assessment.py): from the day the event says it was assessed again, whatever its kind
+    (the paragraph names other signs of disease and a reduced production rate too), and an increased mortality from the end
+    of the 14 days the regulation gives for it. Giving the event a diagnosis, or closing it with its outcome, says the cause
+    is clear and ends the duty. Returns the mortalities whose second assessment is still to come, {site id: [event]}: the
+    site's line says what is asked of them (`_still_unclear`)."""
+    events = list(HealthEvent.objects.filter(Q(kind=HealthEvent.Kind.MORTALITY) | Q(reassessed_on__isnull=False),
+                                             diagnosis='', closed_on__isnull=True).select_related('site'))
     told, assessing = notices.told(events) or {}, {}
     for event in reversed(events):                          # the oldest first
         if event.pk in told or event.site.reports_from is None or event.date < event.site.reports_from:
             continue
-        if event.date > today - timedelta(days=compute.notices.REASSESS_DAYS):
+        if assessment.owed_from(event) > today:
             assessing.setdefault(event.site_id, []).append(event)
             continue
         row = _row(ReportKind.WELFARE, event.site, None, today, existing, event)
@@ -521,11 +519,10 @@ def _unexplained(today, existing, rows):
 
 def _still_unclear(event):
     """What § 7 second paragraph asks of an increased mortality with no cause yet, and when its notice is owed."""
-    return _('The increased mortality of %(day)s has no cause yet: a vet or fish-health biologist assesses it as soon as '
-             'possible, and again by %(by)s. If the cause is still unclear after that, notify Mattilsynet at once, also before that '
-             'day: “Start one”, and choose the event. When the cause is known, give the event its diagnosis or close it '
-             '(Operations › Health).') % {
-        'day': shown_date(event.date), 'by': shown_date(event.date + timedelta(days=compute.notices.REASSESS_DAYS))}
+    return _('The increased mortality of %(day)s has no cause yet. %(asked)s If the cause is still unclear after the second one, '
+             'notify Mattilsynet at once, also before that day: give the event the day of the second assessment, and its notice is '
+             'due here. When the cause is known, give the event its diagnosis or close it (Operations › Health).') % {
+        'day': shown_date(event.date), 'asked': assessment.asked(event)}
 
 
 @sealing.reads_as_system('the regulatory due list')

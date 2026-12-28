@@ -639,6 +639,9 @@ class HealthEvent(AuditedModel):
         kept=ngettext_lazy('%(count)d health event names it: keep “%(category)s” ticked.',
                            '%(count)d health events name it: keep “%(category)s” ticked.', 'count'),
     )
+    # the two assessments § 7 second paragraph asks of an unexplained mortality (farm/health/assessment.py; LAW-13)
+    assessed_on = models.DateField(_('Assessed on'), null=True, blank=True)
+    reassessed_on = models.DateField(_('Assessed again on'), null=True, blank=True)
     lab = SupplierLink(
         Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name='lab_results',
         category=SupplyCategory.LABORATORY, verbose_name=_('Laboratory'),
@@ -673,6 +676,13 @@ class HealthEvent(AuditedModel):
             models.CheckConstraint(condition=Q(closed_on__isnull=True) | Q(closed_on__gte=F('date')),
                                    name='chk_health_events_closed_on',
                                    violation_error_message=_('An event is closed on or after its date.')),
+            models.CheckConstraint(condition=Q(assessed_on__isnull=True) | Q(assessed_on__gte=F('date')),
+                                   name='chk_health_events_assessed_on',
+                                   violation_error_message=_('An event is assessed on or after its date.')),
+            models.CheckConstraint(
+                condition=Q(reassessed_on__isnull=True) | Q(assessed_on__isnull=False, reassessed_on__gte=F('assessed_on')),
+                name='chk_health_events_reassessed_on',
+                violation_error_message=_('The second assessment comes after the first: give both days.')),
             _void_rule('health_events'),
         ]
         indexes = [models.Index(fields=['date'])]
@@ -689,6 +699,16 @@ class HealthEvent(AuditedModel):
             errors['confirmation'] = ValidationError(_('Is the diagnosis suspected or confirmed?'))
         elif self.confirmation and not self.diagnosis:
             errors['confirmation'] = ValidationError(_('Without a diagnosis there is nothing to confirm.'))
+        if self.assessed_on and self.date and self.assessed_on < self.date:
+            errors['assessed_on'] = ValidationError(_('An event is assessed on or after its date.'))
+        if self.reassessed_on and (not self.assessed_on or self.reassessed_on < self.assessed_on):
+            errors['reassessed_on'] = ValidationError(_('The second assessment comes after the first: give both days.'))
+        for name in ('assessed_on', 'reassessed_on'):
+            # a second assessment still to come would owe the notice, and a first one say the vet has been, already now
+            if name not in errors and getattr(self, name) and self.site_id:
+                from ..stock.dates import site_today
+                if getattr(self, name) > site_today(self.site):
+                    errors[name] = ValidationError(_('The date cannot be in the future.'))
         if self.closed_on and self.date and self.closed_on < self.date:
             errors['closed_on'] = ValidationError(_('An event is closed on or after its date.'))
         elif self.closed_on and self.site_id:

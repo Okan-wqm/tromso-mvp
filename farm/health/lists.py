@@ -15,7 +15,7 @@ from core import listprops as L
 from core.templatetags.dates import site_clock
 
 from .. import words
-from . import notices as registry
+from . import assessment, notices as registry
 from ..templatetags.health import event_voidable, told_of
 from ..templatetags.stock import fish
 
@@ -84,7 +84,8 @@ def events(view, objects, context):
                                       labelled=True))
         units = [unit.code for unit in event.units.all()]
         examined = [event.vet.name if event.vet else '',
-                    (event.lab.name + (f' · {event.lab_reference}' if event.lab_reference else '')) if event.lab else '']
+                    (event.lab.name + (f' · {event.lab_reference}' if event.lab_reference else '')) if event.lab else '',
+                    assessment.asked(event) or assessment.recorded(event)]
         rows.append(L.row(event.pk, {
             'date': L.cell(formats.date_format(event.date, 'DATE_FORMAT'),
                            chips=[L.chip('neutral', str(words.VOIDED))] if event.is_deleted else ()),

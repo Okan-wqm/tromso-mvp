@@ -5,7 +5,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django import template
 
 from ..handling import withdrawal as registry
-from ..health import notices, withdrawal
+from ..health import assessment, notices, withdrawal
 from ..stock.dates import earliest, site_earliest
 from .stock import DASH, number
 
@@ -38,6 +38,18 @@ def told_of(told, event):
 def told_otherwise(told, event):
     """What Mattilsynet was told of the event instead of its diagnosis (farm.health.notices), or ''."""
     return notices.told_otherwise(told, event)
+
+
+@register.filter
+def assessment_asked(event):
+    """What § 7 still asks of an event with no cause yet (farm.health.assessment), or ''."""
+    return assessment.asked(event)
+
+
+@register.filter
+def assessment_recorded(event):
+    """The days a health event was assessed on (farm.health.assessment), or ''."""
+    return assessment.recorded(event)
 
 
 @register.filter

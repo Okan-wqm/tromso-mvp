@@ -871,6 +871,12 @@ def operations_of(batch):
     return StockMovement.objects.filter(batch=batch).values('operation')
 
 
+def operations_named(pks):
+    """{str(operation id): StockOperation, with its lines and their units} of these operations, voided ones too, as whoever is
+    looking may read them: for a record that names an operation."""
+    return {str(each.pk): each for each in StockOperation.all_objects.filter(pk__in=list(pks)).prefetch_related(lines_with_units())}
+
+
 def lines_with_units(path='movements'):
     """The prefetch of the lines of operations with each line's unit, its site and clock: for a page that names operations
     (`path`: where the lines stand from the row it reads)."""

@@ -285,7 +285,9 @@ class Batch(AuditedModel):
         verbose_name_plural = _('batches')
         constraints = [
             # Never reused, not even the number of a voided batch: the history keeps pointing at one batch.
-            models.UniqueConstraint(fields=['code'], name='uq_batches_code'),
+            models.UniqueConstraint(
+                fields=['code'], name='uq_batches_code',
+                violation_error_message=_('This batch number was taken meanwhile: save again for the next one.')),
             models.CheckConstraint(condition=Q(code__regex=r'^B-[0-9]{4}-[0-9]{3,}$'), name='chk_batches_code'),
             models.CheckConstraint(condition=Q(input_stage__in=InputStage.values), name='chk_batches_stage'),
             models.CheckConstraint(condition=Q(origin__in=Origin.values), name='chk_batches_origin'),

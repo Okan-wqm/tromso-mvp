@@ -10,6 +10,7 @@ from core.softdelete import plan_delete
 from farm.models import ProductionDepartment, Site
 
 from ..models import OfficeDepartment
+from ..units import token
 from .helpers import HrTestCase, fields_of, user
 from core.testing import delete_confirmed
 
@@ -24,6 +25,9 @@ def data(site=None, **overrides):
 class OfficeDepartmentTestCase(HrTestCase):
     def setUp(self):
         super().setUp()
+        # HR administration, as its preset gives it: the department verbs and Everyone (who a department stands under and who
+        # manages it is theirs to choose, WhoNamesTheManagerTests)
+        self.user.groups.add(role('Everyone', 'all_employee'))
         self.bergen = Site.objects.create(name='Bergen', code='BG')
 
     def make(self, **fields):
@@ -96,6 +100,40 @@ class RoundTripTests(OfficeDepartmentTestCase):
         gone.save()
         form = self.client.get(reverse('hr:officedepartment_create')).context['form']
         self.assertNotIn(gone, form.fields['manager'].queryset)
+
+
+class WhoNamesTheManagerTests(OfficeDepartmentTestCase):
+    """The manager reaches the people of a department and of those below it, so a role that may only edit departments gives
+    nobody that reach: not by naming the manager, and not by putting the department under one they manage (hr D3)."""
+
+    def setUp(self):
+        super().setUp()
+        self.editor = user('editor', 'view_officedepartment', 'add_officedepartment', 'change_officedepartment')
+        self.own = self.make(name='Archive', code='ARC', manager=self.editor)
+        self.finance = self.make()
+        self.client.force_login(self.editor)
+
+    def test_an_editor_of_departments_names_neither_the_manager_nor_the_parent(self):
+        url = reverse('hr:officedepartment_edit', args=[self.finance.pk])
+        form = self.client.get(url).context['form']
+        self.assertEqual((form.fields['manager'].disabled, form.fields['parent'].disabled), (True, True))
+        self.client.post(url, data(self.bergen, name='Finance and pay', manager=str(self.editor.pk),
+                                   parent=str(self.own.pk), version='1'))
+        self.finance.refresh_from_db()
+        self.assertEqual((self.finance.name, self.finance.manager, self.finance.parent), ('Finance and pay', None, None))
+
+    def test_a_new_department_of_theirs_has_no_manager_yet(self):
+        self.client.post(reverse('hr:officedepartment_create'),
+                         data(self.bergen, name='Post room', code='POS', manager=str(self.editor.pk), parent=str(self.own.pk)))
+        made = OfficeDepartment.objects.get(code='POS')
+        self.assertEqual((made.manager, made.parent), (None, self.own))
+
+    def test_a_holder_of_everyone_names_both(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('hr:officedepartment_edit', args=[self.finance.pk]),
+                         data(self.bergen, manager=str(self.editor.pk), parent=str(self.own.pk), version='1'))
+        self.finance.refresh_from_db()
+        self.assertEqual((self.finance.manager, self.finance.parent), (self.editor, self.own))
 
 
 class ConstraintTests(OfficeDepartmentTestCase):

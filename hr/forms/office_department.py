@@ -36,7 +36,7 @@ class OfficeDepartmentForm(CodedFormMixin, TabbedForm):
             'description': forms.Textarea(attrs={'rows': 3}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
         adding = self.instance._state.adding
         self.fields['parent'].queryset = OfficeDepartment.objects.all()
@@ -48,6 +48,14 @@ class OfficeDepartmentForm(CodedFormMixin, TabbedForm):
         self.fields['manager'].queryset = get_user_model().objects.filter(
             Q(is_active=True) | Q(pk=self.instance.manager_id)).order_by('username')
         self.fields['manager'].empty_label = _('No manager')
+        # The Manager reaches the department's people and those of every department below it, so whoever may only edit
+        # departments names neither the manager nor, once the department is there, what it stands under: they could put
+        # themselves over people their role does not show them. As for a production department (farm/forms).
+        if editor is None or not editor.has_perm('hr.all_employee'):
+            for name in ('manager',) if adding else ('manager', 'parent'):
+                self.fields[name].disabled = True
+                self.fields[name].help_text = _('Decides whose people a person sees: chosen by those whose role has '
+                                                'Everyone on Employees.')
 
     def clean(self):
         cleaned = super().clean()

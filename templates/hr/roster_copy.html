@@ -1,0 +1,36 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} Copying a week of the Shift schedule (hr.views.copy_week): the week it goes to, a tick a person, what the rules say of
+   the copied days; nothing saved until Copy the plan. Another week reads it again. {% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block content %}
+<form method="post" action="{{ request.get_full_path }}" class="record-form" novalidate>
+  {% csrf_token %}
+  {% include "hr/_roster_copy_intro.html" %}
+  {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% with field=form.to %}{% include "registration/_field.html" %}{% endwith %}
+  {% if form.offered %}{% with field=form.people %}{% include "registration/_field.html" %}{% endwith %}{% endif %}
+  {% with marked=form.marked %}{% if marked %}
+  <h3 class="panel-title">{% trans "What the rules say of the copied days" %}</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "What the marks say" %}</th></tr></thead>
+      <tbody>
+        {% for row, sentences in marked %}
+        <tr>
+          <td><span class="row-title">{{ row.employee.full_name }}</span>{% if row.blocks %}<span class="row-sub">{% trans "Not ticked: this stops the copy" %}</span>{% endif %}</td>
+          <td>{% for sentence in sentences %}<span class="row-sub">{{ sentence }}</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}{% endwith %}
+  <div class="form-actions">
+    <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
+    <button type="submit" class="button button-inline"{% if not form.offered %} disabled{% endif %}>{% trans "Copy the plan" %}</button>
+  </div>
+</form>
+{% endblock %}

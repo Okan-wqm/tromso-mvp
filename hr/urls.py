@@ -25,6 +25,7 @@ def pages(root, mount=None):
         route('hours/', views.hours_worked, 'hours'),
         route('today/clock-<str:direction>/', views.punch, 'punch'),
         route('schedule/plan/', views.plan, 'roster_plan'),
+        route('schedule/copy/', views.copy_week, 'roster_copy'),
         route('leave/<uuid:pk>/approve/', views.approve, 'leaverequest_approve'),
         route('leave/<uuid:pk>/reject/', views.reject, 'leaverequest_reject'),
         route('leave/<uuid:pk>/cancel/', views.cancel, 'leaverequest_cancel'),

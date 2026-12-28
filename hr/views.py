@@ -15,13 +15,14 @@ from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_POST
 
 from core import csvfile, dialogs, navigation, query, stack
-from core.crud import done, mount_of, mounted_name
+from core.crud import DRAFT, done, mount_of, mounted_name
 from core.dates import read_day
 from core.ui import is_next
 from core.widgets import NONE
 from farm.stock.dates import site_today
 
 from . import leave, read, rules, scope, services, units
+from .forms.roster import CopyWeekForm, week_said
 from .models import Employee, Shift
 
 OFF, CLEAR = 'off', 'clear'
@@ -112,6 +113,48 @@ def plan(request):
     for employee, finding in warnings:
         messages.warning(request, f'{employee}: {rules.text(finding)}')
     return redirect(target)
+
+
+def copy_week(request):
+    """Copy the plan of a week (`?week=`, any day of it; `?department=`, as the schedule's own address) to another: what would
+    be copied, for whom, what is left out and what the rules say, shown first; then all of it for the people ticked, or
+    nothing (hr.services.copy_week)."""
+    if not all(request.user.has_perm(permission) for permission in services.COPY_PERMISSIONS):
+        raise PermissionDenied
+    from .resources import ShiftAssignmentResource
+    start = rules.monday(read_day(request.GET.get('week')) or site_today(None))
+    department, realm = units.find(request.GET.get('department', '')), scope.realm_for(request)
+    schedule = _here(request, 'hr:shiftassignment_list')
+
+    def of(monday):
+        """The schedule's address on a week, of the same department."""
+        kept = {'week': monday.isoformat(), **({'department': request.GET['department']} if department is not None else {})}
+        return f'{schedule}?{urlencode(kept)}'
+
+    form = CopyWeekForm(request.POST if request.method == 'POST' else None, start=start,
+                        read=lambda to: services.week_copy(request.user, start, to, department, realm))
+    sent = request.method == 'POST' and DRAFT not in request.POST
+    if sent and form.is_valid():
+        people = {uuid.UUID(value) for value in form.cleaned_data['people']}
+        try:
+            count, warnings = services.copy_week(request.user, start, form.cleaned_data['to'], people, department, realm)
+        except ValidationError as error:
+            form.add_error(None, error.messages)
+        except IntegrityError:
+            form.add_error(None, _('Someone planned one of these days at the same time. Look at the week again.'))
+        else:
+            messages.success(request, ngettext('%(count)d day planned.', '%(count)d days planned.', count) % {'count': count})
+            if warnings:
+                messages.warning(request, ngettext(
+                    'The rules mark %(count)d thing in what was copied: read it under the schedule.',
+                    'The rules mark %(count)d things in what was copied: read them under the schedule.',
+                    len(warnings)) % {'count': len(warnings)})
+            return done(request, of(form.cleaned_data['to']))
+    mount = mount_of(request)
+    return dialogs.page(request, 'hr/roster_copy.html', {
+        'form': form, 'heading': _('Copy the plan of a week'), 'group': ShiftAssignmentResource.group(mount),
+        'title': ShiftAssignmentResource.title(mount), 'copied': week_said(start),
+        'department': department, 'back_url': of(start)}, refused=sent)
 
 
 # ---- leave: decide and cancel -------------------------------------------------------------------------------------

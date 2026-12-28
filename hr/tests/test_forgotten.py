@@ -382,7 +382,7 @@ class ClosingTests(ForgottenTestCase):
         before = ago(4)
         entered = punch(self.in_a, at(4, day=before), at(5, day=before), via='entered', note='Forgot')
         clocked = punch(self.in_a, at(6, day=before), at(7, day=before))
-        needed = 'Needed when you change a time: why it was corrected. It is not shown in the log.'
+        needed = 'Needed when you change a time: why it was corrected. The person reads it; it is not shown in the log.'
         for url, required in ((reverse('hr:production_attendancerecord_create'), True),
                               (reverse('hr:production_attendancerecord_edit', args=[entered.pk]), True),
                               (reverse('hr:production_attendancerecord_edit', args=[clocked.pk]), False)):

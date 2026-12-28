@@ -33,7 +33,7 @@ class AttendanceRecordForm(TabbedForm):
     class Meta:
         model = AttendanceRecord
         fields = tab_fields(TABS)
-        help_texts = {'note': _('Why the time was entered or corrected: it is not shown in the log.')}
+        help_texts = {'note': _('Why the time was entered or corrected. The person reads it; it is not shown in the log.')}
         widgets = {'note': forms.TextInput()}
 
     def __init__(self, *args, user=None, realm=None, **kwargs):
@@ -51,7 +51,7 @@ class AttendanceRecordForm(TabbedForm):
         if self.instance._state.adding or self.instance.via == AttendanceRecord.Via.ENTERED:
             note.required, note.error_messages['required'] = True, _('Say why the time was entered by hand.')
         else:
-            note.help_text = _('Needed when you change a time: why it was corrected. It is not shown in the log.')
+            note.help_text = _('Needed when you change a time: why it was corrected. The person reads it; it is not shown in the log.')
         if not self.instance._state.adding and not self.is_bound:
             for name in ('clock_in', 'clock_out'):
                 moment = getattr(self.instance, name)

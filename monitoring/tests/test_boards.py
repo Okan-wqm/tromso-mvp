@@ -15,9 +15,10 @@ from core.models import AuditLog
 from core.softdelete import plan_delete
 from farm.models import Tank
 from farm.tests.helpers import rows_data
+from farm.tests.test_stock import make_unit
 
 from .. import read
-from ..forms import BoardUnitForm, MonitorBoardForm
+from ..forms import BoardUnitForm, BoardUnitFormSet, MonitorBoardForm
 from ..models import MonitorBoard, MonitorBoardUnit
 from . import MonitoringCase
 from ..cards.builtin import DETAILED, SIMPLE
@@ -240,6 +241,16 @@ class CardsListTests(BoardCase):
         self.save_units(board, [{'unit': str(self.p1.pk), 'template': str(SIMPLE)}])
         self.assertEqual([row.unit.code for row in board.rows.all()], ['P-01'])
         self.assertEqual(AuditLog.objects.filter(entity_id=str(board.pk), action='update').count(), 2)
+
+    def test_a_board_takes_as_many_cards_as_its_limit_says(self):
+        """core.formsets bounds what a request may make the server build: the largest real board stays inside it."""
+        most, board = BoardUnitFormSet.max_num, self.board('Whole farm')
+        units = [make_unit(f'LIM-{number}', self.t1.production_department) for number in range(most + 1)]
+        rows = [{'unit': str(unit.pk), 'template': ''} for unit in units]
+        self.assertEqual(self.save_units(board, rows[:most]).status_code, 302)
+        self.assertEqual(board.rows.count(), most)
+        self.assertContains(self.save_units(board, rows, initial=0), 'A board has at most 200 cards.')
+        self.assertEqual(board.rows.count(), most)
 
     def test_one_card_per_unit_a_stale_list_and_a_template_that_is_not_one_are_refused(self):
         board = self.board('Wall')

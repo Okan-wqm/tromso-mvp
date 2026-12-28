@@ -55,7 +55,8 @@ reports, personal data). EU-only processing is a paid option.
 4. `farm.env`: `HTTPS_BIND=127.0.0.1`, `HTTP_BIND=127.0.0.1` (nothing published to the internet),
    `PROXY_REAL_IP_FROM=<EDGE_SUBNET>`, `PROXY_REAL_IP_HEADER=CF-Connecting-IP` (the rate limits, and the forms and
    uploads one address may have under way, then count each real client, not the tunnel), `PROXY_ADMIN_ALLOW=all`.
-5. `dc --profile cloudflare up -d`. The firewall keeps 443 and 80 closed.
+5. `dc --profile cloudflare up -d`. The firewall keeps 443 and 80 closed. The heartbeat fails (`client address`) while the
+   tunnel runs and the two `PROXY_REAL_IP_*` lines are not in force: every person would share one address's limits.
 6. Check from outside: the address shows Cloudflare's login first, then the second factor, then the farm's sign-in.
 
 Kept outside Cloudflare: the sensors (below), the heartbeat ([monitoring.md](monitoring.md)), the alarm worker and the
@@ -69,7 +70,7 @@ The sign-in page faces the internet with a password as its only factor. The rele
 `farm.env` says `PUBLIC_ACCESS_ACCEPTED=1`. It cannot see a provider that forwards a public address to the server's own
 private one: the `nmap` check below does. If ever chosen: `PUBLIC_ACCESS_ACCEPTED=1` with the reason in the farm's
 record, Let's Encrypt (DNS-01), the
-proxy's rate limits, `PROXY_ADMIN_ALLOW` left at 127.0.0.1/32, and an allowlist of the farm's fixed addresses in the
+proxy's rate limits and the firewall's of connections per address (`PROXY_CONNECTIONS_PER_ADDRESS`), `PROXY_ADMIN_ALLOW` left at 127.0.0.1/32, and an allowlist of the farm's fixed addresses in the
 `DOCKER-USER` chain (ufw does not see published ports: [install.md](install.md)).
 
 ## Sensors: MQTT over TLS inside the VPN

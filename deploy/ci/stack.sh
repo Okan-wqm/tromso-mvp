@@ -16,7 +16,7 @@
 #            days and baseline written and all removed
 #   smoke    deploy/ci/smoke.py: HTTPS, redirects, headers, hashed static files and their cache, the sign-in, every page
 #            reachable from the home page answered without a server error, the sign-in rate limit, uploads never finished,
-#            and no searched word in the proxy's log
+#            no searched word in the proxy's log, a library file whole and in part, the uploads' own address refused
 #   heartbeat  scripts/heartbeat.sh green; then red and green again, each for its own real failure: a WAL segment that
 #            cannot be archived; a job of the jobs' loop failing (named, then the container unhealthy); a TimescaleDB job
 #            that failed, one late with the scheduler stopped, and one running past the late limit (green while it runs
@@ -198,7 +198,7 @@ except OSError as error:                                  # no name, no route, n
     else way=shut; fi
     way_line="$1 -> udp $2:53 $way ($got; question id $id, $sent packet(s) of it left by $uplink)"
   }
-  # The two DOCKER-USER rules, put in by deploy/scripts/docker-user-rules.sh as docs/ops/install.md has the host do it
+  # The DOCKER-USER rules, put in by deploy/scripts/docker-user-rules.sh as docs/ops/install.md has the host do it
   # (from the farm's settings; twice, as every Docker start does: never a duplicate; --check fails before, passes after),
   # then a capture on the runner's own uplink of everything sent from the proxy's and the broker's networks while every
   # probe runs. Those networks are not masqueraded, so a packet of theirs would leave with its own source address:
@@ -207,27 +207,30 @@ except OSError as error:                                  # no name, no route, n
   uplink=$(ip -4 route show default | awk '{print $5; exit}')
   front=$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' farm-ci_front)
   edge=$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' farm-ci_mqtt-edge)
-  # A fresh runner has neither rule, so --check must fail here and name both subnets: its "FAIL" lines are the
-  # expected outcome, printed as such; a --check that passes, or names other than these two, fails the step.
-  say "--check before the rules are in: refused, naming both networks (expected)"
+  # A fresh runner has none of them, so --check must fail here and name both subnets and the limit of connections: its
+  # "FAIL" lines are the expected outcome, printed as such; a --check that passes, or names other than these three, fails
+  # the step.
+  say "--check before the rules are in: refused, naming both networks and the limit (expected)"
   local before
   if before=$(sudo sh deploy/scripts/docker-user-rules.sh --check "$ENV_FILE" 2>&1); then
     echo "$before"; echo "FAIL: --check passed with no rule"; exit 1
   fi
   echo "$before" | sed 's/^/expected: /'
   local missing="FAIL  DOCKER-USER has no rule for %s: the way out of its network is open"
-  # compared as text, word for word (no pattern): exactly these two lines, in the script's order (front, then edge)
-  [ "$before" = "$(printf "$missing\n$missing" "$front" "$edge")" ] \
-    || { echo "FAIL: --check did not name exactly $front and $edge"; exit 1; }
-  echo "ok    --check refused with no rule in, naming $front and $edge"
+  local unlimited="FAIL  DOCKER-USER has no limit of 500 connections for one address to the proxy (%s)"
+  # compared as text, word for word (no pattern): exactly these three lines, in the script's order (front, edge, the limit)
+  [ "$before" = "$(printf "$missing\n$missing\n$unlimited" "$front" "$edge" "$front")" ] \
+    || { echo "FAIL: --check did not name exactly $front, $edge and the limit"; exit 1; }
+  echo "ok    --check refused with no rule in, naming $front, $edge and the limit"
   say "the rules put in twice (as every Docker start does), then --check passes"
   sudo sh deploy/scripts/docker-user-rules.sh "$ENV_FILE"
   sudo sh deploy/scripts/docker-user-rules.sh "$ENV_FILE"
   sudo sh deploy/scripts/docker-user-rules.sh --check "$ENV_FILE"
   sudo iptables -S DOCKER-USER
   for net in "$front" "$edge"; do
-    [ "$(sudo iptables -S DOCKER-USER | grep -c -- "-s $net ")" = 1 ] || { echo "FAIL: the rule for $net is not there once"; exit 1; }
+    [ "$(sudo iptables -S DOCKER-USER | grep -c -- "^-A DOCKER-USER -s $net ")" = 1 ] || { echo "FAIL: the rule for $net is not there once"; exit 1; }
   done
+  [ "$(sudo iptables -S DOCKER-USER | grep -c -- "-d $front .*--connlimit-above 500 ")" = 1 ] || { echo "FAIL: the limit of connections is not there once"; exit 1; }
   sudo tcpdump -i "$uplink" -n -U -w "$capture" "src net $front or src net $edge" > "$T/tcpdump.log" 2>&1 &
   local capturing=$!
   for _ in $(seq 1 20); do grep -q 'listening on' "$T/tcpdump.log" && break; sleep 0.5; done
@@ -402,6 +405,13 @@ smoke() {
   lines=$("${DC[@]}" logs --no-color proxy 2>&1)
   grep -q 'GET /knowledge/library/?\.\.\. HTTP' <<< "$lines" || { echo "FAIL: the search is not in the proxy's log"; exit 1; }
   if grep -q 'smoke-words-no-log-keeps' <<< "$lines"; then echo "FAIL: the proxy's log holds the words of a search"; exit 1; fi
+  say "the proxy's own address of the uploads answers nobody, for a file that is there and that it can read"
+  local stored status
+  stored=$("${DC[@]}" exec -T -u nginx proxy sh -c 'cd /srv/media && find . -type f -name "*.pdf" | head -n 1 && cat $(find . -type f) > /dev/null')
+  [ -n "$stored" ] || { echo "FAIL: the proxy sees no uploaded file"; exit 1; }
+  status=$(curl -s --cacert "$SECRETS_DIR/proxy-ca/ca.crt" -o /dev/null -w '%{http_code}' "https://$HOST/media/${stored#./}")
+  [ "$status" = 404 ] || { echo "FAIL: /media/ answered $status"; exit 1; }
+  if "${DC[@]}" exec -T proxy sh -c 'touch /srv/media/x' 2> /dev/null; then echo "FAIL: the proxy may write the uploads"; exit 1; fi
 }
 
 heartbeat() {

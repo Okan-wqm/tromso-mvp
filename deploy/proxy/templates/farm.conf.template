@@ -21,9 +21,11 @@
 #     KNOWLEDGE_MAX_FILE_BYTES). The proxy takes every body in whole before the web server sees any of it: gunicorn has
 #     twelve threads, and one that waits for a slow connection serves nobody. An answer is taken off gunicorn whole too, up
 #     to proxy_max_temp_file_size, however slowly its reader takes it
-#   - what one address may have under way: 20 forms and 4 library uploads being sent, then 429 with words. The spaces they
-#     wait in (compose's tmpfs, a size each: bodies, library downloads, pages) hold what one address may send, and never
-#     each other's
+#   - /media/: an uploaded file is sent from the uploads' volume, never kept a second time, and only when the application
+#     has checked who asks and names it (X-Accel-Redirect, core/sendfile.py); asked for from outside it is 404. A part of it
+#     (Range) is sent the same way, so a phone that lost its link goes on where it stopped
+#   - what one address may have under way: 20 forms and 4 library uploads being sent, then 429 with words. The space they
+#     wait in (compose's tmpfs, with a size) holds what one address may send, and pages wait in one of their own
 #   - a connection silent for 30 s is let go. There is no least speed: a phone on a poor link that gets anything at all
 #     through every 30 s is waited for (the page itself gives an upload ten minutes, frontend/save.ts: 10 MB at 140 kbit/s)
 #   - the client's address: behind Cloudflare Tunnel the proxy believes PROXY_REAL_IP_HEADER (CF-Connecting-IP) from
@@ -129,9 +131,19 @@ server {
         add_header X-Content-Type-Options nosniff always;
     }
 
-    # Uploaded files are never static: the view that checks who asks sends them (knowledge.views.document_file).
+    # Uploaded files, for the application's answers only. nginx keeps the type, the name, the caching and the cookies of the
+    # answer that names one and drops the rest, so each other header the application sends is passed on here.
     location /media/ {
-        return 404;
+        internal;
+        alias /srv/media/;
+        add_header Content-Language $upstream_http_content_language always;
+        add_header Content-Security-Policy $upstream_http_content_security_policy always;
+        add_header Cross-Origin-Opener-Policy $upstream_http_cross_origin_opener_policy always;
+        add_header Referrer-Policy $upstream_http_referrer_policy always;
+        add_header Strict-Transport-Security $upstream_http_strict_transport_security always;
+        add_header Vary $upstream_http_vary always;
+        add_header X-Content-Type-Options $upstream_http_x_content_type_options always;
+        add_header X-Frame-Options $upstream_http_x_frame_options always;
     }
 
     location = /accounts/login/ {
@@ -161,12 +173,10 @@ server {
         include /etc/nginx/conf.d/farm-proxy.inc;
     }
 
-    # The library's PDFs: larger uploads, few at a time, and downloads that wait for their reader in a space of their own.
+    # The library's PDFs: larger uploads, few at a time.
     location /knowledge/library/ {
         client_max_body_size 25m;
         limit_conn uploads 4;
-        proxy_temp_path /var/cache/nginx/library_temp;
-        proxy_max_temp_file_size 24m;
         error_page 429 @busy;
         include /etc/nginx/conf.d/farm-proxy.inc;
     }

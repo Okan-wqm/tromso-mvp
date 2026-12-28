@@ -20,17 +20,18 @@ from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils.translation import gettext as _, ngettext
 
-from core import audit, csvfile, navigation, sealing
+from core import csvfile, navigation
 from core.crud import render_page
 from core.dates import company_zone, read_day
 from core.ui import is_next
 
+from ..feeding import read as feeding_read
 from ..health import read as health_read, services
-from ..models import (FeedingRecord, HandlingAcknowledgement, Medicine, StockOperation, Tank, Treatment, WaterMeasurement,
-                      WithdrawalAcknowledgement)
+from ..models import HandlingAcknowledgement, Medicine, Tank, WithdrawalAcknowledgement
 from ..models.handling import AcknowledgedWarning, WithdrawalWarning
 from ..stock import read as stock_read
 from ..stock.dates import shown_date
+from ..water import read as water_read
 from . import passed
 
 PAGE_SIZE = 50
@@ -50,6 +51,7 @@ class Row:
     record_url: str = ''
     batches: tuple = ()       # the codes of the batches it was about
     voided: bool = False
+    source: str = ''          # the key of the course or feeding that held the fish, when the person may read it
 
     @property
     def kind(self):
@@ -145,14 +147,26 @@ def _medicine(medicine):
     return medicine.name, f'{reverse("farm:medicine_list")}?{urlencode({"q": medicine.name})}'
 
 
-# {how the log names it: (the model, what a row of it needs, its words and address, the right its page asks)}
+def _medicines(pks):
+    return {str(each.pk): each for each in Medicine.all_objects.filter(pk__in=list(pks))}
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A kind of record a warning was given for."""
+    read: object              # its area's reader: {str(id): the record}, as whoever is looking may read them
+    said: object              # the record's words and address
+    perm: str                 # the right its page asks for
+    sealed: bool = True       # one of confidential work is hidden: what is not read is said to be that
+
+
+# {how the log names a kind of record (audit.entity_type_of, as the guard stores it): the Kind}
 RECORDS = {
-    StockOperation: (lambda rows: rows.prefetch_related(stock_read.lines_with_units()), _operation, 'farm.view_stockoperation'),
-    Treatment: (lambda rows: rows.select_related('medicine').prefetch_related('units'), _treatment, 'farm.view_treatment'),
-    FeedingRecord: (lambda rows: rows.select_related('feed', 'unit'), _feeding, 'farm.view_feedingrecord'),
-    WaterMeasurement: (lambda rows: rows.select_related('point__unit', 'point__system', 'point__equipment'), _sample,
-                       'farm.view_watermeasurement'),
-    Medicine: (lambda rows: rows, _medicine, 'farm.view_medicine'),
+    'stock operation': Kind(stock_read.operations_named, _operation, 'farm.view_stockoperation'),
+    'treatment': Kind(health_read.named, _treatment, 'farm.view_treatment'),
+    'feeding record': Kind(feeding_read.named, _feeding, 'farm.view_feedingrecord'),
+    'water sample': Kind(water_read.samples_named, _sample, 'farm.view_watermeasurement'),
+    'medicine': Kind(_medicines, _medicine, 'farm.view_medicine', sealed=False),
 }
 
 
@@ -160,19 +174,16 @@ def _records_of(changes):
     """{(the kind of record, its id): the record} of the writes the guard asked about, as whoever is looking may read them:
     one query a kind."""
     found = {}
-    for model, (related, _said, _perm) in RECORDS.items():
-        kind = audit.entity_type_of(model)
-        ids = {row.record_id for row in changes if row.record_type == kind}
+    for name, kind in RECORDS.items():
+        ids = {row.record_id for row in changes if row.record_type == name}
         if ids:
-            found.update({(kind, str(pk)): record for pk, record in
-                          related(getattr(model, 'all_objects', model.objects)).in_bulk(ids).items()})
+            found.update({(name, pk): record for pk, record in kind.read(ids).items()})
     return found
 
 
-def _named(record, user):
-    _related, said, perm = RECORDS[type(record)]
-    words, url = said(record)
-    return words, url if user.has_perm(perm) else ''
+def _named(name, record, user):
+    words, url = RECORDS[name].said(record)
+    return words, url if user.has_perm(RECORDS[name].perm) else ''
 
 
 def _change_record(row, records, user):
@@ -180,8 +191,8 @@ def _change_record(row, records, user):
     (in English, as the log keeps it) for a kind that holds no work of a cell; else that it is confidential."""
     record = records.get((row.record_type, row.record_id))
     if record is not None:
-        return *_named(record, user), getattr(record, 'is_deleted', False)
-    if row.record_type in {audit.entity_type_of(model) for model in RECORDS if sealing.seal_of(model) is not None}:
+        return *_named(row.record_type, record, user), getattr(record, 'is_deleted', False)
+    if row.record_type in RECORDS and RECORDS[row.record_type].sealed:
         return _('A record in confidential work that is not shared with you'), '', False
     return f'{_(row.record_type).capitalize()} · {row.record_label}', '', False
 
@@ -204,18 +215,18 @@ def rows_of(keys, user):
              | {line.batch_id for row in handling.values() if row.operation_id for line in row.operation.movements.all()})
     codes = {pk: batch.code for pk, batch in stock_read.batches_of(about).items()}
     rows = []
-    for (at, table, _pk), ack, said in zip(keys, acks, passed.facts(acks)):
+    for (at, table, _pk), ack, (said, source) in zip(keys, acks, passed.told(acks)):
         about = [ack.batch_id] if ack.batch_id else []
         if table == 'change':
             by, (record, url, voided) = ack.created_by, _change_record(ack, records, user)
         else:
             given = ack.operation or ack.treatment
             by, voided = given.created_by, given.is_deleted
-            record, url = _named(given, user)
+            record, url = _named('stock operation' if ack.operation_id else 'treatment', given, user)
             about = about or (sorted({line.batch_id for line in ack.operation.movements.all()}, key=str)
                               if ack.operation_id else reached.get(ack.treatment_id, ()))
         rows.append(Row(ack, at, by.get_username() if by else 'system', said, record, url,
-                        tuple(sorted(codes[pk] for pk in about if pk in codes)), voided))
+                        tuple(sorted(codes[pk] for pk in about if pk in codes)), voided, source))
     return rows
 
 
@@ -271,5 +282,5 @@ def _file(keys, user):
             yield (_moment(row.at), names(row.by), ack.warning, names(' '.join(row.batches)),
                    (until.isoformat() if until else 'unknown') if withdrawal else '',
                    ('yes' if (ack.approximate if change else ack.withdrawal_approximate) else 'no') if withdrawal else '',
-                   passed.source_of(ack), names(ack.reason if change else ack.withdrawal_reason), *fast, names(row.record),
+                   row.source, names(ack.reason if change else ack.withdrawal_reason), *fast, names(row.record),
                    'yes' if row.voided else 'no')

@@ -2,6 +2,7 @@
 // (static/css/app.css); the popup menus.
 import { bindCollapses } from './collapse.js';
 import { label, required } from './dom.js';
+import { bindCards } from './cards.js';
 import { bindPanel } from './panel.js';
 
 const root = document.documentElement;
@@ -110,3 +111,5 @@ document.addEventListener('keydown', (event) => {
 // The rail's folded parts (Setup): as the person left them.
 bindCollapses(document);
 bindPanel();
+// A phone's lists: a row's warning and its actions in sight.
+bindCards();

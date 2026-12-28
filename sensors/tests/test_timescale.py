@@ -6,6 +6,7 @@ the minute tier) with their policies, exact against a direct computation over th
 and a refresh after raw chunks are dropped keeps the rollups."""
 import json
 import random
+import re
 from datetime import datetime, timedelta, timezone as tz
 
 from django.db import IntegrityError, connection, transaction
@@ -118,14 +119,19 @@ class HypertableTests(TestCase):
 
         from django.conf import settings
         base = Path(settings.BASE_DIR)
-        for path in ('docker-compose.yml', 'scripts/test.sh', '.github/workflows/ci.yml', 'deploy/db/Dockerfile',
-                     'sensors-ingest/tests/run.sh', 'sensors-ingest/e2e/run.sh', 'sensors-ingest/bench/run.sh',
-                     'sensors-ingest/bench/multisource.sh', 'sensors-ingest/simulator/farm-check.sh',
-                     'sensors-ingest/simulator/farm-config.sh'):
+        named = {path.relative_to(base).as_posix(): path.read_text(encoding='utf-8')
+                 for folder in ('.', '.github', 'chemcore', 'deploy', 'scripts', 'sensors-ingest')
+                 for path in (base / folder).glob('*' if folder == '.' else '**/*')
+                 if path.is_file() and (path.suffix in ('.sh', '.yml', '.yaml') or path.name.startswith('Dockerfile'))}
+        started = {path: text for path, text in named.items() if 'timescale/timescaledb' in text}
+        # The go-live stack's upgrade step starts from the release before, to move its data to this one.
+        started['deploy/ci/stack.sh'] = re.sub(r'(?m)^TS_OLD=.*$', '', started['deploy/ci/stack.sh'])
+        self.assertLessEqual({'docker-compose.yml', 'scripts/test.sh', 'scripts/record_test_world.sh', '.github/workflows/ci.yml',
+                              'deploy/db/Dockerfile', 'sensors-ingest/tests/run.sh'}, set(started))
+        for path, text in started.items():
             with self.subTest(path=path):
-                text = (base / path).read_text(encoding='utf-8')
                 self.assertIn(PINNED, text)
-                self.assertNotRegex(text.replace(PINNED, ''), r'timescale/timescaledb:[0-9]')
+                self.assertNotRegex(text.replace(PINNED, ''), r'timescale/timescaledb(-ha)?:[0-9]')
 
     def test_the_orm_writes_and_reads_a_reading_by_its_composite_key(self):
         moment = START + timedelta(minutes=5)

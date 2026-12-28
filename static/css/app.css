@@ -496,6 +496,9 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 
 @media print {
   .rail, .topbar, .ui-bottombar, .scrim { display: none !important; }
+  /* nothing stands under the last line, or the last sheet comes out empty */
+  .shell { display: block; min-height: 0; }
+  .console.console, .console .content.content { padding-bottom: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

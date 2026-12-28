@@ -7,6 +7,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.forms.fields import InvalidJSONInput
+from django.utils.translation import gettext_lazy as _
 
 
 class ChoiceArrayField(ArrayField):
@@ -26,7 +27,7 @@ class ChoiceArrayField(ArrayField):
     def pre_save(self, model_instance, add):
         values = getattr(model_instance, self.attname)
         if values is not None:
-            order = {value: index for index, value in enumerate(choice for choice, _ in self.base_field.flatchoices)}
+            order = {value: index for index, value in enumerate(choice for choice, _label in self.base_field.flatchoices)}
             values = sorted(dict.fromkeys(values), key=lambda value: order.get(value, len(order)))
             setattr(model_instance, self.attname, values)
         return values
@@ -39,6 +40,23 @@ class LinesField(forms.CharField):
 
     def to_python(self, value):
         return super().to_python(value).replace('\r\n', '\n')
+
+
+# How deep the lists and named values of a typed JSON may stand in one another. What the project keeps (a card's layout, a
+# channel's address) needs five; Python's reader and every later reader of the value give up with an error far deeper.
+MOST_NESTED = 20
+NESTED = _('The lists and named values stand in one another more than %(most)d levels deep.')
+
+
+def too_nested(found):
+    """Whether a value read as JSON is nested deeper than MOST_NESTED, looking no deeper than that."""
+    level = [found]
+    for _depth in range(MOST_NESTED):
+        level = [inner for each in level if isinstance(each, (dict, list))
+                 for inner in (each.values() if isinstance(each, dict) else each)]
+        if not level:
+            return False
+    return any(isinstance(each, (dict, list)) for each in level)
 
 
 def _stored(found):
@@ -54,14 +72,27 @@ def _stored(found):
 
 class StoredJSONField(forms.JSONField):
     """JSON typed into a form (a channel's address, a card template's layout): what the database cannot hold is refused as
-    no valid JSON, and shown again as it was typed: read and written anew, half a surrogate pair cannot even be sent."""
+    no valid JSON, and shown again as it was typed: read and written anew, half a surrogate pair cannot even be sent. So is
+    one nested too deep (MOST_NESTED), said in its own words."""
 
     def to_python(self, value):
-        found = super().to_python(value)
+        try:
+            found = super().to_python(value)
+        except RecursionError:                      # deeper than Python itself reads
+            found = None
+            nested = True
+        else:
+            nested = too_nested(found)
+        if nested:
+            raise ValidationError(NESTED, code='nested', params={'most': MOST_NESTED})
         if not _stored(found):
             raise ValidationError(self.error_messages['invalid'], code='invalid')
         return found
 
     def bound_data(self, data, initial):
-        shown = super().bound_data(data, initial)
-        return shown if isinstance(shown, InvalidJSONInput) or _stored(shown) else InvalidJSONInput(data)
+        try:
+            shown = super().bound_data(data, initial)
+            kept = isinstance(shown, InvalidJSONInput) or (not too_nested(shown) and _stored(shown))
+        except RecursionError:
+            kept = False
+        return shown if kept else InvalidJSONInput(data)

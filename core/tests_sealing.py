@@ -258,6 +258,13 @@ SYSTEM_CALLS = {
                                       'all the same): the medicine’s fields are fixed, no treatment is named',
     'farm/health/read.py:stopping_movements': 'a listed disease at a site binds whoever moves its fish; one hidden from the '
                                               'person is said without its name and day (`movement_warning`)',
+    'farm/health/chitin.py:asked': 'the courses of a chitin synthesis inhibitor in the feed at a site (akvakulturdriftsforskriften '
+                                   '§ 15a binds the site, whoever treated); one hidden from the person is said without its '
+                                   'medicine and day',
+    'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
+                                    'of the site; a unit the person may not read is said as “units of confidential work”',
+    'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
+                                    'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
     'inventory/ordered.py:_used_before': 'whether a lot is left over from an earlier treatment; the day of one hidden from '
                                          'the person is not said (`asked`)',
@@ -327,6 +334,7 @@ SYSTEM_CALLS = {
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
                                    'before: asked of a batch the caller holds, no unit is named',
+    'farm/stock/read.py:partly_hidden': 'which units have a line hidden from the person: left out of a number that is said to them',
     'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
                                              'wrong day; said only to who may read the fish of all its units '
                                              '(at_sea.closed)',
@@ -359,7 +367,7 @@ SYSTEM_CALLS = {
     'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
                                    'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
                                    'core-fixes-6a, M4)',
-    'farm/stock/services.py:_entered_again': 'the units of the voided operation entered again, as stored: the write guard\'s '
+    'farm/stock/services.py:_lines_as_stored': 'the units of the voided operation entered again, as stored: the write guard\'s '
                                              'input (refuse_withheld), refused before anything of it is said',
     'farm/stock/services.py:_moved_back': 'the status a void gives a unit back is the one its last operation moved it from, '
                                           'whoever voids: a fact of the unit, which the guard let the person write',
@@ -430,6 +438,8 @@ RAW_SQL = {
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
+    'sensors/models/device.py:gateways_that_meet': 'the codes and topics of devices, which no experiment seals (a database '
+                                                   'check, as the system)',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
@@ -798,6 +808,9 @@ SEALED_JOINS = {
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('reports/compute/slaughter.py:plans', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
+    **_joins('farm/health/chitin.py:asked', ('units__production_department__site',),
+             'read as the system: every course of a chitin synthesis inhibitor at the site counts; one hidden from the person is '
+             'said without its medicine and day'),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
     **_joins('farm/stock/read.py:units_naming_event', ('movements__operation__in',),

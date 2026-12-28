@@ -1,14 +1,14 @@
 """What the HR pages show, read from the records on the viewer's behalf. Nothing here is stored: a department's
 head count, who is present, on leave or late are worked out when a page is read (docs: Human resources)."""
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, time, timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, OuterRef, Q, Subquery, Value
+from django.db.models import Count, Exists, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -534,7 +534,7 @@ class Now:
 
 
 def person_now(employee, placed, plan, away, moment):
-    """THE rule of who is on duty at `moment`, of the board and of `on_shift` (so of who an alarm for the people on shift
+    """THE rule of who is on duty at `moment`, of the board and of `DutyRoster` (so of who an alarm for the people on shift
     reaches). A shift belongs to the day it starts on, past midnight too, as the rules of the plan and the schedule judge
     it (hr.rules.findings, `planned_shifts`): the night begun yesterday is read on yesterday's clock and with yesterday's
     leave, so the last night before a holiday is worked and a night given to someone else stays theirs. A person past
@@ -567,22 +567,173 @@ def _on_duty_reads(employees, low, high):
 
 
 def on_shift(moment=None):
-    """The ids of the accounts whose planned shift runs at `moment` on their site's clock, not on approved leave for that
-    shift (`person_now`, the board's rule): who an alarm for the people on shift reaches (alarms/routing.py). People
-    without an account are never in it. In a fixed number of queries whatever the number of people."""
+    """The ids of the active accounts whose planned shift runs at `moment` on their site's clock, not on approved leave for
+    that shift: who an alarm for the people on shift reaches (alarms/routing.py). `DutyRoster` is the reader; people without
+    an account are never in it. In a fixed number of queries whatever the number of people."""
     moment = moment or timezone.now()
-    clocks_now = clocks(moment)            # the days the sites' clocks read now: the placements and the plan to read
-    low, high = min(c.today for c in clocks_now), max(c.today for c in clocks_now)
-    # a person whose last day was yesterday may still be in the night begun on it
-    people = list(Employee.objects.filter(user__isnull=False, user__is_active=True, joined_on__lte=high)
-                  .filter(Q(left_on__isnull=True) | Q(left_on__gte=low - timedelta(days=1))))
-    placed, plan, away = _on_duty_reads(people, low, high)
-    found = set()
-    for employee in people:
-        now = person_now(employee, placed.get(employee.pk, []), plan, away, moment)
-        if now.span is not None and now.span[0] <= moment < now.span[1] and not now.on_leave:
-            found.add(employee.user_id)
-    return found
+    return DutyRoster(moment, people=Employee.objects.filter(user__is_active=True)).on_shift(moment)
+
+
+# What the plan says of a person at a moment (`DutyRow.plan`), exactly one of them: their shift runs; they have approved leave
+# for the day (of that shift); their shift is at other hours (`span`); a day off is planned; nothing at all is planned.
+ON, LEAVE, OTHER_HOURS, OFF, NO_PLAN = 'on', 'on_leave', 'other_hours', 'off', 'no_plan'
+# Whether they are here (`DutyRow.presence`): clocked in, not clocked in, or clocked in so long ago that nobody knows
+# (rules.forgotten). None at a coming moment: no clock says it yet.
+IN, OUT, FORGOTTEN = 'in', 'out', rules.FORGOTTEN
+
+
+@dataclass(frozen=True)
+class DutyRow:
+    """What is known of one person at a moment (`DutyRoster.at`): what the plan says, the shift with its (start, end) and the
+    day it belongs to when there is one, where they work (`posting`: that of the running shift's day, so a night stays at the
+    site it was begun on), and whether they are here (`presence`, `since`: the clock-in it is read from)."""
+    employee: object
+    plan: str
+    shift: object
+    span: tuple
+    day: date
+    posting: object
+    presence: str | None = None
+    since: object = None
+
+    @property
+    def on_shift(self):
+        return self.plan == ON
+
+    @property
+    def site(self):
+        return site_of_posting(self.posting) if self.posting is not None else None
+
+    @property
+    def department(self):
+        return self.posting.department if self.posting is not None else None
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A stretch in which none of the people asked is on shift. `no_plan`: nothing at all is planned for any of them on its
+    days, neither a shift nor a day off: the plan is not made yet, which is not the same as a night left empty."""
+    start: object
+    end: object
+    no_plan: bool
+
+
+class DutyRoster:
+    """THE reader of who is on shift, now or at a coming moment, and where: read once for every moment from `since` to
+    `until` (now, and that moment alone), then asked without a query for the plan. `person_now` is its rule, as the board's: a
+    shift belongs to the day it starts on, past midnight too, and runs on that day's clock and leave; its hours are real
+    hours, so a night the clocks change is 7 or 9 hours long. `people`: a queryset of employees to ask about; everybody by
+    default.
+
+    It says what the plan and the clock-ins say and no more: a shift that runs is not a person who came (`presence` is), a
+    person who did not clock in is `OUT` even if they stand at the tank, and of a coming moment only the plan of today is
+    known. Of everybody asked about, `on_shift` names the accounts, `at` says the reason one is not, `gaps` when there is
+    nobody. It knows no viewer: a page that shows names asks its reader's right and reach first (hr.scope)."""
+
+    def __init__(self, since=None, until=None, people=None):
+        self.since = since or timezone.now()
+        self.until = until or self.since
+        self._zones = {each.zone for each in clocks(self.since)}
+        low, high = self._days(self.since)[0], self._days(self.until)[1]
+        still_in = AttendanceRecord.objects.filter(employee=OuterRef('pk'), clock_out__isnull=True)
+        # a person whose last day was yesterday may still be in the night begun on it, and one who left long ago clocked in
+        self.people = list((Employee.objects.all() if people is None else people).filter(
+            Q(joined_on__lte=high) & (Q(left_on__isnull=True) | Q(left_on__gte=low - timedelta(days=1))) | Exists(still_in))
+            .select_related('user').order_by(*by_name()))
+        self._placed, self._plan, self._away = _on_duty_reads(self.people, low, high)
+        self._known = {}
+
+    def _days(self, moment):
+        """The first and the last day the sites' clocks read at `moment`."""
+        days = [timezone.localdate(moment, zone) for zone in self._zones]
+        return min(days), max(days)
+
+    def _now(self, person, moment):
+        return person_now(person, self._placed.get(person.pk, []), self._plan, self._away, moment)
+
+    def _planned(self, moment):
+        """[DutyRow] of everybody employed at `moment`, without their presence."""
+        if not self.since <= moment <= self.until:
+            raise ValueError(f'{moment} is outside the time this roster was read for: {self.since} to {self.until}')
+        if moment not in self._known:
+            low, high = self._days(moment)
+            found = []
+            for person in self.people:
+                if person.joined_on > high or (person.left_on is not None and person.left_on < low - timedelta(days=1)):
+                    continue
+                now = self._now(person, moment)
+                runs = now.span is not None and now.span[0] <= moment < now.span[1]
+                if now.gone and not runs:
+                    continue                           # their last day is over, and the night begun on it too
+                if now.on_leave:
+                    says = LEAVE
+                elif now.span is not None:
+                    says = ON if runs else OTHER_HOURS
+                else:
+                    says = OFF if (person.pk, now.day) in self._plan else NO_PLAN
+                begun_at = placed_on(self._placed.get(person.pk, []), now.day) if runs else None
+                found.append(DutyRow(person, says, now.shift, now.span, now.day, begun_at or now.governs.posting))
+            self._known[moment] = found
+        return self._known[moment]
+
+    def on_shift(self, moment=None):
+        """The ids of the active accounts on shift at `moment`."""
+        return {each.employee.user_id for each in self._planned(moment or self.since)
+                if each.on_shift and each.employee.user_id is not None and each.employee.user.is_active}
+
+    def at(self, moment=None, site=None, department=None):
+        """[DutyRow] at `moment`, by name: everybody employed then, and last whoever is clocked in though they are not (any
+        more); at one `site` or in one `department` when given. A person placed nowhere, or in a department without a site,
+        is at no site: only a caller that asks without one finds them. At most two queries, for who is clocked in."""
+        moment = moment or self.since
+        found = self._planned(moment)
+        if moment <= timezone.now():                   # of a coming moment the plan is all there is
+            inside, listed = self._inside(moment), {each.employee.pk for each in found}
+            found = [replace(each, **inside.get(each.employee.pk, {'presence': OUT})) for each in found]
+            gone = [(person, self._now(person, moment).governs) for person in self.people
+                    if person.pk in inside and person.pk not in listed]
+            found += [DutyRow(person, NO_PLAN, None, None, governs.day, governs.posting, **inside[person.pk])
+                      for person, governs in gone]
+        return [each for each in found if (site is None or each.site == site)
+                and (department is None or each.department == department)]
+
+    def _inside(self, moment):
+        """{employee id: their presence and since when} of the stretches open at `moment`."""
+        limit = SchedulingSettings.get().forgotten_after_hours
+        return {record.employee_id: {'presence': FORGOTTEN if rules.forgotten(record.clock_in, record.clock_out, moment, limit)
+                                     else IN, 'since': record.clock_in}
+                for record in AttendanceRecord.objects.filter(
+                    Q(clock_out__isnull=True) | Q(clock_out__gt=moment), clock_in__lte=moment,
+                    employee__in=[person.pk for person in self.people])}
+
+    def gaps(self, accounts):
+        """[Gap] from `since` to `until`, in order: when none of `accounts` (ids) is on shift, to the minute a shift ends or
+        begins. An account no row of `at` names has no person employed in HR and is never on shift. Without a query."""
+        accounts, found = set(accounts), []
+        moments = self._changes()
+        for moment, end in zip(moments, [*moments[1:], self.until]):
+            if moment == end or accounts & self.on_shift(moment):
+                continue
+            no_plan = all(each.plan == NO_PLAN for each in self._planned(moment) if each.employee.user_id in accounts)
+            if found and found[-1].end == moment and found[-1].no_plan == no_plan:
+                found[-1] = replace(found[-1], end=end)
+            else:
+                found.append(Gap(moment, end, no_plan))
+        return found
+
+    def _changes(self):
+        """The moments, `since` first, at which an answer may become another: a shift begins or ends, or a day does on one of
+        the clocks (the plan, the leave, the placement and the employment go by days). Between two of them nothing changes."""
+        found = {self.since}
+        zones = self._zones
+        for (_employee, day), cell in self._plan.items():
+            if cell.shift is not None:
+                found.update(moment for zone in zones for moment in clock.span(day, cell.shift, zone))
+        day, last = self._days(self.since)[0], self._days(self.until)[1]
+        while day <= last:
+            found.update(clock.start_of_day(day, zone) for zone in zones)
+            day += timedelta(days=1)
+        return sorted(moment for moment in found if self.since <= moment <= self.until)
 
 
 def _on_the_board(user, low, high, realm):

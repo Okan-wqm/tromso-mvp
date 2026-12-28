@@ -47,10 +47,10 @@ class Answer:
     opened: date | None = None
 
 
-def questions(kind, day, entries, answer, today, species=None, by=None):
+def questions(kind, day, entries, answer, today, species=None, by=None, place=None):
     """What looks typed wrong of an operation about to be written: a list of `() -> words`, each said in the language of
     whoever reads it. Read before its rows are written: the book and the estimate are those without it. `species`: a
-    stocking's, whose batch is not there yet; `by`: who writes it."""
+    stocking's, whose batch is not there yet; `by`: who writes it; `place`: the place in the day it keeps, entered again."""
     found = []
     if answer.opened is not None and day == answer.opened < today:
         found.append(lambda: _('This was opened on %(opened)s and is still dated that day; today is %(today)s. Change the '
@@ -59,7 +59,7 @@ def questions(kind, day, entries, answer, today, species=None, by=None):
     for entry in entries:
         key = _key(entry)
         if entry.batch is not None and entry.count_delta <= 0 and key not in book:
-            book[key] = read.share_on(entry.unit.pk, entry.batch.pk, day).count
+            book[key] = read.share_on(entry.unit.pk, entry.batch.pk, day, place=place).count
     limit = platform.unusual_loss_percent()
     for entry in entries:
         if _is_loss(entry) and 1 < -entry.count_delta < book[_key(entry)] and (

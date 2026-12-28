@@ -251,6 +251,13 @@ def build_sealed(cls, mixed=True):
 
 
 @withdrawal_gate.opened('test fixture: a weighing, a pump and a diet of X written straight in the database')
+def build_sealed_visit(cls):
+    """A vet's visit to X's first tank today: a health control of the site (farm/health/controls.py), X's alone."""
+    cls.sealed_visit = HealthEvent.objects.create(site=cls.site, date=cls.today, kind='vet_visit', findings='XQZ visit',
+                                                  created_by=cls.boss)
+    cls.sealed_visit.units.set([cls.sealed_tanks[0]])
+
+
 def build_sealed_extras(cls):
     """Adds to X (build_sealed) what a join into its sealed records would count (feed-plan REVIEW-4, §4): a weighing in
     X's first tank named by the hand-weighing source, a pump that serves only X's loop, and a diet protocol assigned

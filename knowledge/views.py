@@ -2,12 +2,13 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
+from core import sendfile
 from core.crud import Crossed, DetailView, done, render_page
 
 from . import services
@@ -29,12 +30,7 @@ def document_file(request, pk):
     document = get_object_or_404(Document.objects, pk=pk)
     if not document.file:
         raise Http404
-    try:
-        stream = document.file.storage.open(document.file.name, 'rb')
-    except FileNotFoundError:
-        raise Http404 from None
-    response = FileResponse(stream, as_attachment='download' in request.GET, filename=document.file_name,
-                            content_type='application/pdf')
+    response = sendfile.send(document.file, document.file_name, 'application/pdf', download='download' in request.GET)
     response['Cache-Control'] = 'private, no-cache'
     return response
 

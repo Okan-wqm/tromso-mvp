@@ -10,6 +10,7 @@ from django.forms.models import apply_limit_choices_to_to_formfield
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.formsets import inlineformset_factory
 
 from ..health import diseases, read as health_read, services
 from ..health.withdrawal import rules_text
@@ -156,9 +157,9 @@ class BaseMedicineWithdrawalFormSet(RowFormSet):
         super().clean()
 
 
-MedicineWithdrawalFormSet = forms.inlineformset_factory(
+MedicineWithdrawalFormSet = inlineformset_factory(
     Medicine, MedicineWithdrawal, form=MedicineWithdrawalForm, formset=BaseMedicineWithdrawalFormSet,
-    extra=0, can_delete=True, max_num=50, validate_max=True,
+    can_delete=True, max_num=50,
 )
 
 

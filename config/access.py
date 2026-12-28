@@ -2,12 +2,18 @@ from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.access import Area
 
+# Under both kinds of department: whoever sets up a farm's departments must know what else the job takes
+# (hr.scope.names_managers).
+NAMES_MANAGERS = _('A department’s manager sees its people in HR, so naming one, or putting an office department under another, '
+                   'also takes Everyone on Employees. Without it a new department has no manager yet, and an edit leaves the '
+                   'manager as it is.')
+
 # What the role form's permission matrix offers, one line per area (core.access). The matrix groups
 # the areas the way the menu (config/navigation.py) places their pages.
 AREAS = [
     Area(_('Sites'), 'farm.Site'),
     Area(_('Storage locations'), 'inventory.StorageLocation'),
-    Area(_('Production departments'), 'farm.ProductionDepartment'),
+    Area(_('Production departments'), 'farm.ProductionDepartment', note=NAMES_MANAGERS),
     Area(_('Systems'), 'farm.System'),
     Area(_('Equipment'), 'farm.Equipment'),
     Area(_('Tanks, ponds & cages'), 'farm.Tank'),
@@ -104,7 +110,7 @@ AREAS = [
     # person placed in a production department (Production › Team), a department without a manager too, and never an office
     # person or a leave reason: the head of production's reach.
     Area(_('Employees'), 'hr.Employee', actions=('view', 'add', 'change', 'all_production', 'all')),
-    Area(_('Departments'), 'hr.OfficeDepartment'),
+    Area(_('Departments'), 'hr.OfficeDepartment', note=NAMES_MANAGERS),
     # The shift patterns and the holidays the roster and the leave charge read, and the scheduling limits (one row: Edit
     # only). The three have no menu line of their own but Scheduling settings: it leads to the other two.
     Area(_('Shifts'), 'hr.Shift'),

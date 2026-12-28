@@ -12,6 +12,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
+from core.formsets import formset_factory, inlineformset_factory
 from core.widgets import DependentSelect
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Medicine, Site, Supplier
@@ -190,9 +191,9 @@ class BaseReorderLevelFormSet(RowFormSet):
             raise ValidationError(_('One reorder level per product.'))
 
 
-ReorderLevelFormSet = forms.inlineformset_factory(
+ReorderLevelFormSet = inlineformset_factory(
     StorageLocation, ReorderLevel, form=ReorderLevelForm, formset=BaseReorderLevelFormSet,
-    extra=0, can_delete=True, max_num=100, validate_max=True,
+    can_delete=True, max_num=100,
 )
 
 
@@ -364,8 +365,7 @@ class ReceiptRows(ProductRows):
                 *Medicine.objects.filter(status=Medicine.Status.ACTIVE).order_by('name')]
 
 
-ReceiptLineFormSet = forms.formset_factory(ReceiptLineForm, formset=ReceiptRows, extra=0, min_num=1, validate_min=True,
-                                           max_num=30, validate_max=True)
+ReceiptLineFormSet = formset_factory(ReceiptLineForm, formset=ReceiptRows, min_num=1, validate_min=True, max_num=30)
 
 
 def kept_rows(formset):
@@ -548,7 +548,7 @@ class CountLineForm(forms.Form):
                                   widget=forms.TextInput(attrs=DECIMAL))
 
 
-CountLineFormSet = forms.formset_factory(CountLineForm, extra=0, max_num=500)
+CountLineFormSet = formset_factory(CountLineForm, max_num=500)
 
 
 class FoundLotForm(forms.Form):
@@ -572,4 +572,4 @@ class FoundRows(ProductRows):
         return [*Feed.objects.order_by('name'), *Medicine.objects.order_by('name')]
 
 
-FoundLotFormSet = forms.formset_factory(FoundLotForm, formset=FoundRows, extra=0, max_num=30, validate_max=True)
+FoundLotFormSet = formset_factory(FoundLotForm, formset=FoundRows, max_num=30)

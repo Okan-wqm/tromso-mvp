@@ -20,6 +20,8 @@
 # Checks (each threshold from farm.env), each line named by the words before its first ":", a name of its own per check
 # (REVIEW-followups-3 F3-2: `service <name>`, `jobs <job>` and `jobs loop`, `alarms worker`, `alarms dead man`, ...):
 #   services    every service of the stack running and healthy (release: exited 0)
+#   client address  while the Cloudflare Tunnel runs, the proxy takes each person's address from it (docs/ops/access.md, A):
+#               without that its limits, the sign-in's too, count everybody as one
 #   jobs        the jobs' own verdict (deploy/web/jobs.sh health): every job's last run passed (each one that did not
 #               named), the loop going; said at once, before the container's health check turns
 #   alarms      the alarm worker's own verdict (manage.py alarm_worker_health, as the pages say it): the alarms checked
@@ -194,6 +196,22 @@ case "$(echo "$states" | grep '^release ' | head -n 1)" in
   'release exited '*' 0') ok "release exited 0" ;;
   *) bad "release: did not end well: $(echo "$states" | grep '^release ')" ;;
 esac
+
+# What the proxy runs with, not what farm.env says now (it may not have been applied yet).
+if echo "$states" | grep -q '^cloudflared running'; then
+  front=$(setting EDGE_SUBNET 172.31.250.0/24)
+  believes=$(call $COMPOSE exec -T proxy printenv PROXY_REAL_IP_FROM PROXY_REAL_IP_HEADER | tail -n 2)
+  if [ "$believes" = "$front
+CF-Connecting-IP" ]; then
+    ok "client address: each person's own, as the Cloudflare Tunnel passes it on"
+  else
+    bad "client address: the Cloudflare Tunnel runs, and the proxy counts everybody as one address in its limits, the \
+sign-in's too ($(echo "$believes" | tr '\n' ' ')): set PROXY_REAL_IP_FROM=$front and \
+PROXY_REAL_IP_HEADER=CF-Connecting-IP in farm.env and start the proxy again"
+  fi
+else
+  ok "client address: the connection's own (no Cloudflare Tunnel runs)"
+fi
 
 # The jobs' verdict, a line for each failing job (`jobs <job>`) and one for the loop itself (`jobs loop`): every check
 # has a name of its own (REVIEW-followups-3 F3-2), so the last line tells one job's failure from another's.

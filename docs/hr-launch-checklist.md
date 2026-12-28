@@ -52,6 +52,7 @@ once; it never changes a role an administrator has edited.
 | 3.1 | The roles above match the company's wishes; Crew is given or withheld per role. | HR | ☐ |
 | 3.2 | Every person who is scheduled or clocks in has an employee record (students and advisors too); a person who never signs in has no account. | HR | ☐ |
 | 3.3 | Only holders of Everyone link an account to a person (the account decides who reads the person's own words). The list of holders is short and named. | HR | ☐ |
+| 3.3a | Every department has its manager, named by a holder of Everyone (a manager sees the department's people). Whoever sets up departments without Everyone leaves the manager empty: HR or the platform admin names it, with Edit on Production departments. | HR | ☐ |
 | 3.4 | Nobody decides their own leave (the database refuses it). Each production department has a second decider when its manager is away (a head of production with All production, or HR). | HR | ☐ |
 
 ## 4. Keeping and deleting

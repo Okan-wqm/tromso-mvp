@@ -356,7 +356,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             before = read.unit_counts(list(units))
             looks_wrong = [] if answer is None else unusual.questions(
                 kind, day, entries, answer, earliest_today(units.values()),
-                species=new_batch.fields['species'] if new_batch is not None else None, by=user)
+                species=new_batch.fields['species'] if new_batch is not None else None, by=user, place=place)
             if new_batch is not None:
                 stocked = new_batch.input_date or day
                 batch = Batch(**new_batch.fields, code=next_code(Batch, f'B-{stocked.year}-'), input_date=stocked,
@@ -400,7 +400,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             refuse_withheld(user, list(units), [(StockMovement, [line.pk for line in written])])
             # A recount's own checks read the book of its day: only once the guard of rows dated inside a cell has passed
             # (REVIEW-2 H1), on the book without it
-            large = _check_count_corrections(day, entries, large_count_ack, operation.pk)
+            large = _check_count_corrections(day, entries, large_count_ack, operation.pk, place)
             if new_batch is not None:
                 # Logged once its lines exist: the entry is stamped with the works its lines lie in (core.audit.stamp; a
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
@@ -485,10 +485,23 @@ def _entered_again(user, replaces, kind, day, opening, escape):
             or StockOperation._base_manager.filter(replaces=stored).exists()):
         raise ValidationError({'replaces': _('Only a voided operation of the same kind is entered again in its place, '
                                              'once.')})
-    with sealing.system('the stock: the lines of the operation entered again, as stored'):
-        lines = list(StockMovement.objects.filter(operation=stored).order_by('pk').values_list('pk', 'unit_id'))
+    lines = _lines_as_stored(stored)
     refuse_withheld(user, {unit_id for _pk, unit_id in lines}, [(StockMovement, [pk for pk, _unit_id in lines])])
-    return stored, (stored.place or lines[0][0]) if stored.date == day else None
+    return stored, place_kept(stored, day)
+
+
+def _lines_as_stored(operation):
+    with sealing.system('the stock: the lines of the operation entered again, as stored'):
+        return list(StockMovement.objects.filter(operation=operation).order_by('pk').values_list('pk', 'unit_id'))
+
+
+def place_kept(replaces, day):
+    """The place in the order of `day` an operation entered instead of `replaces` keeps; None: it is a new entry (another
+    day, or nothing replaced). What it finds in its unit is the book there, not the book of the day's end
+    (read.share_on)."""
+    if replaces is None or replaces.date != day:
+        return None
+    return replaces.place or _lines_as_stored(replaces)[0][0]
 
 
 def _handling(user, kind, day, entries, batches, units, seen, plan_item=None, harvest=None):
@@ -590,10 +603,11 @@ def _check_adjustment(kind, entries, escape):
                      f'{sorted(reasons)} {"with" if escape is not None else "without"} a record.')
 
 
-def _check_count_corrections(day, entries, ack, operation_id):
-    """A count correction's own checks, on the book of its day without the operation (`operation_id`, written), and only
-    after the guard of the rows just written (`refuse_withheld`): a recount dated inside a confidential cell the person
-    may not read, in a unit open today, is refused there with nothing of that day, never answered from the book first
+def _check_count_corrections(day, entries, ack, operation_id, place):
+    """A count correction's own checks, on the book of its day (at its `place` in it, `place_kept`) without the operation
+    (`operation_id`, written), and only after the guard of the rows just written (`refuse_withheld`): a recount dated inside
+    a confidential cell the person may not read, in a unit open today, is refused there with nothing of that day, never
+    answered from the book first
     with its fish (REVIEW-2 H1: "… more than 10 % of the 95 fish in the book", or "No fish of …", one request a day giving
     the cell's daily stock). Fish found are of a batch the unit holds on that day, never of one it does not; fish found
     above the farm's share of the book (core.platform.unusual_loss_percent) are asked again (`ack`, the person's tick; the log entry is then
@@ -603,7 +617,7 @@ def _check_count_corrections(day, entries, ack, operation_id):
     for entry in entries:
         if entry.reason != AdjustmentReason.COUNT_CORRECTION or entry.count_delta <= 0:
             continue
-        book = read.share_on(entry.unit.pk, entry.batch.pk, day, without=operation_id).count
+        book = read.share_on(entry.unit.pk, entry.batch.pk, day, without=operation_id, place=place).count
         if not book:
             raise ValidationError({'count': _('No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the '
                                               'fish that are there.') % {
@@ -1699,7 +1713,8 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
         # write: the batches it can reach in one statement, then the units (verification of 27e554e, W-3: its own batch
         # and units first, then the reach, could cross another write's order into a deadlock).
         lock_fish([source.pk, *(unit.pk for unit, *_rest in outputs)], day, also={batch.pk})
-        staying = read.share_on(source.pk, batch.pk, day).count - sum(count for _unit, count, *_rest in outputs)
+        staying = read.share_on(source.pk, batch.pk, day, place=place_kept(replaces, day)).count - sum(
+            count for _unit, count, *_rest in outputs)
         if staying > 0 and remainder_avg_weight_g is None:
             raise ValidationError({'avg_weight_g': _('%(count)s fish stay in %(unit)s: weigh them too.') % {
                 'count': number(staying), 'unit': source.code}})
@@ -1743,7 +1758,7 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
         # the guard of the day before its book is read: "Only N fish" of a day inside a cell is the cell's (A1)
         refuse_withheld(user, [unit.pk], dated=(StockMovement, day))
         _locked_for(OperationKind.HARVEST, day, {batch.pk}, {unit.pk})
-        book = read.share_on(unit.pk, batch.pk, day).count
+        book = read.share_on(unit.pk, batch.pk, day, place=place_kept(replaces, day)).count
         if count > book:
             raise ValidationError({'count': _('Only %(available)s fish of %(batch)s are in %(unit)s on %(date)s.') % {
                 'available': number(book), 'batch': batch.code, 'unit': unit.code, 'date': shown_date(day)}})

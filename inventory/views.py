@@ -12,6 +12,7 @@ buttons a person cannot use are not shown, and the views refuse them too."""
 from collections import defaultdict
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -632,6 +633,8 @@ def count(request):
             else:
                 messages.success(request, _recorded(operation))
                 return done(request, back)
+        for said in lines.non_form_errors():                    # more lots than one count takes: no line of its own says it
+            form.add_error(None, said)
         for lot in _voided_lots(lines):
             form.add_error(None, _('Lot %(lot)s was voided.') % {'lot': services.lot_label(lot)})
         location, day = _location(request.POST.get('location')), read_day(request.POST.get('date', ''))
@@ -724,8 +727,9 @@ def _listed(data, location, day, moment, refused=False):
     since the dialog was drawn with them: INV-1), then for every other lot a figure was typed for, at a book of 0 (None
     while the day cannot be read: no book is known), each with the figure typed for it in `data` (INV-V2)
     while the location is the one they were listed for; `lines` their list, bound when `refused` so each says what is
-    missing in it; and `later` (_later)."""
-    typed = {row['lot']: row['quantity'] for row in _posted_rows(data, 'lots', ('lot', 'quantity'), CountLineFormSet.max_num)
+    missing in it (not over the limit of one count, which the dialog says); and `later` (_later)."""
+    typed = {row['lot']: row['quantity'] for row in _posted_rows(data, 'lots', ('lot', 'quantity'),
+                                                                 settings.DATA_UPLOAD_MAX_NUMBER_FIELDS)   # as many as it has
              if row['quantity'].strip() and _is_uuid(row['lot'])}
     if location is None or data.get('listed', str(location.pk)) != str(location.pk):
         typed = {}                      # typed for the lots of another location (INV-V1)
@@ -736,7 +740,8 @@ def _listed(data, location, day, moment, refused=False):
     initial = [{'lot': lot.pk, 'quantity': typed.get(str(lot.pk), '')} for lot, _quantity in rows]
     sent = {'lots-TOTAL_FORMS': len(rows), 'lots-INITIAL_FORMS': len(rows),
             **{f'lots-{index}-{name}': value for index, row in enumerate(initial) for name, value in row.items()}}
-    lines = CountLineFormSet(sent if refused else None, prefix='lots', initial=initial)
+    bound = refused and len(rows) <= CountLineFormSet.max_num           # over it only a part would be built, and drawn
+    lines = CountLineFormSet(sent if bound else None, prefix='lots', initial=initial)
     return {'location': location, 'day': day, 'lines': lines, 'later': _later(location, day, moment),
             'pairs': [(line, lot, quantity) for line, (lot, quantity) in zip(lines.forms, rows, strict=True)]}
 

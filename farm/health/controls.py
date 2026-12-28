@@ -6,9 +6,10 @@ fish-health visit"; two on one day are one. Said on Company › Sites and on Ope
 year, and when there should have been more by now; and on a live delivery, how old the last one is (`before_delivery`). Nothing is
 refused.
 
-The fish are the production fish of the whole site, the most it held on a day of the year (farm.stock.read.production_changes),
-the visits every one of the site: both read as the system, and only numbers and days are said. Fish there today are taken to stay
-until the end of the year."""
+The fish are the production fish of the site, the most it held on a day of the year (farm.stock.read.production_changes), the visits
+those of the site: both as whoever is looking may read them, so a confidential trial makes no difference to what others are told
+(experiments/tests/test_confidential.py holds it). The full count is read by whoever may read all of it: a holder of Oversee, as
+everyone is by default who records health, and the trial's own team. Fish there today are taken to stay until the end of the year."""
 from calendar import isleap
 from collections import defaultdict
 from dataclasses import dataclass
@@ -16,7 +17,6 @@ from datetime import date, timedelta
 
 from django.utils.translation import gettext as _
 
-from core import sealing
 from farm.models import HealthControlRule, HealthEvent
 from farm.models.health import EventKind
 from farm.stock import read as stock_read
@@ -79,11 +79,9 @@ def of_sites(sites, on=None):
         return {}
     for rule in HealthControlRule.objects.order_by('from_fish'):
         rules[rule.production_form].append(rule)
-    with sealing.system('the health controls of a site: a number and a day, of every fish and visit there'):
-        changes = stock_read.production_changes(list(wanted))
-        visits = defaultdict(set)
-        for site_id, day in HealthEvent.objects.filter(site__in=wanted, kind=EventKind.VET_VISIT).values_list('site_id', 'date'):
-            visits[site_id].add(day)
+    changes, visits = stock_read.production_changes(list(wanted), shown=True), defaultdict(set)
+    for site_id, day in HealthEvent.objects.filter(site__in=wanted, kind=EventKind.VET_VISIT).values_list('site_id', 'date'):
+        visits[site_id].add(day)
     found = {}
     for site_id, site in wanted.items():
         today = on or site_today(site)

@@ -219,7 +219,26 @@ def readings():
             _template(text, reading)
             reading.said.add(relative.as_posix().removeprefix('templates/'))        # a tab's own template names its table
         found[relative.as_posix()] = reading
+    _parts(found)
     return found
+
+
+def _parts(found):
+    """A part a template draws from its own folder (`{% include "reports/_standing.html" %}`) speaks of the same record: it names what the
+    template names. A part of another folder (ui/) and those of the pages every tab starts with (crud/) are nobody's own."""
+    from .crud import Resource
+    everyones = {f'templates/{page}'.rpartition('/')[0] for page in (Resource.list_template, Resource.detail_template, Resource.form_template) if page}
+    drawn = [(path, part) for path in found if path.endswith('.html') and path.rpartition('/')[0] not in everyones
+             for part in re.findall(r'\{%-? *include +"([^"]+)"', (ROOT / path).read_text(encoding='utf-8'))]
+    drawn = [(path, f'templates/{part}') for path, part in drawn
+             if f'templates/{part}' in found and path.rpartition('/')[0] == f'templates/{part}'.rpartition('/')[0]]
+    grew = True
+    while grew:                                        # a part of a part
+        grew = False
+        for path, part in drawn:
+            new = found[path].said - found[part].said
+            found[part].said |= new
+            grew = grew or bool(new)
 
 
 @cache

@@ -142,6 +142,7 @@ class RefusalTests(SimpleTestCase):
                 ({'DJANGO_HSTS_SECONDS': '0'}, 'security.W004'),
                 ({'PUBLIC_BASE_URL': 'http://farm.invalid'}, 'core.E004'),
                 ({'HTTPS_BIND': '0.0.0.0', 'HTTP_BIND': '127.0.0.1'}, 'core.E011'),
+                ({'DJANGO_MEDIA_PROXY_PATH': '/media'}, 'core.E013'),
                 ({'EMAIL_HOST': ''}, 'core.E002')):
             with self.subTest(change=change):
                 code, output = deploy_check(**{**PRODUCTION, **change})
@@ -164,6 +165,13 @@ class RefusalTests(SimpleTestCase):
         for bind in ('127.0.0.1', '10.8.0.1', '192.168.1.20', '100.64.0.7', '::1', 'fd00::1', '[fd00::1]'):
             with self.subTest(bind=bind):
                 self.assertEqual(refused(HTTPS_BIND=bind, HTTP_BIND=bind), [])
+
+    def test_a_development_server_told_that_a_proxy_sends_the_files_does_not_start(self):
+        """No proxy stands before it, and every PDF of the library would open empty."""
+        done = run(['manage.py', 'check'], DB_NAME='postgres', DJANGO_DEBUG='1', DJANGO_MEDIA_PROXY_PATH='/media/')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('(core.E013)', done.stderr)
+        self.assertNotIn('core.E013', run(['manage.py', 'check'], DB_NAME='postgres', DJANGO_DEBUG='1').stderr)
 
     def test_the_release_is_told_where_the_proxy_is_published(self):
         """The same names with the same defaults: a bind the check does not see is a bind it does not refuse."""

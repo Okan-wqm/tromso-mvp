@@ -63,6 +63,7 @@ HUNDRED = Decimal(100)
 
 # Why a unit or a batch shows no FCR, the dash's title.
 UNWEIGHED = _('Not weighed since the fish came in.')
+WEIGHED_ONCE = _('Weighed once since the fish came in: the FCR starts at the next weighing.')
 UNFED = _('No feed recorded up to the last weighing.')
 NO_GAIN = _('No growth up to the last weighing.')
 
@@ -1047,6 +1048,7 @@ def windows_in(unit_ids, first=None, last=None):
 class Conversion:
     """Feed conversion over windows: ΣF / ΣG (bFCR) and ΣF / Σ economic gain (eFCR)."""
     windows: list = field(default_factory=list)
+    weighed_once: bool = False        # no window yet, and fish of it weighed once since they came in (ShareFeeding)
 
     @property
     def feed_kg(self):
@@ -1070,7 +1072,7 @@ class Conversion:
 
     def _why(self, gain):
         if not self.windows:
-            return UNWEIGHED
+            return WEIGHED_ONCE if self.weighed_once else UNWEIGHED
         if self.feed_kg <= 0:
             return UNFED
         return NO_GAIN if gain <= 0 else ''
@@ -1098,7 +1100,12 @@ class ShareFeeding:
 
     @property
     def conversion(self):
-        return Conversion([self.window] if self.window else [])
+        return Conversion([self.window] if self.window else [], self.weighed_once)
+
+    @property
+    def weighed_once(self):
+        """Fish moved in and weighed once since (FED-9): that weighing is the window's start, not its end."""
+        return self.window is None and any(point.kind == PointKind.WEIGHING for point in self.stay.points)
 
 
 @dataclass
@@ -1131,7 +1138,8 @@ class UnitFeeding:
     @property
     def conversion(self):
         """Over the windows of its own fish's shares (`own`); a share without one is left out of both sums."""
-        return Conversion([share.window for share in self.own if share.window])
+        return Conversion([share.window for share in self.own if share.window],
+                          any(share.weighed_once for share in self.own))
 
     @property
     def own(self):

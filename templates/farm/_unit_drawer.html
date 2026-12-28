@@ -70,7 +70,7 @@
       {% endwith %}
       <ul class="feeding-window" role="list">
         {% for share, fed in batch_rows %}{% with window=fed.window %}
-        <li>{% if window %}{% blocktrans trimmed with batch=share.batch.code start=window.start.day|date:"DATE_FORMAT" end=window.end.day|date:"DATE_FORMAT" feed=window.feed_kg|kilos gain=window.gain_kg|kilos %}{{ batch }}: {{ start }} – {{ end }}, {{ feed }} fed, {{ gain }} grown{% endblocktrans %}{% else %}{% blocktrans trimmed with batch=share.batch.code %}{{ batch }}: not weighed since it came in, so no FCR yet{% endblocktrans %}{% endif %}</li>
+        <li>{% if window %}{% blocktrans trimmed with batch=share.batch.code start=window.start.day|date:"DATE_FORMAT" end=window.end.day|date:"DATE_FORMAT" feed=window.feed_kg|kilos gain=window.gain_kg|kilos %}{{ batch }}: {{ start }} – {{ end }}, {{ feed }} fed, {{ gain }} grown{% endblocktrans %}{% elif fed.weighed_once %}{% blocktrans trimmed with batch=share.batch.code %}{{ batch }}: weighed once since it came in, the FCR starts at the next weighing{% endblocktrans %}{% else %}{% blocktrans trimmed with batch=share.batch.code %}{{ batch }}: not weighed since it came in, so no FCR yet{% endblocktrans %}{% endif %}</li>
         {% endwith %}{% endfor %}
       </ul>
       <p class="capacity-note">{% trans "FCR runs from stocking to the last weighing, on weighed biomass only. Dead fish leave at the last weighed average, so their growth since is not credited: bFCR reads a little high when many die." %}</p>

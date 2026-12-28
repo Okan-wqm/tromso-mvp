@@ -935,7 +935,7 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   :is(.content, .modal) .ui-search { min-height: var(--control-h-coarse); }
   :is(.content, .modal) .ui-search input:not([type="hidden"]) { min-height: calc(var(--control-h-coarse) - 3px); }
   :is(.content, .modal) :is(.ui-seg, .ui-segmented) > :is(a, button), .topbar .user-trigger { justify-content: center; min-width: 44px; min-height: 44px; }
-  .icon-button.icon-button, :is(.content, .modal) :is(.ui-btn, .roster-add, .roster-paint .shift-chip), :is(.reveal, .language-switch button, .theme-switch button):is(button) { min-width: 44px; min-height: 44px; }
+  .icon-button.icon-button, :is(.content, .modal) :is(.ui-btn[data-variant="link"], .roster-add, .roster-paint .shift-chip), :is(.reveal, .language-switch button, .theme-switch button):is(button) { min-width: 44px; min-height: 44px; }
   :is(.content, .modal) label.check.check { min-width: 44px; min-height: 44px; }
   .content .calc-fields.calc-fields > .field > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
   /* a box that stands by itself (the question before an unusual loss is saved) was 18 px, its words above it: its words stand

@@ -522,9 +522,9 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    that says so (data-cards: every list, frontend/cards.ts and ui/Table.tsx; RowGrid's rows of a form over four columns) shows
    each value under its column's name (data-label). So a row's warning, the word behind its colour and its actions, which stand
    in its last columns, are in sight without a sideways scroll. The head stays for a screen reader. From 640 px, and on paper,
-   it is the table it always was. The name is said three times to outrank the columns' own widths and places. */
+   it is the table it always was. The name is said three times to outrank the table's and the columns' own widths and places. */
 @media screen and (max-width: 639px) {
-  table[data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr,
+  table[data-cards][data-cards][data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr,
   table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
   table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }

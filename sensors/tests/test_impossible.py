@@ -2,6 +2,8 @@
 water (native.ImpossibleWaterError, the correction of 2026-11-10); the frame is refused first, by the same rule, with the
 reason the calculator and a unit's chart say, so a page of frames never fails on one."""
 import math
+from itertools import product
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -41,3 +43,25 @@ class FrameAnalysisTests(SimpleTestCase):
                     with self.subTest(ions=ions, ph=ph, alkalinity=alkalinity):
                         analysis, why = read.frame_analysis(values(ph, alkalinity, **ions), LIMITS)   # never raises
                         self.assertEqual(analysis is None, bool(why))
+
+    def test_a_water_the_gate_lets_through_is_never_refused_by_the_core(self):
+        """WAT-5. Waters at and past the ends of what is measured, with what a channel may store beside them (0, below 0, far
+        too much) and the least and the largest limits a farm can enter: the core works out each one the gate lets
+        through, so nothing has to be caught after it."""
+        beside = [{}, {'tan_mg_l': 0.0}, {'tan_mg_l': -1.0}, {'tan_mg_l': 1e6, 'oxygen_mg_l': 1e6}, {'oxygen_mg_l': -1.0},
+                  {'conductivity_25_us_cm': 800.0, 'tan_mg_l': 0.5}, {'conductivity_25_us_cm': 40000.0}, {'hardness_mg_l': 0.0},
+                  {'phosphate_p_mg_l': 1.0}, {'phosphate_p_mg_l': -1.0}]
+        limits = [{}, LIMITS, {'nh3_n_limit_mg_l': 1e-4, 'co2_limit_mg_l': 0.1}, {'nh3_n_limit_mg_l': 1e4, 'co2_limit_mg_l': 1e4},
+                  {'alkalinity_low_mg_l': 0.0, 'alkalinity_high_mg_l': 0.0}]
+        worked = refused = 0
+        for temperature, salinity, ph, alkalinity, more, limit in product(
+                (-2.0, 0.0, 12.0, 40.0), (0.0, 5.0, 35.0, 60.0), (0.0, 4.0, 7.2, 9.5, 14.0), (0.0, 1e-3, 80.0, 5000.0), beside, limits):
+            water = {**values(ph, alkalinity, **more), parameters.TEMPERATURE: temperature, parameters.SALINITY: salinity}
+            analysis, why = read.frame_analysis(water, limit)                       # a refusal past the gate would raise here
+            self.assertEqual(analysis is None, bool(why), (water, limit))
+            worked, refused = worked + (analysis is not None), refused + (analysis is None)
+        self.assertGreater(min(worked, refused), 1000)                                      # both sides are asked
+
+    def test_a_refusal_past_the_gate_is_not_passed_off_as_the_waters(self):
+        with mock.patch.object(deffeyes, 'analyse', side_effect=ValueError('a fault of ours')), self.assertRaises(ValueError):
+            read.frame_analysis(values(7.2, 100.0), LIMITS)

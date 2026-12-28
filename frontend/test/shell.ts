@@ -14,8 +14,9 @@ const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascr
 const LOOKS = ['classic', 'next'] as const;
 export type Look = typeof LOOKS[number];
 
-/** Serves the shell with `content(look)` in its main part and hands `run` a way to open it at a width, once per look. */
-export async function each(content: (look: Look) => string, run: (look: Look, open: (width: number) => Promise<Page>) => Promise<void>): Promise<void> {
+/** Serves the shell with `content(look)` in its main part and hands `run` a way to open it at a width, once per look; with
+ *  `touch` as on a phone or a tablet that is held (a coarse pointer). */
+export async function each(content: (look: Look) => string, run: (look: Look, open: (width: number, touch?: boolean) => Promise<Page>) => Promise<void>): Promise<void> {
   const browser = await launch();
   try {
     for (const look of LOOKS) {
@@ -39,8 +40,8 @@ export async function each(content: (look: Look) => string, run: (look: Look, op
       const address = server.address();
       const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
       try {
-        await run(look, async (width) => {
-          const tab = await browser.newPage({ viewport: { width, height: 844 } });
+        await run(look, async (width, touch = false) => {
+          const tab = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: touch, isMobile: touch });
           await tab.goto(`${origin}/`);
           return tab;
         });

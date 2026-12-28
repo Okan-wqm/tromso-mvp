@@ -202,7 +202,7 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       await tab.keyboard.press('Tab');
       // The answer comes at once here, so the moment of waiting for it can be over before it is looked for.
       for (let tries = 0; tries < 200 && !sent.length; tries += 1) await tab.waitForTimeout(50);
-      await tab.waitForSelector('form:has(input[name="temperatures"]):not([data-drafting])');
+      await tab.waitForSelector('form:has(input[name="temperatures"]):not([data-drafting])', { state: 'attached' });
       assert.deepEqual(sent.map((each) => each.body.getAll('_draft')), [['temperatures']]);
       assert.equal(sent[0]?.body.get('temperatures'), '8 12 16');
       assert.equal(await tab.getAttribute('[role="tab"][data-key="table"]', 'aria-selected'), 'true', 'the tab in sight stays');

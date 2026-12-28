@@ -267,8 +267,9 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
         'ration_rows': _ration_rows(stock, feeding),
         # the systems it is in, against their max biomass (XCK-2)
         'drawer_loads': loops.loads([unit.pk]).values(),
-        # a unit at sea: the fish one unit may hold (farm/stock/at_sea.py; LAW-9)
+        # a unit at sea: the fish one unit may hold, and the fallow of its site (farm/stock/at_sea.py; LAW-9, LAW-10)
         'drawer_room': at_sea.room(unit, stock),
+        'drawer_fallow': _fallow_said(unit) if stock is None else '',
         'drawer': unit, 'drawer_stock': stock, 'drawer_sealed': sealed, 'history': history, 'actions': actions,
         'records_url': f"{reverse('farm:stock_records')}?{urlencode({'unit': unit.pk, 'voided': '1'})}",
         'left': left,
@@ -280,6 +281,16 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
         'takes_fish': open_to_fish,
         'edit_unit_url': reverse('farm:tank_edit', args=[unit.pk]) if request.user.has_perm('farm.change_tank') else '',
     }
+
+
+def _fallow_said(unit):
+    """What the ledger says of the fallow of the unit's site, '' on land."""
+    site = unit.production_department.site
+    found = at_sea.standing([site])
+    if site.pk not in found:
+        return ''
+    fallow = found[site.pk]
+    return at_sea.WITHHELD if fallow is None else fallow.said(services.local_today(unit))
 
 
 def _card_alerts(request, unit):

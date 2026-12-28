@@ -245,7 +245,7 @@ def takes_fish(unit):
 ARRIVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING,
                        OperationKind.ADJUSTMENT)
 # ... and those that put fish into a unit's water: the ones the water-type acknowledgement can belong to (a recount finds
-# fish where they are).
+# fish where they are), and the fallow's.
 PLACING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING)
 # Operations that can take living fish into a site or out of one: what a listed disease at the site stops (LAW-3).
 MOVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING, OperationKind.HARVEST,
@@ -391,6 +391,8 @@ class StockOperation(AuditedModel):
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)
     # The person accepted fish going into water their species is not marked for (Species: fresh, brackish, sea; XCK-3).
     water_type_ack = models.BooleanField(_('Water the species is not marked for, accepted'), default=False)
+    # The person put the first production fish on a site at sea before its fallow was over (farm/stock/at_sea.py; LAW-10).
+    fallow_ack = models.BooleanField(_('Stocked before the site’s fallow was over, accepted'), default=False)
     # The person went on although a listed disease is suspected or confirmed at a site the fish left or came to (LAW-3;
     # farm.health.read.stopping_movements), and Mattilsynet's permission as they gave it (blank: none given, which the
     # activity log says).
@@ -431,6 +433,10 @@ class StockOperation(AuditedModel):
             models.CheckConstraint(
                 condition=Q(water_type_ack=False) | Q(kind__in=PLACING_OPERATIONS),
                 name='chk_stock_operations_water_type_ack_on_placing',
+            ),
+            models.CheckConstraint(
+                condition=Q(fallow_ack=False) | Q(kind__in=PLACING_OPERATIONS),
+                name='chk_stock_operations_fallow_ack_on_placing',
             ),
             models.CheckConstraint(
                 condition=Q(listed_disease_ack=False) | Q(kind__in=MOVING_OPERATIONS),

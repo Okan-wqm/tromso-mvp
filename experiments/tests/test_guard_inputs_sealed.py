@@ -28,7 +28,8 @@ from farm.models import (FeedingProtocol, FeedingRecord, HealthEvent, LiceCount,
                          Treatment)
 from farm.stock import read as stock_read, services as stock_services
 from farm.stock.unusual import Answer
-from farm.tests.helpers import may_record
+from farm.tests.helpers import may_record, stock_fish
+from farm.tests.test_stock import make_unit
 
 from ..models import Member
 from . import world
@@ -140,6 +141,38 @@ class GuardInputsTests(TestCase):
         self.assertIsNone(said[self.outsider][1].kg)
         self.assertIn('System Loop X would hold', said[self.member][0])
         self.assertGreater(said[self.member][1].kg, 1)
+
+    def test_a_sites_fallow_after_a_trials_fish_says_no_day_to_an_outsider(self):
+        """LAW-10: the last production fish of a site at sea left X's tank inside the cell. The next fish put on the site by a
+        person outside X are asked about without the day, which would tell of the trial's fish; X's member reads it, and so do
+        the site's card and the activity log."""
+        from core.models import AuditLog
+        from farm.models import ProductionDepartment, Site, Tank
+        from farm.stock import at_sea
+        sea = Site.objects.create(name='Outer sound', code='OUT', timezone='UTC', type='sea_cage', latitude=69, longitude=18)
+        moorings = ProductionDepartment.objects.create(site=sea, name='Cages', code='CG')
+        own = make_unit('M-01', moorings)
+        Tank.objects.filter(pk=self.mixed_tank.pk).update(production_department=moorings)
+        with sealing.system('test: the last fish of the cell'):
+            for share in stock_read.stock_of([self.mixed_tank])[self.mixed_tank.pk].shares:
+                stock_services.record_cull(self.member, unit=self.mixed_tank, batch=share.batch, day=self.today,
+                                           count=share.count, reason='other', notes='the end of the trial')
+        said, shown = {}, {}
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user):
+                with self.assertRaises(ValidationError) as asked:
+                    stock_fish(user, own, 100, '100', 0)
+                [said[user]] = asked.exception.message_dict['fallow_ack']
+                shown[user] = at_sea.standing([sea])[sea.pk]
+        self.assertEqual(said[self.outsider], 'The site has not stood fallow long enough since its last production fish left. '
+                                              'The days are not shown: you may not see the fish of all its units. Tick the box '
+                                              'below to put fish there anyway.')
+        self.assertIsNone(shown[self.outsider])
+        self.assertIn('Outer sound stands fallow until', said[self.member])
+        self.assertEqual(shown[self.member].left, self.today)
+        stock_fish(self.member, own, 100, '100', 0, fallow_ack=True)
+        entry = AuditLog.objects.filter(entity_type='stock operation', action='create').latest('created_at')
+        self.assertEqual(entry.changes['Limits gone past'][1], said[self.outsider])
 
     def test_a_course_from_before_the_cell_is_not_voided_by_an_outsider(self):
         self.refused_with(self.post(self.outsider, 'farm:treatment_void', self.course.pk,

@@ -1,2 +1,3 @@
-{% load i18n %}{% comment %} A unit at sea (farm/stock/at_sea.py): the fish it holds of those one unit may (`drawer_room`). {% endcomment %}
+{% load i18n %}{% comment %} A unit at sea (farm/stock/at_sea.py): the fish it holds of those one unit may (`drawer_room`), and what the ledger says of its site's fallow (`drawer_fallow`). {% endcomment %}
 {% if drawer_room %}<p class="capacity-note">{% blocktrans trimmed with said=drawer_room.said %}Unit at sea: {{ said }}{% endblocktrans %}{% if drawer_room.is_over %} · <strong class="over-text">{% trans "Above its max" %}</strong>{% endif %}</p>{% endif %}
+{% if drawer_fallow %}<p class="capacity-note">{% blocktrans trimmed with said=drawer_fallow %}Fallow of the site: {{ said }}{% endblocktrans %}</p>{% endif %}

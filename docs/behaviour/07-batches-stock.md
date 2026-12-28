@@ -36,7 +36,7 @@ Every operation goes through `_commit` (farm/stock/services.py:1-49, 244), in on
 4. It folds every batch it touches and every batch ever in its units, over the **whole timeline**: no share ever below
    0 fish, a weighing only where fish are, one species per unit, and every later feeding, treatment and sea-lice count
    still finding fish (farm/stock/services.py:523-575).
-5. It asks two questions, the capacity and the size mix.
+5. It asks its questions: the capacity (a sea unit's number of fish with it), the size mix, and those below.
 6. It moves the unit statuses and writes the log.
 
 The right is asked by each writer itself (farm/stock/services.py:984-986; e.g. farm/stock/services.py:958). Every stock write and void also refuses a person who may not read the fish data of a unit it touches (a tank
@@ -134,6 +134,10 @@ Two are asked only of the operations that bring fish in (farm/models/stock.py:22
   farm/stock/services.py:748-768).
   - Mixing exactly at the limit is allowed. Over the limit counts.
   - The weights compared are the lots' measured averages, or the feeding estimate where feed was credited since.
+- **A site at sea** (farm/stock/at_sea.py; the numbers in Settings › Platform settings). More than 200,000 production fish in
+  one unit (§ 47a) are asked about on the capacity's box, with every limit gone past said above it. The first production fish
+  put on the site less than two months after its last ones left (§ 40) are asked about on a box of their own, "fallow_ack".
+  The site's card says until when it stands fallow, or "Not known". Nothing is refused.
 
 A third is asked of every operation that takes fish into a site or out of one (a stocking, a harvest, a delivery, a transfer or
 grading between two sites), arriving or leaving: **a listed disease** suspected or confirmed at the site (chapter 10). Its box is

@@ -311,8 +311,8 @@ def _already(token):
             raise AlreadyRecorded(done)
 
 
-def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, water_type_ack=False, token=None, new_batch=None,
-            handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None,
+def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, water_type_ack=False, fallow_ack=False,
+            token=None, new_batch=None, handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None,
             delivery=None, withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
             mattilsynet_permission='', replaces=None, answer=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
@@ -322,8 +322,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     or cull may name its `health_event`; an escape (a count adjustment) writes its `escape` record and a delivery
     its `delivery` record, the way a harvest writes its own; an opening balance (a stocking) its `opening` record.
     `ack` and `size_mix_ack` are the person's ticks of the two questions of step 5 (too many fish for the unit or its
-    system, batches of different sizes) and `water_type_ack` of the water a species is not marked for (`_other_water`): a tick
-    not needed is not stored; `large_count_ack`, of a recount that finds more than the farm's share of the book
+    system, batches of different sizes), `water_type_ack` of the water a species is not marked for (`_other_water`) and
+    `fallow_ack` of a site at sea stocked before its fallow is over (`_fallow_questions`): a tick not needed is not
+    stored; `large_count_ack`, of a recount that finds more than the farm's share of the book
     (`_check_count_corrections`); `listed_disease_ack`, of fish taken into a site or out of one where a listed
     disease is suspected or confirmed (`_listed_disease`), with Mattilsynet's permission as the person gave it.
     `replaces`: the voided operation it is entered again in place of (`_entered_again`). `answer`: what the person at a
@@ -401,10 +402,11 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 arrival.write(user, batch, list(units.values()), day, batch.medicine_before, **new_batch.given)
             over, mixed = _check_timeline(user, operation, batches, units, entries)
             waters = _other_water(kind, entries, batches, units)
+            fallow = _fallow_questions(kind, operation, entries, units)
             shown = unusual.fingerprint(looks_wrong)
             asked = {name: messages for name, messages, ticked in (
                 ('over_capacity_ack', _asked(over, user), ack), ('size_mix_ack', _asked(mixed, user), size_mix_ack),
-                ('water_type_ack', waters, water_type_ack),
+                ('water_type_ack', waters, water_type_ack), ('fallow_ack', _asked(fallow, user), fallow_ack),
                 ('unusual_ack', [say() for say in looks_wrong], answer is not None and answer.ack == shown))
                      if messages and not ticked}
             if asked:
@@ -412,9 +414,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 refusal.unusual = shown              # what the box ticks: these questions and no other
                 raise refusal
             operation.over_capacity_ack, operation.size_mix_ack = bool(over), bool(mixed)
-            operation.water_type_ack = bool(waters)
-            if over or mixed or waters:
-                operation.save(update_fields=['over_capacity_ack', 'size_mix_ack', 'water_type_ack'])
+            operation.water_type_ack, operation.fallow_ack = bool(waters), bool(fallow)
+            if over or mixed or waters or fallow:
+                operation.save(update_fields=['over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'fallow_ack'])
             if (harvest is not None) != (kind == OperationKind.HARVEST):
                 raise ValueError('A harvest, and only a harvest, writes a harvest record.')
             if harvest is not None:
@@ -439,7 +441,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,
-                 diseased=diseased, passed=[*over, *mixed])
+                 diseased=diseased, passed=[*over, *mixed, *fallow])
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
             _follow_status(user, units, before, operation)
@@ -678,6 +680,17 @@ def _other_water(kind, entries, batches, units):
                 'unit': unit.code, 'water': unit.get_water_type_display(), 'species': species,
                 'marked': ', '.join(str(each) for each in species.water_environments())}
     return list(said.values())
+
+
+def _fallow_questions(kind, operation, entries, units):
+    """What is asked when a site at sea gets its first production fish before its fallow is over (at_sea.too_early; LAW-10), of
+    the operations that put fish somewhere; without its days to a person who may not read the fish of all the site's units
+    on them."""
+    if kind not in PLACING_OPERATIONS:
+        return []
+    return [Question(partial(at_sea.question, found), HIDDEN_FALLOW,
+                     partial(at_sea.closed, {found.site.pk: (found.fallow.left, found.day)}))
+            for found in at_sea.too_early(operation, [units[entry.unit.pk] for entry in entries if entry.count_delta > 0])]
 
 
 def locked_event(event):
@@ -1115,6 +1128,8 @@ HIDDEN_CAPACITY = gettext_lazy('A unit would be over its max biomass on a day in
                                'Tick the box below to go on anyway.')
 HIDDEN_CROWD = gettext_lazy('A unit at sea would hold more fish than one unit may, on a day in confidential work that is not '
                             'shared with you. Tick the box below to go on anyway.')
+HIDDEN_FALLOW = gettext_lazy('The site has not stood fallow long enough since its last production fish left. The days are not '
+                             'shown: you may not see the fish of all its units. Tick the box below to put fish there anyway.')
 HIDDEN_LOOP = gettext_lazy('A system would be over its max biomass, with fish in confidential work that is not shared with you. '
                            'Tick the box below to go on anyway.')
 HIDDEN_SIZES = gettext_lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
@@ -1274,12 +1289,13 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
     fish than the book (`large_count`, ticked), figures that looked typed wrong (`looks_wrong`: the questions of
     unusual.py the person said yes to, kept word for word) and fish a listed disease stops (`diseased`: its health events,
     gone past), with Mattilsynet's permission or that none was given. `passed`: the questions of a limit gone past (the unit's,
-    its system's, the size mix), word for word: one tick answers for several limits."""
+    its system's, the size mix, the fallow), word for word: one tick answers for several limits."""
     lines = list(operation.movements.select_related('unit', 'batch'))
     with audit.source_language():
         names = ['kind', 'date', 'notes', *(['over_capacity_ack'] if operation.over_capacity_ack else []),
                  *(['size_mix_ack'] if operation.size_mix_ack else []),
                  *(['water_type_ack'] if operation.water_type_ack else []),
+                 *(['fallow_ack'] if operation.fallow_ack else []),
                  *(['health_event'] if operation.health_event_id else [])]
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
                    if value is not None}
@@ -1310,7 +1326,7 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
             changes[str(_('Mattilsynet’s permission'))] = [None, operation.mattilsynet_permission or str(_('None given'))]
         critical = ((assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
                     or bool(looks_wrong) or bool(diseased) or operation.over_capacity_ack or operation.size_mix_ack
-                    or operation.water_type_ack)
+                    or operation.water_type_ack or operation.fallow_ack)
         if assessment is not None and assessment.warnings:
             # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
             changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
@@ -1364,7 +1380,7 @@ def record_input(user, **fields):
 
 def _input(user, *, species, input_stage, origin, day, lines, supplier=None, supplier_batch_ref='',
                  strain='', name='', expected_harvest_date=None, notes='', provenance='', year_class=None, ack=False,
-                 size_mix_ack=False, water_type_ack=False, token=None, withdrawal_ack=None, stocked_on=None,
+                 size_mix_ack=False, water_type_ack=False, fallow_ack=False, token=None, withdrawal_ack=None, stocked_on=None,
                  opening=None, disease=None, medicine_before='', medicine_given=None, medicine_last_day=None,
                  medicine_prescription='', replaces=None, answer=None):
     """A new batch stocked into one or several units: `lines` = [(unit, fish, average weight in g)].
@@ -1388,7 +1404,7 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
                      input_date=stocked_on, given={'medicine': medicine_given, 'last_day': medicine_last_day,
                                                    'prescription_ref': medicine_prescription})
     return _commit(user, OperationKind.INPUT, day, entries, withdrawal_ack=withdrawal_ack, ack=ack,
-                   size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, token=token,
+                   size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                    new_batch=batch, opening=opening, replaces=replaces, answer=answer, **(disease or {}))
 
 
@@ -1601,7 +1617,7 @@ def _destinations(source, units):
 
 
 def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=False, size_mix_ack=False,
-                    water_type_ack=False, handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
+                    water_type_ack=False, fallow_ack=False, handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
                     replaces=None,
                     answer=None, disease=None):
     """Fish of one batch moved out of `source` into one or several units: `legs` = [(unit, fish)]. A
@@ -1616,13 +1632,13 @@ def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=Fal
         entries.append(Entry(source, batch, MovementKind.TRANSFER_OUT, -count, pair=pair, reason=reason))
         entries.append(Entry(unit, batch, MovementKind.TRANSFER_IN, count, pair=pair))
     return _commit(user, OperationKind.TRANSFER, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
-                   size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, token=token,
+                   size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                    handling_ack=handling_ack,
                    plan_item=plan_item, replaces=replaces, answer=answer, **(disease or {}))
 
 
 def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=None, notes='', ack=False,
-                   size_mix_ack=False, water_type_ack=False, handling_ack=None, token=None,
+                   size_mix_ack=False, water_type_ack=False, fallow_ack=False, handling_ack=None, token=None,
                    withdrawal_ack=None,
                    replaces=None, answer=None, disease=None):
     """The fish of one batch in `source` graded by size: `outputs` = [(unit, fish, measured average in g,
@@ -1652,7 +1668,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
             entries.append(Entry(source, batch, MovementKind.WEIGHING, 0,
                                  avg_weight_g=_quantize(remainder_avg_weight_g)))
         return _commit(user, OperationKind.GRADING, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
-                       size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, token=token,
+                       size_mix_ack=size_mix_ack, water_type_ack=water_type_ack, fallow_ack=fallow_ack, token=token,
                        handling_ack=handling_ack,
                        replaces=replaces, answer=answer, **(disease or {}))
 

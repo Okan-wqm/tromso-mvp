@@ -120,6 +120,9 @@ delete is a soft delete. Differences from the source:
   (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
   capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
   person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
+  The card of a sea site says its **fallow** too (LAW-10): until when it stands fallow after its last production fish left, or
+  since when it holds fish, and "Not known" where the stock records hold no production fish that left it (Production units,
+  A site at sea).
 
 ### Production departments (`/production-departments/`)
 
@@ -643,6 +646,7 @@ it was measured: "weighed 3 Nov 2026", or "as stocked 20 Oct 2026" for a stockin
 stay's survival and the batch's, deaths and culls, the feed of its stay and its bFCR, its share of the unit), its feeding (see
 Feeding records) and the operations, **Record feeding** first; for an empty unit its volume, max density
 and max biomass and "Stock this unit" with the unit chosen, or why it cannot be stocked; for every unit,
+a unit at sea with the fish it holds of those one unit may, an empty one with its site's fallow (A site at sea, below), and
 with the water read, its **Water**: the latest value of every parameter with its age, status and limits,
 the worked-out NH₃-N and O₂ saturation, **Record water sample** (the unit fixed, back to the drawer) and
 **History**, the unit's Tank › Water (`farm:tank_water`; in the classic look that address redirects to the unit's history on Water chemistry); for every unit its last 20 operations and 10 feedings, voided ones struck through with
@@ -825,6 +829,29 @@ water of S-01 is “Saltwater”, and Rainbow trout is not marked for it". Never
 record may be the wrong one; the tick is stored on the operation (`water_type_ack`, farm 0080, a database check keeps it to
 these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
 is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
+
+**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Two rules of akvakulturdriftsforskriften are asked about where
+fish are put, never refused; each number is the platform owner's (Settings › Platform settings, Sites at sea), the law's
+until set otherwise:
+
+- **Fish in one unit** (LAW-9, § 47a: at most 200 000 in one production unit at sea). A stocking, an opening balance, a
+  transfer, a grading, a recount up or a void that leaves more production fish in the unit is asked about on the tick of its
+  capacity: the max density, the system's max biomass and the number of fish all say that the unit gets too many, so the
+  person answers for the unit once, with every limit gone past said above the box. The tick (`over_capacity_ack`) cannot tell
+  them apart, so the log entry keeps the words of each ("Limits gone past"). Cleaner fish are not counted: the law's text does not
+  say, and they are not in the biomass either.
+- **Fallow** (LAW-10, § 40: at least two months without production fish after every production cycle). Worked out from the
+  ledger: the first production fish to come to the site after the day its last ones left are asked about while the months are
+  not over ("Outer sound stands fallow until 10.03.2026: its last production fish left on 10.01.2026 ..."), on a tick of their
+  own (`fallow_ack`, farm 0081, a database check keeps it to a stocking, a transfer and a grading; an opening balance is a
+  stocking). Not asked: the next round of a cycle, put beside fish that are there; a move inside the site; cleaner fish, which
+  may stay in the fallow and neither start nor end a cycle; a site on land. A voided operation counts for nothing, and fish
+  taken over with an opening balance were there from the day they were stocked. What the ledger cannot know: whether fish put
+  beside older ones are a new generation, when the nets were up and the site was cleaned (Mattilsynet can count a coordinated
+  fallow from there, so the day said is the earliest), and a longer or shorter fallow Mattilsynet has decided for one site.
+
+Both ticks are logged as critical and shown in the drawer and on Stock records. A person who may not read the fish of every
+unit of the site is asked without its days, and its card says that they are not shown.
 
 **A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
 time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day

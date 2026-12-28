@@ -134,7 +134,8 @@ def production_home(request):
         'late_tasks': tasks_named['overdue']['count'] if tasks_named else 0,
         # The task job behind: the task counts above miss today's tasks of these recurring tasks (tasks.read.unplanned).
         'tasks_unplanned': unplanned_count(user),
-        'late_reports': len(upcoming['late']) + len(upcoming['late_duties']) if upcoming else 0,
+        # every overdue one, also those beyond the ones listed
+        'late_reports': upcoming['overdue'] if upcoming else 0,
         # What else is not "nothing needs attention" (flow faults M-06, M-20), each counted by the read of its own page:
         # the notices to file at once, the sites with fish that are not set up for reports, the stocked units with no
         # water value inside the window of the Water page.

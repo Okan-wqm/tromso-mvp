@@ -16,11 +16,11 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext
 
 from core import text
-from core.dates import company_zone
+from farm.models.site import zone_of
 from farm.templatetags.stock import number, percent
 from farm.templatetags.water import decided, proof_of, reading_figure, water_value
 from farm.water import calculation, deffeyes, parameters, read as water_read
-from farm.water.evaluate import ALERTS, Status, judge
+from farm.water.evaluate import ALERTS, RANK, Status, crossed, judge
 
 from . import catalogue
 
@@ -334,13 +334,26 @@ class Bar:
 BOUNDS = ('critical_low', 'warning_low', 'warning_high', 'critical_high')
 
 
+def judging(value, limits):
+    """The limit row that decided what a value is, of the several a mixed unit has (salmon and its cleaner fish): the one
+    whose own judgement is the worst; of several with that one, the strictest (the one it is furthest past; inside them all,
+    the one it is nearest to)."""
+    def key(limit):
+        past = crossed(value, limit)
+        if past is not None:
+            return RANK[judge(value, limit)], -abs(value - past[1])
+        bounds = [getattr(limit, name) for name in BOUNDS if getattr(limit, name) is not None]
+        return RANK[judge(value, limit)], min((abs(value - bound) for bound in bounds), default=float('inf'))
+    return min(limits, key=key)
+
+
 def bar(face):
-    """The bar of a value against the water limit that judged it, or None when there is no value or no limit (the
+    """The bar of a value against the water limit that judged it (`judging`), or None when there is no value or no limit (the
     widget then says so). The limit's four bounds cut the scale into bands; the scale reaches a tenth beyond them."""
     reading = face.reading
     if reading is None or reading.value is None or not reading.limits:
         return None
-    limit = reading.limits[0]
+    limit = judging(reading.value, reading.limits)
     bounds = {name: getattr(limit, name) for name in BOUNDS}
     known = [value for value in bounds.values() if value is not None]
     if not known:
@@ -754,13 +767,18 @@ class DrawnChart:
     scale: tuple = ()        # the view in words: one or two lines
 
 
-def arrived(at, now):
-    """When a value arrived, as a wall says it: the clock time today, the date and the time before (the farm's zone)."""
-    zone = company_zone()
+def arrived(at, now, zone):
+    """When a value arrived, as a wall says it: the clock time today, the date and the time before, on the clock of the
+    unit's site (`site_clock`), as the unit's own page says it."""
     local, today = timezone.localtime(at, zone), timezone.localtime(now, zone).date()
     if local.date() == today:
         return date_format(local, 'TIME_FORMAT')
     return f"{local:%d.%m} {date_format(local, 'TIME_FORMAT')}"
+
+
+def site_clock(card):
+    """The zone of the card's unit's site (the company's for a department without one)."""
+    return zone_of(card.unit.production_department.site)
 
 
 def _chart_words(chart, analysis, figure):
@@ -857,7 +875,7 @@ def chart(card):
             continue
         short = str(parameters.get(item.field).short)
         said.append(gettext('%(value)s assumed') % {'value': short} if item.assumed or item.reading is None
-                    else f'{short} {arrived(item.reading.at, card.now)}')
+                    else f'{short} {arrived(item.reading.at, card.now, site_clock(card))}')
     label = gettext('Deffeyes chart, %(unit)s: %(words)s; pH %(ph)s, alkalinity %(alkalinity)s mg/L, DIC %(dic)s '
                     'mmol/L, calculated CO₂ %(co2)s mg/L; %(view)s') % {
         'unit': card.unit.code, 'words': words, 'ph': number(analysis.water.ph, 2),
@@ -1046,14 +1064,14 @@ def water_rows(card, view=None):
     water = card.middle_water
     if water is None:
         return ()
-    rows = []
+    rows, zone = [], site_clock(card)
     tiles = bound_codes(card)
     for reading in water.readings.values():
         said = face(reading, card.now)
         place = str(reading.point) if reading.point is not None and water.point is not None and reading.point != water.point else ''
         # (a value measured at another point than the card's middle names that point on its row, which a tile does not:
         # that row stays in sight beside the tile, REVIEW-FINAL-3 F3-8)
-        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now), alert_of(said.tone), place,
+        rows.append(WaterRow(said, bar(said), arrived(reading.at, card.now, zone), alert_of(said.tone), place,
                              reading.code in tiles and not place))
     if not rows:
         return ()

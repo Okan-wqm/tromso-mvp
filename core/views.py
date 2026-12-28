@@ -5,15 +5,32 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.middleware.csrf import get_token
 from django.shortcuts import render
+from django.urls import Resolver404, resolve
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 from django.views import i18n
 
+from .crud import is_modal
 from .dates import company_zone, read_day
-from . import accountmail, audit, sealing
+from . import accountmail, audit, sealing, signin
+from .find import matching
 from .language import account_language, is_supported, save_account_language
+from .middleware import sent_from
 from .models import AuditLog
+
+
+class ChangePasswordView(auth_views.PasswordChangeView):
+    """Django's page where a person signed in changes their password, written to the activity log in the same transaction
+    (0-G3): an account taken over on an unlocked tablet left no trace of it, and Users kept the day of the old one."""
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            response = super().form_valid(form)
+            audit.record(self.request.user, AuditLog.Action.PASSWORD, self.request.user, accountmail.PASSWORD_CHANGED,
+                         entity_type=audit.entity_type_of(form.user))
+        return response
 
 
 class SetPasswordView(auth_views.PasswordResetConfirmView):
@@ -33,6 +50,7 @@ class SetPasswordView(auth_views.PasswordResetConfirmView):
             audit.record(self.user, AuditLog.Action.PASSWORD, self.user,
                          {accountmail.LINK_SENT_TO_LABEL: [None, self.user.email]},
                          entity_type=audit.entity_type_of(type(self.user)))
+        signin.remember(self.request, self.user.get_username())     # the way in past others' wrong passwords
         return response
 
     def get_form(self, form_class=None):
@@ -66,13 +84,21 @@ def _day(request, value, end=False):
 
 @permission_required('core.view_auditlog', raise_exception=True)
 def activity_log(request):
-    """Every recorded change, newest first, filterable by person, record type, action and dates."""
+    """Every recorded change, newest first, filterable by person, record type, action and dates; `?record=<type>:<id>` is
+    one record's, whatever it was called then (the History of its form leads here, COR-6)."""
     readable = audit.readable(request.user)
     entries = readable
     filters = {key: request.GET.get(key, '').strip()
-               for key in ('q', 'user', 'type', 'action', 'severity', 'from', 'to')}
+               for key in ('q', 'user', 'type', 'action', 'severity', 'from', 'to', 'record')}
+    kind, _colon, pk = filters['record'].rpartition(':')
+    record = ''
+    if kind and pk:
+        entries = entries.filter(entity_type=kind, entity_id=pk)
+        record = entries.order_by('-created_at', '-pk').values_list('entity_label', flat=True).first() or pk
+    else:
+        filters['record'] = ''
     if filters['q']:
-        entries = entries.filter(entity_label__icontains=filters['q'])
+        entries = entries.filter(matching(filters['q'], 'entity_label'))
     if filters['user']:
         entries = entries.filter(user_name=filters['user'])
     if filters['type']:
@@ -99,6 +125,7 @@ def activity_log(request):
     return render(request, 'core/activity_log_next.html' if ui.is_next(request) else 'core/activity_log.html', {
         'page': page,
         'filters': filters,
+        'record': record,        # what the one record is called now, as the log's newest entry names it
         'query': query.urlencode(),
         'users': readable.order_by('user_name').values_list('user_name', flat=True).distinct(),
         'types': [(name, gettext(name)) for name in
@@ -106,6 +133,27 @@ def activity_log(request):
         'actions': AuditLog.Action.choices,
         'severities': AuditLog.Severity.choices,
     })
+
+
+def not_saved(request, reason=''):
+    """A form whose page is not known to be this browser's any more (settings.CSRF_FAILURE_VIEW; COR-2): someone signed
+    in since it was opened (another tab, the next person on a shared tablet), and it was refused with "You do not have
+    permission", what was typed gone from the dialog. It says that nothing was saved, in the frame of the page it was sent
+    from. For the dialog the answer is marked X-Not-Saved and carries this browser's form token of now (X-CSRFToken), so
+    that it keeps what was typed and the person presses Save again; it is never sent again by itself, as another person
+    may be signed in. Only this site's own pages can read the answer; a form of another site gets no token."""
+    signed_in_since = reason.startswith('CSRF token from')      # the origin was this site's, the token an older one
+    try:
+        login = resolve(request.path_info).url_name == 'login'
+    except Resolver404:
+        login = False
+    response = render(request, '403_csrf.html', {
+        'signed_in_since': signed_in_since, 'dialog': is_modal(request),
+        'page': None if login else sent_from(request) or request.get_full_path()}, status=403)
+    if signed_in_since:
+        response.headers['X-Not-Saved'] = '1'
+        response.headers['X-CSRFToken'] = get_token(request)
+    return response
 
 
 def server_error(request):

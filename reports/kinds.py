@@ -2,6 +2,7 @@
 how a person files it. One place, read by the due list, the pages and the exports (docs/regulatory-reports.md,
 section 1, read on lovdata.no, Mattilsynet's reporting API and Altinn's form pages on 2026-11-03)."""
 from dataclasses import dataclass
+from datetime import date
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -37,6 +38,11 @@ class KindInfo:
     deadline: object = None  # period -> the deadline date; None for an event ("at once")
     deadline_text: str = ''
 
+
+# From this month on the monthly report gives its losses and its fish per day, in the authorities' new categories
+# (Mattilsynet, "Nye krav til rapportering av tap i oppdrett fra januar 2027", reviewed 09.11.2026: the first is January's,
+# due 7 February 2027). A fact of the rule, not a setting: a period before it keeps the earlier form.
+DAILY_LOSSES_FROM = date(2027, 1, 1)
 
 MATTILSYNET, FISKERIDIREKTORATET = 'Mattilsynet', 'Fiskeridirektoratet'
 

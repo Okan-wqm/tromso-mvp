@@ -21,6 +21,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, 
 
 from core import already, dialogs, formpanels, listprops as L, sealing as core_sealing
 from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, is_modal, render_page
+from core.find import matching
 from core.models import AccessEvent, EntryKey
 from core.people import person_name
 from core.ui import is_next
@@ -130,8 +131,7 @@ class ExperimentResource(Resource):
         may read (core.sealing, review F8): a search by a design's words must not find an experiment whose design is not
         theirs to read."""
         design_hidden = core_sealing.provider().hidden_work('design')
-        return objects.filter(Q(code__icontains=query) | Q(name__icontains=query)
-                              | (Q(hypothesis__icontains=query) & ~Q(pk__in=design_hidden)))
+        return objects.filter(matching(query, 'code', 'name') | (matching(query, 'hypothesis') & ~Q(pk__in=design_hidden)))
 
     @classmethod
     def allowed(cls, request, experiment, action):

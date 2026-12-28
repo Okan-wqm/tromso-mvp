@@ -252,7 +252,7 @@ class HiddenCourseHarvestTests(PastCellWorld):
         self.assertIn(f'medicine withdrawal of {self.open_batch.code}', errors['purpose'][0])
         for hidden in (self.medicine.name, 'XQZ course'):
             self.assertNotContains(refused, hidden, status_code=422)
-        asked = self.harvested_as(self.writer, purpose='destruction', handling_ack='')
+        asked = self.harvested_as(self.writer, purpose='destruction', loss_reason='sick', handling_ack='')
         self.assertEqual(asked.status_code, 422)
         self.assertIn('handling_ack', asked.context['form'].errors)
         drawer = page(self, self.writer, 'farm:production_units', unit=self.tank.pk, ui='classic')
@@ -267,7 +267,8 @@ class HiddenCourseHarvestTests(PastCellWorld):
             client.force_login(user)
             data = {'token': str(uuid.uuid4()), 'batch': str(self.open_batch.pk), 'date': self.yesterday.isoformat(),
                     'count': '1', 'measured_weight_kg': '1', 'facility': str(self.facility.pk), 'transport': '',
-                    'vessel': '', 'notes': '', 'handling_ack': '', 'purpose': 'destruction'}
+                    'vessel': '', 'notes': '', 'handling_ack': '', 'purpose': 'destruction',
+                    'loss_reason': 'sick'}
             return client.post(reverse('farm:stock_harvest', args=[self.tank.pk]), data, headers={'X-Modal': '1'})
         outside = sent(self.writer)
         self.assertNotContains(outside, f'medicine withdrawal of {self.open_batch.code}', status_code=outside.status_code)

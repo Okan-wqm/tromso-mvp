@@ -13,6 +13,8 @@ from django.db import transaction
 from django.utils import translation
 from django.utils.translation import gettext, gettext_noop
 
+from core.people import same_name
+
 COLLABORATOR = gettext_noop('Research collaborator')
 RIGHTS = ('experiments.view_experiment',)
 
@@ -30,7 +32,10 @@ def create(language='en'):
     with translation.override(language):
         name = gettext(COLLABORATOR)
     with transaction.atomic():
-        group, created = Group.objects.get_or_create(name=name)
+        group = same_name(Group, 'name', name)        # however its letters are written
+        created = group is None
+        if created:
+            group = Group.objects.create(name=name)
         if created:
             group.permissions.set([permission(right) for right in RIGHTS])
             with audit.source_language():

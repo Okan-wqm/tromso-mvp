@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 from django.urls import path, reverse
 from django.utils.translation import gettext, gettext_lazy as _
 
-from . import access, accountmail, audit, listprops as L
+from . import access, accountmail, audit, formpanels, listprops as L
 from .crud import Resource, ResourceView, done, tab_fields
 from .forms import PlatformSettingsForm, RoleForm, User, UserForm
 from .language import account_language
@@ -45,6 +45,25 @@ class RoleResource(Resource):
                 'allows': L.cell(access.summary(role.permissions.all()) or gettext('Nothing yet')),
             }, L.edit_delete(view, context, role, role.name)) for role in objects],
         }
+
+    @classmethod
+    def losing(cls, role):
+        """Who loses the role with its delete, named on the confirmation (0-G6: it said nothing of them)."""
+        holders = list(role.user_set.order_by('username'))
+        return [{'label': _('Users'), 'link': cls.name, 'records': holders}] if holders else []
+
+    @classmethod
+    def erase(cls, request, role):
+        """Takes the role off its people, each with a row of their own in the log (their History, as an edit of their roles),
+        and names them on the role's delete entry."""
+        holders = list(role.user_set.order_by('username'))
+        with audit.source_language():
+            for person in holders:
+                before = audit.snapshot(person, ['groups'], UserForm.Meta.labels)
+                person.groups.remove(role)
+                audit.record_update(request.user, person, before, audit.snapshot(person, ['groups'], UserForm.Meta.labels),
+                                    entity_type=UserResource.entity_type())
+            return {str(_('Users')): [', '.join(person.get_username() for person in holders), None]} if holders else None
 
     @classmethod
     def snapshot(cls, role):
@@ -164,6 +183,47 @@ class UserResource(Resource):
     @classmethod
     def form(cls, request, *args, **kwargs):
         return cls.form_class(*args, editor=request.user, **kwargs)
+
+    # The person's page adds a tab, Sign-in: the mails that led to their password (0-G13).
+    form_template = 'core/user_form.html'
+    next_extras = frozenset({'account_mails', 'sign_ins'})
+    mails_help = _('The invitations and password resets sent to this person, the newest first (at most 20). A reset that '
+                   'the person did not ask for means that somebody knows the address.')
+
+    sign_ins_help = _('Who signed in with this account, was refused or signed out, the newest first (at most 50), as long as '
+                      'Platform settings › Sign-in keeps it. Wrong passwords from a browser that is new for the person can '
+                      'be somebody else trying.')
+
+    @classmethod
+    def edit_extras(cls, request, person):
+        """When a person signs in is about them: the platform admin alone sees it (0-G4), nobody who only edits accounts."""
+        from .templatetags.accounts import mail_rows, sign_in_rows
+        accountmail.sweep_before_reading()
+        return {**super().edit_extras(request, person), 'account_mails': mail_rows(person),
+                'sign_ins': sign_in_rows(person) if request.user.is_superuser else None}
+
+    @classmethod
+    def next_panels(cls, view, form, person, extra):
+        """core/user_form.html in the new look: the Sign-in tab."""
+        if person is None or person.pk is None:
+            return []
+        columns = [L.column('when', _('When')), L.column('kind', _('Kind')), L.column('to', _('To')),
+                   L.column('by', _('Asked for by')), L.column('outcome', _('Outcome'))]
+        rows = [L.row(mail['key'], {**{key: L.cell(mail[key]) for key in ('when', 'kind', 'to', 'by')},
+                                    'outcome': L.cell(chip=L.chip('critical', mail['outcome'])) if mail['failed']
+                                    else L.cell(mail['outcome'])}) for mail in extra['account_mails']]
+        tries = extra['sign_ins']
+        shown = [] if tries is None else [formpanels.heading(_('Sign-ins')), formpanels.help_text(cls.sign_ins_help),
+            formpanels.table(_('Sign-ins'), [L.column('when', _('When')), L.column('what', _('What')),
+                                             L.column('browser', _('Browser'))],
+                             [L.row(row['key'], {'when': L.cell(row['when']), 'browser': L.cell(row['browser']),
+                                                 'what': L.cell(chip=L.chip('critical', row['what'])) if row['bad']
+                                                 else L.cell(row['what'])}) for row in tries]) if tries
+            else formpanels.help_text(gettext('Nobody has tried to sign in with this account.'))]
+        return [formpanels.panel('sign-in', _('Sign-in'), [*shown,
+            formpanels.heading(_('Emails about the password')), formpanels.help_text(cls.mails_help),
+            formpanels.table(_('Emails about the password'), columns, rows) if rows
+            else formpanels.help_text(gettext('No email was sent to this person.'))])]
 
     @classmethod
     def snapshot(cls, user):

@@ -222,6 +222,20 @@ class RestrictedLogTests(TestCase):
             _response, types = self.listed(self.limited)
         self.assertEqual(sorted(types), ['site', 'species'])
 
+    def test_what_the_log_says_about_accounts_and_roles_is_for_the_platform_admin(self):
+        """0-G12: every holder of Activity log: Read read the users' addresses, their roles and where a link was sent."""
+        names = sorted({name for model in (get_user_model(), Group) for name in audit.entity_types(model)
+                        if '.' not in name})
+        self.assertEqual(names, ['group', 'role', 'user'])
+        for name in names:
+            AuditLog.objects.create(user=None, user_name='root', action='update', entity_type=name, entity_id='1',
+                                    entity_label='ola', changes={'Email': ['', 'ola@example.com']})
+        response, types = self.listed(self.limited)
+        self.assertEqual(types, ['species'])
+        self.assertNotContains(response, 'ola@example.com')
+        _response, types = self.listed(get_user_model().objects.create_superuser('admin', password='x'))
+        self.assertEqual(sorted(types), ['group', 'role', 'site', 'species', 'user'])
+
 
 class RangeTests(TestCase):
     def test_the_range_functions_build_the_postgres_ranges(self):

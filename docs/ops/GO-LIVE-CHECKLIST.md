@@ -23,7 +23,7 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] Size as planned; OS supported and patched; unattended security upgrades on; clock synchronised. The database runs on this host, in the stack (deploy/compose.yml `db`): a trial's cells are judged on the app's clock and a share's window and the booking guard on the database's, which are one clock only on one host (README, the seal's rule owners; H2-9 of REVIEW-2 of core-fixes-3).
 - [ ] ssh: keys only, no root, no password login, from the operators' addresses only; who has access recorded.
 - [ ] Firewall: only 22 (restricted) and 51820/udp; `HTTPS_BIND`/`HTTP_BIND` are 127.0.0.1 or the VPN address
-      unless public access was chosen on purpose (Docker publishes past ufw).
+      and `PUBLIC_ACCESS_ACCEPTED` is not set, unless public access was chosen on purpose (Docker publishes past ufw).
 - [ ] Checked from outside with `nmap -Pn -p 22,80,443,1883,5432,8000,8080,8883 <public address>`: only 22, and
       80/443 only for public access.
 - [ ] Disk encryption where the hosting offers it.
@@ -103,12 +103,12 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 - [ ] The alarm worker running: `dc ps` shows `alarms` healthy, `dc exec alarms python manage.py alarm_worker_health`
       says ok, the Alarms page shows its last pass seconds ago and no "NOT being checked" notice.
-- [ ] **Go-live gate: until a notification transport is connected and its notifications reach the right people, the
-      console is a monitoring and record system only.** The worker raises the alarms on the pages, but no transport is
-      connected yet (`ALARM_TRANSPORTS`; the mobile app's push comes later), so the console tells nobody: the Alarms
-      page and the "No notification channel is connected" alarm say so. The farm's alarms are the site's own; the staff
-      are told so, and the farm's record says so. This line is ticked only when that is true, and replaced by the next
-      one when a transport is connected.
+- [ ] **Go-live gate (the owner, 2026-12-28): the console does not go into the field without the mobile app.** Alarms
+      reach people through the app's push and nothing else (no e-mail, README, F-091). The worker raises the alarms on
+      the pages, but no transport is connected yet (`ALARM_TRANSPORTS`), so the console tells nobody: the Alarms page
+      and the "No notification channel is connected" alarm say so. Until the app is there, an installation is for
+      trying out and training, never what a farm with live fish relies on. This line is ticked when the app is in use
+      and the next line holds.
 - [ ] A transport connected and a test alarm's notification reaching each person on call, at each escalation level.
 - [ ] The dead-man check reaching people by a path that does not depend on the proxy or Cloudflare:
       `ALARM_DEADMAN_URL` in `farm.env` (the https address of a service off this server that calls on-call when the

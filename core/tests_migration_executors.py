@@ -21,6 +21,7 @@ from core.testing import MigrationTestCase
 
 # (app, migration): the test module that runs it through the migration executor on a database holding rows.
 EXECUTED = {
+    ('core', '0032_one_name_one_account'): 'core/tests_migration_one_name.py',
     ('farm', '0019_water_points'): 'farm/tests/test_migration_points.py',
     ('farm', '0021_medicine_withdrawals'): 'farm/tests/test_migration_withdrawals.py',
     ('farm', '0022_purging_degree_days'): 'farm/tests/test_migration_purging.py',
@@ -34,10 +35,12 @@ EXECUTED = {
     ('farm', '0064_plan_time_fast_maximum'): 'farm/tests/test_migration_fast_maximum.py',
     ('farm', '0066_withdrawal_words_sealed'): 'farm/tests/test_migration_withdrawal_words.py',
     ('experiments', '0016_copied_words_sealed'): 'experiments/tests/test_migration_copied_words.py',
+    ('reports', '0015_loss_categories'): 'reports/tests/test_migration_losses.py',
     ('inventory', '0004_place_existing'): 'inventory/tests/test_migration_place.py',
     ('alarms', '0007_subjects_by_unit'): 'alarms/tests/test_migration_subjects.py',
     ('alarms', '0023_alarm_place'): 'alarms/tests/test_migration_place.py',
     ('sensors', '0008_alarm_acknowledgements_moved'): 'alarms/tests/test_migration.py',
+    ('sensors', '0024_broker_user_once'): 'sensors/tests/test_broker_user_once.py',
 }
 
 # Landed before the rule (main 0b4e4811), each with what its data step does; never run on a farm's rows (see above).

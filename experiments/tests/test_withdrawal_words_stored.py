@@ -63,7 +63,7 @@ class StoredWordsWorld(TestCase):
         sent = client.post(url, {'token': str(uuid.uuid4()), 'batch': str(self.sealed_batch.pk),
                                  'date': local_today(self.open_tank).isoformat(), 'count': '1', 'measured_weight_kg': '1',
                                  'facility': str(self.facility.pk), 'transport': '', 'vessel': '', 'notes': '',
-                                 'handling_ack': seen, 'purpose': 'destruction'})
+                                 'handling_ack': seen, 'purpose': 'destruction', 'loss_reason': 'sick'})
         self.assertEqual(sent.status_code, 302, sent.context['form'].errors if sent.context else sent.status_code)
 
     def activity_log(self, user, look=''):

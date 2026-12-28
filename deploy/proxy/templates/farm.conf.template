@@ -6,7 +6,7 @@
 #   - only SITE_HOST is served; a TLS handshake for any other name is refused
 #   - /static/: the files `collectstatic` wrote under hashed names, kept by browsers for a year (immutable); a name
 #     without a hash is checked every time
-#   - sign-in, password reset and Django's admin: PROXY_SIGNIN_PER_MINUTE submitted forms (POST) a minute per client
+#   - sign-in, password change and reset, Django's admin: PROXY_SIGNIN_PER_MINUTE submitted forms (POST) a minute per client
 #     (burst 5), then 429; reading the pages is not counted. There is no lockout and no second factor in the application
 #     (docs/ops/access.md): the limit and the network in front are what slow a password guesser
 #   - Django's admin (/admin/) only from PROXY_ADMIN_ALLOW (one address range, or `all`); 403 from anywhere else
@@ -98,6 +98,11 @@ server {
     }
 
     location = /accounts/login/ {
+        limit_req zone=signin burst=5 nodelay;
+        include /etc/nginx/conf.d/farm-proxy.inc;
+    }
+    # the old password asked here is one more place to guess it, from a session left open
+    location = /accounts/password_change/ {
         limit_req zone=signin burst=5 nodelay;
         include /etc/nginx/conf.d/farm-proxy.inc;
     }

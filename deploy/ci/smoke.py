@@ -8,8 +8,8 @@
 4. a TLS handshake for another host name is refused;
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
    page and from those pages answers without a server error, in one look (a link between the looks is not followed);
-6. Django's admin is refused from outside its allowed range; submitting the sign-in and reset forms is rate limited
-   per client (429), reading them is not.
+6. Django's admin is refused from outside its allowed range; submitting the sign-in, password change and reset
+   forms is rate limited per client (429), reading them is not.
 Exit 1 on the first failure. Standard library only."""
 import argparse
 import http.client
@@ -150,6 +150,10 @@ def main():
     posts = [get(f'{base}/accounts/password_reset/', b'email=nobody%40farm.ci.invalid',
                  {'Content-Type': 'application/x-www-form-urlencoded'})[0] for _ in range(25)]
     check(429 in posts and 403 in posts, f'submitting the reset form is limited per client: {posts}')
+    # the same allowance, used up just now, is the sign-in's and the password change's
+    for path in ('login', 'password_change'):
+        status = get(f'{base}/accounts/{path}/', b'x=1', {'Content-Type': 'application/x-www-form-urlencoded'})[0]
+        check(status == 429, f'/accounts/{path}/ counts on the same allowance ({status})')
 
     if failures:
         print(f'smoke: {len(failures)} check(s) failed')

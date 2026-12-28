@@ -28,4 +28,4 @@
   </ul>{% endif %}
 </div>
 {% for row in rows %}{% include "monitoring/_card.html" %}
-{% empty %}<p class="empty" data-key="empty">{% trans "No unit matches." %}</p>{% endfor %}
+{% empty %}<p class="empty" data-key="empty">{% if board_gone %}{% trans "This board was deleted, so no unit is shown." %}{% if may_boards %} <a id="boards-link" href="{% url 'monitoring:monitorboard_list' %}">{% trans "Monitoring boards" %}</a>{% endif %}{% else %}{% trans "No unit matches." %}{% endif %}</p>{% endfor %}

@@ -181,6 +181,23 @@ fields are **unverified** (no public form or API found, E1). The daily journal o
 unit (stock with year class, biomass and its basis, losses, feed kg and type), so the report is the month's read
 of what the records here already are.
 
+**From 1 January 2027** (LAW-1; the first report, January's, is due 7 February 2027). Source: Mattilsynet, "Nye krav til rapportering
+av tap i oppdrett fra januar 2027", reviewed 09.11.2026, read in full 26.12.2026. Losses are reported per day, production unit and
+cohort (species and year class) instead of one figure for the month, each as one of four kinds with its cause:
+
+| Kind | Causes the page names |
+|---|---|
+| dødelighet | infeksjonssykdommer; miljøforhold; skader og traumer; fysiologiske årsaker; andre årsaker |
+| avliving | the same five, and smitteforebygging (healthy fish killed to stop an infection); samples taken belong to andre årsaker |
+| rømming | none |
+| utkast slakteri | none (fish sorted out in the slaughter process) |
+
+The fields are those of Fiskeridirektoratet's reporting interface (its OpenAPI description, read 26.12.2026): `tap`
+(`TapsDataRequest`: per `dato`, `enhetId` and `kohort` {`fiskeart`, `aarsklasse`} the `tapskategoriKode` and `antall`) and `beholdning`
+(`BeholdningsDataRequest`: per day, unit and cohort `utgaaendeBeholdning` and `snittvekt` in whole grams). The description also
+holds the earlier monthly form, whose losses per cage are `doed`, `utkast` ("Antall kasserte fisk"), `roemt` and `uforklarlig`. The list
+of `tapskategoriKode` values answers 401 without a login and is **not known here**.
+
 ### 1.6 Slaughter, planned and executed
 
 Planned, `POST /api/slakt/v1/planlagt` (✔ copy): `uke` (1–53), `år`, `organisasjonsnummer` (`\d{9}`, "selskapet
@@ -319,6 +336,8 @@ gives the transfer's destination other kilos than one entered before it (E3 ran 
 | e. harvest: species, number, slaughter weight, condition | lines(HARVEST): count, `measured_weight_kg` (round weight, `farm/models/stock.py:291-293` ✔) | **slaughter weight and condition missing**: round kilos only; the slaughter result is not ported (`farm/models/harvest.py:148-149` ✔; Harvest owner decisions) (OUR-18) |
 | f. live fish out, destination site | lines(TRANSFER_OUT) whose pair is on another site; the destination site's lokalitetsnummer | ok within the company; **out of the company missing** (OUR-04) |
 | g. losses: mortality and other causes, number, quantity | lines(MORTALITY, CULL, ADJUSTMENT) by reason, an upward correction as a negative counting error; kg from `measured_weight_kg` when weighed, else the grams the fold took out | the cause list of Fiskeridirektoratet's statistics is Dødfisk, Utkast fra slakteri, Rømming, Annet, Tellefeil (E1); the mapping (mortality and culls → Dødfisk, escape → Rømming, count corrections → Tellefeil, unaccounted loss → Annet; Utkast from the slaughter result, not our culls) is D-15, unverified |
+| g. from January 2027: losses per day, unit and cohort | the same lines by their day; mortality, cull and escape reasons through `reports.LossPlacement`, a harvest not for food through its `loss_reason` | built (`reports/compute/daily.py`, 5.13); an unplaced cause is a problem of the report, a count adjustment a warning (T1, T2) |
+| the fish of each day, their average weight (from January 2027) | the fold at each day's end (`reports.compute.stock.each_day`), D-7 on that day | built; T6 asks whether the estimate may be used |
 | h. feed kg and feed type | `fed()` per unit and feed; `Feed.feed_type` (`farm/models/feed.py:47-56` ✔) | ok; whether "fôrtype" means this list is unverified |
 | i. volume the fish can move in | `Tank.water_volume_m3` else `volume_m3` (`UnitStock.volume_m3`, `farm/stock/read.py:142-145` ✔) | ok |
 | j. reduced-capacity production | none | **person enters** (rare; a unit flag later) |
@@ -853,6 +872,15 @@ What was built follows 5.1 to 5.12. Where it does not, or where a choice the des
   salmonids at sea whatever the production), the cleaner-fish report at a sea site (the Altinn form is for all permit types, research
   included) and the notices of an escape, a disease or a welfare event. Every line of it says "unverified, Q10": how a land research site
   is classified and which duties follow is a question for the authority, and the rule is only what the verified text supports.
+- **Losses from January 2027** (LAW-1, HRP-3): the report's content gets `days` and `categories` and loses each unit's `losses` for a period
+  from `DAILY_LOSSES_FROM`; an earlier period is computed as before. Two reference tables, `LossCategory` (the authority's words, its
+  code empty) and `LossPlacement` (one row per cause recorded here), are seeded by reports migration 0015 only where Mattilsynet's page
+  names the case. Fish harvested but destroyed or ensiled are a loss in every report: *utkast* in the form before 2027 (its field is
+  "Antall kasserte fisk"), by the harvest's own reason from 2027, culled in the smolt report ("avlivet og/eller destruert"), and in no
+  planned-slaughter report or duty. A report filed before this with such a harvest shows that a rule changed; what was filed stays.
+- **What the farm must get itself:** the list of `tapskategoriKode` values (Fiskeridirektoratet's, behind its login), typed into Loss
+  categories; and, only to send by machine, Maskinporten access with the interface's scope and Fiskeridirektoratet's own species codes
+  (4 to 6 characters; the farm holds FAO's three letters). Nothing here sends anything.
 - **Not built:** the season (spring or autumn) broodstock at sea were put out in and the permit a shared site reports for
   (§ 44 second paragraph: the biomass report warns that it has no field for them); the executed slaughter report and the slaughter result (D-3, OUR-18); the § 44a "continuous operation" refinements beyond the yearly stock and the two site
   notices; the mod-11 check of an organisation number; a dialog for a count correction.
@@ -901,7 +929,10 @@ value it says so to the person at filing (see 5.13). The questions: Q1 `virkesto
 three treatment types; Q3 a unit emptied in the month and two species in one tank; Q4 cleaner fish delivered out, and the feed;
 Q5 who reports a planned slaughter, the kilo basis; Q6 the driftsplan and lice plan channels and the consequence of lateness;
 Q7 Fiskeridirektoratet's channels (biomass, land stock, escape); Q8 the cleaner-fish broodstock annual report; Q9 the county
-report; Q10 a land research site; Q11 Arctic char and the lice duty; Q12 weekend deadlines and the week-year.
+report; Q10 a land research site; Q11 Arctic char and the lice duty; Q12 weekend deadlines and the week-year. From January 2027
+(reports migration 0015): T1 the category of an unknown or unnamed cause and of fish culled at grading; T2 count corrections and
+unaccounted fish; T3 fish harvested and then destroyed or ensiled; T4 whether the earlier monthly form is still filed beside the daily
+losses and holdings; T5 land sites, hatcheries and cleaner fish; T6 an estimated average weight between weighings.
 
 ### 7.2 The transport contract (not built: the system sends nothing)
 

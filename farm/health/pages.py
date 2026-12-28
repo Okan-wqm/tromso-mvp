@@ -31,12 +31,11 @@ def _voided(record):
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
-def _days(treatment, today):
+def _days(treatment, running):
     sub = []
     if treatment.end_date != treatment.start_date:
         sub.append(_('to %(date)s') % {'date': _day(treatment.end_date)})
-    # the classic page's "Running" (its context has no `today`, so it never says it: the same here)
-    chips = [L.chip('accent', str(words.RUNNING))] if today is not None and treatment.end_date > today else []
+    chips = [L.chip('accent', str(words.RUNNING))] if running else []
     return L.cell(_day(treatment.start_date), sub=sub, chips=chips)
 
 
@@ -112,7 +111,7 @@ def _by(treatment):
 
 def treatments_props(request, context):
     """Treatments: every treatment, newest first, the batches it reached and the withdrawal it puts on each."""
-    params, choices, today = context['params'], context['choices'], context.get('today')
+    params, choices = context['params'], context['choices']
     columns = [L.column('days', str(words.DAYS)), L.column('units', str(words.UNITS)), L.column('treatment', str(words.TREATMENT)),
                L.column('dose', str(words.DOSE_AMOUNT)), L.column('batches', str(words.BATCHES_AND_WITHDRAWAL)),
                L.column('prescription', str(words.PRESCRIPTION)), L.column('by', str(words.RECORDED_BY))]
@@ -131,7 +130,7 @@ def treatments_props(request, context):
             if row['void_url'] and unit_voidable(treatment):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         held = any(part.held for part in row['batches'])
-        days = _days(treatment, today)
+        days = _days(treatment, row['running'])
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {

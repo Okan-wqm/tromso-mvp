@@ -205,7 +205,7 @@ def treatments(request):
         return dialog_url('farm:treatment_paperwork', here, args=[treatment.pk])
     return _page(request, 'farm/treatment_list.html', _context(
         TREATMENTS['view'],
-        rows=[{'treatment': treatment, 'batches': batches[treatment.pk],
+        rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment),
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted else '',

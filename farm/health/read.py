@@ -17,7 +17,7 @@ from django.db.models.functions import Coalesce
 from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
-from farm.stock.dates import local_today
+from farm.stock.dates import earliest_today, local_today
 
 from . import lice
 
@@ -209,6 +209,11 @@ def stocked_by_site(units_with_fish):
     for unit in units_with_fish:
         found[unit.production_department.site_id] += 1
     return found
+
+
+def running(treatment):
+    """Whether a live treatment has days still to come: its last day is after today on the clock of its units' site."""
+    return not treatment.is_deleted and treatment.end_date > earliest_today(treatment.units.all())
 
 
 def treatments_on(unit, first, last):

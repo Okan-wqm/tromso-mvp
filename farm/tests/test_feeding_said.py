@@ -1,17 +1,18 @@
 """What the feeding pages say, held to what the ration and the conversion are worked out from: the two columns an SFR lies
 between (FED-8), why there is no FCR yet (FED-9), an SFR as it was entered (FED-12), the days an estimate is incomplete for
 (8-G7), a row that ended and is opened again (FED-7), and the farm's own limits (Platform settings)."""
-import json
 import re
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from django.db import IntegrityError, transaction
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils.html import strip_tags
 
 from core import platform
+from core.island_props import props_of
 from core.models import PlatformSettings
 from core.testing import platform_settings_data
 
@@ -28,6 +29,7 @@ from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase, band, policy, protocol, temperature
 
 D = Decimal
+MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
 
 def said_by(response):
@@ -67,6 +69,7 @@ class TheDaysOfAnIncompleteEstimateTests(SimpleTestCase):
         self.assertEqual(blind_said(0), '')
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class ThePagesTests(ProtocolTestCase):
     def smooth(self):
         found = self.make_protocol(bands=((0, 60, None), (60, 120, None)), sfr=(('1.85', '2.10'), ('1.40', '1.65')),
@@ -78,8 +81,8 @@ class ThePagesTests(ProtocolTestCase):
         self.smooth()
         page = self.client.get(reverse('farm:meal_board'), {'ui': 'classic'}).content.decode()
         self.assertIn('title="1.70 % at 12.0 °C, 1.95 % at 14.0 °C"', page)
-        self.assertIn(json.dumps('1.70 % at 12.0 °C, 1.95 % at 14.0 °C'),       # in the island's props
-                      self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode())
+        board = props_of(self.client.get(reverse('farm:meal_board'), {'ui': 'next'}).content.decode(), 'list-page')
+        self.assertIn("'1.70 % at 12.0 °C, 1.95 % at 14.0 °C'", str(board['table']['rows']))
 
     def test_an_sfr_of_three_decimals_is_shown_as_entered(self):
         table = self.make_protocol(bands=((0, None, None),), sfr=(('2.105', '1.60'),))

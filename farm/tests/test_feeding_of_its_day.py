@@ -3,8 +3,10 @@
 each site's own today)."""
 from datetime import datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
+from pathlib import Path
 from unittest import mock
 
+from django.test import override_settings
 from django.urls import reverse
 
 from ..feeding.services import record_feeding
@@ -18,6 +20,7 @@ from .test_feeding import FeedingTestCase
 
 D, UTC = Decimal, dt_timezone.utc
 CLEANER, PRODUCTION = FeedTarget.CLEANER_FISH, FeedTarget.PRODUCTION
+MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
 
 class TheFishOfTheDayTests(CleanerFishTestCase):
@@ -93,8 +96,7 @@ class TheFishOfTheDayTests(CleanerFishTestCase):
         self.assertNotContains(page, said)
         page = self.client.post(self.address, {**self.data(), 'feed': str(bigger.pk), 'amount_kg': '1', 'target': PRODUCTION},
                                 follow=True)
-        self.assertContains(page, said)
-        self.assertContains(page, '125.0 g')
+        self.assertContains(page, f'{said} Atlantic salmon (SAL) at 125 g')      # not the 300 g of today
 
 
 class EnterAgainTests(FeedingTestCase):
@@ -141,6 +143,7 @@ class AFeedingIsGivenTests(FeedingTestCase):
             self.assertIn('time', self.refused(record_feeding, self.user, time=time(2, 45), **given))
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class RecordsByDayTests(FeedingTestCase):
     def rows(self, **asked):
         page = self.client.get(reverse('farm:feeding_records'), {'view': 'days', **asked})

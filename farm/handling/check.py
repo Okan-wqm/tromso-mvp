@@ -429,6 +429,13 @@ def _fasting(result, batches, at=None):
     if requirement is not None and requirement.degree_days is not None:
         water = BatchWater(batch_ids, local_today(unit), fed.record.date + DAY)
     done = fasting.fasted(unit, day, fed, requirement, water, batch_ids, at=at)
+    # The fish's actual fast against the longest the rule allows (REVIEW-1 of core-fixes-5, M3): said, never a block, as a
+    # fast stopped early or a plan handled late in its day may run longer than the sources allow. Before the
+    # question of a fast too short: a purge in degree-days is short and past its hours at once in cold water (HLT-4).
+    maximum = requirement.rule.max_fasting_hours if requirement is not None and requirement.rule is not None else None
+    if maximum is not None and done.hours > maximum:
+        result.notes.append(_('The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s.')
+                            % {'fasted': hours_text(done.hours), 'kind': label, 'maximum': hours_text(maximum)})
     if requirement is not None and not done.ok:
         # ONE line (flow fault M-05): the warning says when the fish were fed, how long before the day and what the
         # rule asks; the notes do not say the same feeding a second time. What is stored is unchanged: the moment the
@@ -437,12 +444,6 @@ def _fasting(result, batches, at=None):
             AcknowledgedWarning.FASTING, result.kind, unit, day, last_fed_at=fed.moment, fasted_hours=done.hours,
             rule=requirement.rule, fasted_degree_days=done.degree_days, accrual=done.accrual, fed=fed))
         return
-    # The fish's actual fast against the longest the rule allows (REVIEW-1 of core-fixes-5, M3): said, never a block, as a
-    # fast stopped early or a plan handled late in its day may run longer than the sources allow.
-    maximum = requirement.rule.max_fasting_hours if requirement is not None and requirement.rule is not None else None
-    if maximum is not None and done.hours > maximum:
-        result.notes.append(_('The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s.')
-                            % {'fasted': hours_text(done.hours), 'kind': label, 'maximum': hours_text(maximum)})
     if fed.record.date >= day:
         result.notes.append(_('Fed on the day of the handling itself (%(at)s).') % {'at': fed_at(fed, unit)})
     else:

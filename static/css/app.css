@@ -193,6 +193,8 @@
 .console { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 
 .topbar { flex-wrap: nowrap; }
+/* what has the focus is never brought under the bar that stays at the top (nor, on a phone, under the one at the bottom) */
+html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3)); }
 .ui-crumbs { flex: 1 1 auto; min-width: 0; }
 .ui-crumbs .eyebrow { margin: 0; overflow: hidden; color: var(--text-2); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .topbar-language { flex: none; margin-left: auto; }
@@ -392,6 +394,7 @@
   /* The room the fixed bottom bar covers, at the end of the console: on body it was lost, as body is the window's
      height (base.css) and a long page runs past it, so a page's last line lay under the bar. */
   .console { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px)); }
+  html:not([data-wall]) { scroll-padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom, 0px) + var(--space-3)); }
 
   .rail,
   [data-nav="collapsed"] .rail {

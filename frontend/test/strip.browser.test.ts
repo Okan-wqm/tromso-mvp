@@ -154,6 +154,24 @@ test('the strip in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
         await tab.close();
       }
     });
+    await t.test('what Tab brings into view does not lie under the top bar (UI-C8)', async () => {
+      const tab = await open('ok', 1440);
+      await tab.evaluate(() => {        // a long list in a box that can be scrolled, as every table's: its first link is by its top
+        document.querySelector('header')?.insertAdjacentHTML('afterend', '<main class="content"><p><a id="before" href="#x">Before</a></p>' + '<p>a line</p>'.repeat(12)
+          + `<div class="ui-table-wrap" tabindex="0"><p><a id="first" href="#x">Test oxygen round</a></p>${'<p>a row</p>'.repeat(120)}</div></main>`);
+        const column = document.createElement('div');      // the frame's own column: the bar stays at the top of it
+        column.className = 'console';
+        document.body.append(column);
+        column.append(...document.querySelectorAll('body > header, body > main'));
+        document.querySelector<HTMLElement>('#before')?.focus();
+      });
+      for (let i = 0; i < 2; i += 1) await tab.keyboard.press('Tab');
+      assert.deepEqual(await tab.evaluate(() => {
+        const [link, bar] = [document.activeElement as HTMLElement, document.querySelector('header') as HTMLElement];
+        return [link.id, link.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom];
+      }), ['first', true]);
+      await tab.close();
+    });
     await t.test('a rise is said, a critical one assertively; a fall is not', async () => {
       const tab = await open('rise');
       await tab.waitForFunction(() => document.querySelector('#ui-strip-said')?.textContent === '1 unit with no recent data', null, { timeout: 8000 });

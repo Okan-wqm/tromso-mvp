@@ -31,7 +31,7 @@ import copy
 import uuid
 from dataclasses import dataclass, field as dataclass_field
 from functools import wraps
-from urllib.parse import quote
+from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import messages
@@ -39,16 +39,20 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, models, transaction
-from django.db.models import F, Q
+from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path, reverse
+from django.utils.crypto import salted_hmac
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from . import audit, formpanels, formpayload, formprops, listprops, navigation, softdelete
-from .confirmed import ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, own_save_crossed, unchanged
+from .confirmed import (ChangedMeanwhile, NotConfirmed, as_confirmed, changed_meanwhile, confirmation, own_save_crossed,
+                        unchanged)
+from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
+from .people import SAME_NAME
 from .softdelete import plan_delete
 from .ui import is_next
 from .widgets import NONE
@@ -121,6 +125,9 @@ DRAFT = '_draft'
 # The hidden field of a new-record form that keys it (not a secret): the same form sent twice (a double click, a
 # retried request) creates one record (core.models.EntryKey). The form carries it hidden (TabbedForm).
 ENTRY_KEY = 'entry_key'
+# The hidden field of an edit form on a record without a version (a person's account, a role): the mark of what the form
+# showed (TabbedForm.mark), so an edit that crossed another one is refused there too (UpdateView).
+SHOWN = 'shown_mark'
 
 
 @dataclass(frozen=True)
@@ -134,14 +141,14 @@ class Fieldset:
 def bounded_inputs(form):
     """Gives each number input of a model form the bounds its model field holds (its MinValueValidator and
     MaxValueValidator: the same figures as the database's check), so the browser says them as the save does. Only the
-    fields the form takes from the model (a field the form declares itself says its own bounds) and only a number
-    input (a localised decimal typed as text has none). Applied once, by BoundedModelForm."""
+    fields the form takes from the model (a field the form declares itself says its own bounds) and only a NumberInput
+    (a decimal given a plain text box has none). Applied once, by BoundedModelForm."""
     from django.core.exceptions import FieldDoesNotExist
     from django.core.validators import MaxValueValidator, MinValueValidator
     from django.db import connection
     declared = type(form).declared_fields
     for name, field in form.fields.items():
-        if name in declared or getattr(field.widget, 'input_type', None) != 'number':
+        if name in declared or not isinstance(field.widget, forms.NumberInput):
             continue
         try:
             column = form._meta.model._meta.get_field(name)
@@ -186,7 +193,10 @@ class TabbedForm(BoundedModelForm):
     pond does not have); the tabs then show the fields it kept, and a heading left without fields goes.
 
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
-    (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView)."""
+    (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
+
+    An edit form carries the record's version; a record that has none (Django's own accounts and roles) carries the
+    `mark()` of what the form showed instead (SHOWN)."""
 
     tabs = []
     fixed_after_creation = ()
@@ -209,6 +219,20 @@ class TabbedForm(BoundedModelForm):
             self.initial['version'] = self.instance.version
         if self.instance._state.adding:
             self.fields[ENTRY_KEY] = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4, required=False)
+        elif 'version' not in self.fields:
+            # worked out when the page draws it: the form's own __init__ goes on after this one
+            self.fields[SHOWN] = forms.CharField(widget=forms.HiddenInput, initial=self.mark, required=False)
+
+    def mark(self):
+        """A digest of what the form shows of its record as stored, field by field (the groups of a person, the
+        permissions of a role, a language kept elsewhere): never a figure the page does not show (a password, a last
+        sign-in). The order rows come in is no difference."""
+        shown = {}
+        for name in tab_fields(self.tabs):
+            if name in self.fields:
+                value = self.fields[name].prepare_value(super().get_initial_for_field(self.fields[name], name))
+                shown[name] = sorted(map(str, value)) if isinstance(value, (list, tuple, set)) else str(value)
+        return salted_hmac('core.crud.shown', repr(sorted(shown.items())), algorithm='sha256').hexdigest()
 
     def get_initial_for_field(self, field, field_name):
         """A draft starts from the values it carries; a field it does not carry, or one that cannot be
@@ -345,10 +369,15 @@ def refusal_on_form(form, error):
 
 def constraint_error(form, error):
     """Puts a database constraint's refusal (`error`, an IntegrityError) on the form, on the constraint's last field
-    the form shows, with its message. False when the error names no constraint of the form's model."""
+    the form shows, with its message. False when the error names no constraint of the form's model, nor an index the form
+    names (`unique_indexes`: a name of Django's own tables, core.people.same_name)."""
     constraint = violated_constraint(form._meta.model, error)
     if constraint is None:
-        return False
+        field = getattr(form, 'unique_indexes', {}).get(getattr(getattr(error.__cause__, 'diag', None), 'constraint_name', None))
+        if field is None:
+            return False
+        form.add_error(field, SAME_NAME % {'name': form.cleaned_data[field]})
+        return True
     names = []
     if isinstance(constraint, (models.UniqueConstraint, ExclusionConstraint)):
         names = [item for item in constrained_fields(constraint) if item in form.fields]
@@ -721,10 +750,19 @@ class Resource:
     def search(cls, objects, query):
         """The records that match what was typed in the list's search box: by default those with the
         text in one of `search_fields`. A tab with a better search (full text, ranked) overrides it."""
-        condition = Q()
-        for field in cls.search_fields:
-            condition |= Q(**{f'{field}__icontains': query})
-        return objects.filter(condition)
+        return objects.filter(matching(query, *cls.search_fields))
+
+    @classmethod
+    def losing(cls, obj):
+        """For a tab whose records are erased outright (no delete plan): the records that lose this one with its delete, for
+        the confirmation to name: [{'label', 'link', 'records'}] (a role's holders: "Users that lose their role")."""
+        return []
+
+    @classmethod
+    def erase(cls, request, obj):
+        """For such a tab, inside the delete's transaction before the record goes: takes it off what holds it, writing each
+        one's own log entry; returns the changes of the record's own delete entry, or None."""
+        return None
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -870,7 +908,9 @@ class ListView(ResourceView):
             objects = page.object_list
         kept = request.GET.copy()
         kept.pop('page', None)
-        context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(), **filters)
+        # What a new search keeps, as pairs: a template's `request.GET.items` is the parameter named items, if one is given.
+        context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(),
+                               kept=[(key, value) for key, values in kept.lists() if key != 'q' for value in values], **filters)
         if self.resource.list_rows is not None and is_next(request):
             # The new look's list page (core/listprops.py): the same rows, read by the same view, drawn by the island.
             return render_page(request, 'crud/list_next.html',
@@ -889,8 +929,12 @@ class FormView(ResourceView):
         (a refused row list, a protocol's table, an experiment's team: `UpdateView.as_page`), and the record's Save
         then went to that address and failed (flow fault B-04)."""
         r = self.resource
-        history = []
+        history, history_url = [], ''
         if obj is not None:
+            # All of the record's entries, by the record itself and never by its name of today, which a rename changes
+            # (COR-6); offered to who may open the log.
+            if self.request.user.has_perm('core.view_auditlog'):
+                history_url = f"{reverse('core:activity_log')}?{urlencode({'record': f'{r.entity_type()}:{obj.pk}'})}"
             history = AuditLog.objects.filter(entity_type=r.entity_type(), entity_id=str(obj.pk))[:20]
             extra = {**r.edit_extras(self.request, obj), **extra}
         # A tab without the route (it cannot be edited, or created) never shows this form from another address.
@@ -907,15 +951,14 @@ class FormView(ResourceView):
                     self.request, form, action=action, name=r.name, obj=obj, list_url=self.url('list'),
                     delete_url=self.url('delete', obj.pk) if obj is not None and obj.pk is not None and r.allows('delete')
                     and self.request.user.has_perm(r.perm('delete')) and r.allowed(self.request, obj, 'delete') else '',
-                    history=history,
-                    history_url=f"{reverse('core:activity_log')}?type={quote(r.entity_type(), safe='/')}&q={quote(str(obj), safe='/')}"
-                    if obj is not None else '', open_tab=extra.get('open_tab', ''), panels=panels,
+                    history=history, history_url=history_url, open_tab=extra.get('open_tab', ''), panels=panels,
                     question=formpanels.question(extra.get('withdrawal_change')) if extra.get('question_template') else None)))
         # The words of the tab's row lists (RowList.words): one source for both looks, read by crud/_row_list.html and
         # farm/_contacts.html as `row_words.<key>`.
         row_words = {rows.key: formpanels.template_words(formpanels.list_words(rows, obj)) for rows in r.row_lists}
         return render_page(self.request, r.form_template, self.context(
-            form=form, object=obj, history=history, form_action=action, row_words=row_words, **extra))
+            form=form, object=obj, history=history, history_url=history_url, form_action=action, row_words=row_words,
+            **extra))
 
     def draft_page(self, form, obj=None):
         """The form rendered again from a draft (TabbedForm.refresh_on), open on the tab of the field
@@ -956,7 +999,11 @@ class CreateView(FormView):
         # record (a code taken).
         sent = form.sent_before()
         if sent is None and not form.is_valid():
-            return self.page(form)
+            # Asked again: sent twice at once (a double press), the first sending saved while this one was checked, and
+            # what the checks refuse (the code taken) is the record it has just made (COR-V1).
+            sent = form.sent_before()
+            if sent is None:
+                return self.page(form)
         if sent is None:
             try:
                 with transaction.atomic():
@@ -968,6 +1015,7 @@ class CreateView(FormView):
                         for field in ('created_by', 'updated_by'):
                             if hasattr(obj, field):
                                 setattr(obj, field, request.user)
+                        softdelete.lock_parents(obj)
                         obj.save()
                         form.note_sent(obj)
                         form.save_m2m()
@@ -988,10 +1036,13 @@ class CreateView(FormView):
                     return self.refused(form)
             except ValidationError as error:
                 # Its key stands for a record of another kind (EntryKey.note), the service refused it, or a rule
-                # `after_save` checks under its lock refused it: nothing was written.
-                refusal_on_form(form, error)
-                form.instance._state.adding = True
-                return self.refused(form)
+                # `after_save` checks under its lock refused it: nothing was written. Unless it is this form's own first
+                # sending, saved meanwhile, that is in the way (COR-V1).
+                sent = form.sent_before()
+                if sent is None:
+                    refusal_on_form(form, error)
+                    form.instance._state.adding = True
+                    return self.refused(form)
             else:
                 r.after_commit(request, obj, created=True)
                 # Translators: %(name)s is the kind of record, capitalised (e.g. Site); %(object)s is the record.
@@ -1058,12 +1109,12 @@ def differing(resource, request, form, stored, leave_out=None):
     unbound on it (its initial from the record and from the form's own __init__), never a hidden copy of a first value
     the page may post. Only the fields the page draws count (a tabbed form's tabs: a field in its Meta that no tab draws
     posts nothing, review R8-3); a field the unbound form does not have counts as differing. Never the form's bookkeeping
-    (its version, its key); `leave_out(name, field)`: more fields not to count."""
+    (its version or its mark, its key); `leave_out(name, field)`: more fields not to count."""
     shown = resource.form(request, instance=stored)
     tabs = getattr(form, 'tabs', None)
     drawn = set(tab_fields(tabs)) if tabs else None
     return [name for name, field in form.fields.items()
-            if name not in ('version', ENTRY_KEY) and (drawn is None or name in drawn)
+            if name not in ('version', ENTRY_KEY, SHOWN) and (drawn is None or name in drawn)
             and not (leave_out and leave_out(name, field))
             and (name not in shown.fields
                  or field.has_changed(shown.get_initial_for_field(shown.fields[name], name), form[name].data))]
@@ -1122,6 +1173,12 @@ class UpdateView(FormView):
                         # would still say is said (Resource.unchanged)
                         r.unchanged(request, form, current)
                         return current
+                    # A record without a version (an account, a role) says by the form's mark whether it is still what
+                    # the person saw: saved over, a role a colleague had just given was gone without a word (0-G5). A
+                    # sending without a mark is let through.
+                    shown = form.cleaned_data.get(SHOWN)
+                    if shown and shown != r.form(request, instance=current).mark():
+                        raise Crossed
                     if r.service_writes:
                         return r.change_record(request, form, current)
                     before = r.recorded(current)
@@ -1130,6 +1187,7 @@ class UpdateView(FormView):
                         obj.version = current.version + 1
                     if hasattr(obj, 'updated_by'):
                         obj.updated_by = request.user
+                    softdelete.lock_parents(obj, before=current)
                     try:
                         with transaction.atomic():
                             obj.save()
@@ -1189,19 +1247,22 @@ class DeleteView(ResourceView):
     def get(self, request, pk):
         obj = self.get_object(pk)
         plan = plan_delete(obj) if isinstance(obj, AuditedModel) else None
+        losing = self.resource.losing(obj) if plan is None else []
         if not is_modal(request) and is_next(request):
             return render_page(request, 'crud/confirm_delete_next.html', self.context(
                 object=obj, props=formprops.confirm_delete_props(request, obj, plan, name=self.resource.name,
-                                                                 action=request.path, cancel=self.url('list'))))
+                                                                 action=request.path, cancel=self.url('list'),
+                                                                 losing=losing)))
         return render_page(request, 'crud/confirm_delete.html', self.context(
-            object=obj, plan=plan, outcome=formpayload.delete_outcome(obj, plan), version=getattr(obj, 'version', None)))
+            object=obj, plan=plan, losing=losing, outcome=formpayload.delete_outcome(obj, plan), version=confirmation(obj, plan)))
 
     def post(self, request, pk):
         """The delete, refused in one order on every tab: the scope (a record the person does not reach is a 404), the
         record's own rule (`Resource.allowed`, a 403), a service's own refusals (HR: the reach of the day, under its
-        lock), and last whether it is the record the confirmation showed (core.confirmed.as_confirmed, on the version
-        it posted: none is a 400, said; a record changed since is not deleted, said, back on the confirmation). A record
-        without a version (a hard-deleted one) has nothing to confirm and deletes."""
+        lock) or what is in its way, and last whether it is the record the confirmation showed, taking along what it
+        said (core.confirmed.as_confirmed, on what it posted: none is a 400, said; a record changed since is not deleted,
+        said, back on the confirmation). A record without a version (a hard-deleted one) has nothing to confirm and
+        deletes."""
         try:
             return self.deleted(request, pk, request.POST.get('version', ''))
         except NotConfirmed:
@@ -1239,7 +1300,6 @@ class DeleteView(ResourceView):
             obj = self.locked_object(pk)
             if not r.allowed(request, obj, 'delete'):
                 raise PermissionDenied
-            as_confirmed(obj, seen, r.name)
             if isinstance(obj, AuditedModel):
                 plan = plan_delete(obj)
                 if not plan.can_delete:
@@ -1248,12 +1308,13 @@ class DeleteView(ResourceView):
                     messages.error(request, _('%(name)s “%(object)s” cannot be deleted: %(reasons)s') % {
                         'name': capfirst(r.name), 'object': obj, 'reasons': ' '.join(plan.blockers)})
                     return done(request, self.url('list'))
+                as_confirmed(obj, seen, r.name, plan)
                 softdelete.execute(plan, request.user)
             else:
                 try:
                     with transaction.atomic():
                         # Logged first: a hard delete clears the object's primary key.
-                        audit.record_delete(request.user, obj, entity_type=r.entity_type())
+                        audit.record_delete(request.user, obj, r.erase(request, obj), entity_type=r.entity_type())
                         obj.delete()
                 except models.ProtectedError as error:
                     # A record that keeps pointing at it (a role an alarm recipient rule names) holds it: said, not a 500.

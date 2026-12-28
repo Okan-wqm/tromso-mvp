@@ -13,7 +13,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from core import access, navigation
-from core.models import AuditLog
+from core.models import AuditLog, Profile
 from farm.tests.helpers import role
 
 from .. import outbox, read, services
@@ -170,7 +170,19 @@ class PageTests(SnoozeCase):
         response = self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]),
                                     {'minutes': '500', 'reason': 'x'}, follow=True)
         self.assertContains(response, '1 to 240 minutes')
+        # a reason PostgreSQL cannot hold (a NUL) is a bad request, never a server error: nothing is snoozed (S1, HR-23)
+        response = self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]), {'minutes': '30', 'reason': 'a\0'})
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(AlarmShelve.objects.exists())
+
+    def test_the_minutes_are_read_as_every_typed_number(self):
+        """core.numbers: a thousand minutes typed the Turkish way is a thousand (past the longest snooze), never 1; what the
+        page does not read is refused too."""
+        Profile.objects.update_or_create(user=self.snoozer, defaults={'language': 'tr'})
+        with mock.patch.object(services, 'shelve', side_effect=ValidationError('no')) as shelve:
+            for typed, minutes in (('1.000', 1000), ('30', 30), ('1,5', None), ('1,000', None), ('', None)):
+                self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]), {'minutes': typed, 'reason': 'x'})
+                self.assertEqual(shelve.call_args.args[2], minutes, typed)
 
     def test_nobody_without_the_right_snoozes(self):
         reader = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')

@@ -3869,6 +3869,7 @@
         "core/tests_sealed_subqueries.py",
         "core/tests_sealing.py",
         "core/tests_service_tab.py",
+        "core/tests_shown_mark.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/story_ch02_03.py",
@@ -3924,6 +3925,7 @@
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_source.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
@@ -4002,6 +4004,7 @@
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_freshness_asks.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_ph_scale.py",
@@ -4643,6 +4646,170 @@
     },
     {
       "app": "core",
+      "model": "SignIn",
+      "table": "core_sign_ins",
+      "description": "One sign-in, refused try, held try or sign-out (core.signin, its one writer): when, whose account, what.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "at",
+          "field": "at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.signin"
+        },
+        {
+          "name": "user_id",
+          "field": "user",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "CASCADE"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.signin"
+        },
+        {
+          "name": "kind",
+          "field": "kind",
+          "type": "varchar(8)",
+          "null": false,
+          "choices": [
+            "in",
+            "refused",
+            "held",
+            "out",
+            "ended"
+          ],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.signin"
+        },
+        {
+          "name": "name_key",
+          "field": "name_key",
+          "type": "varchar(8)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.signin"
+        },
+        {
+          "name": "browser",
+          "field": "browser",
+          "type": "varchar(16)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "written by core.signin"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "chk_sign_ins_kind",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "login",
+              "url_names": [
+                "login"
+              ],
+              "routes": [
+                "/accounts/login/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "logout",
+              "url_names": [
+                "logout"
+              ],
+              "routes": [
+                "/accounts/logout/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "none",
+          "paths": [],
+          "why": "a try is written before its password is tried and becomes a sign-in when it was right (core.signin)"
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "no page deletes one; the daily job does, after the days Platform settings › Sign-in says"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "users tab",
+              "url_names": [
+                "core:user_list",
+                "core:user_edit"
+              ],
+              "routes": [
+                "/users/",
+                "/users/<int:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "What the wait after wrong passwords counts; shown on the person's page, tab Sign-in, to the platform admin. Never the text of a name no account has.",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Administration",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_signin.py"
+      ]
+    },
+    {
+      "app": "core",
       "model": "EntryKey",
       "table": "entry_keys",
       "description": "The key a new-record form carries (core.crud.ENTRY_KEY) and the record its first sending created, for every kind of record (F-232): the same form sent twice, by a double click, a retried request or two sendings at once, creates one record, and the second sending opens it.",
@@ -5099,6 +5266,58 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "signin_tries",
+          "field": "signin_tries",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sign-in"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "signin_wait_seconds",
+          "field": "signin_wait_seconds",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sign-in"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "signin_wait_max_minutes",
+          "field": "signin_wait_max_minutes",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sign-in"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "signin_log_days",
+          "field": "signin_log_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sign-in"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -5213,6 +5432,30 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_signin_tries",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_signin_wait_seconds",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_signin_wait_max_minutes",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_signin_log_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_kept",
           "kind": "check",
           "fields": [],
@@ -5286,6 +5529,10 @@
             "feed_plan_warning_days": "Feed plan",
             "feed_plan_order_margin_days": "Feed plan",
             "expiry_warning_days": "Store",
+            "signin_tries": "Sign-in",
+            "signin_wait_seconds": "Sign-in",
+            "signin_wait_max_minutes": "Sign-in",
+            "signin_log_days": "Sign-in",
             "version": ""
           }
         }
@@ -5308,6 +5555,7 @@
         "core/tests_newlook_reads.py",
         "core/tests_platform.py",
         "core/tests_rev.py",
+        "core/tests_signin.py",
         "core/tests_simple_db.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
@@ -5522,6 +5770,7 @@
         "farm/tests/test_stock.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_typed_numbers.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_wording.py",
@@ -5543,6 +5792,7 @@
         "alarms/tests/test_cleared_criticals.py",
         "alarms/tests/test_refused_water.py",
         "alarms/tests/test_review_transports.py",
+        "alarms/tests/test_snooze.py",
         "alarms/tests/test_who_ends_a_level.py"
       ]
     },
@@ -9400,6 +9650,7 @@
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_lock_order.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_opening_balance.py",
@@ -10075,6 +10326,7 @@
         "farm/tests/test_e2e_ch02_03.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_lock_order.py",
         "farm/tests/test_setup_lists_next.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_water_points.py",
@@ -10308,6 +10560,7 @@
         "core/tests_noop_edits.py",
         "core/tests_rev.py",
         "farm/tests/test_equipment.py",
+        "farm/tests/test_lock_order.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_water_points.py",
         "experiments/tests/test_sealed_joins.py",
@@ -10466,6 +10719,7 @@
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_feeding.py",
+        "farm/tests/test_lock_order.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_water_points.py",
         "inventory/tests/test_pages.py",
@@ -14230,6 +14484,7 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_site_structure.py",
+        "farm/tests/test_typed_numbers.py",
         "farm/tests/test_untimed_before_plan.py",
         "farm/tests/test_withdrawal_wording.py",
         "inventory/tests/test_feed_plan.py",
@@ -17905,6 +18160,7 @@
         "core/tests_deletepayload.py",
         "core/tests_design_shell.py",
         "core/tests_entry_key.py",
+        "core/tests_find.py",
         "core/tests_formpayload.py",
         "core/tests_newlook_reads.py",
         "core/tests_query_pages.py",
@@ -17981,6 +18237,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_templates_db.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_alarms.py",
@@ -19676,15 +19933,19 @@
         "core/tests.py",
         "core/tests_already.py",
         "core/tests_crud_mount.py",
+        "core/tests_dead_links.py",
         "core/tests_deletepayload.py",
         "core/tests_design_shell.py",
         "core/tests_e2e_story.py",
         "core/tests_entry_key.py",
         "core/tests_erasure.py",
+        "core/tests_errors.py",
+        "core/tests_find.py",
         "core/tests_formpanels.py",
         "core/tests_formpayload.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
+        "core/tests_nul.py",
         "core/tests_private_log.py",
         "core/tests_query_pages.py",
         "core/tests_rev.py",
@@ -19781,10 +20042,12 @@
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_templates_db.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
@@ -21538,6 +21801,7 @@
         "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_typed_numbers.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_gate.py",
@@ -23502,6 +23766,7 @@
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_equipment.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_lock_order.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale_salt_added.py",
@@ -24585,6 +24850,7 @@
         "core/test_lean_endpoints.py",
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_find.py",
         "core/tests_rev.py",
         "core/tests_sealed_subqueries.py",
         "core/tests_sealing.py",
@@ -26679,6 +26945,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_phosphate.py",
+        "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_ionic_inputs.py",
         "alarms/tests/test_freshness.py"
       ]
@@ -27105,6 +27372,7 @@
         "monitoring/tests/test_big.py",
         "monitoring/tests/test_extras.py",
         "monitoring/tests/test_going_in.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_small.py",
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_water_history.py",
@@ -30006,6 +30274,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_data_access.py",
+        "core/tests_dead_links.py",
         "core/tests_e2e_story.py",
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
@@ -31437,6 +31706,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_e2e_story.py",
+        "core/tests_find.py",
         "core/tests_workspaces.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_boundary.py",
@@ -38646,6 +38916,7 @@
         "monitoring/tests/test_golden.py",
         "monitoring/tests/test_next_pages.py",
         "monitoring/tests/test_resolve.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_shell.py",
         "monitoring/tests/test_small.py",
         "monitoring/tests/test_templates_db.py"
@@ -39410,6 +39681,7 @@
         "monitoring/tests/test_load.py",
         "monitoring/tests/test_render.py",
         "monitoring/tests/test_resolve.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_template_pages.py",
         "monitoring/tests/test_templates_db.py"
       ]
@@ -44122,11 +44394,13 @@
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
         "sensors/tests/test_alarms.py",
+        "sensors/tests/test_binding_words.py",
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_history.py",
         "sensors/tests/test_pages_next.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "alarms/tests/test_migration_place.py"
       ]
@@ -45084,9 +45358,11 @@
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_freshness_asks.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_ph_scale.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_replay.py",
         "sensors/tests/test_schema.py",
@@ -45310,6 +45586,7 @@
         "sensors/tests/test_history.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_ph_scale.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
         "alarms/tests/test_clock.py",
@@ -45721,6 +45998,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "sensors/tests/__init__.py",
+        "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
@@ -46132,6 +46410,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_operations.py",
@@ -46965,6 +47244,7 @@
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
         "sensors/tests/test_schema.py",

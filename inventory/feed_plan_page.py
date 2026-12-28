@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import chartprops as C, listprops as L, navigation
+from core import chartprops as C, listprops as L, navigation, ui
 from farm.models.site import zone_of
 from farm import words
 from farm.harvest import forecast as forecast_module
@@ -189,9 +189,9 @@ def notices(request, plan, site_id=None):
             items=[f'{stay.unit.code} · {stay.batch.code}: {stay.why}' for stay in gaps]))
     untargeted = [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None]
     if untargeted:
-        link = None
-        if request.user.has_perm(SET_TARGET):
-            link = (reverse('farm:productionplan_list'), _('Set targets on Production plans'))
+        link, plans = None, ui.url_open(request.user, 'farm:productionplan_list')
+        if plans and request.user.has_perm(SET_TARGET):
+            link = (plans, _('Set targets on Production plans'))
         said.append(L.notice('no-target', 'warning', ngettext(
             '%(count)d batch in a unit has no target weight: counted over %(days)s, today the first.',
             '%(count)d batches in units have no target weight: each counted over %(days)s, today the first.',
@@ -292,8 +292,9 @@ def page_props(request, plan, lines, sites, chosen, csv_url):
     said = notices(request, plan, site_id)
     said.insert(0, L.notice('file', 'neutral', _('Every day of every row is in the file.'),
                             link=(csv_url, _('Download every day (CSV)')),
-                            more=[(reverse('inventory:storage'), _('Storage')),
-                                  (reverse('farm:productionplan_list'), _('Production plans'))]))
+                            more=[(url, label) for url, label in (
+                                (reverse('inventory:storage'), _('Storage')),
+                                (ui.url_open(request.user, 'farm:productionplan_list'), _('Production plans'))) if url]))
     return L.page_props(
         request, label=_('Feed plan'), columns=columns(), rows=[row(line) for line in lines], filters=filters,
         notices=said, lines=[how_line(), rules_line(plan.need)],

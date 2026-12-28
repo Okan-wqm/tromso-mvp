@@ -169,9 +169,7 @@ def overview(user, moment=None):
     if sites is not None and people is not None:
         by_name = people['on_site_by_site']
         for row in sites['rows']:
-            # The muster splits by site only when people are on more than one; one site holds them all.
-            row['on_site'] = by_name.get(row['site'].name, 0) if by_name else (
-                people['on_site'] if len(sites['rows']) == 1 else None)
+            row['on_site'] = by_name.get(row['site'].name, 0)      # hr.read.muster names every site someone is on
     return {'now': moment, 'zone': settings.COMPANY_TIME_ZONE, 'sites': sites, 'alarms': _alarms(attention),
             'people': people, 'reports': _upcoming(user), 'messages': _messages(user), 'feed': _feed(user),
             'activity': _activity(user), 'knowledge': _knowledge(user)}

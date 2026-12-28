@@ -90,6 +90,17 @@ def expiry_warning_days():
     return current().expiry_warning_days
 
 
+def signin_wait():
+    """(wrong passwords before a wait, the first wait in seconds, the longest in seconds) of core/signin.py."""
+    row = current()
+    return row.signin_tries, row.signin_wait_seconds, row.signin_wait_max_minutes * 60
+
+
+def signin_log_days():
+    """For how many days the record of sign-ins is kept (core/signin.py)."""
+    return current().signin_log_days
+
+
 def unusual_loss_percent():
     """Above how many percent of a batch's fish in a unit a loss, or a recount, is asked about (farm/stock/unusual.py)."""
     return current().unusual_loss_percent

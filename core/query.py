@@ -6,7 +6,9 @@ calendar. Days, moments and periods are core.dates' (`read_day`, `read_moment`, 
 calendar the years here keep."""
 import re
 
-from . import dates
+from django import forms
+
+from . import dates, numbers
 
 LARGEST = 2 ** 63 - 1      # a bigint, the widest whole number a query compares with
 
@@ -25,3 +27,18 @@ def number(value, *, least=0, most=LARGEST):
 def year(value):
     """A year of the calendar core.dates reads."""
     return number(value, least=dates.FIRST.year, most=dates.LAST.year)
+
+
+def starting(form_class, params, names):
+    """{field: value} a link's address starts a new form with (?unit=…&date=2026-11-06&planned_kg=1234.500): the fields
+    `names` that `params` gives, a number and a date as such, read as an address writes them (a machine's text, never as
+    a person types them: core.numbers), so their boxes show them the page's way and read them back the same. One that is
+    not well formed is left out, as a stale link's is."""
+    found = {}
+    for name in names:
+        text, field = params.get(name), form_class.base_fields[name]
+        value = numbers.from_address(text) if isinstance(field, forms.IntegerField) \
+            else dates.read_day(text) if isinstance(field, forms.DateField) else text
+        if value is not None and value != '':
+            found[name] = value
+    return found

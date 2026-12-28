@@ -14,6 +14,7 @@
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block content %}
+{% if wall %}<h1 class="sr-only">{% if board %}{{ board.name }}{% else %}{{ title }}{% endif %}</h1>{% endif %}
 {% alarm_watch sent_note=True live=True %}
 <form method="get" class="monitor-toolbar ui-toolbar" role="search">
   {% if wall %}<input type="hidden" name="wall" value="1">{% endif %}

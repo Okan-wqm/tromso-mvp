@@ -59,7 +59,7 @@
       <tbody>
         {% for line in lines %}
         <tr{% if line.status == "due" %} data-status="warning"{% endif %}>
-          <th scope="row">{% if line.place.pk and line.kind != "slaughter_planned" %}<a href="{% url 'farm:site_edit' line.place.pk %}">{{ line.place.name }}</a>{% else %}{{ line.place }}{% endif %}</th>
+          <th scope="row">{% if perms.farm.change_site and line.place.pk and line.kind != "slaughter_planned" %}<a href="{% url 'farm:site_edit' line.place.pk %}">{{ line.place.name }}</a>{% else %}{{ line.place }}{% endif %}</th>
           <td class="nowrap">{% if line.status == "due" %}{% blocktrans trimmed count count=line.count asvar said %}{{ count }} due{% plural %}{{ count }} due{% endblocktrans %}{% include "ui/_chip.html" with kind="warning" text=said %}{% elif line.status == "up_to_date" %}{% trans "Up to date" as said %}{% include "ui/_chip.html" with kind="ok" text=said %}{% else %}{% trans "Not due" as said %}{% include "ui/_chip.html" with kind="neutral" text=said %}{% endif %}</td>
           <td>{{ line.reason }}</td>
         </tr>
@@ -93,7 +93,7 @@
 {% if not_set_up %}
 <section class="ui-plate" data-span="12" aria-labelledby="setup-title">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="setup-title">{% trans "Not set up for reports" %}</h2></div>
-  <ul class="ui-list" role="list">{% for item in not_set_up %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a> · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</span></span></li>{% endfor %}</ul>
+  <ul class="ui-list" role="list">{% for item in not_set_up %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span>{% if perms.farm.change_site %}<a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a>{% else %}{{ item.site }}{% endif %} · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</span></span></li>{% endfor %}</ul>
 </section>
 {% endif %}
 

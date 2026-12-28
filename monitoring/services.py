@@ -10,19 +10,26 @@ from core.models import EntryKey, violated_constraint
 
 from .models import CardTemplate
 
-ADD = 'monitoring.add_cardtemplate'
+ADD, CHANGE = 'monitoring.add_cardtemplate', 'monitoring.change_cardtemplate'
 NAME_TAKEN = 'uq_monitor_card_templates_name_live'
 # How many names a copy tries when other copies take them at the same moment: each try reads the names again.
 NAME_TRIES = 5
 
 
 def copy_name(source):
-    """'<name> (copy)', or '(copy 2)', '(copy 3)' … while the name is taken by a live template (any case)."""
+    """'<name> (copy)', or '(copy 2)', '(copy 3)' … while the name is taken by a live template (any case). A long name is
+    cut so that it fits its column with those words, the number included."""
     base = source.shown_name
+    room = CardTemplate._meta.get_field('name').max_length
+
+    def named(words, **values):
+        over = len(words % {'name': base, **values}) - room
+        return words % {'name': base if over <= 0 else f'{base[:-over - 1].rstrip()}…', **values}
+
     names = {name.lower() for name in CardTemplate.objects.values_list('name', flat=True)}
-    candidate, number = _('%(name)s (copy)') % {'name': base}, 2
+    candidate, number = named(_('%(name)s (copy)')), 2
     while candidate.lower() in names:
-        candidate = _('%(name)s (copy %(number)d)') % {'name': base, 'number': number}
+        candidate = named(_('%(name)s (copy %(number)d)'), number=number)
         number += 1
     return candidate
 

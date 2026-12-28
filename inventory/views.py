@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import already, navigation, sealing
+from core import already, navigation, sealing, ui
 from core import dialogs
 from core.crud import DRAFT, done, render_page
 from core.dates import read_day, read_time
@@ -51,6 +51,7 @@ from .fold import occurred
 from .services import said_time
 
 VIEW, RECORD, VOID = 'inventory.view_inventoryoperation', services.RECORD, services.VOID
+FEEDINGS = 'farm:feeding_records'        # the page the feed figures come from; linked for who may open it
 TABS = [('overview', gettext_lazy('Overview')), ('stock', gettext_lazy('Stock')),
         ('movements', gettext_lazy('Movements')), ('counts', gettext_lazy('Counts'))]
 FEEDING = 'feeding'     # the movements' kind filter for the feeding read from the records
@@ -99,7 +100,7 @@ def storage(request):
 
 def _overview(request, context):
     found = read.overview()
-    return {'summary': found, 'feeding_url': reverse('farm:feeding_records'), 'waiting': _waiting(request)}
+    return {'summary': found, 'feeding_url': ui.url_open(request.user, FEEDINGS), 'waiting': _waiting(request)}
 
 
 def _waiting(request):
@@ -175,7 +176,7 @@ def _movements(request, context):
     common = {'params': params, 'choices': choices, 'kinds': [*OperationKind.choices, (FEEDING, _('Feeding (from the records)'))],
               'pager_query': pager_query, 'filtered': bool({key for key in kept if key != 'voided'})}
     if params['kind'] == FEEDING:
-        return {**common, **_feeding_days(params)}
+        return {**common, **_feeding_days(params, ui.url_open(request.user, FEEDINGS))}
     operations = InventoryOperation.all_objects.select_related(
         'supplier', 'location__site', 'created_by', 'deleted_by').prefetch_related(
         'lines__location__site', 'lines__lot__item__feed', 'lines__lot__item__medicine')
@@ -308,7 +309,7 @@ def _voidable(operation):
 
 
 @sealing.reads_as_system('the store')    # feed drawn from the store is a stock figure: every feeding counts (review F5)
-def _feeding_days(params):
+def _feeding_days(params, url):
     """The feeding of each site, feed and day, read from the records: what the store's book draws. A feeding names a unit
     and a feed, so a filter it cannot answer is said (`feeding_notes`), never passed over (INV-5): of a location its site's
     feeding is listed, of a supplier none, and no voided one."""
@@ -327,11 +328,10 @@ def _feeding_days(params):
     if params['voided']:
         notes.append(_('Voided feedings are not listed here: see the feeding records.'))
     rows = [] if none else read.feeding_days(site=site, item=params['item'], first=params['from'], last=params['to'])
-    url = reverse('farm:feeding_records')
 
     def address(row):
         day = row['date'].isoformat()
-        return f'{url}?{urlencode({"site": row[read.SITE], "feed": row["feed_id"], "from": day, "to": day})}'
+        return url and f'{url}?{urlencode({"site": row[read.SITE], "feed": row["feed_id"], "from": day, "to": day})}'
     return {'feeding_notes': notes, 'feeding_rows': [
         {'date': row['date'], 'site': sites[row[read.SITE]], 'feed': feeds[row['feed_id']], 'kilos': row['kg'],
          'url': address(row)} for row in rows]}

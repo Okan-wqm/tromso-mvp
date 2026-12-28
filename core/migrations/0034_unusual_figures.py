@@ -13,7 +13,7 @@ def _percent(low, high, default, name):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0031_expiry_warning_days'),
+        ('core', '0033_sign_ins'),
     ]
 
     operations = [

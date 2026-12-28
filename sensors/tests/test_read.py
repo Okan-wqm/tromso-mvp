@@ -293,8 +293,13 @@ def hours_of_as_main_had_it(segment):
     return (first, last), [(start, end) for start, end in ((segment.start, first), (last, segment.end)) if start < end]
 
 
+def rows_of(segment, width, tier, zone):
+    """(start, n, sum, min, max, first, last) of each bucket of one stay (`read.place_rows`)."""
+    return [row[:7] for row in read.place_rows([segment], width, tier, zone)[0]]
+
+
 def chart_rows_as_main_asked_it(segment, width, tier, zone):
-    """`read.chart_rows` on the hour tiers as main (05ae9a70) asked it, verbatim: the raw parts of the hours as one branch
+    """One stay's buckets (`rows_of`) on the hour tiers as main (05ae9a70) asked them, verbatim: the raw parts of the hours as one branch
     of two ranges joined by OR (planned against every chunk: the sensor-tiers panel's A7). The oracle of the UNION ALL."""
     clean = f'(quality & {BAD_MASK}) = 0'
     local = [zone.key] if tier == read.LOCAL_DAY else []
@@ -356,7 +361,7 @@ class HourPartTests(DenseCase):
                     for width, tier in ((timedelta(hours=1), read.ROLLUP_1H), (timedelta(hours=3), read.ROLLUP_1H),
                                         (timedelta(days=1), read.LOCAL_DAY)):
                         with self.subTest(target=str(target), segment=(segment.start, segment.end), width=width):
-                            self.assertEqual(read.chart_rows(segment, width, tier, zone),
+                            self.assertEqual(rows_of(segment, width, tier, zone),
                                              chart_rows_as_main_asked_it(segment, width, tier, zone))
 
 
@@ -381,9 +386,9 @@ class RollupTierTests(DenseCase):
                 for minutes in (5, 15, 30):
                     with self.subTest(target=str(target), segment=(segment.start, segment.end), minutes=minutes):
                         width = timedelta(minutes=minutes)
-                        raw = read.chart_rows(segment, width, read.RAW, zone)
+                        raw = rows_of(segment, width, read.RAW, zone)
                         self.assertTrue(raw)
-                        self.assert_same(raw, read.chart_rows(segment, width, read.ROLLUP_5M, zone))
+                        self.assert_same(raw, rows_of(segment, width, read.ROLLUP_5M, zone))
                         seen += 1
         self.assertEqual(seen, 12)                                # each unit's and point's stay, three widths each
 

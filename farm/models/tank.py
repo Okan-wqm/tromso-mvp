@@ -552,23 +552,18 @@ class Tank(CodedMixin, AuditedModel):
         refuses outside the guard; the restore leaves it out of the loop and says why."""
         if link != 'system':
             return []
-        from ..health.withdrawal import weighed
-        return weighed(self, lambda: self._put_back(target), [self.pk])
-
-    def _put_back(self, target):
-        """Into the system `target` again, as though its delete had not taken the unit out of it: the stay it closed goes
-        on (farm/loops.py `reopen`), so the days between are read from it as the days before."""
         from .. import loops
-        loops.reopen(self, target.pk)
-        type(self)._base_manager.filter(pk=self.pk).update(system=target)
+        from ..health.withdrawal import weighed
+        return weighed(self, lambda: loops.put_back(self, target), [self.pk])
 
     def relink(self, link, target, user):
         if link == 'system':
             refusals = self.relink_refusals(link, target)
             if refusals:
                 raise ValidationError(refusals)
+            from .. import loops
             with withdrawal_gate.opened('a restore puts a unit back into its system: weighed just above'):
-                self._put_back(target)
+                loops.put_back(self, target)
         super().relink(link, target, user)
 
     # ---- status -----------------------------------------------------------------------------------

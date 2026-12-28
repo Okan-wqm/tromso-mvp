@@ -122,7 +122,7 @@ class MoveNowTests(MovesTestCase):
             moment = timezone.now() - timedelta(days=ago)
             with self.subTest(ago=ago), transaction.atomic(), gate.opened('test: a move that day'):
                 unit = self.unit()
-                loops.move(unit, self.b.pk, at=moment, zone=zone_of(self.bergen))
+                loops.move(unit, self.b.pk, zone_of(self.bergen), at=moment)
                 Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
                 read = Temperatures([self.unit()], self.day(6), self.today, D(10))
                 values = [read.of(self.t1.pk, self.day(day)).value for day in (ago + 1, ago, ago - 1)]
@@ -146,7 +146,7 @@ class MoveNowTests(MovesTestCase):
         self.treat(self.medicine(degree_days=100), 8, 8)
         with gate.opened('test: a move four days ago'):
             unit = self.unit()
-            loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=4), zone=zone_of(self.bergen))
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=4))
             Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
         self.assertEqual(self.held()[0].accrual.counted, D(28))                 # 7 days at 4 °C, never at the 10 assumed
 
@@ -179,7 +179,7 @@ class MoveNowTests(MovesTestCase):
         self.world('4', '16', days=5)
         with gate.opened('test: a move three days ago'):
             unit = self.unit()
-            loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=3), zone=zone_of(self.bergen))
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=3))
             Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
         chart = sensors_read.series(self.unit(), 'temperature_c', timezone.now() - timedelta(days=8), timezone.now())
         self.assertEqual({(sample.value, sample.point_id) for sample in chart.samples},
@@ -248,7 +248,7 @@ class SaidMoveTests(MovesTestCase):
         self.treat(self.medicine(degree_days=100), 8, 8)
         unit = self.unit()
         with self.assertRaises(gate.UnguardedWithdrawalWrite), transaction.atomic():
-            loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=5), zone=zone_of(self.bergen))
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=5))
 
 
 class ShownTests(MovesTestCase):
@@ -425,10 +425,10 @@ class KeptByTheDatabaseTests(StockTestCase):
         self.assertIn('unit K-01', said())
         self.assertIn('LB -> LA', said())
         with sealing.system('test fixture'), gate.opened('test fixture: put right'):
-            loops.move(Tank.objects.get(pk=self.unit.pk), self.b.pk, correct=True)
+            loops.move(Tank.objects.get(pk=self.unit.pk), self.b.pk, zone_of(self.bergen), correct=True)
             Tank.objects.filter(pk=self.unit.pk).update(system=self.b)
-            loops.move(Tank.objects.get(pk=self.unit.pk), self.a.pk, at=timezone.now() - timedelta(hours=1),
-                       zone=zone_of(self.bergen))
+            loops.move(Tank.objects.get(pk=self.unit.pk), self.a.pk, zone_of(self.bergen),
+                       at=timezone.now() - timedelta(hours=1))
             Tank.objects.filter(pk=self.unit.pk).update(system=self.a)
         self.assertIn('0 change(s)', said())
 

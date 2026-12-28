@@ -12,7 +12,7 @@ A change of the link is
   open period is given the other system from its start): written here, before the link is. The two change days gone by, so
   a unit's go through the withdrawal guard as any other such write does (the gate refuses them outside it,
   farm/withdrawal_gate.py; a system's parent gives no withdrawal its water, farm/water/degree_days.py);
-- **put back** by a restore (`reopen`): the period the delete closed goes on as though it had not been deleted.
+- **put back** by a restore (`put_back`): the period the delete closed goes on as though it had not been deleted.
 
 Periods are read as the system: whose loop a unit was in is asked to know which water to read, and that water (the
 systems, their points) is then read as the person asking."""
@@ -162,13 +162,14 @@ def write(record, zone):
     when one was entered for what it is now given; else nothing, a move now is the database's."""
     entered, to = record.loop_move, getattr(record, f'{PERIODS[type(record)].WITHIN}_id')
     if entered is not None and entered.to == to:
-        move(record, to, at=entered.at, correct=entered.correct, zone=zone)
+        move(record, to, zone, at=entered.at, correct=entered.correct)
 
 
-def move(record, within_id, *, at=None, correct=False, zone=None):
+def move(record, within_id, zone, *, at=None, correct=False):
     """Writes that the stored unit or system `record` is in `within_id` (None: in none) from the moment `at`, or, with
     `correct`, from the start of the period it is in now; before its link is saved, in the same transaction. With neither,
-    nothing: the database writes a move now with the link. ValidationError for a moment it cannot have moved at."""
+    nothing: the database writes a move now with the link. ValidationError for a moment it cannot have moved at, said on the
+    clock `zone` of its site."""
     if at is None and not correct:
         return
     periods = PERIODS[type(record)]
@@ -178,7 +179,7 @@ def move(record, within_id, *, at=None, correct=False, zone=None):
         if period is None or getattr(period, link) == within_id:
             return
         if not correct:
-            said = refusal(record, at, zone or timezone.get_current_timezone())
+            said = refusal(record, at, zone)
             if said:
                 raise ValidationError(said)
             period.valid_to = at
@@ -201,14 +202,14 @@ def _go_on(before, period):
     before.save(update_fields=['valid_to'])
 
 
-def reopen(record, within_id):
-    """The stay in `within_id` that ended as `record` was taken out of it by that system's delete goes on, as though it
-    had not been deleted: the days between are read as the days before (the restore puts back what the delete took,
-    core/softdelete.py). Nothing when it is not what ended last."""
+def put_back(unit, system):
+    """The stored `unit` goes into the system that its delete took it out of, and the stay that ended then goes on, as though
+    it had not been deleted: the days between are read as the days before (the restore puts back what the delete took,
+    core/softdelete.py). A unit moved since keeps its stays: what did not end last is not gone on with."""
     with transaction.atomic():
-        period = current(record, lock=True)
-        if period is None or getattr(period, f'{period.WITHIN}_id') is not None:
-            return
-        before = _before(period)
-        if before is not None and getattr(before, f'{period.WITHIN}_id') == within_id:
-            _go_on(before, period)
+        period = current(unit, lock=True)
+        if period is not None and period.system_id is None:
+            before = _before(period)
+            if before is not None and before.system_id == system.pk:
+                _go_on(before, period)
+        Tank._base_manager.filter(pk=unit.pk).update(system=system)

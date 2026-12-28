@@ -562,7 +562,6 @@ SEALED_PAST_THE_SEAL = {
     'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
-    'farm/models/tank.py:Tank._put_back': 'a write alone: the unit whose system a restore puts back, the caller\'s own row',
     'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '
                                           'the place is taken; only that no link is offered shows',
     'farm/stock/services.py:_entered_again': 'whether the voided operation is entered again already, as stored (once, as the '

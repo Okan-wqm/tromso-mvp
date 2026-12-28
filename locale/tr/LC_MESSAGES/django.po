@@ -1573,6 +1573,10 @@ msgid "%(kind)s · %(place)s · weeks %(first)s–%(last)s"
 msgstr "%(kind)s · %(place)s · %(first)s–%(last)s. haftalar"
 
 #, python-format
+msgid "%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. %(why)s"
+msgstr "%(kind)s “%(record)s”, %(field)s “%(was)s” olmadan geri geldi. %(why)s"
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s “%(record)s” silinmiş: %(field)s geri konmaz."
 
@@ -3474,6 +3478,16 @@ msgstr "Bir departman kendi üst departmanı olamaz."
 
 msgid "A department cannot be nested under itself or under one of its own departments."
 msgstr "Bir departman kendi altına ya da kendi alt departmanlarından birinin altına yerleştirilemez."
+
+msgid ""
+"A department’s manager sees its people in HR, so naming one, or putting an office department "
+"under another, also takes Everyone on Employees. Without it a new department has no manager yet, "
+"and an edit leaves the manager as it is."
+msgstr ""
+"Bir departmanın yöneticisi, o departmanın çalışanlarını İK’da görür. Bu yüzden yönetici seçmek "
+"veya bir ofis departmanını başka birinin altına koymak için Çalışanlar için Herkes izni de "
+"gerekir. Bu izin yoksa yeni departmanın henüz yöneticisi olmaz, düzenleme de yöneticiyi olduğu "
+"gibi bırakır."
 
 msgid "A depth point has a depth, and no other point does."
 msgstr "Derinlik noktasının bir derinliği vardır, başka hiçbir noktanın yoktur."
@@ -7435,9 +7449,6 @@ msgstr "Birimler, bir parti ya da bir parti ve birimler seçin."
 
 msgid "Choose who may read it."
 msgstr "Kimin okuyabileceğini seçin."
-
-msgid "Chosen by the people who administer HR."
-msgstr "İK’yı yönetenler tarafından seçilir."
 
 msgid "Circular"
 msgstr "Dairesel"
@@ -12374,6 +12385,11 @@ msgid "It carried %(count)d harvest: keep “%(category)s” ticked."
 msgid_plural "It carried %(count)d harvests: keep “%(category)s” ticked."
 msgstr[0] "%(count)d hasadı taşıdı: “%(category)s” işaretli kalsın."
 msgstr[1] "%(count)d hasadı taşıdı: “%(category)s” işaretli kalsın."
+
+msgid "It decides whose people a person sees: those whose role has Everyone on Employees choose it."
+msgstr ""
+"Bu, bir kişinin kimlerin çalışanlarını göreceğini belirler: rolünde Çalışanlar için Herkes izni "
+"olanlar seçer."
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database and the "

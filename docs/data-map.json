@@ -5340,6 +5340,7 @@
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_scope.py",
         "hr/tests/test_services.py",
+        "hr/tests/test_who_names_managers.py",
         "hr/tests/test_working_time.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
@@ -26696,6 +26697,7 @@
         "hr/tests/test_roster.py",
         "hr/tests/test_scope.py",
         "hr/tests/test_team_today.py",
+        "hr/tests/test_who_names_managers.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_placements.py",
@@ -29300,6 +29302,7 @@
         "hr/tests/test_review_two.py",
         "hr/tests/test_roster.py",
         "hr/tests/test_scheduling_settings.py",
+        "hr/tests/test_who_names_managers.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_guard_inputs_sealed.py",
@@ -46891,7 +46894,8 @@
         "hr/tests/test_overview_chart.py",
         "hr/tests/test_realm.py",
         "hr/tests/test_review_two.py",
-        "hr/tests/test_scope.py"
+        "hr/tests/test_scope.py",
+        "hr/tests/test_who_names_managers.py"
       ]
     },
     {

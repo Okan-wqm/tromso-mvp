@@ -1556,6 +1556,10 @@ msgid "%(kind)s · %(place)s · weeks %(first)s–%(last)s"
 msgstr "%(kind)s · %(place)s · uke %(first)s–%(last)s"
 
 #, python-format
+msgid "%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. %(why)s"
+msgstr "%(kind)s «%(record)s» kom tilbake uten %(field)s «%(was)s». %(why)s"
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s «%(record)s» er slettet: %(field)s settes ikke tilbake."
 
@@ -3452,6 +3456,15 @@ msgstr "En avdeling kan ikke være sin egen overordnede."
 
 msgid "A department cannot be nested under itself or under one of its own departments."
 msgstr "En avdeling kan ikke plasseres under seg selv eller under en av sine egne avdelinger."
+
+msgid ""
+"A department’s manager sees its people in HR, so naming one, or putting an office department "
+"under another, also takes Everyone on Employees. Without it a new department has no manager yet, "
+"and an edit leaves the manager as it is."
+msgstr ""
+"Lederen for en avdeling ser avdelingens ansatte i HR. For å velge leder, eller legge en "
+"kontoravdeling under en annen, trengs derfor også Alle på Ansatte. Uten det får en ny avdeling "
+"ingen leder ennå, og en redigering lar lederen stå som den er."
 
 msgid "A depth point has a depth, and no other point does."
 msgstr "Et dybdepunkt har en dybde, og ingen andre punkter har det."
@@ -7406,9 +7419,6 @@ msgstr "Velg enheter, en fiskegruppe, eller en fiskegruppe og enheter."
 
 msgid "Choose who may read it."
 msgstr "Velg hvem som kan lese det."
-
-msgid "Chosen by the people who administer HR."
-msgstr "Velges av de som administrerer HR."
 
 msgid "Circular"
 msgstr "Rund"
@@ -12317,6 +12327,9 @@ msgid "It carried %(count)d harvest: keep “%(category)s” ticked."
 msgid_plural "It carried %(count)d harvests: keep “%(category)s” ticked."
 msgstr[0] "Den fraktet %(count)d høsting: la «%(category)s» stå avkrysset."
 msgstr[1] "Den fraktet %(count)d høstinger: la «%(category)s» stå avkrysset."
+
+msgid "It decides whose people a person sees: those whose role has Everyone on Employees choose it."
+msgstr "Det avgjør hvilke ansatte en person ser: det velges av dem som har Alle på Ansatte i rollen sin."
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database and the "

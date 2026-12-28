@@ -90,6 +90,7 @@ NOT_WALKED = {
     'HandlingPlanItemResource': 'the test world has no handling plan item',
     'HealthEventResource': 'the test world has no health event',
     'ProductionPlanResource': 'the test world has no production plan',
+    'RecipientRuleResource': 'the test world has no rule on who is told of an alarm',
 }
 # The tabs whose first record its own form refuses as drawn, the next one walked instead, each with why: the list only
 # shrinks too. A form that refuses its own drawn page is a finding, not a skip.

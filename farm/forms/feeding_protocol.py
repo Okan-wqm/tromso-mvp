@@ -49,11 +49,11 @@ class ProtocolForm(CodedFormMixin, TabbedForm):
                               'may have its own. Between two bands it is read in between them, with no jump at a '
                               'band’s edge. The estimated weight between weighings and the production plan grow '
                               'by the feed eaten divided by it.'),
-            'uneaten_pct': _('The share of the feed given that the fish do not eat, 0 to 50 %%; a band may have its '
+            'uneaten_pct': _('The share of the feed given that the fish do not eat, 0 to 50 %; a band may have its '
                              'own. Empty: all of it is eaten. The feed given less this share is what grows the '
                              'fish; the FCR on the feed given is worked out from the two and '
                              'shown, never entered.'),
-            'mortality_pct_month': _('The share of the fish expected to die in a month (30 days), 0 to 30 %%; a band '
+            'mortality_pct_month': _('The share of the fish expected to die in a month (30 days), 0 to 30 %; a band '
                                      'may have its own. Empty: none. Read by the production plan only: it lowers '
                                      'the fish, the biomass and the feed ahead, never the average weight.'),
             'fcr_between': _('For fish between two weight bands. Smooth: each band’s value sits at the middle of the '

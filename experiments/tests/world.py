@@ -74,6 +74,20 @@ def area_perms(actions=('view',), exclude_apps=()):
     return found
 
 
+def sent(form, **changes):
+    """What a browser sends of `form` as it was shown, with `changes`: a select whose stored choice is not among its
+    options (a record not shown to the person) sends the empty one."""
+    data = {}
+    for name, field in form.fields.items():
+        value = form[name].value()
+        value = getattr(value, 'pk', value)
+        offered = getattr(field, 'queryset', None)
+        if value and offered is not None and not isinstance(value, (list, tuple)) and not offered.filter(pk=value).exists():
+            value = None
+        data[name] = '' if value is None else value
+    return {**data, **changes}
+
+
 @contextmanager
 def as_person(user):
     """Reads as `user` reads in a request of theirs (core.sealing.as_viewer): THE way a sealing test calls a service, so

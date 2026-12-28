@@ -1,6 +1,7 @@
 """The Medicines pages say what holds fish treated with a medicine that has no withdrawal for their species (behaviour
-catalogue REVIEW-04-05 F1, withdrawal rule 8): an unknown end that holds them for at most the days of the platform's
-setting after the course's last day (180 unless changed), then frees them. Before, one sentence said they wait "until a
+catalogue REVIEW-04-05 F1, withdrawal rule 8): an unknown end that holds them for the days of the platform's
+setting after the course's last day (180 unless changed) and at least its minimum in degree-days (500; LAW-4), then
+frees them. Before, one sentence said they wait "until a
 withdrawal is added" and two said "an unknown end" with no limit. Three places, in both looks and the three languages:
 a medicine's "Not recorded" cell, the list's notice, and the help of its Withdrawal tab."""
 from django.contrib.auth import get_user_model
@@ -11,9 +12,12 @@ from django.urls import reverse
 from farm.models import Medicine
 
 CEILING = {
-    'en': 'for at most the days set in Platform settings (180 unless changed)',
-    'nb': 'i høyst det antall dager som er satt i Plattforminnstillinger (180 om det ikke er endret)',
-    'tr': 'Platform ayarları’nda belirlenen gün sayısı kadar (değiştirilmediyse 180)',
+    'en': 'for the days and at least the degree-days set in Platform settings (180 days and 500 degree-days unless '
+          'changed)',
+    'nb': 'i det antall dager og minst de døgngradene som er satt i Plattforminnstillinger (180 dager og 500 døgngrader '
+          'om det ikke er endret)',
+    'tr': 'Platform ayarları’nda belirlenen gün sayısı kadar ve en az oradaki gün-derece kadar (değiştirilmediyse 180 '
+          'gün ve 500 gün-derece)',
 }
 
 

@@ -553,6 +553,15 @@ def work_ids(queryset):
     return list(queryset.order_by().values_list(path, flat=True).distinct())
 
 
+def named_from(model, works):
+    """{work id: the ids of the other works from which a record of `model` in it may have its name} (ids as text; the
+    provider's `named_from`): a copied experiment's groups and factors carry the names its source gave them, and the
+    activity log keeps a record's name as plain text (core.audit.stamp). A work with none may be left out."""
+    if not works or not hasattr(_provider, 'named_from'):
+        return {}
+    return _provider.named_from(model, works)
+
+
 def note_reads(ids, route, part=''):
     """The read log of confidential work the person looking has just been shown (the provider's note_reads), from a
     place that knows only record ids: the activity log, the database viewer."""

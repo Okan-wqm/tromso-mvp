@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import prefetch_related_objects
 from django.urls import reverse
 
+from ..health import arrival
 from ..models import Batch, HandlingPlanItem, StockOperation
 from ..models.stock import MovementKind, OperationKind
 from . import read
@@ -67,6 +68,10 @@ def asked(request, dialog, unit=None):
     lines = _lines(operation)
     if not lines or (unit is not None and lines[0].unit_id != unit.pk):
         return None
+    if dialog in ('input', 'opening'):
+        # the medicines its fish came with: one is typed with a stocking, and the dialog says the others (HLT-2)
+        operation.came_with = arrival.went_with(operation, lines[0].batch_id)
+        operation.also_given = operation.came_with[:-1]
     return operation
 
 
@@ -74,7 +79,8 @@ def initial(operation):
     """(the fields, the rows) of the dialog that enters `operation` again: what it said."""
     lines = _lines(operation)
     line, dialog = lines[0], dialog_of(operation)
-    fields = {'replaces': operation.pk, 'date': operation.date, 'batch': str(line.batch_id), 'notes': operation.notes}
+    fields = {'replaces': operation.pk, 'date': operation.date, 'batch': str(line.batch_id), 'notes': operation.notes,
+              'mattilsynet_permission': operation.mattilsynet_permission}
     rows = []
     if dialog in ('mortality', 'cull', 'delivery', 'escape'):
         fields.update(count=-line.count_delta, measured_weight_kg=line.measured_weight_kg)
@@ -111,10 +117,15 @@ def initial(operation):
     elif dialog in ('input', 'opening'):
         batch = Batch.all_objects.get(pk=line.batch_id)
         fields = {'replaces': operation.pk, 'count': sum(each.count_delta for each in lines), 'avg_weight_g': line.avg_weight_g,
+                  'mattilsynet_permission': operation.mattilsynet_permission,
                   **{name: getattr(batch, name) for name in (
                       'input_stage', 'origin', 'provenance', 'supplier_batch_ref', 'strain', 'year_class', 'name',
-                      'input_date', 'expected_harvest_date', 'notes')},
+                      'medicine_before', 'input_date', 'expected_harvest_date', 'notes')},
                   'species': batch.species_id, 'supplier': batch.supplier_id}
+        if operation.came_with:
+            given = operation.came_with[-1]
+            fields.update(medicine_given=given.medicine_id, medicine_last_day=given.end_date,
+                          medicine_prescription=given.prescription_ref)
         if dialog == 'opening':
             fields.update(day=operation.date, document=operation.opening.document)
         rows = [{'unit': each.unit_id, 'count': each.count_delta} for each in lines]

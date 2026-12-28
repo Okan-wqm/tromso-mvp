@@ -11,7 +11,7 @@ CHECK = models.CheckConstraint(
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0074_system_over_max_said'),
+        ('farm', '0079_system_over_max_said'),
     ]
 
     operations = [

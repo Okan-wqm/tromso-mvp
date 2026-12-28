@@ -71,6 +71,8 @@ WRITE_PATHS = {
     'farm/feeding/profiles.py': 'the temperature profiles: Duplicate, a draft copy with its points',
     'farm/feeding/assignments.py': "the protocols' assignments",
     'farm/handling/check.py': 'the handling acknowledgements',
+    'farm/health/arrival.py': 'what fish were given before they came: the treatment and the answer kept on the batch, written '
+                              'inside the stock services’ checked and guarded calls',
     'farm/water/points.py': 'the sampling points',
     'sensors/bindings.py': 'where a channel measures',
     'sensors/credentials.py': "the broker's credentials",
@@ -135,7 +137,7 @@ READS_ALLOWED = {
     ('experiments/read.py', 'FeedingRecord'): 3,
     ('farm/feeding/read.py', 'Batch'): 4,
     ('farm/feeding/read.py', 'StockMovement'): 4,
-    ('farm/feeding/views.py', 'Batch'): 6,
+    ('farm/feeding/views.py', 'Batch'): 5,
     ('farm/forms/assignment.py', 'Batch'): 4,
     ('farm/forms/assignment.py', 'StockMovement'): 2,
     ('farm/forms/harvest.py', 'Batch'): 5,
@@ -147,7 +149,6 @@ READS_ALLOWED = {
     ('farm/harvest/views.py', 'Batch'): 3,
     ('farm/harvest/views.py', 'StockMovement'): 3,
     ('farm/health/read.py', 'StockMovement'): 5,
-    ('farm/health/services.py', 'StockOperation'): 1,
     ('farm/health/views.py', 'Batch'): 1,
     ('farm/health/withdrawal.py', 'Batch'): 11,
     ('farm/health/withdrawal.py', 'FeedingRecord'): 4,
@@ -241,6 +242,8 @@ BUILT_ELSEWHERE = {
     ('farm/forms/feeding.py', 'FeedingRecord'): (1, "the feeding form's empty instance on its unit; the save is the "
                                                     "service's"),
     ('farm/forms/health.py', 'Treatment'): (1, "the treatment form's empty instance; the save is the service's"),
+    ('farm/health/arrival.py', 'Treatment'): (1, 'the medicine a batch came with, written inside the withdrawal guard of the '
+                                                 'stock services, which the health services import'),
     ('farm/forms/health.py', 'LiceCount'): (1, "the lice count form's empty instance; the save is the service's"),
     ('farm/water/rederive.py', 'WaterMeasurement'): (1, 'the pH re-derivation behind the gate (WRITES_ALLOWED)'),
     ('sensors/management/commands/sensors_housekeeping.py', 'DeadLetter'): (

@@ -1,4 +1,5 @@
 from contextlib import ContextDecorator
+from decimal import Decimal
 """Shared test helpers for the farm tabs."""
 from django.contrib.auth.models import Group, Permission
 
@@ -64,6 +65,31 @@ class correction_window(ContextDecorator):
         return False
 
 
+class minimum_withdrawal(ContextDecorator):
+    """The platform's minimum withdrawal in degree-days (LAW-4: a row the vet has set, an unknown end) set to
+    `degree_days` for a block or a test, and put back after it. 0: none, so that an unknown end is the days of rule 8
+    alone, as the tests of those days read it."""
+
+    def __init__(self, degree_days):
+        self.degree_days = degree_days
+
+    def _write(self, value):
+        from core.models import PlatformSettings
+        from farm import withdrawal_gate
+        with withdrawal_gate.opened('test fixture: the minimum withdrawal written straight in the database'):
+            PlatformSettings.objects.update(minimum_withdrawal_degree_days=value)
+
+    def __enter__(self):
+        from core.models import PlatformSettings
+        self.before = PlatformSettings.get().minimum_withdrawal_degree_days
+        self._write(self.degree_days)
+        return self
+
+    def __exit__(self, *exc):
+        self._write(self.before)
+        return False
+
+
 # What every refusal by the correction window ends with (core.platform.window_way_out), and what a refused stocking
 # says before it (farm.stock.dates.opening_way_out): flow fault B-07.
 WINDOW_WAY_OUT = ('The correction window is the platform owner’s setting: it is changed in Company › Administration › '
@@ -105,7 +131,7 @@ def stock_fish(user, unit, count=1000, weight='50', days_ago=10, species=None, *
     from ..models import Species
     from ..stock import services
     species = species or Species.objects.first() or make_species()
-    values = {'input_stage': 'fry', 'origin': 'own_hatchery', **fields}
+    values = {'input_stage': 'fry', 'origin': 'own_hatchery', 'medicine_before': 'none', **fields}
     may_record(user, 'add_stockoperation')         # the stock service asks (the data-layering audit, L-6)
     operation = services.record_input(user, species=species, day=services.local_today(unit) - timedelta(days=days_ago),
                                       lines=[(unit, count, Decimal(weight))], **values)
@@ -167,20 +193,26 @@ def going_on(call, *args, **kwargs):
 
 
 def brought(supplier=None):
-    """Where a treatment's medicine came from, as most tests give it: brought for the treatment with its supplier said,
-    so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1; farm/tests/test_treatment_source.py
-    tests the warning itself). `supplier`: a supplier of medicines; default a test pharmacy, made when missing."""
+    """The medicine record of a treatment, as most tests give it: brought for the treatment with its supplier said, the
+    amount used and the prescription, so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1; LAW-6;
+    farm/tests/test_treatment_source.py and test_treatment_record.py test the warnings themselves). `supplier`: a supplier of
+    medicines; default a test pharmacy, made when missing."""
     from ..models import Supplier
     if supplier is None:
         supplier, _made = Supplier.objects.get_or_create(code='TAP', defaults={'name': 'Test Apotek',
                                                                                 'supplies': ['medicines']})
-    return {'medicine_source': 'outside', 'outside_supplier': supplier}
+    return {'medicine_source': 'outside', 'outside_supplier': supplier, 'amount_value': Decimal('0.4'),
+            'amount_unit': 'KILO', **PRESCRIBED}
+
+
+# The prescription of a prescription-only medicine, which every medicine is unless it says otherwise.
+PRESCRIBED = {'prescribed_by': 'Dr. Test', 'prescription_ref': 'RX-1'}
 
 
 def brought_data(supplier=None):
     """`brought` as a treatment dialog posts it."""
     found = brought(supplier)
-    return {'medicine_source': found['medicine_source'], 'outside_supplier': str(found['outside_supplier'].pk)}
+    return {**found, 'outside_supplier': str(found['outside_supplier'].pk), 'amount_value': str(found['amount_value'])}
 
 
 def inputs_at(code, at, fresh=None):

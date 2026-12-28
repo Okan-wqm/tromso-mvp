@@ -13,7 +13,7 @@ def _percent(low, high, default, name):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0033_sign_ins'),
+        ('core', '0034_withdrawal_minimum'),
     ]
 
     operations = [

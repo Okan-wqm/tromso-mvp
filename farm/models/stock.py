@@ -18,6 +18,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
+from core.dates import day_name
 from core.models import AuditedModel, SealedManager
 from core.sealing import SealedMixin
 
@@ -246,6 +247,9 @@ ARRIVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKin
 # ... and those that put fish into a unit's water: the ones the water-type acknowledgement can belong to (a recount finds
 # fish where they are).
 PLACING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING)
+# Operations that can take living fish into a site or out of one: what a listed disease at the site stops (LAW-3).
+MOVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING, OperationKind.HARVEST,
+                     OperationKind.DELIVERY)
 REMOVALS = (MovementKind.MORTALITY, MovementKind.CULL, MovementKind.TRANSFER_OUT, MovementKind.HARVEST,
             MovementKind.DELIVERY)
 ARRIVALS = (MovementKind.INPUT, MovementKind.TRANSFER_IN)
@@ -257,6 +261,14 @@ REASONS = {
     MovementKind.TRANSFER_OUT: TransferReason,
     MovementKind.ADJUSTMENT: AdjustmentReason,
 }
+
+
+class MedicineBefore(models.TextChoices):
+    """Whether the fish were given medicine before they came, with a withdrawal not over yet: what the supplier or the
+    transport papers say. Blank (no choice of its own): it was not asked."""
+    NONE = 'none', _('No')
+    GIVEN = 'given', _('Yes')
+    UNKNOWN = 'unknown', _('Not known')
 
 
 class Batch(AuditedModel):
@@ -301,6 +313,10 @@ class Batch(AuditedModel):
         _('Year class'), null=True, blank=True,
         validators=[MinValueValidator(1980, YEAR_CLASS_MESSAGE), MaxValueValidator(2100, YEAR_CLASS_MESSAGE)])
     strain = models.CharField(_('Strain'), max_length=100, blank=True)
+    # Asked when the fish are stocked or taken over (HLT-2): blank is "not asked", which holds nobody and is said. What
+    # was given is a Treatment of its own (`Treatment.before_batch`), and so is "not known" (one without a medicine).
+    medicine_before = models.CharField(_('Medicine before they came, withdrawal not over?'), max_length=10, blank=True,
+                                       choices=MedicineBefore.choices)
     input_date = models.DateField(_('Stocking date'))
     expected_harvest_date = models.DateField(_('Expected harvest'), null=True, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
@@ -333,6 +349,8 @@ class Batch(AuditedModel):
                 | Q(origin=Origin.WILD, provenance=Provenance.WILD_CAUGHT),
                 name='chk_batches_origin_provenance',
                 violation_error_message=_('Fish of the own hatchery are farmed, fish caught in the wild wild-caught.')),
+            models.CheckConstraint(condition=Q(medicine_before='') | Q(medicine_before__in=MedicineBefore.values),
+                                   name='chk_batches_medicine_before'),
             models.CheckConstraint(
                 condition=Q(year_class__isnull=True) | Q(year_class__gte=1980, year_class__lte=2100),
                 name='chk_batches_year_class', violation_error_message=YEAR_CLASS_MESSAGE),
@@ -371,6 +389,11 @@ class StockOperation(AuditedModel):
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)
     # The person accepted fish going into water their species is not marked for (Species: fresh, brackish, sea; XCK-3).
     water_type_ack = models.BooleanField(_('Water the species is not marked for, accepted'), default=False)
+    # The person went on although a listed disease is suspected or confirmed at a site the fish left or came to (LAW-3;
+    # farm.health.read.stopping_movements), and Mattilsynet's permission as they gave it (blank: none given, which the
+    # activity log says).
+    listed_disease_ack = models.BooleanField(_('Moved although a listed disease is suspected or confirmed'), default=False)
+    mattilsynet_permission = models.CharField(_('Mattilsynet’s permission'), max_length=200, blank=True)
     # The health event the deaths or culls belong to (Operations › Health events), on a mortality or a cull
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
@@ -408,6 +431,14 @@ class StockOperation(AuditedModel):
                 name='chk_stock_operations_water_type_ack_on_placing',
             ),
             models.CheckConstraint(
+                condition=Q(listed_disease_ack=False) | Q(kind__in=MOVING_OPERATIONS),
+                name='chk_stock_operations_listed_disease_ack',
+            ),
+            models.CheckConstraint(
+                condition=Q(mattilsynet_permission='') | Q(listed_disease_ack=True),
+                name='chk_stock_operations_mattilsynet_permission',
+            ),
+            models.CheckConstraint(
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),
                 name='chk_stock_operations_health_event',
             ),
@@ -441,8 +472,8 @@ class StockOperation(AuditedModel):
             line = next(iter(self.movements.all()), None)
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
-                    'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': self.date.isoformat()}
-        return f'{self.kind_label()} {self.date.isoformat()}'
+                    'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': day_name(self.date)}
+        return f'{self.kind_label()} {day_name(self.date)}'
 
 
 def _sign_rule():

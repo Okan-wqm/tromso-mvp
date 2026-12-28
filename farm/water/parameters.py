@@ -149,6 +149,10 @@ COLUMNS = [parameter.code for parameter in MEASURED]
 # What a limit can be set on: every measured parameter, and the toxic ammonia worked out from TAN.
 LIMITED = [*MEASURED, NH3_N]
 LIMIT_CHOICES = [(parameter.code, parameter.label) for parameter in LIMITED]
+# {limited code: the calculator's field} of the limits a chart draws a border at ("critical above", in the DIC and
+# alkalinity plane): a border at 0 is none, every water is above it (the core refuses it), so "critical above" 0 is
+# refused for them (WaterLimit.clean) and one stored before is not drawn, said so (calculation.limit_offers; WAT-5).
+BORDERS = {'nh3_n_mg_l': 'nh3_n_limit_mg_l', 'co2_mg_l': 'co2_limit_mg_l'}
 
 TEMPERATURE, SALINITY, PH, TAN = 'temperature_c', 'salinity_ppt', 'ph', 'tan_mg_l'
 OXYGEN_MG_L, OXYGEN_PCT = 'oxygen_mg_l', 'oxygen_saturation_pct'

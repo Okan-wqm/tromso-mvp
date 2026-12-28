@@ -55,7 +55,8 @@ class Command(BaseCommand):
         have is read (`of_units`, `harvests_inside`), so this file runs unchanged on a checkout of the rule before
         S-03 for the "before" listing."""
         units = list(Tank.objects.select_related('production_department__site').order_by('code'))
-        stocked = [unit for unit in units if unit.pk in read.stock_of(units)]
+        stock = read.stock_of(units)                     # one fold for every unit
+        stocked = [unit for unit in units if unit.pk in stock]
         held = withdrawal.of_units(stocked)
         codes = dict(Batch.all_objects.values_list('pk', 'code'))
 

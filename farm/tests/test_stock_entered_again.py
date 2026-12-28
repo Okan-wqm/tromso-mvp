@@ -222,7 +222,8 @@ class EnterAgainPageTests(EnteredAgainCase):
         self.user.groups.add(role('Owner', services.OPENING_PERM.split('.')[1]))
         opening = services.record_opening_balance(
             self.user, species=self.salmon, input_stage='smolt', origin='own_hatchery',
-            stocked_on=self.day(400), day=self.day(2), lines=[(self.t2, 300, D(80))], year_class=2025, document='Count sheet')
+            stocked_on=self.day(400), day=self.day(2), lines=[(self.t2, 300, D(80))], year_class=2025, document='Count sheet',
+            medicine_before='none')
         said = shape(opening)
         self.void(opening, 'typed 300 for 30')
         items, _page = self.drawer(self.t2)

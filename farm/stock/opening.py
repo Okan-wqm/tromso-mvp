@@ -91,6 +91,7 @@ def opening_balance_create(request):
                             'year class, and their count and average weight on the takeover day. The batch number is '
                             'given on saving.'),
                     submit_label=_('Register the opening balance'))
+    replaced = page['replaced'] = again.asked(request, 'opening')
     if request.method == 'POST':
         form = OpeningBalanceForm(request.POST)
         rows = InputLineFormSet(request.POST, **kwargs)
@@ -110,9 +111,9 @@ def opening_balance_create(request):
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, back)
         return dialogs.page(request, 'farm/stock_input.html', {**page, 'form': form, 'rows': rows}, refused=True)
-    form, initial, replaced = OpeningBalanceForm(), [], again.asked(request, 'opening')
+    form, initial = OpeningBalanceForm(), []
     if replaced is not None:
         said, initial = again.initial(replaced)
         form.initial.update(said)
-    return dialogs.page(request, 'farm/stock_input.html', {**page, 'form': form, 'replaced': replaced,
+    return dialogs.page(request, 'farm/stock_input.html', {**page, 'form': form,
                                                            'rows': InputLineFormSet(initial=initial, **kwargs)})

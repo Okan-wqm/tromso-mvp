@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the store's tables: the dialogs of Operations ›
 Storage write them through the services, and its page and the item and lot pages show them. The reorder levels are a
 row list of the Storage locations tab and come from the code."""
-from core.datamap import Screen, computed, no, system
+from core.datamap import Screen, computed, elsewhere, no, system
 from farm.forms.stock import VoidForm
 
 from . import forms, views
@@ -36,6 +36,8 @@ SCREENS = {
         fills={'product': 'item', 'lot_number': 'number'},
     ),
     'InventoryOperation': Screen(
+        unseen={name: elsewhere('the movement says what was accepted (InventoryOperation.accepted)')
+                for name in ('supplier_ack', 'expired_ack', 'no_lot_ack', 'medicine_ack')},
         create=DIALOGS,
         edit=no(LEDGER),
         delete=(views.void,),

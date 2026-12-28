@@ -631,8 +631,8 @@ def cannot_invite(user):
 def _password_rows(account, link=True):
     """The activity log's rows of the passwords of `account` (an id, or a reference to one), newest first: set through a
     link (the row names where it went), or, `link` False, changed by the person (PASSWORD_CHANGED: it names none)."""
-    rows = AuditLog.objects.filter(action=AuditLog.Action.PASSWORD, entity_type=audit.entity_type_of(get_user_model()),
-                                   entity_id=account).order_by('-created_at')
+    rows = audit.about(audit.entity_type_of(get_user_model()), account).filter(
+        action=AuditLog.Action.PASSWORD).order_by('-created_at')
     through_link = Q(changes__has_key=LINK_SENT_TO_LABEL)
     return rows.filter(through_link) if link else rows.exclude(through_link)
 

@@ -67,7 +67,7 @@ def alarm_list(request):
     page = Paginator(read.listing(state), PAGE_SIZE).get_page(request.GET.get('page'))
     context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
                        units_note=units_note(request.user), floods=floods.open_floods(current_rules()),
-                       worker=watch.state(), timings=settings.ALARM_WORKER)
+                       worker=watch.state(), timings=settings.ALARM_WORKER, as_of=timezone.now())
     from core import ui
     if ui.is_next(request):
         # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_above_next.html)
@@ -103,7 +103,22 @@ def alarm_detail(request, pk):
         snooze=read.snoozes([alarm.pk], now).get(alarm.pk), can_snooze=request.user.has_perm(read.SHELVE),
         may_snooze=read.may_snooze(request.user, alarm, now),
         longest_snooze=current_rules().shelve_max(alarm.severity) // timedelta(minutes=1),
-        water_url=_water_around(request, alarm)))
+        water_url=_water_around(request, alarm), contacts=_contacts_of(request, alarm)))
+
+
+def _contacts_of(request, alarm):
+    """Whom to call at the alarm's site: the part of the site's read page that says so (its manager, e-mail and phone, then
+    its contacts), for who may read the site; [] for an alarm at no site."""
+    from core import readable
+    from farm.resources.site import SiteResource
+
+    if alarm.site_id is None or not request.user.has_perm(SiteResource.perm('view')):
+        return []
+    site = SiteResource.visible(request).filter(pk=alarm.site_id).first()
+    if site is None:
+        return []
+    return [{**part, 'title': _('Contacts at %(site)s') % {'site': site.name}}
+            for part in readable.parts(SiteResource, request, site, only={SiteResource.read_first})]
 
 
 def _water_around(request, alarm):

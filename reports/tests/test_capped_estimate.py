@@ -68,7 +68,7 @@ class CappedEstimateTests(ReportTestCase):
 
     def test_a_setting_that_moves_a_filed_figure_is_said_as_such(self):
         services.submit(self.user, self.report_, submitted_at=datetime(2026, 11, 2, 9, tzinfo=utc.utc),
-                        channel='altinn', reference='BIO-1', version=self.report_.version,
+                        channel='api', reference='BIO-1', version=self.report_.version,
                         content_sha256=previewed(self.report_))
         report = Report.objects.get(pk=self.report_.pk)
         filed = report.snapshot.content

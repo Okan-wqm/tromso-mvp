@@ -6,6 +6,8 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 
+from core.dates import day_name
+
 from ..models import (
     Experiment, GroupLevel, Level, Member, ReplicateUnit,
 )
@@ -306,5 +308,5 @@ class ModelTextTests(ExperimentTestCase):
         placement = self.placement(replicate, self.t1, 0, 56)
         self.assertEqual(str(trial), f'{trial.code} · Diet trial')
         self.assertEqual((str(group), str(replicate), str(level)), ('A', 'A R2', 'Protocol 1'))
-        self.assertEqual(str(placement), f'A R2 · T-01 · {self.today.isoformat()}')
+        self.assertEqual(str(placement), f'A R2 · T-01 · {day_name(self.today)}')
         self.assertEqual(placement.until_on - placement.from_on, timedelta(days=56))

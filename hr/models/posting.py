@@ -2,8 +2,9 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.db import models
 from django.db.models import F, Q, Value
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
+from core.dates import day_name
 from core.models import AuditedModel
 from core.ranges import DateRange
 from farm.models import ProductionDepartment
@@ -39,7 +40,7 @@ class Posting(AuditedModel):
     office_department = models.ForeignKey(
         OfficeDepartment, null=True, blank=True, on_delete=models.PROTECT, related_name='postings',
         verbose_name=_('Office department'))
-    title = models.CharField(_('Title'), max_length=100, blank=True)
+    title = models.CharField(pgettext_lazy('job', 'Title'), max_length=100, blank=True)
     valid_from = models.DateField(_('From'))
     valid_until = models.DateField(_('Until'), null=True, blank=True)
 
@@ -72,4 +73,4 @@ class Posting(AuditedModel):
         return self.valid_until is None
 
     def __str__(self):
-        return f'{self.employee}: {self.department} from {self.valid_from}'
+        return f'{self.employee}: {self.department} from {day_name(self.valid_from)}'

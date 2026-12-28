@@ -68,7 +68,7 @@ class PaperworkTests(SourceTestCase):
             'The amount of a medicine from the store is what is taken from the store: leave it empty.']})
         self.assertEqual(self.refused(self.complete, typed, medicine_source='medicated_feed'), {
             'medicine_source': ['Only an in-feed treatment is given in medicated feed.']})
-        untyped = self.gone_past(medicine)
+        untyped = self.gone_past(medicine, amount_value=None, amount_unit='')
         self.assertEqual(self.refused(self.complete, untyped, medicine_source='store', outside_lots='S-1'), {
             'outside_lots': ['The supplier, the lots and the document are of a medicine brought for this treatment.']})
         self.complete(untyped, medicine_source='store')

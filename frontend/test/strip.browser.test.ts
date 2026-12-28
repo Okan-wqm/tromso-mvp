@@ -32,7 +32,12 @@ ${linksOf('app_base.html')}</head><body><header class="topbar ui-topbar">
 }
 
 // The answers, by script: each request takes the next one (the last one repeats); a number is a failed answer.
+const PARTS = '<span class="ui-strip-item" data-strip="alarms" data-status="critical"><a class="ui-strip-link" href="/a/">12 åpne alarmer</a>'
+  + '<span aria-hidden="true">·</span><a class="ui-strip-link" href="/b/">13 enheter kritiske</a></span>'
+  + '<a class="ui-strip-item" href="/hr/" data-strip="on_site">23 på stedet</a><span class="ui-strip-item" data-strip="clock">28.12.2026, 01:43 · Europe/Oslo</span>';
 const SCRIPTS: Record<string, (string | number)[]> = {
+  crowded: [PARTS],
+  crowdedstale: [PARTS, 503],
   ok: [item('critical', '1 unit critical')],
   down: [503],
   stale: [item('', 'No open alarms'), 503],
@@ -121,6 +126,50 @@ test('the strip in a browser', { skip: skipWithout(BROWSERS) }, async (t) => {
       await tab.setViewportSize({ width: 1440, height: 900 });
       await tab.waitForSelector('#strip[data-poll-state="live"]', { timeout: 15000 });
       assert.ok((asked.ok ?? 0) > before);
+      await tab.close();
+    });
+    await t.test('between the page\'s place and the person no count is cut, live or not updated, from 1100 px (UI-13)', async () => {
+      for (const name of ['crowded', 'crowdedstale']) {
+        const tab = await open(name, 1100);
+        await tab.evaluate(() => {
+          document.body.style.paddingLeft = '240px';                                       // the menu
+          document.querySelector('header')?.insertAdjacentHTML('afterbegin', '<nav class="ui-crumbs"><p class="eyebrow">Produksjon › Fôring › <span class="ui-crumb-here">Registreringer</span></p></nav>');
+          document.querySelector('header')?.insertAdjacentHTML('beforeend', '<div class="topbar-language"><div class="segmented"><button type="button">EN</button><button type="button">TR</button><button type="button">NB</button></div></div>'
+            + '<div class="menu user-menu"><button type="button" class="user-trigger"><span class="initials ui-avatar">TE</span><span class="user-name">test.admin</span></button></div>');
+        });
+        await tab.waitForSelector(`#strip[data-poll-state="${name === 'crowded' ? 'live' : 'stale'}"]`, { timeout: 8000 });
+        for (const width of [1100, 1200, 1280, 1360, 1440, 1600, 1920]) {
+          await tab.setViewportSize({ width, height: 900 });
+          assert.deepEqual(await tab.evaluate(() => {
+            const strip = document.querySelector('#strip') as HTMLElement;
+            const box = strip.getBoundingClientRect();
+            const words = document.createRange();
+            return [...strip.children].filter((each) => {
+              words.selectNodeContents(each);
+              const { width: wide, left, right, top, bottom } = words.getBoundingClientRect();
+              return wide > 0 && (left < box.left - 1 || right > box.right + 1 || top < box.top - 1 || bottom > box.bottom + 1);
+            }).map((each) => (each as HTMLElement).dataset.strip);
+          }), [], `${name} at ${width} px`);
+        }
+        await tab.close();
+      }
+    });
+    await t.test('what Tab brings into view does not lie under the top bar (UI-C8)', async () => {
+      const tab = await open('ok', 1440);
+      await tab.evaluate(() => {        // a long list in a box that can be scrolled, as every table's: its first link is by its top
+        document.querySelector('header')?.insertAdjacentHTML('afterend', '<main class="content"><p><a id="before" href="#x">Before</a></p>' + '<p>a line</p>'.repeat(12)
+          + `<div class="ui-table-wrap" tabindex="0"><p><a id="first" href="#x">Test oxygen round</a></p>${'<p>a row</p>'.repeat(120)}</div></main>`);
+        const column = document.createElement('div');      // the frame's own column: the bar stays at the top of it
+        column.className = 'console';
+        document.body.append(column);
+        column.append(...document.querySelectorAll('body > header, body > main'));
+        document.querySelector<HTMLElement>('#before')?.focus();
+      });
+      for (let i = 0; i < 2; i += 1) await tab.keyboard.press('Tab');
+      assert.deepEqual(await tab.evaluate(() => {
+        const [link, bar] = [document.activeElement as HTMLElement, document.querySelector('header') as HTMLElement];
+        return [link.id, link.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom];
+      }), ['first', true]);
       await tab.close();
     });
     await t.test('a rise is said, a critical one assertively; a fall is not', async () => {

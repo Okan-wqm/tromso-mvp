@@ -29,6 +29,7 @@ class SupplierResource(Resource):
     # A supplier may be one person (a vet, a diver) and the form cannot know: its own e-mail and phone are private in
     # the activity log like a site's contact e-mail (review R7). Its name, organisation number and address stay.
     private_fields = ('email', 'phone')
+    read_private = private_fields               # on the read page as in the list: whom to call about a delivery (XCK-5)
     row_lists = (SupplierContacts,)
     page_size = 50
 

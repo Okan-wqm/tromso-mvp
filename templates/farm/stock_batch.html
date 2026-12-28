@@ -1,7 +1,7 @@
 {% extends base_template %}
 {% load i18n %}
 {% comment %} All a batch says of itself (farm.stock.views.batch_details): the fields for who may record stock, the same facts
-   to read for who may only read it. A change is logged on the batch.{% endcomment %}
+   to read for who may only read it. A change is logged on the batch; the medicine given before they came is a treatment.{% endcomment %}
 {% block title %}{{ heading }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ heading }}{% endblock %}
@@ -12,6 +12,7 @@
   <form method="post" action="{{ request.get_full_path }}" novalidate>
     {% csrf_token %}{{ form.version }}
     {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "farm/_withdrawal_change.html" with withdrawal_change=form.withdrawal_change %}
     {% for field in form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}
     <div class="form-actions">
       <a class="ui-btn" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
@@ -26,6 +27,7 @@
     <div><dt>{% trans "Strain" %}</dt><dd>{{ batch.strain|default:"–" }}</dd></div>
     <div><dt>{% trans "Year class" %}</dt><dd>{{ batch.year_class|default:"–"|stringformat:"s" }}</dd></div>
     <div><dt>{% trans "Farmed or wild-caught" %}</dt><dd>{{ batch.get_provenance_display|default:"–" }}</dd></div>
+    <div><dt>{% trans "Medicine before they came, withdrawal not over?" %}</dt><dd>{% if batch.medicine_before %}{{ batch.get_medicine_before_display }}{% else %}{% trans "Not asked" %}{% endif %}</dd></div>
     <div><dt>{% trans "Expected harvest" %}</dt><dd>{{ batch.expected_harvest_date|date:"DATE_FORMAT"|default:"–" }}</dd></div>
     <div><dt>{% trans "Notes" %}</dt><dd>{{ batch.notes|default:"–"|linebreaksbr }}</dd></div>
   </dl>

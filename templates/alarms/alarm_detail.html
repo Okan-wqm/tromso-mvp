@@ -9,7 +9,7 @@
 {% block eyebrow %}{{ eyebrow }} · {{ title }}{% endblock %}
 {% block heading %}{{ alarm.summary }}{% endblock %}
 {% block content %}
-{% alarm_watch %}
+{% alarm_watch live=True %}
 {% include "alarms/_not_sent.html" %}
 {% if UI_NEXT %}<div class="ui-plates">{% endif %}
 {% plate %}
@@ -34,6 +34,7 @@
   <p class="panel-help">{% blocktrans trimmed with minutes=longest_snooze %}At most {{ minutes }} minutes. While it is snoozed nobody is notified of this alarm and it is not escalated; it is still raised, kept and cleared.{% endblocktrans %}</p>
   {% endif %}
 {% endplate %}
+{% include "crud/_read_parts.html" with parts=contacts %}
 {% trans "History" as part %}{% plate part %}
   <ol class="plain-list">
     {% for event in events %}

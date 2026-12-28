@@ -2,8 +2,9 @@
 `upgrade` job runs that), against the THROWAWAY database `upgrade_rehearsal` only (it refuses any other):
 
     fill     with the BASE's code (mounted at /app; this file is the head's, mounted beside it): THE test world
-             (core/test_world.py `world`, then the operations' parts the base has: feeding, health, harvest), built as
-             the tests build it, the clock standing at its MOMENT, and COMMITTED: rows of every kind a farm keeps, for
+             (core/test_world.py `world`, then the operations' parts the base has: feeding, health, harvest, sensors),
+             built as the tests build it, the clock standing at its MOMENT, with an alarm told, snoozed and cleared and
+             an experiment shared (`told_and_shared`), and COMMITTED: rows of every kind a farm keeps, for
              the head's migrations to run on. Never the development database (the owner's privacy rule, 2026-11-24:
              the repository is public); every person and address is a fixture value.
     touched  with the HEAD's code, before its migrations: every table its unapplied migrations change that the
@@ -39,15 +40,15 @@ DATABASE = 'upgrade_rehearsal'
 ADMIN = 'test.admin'
 MAX_PAGES = 900
 # The project's tables the filled world must hold rows in, at the least (count(*), Django's and TimescaleDB's own left
-# out): main 2bc4116c's fill gave 105 of 154 (CI run 49121689939); a world that silently built less fails here (REVIEW-1
-# of core-fixes-6a, CI M3 and L1). Raise it with the world.
-MIN_TABLES = 100
+# out): main d3df2d49's fill gave 119 of 154 (2026-12-28); a world that silently built less fails here (REVIEW-1 of
+# core-fixes-6a, CI M3 and L1). Raise it with the world.
+MIN_TABLES = 115
 # Tables a pending migration may change while the test world leaves them empty, each with why (none yet). The parts the
-# world does not build yet (sensors, monitoring, stale water, the water page; compressed chunks) are core-fixes-6b.
+# world does not build yet (monitoring, stale water, the water page; compressed chunks) are core-fixes-6b.
 EMPTY_ALLOWED = {}
 # The operations' parts of the test world, after world(), in the order the tests build them (core.tests_newlook_coverage,
 # farm.tests.test_farm_dialogs_next): each is built when the base has it.
-PARTS = ('feeding_ops_world', 'health_ops_world', 'harvest_ops_world')
+PARTS = ('feeding_ops_world', 'health_ops_world', 'harvest_ops_world', 'sensors_world')
 HREF = re.compile(r'href="([^"#]*)"')
 # Never fetched: the sign-out, Django's own admin, files, and the other look.
 SKIPPED = ('/logout', '/admin/', '/static/', '/media/')
@@ -80,6 +81,7 @@ def fill():
                 continue
             part(admin)
             built.append(name)
+        told_and_shared(admin)
     refused = [each for each in made if each.rsplit(': ', 1)[-1].startswith('5')]
     print(f'built: {", ".join(built)}; the base has no {", ".join(left_out)}' if left_out else
           f'built: {", ".join(built)}')
@@ -93,6 +95,44 @@ def fill():
     if len(held) < MIN_TABLES:
         sys.exit(f'the test world filled {len(held)} project tables, fewer than {MIN_TABLES}: the rehearsal would pass '
                  f'thin (MIN_TABLES)')
+
+
+def told_and_shared(admin):
+    """What no part of the test world makes and a farm in use has, by the base's own services: an alarm told to two
+    people at two levels, one message sent and one failed, then snoozed (each kind of notification) and cleared, one still
+    open and acknowledged; and an experiment shared with a person for as long as the base lets a share last."""
+    from datetime import datetime, timedelta, timezone as utc
+
+    from alarms import services as alarms
+    from alarms.models import RecipientRule
+    from alarms.transports import Failed, Sent
+    from core.test_world import MOMENT
+    from django.contrib.auth import get_user_model
+    from experiments import services as experiments
+    from experiments.models import Member
+
+    second = get_user_model().objects.create_user('test.second', 'test.second@example.com', 'x')
+    rules = [RecipientRule.objects.create(user=person, level=level, min_severity='critical', created_by=admin,
+                                          updated_by=admin) for level, person in enumerate((second, admin))]
+    began = MOMENT - timedelta(hours=5)
+    for parameter in ('first', 'second'):
+        alarm = alarms.open_alarm(source='system', farm_wide=True, parameter=parameter, severity='critical', at=began,
+                                  summary=f'Test alarm of the rehearsal, {parameter}')
+        told = alarms.enqueue(alarm, 0, [(second, rules[0])], began)
+        alarms.attempt(told[0], Failed('no answer'), began + timedelta(minutes=1))
+        alarms.attempt(told[0], Sent('1'), began + timedelta(minutes=2))
+        alarms.escalate(alarm, 1, began + timedelta(minutes=10))
+        alarms.enqueue(alarm, 1, [(admin, rules[1])], began + timedelta(minutes=10))
+        if parameter == 'first':
+            alarms.shelve(alarm, admin, 30, 'The probe is being cleaned', at=began + timedelta(minutes=20))
+            alarms.unshelve(alarm, admin, at=began + timedelta(minutes=30))
+            alarms.clear(alarm, began + timedelta(hours=1), 'restored')
+        else:
+            alarms.acknowledge(alarm, admin, at=began + timedelta(minutes=15))
+    led = Member.objects.filter(user=admin, role=Member.Role.LEAD).select_related('experiment').first()
+    # a share begins at the database's clock, which no test holds
+    experiments.share(admin, led.experiment, second, ['results'], datetime.now(utc.utc) + timedelta(days=729),
+                      'To read the results')
 
 
 def project_counts(tables=None):

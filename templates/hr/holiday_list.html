@@ -13,7 +13,7 @@
       {% for holiday in objects %}
       <tr>
         <td>{{ holiday.day|date:"DATE_FORMAT" }} <span class="muted">{{ holiday.day|date:"l" }}</span></td>
-        <td>{% if can_change %}<a class="row-title row-title-inline" href="{% url 'hr:holiday_edit' holiday.pk %}" data-modal>{{ holiday.name }}</a>{% else %}<span class="row-title row-title-inline">{{ holiday.name }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title row-title-inline" href="{% url 'hr:holiday_edit' holiday.pk %}" data-modal>{{ holiday.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'hr:holiday_detail' holiday.pk %}" data-modal>{{ holiday.name }}</a>{% endif %}</td>
         <td>{% if holiday.site %}{{ holiday.site.name }}{% else %}{% trans "Every site" %}{% endif %}</td>
         <td class="row-actions">
           {% if can_change %}<a class="icon-button" href="{% url 'hr:holiday_edit' holiday.pk %}" data-modal title="{% blocktrans with name=holiday.name %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=holiday.name %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}

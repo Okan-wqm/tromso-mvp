@@ -8,6 +8,8 @@ from django.utils.translation import gettext_noop
 # so that `update_catalogs` keeps them in ours, which is read first (core.test_languages.EmptyChoiceTests).
 DJANGO_WORDS = (gettext_noop('- Select an option -'),)
 
+from .dates import read_iso
+
 # The value of a choice that means "without one": a production department without a site, in a list's
 # filter (core.crud.filter_by) and as the value a DependentSelect's source can take, so the choices that
 # belong to no value of it (belongs_to None) can be offered too.
@@ -84,6 +86,9 @@ class DayInput(forms.DateInput):
     input_type = 'text'
     kind = 'day'
 
+    def format_value(self, value):
+        return super().format_value(read_iso(value))
+
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
         context['widget']['attrs'].setdefault('placeholder', formats.localize_input(EXAMPLE.date()))
@@ -95,6 +100,10 @@ class DayInput(forms.DateInput):
 class MomentInput(forms.DateTimeInput):
     input_type = 'text'
     kind = 'moment'
+
+    def format_value(self, value):
+        value = read_iso(value)
+        return super().format_value(value) if isinstance(value, datetime) else formats.localize_input(value) if value else None
 
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)

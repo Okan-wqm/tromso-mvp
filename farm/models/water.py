@@ -12,6 +12,7 @@ from django.db.models import F, Q
 from django.db.models.functions import Round
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
+from core.dates import day_name, moment_name
 from core.models import ActiveManager, AuditedModel, SealedManager
 
 from ..water import parameters
@@ -120,7 +121,7 @@ def _sample_checks():
         checks.append(models.CheckConstraint(
             # a basis only beside an oxygen and never beside the sample's own value; its source with it, and in range
             condition=(Q(**{f'{value}__isnull': True, source: '', f'{prefix}_channel__isnull': True,
-                            f'{prefix}_at__isnull': True})
+                            f'{prefix}_at__isnull': True, f'{BASIS_SAMPLE[code]}__isnull': True})
                        | (oxygen & Q(**{f'{code}__isnull': True, f'{value}__gte': parameter.low,
                                         f'{value}__lte': parameter.high}) & ~Q(**{source: ''}))),
             name=f'chk_water_measurements_{prefix}'))
@@ -132,6 +133,11 @@ def _sample_checks():
 # (farm/water/read.py), never as the point's temperature or salinity.
 BASIS = {parameters.TEMPERATURE: 'oxygen_basis_temperature', parameters.SALINITY: 'oxygen_basis_salinity'}
 BASIS_VALUE = {parameters.TEMPERATURE: 'oxygen_basis_temperature_c', parameters.SALINITY: 'oxygen_basis_salinity_ppt'}
+# The sample a basis is of (a manual or a laboratory value, or the salinity of a conductivity typed in it): when it is
+# voided, the oxygen is worked out again without it (farm/water/read.py `voided_bases`; WAT-1). Empty for a sensor's
+# value and fresh water's 0, and in the rows written before 2026-12-27, whose sample is found by its time and value.
+# An id, not a foreign key: the table is a hypertable.
+BASIS_SAMPLE = {code: f'{prefix}_sample' for code, prefix in BASIS.items()}
 BASIS_COLUMNS = [*BASIS_VALUE.values(),
                  *(f'{prefix}_{part}' for prefix in BASIS.values() for part in ('source', 'channel', 'at'))]
 
@@ -206,6 +212,7 @@ class WaterMeasurement(AuditedModel):
                                                        choices=BasisSource.choices)
     oxygen_basis_temperature_channel = models.PositiveIntegerField(_('Sensor channel of the oxygen’s temperature'), null=True, blank=True)
     oxygen_basis_temperature_at = models.DateTimeField(_('When the oxygen’s temperature was measured'), null=True, blank=True)
+    oxygen_basis_temperature_sample = models.UUIDField(_('Sample of the oxygen’s temperature'), null=True, blank=True)
     oxygen_basis_salinity_ppt = models.DecimalField(
         _('Salinity the oxygen is worked out with (‰)'), max_digits=parameters.get('salinity_ppt').max_digits,
         decimal_places=parameters.get('salinity_ppt').decimals, null=True, blank=True)
@@ -213,6 +220,7 @@ class WaterMeasurement(AuditedModel):
                                                     choices=BasisSource.choices)
     oxygen_basis_salinity_channel = models.PositiveIntegerField(_('Sensor channel of the oxygen’s salinity'), null=True, blank=True)
     oxygen_basis_salinity_at = models.DateTimeField(_('When the oxygen’s salinity was measured'), null=True, blank=True)
+    oxygen_basis_salinity_sample = models.UUIDField(_('Sample of the oxygen’s salinity'), null=True, blank=True)
     # The provenance of a pH measured on another scale than NBS (PhScale): `ph` holds it on the NBS scale, as every pH
     # is stored, shown and judged; these keep the scale, the value as measured and the formula version the conversion
     # was made by (with the sample's own temperature and salinity), so nothing is converted out of sight. Empty for a
@@ -248,7 +256,7 @@ class WaterMeasurement(AuditedModel):
         indexes = [models.Index(fields=['point', '-measured_at'], name='water_meas_point_time_idx')]
 
     def __str__(self):
-        return f'{self.point} · {local_time(self.measured_at, self.point):%Y-%m-%d %H:%M}'
+        return f'{self.point} · {moment_name(local_time(self.measured_at, self.point))}'
 
     def values(self):
         """{code: value} of the parameters measured."""
@@ -375,6 +383,9 @@ class WaterLimit(AuditedModel):
                 errors[bound] = ngettext('At most %(decimals)d decimal for this parameter.',
                                          'At most %(decimals)d decimals for this parameter.', measure.decimals) % {
                     'decimals': measure.decimals}
+            elif bound == 'critical_high' and value == 0 and self.parameter in parameters.BORDERS:
+                errors[bound] = gettext('Above 0: every water would be critical, and the chart cannot draw a '
+                                        'border at 0.')
         given = [bound for bound in BOUNDS if getattr(self, bound) is not None and bound not in errors]
         for index, upper in enumerate(given):
             if any(getattr(self, lower) > getattr(self, upper) for lower in given[:index]):
@@ -448,7 +459,7 @@ class ProbeDay(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.point or self.system} · {self.day:%Y-%m-%d} · #{self.channel_no}: {self.mean_c} °C'
+        return f'{self.point or self.system} · {day_name(self.day)} · #{self.channel_no}: {self.mean_c} °C'
 
 
 class ProbeDayClosing(models.Model):
@@ -474,4 +485,4 @@ class ProbeDayClosing(models.Model):
         constraints = [models.UniqueConstraint(fields=['timezone', 'day'], name='uq_probe_day_closings')]
 
     def __str__(self):
-        return f'{self.timezone} · {self.day:%Y-%m-%d}'
+        return f'{self.timezone} · {day_name(self.day)}'

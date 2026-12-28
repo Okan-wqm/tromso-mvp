@@ -10,6 +10,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from .dates import logged_dates, moment_name
 from .ranges import InstantRange
 from .sealing import SealedMixin
 
@@ -310,6 +311,10 @@ class AuditLog(models.Model):
         """The record type in the active language."""
         return gettext(self.entity_type)
 
+    def shown_label(self):
+        """The record's name as a page shows it, its dates dd.mm.yyyy (the stored row keeps them ISO)."""
+        return logged_dates(self.entity_label)
+
     def shown_changes(self):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
         its words ("Private text", "Email: Private text" when it says what it is), never with its digest: this is the
@@ -328,7 +333,7 @@ class AuditLog(models.Model):
             if isinstance(value, dict):
                 msgid, what = value['msgid'], value.get('of')      # by name: the catalog extraction reads a literal here
                 return f'{gettext(what)}: {gettext(msgid)}' if what else gettext(msgid)
-            return value
+            return logged_dates(value)
         return [(gettext(label), shown(old), shown(new)) for label, (old, new) in self.changes.items()]
 
 
@@ -426,13 +431,14 @@ class SignIn(models.Model):
                                               name='chk_sign_ins_kind')]
 
     def __str__(self):
-        return f'{self.get_kind_display()} {self.at:%Y-%m-%d %H:%M}'
+        return f'{self.get_kind_display()} {moment_name(self.at)}'
 
 
 # The bounds of the platform owner's settings: the database holds them (PlatformSettings' checks) and the form says them.
 WINDOW_DAYS = (1, 3650)           # a day back at least; ten years at most, which keeps every date's arithmetic sane
 CLOCK_TOLERANCE = (0, 3600)          # seconds: at most the sensors' ingest contract's hour
 UNKNOWN_WITHDRAWAL_DAYS = (1, 3650)  # a day at least; ten years at most, as the correction window
+MINIMUM_WITHDRAWAL_DEGREE_DAYS = (0, 5000)  # 0: none; ten times the regulation's 500 at most
 PLAN_HORIZON_DAYS = (7, 3650)        # a week at least; ten years at most (the longest grow-outs are under four)
 # The degree-days' rules (farm/water/degree_days.py), food-safety parameters: changed only through the withdrawal guard.
 SENSOR_DAY_HOURS = (12, 24)          # the hours of a day with a good reading before a probe's day counts
@@ -449,6 +455,10 @@ FEED_PLAN_MARGIN_DAYS = (0, 365)
 FEED_PLAN_DEFAULT_DAYS = (1, 3650)
 FEED_PLAN_WARNING_DAYS = (0, 365)
 FEED_PLAN_ORDER_MARGIN_DAYS = (0, 365)
+# Feeding: above which share (%) of the fish's estimated biomass a day's feed is asked again (farm/feeding/services.py), and
+# after how many days since the last measured weight the pages say "weigh soon" and "weigh now" (farm/feeding/read.py).
+FEEDING_ACK_PERCENT = (1, 100)
+WEIGH_DAYS = (1, 365)
 # The store (inventory/read.py): how many days before a lot's expiry the overview lists it as expiring; a year at most.
 EXPIRY_WARNING_DAYS = (1, 366)
 # Signing in (core/signin.py): the wrong passwords before the first wait, that wait, the longest one, and how long the
@@ -514,6 +524,13 @@ class PlatformSettings(AuditedModel):
     unknown_withdrawal_days = models.PositiveSmallIntegerField(
         _('An unknown withdrawal end holds for (days)'), default=180,
         validators=[MinValueValidator(UNKNOWN_WITHDRAWAL_DAYS[0]), MaxValueValidator(UNKNOWN_WITHDRAWAL_DAYS[1])])
+    # The least a medicine without a Norwegian withdrawal for the fish holds them (LAW-4): "Ved bruk av legemidler uten
+    # annen norsk slaktefrist for fisk, gjelder slaktefrist på minimum 500 døgngrader" (restkontrollforskriften § 9b).
+    # The farm's vet confirms it before go-live (docs/ops/GO-LIVE-CHECKLIST.md).
+    minimum_withdrawal_degree_days = models.PositiveSmallIntegerField(
+        _('Minimum withdrawal without one in the product text (degree-days)'), default=500,
+        validators=[MinValueValidator(MINIMUM_WITHDRAWAL_DEGREE_DAYS[0]),
+                    MaxValueValidator(MINIMUM_WITHDRAWAL_DEGREE_DAYS[1])])
     # How far ahead of the server's clock a value may be stamped and still count as fresh (farm/water/freshness.py): at
     # most the sensors' ingest contract's hour (evaluate.MAX_AHEAD). 300 s is the value the code held (cross review F10).
     clock_tolerance_seconds = models.PositiveIntegerField(
@@ -556,6 +573,15 @@ class PlatformSettings(AuditedModel):
     feed_plan_order_margin_days = models.PositiveSmallIntegerField(
         _('Feed plan: a delivery arrives this many days before the stock runs out'), default=2,
         validators=[MinValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[0]), MaxValueValidator(FEED_PLAN_ORDER_MARGIN_DAYS[1])])
+    feeding_ack_percent = models.PositiveSmallIntegerField(
+        _('Feeding: a day’s feed above this much of the biomass is asked again (%)'), default=10,
+        validators=[MinValueValidator(FEEDING_ACK_PERCENT[0]), MaxValueValidator(FEEDING_ACK_PERCENT[1])])
+    weigh_soon_days = models.PositiveSmallIntegerField(
+        _('Feeding: “Weigh soon” after this many days without a measured weight'), default=14,
+        validators=[MinValueValidator(WEIGH_DAYS[0]), MaxValueValidator(WEIGH_DAYS[1])])
+    weigh_now_days = models.PositiveSmallIntegerField(
+        _('Feeding: “Weigh now” after this many days without a measured weight'), default=28,
+        validators=[MinValueValidator(WEIGH_DAYS[0]), MaxValueValidator(WEIGH_DAYS[1])])
     expiry_warning_days = models.PositiveSmallIntegerField(
         _('Store: a lot is expiring this many days before its expiry date'), default=30,
         validators=[MinValueValidator(EXPIRY_WARNING_DAYS[0]), MaxValueValidator(EXPIRY_WARNING_DAYS[1])])
@@ -597,6 +623,10 @@ class PlatformSettings(AuditedModel):
                                    unknown_withdrawal_days__lte=UNKNOWN_WITHDRAWAL_DAYS[1]),
                 name='chk_platform_settings_unknown_withdrawal'),
             models.CheckConstraint(
+                condition=models.Q(minimum_withdrawal_degree_days__gte=MINIMUM_WITHDRAWAL_DEGREE_DAYS[0],
+                                   minimum_withdrawal_degree_days__lte=MINIMUM_WITHDRAWAL_DEGREE_DAYS[1]),
+                name='chk_platform_settings_minimum_withdrawal'),
+            models.CheckConstraint(
                 condition=models.Q(plan_horizon_days__gte=PLAN_HORIZON_DAYS[0],
                                    plan_horizon_days__lte=PLAN_HORIZON_DAYS[1]),
                 name='chk_platform_settings_plan_horizon'),
@@ -632,12 +662,18 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
                                         ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS),
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
+                                        ('feeding_ack_percent', FEEDING_ACK_PERCENT), ('weigh_soon_days', WEIGH_DAYS),
+                                        ('weigh_now_days', WEIGH_DAYS),
                                         ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),
                                         ('signin_wait_seconds', SIGNIN_WAIT_SECONDS),
                                         ('signin_wait_max_minutes', SIGNIN_WAIT_MAX_MINUTES),
                                         ('signin_log_days', SIGNIN_LOG_DAYS),
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
                                         ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT))],
+            models.CheckConstraint(
+                condition=models.Q(weigh_soon_days__lt=models.F('weigh_now_days')),
+                name='chk_platform_settings_weigh_order',
+                violation_error_message=_('“Weigh soon” comes before “Weigh now”.')),
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]
@@ -778,7 +814,7 @@ class RowVersion(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.table_name}:{self.row_id}@{self.valid_from:%Y-%m-%d %H:%M:%S}'
+        return f'{self.table_name}:{self.row_id}@{moment_name(self.valid_from, seconds=True)}'
 
 
 class KeptTable(models.Model):

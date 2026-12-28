@@ -7,6 +7,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, SealedManager
 from farm.models.water import NBS, PH_SCALE_CHOICES
 from farm.water.parameters import PH
@@ -250,4 +251,4 @@ class Calibration(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.valid_from:%Y-%m-%d %H:%M}: × {self.gain} + {self.offset}'
+        return f'{moment_name(self.valid_from)}: × {self.gain} + {self.offset}'

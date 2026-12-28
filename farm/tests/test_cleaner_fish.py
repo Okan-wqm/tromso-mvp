@@ -363,13 +363,37 @@ class FeedingTargetTests(CleanerFishTestCase):
         last = read.last_fed_at(self.cage, self.today)
         self.assertEqual(last.record.date, self.day(3))
 
+    def test_lumpfish_put_in_beside_salmon_are_fed_the_same_day(self):
+        """FED-1: a day's feed is given to the fish of its own kind: those there that morning, else those that came that
+        day. The 10 % question divided by the kilos of the morning's lumpfish, 0, and the feeding could not be recorded."""
+        for unit, days_ago in ((self.cage2, 0), (make_unit('C-03', self.cage.production_department), 3)):
+            self.stock(unit, count=2000, weight='125', days_ago=10)
+            self.stock(unit, count=10000, weight='50', days_ago=days_ago, species=self.lump)                  # 500 kg
+            given = {'days_ago': days_ago, 'unit': unit, 'feed': self.block, 'target': FeedTarget.CLEANER_FISH}
+            errors = self.refused(self.record, kilos='60', **given)
+            self.assertIn(f'is 12.0 % of the 500.0 kg estimated in {unit.code}', errors['high_rate_ack'][0])
+            self.assertFalse(self.record(kilos='2', **given).high_rate_ack)
+            self.record(kilos='5', days_ago=days_ago, unit=unit)              # the salmon's own are not disturbed
+        self.assertEqual(FeedingRecord.objects.count(), 4)
+
+    def test_salmon_put_in_beside_lumpfish_are_fed_the_same_day(self):
+        self.stock(self.cage2, count=10000, weight='50', days_ago=10, species=self.lump)
+        self.stock(self.cage2, count=2000, weight='125', days_ago=0)                                          # 250 kg
+        errors = self.refused(self.record, kilos='30', days_ago=0, unit=self.cage2)
+        self.assertIn('is 12.0 % of the 250.0 kg estimated in C-02', errors['high_rate_ack'][0])
+        self.record(kilos='5', days_ago=0, unit=self.cage2)
+        self.record(kilos='2', days_ago=0, unit=self.cage2, feed=self.block, target=FeedTarget.CLEANER_FISH)
+        self.assertEqual(FeedingRecord.objects.count(), 2)
+
     def test_the_split_preview_names_the_batches_of_the_target(self):
         from ..feeding.views import _split
+        from ..forms.feeding import DaysFish
         self.stock(self.cage, count=1000, weight='100', days_ago=9, species=self.lump)
-        parts = _split(self.cage, self.day(1), FeedTarget.CLEANER_FISH)
+        fish = DaysFish(self.cage, self.day(1))
+        parts = _split(fish, FeedTarget.CLEANER_FISH)
         self.assertEqual(sorted(code for code, _share in parts['parts']),
                          sorted(batch.code for batch in Batch.objects.filter(species=self.lump)))
-        self.assertIsNone(_split(self.cage, self.day(1)))           # one batch of salmon: no split to show
+        self.assertIsNone(_split(fish, FeedTarget.PRODUCTION))   # one batch of salmon: no split to show
 
 
 class FeedingDialogTests(CleanerFishTestCase):

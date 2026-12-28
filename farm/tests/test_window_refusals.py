@@ -31,6 +31,7 @@ class StockingTests(StockTestCase):
         """What the stocking dialog posts (as test_stock.DialogTests gives it)."""
         data = {'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry',
                 'input_date': self.day(2).isoformat(), 'count': '5000', 'avg_weight_g': '2.5', 'origin': 'purchased',
+                'medicine_before': 'none',
                 'supplier': str(self.supplier.pk), 'supplier_batch_ref': 'S-9', 'strain': '', 'name': '',
                 'expected_harvest_date': '', 'notes': '', 'provenance': '', 'year_class': '',
                 'units-TOTAL_FORMS': str(len(rows)),

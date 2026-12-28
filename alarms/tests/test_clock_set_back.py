@@ -11,7 +11,7 @@ from django.utils import timezone
 from farm.tests.helpers import may_record
 
 from .. import outbox, read, services, sources, watch
-from ..models import (Alarm, AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification, NotificationKind,
+from ..models import (AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification, NotificationKind,
                       SeverityPolicy, WorkerState)
 from . import AlarmsCase
 

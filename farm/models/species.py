@@ -3,6 +3,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
@@ -216,6 +217,24 @@ class Species(CodedMixin, AuditedModel):
     def water_environments(self):
         """The labels of the water environments ticked, e.g. [Fresh water, Sea water]."""
         return [self._meta.get_field(name).verbose_name for name in self.WATER_FIELDS if getattr(self, name)]
+
+    def assumed_temperature_doubt(self):
+        """What there is to say against the assumed water temperature for a withdrawal, or '' (4-G7): above the species'
+        optimum it is warmer than its fish are likely to have been, and a warm assumption ends a withdrawal too early;
+        with no optimum given there is nothing to hold it against. Said, never refused, and no limit in the code."""
+        if self.withdrawal_temperature_c is None:
+            return ''
+        said = {'species': self.common_name, 'assumed': floatformat(self.withdrawal_temperature_c, '-1')}
+        if self.optimum_temperature_c is None:
+            return _('Nothing checks the assumed water temperature of %(assumed)s °C for withdrawal: %(species)s has no '
+                     'optimum temperature to hold it against. A value that is too warm ends a medicine withdrawal too '
+                     'early: choose the coldest the water can have been.') % said
+        if self.withdrawal_temperature_c > self.optimum_temperature_c:
+            return _('The assumed water temperature for withdrawal, %(assumed)s °C, is above the optimum temperature of '
+                     '%(species)s (%(optimum)s °C). A value that is too warm ends a medicine withdrawal too early: '
+                     'choose the coldest the water can have been.') % {
+                **said, 'optimum': floatformat(self.optimum_temperature_c, '-1')}
+        return ''
 
     def withdrawal_blockers(self):
         """Why the species is not deleted or restored now: its assumed water temperature counts the degree-days of its

@@ -33,7 +33,9 @@ TOLD = ('Your clock-in of 27.02.2026 07:00 was never closed: it has been open mo
         'forgotten clock-out. Ask your lead, or whoever keeps attendance for you, to close it on the Attendance page '
         'with the time you really left; then you can clock in again.')
 GOOD = {'standard_week_minutes': '2400', 'min_rest_minutes': '660', 'max_consecutive_days': '6', 'rest_rule': 'warn',
-        'working_weekdays': ['0'], 'punch_window_minutes': '120', 'absent_after_minutes': '30', 'version': '1'}
+        'working_weekdays': ['0'], 'punch_window_minutes': '120', 'absent_after_minutes': '30', 'version': '1',
+        'max_day_minutes': '540', 'min_weekly_rest_minutes': '2100', 'holiday_eve_from': '18:00', 'break_after_minutes': '330',
+        'long_day_minutes': '480', 'long_break_minutes': '30'}
 
 
 def at(hour, minute=0, day=DAY):

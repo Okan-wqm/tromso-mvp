@@ -20,7 +20,7 @@
 </form>
 {% endblock %}
 {% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.a_profile_gives }}</p>{% endblock %}
-{% block empty_text %}{% trans "The water temperature the fish are expected to be kept at as they grow, per species: read by the production plans for the days ahead." %}{% endblock %}
+{% block empty_text %}{% trans "The water temperature the fish are expected to be kept at as they grow, per species: read where no temperature is measured, for today’s ration, past days and the plans ahead." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="ui-table-wrap">
   <table class="ui-table">
@@ -30,7 +30,7 @@
     <tbody>
       {% for profile in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:temperatureprofile_edit' profile.pk %}">{{ profile.name }}</a>{% else %}<span class="row-title">{{ profile.name }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:temperatureprofile_edit' profile.pk %}">{{ profile.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:temperatureprofile_detail' profile.pk %}">{{ profile.name }}</a>{% endif %}</td>
         <td>{{ profile.species.common_name }}</td>
         <td>{{ profile.get_status_display }}</td>
         <td>{% for point in profile.points.all|dictsort:"weight_g" %}{% if not forloop.first %} · {% endif %}{{ point.weight_g|grams }} {{ point.temperature_c|celsius }}{% empty %}—{% endfor %}</td>

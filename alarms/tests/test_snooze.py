@@ -46,7 +46,7 @@ class SnoozeCase(AlarmsCase):
         return services.shelve(alarm or self.alarm, self.snoozer, minutes, reason, at=self.at(at))
 
 
-class PageTests(SnoozeCase):
+class SnoozeListTests(SnoozeCase):
     def test_the_page_says_each_snoozes_state_in_both_looks(self):
         """ALM-7: the new look answered 500 from the moment a snooze had run out."""
         services.shelve(self.alarm, self.snoozer, 5, 'ran out', at=timezone.now() - timedelta(minutes=10))

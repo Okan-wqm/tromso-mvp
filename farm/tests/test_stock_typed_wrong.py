@@ -67,6 +67,7 @@ class OutOfTheColumnTests(TypedWrongCase):
     def test_a_new_batch_too(self):
         answer = self.client.post(reverse('farm:stock_input'), {
             'token': str(uuid.uuid4()), 'species': self.salmon.pk, 'input_stage': 'fry', 'origin': 'own_hatchery',
+            'medicine_before': 'none',
             'input_date': self.day(1).isoformat(), 'count': TOO_MANY, 'avg_weight_g': '1', 'units-TOTAL_FORMS': 1,
             'units-INITIAL_FORMS': 0, 'units-MIN_NUM_FORMS': 1, 'units-MAX_NUM_FORMS': 20, 'units-0-unit': self.t2.pk,
             'units-0-count': TOO_MANY}, headers=MODAL)

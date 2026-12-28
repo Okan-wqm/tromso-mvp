@@ -5,6 +5,7 @@ or a count correction's lines with their book kilos (farm.harvest.read.add_book)
 from django.utils import formats
 from django.utils.translation import gettext as _
 
+from .. import words
 from ..models import StockOperation
 from ..models.stock import MovementKind
 from ..templatetags.harvest import signed_kilos, signed_percent
@@ -59,6 +60,9 @@ def facts(operation, lines):
     if harvest is not None:
         said.append([_('To %(facility)s') % {'facility': harvest.facility},
                      harvest.transport.name if harvest.transport else '', harvest.vessel])
+    if operation.listed_disease_ack:                    # LAW-3
+        said.append([_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
+                     if operation.mattilsynet_permission else words.NO_PERMISSION_GIVEN])
     return [' · '.join(str(part) for part in parts if part) for parts in said]
 
 
@@ -67,7 +71,7 @@ def origin(batch):
     return ' · '.join(filter(None, [batch.supplier.name if batch.supplier else '', batch.supplier_batch_ref, batch.strain]))
 
 
-ACCEPTED = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack')
+ACCEPTED = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'listed_disease_ack')
 
 
 def accepted(operation):

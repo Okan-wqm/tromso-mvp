@@ -14,7 +14,7 @@
     <tbody>
       {% for policy in objects %}
       <tr>
-        <td><span class="row-title">{{ policy.get_severity_display }}</span></td>
+        <td><a class="row-title" href="{% if can_change %}{% url 'alarms:severitypolicy_edit' policy.pk %}{% else %}{% url 'alarms:severitypolicy_detail' policy.pk %}{% endif %}" data-modal>{{ policy.get_severity_display }}</a></td>
         <td class="num">{{ policy.on_delay_seconds }}</td>
         <td class="num">{{ policy.off_delay_seconds }}</td>
         <td class="num">{{ policy.escalation_minutes }}</td>

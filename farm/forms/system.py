@@ -45,7 +45,7 @@ class SystemForm(CodedFormMixin, TabbedForm):
         self.fields['site'].required = True
         self.fields['site'].empty_label = _('Select a site')
 
-        departments = ProductionDepartment.objects.exclude(site=None)
+        departments = ProductionDepartment.offered(self.instance.production_department_id).exclude(site=None)
         self._depend_on_site('production_department', departments, _('No production department'))
 
         # A system cannot be nested under itself or under anything below it.

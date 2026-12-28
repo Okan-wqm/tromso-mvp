@@ -5,7 +5,8 @@ harvested, transported, graded or treated, have they fasted long enough?
     assess(kind, unit, day, batch=None) -> Assessment            the warnings and what the dialog says besides
 
 `kind` is a HandlingKind: harvest, transport (a transfer), grading, treatment (the health tab's dialog).
-The fish of a unit are one group (the batch named only says which fish an operation books). Pure reads of stored facts, inside the caller's
+The fish of a unit are one group (the batch named only says which fish an operation books, and whether they are the cleaner
+fish beside the production fish, a group of their own). Pure reads of stored facts, inside the caller's
 transaction: the stock service runs it after its locks (a feeding of the unit takes turns with it).
 
 - Withdrawal (a harvest and a live delivery: the fish leave the farm and may be eaten, slaughtered at the facility
@@ -55,12 +56,14 @@ from django.core.exceptions import ValidationError
 from django.utils import formats
 from django.utils.translation import gettext as _
 
-from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
+from farm.feeding.read import handled, handled_of, last_fed_of
 from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
 from core import audit, elapsed, sealing
+from core.platform import unknown_withdrawal_days
 from farm.stock.dates import local_today, start_of
+from farm.stock import read as stock_read
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
 
@@ -266,11 +269,13 @@ class Assessment:
         return second_person_text() if needs_second_person(self) else ''
 
 
-def _batches_in(unit, day):
-    """The production batches in the unit at the start of the day or at its end (farm.feeding.read.handled): the fish
-    a harvest, a transport or a grading of the unit handles, as one group; the cleaner fish beside them are not
-    slaughtered."""
-    return list(Batch.all_objects.filter(pk__in=handled(unit, day)).select_related('species').order_by('code'))
+def _batches_in(unit, day, batch=None):
+    """(the batches a harvest, a transport or a grading of the unit handles, as one group, and whose feedings are theirs):
+    those in the unit at the start of the day or at its end (farm.feeding.read.handled). They are its production fish; the
+    cleaner fish when the handling names a batch of them, or when they are alone in the unit (FED-3, FED-V1: a transport of
+    lumpfish was checked with the salmon's feedings, and of lumpfish alone with none)."""
+    fish = handled(unit, day, batch)
+    return (list(Batch.all_objects.filter(pk__in=fish.batch_ids).select_related('species').order_by('code')), fish)
 
 
 def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=None):
@@ -282,11 +287,11 @@ def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=N
     result = Assessment(kind, unit, day, batch)
     # The fish of the unit are one group (S-01, S-02): the fast and the withdrawal are the unit's, whichever batch the
     # handling names; `batch` only says which fish the operation books.
-    batches = _batches_in(unit, day)
+    batches, fish = _batches_in(unit, day, batch)
     asked = asks_withdrawal(kind, operation)
     if asked:
-        _withdrawal(result)
-    _fasting(result, batches, at)
+        _withdrawal(result, batches)
+    _fasting(result, batches, fish, at)
     if asked and with_earliest:
         _earliest(result, batches)
     return result
@@ -381,7 +386,19 @@ def cleaner_text(unit, block, kind=WITHDRAWAL_KIND):
              'harvest.') % params
 
 
-def _withdrawal(result):
+def _not_asked(batches, day):
+    """The codes of the batches nobody was asked of whether they were given medicine before they came
+    (Batch.medicine_before blank: taken in before it was asked, HLT-2), while a withdrawal of unknown end from then could
+    still hold them (the platform's days of an unknown end, from the day they came)."""
+    blank = [batch for batch in batches if not batch.medicine_before]
+    if not blank:
+        return []
+    came = stock_read.arrivals(batch.pk for batch in blank)
+    since = day - unknown_withdrawal_days() * DAY
+    return sorted(batch.code for batch in blank if batch.pk in came and came[batch.pk][0] >= since)
+
+
+def _withdrawal(result, batches=()):
     """The withdrawal warnings of a handling of the unit: one per block in force for any production fish in it,
     whichever batch the handling names. A block is `shared` when the unit holds fish of another batch that day too (the
     stock's presence, as the registry's provider reads it), which the warning then says. A block of cleaner fish beside
@@ -406,7 +423,11 @@ def _withdrawal(result):
             latest[block.batch.pk] = block
     result.notes.extend(cleaner_text(unit, block, result.kind) for block in latest.values())
     if not blocks and not beside:
-        result.notes.append(_('No medicine withdrawal in force.'))
+        blank = _not_asked(batches, day)
+        result.notes.append(_('No medicine withdrawal in force.') if not blank else _(
+            'No medicine withdrawal is recorded, and it was not asked whether these fish were given medicine before they '
+            'were taken in (%(batches)s): ask who delivered them, and answer it in the batch’s details (Production '
+            'units).') % {'batches': ', '.join(blank)})
     today = local_today(unit)
     if not blocks and day < today:
         # Dated before a withdrawal that holds the unit's fish today (a harvest for food refused today, entered again
@@ -417,18 +438,21 @@ def _withdrawal(result):
                                                held_today=True) for block in held)
 
 
-def _fasting(result, batches, at=None):
+def _fasting(result, batches, fish, at=None):
     unit, day = result.unit, result.day
     if not batches:
         return
-    species = batches[0].species         # one species per unit (the stock service's rule)
+    # one species per unit among the production fish (the stock service's rule); cleaner fish may be of several, and the one
+    # the handling names says its own
+    named = result.batch is not None and result.batch.pk in fish.batch_ids
+    species = (result.batch if named else batches[0]).species
     requirement = fasting.requirement_of(result.kind, species)
     label = str(HandlingKind(result.kind).label).lower()
     if requirement is None:
         result.notes.append(_('No handling rule for %(kind)s: the fast is not checked (Reference data › Handling '
                               'rules).') % {'kind': label})
     since = fasting.fed_since(requirement, day)     # as far back as the rule needs: any day for degree-days
-    fed = last_fed_at(unit, day, since=since)
+    fed = last_fed_of([(unit, day, fish.batch_ids, since)], target=fish.target)[unit.pk]
     if fed is None and since is None:
         result.notes.append(_('No feeding of these fish is recorded before %(day)s: the fast is not checked.') % {
             'day': _date(day)})
@@ -442,6 +466,13 @@ def _fasting(result, batches, at=None):
     if requirement is not None and requirement.degree_days is not None:
         water = BatchWater(batch_ids, local_today(unit), fed.record.date + DAY)
     done = fasting.fasted(unit, day, fed, requirement, water, batch_ids, at=at)
+    # The fish's actual fast against the longest the rule allows (REVIEW-1 of core-fixes-5, M3): said, never a block, as a
+    # fast stopped early or a plan handled late in its day may run longer than the sources allow. Before the
+    # question of a fast too short: a purge in degree-days is short and past its hours at once in cold water (HLT-4).
+    maximum = requirement.rule.max_fasting_hours if requirement is not None and requirement.rule is not None else None
+    if maximum is not None and done.hours > maximum:
+        result.notes.append(_('The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s.')
+                            % {'fasted': hours_text(done.hours), 'kind': label, 'maximum': hours_text(maximum)})
     if requirement is not None and not done.ok:
         # ONE line (flow fault M-05): the warning says when the fish were fed, how long before the day and what the
         # rule asks; the notes do not say the same feeding a second time. What is stored is unchanged: the moment the
@@ -450,12 +481,6 @@ def _fasting(result, batches, at=None):
             AcknowledgedWarning.FASTING, result.kind, unit, day, last_fed_at=fed.moment, fasted_hours=done.hours,
             rule=requirement.rule, fasted_degree_days=done.degree_days, accrual=done.accrual, fed=fed))
         return
-    # The fish's actual fast against the longest the rule allows (REVIEW-1 of core-fixes-5, M3): said, never a block, as a
-    # fast stopped early or a plan handled late in its day may run longer than the sources allow.
-    maximum = requirement.rule.max_fasting_hours if requirement is not None and requirement.rule is not None else None
-    if maximum is not None and done.hours > maximum:
-        result.notes.append(_('The fish have fasted %(fasted)s, longer than the %(kind)s rule’s maximum of %(maximum)s.')
-                            % {'fasted': hours_text(done.hours), 'kind': label, 'maximum': hours_text(maximum)})
     if fed.record.date >= day:
         result.notes.append(_('Fed on the day of the handling itself (%(at)s).') % {'at': fed_at(fed, unit)})
     else:
@@ -563,27 +588,30 @@ def earliest_of(pairs, today=None, kind=WITHDRAWAL_KIND, holding=NOT_READ):
         requirement = requirements[batch.species_id]
         return requirement is not None and requirement.asks
 
-    asking = list({unit.pk: unit for unit, batch in pairs if asks(batch)}.values())
-    handled_ids = handled_of([(unit, days[unit.pk]) for unit in asking])
-    # The unit's last feeding, not the batch's (S-01).
+    # The unit's last feeding, not the batch's (S-01): of its production fish, or of its cleaner fish when the batch is one
+    # of them (farm.feeding.read.handled).
     # Looked for as far back as the rule needs (`fasting.fed_since`: any day when a batch's rule asks degree-days).
-    bounds = defaultdict(list)
-    for unit, batch in pairs:
-        if asks(batch):
-            bounds[unit.pk].append(fasting.fed_since(requirements[batch.species_id], days[unit.pk]))
-    since = {unit_id: None if None in found else min(found) for unit_id, found in bounds.items()}
-    fed = last_fed_of([(unit, days[unit.pk], handled_ids[(unit.pk, days[unit.pk])], since[unit.pk])
-                       for unit in asking])
+    asking = [(unit, days[unit.pk], batch) for unit, batch in pairs if asks(batch)]
+    fish = {(unit_id, batch_id): each for (unit_id, _day, batch_id), each in handled_of(asking).items()}
+    bounds, groups = defaultdict(list), defaultdict(dict)
+    for unit, day, batch in asking:
+        group = fish[(unit.pk, batch.pk)]
+        groups[group.target][unit.pk] = (unit, day, group.batch_ids)
+        bounds[(group.target, unit.pk)].append(fasting.fed_since(requirements[batch.species_id], day))
+    since = {key: None if None in found else min(found) for key, found in bounds.items()}
+    last = {target: last_fed_of([(*group, since[(target, unit_id)]) for unit_id, group in units.items()], target=target)
+            for target, units in groups.items()}
+    fed = {pair: last[group.target][pair[0]] for pair, group in fish.items()}
     # The water `earliest` reads for a purge in degree-days: the batch's, from the day after the unit's last feeding (the
     # fast is counted forward from it, and its start backward to it at most): the batches fed on one day are read
     # together, whatever day each came (REVIEW-2, N-3).
-    watered = {(unit.pk, batch.pk): (batch.pk, days[unit.pk], fed[unit.pk].record.date + DAY)
+    watered = {(unit.pk, batch.pk): (batch.pk, days[unit.pk], fed[(unit.pk, batch.pk)].record.date + DAY)
                for unit, batch in pairs
-               if asks(batch) and fed.get(unit.pk) is not None and requirements[batch.species_id].degree_days}
+               if fed.get((unit.pk, batch.pk)) is not None and requirements[batch.species_id].degree_days}
     waters = BatchWater.of_each(watered.values())
     return {(unit.pk, batch.pk): _earliest_from(
         unit, batch, days[unit.pk], kind, holding[unit.pk], requirements[batch.species_id],
-        fed.get(unit.pk), waters[watered[(unit.pk, batch.pk)]] if (unit.pk, batch.pk) in watered else None)
+        fed.get((unit.pk, batch.pk)), waters[watered[(unit.pk, batch.pk)]] if (unit.pk, batch.pk) in watered else None)
         for unit, batch in pairs}
 
 

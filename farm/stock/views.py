@@ -35,9 +35,9 @@ from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
-from ..health import read as health_read, views as health_views
+from ..health import arrival, read as health_read, views as health_views
 from ..forms.stock import (
-    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
+    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
@@ -321,6 +321,8 @@ def stock_input(request):
     kwargs = {'form_kwargs': _unit_choices(stockable_units()), 'prefix': 'units'}
     heading = (_('Stock unit %(unit)s') % {'unit': preselected.code} if preselected and
                takes_fish(preselected) else _('New batch'))
+    stopped = health_read.movement_warnings([preselected] if preselected else stockable_units(), request.user)
+    replaced = again.asked(request, 'input')
     if request.method == 'POST':
         form = BatchInputForm(request.POST)
         rows = InputLineFormSet(request.POST, **kwargs)
@@ -340,16 +342,15 @@ def stock_input(request):
                     'batch': batch.code, 'count': number(form.cleaned_data['count']),
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, _back(request, lines[0][0]))
-        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
-                                                                       back_url=_back(request)), refused=True)
+        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
+                                                                       replaced=replaced, back_url=_back(request)), refused=True)
     form = BatchInputForm(unit=preselected)
     initial = [{'unit': preselected.pk}] if preselected and takes_fish(preselected) else []
-    replaced = again.asked(request, 'input')
     if replaced is not None:
         said, initial = again.initial(replaced)
         form.initial.update(said)
     rows = InputLineFormSet(initial=initial, **kwargs)
-    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
                                                                    replaced=replaced, back_url=_back(request)))
 
 
@@ -514,7 +515,9 @@ def record_operation(request, pk, kind):
     withheld = bool(read.withheld([unit]))
     replaced = again.asked(request, kind, unit)
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       replaced=replaced, window_days=correction_window_days(), withheld=withheld)
+                       replaced=replaced, window_days=correction_window_days(), withheld=withheld,
+                       stopped=health_read.movement_warnings([unit], request.user) if issubclass(form_class, DiseaseAsked)
+                       else ())
     if not present or (withheld and request.method == 'GET'):
         # No fish now and none on a day that may still be dated, or fish whose data the person may not read: said, on a
         # GET and on a POST alike (a POST saves nothing, and says so with a refusal's status).
@@ -593,7 +596,7 @@ def _estimate(unit, form, user):
     [counted] = (feeding_read.counts_shown(user, share.counted_feedings) if share.blind_days or share.outside_days
                  else [True])
     return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on,
-            'blind_said': blind_said(share.blind_days, counted),
+            'blind_said': blind_said(share.blind_days, counted, share.blind_on),
             # 8-G1, as every page that shows it (REVIEW-1 of core-fixes-4, L3)
             'outside_said': outside_said(share.outside_days, counted),
             'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,
@@ -604,13 +607,15 @@ def _estimate(unit, form, user):
 @permission_required('farm.view_stockoperation', raise_exception=True)
 def batch_details(request, pk):
     """All a batch says of itself (XCK-6: its strain, supplier, the supplier's batch number, name and notes were entered and
-    shown nowhere), for who may read the stock; put right in the same dialog by who may record it, logged on the batch.
-    What the stocking fixed (origin, species, stage, date) is read only."""
+    shown nowhere), for who may read the stock; put right in the same dialog by who may record it, logged on the batch, and
+    the question answered whether its fish were given medicine before they came. What the stocking fixed (origin, species,
+    stage, date) is read only."""
     batch = get_object_or_404(Batch.objects.select_related('species', 'supplier'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     may_correct = request.user.has_perm(RECORD)
     context = _context(batch=batch, may_correct=may_correct, back_url=_back(request, unit),
+                       came=arrival.came(batch)[0], given=arrival.rows(batch),
                        heading=_('Batch details: %(batch)s') % {'batch': batch.code})
     if request.method == 'POST':
         if not may_correct:

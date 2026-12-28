@@ -401,7 +401,8 @@ def _unreached(own=False):
     was queued at all (review 4, R3), so it still shows a sealed alarm that reached nobody who may see it. The alarm
     saying so names none of them (they may be sealed). Read on a farm with no recipient rule too (S2): its Oversee
     holders are told. `own`: of the alarms that say so and their like (TO_OVERSEERS) instead, which nothing else says
-    (`untold`)."""
+    (`untold`): found by their subjects' rows, which hold the alarm open now, so a sending round (every few seconds) reads
+    those few and never every open alarm."""
     from django.db.models import Exists, Max, OuterRef, Subquery
     from django.db.models.functions import Coalesce
 
@@ -415,6 +416,12 @@ def _unreached(own=False):
         if connected:
             told = told.filter(channel__in=connected)
         about = Q(source=Source.SYSTEM, parameter__in=TO_OVERSEERS)
+        if own:
+            named = Q(*(Q(key__startswith=f'system:{name}') for name in TO_OVERSEERS), _connector=Q.OR)
+            ids = list(AlarmSubjectState.objects.filter(named, open_alarm__isnull=False).values_list('open_alarm', flat=True))
+            if not ids:
+                return []
+            about &= Q(pk__in=ids)
         return list(Alarm.objects.filter(OPEN, about if own else ~about, severity=Severity.CRITICAL)
                     .exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
                     .annotate(current=level).exclude(Exists(told)).order_by('opened_at', 'id'))
@@ -798,12 +805,10 @@ def _switched_to_fresh(units):
     review 11, R11-10): a unit switched back to fresh water counts its proofs from then. One query."""
     from django.db.models import Max
 
-    from core.models import AuditLog
     if not units:
         return {}
-    rows = (AuditLog.objects.filter(entity_type=audit.english(audit.entity_type_of(Tank)),     # its index (R12-4)
-                                    entity_id__in=[str(unit.pk) for unit in units],
-                                    changes__has_any_keys=list(WATER_ORIGIN_LABELS))
+    rows = (audit.about(audit.english(audit.entity_type_of(Tank)))     # its index (R12-4)
+            .filter(entity_id__in=[str(unit.pk) for unit in units], changes__has_any_keys=list(WATER_ORIGIN_LABELS))
             .values('entity_id').annotate(last=Max('created_at')).values_list('entity_id', 'last'))
     by_id = {str(unit.pk): unit.pk for unit in units}
     return {by_id[entity_id]: last for entity_id, last in rows if entity_id in by_id}

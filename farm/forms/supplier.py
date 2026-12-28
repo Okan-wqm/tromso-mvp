@@ -27,7 +27,7 @@ class SupplierForm(CodedFormMixin, TabbedForm):
         fields = tab_fields(SUPPLIER_FORM_TABS)
         help_texts = {
             'code': _('Your own short code: capital letters, digits, hyphens and underscores.'),
-            'organisation_number': _('Its company registration or VAT number, e.g. 923456789 in Norway; spaces are '
+            'organisation_number': _('Its company registration or VAT number, e.g. 987654325 in Norway; spaces are '
                                      'left out.'),
             'supplies': _('Everything the farm buys from it, goods and services. Equipment can be bought only from '
                           'a supplier of equipment and spare parts.'),
@@ -44,7 +44,7 @@ class SupplierForm(CodedFormMixin, TabbedForm):
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Fjord Feed AS')}),
             'code': forms.TextInput(attrs={'placeholder': _('e.g. FJF'), 'data-uppercase': ''}),
-            'organisation_number': forms.TextInput(attrs={'placeholder': _('e.g. 923456789'), 'data-uppercase': ''}),
+            'organisation_number': forms.TextInput(attrs={'placeholder': _('e.g. 987654325'), 'data-uppercase': ''}),
             'supplies': forms.CheckboxSelectMultiple(attrs={'class': 'choices'}),
             'email': forms.EmailInput(attrs={'placeholder': 'orders@example.com'}),
             'phone': forms.TextInput(attrs={'placeholder': '+47 XXX XX XXX', 'type': 'tel'}),

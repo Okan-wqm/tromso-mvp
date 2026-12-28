@@ -8,6 +8,7 @@ from ..forms.health import MedicineForm, MedicineWithdrawalFormSet
 from ..health import withdrawal
 from ..health.withdrawal import Rule
 from ..models import Medicine, Treatment
+from ..models.health import WithdrawalBasis
 from ..stock.dates import earliest_today
 from ..stock.services import lock_fish
 
@@ -26,8 +27,10 @@ class MedicineWithdrawalList(RowList):
                   'or both, per species; leave the species empty for every species without a row of its own. Give both '
                   'when the SPC gives both: the later end wins. 0 means none. The safety margin is your own, on top of the '
                   'SPC’s value: the value used is rounded up, e.g. 150 degree-days and 20 %% is 180. Fish of a species with '
-                  'no row (and no row for every species) are held with an unknown end, for at most the days set in Platform '
-                  'settings (180 unless changed) after the course’s last day; then they are free. One row per species, '
+                  'no row (and no row for every species) are held with an unknown end, for the days and at least the '
+                  'degree-days set in Platform settings (180 days and 500 degree-days unless changed) after the course’s '
+                  'last day; then they are free. A withdrawal the vet has set, because the product text gives none for '
+                  'these fish, never counts for less than those degree-days. One row per species, '
                   'at most 50. They are saved separately from the medicine details.')
     empty_text = _('No withdrawal yet. Use “Add species” to add a row.')
     add_label, save_label = _('Add species'), _('Save withdrawal')
@@ -61,8 +64,11 @@ class MedicineWithdrawalList(RowList):
 
     @classmethod
     def describe(cls, row):
-        """e.g. "Atlantic salmon: 150 degree-days + 20 % safety margin = 180 degree-days (SPC 2024)", in English."""
+        """e.g. "Atlantic salmon: 150 degree-days + 20 % safety margin = 180 degree-days, from the product text (SPC
+        2024)", in English: a row that only says now where it is from is a change of the list, logged as one."""
         text = f'{row.species.common_name if row.species_id else _now("Every species")}: {Rule.of(row).text()}'
+        if row.basis == WithdrawalBasis.LABEL:
+            text = _now('%(withdrawal)s, from the product text') % {'withdrawal': text}
         return f'{text} ({row.note})' if row.note else text
 
 
@@ -123,19 +129,22 @@ class MedicineResource(Resource):
             lines = withdrawal.rule_lines(medicine)
             if not lines:
                 return L.cell(_('Not recorded'),
-                              sub=[_('A treatment with it holds the fish with an unknown end, for at most the days set in '
-                                     'Platform settings (180 unless changed) after its last day; then they are free. Add '
-                                     'the withdrawal before then.')])
+                              sub=[_('A treatment with it holds the fish with an unknown end, for the days and at least '
+                                     'the degree-days set in Platform settings (180 days and 500 degree-days unless '
+                                     'changed) after its last day; then they are free. Add the withdrawal before then.')])
             several = len(medicine.withdrawals.all()) > 1
             return L.cell('; '.join(f'{who}: {rule.text()}' if several else rule.text() for who, rule in lines),
-                          sub=[rule.row.note for _who, rule in lines])
+                          sub=[*(rule.row.note for _who, rule in lines),
+                               *([_('Not said whether the product text or the vet gives it: open the medicine’s '
+                                    'Withdrawal and say so.')] if any(not rule.row.basis for _who, rule in lines)
+                                 else [])])
 
         notices = [L.notice('withdrawal', 'info', _(
             'The withdrawal is the product’s, as its SPC states it per species, in degree-days, days or both, with your own '
             'safety margin on top; nothing is filled in for you. A treatment counts it from its last day, on the water '
             'temperature of the fish’s units (Operations › Treatments). Fish of a species with no withdrawal recorded are '
-            'held with an unknown end, for at most the days set in Platform settings (180 unless changed) after the '
-            'course’s last day; then they are free.'))]
+            'held with an unknown end, for the days and at least the degree-days set in Platform settings (180 days and '
+            '500 degree-days unless changed) after the course’s last day; then they are free.'))]
         return {
             'columns': [L.column('medicine', _('Medicine')), L.column('kind', _('Kind')),
                         L.column('substance', _('Active substance')), L.column('strength', _('Strength')),

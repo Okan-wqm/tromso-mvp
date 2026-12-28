@@ -169,7 +169,8 @@ class YesterdayTests(UnusualCase):
 
     def test_a_new_batch_is_asked_too(self):
         data = {'token': '5c3f5a54-0c1e-4f7b-9d0e-6a8f1d2b3c4d', 'species': self.salmon.pk, 'input_stage': 'fry',
-                'origin': 'own_hatchery', 'input_date': self.day(1).isoformat(), 'opened_on': self.day(1).isoformat(),
+                'origin': 'own_hatchery',
+                'medicine_before': 'none', 'input_date': self.day(1).isoformat(), 'opened_on': self.day(1).isoformat(),
                 'count': '10', 'avg_weight_g': '5', **rows_data('units', [{'unit': self.t2.pk, 'count': '10'}])}
         url = reverse('farm:stock_input')
         answer = self.client.post(url, data, headers=MODAL)
@@ -217,7 +218,8 @@ class RecordedTwiceTests(AtOnceCase, UnusualCase):
         services.record_input(self.other, species=self.salmon, input_stage='fry', origin='own_hatchery', day=self.day(1),
                               lines=[(self.t2, 10, Decimal(5))])
         data = {'token': '5c3f5a54-0c1e-4f7b-9d0e-6a8f1d2b3c4d', 'species': self.salmon.pk, 'input_stage': 'fry',
-                'origin': 'own_hatchery', 'input_date': self.day(1).isoformat(), 'count': '10', 'avg_weight_g': '5',
+                'origin': 'own_hatchery',
+                'medicine_before': 'none', 'input_date': self.day(1).isoformat(), 'count': '10', 'avg_weight_g': '5',
                 **rows_data('units', [{'unit': self.t2.pk, 'count': '10'}])}
         answer = self.client.post(reverse('farm:stock_input'), data, headers=MODAL)
         self.assertEqual(answer.status_code, 422)

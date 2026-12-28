@@ -1,11 +1,12 @@
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
-from django.core.validators import MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q, Value
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
+from core.dates import day_name
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 from core.ranges import DateRange
 
@@ -43,6 +44,40 @@ class LeaveType(CodedMixin, AuditedModel):
                                    violation_error_message=_('The days a year cannot be negative.')),
             models.CheckConstraint(condition=Q(status__in=['active', 'inactive']), name='chk_leave_types_status'),
         ]
+
+
+class LeaveAllowance(AuditedModel):
+    """Days on top of a leave type's yearly allowance for one person in one year (Holidays Act § 5 (2), § 7 (3)): days carried
+    over from the year before by agreement, the extra week from the year a person turns 60; or fewer (a negative number)
+    for a person who joined during the year. One row for a person, a type and a year; the allowance is read by
+    hr.leave.allowed, for a save and for every page that says what is left."""
+
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='leave_allowances',
+                                 verbose_name=_('Employee'))
+    leave_type = models.ForeignKey(LeaveType, on_delete=models.PROTECT, related_name='allowances', verbose_name=_('Leave type'))
+    year = models.PositiveSmallIntegerField(_('Year'), validators=[MinValueValidator(2000), MaxValueValidator(2100)])
+    days = models.DecimalField(_('Extra days'), max_digits=5, decimal_places=2,
+                               validators=[MinValueValidator(-366), MaxValueValidator(366)])
+    note = models.CharField(_('Why'), max_length=300)
+
+    class Meta:
+        db_table = 'leave_allowances'
+        ordering = ['-year', 'employee__employee_number']
+        verbose_name = _('extra leave')
+        verbose_name_plural = _('extra leave')
+        constraints = [
+            models.UniqueConstraint(fields=['employee', 'leave_type', 'year'], condition=Q(is_deleted=False),
+                                    name='uq_leave_allowances_person_type_year',
+                                    violation_error_message=_('This person already has extra days of this type for the year: '
+                                                              'change those.')),
+            models.CheckConstraint(condition=Q(days__gte=-366, days__lte=366) & ~Q(days=0), name='chk_leave_allowances_days',
+                                   violation_error_message=_('Give the number of days, not 0.')),
+            models.CheckConstraint(condition=Q(year__gte=2000, year__lte=2100), name='chk_leave_allowances_year'),
+            models.CheckConstraint(condition=~Q(note=''), name='chk_leave_allowances_note'),
+        ]
+
+    def __str__(self):
+        return f'{self.employee}: {self.leave_type.name} {self.year}'
 
 
 class LeaveStatus(models.TextChoices):
@@ -113,4 +148,4 @@ class LeaveRequest(AuditedModel):
         indexes = [models.Index(fields=['first_day']), models.Index(fields=['status'])]
 
     def __str__(self):
-        return f'{self.employee}: {self.first_day} – {self.last_day}'
+        return f'{self.employee}: {day_name(self.first_day)} – {day_name(self.last_day)}'

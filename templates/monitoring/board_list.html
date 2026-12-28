@@ -15,7 +15,7 @@
     <tbody>
       {% for board in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'monitoring:monitorboard_edit' board.pk %}" data-modal>{{ board.name }}</a>{% else %}<span class="row-title">{{ board.name }}</span>{% endif %}{% if board.description %}<span class="row-sub">{{ board.description }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'monitoring:monitorboard_edit' board.pk %}" data-modal>{{ board.name }}</a>{% else %}<a class="row-title" href="{% url 'monitoring:monitorboard_detail' board.pk %}" data-modal>{{ board.name }}</a>{% endif %}{% if board.description %}<span class="row-sub">{{ board.description }}</span>{% endif %}</td>
         <td>{% if board.default_template %}{{ board.default_template }}{% else %}{% trans "As the rules say" %}{% endif %}</td>
         <td class="num">{{ board.cards }}</td>
         <td class="num">{{ board.refresh_seconds|default:"—" }}</td>

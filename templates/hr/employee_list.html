@@ -8,6 +8,7 @@
   <label class="sr-only" for="department-filter">{% trans "Department" %}</label>
   <select id="department-filter" name="department" data-autosubmit>
     <option value="">{% trans "All departments" %}</option>
+    {% if none_value %}<option value="{{ none_value }}"{% if chosen_department == none_value %} selected{% endif %}>{% trans "Not placed" %}</option>{% endif %}
     {% for group, options in departments %}{% if options %}<optgroup label="{{ group }}">{% for value, label in options %}<option value="{{ value }}"{% if chosen_department == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
   </select>
   <label class="sr-only" for="type-filter">{% trans "Employment type" %}</label>
@@ -28,7 +29,7 @@
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "Joined" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+      <tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" context "job" %}</th><th scope="col">{% trans "Joined" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
     </thead>
     <tbody>
       {% for employee in objects %}
@@ -41,7 +42,7 @@
         <td>{% if employee.department_name %}{{ employee.department_name }}{% else %}<span class="text-warning">{% trans "Not placed" %}</span>{% endif %}</td>
         <td>{{ employee.current_title|default:"–" }}</td>
         <td>{{ employee.joined_on|date:"DATE_FORMAT" }}</td>
-        <td>{% if employee.left_on and employee.left_on < today %}<span class="badge badge-inactive">{% trans "Left" %} {{ employee.left_on|date:"DATE_FORMAT" }}</span>{% else %}<span class="badge badge-active">{% trans "Working here" %}</span>{% endif %}</td>
+        <td>{% if employee.left_on and employee.left_on < today %}<span class="badge badge-inactive">{% trans "Left" %} {{ employee.left_on|date:"DATE_FORMAT" }}</span>{% elif employee.joined_on > today %}<span class="ui-chip" data-status="neutral">{% blocktrans trimmed with day=employee.joined_on|date:"DATE_FORMAT" %}Starts {{ day }}{% endblocktrans %}</span>{% else %}<span class="badge badge-active">{% trans "Working here" %}</span>{% endif %}</td>
         <td class="row-actions">
           <a class="icon-button" href="{% url 'hr:employee_detail'|mounted:request employee.pk %}" data-modal title="{% blocktrans with name=employee.full_name %}Show {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="search" %}<span class="sr-only">{% blocktrans with name=employee.full_name %}Show {{ name }}{% endblocktrans %}</span></a>
           {% if can_change and employee.pk != own %}<a class="icon-button" href="{% url 'hr:employee_edit'|mounted:request employee.pk %}" data-modal title="{% blocktrans with name=employee.full_name %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=employee.full_name %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}

@@ -154,6 +154,9 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 - [ ] Each handling rule's minimum and maximum fast confirmed with the farm's vet (Setup › Reference data › Handling
       rules). The starting rules' maxima are their minimum and 24 h (migration farm 0064) until the vet says otherwise.
+- [ ] The minimum withdrawal without one in the product text confirmed with the farm's vet (Company › Administration ›
+      Platform settings; 500 degree-days, restkontrollforskriften § 9b), and each withdrawal row of the medicines saying
+      where it is from, the product text or the vet (Setup › Reference data › Medicines lists those that do not say).
 
 ## Records and people on call
 

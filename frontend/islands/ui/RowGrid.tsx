@@ -97,7 +97,7 @@ export function RowGrid({ prefix, management, legend, caption, columns, removeLa
       ) : (emptyText ? <p className="contact-empty">{emptyText}</p> : null)}
       {addLabel !== null ? (
         <div className="ui-form-actions">
-          <button type="button" className="ui-btn" disabled={Boolean(addDisabled) || !newRow}
+          <button type="button" className="ui-btn" data-add-row="" disabled={Boolean(addDisabled) || !newRow}
             onClick={() => { grown.current = true; setAdded(added + 1); }}><Icon name="plus" />{addLabel}</button>
         </div>
       ) : null}

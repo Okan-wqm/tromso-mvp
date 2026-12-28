@@ -56,8 +56,9 @@ class LeftOut:
             'units': ', '.join(self.units)}
 
 
-def asked(units, day, reason, medicine, said):
-    """[NotCounted, LeftOut] of a treatment of `units` for `reason` that starts on `day`, `said`: why the others are left out."""
+def asked(units, day, reason, medicine, said, without=None):
+    """[NotCounted, LeftOut] of a treatment of `units` for `reason` that starts on `day`, `said`: why the others are left out.
+    `without`: the id of a treatment this one is entered in place of, which counts no more."""
     if reason != TreatmentReason.SEA_LICE or day is None or not units:
         return []
     site = units[0].production_department.site
@@ -75,7 +76,7 @@ def asked(units, day, reason, medicine, said):
         treated = {unit.pk for unit in units} | set(Treatment.units.through.objects.filter(
             tank_id__in=salmonid, treatment__is_deleted=False, treatment__reason=TreatmentReason.SEA_LICE,
             treatment__start_date__lte=day, treatment__end_date__gt=day - timedelta(days=ROUND_DAYS))
-            .values_list('tank_id', flat=True))
+            .exclude(treatment=without).values_list('tank_id', flat=True))
         others = salmonid - treated
         if not others:
             return []

@@ -146,6 +146,8 @@ def treatments_props(request, context):
                                       'calendar', labelled=True))
             if row['void_url'] and unit_voidable(treatment):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
+        elif row['again_url']:
+            actions.append(L.link(row['again_url'], _('Enter again'), 'repeat', labelled=True))
         held = any(part.held for part in row['batches'])
         days = _days(treatment, row['running'], row['last_day_open'])
         if treatment.is_deleted:

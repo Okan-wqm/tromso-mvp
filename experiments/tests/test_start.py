@@ -87,6 +87,21 @@ class StartTests(StartTestCase):
         self.assertTrue(all(protocol.is_assigned() for protocol in (self.low, self.high)))
         self.assertEqual(experiments_integrity.problems(), [])             # every placement has its row, to its last day
 
+    def test_a_lead_whose_place_has_ended_or_not_begun_is_no_lead_and_the_start_is_refused(self):
+        """EXP-9: the design asked only whether the team has a lead's row, `is_lead` whether their window is open: the
+        experiment started and nobody could share it or change who reads it."""
+        now = timezone.now()
+        self.assertNotIn('no_lead', [finding.code for finding in self.assess().findings])
+        for window in ({'valid_from': now - timedelta(days=9), 'valid_until': now - timedelta(days=1)},
+                       {'valid_from': now + timedelta(days=9), 'valid_until': None}):
+            with self.subTest(**window):
+                Member.objects.filter(experiment=self.trial).update(**window)
+                self.assertFalse(services.is_lead(self.user, self.trial))
+                self.assertIn(('error', 'no_lead'), [(each.level, each.code) for each in self.assess().findings])
+                messages = self.refused(self.start)[NON_FIELD_ERRORS]
+                self.assertEqual(messages, ['The team has no lead now: the lead’s place in it has ended or has not begun.'])
+        self.assertEqual(Experiment.objects.get(pk=self.trial.pk).status, 'draft')
+
     def test_the_ration_follows_the_level_on_every_day_of_the_window(self):
         self.start()
         units = Tank.all_objects.in_bulk([tank.pk for tank in self.tanks[:4]])

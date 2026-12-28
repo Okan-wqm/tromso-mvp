@@ -9,8 +9,9 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from django.db.models import BooleanField, ExpressionWrapper
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
-
 
 from farm.feeding.read import measured_on, tables as protocol_tables
 from farm.models import Batch, ProtocolAssignment
@@ -75,7 +76,7 @@ class Design:
     levels: dict                # group id -> {factor id: Level}
     replicates: dict            # group id -> [Replicate], by number
     placements: dict            # replicate id -> [ReplicateUnit], by first day
-    lead: bool
+    lead: bool                  # one whose place in the team is open now; None: the team names no lead
 
     def level_of(self, group, factor):
         return self.levels.get(group.pk, {}).get(factor.pk)
@@ -102,7 +103,10 @@ def load(experiment):
     for placement in (ReplicateUnit.objects.filter(replicate__group__in=groups).order_by('from_on', 'id')
                       .select_related('unit__production_department__site', 'unit__system')):
         placements.setdefault(placement.replicate_id, []).append(placement)
-    lead = Member.objects.filter(experiment=experiment, role=Member.Role.LEAD).exists()
+    # The one definition of "now", as services.is_lead: a lead whose window has ended or not begun leads nothing.
+    leads = list(Member.objects.filter(experiment=experiment, role=Member.Role.LEAD).annotate(
+        now=ExpressionWrapper(sealing.live(), output_field=BooleanField())).values_list('now', flat=True))
+    lead = any(leads) if leads else None
     return Design(experiment, factors, groups, levels, replicates, placements, lead)
 
 
@@ -131,7 +135,8 @@ def check_experiment(design):
             'Day 0 is further back than records can be dated: an experiment is registered at most %(days)d days after '
             'it begins.')))
     if not design.lead:
-        yield Finding(ERROR, 'no_lead', _('The team has no lead.'))
+        yield Finding(ERROR, 'no_lead', _('The team has no lead.') if design.lead is None else _(
+            'The team has no lead now: the lead’s place in it has ended or has not begun.'))
 
 
 def check_groups(design):

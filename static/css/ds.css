@@ -842,6 +842,17 @@ a.ui-chart-mark { cursor: pointer; }
 .ui-roster-table thead th:first-child { width: 14rem; }
 .ui-roster-table thead th:last-child { width: 6.5rem; }
 .ui-roster-table td[data-roster-cell] { vertical-align: top; overflow-wrap: anywhere; }
+/* Whose row and which day: the person's column stays while the week scrolls beside it, and on a phone, where the head of
+   the table has left the screen, each day carries its weekday. */
+.ui-roster-table tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--plate, var(--surface-sheet)); box-shadow: 1px 0 0 var(--line-hair); }
+.ui-roster-table thead tr > th:first-child { z-index: 2; background: var(--surface-sunken); }
+.ui-roster-table tbody tr:hover > th:first-child { background: var(--surface-sunken); }
+@media screen and (max-width: 639px) {
+  .ui-roster-table { min-width: 64rem; }                          /* a day's date on one line */
+  .ui-roster-table thead th:first-child { width: 8rem; }
+  .ui-roster-table tbody th[scope="row"] { min-width: 0; overflow-wrap: anywhere; }
+  .ui-roster-table td[data-weekday]::before { content: attr(data-weekday); display: block; color: var(--text-3); font-size: var(--fs-caption); }
+}
 .ui-roster-table td[data-finding="warning"] { box-shadow: inset 4px 0 0 var(--warn); }
 .ui-roster-table td[data-finding="block"] { box-shadow: inset 4px 0 0 var(--crit); }
 .ui-roster-table td[data-selected] { background: var(--action-tint); }

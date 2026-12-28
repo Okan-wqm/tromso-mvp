@@ -152,7 +152,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
 
         def day_head(day):
             # one line: the weekday and dd.mm.yyyy, the one shape of a week's day header (core.dates.weekday_day)
-            return {'key': day.isoformat(), 'head': weekday_day(day), 'sub': ''}
+            return {'key': day.isoformat(), 'head': weekday_day(day), 'sub': '', 'weekday': date_format(day, 'D')}
 
         chosen = context['chosen_department']
 
@@ -204,7 +204,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             if context['can_delete']:
                 choices.append({'value': 'clear', 'label': words('Clear'), 'title': None, 'kind': 'clear', 'tone': None})
             paint = {'action': mounted('hr:roster_plan'), 'csrfToken': get_token(request), 'next': request.get_full_path(),
-                     'label': words('Paint'), 'choices': choices, 'clearSelection': words('Clear selection'),
+                     'label': words('Choose a shift, then the days'), 'choices': choices, 'clearSelection': words('Clear selection'),
                      'apply': words('Apply to the selected days')}
         text = words('%(shown)s of %(total)s people') % {'shown': week.shown, 'total': week.total}
         links = []

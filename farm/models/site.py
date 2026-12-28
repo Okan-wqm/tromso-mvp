@@ -157,6 +157,9 @@ class Site(CodedMixin, AuditedModel):
             errors['organisation_number'] = organisation.wrong(number)
         if self.max_biomass_kg is not None and self.max_biomass_kg <= 0:
             errors['max_biomass_kg'] = _('Give the kilos the permits allow, or leave it empty.')
+        for name in ('area_m2', 'water_capacity_m3'):
+            if getattr(self, name) is not None and getattr(self, name) <= 0:
+                errors[name] = _('Give a number above 0, or leave it empty.')
         if errors:
             raise ValidationError(errors)
 

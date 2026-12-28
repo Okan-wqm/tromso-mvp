@@ -13,7 +13,7 @@ from .contact import contact_formset
 SITE_FORM_TABS = [
     ('basic', _('Basic info'), [
         'name', 'code', 'lokalitetsnummer', 'description',
-        'type', 'status', 'closed_on', 'area_m2', 'timezone',
+        'type', 'status', 'closed_on', 'established_date', 'area_m2', 'water_capacity_m3', 'timezone', 'notes',
     ]),
     ('location', _('Location'), [
         'country', 'region', 'lice_area', 'street', 'city', 'state', 'postal_code', 'latitude', 'longitude',
@@ -45,15 +45,17 @@ class SiteForm(CodedFormMixin, TabbedForm):
         fields = tab_fields(SITE_FORM_TABS)
         # Quantities are typed and shown the way the language writes them (50000,5 or 50000.5), so
         # they are text inputs: a number input would use the browser's own language instead.
-        localized_fields = ['area_m2', 'latitude', 'longitude', 'altitude', 'max_biomass_kg']
+        localized_fields = ['area_m2', 'water_capacity_m3', 'latitude', 'longitude', 'altitude', 'max_biomass_kg']
         field_classes = {'organisation_number': OrganisationNumberField}
-        labels = {'state': _('State or province')}      # of the address; "State" alone is a record's condition
+        labels = {'state': _('State or province'),      # of the address; "State" alone is a record's condition
+                  'established_date': _('In use since')}
         help_texts = {
             'lokalitetsnummer': _('Akvakulturregisteret locality number (5 digits). '
                                   'Norwegian regulatory reports cannot be filed without it.'),
             'closed_on': _('With the status Closed: the first day the site takes no fish; until that day it is open. If fish '
                            'came in on the day it closes, close it from the next day. Left empty, it is closed from today. '
                            'Reopened, it has none.'),
+            'water_capacity_m3': _('All the water the site can hold, as its permit or its drawings give it.'),
             'timezone': _('The site’s day and clock: feeding days, shifts, punches and plans are read in it. The '
                           'company’s is offered first.'),
             'organisation_number': _('The permit holder’s, which owns the fish: the reports to Mattilsynet and '
@@ -77,8 +79,11 @@ class SiteForm(CodedFormMixin, TabbedForm):
                 attrs={'placeholder': _('9-digit Norwegian organisation number'), 'inputmode': 'numeric'}),
             'reports_from': DayInput(),
             'closed_on': DayInput(),
+            'established_date': DayInput(),
             'description': forms.Textarea(attrs={'rows': 3, 'placeholder': _('Brief description of the site')}),
             'area_m2': forms.TextInput(attrs={'placeholder': _('e.g. 50000'), 'inputmode': 'decimal'}),
+            'water_capacity_m3': forms.TextInput(attrs={'inputmode': 'decimal'}),
+            'notes': forms.Textarea(attrs={'rows': 3}),
             'max_biomass_kg': forms.TextInput(attrs={'inputmode': 'decimal'}),
             'country': forms.TextInput(attrs={'placeholder': _('e.g. Norway')}),
             'region': forms.TextInput(attrs={'placeholder': _('e.g. Vestland')}),

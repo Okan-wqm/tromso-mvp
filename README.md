@@ -108,6 +108,10 @@ delete is a soft delete. Differences from the source:
   shown is the moment's on that site's clock, the rule the HR services, the attendance list and the board read). The server refuses to
   start on a zone that is not one a site may have (system check `farm.E001`). Migration `farm/0028_site_timezone_required`
   gives every site without a zone the company's, and refuses such a zone rather than write it.
+- Basic info also has the **water capacity** (all the water the site can hold), **in use since** and **notes** (2-G3 of the
+  behaviour catalogue). The first two are information only, and say so. Four columns that came with the source's table
+  are on no page: `is_active` (the Status says whether a site is in use; the rail's foot, which read it, reads the
+  Status now), `facilities`, `settings` and `metadata` (no meaning here). What is stored in them is kept.
 - The Location tab has the sea-lice limit area (Nord-Trøndelag and southwards, or Nordland, Troms and Finnmark),
   which decides the weeks of the lower spring limit (see Operations › Health).
 - The Reports tab has what the regulatory reports need of the site (see Production › Reports): its **organisation

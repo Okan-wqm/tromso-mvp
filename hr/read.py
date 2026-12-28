@@ -1018,7 +1018,8 @@ def rail_foot(user):
     person = Employee.objects.filter(user=user).first() if user.is_authenticated else None
     site = site_on(person, site_today(None)) if person is not None else None
     if site is None:
-        sites = list(Site.objects.filter(is_active=True)[:2])
+        # The site's Status says whether it is in use, never the column `is_active`, which no page sets.
+        sites = [each for each in Site.objects.all() if not each.is_closed_on(site_today(each))]
         site = sites[0] if len(sites) == 1 else None
     parts = [part for part in (settings.COMPANY_NAME, site.name if site is not None else '') if part]
     return ' · '.join(parts) if parts else _('Fish farm')

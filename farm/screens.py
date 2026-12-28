@@ -30,6 +30,12 @@ STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.We
                  stock_forms.InputLineForm)
 STOCK_WRITE = (stock.stock_input, stock.record_operation)
 
+# Columns that came with the source's tables and stay in the database, off the pages: nothing stored is dropped.
+KEPT_AS_IT_CAME = ('facilities', 'settings', 'metadata')
+NO_MEANING = 'has no meaning in this program: nothing writes or reads it. What came with the source is kept'
+SITE_STATUS = 'yes for every site: its Status says whether it is in use. What came with the source is kept'
+ITS_NOTES = 'its Notes hold what there is to say. What came with the source is kept'
+
 # How a changed system or parent was entered (farm/forms/loop.py): asked on the form, kept as the periods.
 MOVED = {'loop_moved_at': 'when a changed system or parent took effect: written to the periods (farm/loops.py)',
          'loop_corrected': 'a changed system or parent was entered wrongly: written to the periods (farm/loops.py)'}
@@ -56,11 +62,12 @@ SCREENS = {
         extra_fields={'category': 'narrows the list of types; it is not stored'},
     ),
     'Site': Screen(
-        unread={name: information('where the site lies, for people and maps') for name in ('latitude', 'longitude')},
-        columns={name: gap('no field on the Site form') for name in (
-            'is_active', 'water_capacity_m3', 'established_date', 'facilities', 'settings', 'notes', 'metadata')}),
-    'ProductionDepartment': Screen(columns={'description': gap('no field on the Production department form (its Notes hold '
-                                                               'what there is to say)')}),
+        unread={**{name: information('where the site lies, for people and maps') for name in ('latitude', 'longitude')},
+                'water_capacity_m3': information('all the water the site can hold; what its units hold is worked out from them'),
+                'established_date': information('since when the farm uses the site'),
+                **{name: machine(NO_MEANING) for name in KEPT_AS_IT_CAME if name != 'settings'}},     # a word many files say
+        columns={'is_active': system(SITE_STATUS), **{name: system(NO_MEANING) for name in KEPT_AS_IT_CAME}}),
+    'ProductionDepartment': Screen(unread={'description': machine(ITS_NOTES)}, columns={'description': system(ITS_NOTES)}),
     'Tank': Screen(
         unread={name: information('what the unit is made of, for people: a mesh is not compared with the smallest fish')
                 for name in ('material', 'water_source', 'liner_type', 'liner_thickness_mm', 'frame_type',

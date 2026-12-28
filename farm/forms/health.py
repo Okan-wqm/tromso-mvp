@@ -16,7 +16,7 @@ from ..health.withdrawal import rules_text
 from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
 from ..models.health import OUTSIDE_FIELDS, PAPERWORK_FIELDS, SAME_SPECIES_MESSAGE, MedicineSource
 from ..models.handling import HandlingKind
-from ..stock.dates import site_earliest, site_today, too_old
+from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
 from .stock import DATE, DECIMAL, NOTES, EventChoice, ServiceErrors, handling_ack_field
@@ -302,8 +302,11 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             self.initial['units'] = [unit.pk]
         self.fields['medicine'].queryset = Medicine.objects.filter(status=Medicine.Status.ACTIVE).prefetch_related(
             'withdrawals__species')
-        # the open events that concern the treated units (farm.health.read.concerning, the one rule)
-        self.fields['health_event'].queryset = health_read.concerning(units.values('pk')).select_related('site')
+        # the events that concern the treated units (farm.health.read.concerning, the one rule), open or closed within the
+        # backdating window, as a mortality or a cull offers them: a treatment recorded late names the event it answered
+        since = min(map(site_earliest, set(sites_of(units))), default=site_earliest(None))
+        self.fields['health_event'].queryset = health_read.concerning(units.values('pk'), closed_since=since).select_related(
+            'site')
         self.fields['method'].choices = [('', _('Select a method'))] + list(Treatment.Method.choices)
         self.fields['reason'].choices = [('', _('Select a reason'))] + list(Treatment.Reason.choices)
         self.fields['dose_unit'].choices = [('', '—')] + list(Treatment.DoseUnit.choices)

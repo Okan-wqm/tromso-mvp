@@ -486,8 +486,8 @@ class Tank(CodedMixin, AuditedModel):
         (the reports to the authorities are per locality)."""
         if self._state.adding:
             return False
-        from .stock import StockMovement
-        return StockMovement.objects.filter(unit=self, operation__is_deleted=False).exists()
+        from ..stock.read import has_lines
+        return has_lines(self.pk)
 
     def same_number_on_site(self):
         """Another live unit of the same site with this unit's regulatory unit ID (none when it has none)."""

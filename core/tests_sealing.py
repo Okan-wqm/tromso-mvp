@@ -246,6 +246,12 @@ SYSTEM_CALLS = {
                                       'Oversee holders), asked by the alarm loop',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
+    'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '
+                                   'a batch hidden from the person says only that its fish data is not shared '
+                                   '(read.withheld), never empty (EXP-17)',
+    'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
+    'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '

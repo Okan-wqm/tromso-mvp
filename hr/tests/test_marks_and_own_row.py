@@ -1,8 +1,10 @@
 """What the lists offer and say: the marks of the schedule in words (HR-C9), one's own row without buttons that lead to a
 refusal (HR-C8, HR-C11), a record named by the clock its page shows (HR-C10), and the attendance page's reads (HR-C4)."""
+import re
 from datetime import datetime, timezone as utc
 
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 from core.models import AuditLog
 from farm.models import ProductionDepartment, Site
@@ -22,9 +24,9 @@ class MarksInWordsTests(PlanCase):
         self.client.force_login(self.lead)
         short, long = 'The rest since the last shift is shorter than the minimum.', 'The week is longer than the standard week.'
         page = self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat()}).content.decode()
-        listed = page[page.index('What the marks say'):]
-        self.assertIn(f'<strong>Ola Haugland</strong>, Tue 03.03.2026: {short}', listed)
-        self.assertIn(f'<strong>Ola Haugland</strong>, the week: {long}', listed)
+        listed = page[page.index('What the marks say'):page.index('</main>')]
+        self.assertEqual([strip_tags(row) for row in re.findall(r'<li>(.*?)</li>', listed, re.S)],
+                         [f'Ola Haugland, Tue 03.03.2026: {short}', f'Ola Haugland, the week: {long}'])
         props = self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat(), 'ui': 'next'}).context['props']
         self.assertEqual([(row['name'], row['text']) for row in props['notices']['rows']],
                          [('Ola Haugland', f'Tue 03.03.2026: {short}'), ('Ola Haugland', f'the week: {long}')])

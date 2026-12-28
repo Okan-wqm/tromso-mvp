@@ -593,7 +593,7 @@ class SpeciesPermissionTests(SpeciesTestCase):
         self.assertContains(response, 'Nile tilapia')
         for url in (reverse('farm:species_create'), reverse('farm:species_edit', args=[species.pk]),
                     reverse('farm:species_delete', args=[species.pk])):
-            self.assertNotContains(response, url)
+            self.assertNotContains(response, f'"{url}"')         # its read page's address begins the same
             self.assertEqual(self.client.post(url, species_data()).status_code, 403, url)
         self.assertEqual(stored(species, 'is_deleted', 'version'), (False, 1))
 

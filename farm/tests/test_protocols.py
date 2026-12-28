@@ -40,7 +40,7 @@ from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, may_recor
 from .test_feeding import FeedingTestCase
 from .test_stock import make_unit
 from farm import withdrawal_gate
-from core.testing import delete_confirmed
+from core.testing import delete_confirmed, rewriting
 
 D = Decimal
 
@@ -461,18 +461,21 @@ class BoardTests(WorkedExampleTestCase):
 
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def test_the_temperature_ages_and_falls_back_to_the_system(self):
-        WaterMeasurement.all_objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.all_objects.all().delete()
         ras = System.objects.create(site=self.bergen, name='RAS 1', code='RAS1', type='ras')
         Tank.objects.filter(pk=self.t2.pk).update(system=ras)
         self.water('13.0', unit=self.t2, hours=30)                         # the unit's own, stale
         self.water('12.5', system=ras, hours=3)                            # the loop's, fresh: it wins
         temperature = self.board_line()[1]['temperature']
         self.assertEqual((temperature.value_c, temperature.via, temperature.fresh), (D('12.5'), 'system', True))
-        WaterMeasurement.all_objects.filter(point__system=ras).delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.all_objects.filter(point__system=ras).delete()
         temperature = self.board_line()[1]['temperature']
         self.assertEqual((temperature.value_c, temperature.via, temperature.fresh), (D('13.0'), 'unit', False))
         self.assertContains(self.client.get(reverse('farm:meal_board')), 'Based on the temperature from')
-        WaterMeasurement.all_objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.all_objects.all().delete()
         self.water('13.0', unit=self.t2, hours=24 * 8)                     # A11: however old, it gives the ration
         temperature = self.board_line()[1]['temperature']
         self.assertEqual((temperature.value_c, temperature.fresh), (D('13.0'), False))
@@ -480,7 +483,8 @@ class BoardTests(WorkedExampleTestCase):
         # none ever recorded and no profile: the ration at the platform's default temperature for rations (the owner,
         # 2026-12-01), named; 10.0 °C is outside this table (12–14 °C), and the board says so; at 13 °C it gives a ration,
         # said beside it; the Water column shows no measured temperature
-        WaterMeasurement.all_objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.all_objects.all().delete()
         self.assertEqual(self.board_line()[2]['why'],
                          '10.0 °C, the default setting, is outside this table (12.0–14.0 °C): record a '
                          'temperature, or set the species’ optimum temperature (Setup › Reference data › Species).')
@@ -492,7 +496,8 @@ class BoardTests(WorkedExampleTestCase):
     @withdrawal_gate.opened('test fixture: withdrawal inputs written straight in the database')
     def test_the_board_prints_a_stale_temperatures_age_warning_under_its_chip(self):
         """A11 on the page: the stale chip (clock and word) and under it the sentence the ration is based on, with its age."""
-        WaterMeasurement.all_objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.all_objects.all().delete()
         self.water('13.0', unit=self.t2, hours=24 * 5)
         response, row, _line = self.board_line()
         warning = row['temperature'].warning

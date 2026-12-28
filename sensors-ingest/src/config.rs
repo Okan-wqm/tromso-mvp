@@ -226,6 +226,15 @@ fn valid_topic(t: &str) -> bool {
     !t.is_empty() && !t.contains('#') && !t.starts_with('$') && t.split('/').all(|l| l == "+" || !l.contains('+'))
 }
 
+/// Whether a connection may name this file for its broker password: one named `mqtt_...`, a plain name. A broker is given
+/// a broker's password and no other secret of the service. The model holds the same rule (sensors/models/connection.py,
+/// SECRET_FILE).
+fn broker_secret(name: &str) -> bool {
+    name.strip_prefix("mqtt_").is_some_and(|rest| {
+        !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+    })
+}
+
 /// Checks what a view row says of its device's place: the connection and the topic. Err names what is wrong.
 fn check_place(r: &ViewRow) -> Result<(u16, u16), String> {
     let port = u16::try_from(r.port).ok().filter(|p| *p >= 1).ok_or_else(|| format!("port {}", r.port))?;
@@ -236,8 +245,11 @@ fn check_place(r: &ViewRow) -> Result<(u16, u16), String> {
     if r.host.is_empty() || r.client_id.is_empty() {
         return Err("host or client_id blank".into());
     }
-    if r.secret_file.contains('/') || r.secret_file.contains('\\') || r.secret_file == "." || r.secret_file == ".." {
-        return Err(format!("secret_file {:?} is not a plain file name", r.secret_file));
+    if !r.secret_file.is_empty() && !broker_secret(&r.secret_file) {
+        return Err(format!(
+            "secret_file {:?} is not a broker's password file (a plain name, mqtt_...)",
+            r.secret_file
+        ));
     }
     if !valid_topic(&r.topic) {
         return Err(format!("topic {:?}", r.topic));
@@ -603,6 +615,25 @@ pub(crate) mod tests {
         assert_eq!(conns, vec![Uuid::from_u128(1)]);
         let topics = cfg.connections[&conns[0]].topics();
         assert_eq!(topics, ["a", "b", "c", "d", "g", "h", "ok"]);
+    }
+
+    #[test]
+    fn only_a_brokers_password_file_is_read() {
+        for name in ["", "mqtt_ingest", "mqtt_sea-2.pw"] {
+            let mut good = row(1, 10, "a", 1);
+            good.secret_file = name.into();
+            let cfg = build(contract(), vec![good]).unwrap();
+            assert!(cfg.rejected.is_empty(), "{name}: {:?}", cfg.rejected);
+        }
+        // no other secret of the service, and no other folder
+        for name in ["sensors_ingest_db", "mqtt_", "MQTT_ingest", "../mqtt_ingest", "mqtt_/../x", "mqtt_a b", ".", ".."]
+        {
+            let mut bad = row(1, 10, "a", 1);
+            bad.secret_file = name.into();
+            let cfg = build(contract(), vec![bad]).unwrap();
+            assert!(cfg.connections.is_empty(), "{name}");
+            assert_eq!(cfg.rejected.len(), 1, "{name}");
+        }
     }
 
     #[test]

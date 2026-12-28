@@ -33,12 +33,12 @@ from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import lice, notices, pages, read, services, sign, store, withdrawal
+from . import dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
-UNDER_WITHDRAWAL, VACCINATIONS = 'withdrawal', 'vaccinations'
+UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY = 'withdrawal', 'vaccinations', 'last-day'
 
 
 def _context(perm, **extra):
@@ -97,7 +97,7 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 
 def _filtered_treatments(params, request):
-    treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by')\
+    treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by', 'end_confirmed_by')\
         .prefetch_related('units__production_department__site', 'acknowledgements')
     if params['voided'] != '1':
         params['voided'] = ''
@@ -127,6 +127,8 @@ def _filtered_treatments(params, request):
             treatments = treatments.filter(**{lookup: day})
     if params['show'] == VACCINATIONS:
         treatments = treatments.filter(medicine__kind=MedicineKind.VACCINE)
+    elif params['show'] == LAST_DAY:
+        treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
     elif params['show'] != UNDER_WITHDRAWAL:
         params['show'] = ''
     batch = choices['batch'].filter(pk=params['batch']).first() if stock_views._is_uuid(params['batch']) else None
@@ -213,6 +215,7 @@ def treatments(request):
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',
+               'last_day_open': read.last_day_open(treatment), 'confirmed': pages.confirmed(treatment),
                'source': source_said(treatment, None if taken is None else taken.get(treatment.pk, [])),
                'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
                              and not taken.get(treatment.pk)),
@@ -226,7 +229,7 @@ def treatments(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
         record_url=dialog_url('farm:treatment_record', here) if request.user.has_perm(TREATMENTS['add']) else '',
-        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS,
+        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY,
         # The courses whose unknown end has stopped holding fish (withdrawal rule 8), with what gives each an end.
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),
@@ -239,6 +242,13 @@ def _say_sign(request, treatment):
     found = sign.of_sites([site]).get(site.pk) if treatment.medicine_id and site is not None else None
     if found is not None and found.down is None:
         messages.warning(request, _('Withdrawal sign at %(site)s: %(said)s') % {'site': site.name, 'said': found.said()})
+
+
+def _say_dose(request, treatment):
+    """What the amount just saved was not compared with, and why (farm.health.dose): said, never asked."""
+    unchecked = dose.of(treatment, treatment.amount_value, treatment.amount_unit)[1]
+    if unchecked:
+        messages.info(request, unchecked)
 
 
 @permission_required(TREATMENTS['add'], raise_exception=True)
@@ -265,6 +275,7 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                _say_dose(request, treatment)
                 _say_sign(request, treatment)
                 if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):
                     # its medicine is taken from the store next (SPEC 4.1), by whoever may (the store's one rule, SPEC
@@ -278,10 +289,13 @@ def record_treatment(request):
 
 @permission_required(TREATMENTS['change'], raise_exception=True)
 def change_last_day(request, pk):
-    """The last day of a course, changed: it ended earlier, or goes on longer."""
+    """The last day of a course, changed: it ended earlier, or goes on longer; and, once the last day of a course planned ahead
+    has come, whether it was given as planned (the suggestions, A8)."""
     treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
     back = _back(request, reverse('farm:treatments'))
-    context = _context(TREATMENTS['view'], heading=_('Change the last day'), back_url=back, treatment=treatment)
+    waits, planned = read.last_day_open(treatment), treatment.end_date
+    context = _context(TREATMENTS['view'], heading=_('Was it given as planned?') if waits else _('Change the last day'),
+                       back_url=back, treatment=treatment, waits=waits, **({'submit': _('Save the last day')} if waits else {}))
     if request.method == 'POST':
         form = LastDayForm(request.POST, treatment=treatment)
         if form.is_valid():
@@ -290,8 +304,9 @@ def change_last_day(request, pk):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('The last day of the treatment is now %(date)s.') % {
-                    'date': shown_date(form.cleaned_data['end_date'])})
+                day = form.cleaned_data['end_date']
+                messages.success(request, (_('The treatment was given as planned, until %(date)s.') if waits and day == planned
+                                           else _('The last day of the treatment is now %(date)s.')) % {'date': shown_date(day)})
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': LastDayForm(treatment=treatment)})
@@ -307,12 +322,14 @@ def complete_paperwork(request, pk):
         form = PaperworkForm(request.POST, treatment=treatment)
         if form.is_valid():
             try:
-                form.save(request.user)
+                treatment = form.save(request.user)
             except ValidationError as error:
                 form.add_service_error(error)
             else:
                 messages.success(request, _('The paperwork of the treatment of %(date)s is completed.') % {
                     'date': shown_date(treatment.start_date)})
+                if form.cleaned_data.get('amount_value') is not None:
+                    _say_dose(request, treatment)
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_paperwork.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_paperwork.html',
@@ -370,6 +387,15 @@ def _filtered_counts(params, request):
 
 
 
+def _waiting_sites(params):
+    """The sites the list shows, for the units that wait for their count this week (farm.health.lice_due.this_week): the one chosen,
+    a chosen unit's, or every site."""
+    sites = Site.objects.order_by('name')
+    if params['unit']:
+        return sites.filter(pk__in=Tank.all_objects.filter(pk=params['unit']).values('production_department__site'))
+    return sites.filter(pk=params['site']) if params['site'] else sites
+
+
 def _site_weeks(params):
     """The weekly table: each site's average over every cage counted that week (Vedlegg 1 point 6) and its badge. The
     filters choose which sites and weeks are shown (a unit filter: its site; a date range: the weeks it touches), never
@@ -397,16 +423,20 @@ def _site_weeks(params):
 
 @permission_required(COUNTS['view'], raise_exception=True)
 def lice_counts(request):
-    """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, then every count."""
+    """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, the units that wait for their
+    count this week, then every count."""
     params = {key: request.GET.get(key, '').strip() for key in COUNT_FILTERS}
     counts, choices = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
     weeks, on_land = _site_weeks(params)
     page = Paginator(counts, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
-    can_void = request.user.has_perm(COUNTS['delete'])
+    can_void, may_record = request.user.has_perm(COUNTS['delete']), request.user.has_perm(COUNTS['add'])
+    owed = lice_due.this_week(_waiting_sites(params))
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/lice_list.html', _context(
-        COUNTS['view'], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
+        COUNTS['view'], owed=owed, waiting=[
+            {'waits': waits, 'record_url': dialog_url('farm:lice_record', here, unit=waits.unit) if may_record else ''}
+            for each in owed for waits in each.rows], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
         rows=[{'count': count, 'void_url': dialog_url('farm:lice_void', here, args=[count.pk]) if can_void else ''}
               for count in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
@@ -414,7 +444,7 @@ def lice_counts(request):
             'count': page.paginator.count},
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:lice_counts'),
-        record_url=dialog_url('farm:lice_record', here) if request.user.has_perm(COUNTS['add']) else '',
+        record_url=dialog_url('farm:lice_record', here) if may_record else '',
     ), pages.lice_props)
 
 

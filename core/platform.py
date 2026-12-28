@@ -240,6 +240,11 @@ def unusual_weight_percent():
     return current().unusual_weight_percent
 
 
+def unusual_dose_percent():
+    """How many percent from what its dose gives an amount of medicine is asked about (farm/health/dose.py)."""
+    return current().unusual_dose_percent
+
+
 def ration_default_temperature_c():
     """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
     (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""

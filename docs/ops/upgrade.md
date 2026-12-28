@@ -59,6 +59,11 @@ dc exec -u nginx proxy sh -c 'find /srv/media -type f -exec cat {} + > /dev/null
 and open one PDF of the library. The old images with the new `compose.yml`, or the other way round, still send the files:
 the web server sends them itself unless both know the way.
 
+**The first release whose backup proves itself** (the service `proof`, [backup-and-restore.md](backup-and-restore.md)): the
+backup image is built anew (`dc build`), `dc up -d` starts the service, and its first proof comes the next night; until then
+the heartbeat says `backup proof: none yet`. Better at once, by hand, when the upgrade is done:
+`dc exec proof sh /usr/local/lib/balik-backup/agent.sh proof`.
+
 **The first release whose firewall script limits the connections of one address** (`PROXY_CONNECTIONS_PER_ADDRESS`,
 [install.md](install.md)): once the code is on the server, `sh scripts/docker-user-rules.sh farm.env` as root puts the rule
 in (the unit does it at the next start of Docker). `farm.env` needs a line only for another number than 500.
@@ -72,6 +77,10 @@ write those tables). The alarm worker runs the same check, on a thread of its ow
 hour, repairs what it finds and raises a critical alarm "The alarm queues were out of step" when it had to: a warning
 here that the worker has not yet repaired is repaired within the hour; run the statements by hand only with the worker
 stopped.
+
+`check-roles.sh` names what a farm made by an earlier release lacks, set once by hand as the superuser (the release step is
+the owner and cannot): the two transaction limits, and the functions no runtime role may call
+([database-roles.md](database-roles.md)).
 
 Then sign in, open the pages of what the release changed, record one thing and look at it, and check that new sensor
 readings arrive (Sensors). Write the release and the date in the farm's record.

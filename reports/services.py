@@ -117,7 +117,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
                 str(_('Status')): [audit.message(_('Draft')), audit.message(_('Filed'))],
                 str(Report._meta.get_field('submitted_at').verbose_name): [None, submitted_at.isoformat()],
                 str(Report._meta.get_field('submitted_by').verbose_name): [None, user.get_username()],
-                str(Report._meta.get_field('channel').verbose_name): [None, audit.message(current.get_channel_display())],
+                str(Report._meta.get_field('channel').verbose_name): [None, audit.choice(current, 'channel')],
                 str(Report._meta.get_field('reference').verbose_name): [None, current.reference or None],
                 str(Report._meta.get_field('authority_id').verbose_name): [None, current.authority_id or None],
                 str(_('Content hash')): [None, digest],
@@ -176,7 +176,7 @@ def close_due(user, *, kind, place, period, reason):
         _save_once(closure, 'uq_due_closures_period', _('This report is closed already.'))
         with audit.source_language():
             audit.record_create(user, closure, {
-                str(_('Report')): audit.message(closure.get_kind_display()), str(_('Site')): closure.site and str(closure.site),
+                str(_('Report')): audit.choice(closure, 'kind'), str(_('Site')): closure.site and str(closure.site),
                 str(_('Slaughter facility')): closure.facility and str(closure.facility),
                 str(_('Period')): closure.period_start.isoformat(), str(_('Why it is closed')): closure.reason})
     return closure
@@ -228,7 +228,7 @@ def record_duty_done(user, *, duty, site, year, done_on, reference=''):
         _save_once(record, 'uq_duties_done_year', _('This duty is recorded as done for this site and year.'))
         with audit.source_language():
             audit.record_create(user, record, {
-                str(_('Duty')): audit.message(record.get_duty_display()), str(_('Site')): str(site),
+                str(_('Duty')): audit.choice(record, 'duty'), str(_('Site')): str(site),
                 str(_('Year')): str(year), str(_('Done on')): done_on.isoformat(),
                 str(_('Receipt or reference')): record.reference or None})
     return record

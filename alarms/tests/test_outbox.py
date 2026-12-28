@@ -11,7 +11,9 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import OperationalError, connection
 from django.test import TransactionTestCase, override_settings
+from django.utils import translation
 
+from core.models import AuditLog
 from core.testing import until
 from farm.tests.helpers import role
 
@@ -201,6 +203,18 @@ class BadTransportTests(OutboxCase):
         with self.assertLogs('alarms.outbox', level='ERROR'):
             self.assertEqual(self.send(timeout=5).failed, 1)
         self.assertEqual(DeliveryAttempt.objects.get().detail, 'RuntimeError: the push library broke')
+
+    @override_settings(ALARM_TRANSPORTS=RAISING)
+    def test_the_log_says_what_became_of_a_sending_in_the_readers_words(self):
+        """It said "Varemottak: failed: ...": the store's goods receipt, and the outcome's code."""
+        (notification,) = self.queued()
+        with self.assertLogs('alarms.outbox', level='ERROR'):
+            self.send(timeout=5)
+        entry = AuditLog.objects.get(entity_type='alarm notification', entity_id=str(notification.pk), action='update')
+        said = 'RuntimeError: the push library broke'
+        self.assertEqual(entry.changes, {'Outcome': [None, {'msgid': 'Failed'}], 'Detail': [None, said]})
+        with translation.override('nb'):
+            self.assertCountEqual(entry.shown_changes(), [('Utfall', None, 'Mislyktes'), ('Detalj', None, said)])
 
     @override_settings(ALARM_TRANSPORTS=RECORDING)
     def test_a_stopping_worker_ends_its_round_before_the_next_notification(self):

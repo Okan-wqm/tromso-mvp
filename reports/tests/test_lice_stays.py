@@ -1,4 +1,4 @@
-"""Which fish a lice count is of (reports/compute/lice.py `_stays`, `_coverage`; lakselusforskriften § 6): the next count of a
+"""Which fish a lice count is of (farm/health/lice_due.py `stays`, `of_site`; lakselusforskriften § 6): the next count of a
 cage is reckoned from the fish that are in it. A cage emptied and restocked starts again (HRP-1), and fish taken over with an
 opening balance are due their first count here 7 days after the takeover (HRP-V1), which is every cage of a site that starts
 using the platform."""

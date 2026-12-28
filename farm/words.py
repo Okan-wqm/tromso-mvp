@@ -195,6 +195,8 @@ HANDLING_WARNING_ACKNOWLEDGED = _('Handling warning acknowledged')
 MOVED_LISTED_DISEASE = _('Moved although a listed disease is suspected or confirmed')
 NO_PERMISSION_GIVEN = _('No permission from Mattilsynet was given.')
 PAPERWORK_MISSING = _('Paperwork missing')
+GIVEN_AS_PLANNED = _('Given as planned?')
+LAST_DAY_TO_CONFIRM = _('Last day to confirm')
 COMPLETE_THE_PAPERWORK = _('Complete the paperwork')
 TAKE_FROM_THE_STORE = _('Take from the store')
 WHERE_THE_MEDICINE_CAME_FROM = _('Where the medicine came from')
@@ -241,12 +243,14 @@ A_DRAFT_COPY_WITH_THESE_POINTS = _('A draft copy with these points, to change an
 A_PROFILE_IS_ASSIGNED = _('A temperature profile is assigned as a feeding protocol is: to units (it applies to whatever '
                           'is in them), to a whole batch (it follows the batch into every unit it is moved to) or to a '
                           'batch in chosen units. For a batch in a unit the most specific row in force applies: batch '
-                          'in unit, then unit, then whole batch. A production plan reads it for the days ahead.')
+                          'in unit, then unit, then whole batch. It is read where no recent temperature is measured: for '
+                          'today’s ration, past days and the plans ahead.')
 A_PROFILE_GIVES = _('A temperature profile gives the water temperature the fish are expected to be kept at as they '
                     'grow: points of fish weight and temperature, read in between (smooth) or from each point on '
-                    '(step), the first point’s before it and the last point’s after it. A production plan reads it for '
-                    'the days ahead, at the fish’s projected weight each day; the past keeps the temperatures '
-                    'measured. It is assigned to units, batches or a batch in a unit as a feeding protocol is.')
+                    '(step), the first point’s before it and the last point’s after it. It is read at the fish’s '
+                    'estimated weight where no recent temperature is measured: for today’s ration, past days and '
+                    'the plans ahead; a day with a measured temperature keeps it. It is assigned to units, batches or a '
+                    'batch in a unit as a feeding protocol is.')
 PLAN_FROM = _('Plan from')
 TODAYS_ESTIMATE = _('Today’s estimate')
 MEASURED_AGAINST_THE_PLAN = _('Measured against the plan')
@@ -315,6 +319,13 @@ A_BATH_A_MEDICATED_FEED_AN_INJECTION = _('A bath, a medicated feed, an injection
                                          'treatment without a medicine, is recorded here or from a unit’s drawer '
                                          'on Production units.')
 WEEKLY_AVERAGES = _('Weekly averages')
+WAITING_FOR_THIS_WEEKS_COUNT = _('Waiting for this week’s count')
+LAST_COUNTED = _('Last counted')
+COUNT_BY = _('Count by')
+NEVER_COUNTED = _('Never counted')
+NOT_KNOWN = _('Not known')
+OVERDUE = _('Overdue')
+RECORD_COUNT = _('Record count')
 FISH_EXAMINED = _('Fish examined')
 ADULT_FEMALES = _('Adult females')
 MOBILE = _('Mobile')

@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.testing import rewriting
 from farm.models import ProductionDepartment, Site, System
 from farm.tests.helpers import role
 
@@ -245,8 +246,9 @@ class PlaceTests(AlarmCase):
         self.place(timezone.now() - timedelta(seconds=30))
         alarms.evaluate()
         self.assertFalse(AlarmEvent.objects.exists())          # placed 30 s ago: not yet past its freshness
-        bindings.Binding.objects.filter(channel=self.orp, valid_to__isnull=True).update(
-            valid_from=timezone.now() - timedelta(hours=1))     # placed an hour ago, nothing measured since
+        with rewriting(bindings.Binding):
+            bindings.Binding.objects.filter(channel=self.orp, valid_to__isnull=True).update(
+                valid_from=timezone.now() - timedelta(hours=1))     # placed an hour ago, nothing measured since
         alarms.evaluate()
         self.assertEqual(AlarmEvent.objects.filter(rule__kind='no_data').count(), 1)
 

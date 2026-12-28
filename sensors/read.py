@@ -1103,16 +1103,15 @@ def _on_nbs(found, inputs, origin):
 
 def frame_analysis(values, limits):
     """(analysis, '') of a frame's water (`values` by calculator field, its water origin among them, `limits` the fish's by
-    field, floats), as a unit's chart works it out; (None, why) when its pH and alkalinity cannot go together."""
+    field, floats), as a unit's chart works it out; (None, why) when the core cannot work it out or its pH and alkalinity
+    cannot go together. That is asked first, and what it lets through the core never refuses (sensors/tests/
+    test_impossible.py): a refusal after it is a fault of ours, which fails the page and is seen, never one more reason."""
     impossible = deffeyes.why_impossible(values[parameters.TEMPERATURE], values[parameters.SALINITY],
                                          values[parameters.PH], values['alkalinity_mg_l'], **calculation.ions_of(values))
     if impossible:
         return None, impossible
     made = calculation.inputs_from({**values, **limits})
-    try:
-        return deffeyes.analyse(made['water'], made['limits'], made['target'], made['pressure']), ''
-    except (ValueError, ArithmeticError) as error:      # the core's own reason, on the frame (WAT-5)
-        return None, str(messages.refused(error))
+    return deffeyes.analyse(made['water'], made['limits'], made['target'], made['pressure']), ''
 
 
 def page_figures(analyses):

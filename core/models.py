@@ -274,9 +274,9 @@ class AuditLog(models.Model):
     entity_id = models.CharField(max_length=64)
     entity_label = models.CharField(max_length=255)
     # {field label: [old, new]}; on create old is None, on delete new is None. Labels are msgids; a value
-    # is None, a person's text as written, {'msgid': ...} for an enumeration, or a list of those for several
-    # choices, a private value ({'msgid': 'Private text', 'rev': digest, 'of': what it is}) or a list of lists (a
-    # contact list: the parts of each contact) (see core.audit).
+    # is None, a person's text as written, {'msgid': ..., 'context': the label's, when it has one} for an
+    # enumeration, or a list of those for several choices, a private value ({'msgid': 'Private text', 'rev': digest,
+    # 'of': what it is}) or a list of lists (a contact list: the parts of each contact) (see core.audit).
     changes = models.JSONField(default=dict, blank=True)
     severity = models.CharField(max_length=10, choices=Severity.choices, default=Severity.NORMAL)
     # The confidential works the record lay in when the entry was written (core.sealing.works_of; '*' when that could
@@ -330,7 +330,7 @@ class AuditLog(models.Model):
         prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
         reading (core.audit.said)."""
-        from .audit import SEALED, said
+        from .audit import SEALED, in_words, label_in_words, said
 
         def shown(value):
             if isinstance(value, list):
@@ -339,10 +339,10 @@ class AuditLog(models.Model):
             if isinstance(value, dict) and SEALED in value:
                 return shown(said(value))
             if isinstance(value, dict):
-                msgid, what = value['msgid'], value.get('of')      # by name: the catalog extraction reads a literal here
-                return f'{gettext(what)}: {gettext(msgid)}' if what else gettext(msgid)
+                return in_words(value)
             return logged_dates(value)
-        return [(gettext(label), shown(old), shown(new)) for label, (old, new) in self.changes.items()]
+        return [(label_in_words(self.entity_type, label), shown(old), shown(new))
+                for label, (old, new) in self.changes.items()]
 
 
 class Profile(models.Model):
@@ -477,6 +477,7 @@ SIGNIN_WAIT_MAX_MINUTES = (1, 60)
 SIGNIN_LOG_DAYS = (30, 1095)
 UNUSUAL_LOSS_PERCENT = (1, 100)
 UNUSUAL_WEIGHT_PERCENT = (5, 1000)
+UNUSUAL_DOSE_PERCENT = (10, 1000)    # the biomass a dose is worked out on is an estimate: never asked under a tenth
 # Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
 # biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
 # the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
@@ -633,6 +634,9 @@ class PlatformSettings(AuditedModel):
     unusual_weight_percent = models.PositiveSmallIntegerField(
         _('Ask about a weight this far from the estimate (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
+    unusual_dose_percent = models.PositiveSmallIntegerField(
+        _('Ask about an amount of medicine this far from its dose (%)'), default=50,
+        validators=[MinValueValidator(UNUSUAL_DOSE_PERCENT[0]), MaxValueValidator(UNUSUAL_DOSE_PERCENT[1])])
     report_weighing_days = models.PositiveSmallIntegerField(
         _('Monthly report: a weighing counts for (days)'), default=30,
         validators=[MinValueValidator(REPORT_WEIGHING_DAYS[0]), MaxValueValidator(REPORT_WEIGHING_DAYS[1])])
@@ -736,6 +740,7 @@ class PlatformSettings(AuditedModel):
                                         ('signin_log_days', SIGNIN_LOG_DAYS),
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
                                         ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT),
+                                        ('unusual_dose_percent', UNUSUAL_DOSE_PERCENT),
                                         ('report_weighing_days', REPORT_WEIGHING_DAYS),
                                         ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
                                         ('oxygen_tolerance_pct', OXYGEN_TOLERANCE_PCT),

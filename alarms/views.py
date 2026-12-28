@@ -65,7 +65,11 @@ def alarm_list(request):
     state = request.GET.get('state', 'open')
     state = state if state in STATES else 'open'
     page = Paginator(read.listing(state), PAGE_SIZE).get_page(request.GET.get('page'))
+    # Acknowledge on the row of an open alarm nobody has acknowledged yet, for who may (the one rule): one alarm a press.
+    can_acknowledge = read.acknowledgeable(request.user, [alarm for alarm in page.object_list if not (
+        alarm.is_cleared or alarm.acknowledgements_count)])
     context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
+                       can_acknowledge=can_acknowledge,
                        units_note=units_note(request.user), floods=floods.open_floods(current_rules()),
                        worker=watch.state(), timings=settings.ALARM_WORKER, as_of=timezone.now())
     from core import ui
@@ -73,7 +77,7 @@ def alarm_list(request):
         # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_above_next.html)
         return render_page(request, 'crud/list_next.html', {
             **context, 'group': context['eyebrow'], 'list_above': 'alarms/_list_above_next.html',
-            'props': pages.alarm_list_props(request, page, state, context['title'])})
+            'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge)})
     return render_page(request, 'alarms/alarm_list.html', context)
 
 
@@ -94,12 +98,13 @@ def alarm_detail(request, pk):
     """One alarm and everything that happened to it (`_alarm_of` says who may)."""
     alarm = _alarm_of(request, pk)
     events = read.history(alarm)
-    mine = alarm.acknowledgements.filter(user=request.user).exists()
+    mine = alarm.acknowledgements.filter(user=request.user).first()
     now = timezone.now()
     return render_page(request, 'alarms/alarm_detail.html', _context(
         alarm=alarm, events=events, is_open=read.is_open(alarm), level=read.level(alarm),
         nobody=read.nobody_notified(alarm),
-        can_acknowledge=not mine and read.may_acknowledge(request.user, alarm),
+        can_acknowledge=mine is None and read.may_acknowledge(request.user, alarm),
+        mine=mine, note=read.note_of(mine) if mine is not None else None,
         snooze=read.snoozes([alarm.pk], now).get(alarm.pk), can_snooze=request.user.has_perm(read.SHELVE),
         may_snooze=read.may_snooze(request.user, alarm, now),
         longest_snooze=current_rules().shelve_max(alarm.severity) // timedelta(minutes=1),
@@ -142,15 +147,33 @@ def _water_around(request, alarm):
 
 @require_POST
 def alarm_acknowledge(request, pk):
-    """The console's acknowledgement (app 'console', no device): who holds Alarms: Edit, or a person it was sent to
+    """The console's acknowledgement (app 'console', no device), with the note there may be: who holds Alarms: Edit, or a person it was sent to
     (`_alarm_of`, and the service's own rule, read.may_acknowledge)."""
     alarm = _alarm_of(request, pk)
     try:
-        services.acknowledge(alarm, request.user, app='console')
+        services.acknowledge(alarm, request.user, app='console', note=request.POST.get('note', ''))
     except ValidationError as error:
         messages.error(request, ' '.join(error.messages))
     else:
         messages.success(request, _('Alarm acknowledged.'))
+    if request.POST.get('state') in STATES:                       # pressed on its row: back to that page of the list
+        where = {name: request.POST[name] for name in ('state', 'page') if request.POST.get(name)}
+        return redirect(f"{reverse('alarms:alarm_list')}?{urlencode(where)}")
+    return redirect(reverse('alarms:alarm_detail', args=[alarm.pk]))
+
+
+@require_POST
+def alarm_note(request, pk):
+    """The person's note on their own acknowledgement, written after the press or corrected (alarms.services.write_note);
+    404 for who has not acknowledged the alarm."""
+    alarm = _alarm_of(request, pk)
+    ack = get_object_or_404(alarm.acknowledgements, user=request.user)
+    try:
+        services.write_note(ack, request.user, request.POST.get('note', ''), request.POST.get('why', ''))
+    except ValidationError as error:
+        messages.error(request, ' '.join(error.messages))
+    else:
+        messages.success(request, _('Note saved.'))
     return redirect(reverse('alarms:alarm_detail', args=[alarm.pk]))
 
 

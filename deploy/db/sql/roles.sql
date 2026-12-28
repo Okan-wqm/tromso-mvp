@@ -35,6 +35,8 @@ GRANT pg_read_all_data TO balik_backup;
 -- superuser only, so both are made here; the migrations' CREATE EXTENSION IF NOT EXISTS then finds them.
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 CREATE EXTENSION IF NOT EXISTS btree_gist;
+-- What would run on, or lie there, after a runtime role's session has ended is not theirs to make.
+\ir functions.sql
 -- No usage reports to Timescale (also a server setting in deploy/compose.yml).
 ALTER DATABASE :"dbname" SET timescaledb.telemetry_level = off;
 
@@ -62,7 +64,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE balik_owner IN SCHEMA public
 -- VERSION_LAG). Nothing the app runs needs more: a request is one short transaction; a scheduled job (deploy/web/jobs.sh)
 -- one at a time, the longest the probe days' closing after an outage (minutes for a week offline); the alarm worker sets
 -- shorter bounds of its own. The migrations run as the owner, the backups as balik_backup and the ingest as its own
--- role: none is bound by these. Only a superuser may set them (the owner may not set another role's defaults), so a
--- farm made before this runs the two lines once as postgres (docs/ops/database-roles.md); check-roles.sh reads them.
+-- role: none is bound by these. Only a superuser may set them for another role (the owner may not), so a farm made before
+-- this runs the two lines once as postgres (docs/ops/database-roles.md); check-roles.sh reads them. They are for a mistake
+-- in the program, not against an intruder: PostgreSQL lets every role change its own settings and its own password, and no
+-- right takes that away. After a break-in into the web server the roles' settings and passwords are put back from outside
+-- (docs/ops/database-roles.md, After a break-in).
 ALTER ROLE balik_app SET idle_in_transaction_session_timeout = '5min';
 ALTER ROLE balik_app SET transaction_timeout = '1h';

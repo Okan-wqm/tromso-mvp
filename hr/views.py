@@ -11,7 +11,7 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme, urlencode
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from core import csvfile, dialogs, navigation, query, stack
@@ -293,7 +293,7 @@ TILE_ORDER = ('done', 'here', 'upcoming', 'not_in', 'absent', 'on_leave', 'forgo
 
 def _tile_words():
     return {'upcoming': _('Upcoming'), 'here': _('Here now'), 'not_in': _('Not in yet'), 'absent': _('Absent'),
-            'on_leave': _('On leave'), 'done': _('Done'), 'forgotten': _('Clock-out forgotten')}
+            'on_leave': _('On leave'), 'done': pgettext('attendance', 'Done'), 'forgotten': _('Clock-out forgotten')}
 
 
 def _today_next(request, context):

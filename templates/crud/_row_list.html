@@ -4,11 +4,13 @@
    pending; core.crud.RowList.words), `action` where it is saved,
    `empty` (no rows yet), `add` and `save` (the buttons), `kind` (the class giving the rows their columns)
    and `pending`, said instead of the list while there is none; `extra`, a template shown above the rows (what the
-   save asked first, e.g. the withdrawal guard's question).{% endcomment %}
+   save asked first, e.g. the withdrawal guard's question). A history (core.crud.RowHistory) shows its newest rows and
+   `rows.older` says where all of them are read (`read_url`).{% endcomment %}
 <section class="tab-panel row-list" data-panel="{{ tab }}" aria-labelledby="{{ tab }}-title">
   <h3 class="panel-title" id="{{ tab }}-title">{{ words.title }}</h3>
   {% if rows %}
   <p class="panel-help">{{ words.help }}</p>
+  {% if rows.older %}<p class="panel-help">{{ rows.older.text }} <a href="{{ read_url }}">{{ rows.older.label }}</a></p>{% endif %}
   <form method="post" action="{{ action }}" novalidate data-formset>
     {% csrf_token %}
     {{ rows.management_form }}

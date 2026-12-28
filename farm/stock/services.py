@@ -375,7 +375,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                     raise ValueError('An opening balance is a stocking.')
                 record = OpeningBalance(operation=operation, **opening)
                 record.full_clean()
-                record.save()
+                record.save(force_insert=True)      # its key is the operation's: a plain save tries an UPDATE first
             if token is not None:
                 EntryKey.note(token, operation)
             # every weighing line says how it was measured: by hand unless the entry names another source
@@ -429,7 +429,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
             if harvest is not None:
                 record = HarvestRecord(operation=operation, **harvest)
                 record.full_clean()
-                record.save()
+                record.save(force_insert=True)
             escaped = kind == OperationKind.ADJUSTMENT and {entry.reason for entry in entries} == {AdjustmentReason.ESCAPE}
             for given, model, wanted in ((escape, EscapeRecord, escaped),
                                          (delivery, DeliveryRecord, kind == OperationKind.DELIVERY)):
@@ -438,7 +438,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 if given is not None:
                     record = model(operation=operation, **given)
                     record.full_clean()
-                    record.save()
+                    record.save(force_insert=True)
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,

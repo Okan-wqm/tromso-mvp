@@ -17,9 +17,9 @@ from sensors.models.alarm import Severity
 
 from . import place
 from .health import OWN_HEALTH
-from .models import (Acknowledgement, Alarm, AlarmClearance, AlarmQueueRepair, AlarmShelve, AlarmShelveEnd,
-                     AlarmSubjectState, AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification, NotificationKind,
-                     Outcome, OutboxEntry, Source, WorkerState)
+from .models import (Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmQueueRepair, AlarmShelve,
+                     AlarmShelveEnd, AlarmSubjectState, AlarmWorkerStatus, DeliveryAttempt, Escalation, Notification,
+                     NotificationKind, Outcome, OutboxEntry, Source, WorkerState)
 
 
 def _fit(model, field, text):
@@ -49,7 +49,7 @@ def open_alarms(specs, keys=None):
               **{key: value for key, value in spec.items() if key not in ('at', 'summary', 'place', 'farm_wide')})
         for spec, (unit, system) in zip(specs, place.places(specs, keys))])
     with audit.source_language():
-        _log([audit.created(None, alarm, {str(_('Severity')): audit.message(alarm.get_severity_display()),
+        _log([audit.created(None, alarm, {str(_('Severity')): audit.choice(alarm, 'severity'),
                                           str(_('What')): alarm.summary, str(_('Opened at')): alarm.opened_at.isoformat()},
                             label=alarm.summary, severity=_severity(alarm)) for alarm in alarms])
     return alarms
@@ -117,7 +117,7 @@ def clear_many(clearances):
     with audit.source_language():
         _log([audit.entry(None, AuditLog.Action.UPDATE, row.alarm, {
             str(_('Cleared at')): [None, row.cleared_at.isoformat()],
-            str(_('Why')): [None, audit.message(row.get_cause_display())],
+            str(_('Why')): [None, audit.choice(row, 'cause')],
             **{str(label): [None, text] for label, text in (detail or {}).items()}}, label=row.alarm.summary)
             for row, (_alarm, _at, _cause, detail) in zip(rows, clearances)])
     return rows
@@ -136,11 +136,16 @@ def queue_many(notifications):
     with audit.source_language():
         _log([audit.created(None, notification, {
             str(_('Recipient')): notification.recipient.get_username(),
-            str(_('Channel')): audit.message(notification.get_channel_display()), str(_('Level')): str(notification.level),
-            **({str(_('Kind')): audit.message(notification.get_kind_display())}
+            str(_('Channel')): audit.choice(notification, 'channel'), str(_('Level')): str(notification.level),
+            **({str(_('Kind')): audit.choice(notification, 'kind')}
                if notification.kind != NotificationKind.ALARM else {})},
             label=f'{notification.alarm.summary} → {notification.recipient.get_username()}') for notification in made])
     return made
+
+
+def _became_of(attempt):
+    """What became of a sending, as the log says it: its outcome as an enumerated value, and what the transport said."""
+    return {label: [None, value] for label, value in audit.snapshot(attempt, ['outcome', 'detail']).items() if value}
 
 
 def give_up_said(notifications, detail, now):
@@ -153,8 +158,7 @@ def give_up_said(notifications, detail, now):
                             detail=_fit(DeliveryAttempt, 'detail', detail)) for notification in notifications])
         OutboxEntry.objects.filter(notification__in=notifications).delete()
         with audit.source_language():
-            _log([audit.entry(None, AuditLog.Action.UPDATE, notification,
-                              {str(_('Delivery')): [None, f'{Outcome.FAILED}: {row.detail}']},
+            _log([audit.entry(None, AuditLog.Action.UPDATE, notification, _became_of(row),
                               label=f'{notification.alarm.summary} → {notification.recipient.get_username()}')
                   for notification, row in zip(notifications, made)])
     return made
@@ -282,17 +286,18 @@ def attempt(notification, result, now, *, flood_key='', flood_size=None, grouped
         if outcome != Outcome.FAILED:
             OutboxEntry.objects.filter(notification=notification).delete()
         with audit.source_language():
-            audit.record(None, AuditLog.Action.UPDATE, notification,
-                         {str(_('Delivery')): [None, f'{outcome}: {row.detail}' if row.detail else outcome]},
+            audit.record(None, AuditLog.Action.UPDATE, notification, _became_of(row),
                          label=f'{notification.alarm.summary} → {notification.recipient.get_username()}')
     return row
 
 
-def acknowledge(alarm, user, *, at=None, device='', app='console', notification=None):
+def acknowledge(alarm, user, *, at=None, device='', app='console', notification=None, note=''):
     """`user` saw the alarm: once per person; `notification`, the one they answered, must be theirs (without one, the
     person's own latest, as the console's button means). The first one stops the escalation (alarms/engine.py). Who may
     is asked here, by the one rule (read.may_acknowledge: Alarms: Edit, or a person it was sent to), whoever calls: the
-    alarm pages, the sensor events page, the mobile app (the data-layering audit, L-5). PermissionDenied otherwise."""
+    alarm pages, the sensor events page, the mobile app (the data-layering audit, L-5). PermissionDenied otherwise.
+    `note`: the person's own words, if they wrote any (AcknowledgementNote); none is asked for, and none refuses the
+    acknowledgement (one too long is cut to the column)."""
     from . import read
     if not read.may_acknowledge(user, alarm):
         raise PermissionDenied
@@ -308,10 +313,47 @@ def acknowledge(alarm, user, *, at=None, device='', app='console', notification=
         ack = Acknowledgement.objects.create(alarm=alarm, user=user, acknowledged_at=at,
                                              device=_fit(Acknowledgement, 'device', device),
                                              app=_fit(Acknowledgement, 'app', app), notification=notification)
+        note = _words(note)
+        if note:
+            note = AcknowledgementNote.objects.create(acknowledgement=ack, written_at=at, note=note).note
         with audit.source_language():
             audit.record_create(user, ack, {str(_('Device')): device or None, str(_('App')): app,
-                                            str(_('Delay')): durations.span_said(ack.delay)}, label=alarm.summary)
+                                            str(_('Delay')): durations.span_said(ack.delay),
+                                            str(_('Note')): audit.private(note) if note else None}, label=alarm.summary)
         return ack
+
+
+def _words(text):
+    """A note as it is kept: its spaces squashed, cut to the column."""
+    return _fit(AcknowledgementNote, 'note', ' '.join(str(text or '').split()))
+
+
+def write_note(ack, user, note, why='', *, at=None):
+    """`user` writes a note on their own acknowledgement after the press, or corrects the one they wrote: a new row that
+    replaces the last one and says `why`; nothing written is changed (AcknowledgementNote). The same words again are the
+    note that is there. The log says that a note was written or corrected, never its words (core.audit.private: a
+    person's free text, as a task's note): they stand in the alarm's history. PermissionDenied for anybody else's."""
+    from .read import note_of
+    if ack.user_id != user.pk:
+        raise PermissionDenied
+    note, why = _words(note), _words(why)
+    if not note:
+        raise ValidationError(_('Write the note first.'))
+    with transaction.atomic():
+        alarm = Alarm.objects.select_for_update().get(pk=ack.alarm_id)      # two corrections at once: one after the other
+        last = note_of(ack)
+        if last is not None and last.note == note:
+            return last
+        if last is not None and not why:
+            raise ValidationError(_('Say why the note is corrected.'))
+        row = AcknowledgementNote.objects.create(acknowledgement=ack, written_at=at or timezone.now(), note=note,
+                                                 replaces=last, why=why if last is not None else '')
+        with audit.source_language():
+            changes = {str(_('Note')): [audit.private(last.note) if last is not None else None, audit.private(note)]}
+            if row.why:
+                changes[str(_('Why it is corrected'))] = [None, audit.private(row.why)]
+            audit.record(user, AuditLog.Action.UPDATE, ack, changes, label=alarm.summary)
+        return row
 
 
 # ---- snoozing ---------------------------------------------------------------------------------------------------------

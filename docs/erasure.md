@@ -27,6 +27,7 @@ stranger's address" below). No page and no ordinary statement can.
 | A task's and a recurring task's description | `tasks.description`, `task_series.description` | Private text |
 | A task's note | `task_notes.body` | Private text: that a note was added, by whom, when |
 | A task's completion note and reason for cancelling | `tasks.completion_note`, `cancel_reason`; after a reopening `task_notes.body` (see below) | Private text |
+| A note on an alarm's acknowledgement and why it was corrected | `alarm_acknowledgement_notes.note`, `why` (append-only: a database trigger refuses a change) | Private text |
 
 **The digest** (`core.audit.digest`, the one mechanism, also used for HR's leave reasons and notes) is eight hex digits
 of an HMAC-SHA256 of the value under the digests' own key (`DJANGO_AUDIT_DIGEST_KEY`; the server's secret key when it
@@ -93,7 +94,7 @@ company keeps its data-protection records, with the date and who carried it out.
 | 3 | The contact of a report that is **not filed** | The draft's form, Contact person tab | Anyone with Edit on Regulatory reports | As 2. |
 | 4 | A record **in the bin** (a deleted site or supplier keeps its contact rows and fields and has no edit page) | The admin: restore it, do step 1 or 2, delete it again | The platform admin | Three log rows (restored, changed, deleted). |
 | 5 | A task's description | The task's (or the recurring task's) form | Anyone with Edit on Tasks | The column is changed; the log shows "Private text" changed. |
-| 6 | A task's note, completion note or reason for cancelling | No page changes them: they are part of the work record | The platform's database administrator, on the DPO's written instruction | The statement below: the text is replaced, and one log row says that it was, with no words. |
+| 6 | A task's note, completion note or reason for cancelling; a note on an alarm's acknowledgement | No page changes them: they are part of the work record | The platform's database administrator, on the DPO's written instruction | The statement below: the text is replaced, and one log row says that it was, with no words. For an alarm's note (`UPDATE alarm_acknowledgement_notes SET note = …`, and `why` where there is one; the record type is `alarm acknowledgement`) the owner role sets its trigger aside first and back in the same transaction: `ALTER TABLE alarm_acknowledgement_notes DISABLE TRIGGER trg_alarm_acknowledgement_notes_append_only`, then `ENABLE`. |
 | 7 | Backups | See Backups | Whoever keeps them | A restore brings erased values back: steps 1 to 6 are repeated after a restore from a dump older than the erasure. |
 | 8 | The address of a stranger an invitation was mis-sent to | No page changes it: it is the evidence of where a link went. `manage.py erase_stranger_address` | The platform's database administrator, on the DPO's written instruction for that address | See "A stranger's address" below: the address is replaced by a placeholder in `account_mails` and in the activity log's rows of the account, in one transaction, and one "Erased on request" row is added on each account touched. The command checks only that no account has the address now; whether it was a stranger's is the DPO's judgement, on what the dry run shows. |
 
@@ -106,10 +107,14 @@ not emptied; a completion note may be emptied). The last statement writes the lo
 this system does (the shape of `core/migrations/_log.system_entry`): the task, that it was erased on request, never the
 words. Its label is `Erased on request`, not `Note`: a task's `Note` is a private label, and a plain sentence under it
 would be reported by the check core.W004 as a value left behind and turned into "Private text" by the command it names.
+The database refuses every change of a note (README, Written once), so its trigger is set aside for that one statement and put
+back before the end of the transaction: run it as the tables' owner, whole (`tasks/tests/test_erased_words.py` runs it as it stands).
 
 ```sql
 BEGIN;
+ALTER TABLE task_notes DISABLE TRIGGER trg_task_notes_append_only;
 UPDATE task_notes SET body = '[Erased on request, 2026-11-10]' WHERE id IN (...);
+ALTER TABLE task_notes ENABLE TRIGGER trg_task_notes_append_only;
 UPDATE tasks SET completion_note = '' WHERE id IN (...);
 UPDATE tasks SET cancel_reason = '[Erased on request, 2026-11-10]' WHERE id IN (...);
 INSERT INTO audit_log (id, created_at, user_name, action, entity_type, entity_id, entity_label, changes, severity)
@@ -121,6 +126,10 @@ COMMIT;
 ```
 
 (Erasing a note through a page is not built: it needs the owner's word on who may do it.)
+
+A person's words in another row the database holds as written (a message's text, a water sample's note, the reason of a
+void: README, Written once) are replaced the same way, on the same instruction and with the same row in the log: the
+table's trigger `trg_<table>_append_only` or `trg_<table>_written_once` set aside for that one statement.
 
 ## A stranger's address: an invitation sent to a mistyped address
 

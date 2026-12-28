@@ -193,6 +193,78 @@ class KeepRows(Statements):
         return f'keep_{self.table}'
 
 
+class WrittenOnce(Statements):
+    """Makes the database hold what a model says of its rows, "never edited": a BEFORE trigger refuses every UPDATE and
+    DELETE of `table`'s rows that is not named here, whoever sends it (a page, a command, a statement by hand). A
+    mistake in such a row is voided or answered by a new one, by the model's own rule.
+
+    - `once`: the columns written together one time, on a row that has none of them yet (who voided it, when and why);
+    - `may_change`: columns that may change at any time (a row's version, a stored conversion worked out again);
+    - `removable`: the rows may be deleted, never changed (a page of a document, gone with its file).
+
+    A table of which nothing may change or go has the trigger `trg_<table>_append_only`, and the app role loses UPDATE and
+    DELETE on it (deploy/db/sql/grants.sql); any other `trg_<table>_written_once`, and loses DELETE unless `removable`.
+    core/tests_written_once.py finds the models that say it and holds each to its trigger; core.tests_deploy the rights.
+
+    What must rewrite such a row all the same, a migration or the erasure of a person's words (docs/erasure.md), runs as the
+    table's owner, sets the trigger aside for its own statement and puts it back in the same transaction."""
+
+    def __init__(self, table, once=(), may_change=(), removable=False):
+        self.table, self.once, self.may_change, self.removable = table, tuple(once), tuple(may_change), removable
+        names = [table, *self.once, *self.may_change]
+        if any(not NAME.match(name) for name in names) or len(self.trigger) > LONGEST:
+            raise ValueError(f'WrittenOnce: {names!r} must be plain lower-case names, and the trigger at most {LONGEST} '
+                             f'characters.')
+
+    @property
+    def trigger(self):
+        """The trigger's name: `_append_only` says that nothing of the table may change or go."""
+        open_ = self.once or self.may_change or self.removable
+        return f'trg_{self.table}_{"written_once" if open_ else "append_only"}'
+
+    def deconstruct(self):
+        given = {name: value for name in ('once', 'may_change', 'removable') if (value := getattr(self, name))}
+        return self.__class__.__name__, [self.table], given
+
+    def sql_forwards(self):
+        refusal = f"USING ERRCODE = 'restrict_violation', CONSTRAINT = '{self.trigger}'"
+        kept = ', '.join(f"'{name}'" for name in (*self.once, *self.may_change))
+        once = ', '.join(f"'{name}'" for name in self.once)
+        body = [
+            'DECLARE was jsonb; will jsonb;',
+            'BEGIN',
+            f"IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'A row of {self.table} is never deleted.' {refusal}; END IF;",
+            'was := to_jsonb(OLD); will := to_jsonb(NEW);',
+            f"IF was - ARRAY[{kept}]::text[] IS DISTINCT FROM will - ARRAY[{kept}]::text[] THEN",
+            f"RAISE EXCEPTION 'A row of {self.table} is never edited.' {refusal}; END IF;",
+        ]
+        if self.once:
+            body += [
+                "IF EXISTS (SELECT 1 FROM unnest(ARRAY[" + once + "]) AS name WHERE coalesce(was ->> name, '') NOT IN "
+                "('', 'false'))",
+                f'AND EXISTS (SELECT 1 FROM unnest(ARRAY[{once}]) AS name WHERE was -> name IS DISTINCT FROM will -> name) '
+                'THEN',
+                f"RAISE EXCEPTION 'A row of {self.table} is closed once: what is written of it stays.' {refusal}; END IF;",
+            ]
+        body += ['RETURN NEW;', 'END;']
+        events = 'UPDATE' if self.removable else 'UPDATE OR DELETE'
+        return [
+            f'CREATE FUNCTION {self.table}_written_once() RETURNS trigger AS $f$ ' + '\n'.join(body) + ' $f$ LANGUAGE plpgsql',
+            f'CREATE TRIGGER {self.trigger} BEFORE {events} ON {self.table} FOR EACH ROW '
+            f'EXECUTE FUNCTION {self.table}_written_once()',
+        ]
+
+    def sql_backwards(self):
+        return [f'DROP TRIGGER IF EXISTS {self.trigger} ON {self.table}', f'DROP FUNCTION IF EXISTS {self.table}_written_once()']
+
+    def describe(self):
+        return f'Refuse every change of {self.table} but what its model allows'
+
+    @property
+    def migration_name_fragment(self):
+        return f'{self.table}_written_once'
+
+
 @deconstructible(path='core.operations.On')
 class On:
     """One trigger of a DefinerTrigger: AFTER `events` on `public.<table>`, named `trigger`, FOR EACH `level` (ROW or

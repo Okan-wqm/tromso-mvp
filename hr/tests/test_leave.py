@@ -313,7 +313,8 @@ class DecisionTests(LeaveTestCase):
         self.assertIsNotNone(first.decided_at)
         self.assertEqual((second.status, second.decision_note), ('rejected', 'Short staffed'))
         log = AuditLog.objects.get(entity_id=str(second.pk))
-        self.assertEqual(log.changes['Status'], [{'msgid': 'Pending'}, {'msgid': 'Rejected'}])
+        self.assertEqual(log.changes['Status'], [
+            {'msgid': 'Pending', 'context': 'leave status'}, {'msgid': 'Rejected', 'context': 'leave status'}])
         self.assertEqual(log.changes['Decision note'], [None, PRIVATE])
         self.assertNotIn('Short staffed', str(log.changes))
 

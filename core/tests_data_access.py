@@ -183,7 +183,7 @@ READS_ALLOWED = {
     ('reports/compute/biomass.py', 'FeedingRecord'): 1,
     ('reports/compute/cleaner.py', 'Batch'): 2,
     ('reports/compute/cleaner.py', 'FeedingRecord'): 1,
-    ('reports/compute/lice.py', 'LiceCount'): 7,
+    ('reports/compute/lice.py', 'LiceCount'): 4,
     ('reports/compute/lice.py', 'StockOperation'): 2,
     ('reports/compute/lice.py', 'Treatment'): 15,
     ('reports/compute/notices.py', 'Batch'): 2,
@@ -302,7 +302,7 @@ ROWS_AS_STORED = ('QuerySet', 'unsealed')         # calls that give a model's ro
 # {module: (count, reason)}: writes whose model the scan cannot name (`low_level_writes`). Lower, never raise.
 LOW_LEVEL_ALLOWED = {
     'core/crud.py': (1, "a tab's row list saved as one list: the rows of whatever model its formset edits "
-                        '(RowList.save), a list a service-written model never has (Resource.left_to_crud)'),
+                        '(RowList.replace), a list a service-written model never has (Resource.left_to_crud)'),
     'core/models.py': (2, "the delete plan's own columns of the record itself (AuditedModel._write: mark_deleted, "
                           'detach; every link into a declared model is PROTECT, so none is taken along), and the form '
                           "key's row (EntryKey.note)"),

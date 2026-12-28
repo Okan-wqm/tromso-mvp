@@ -17,7 +17,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
 from core.dates import day_name
 from core.fields import ChoiceArrayField
@@ -255,7 +255,7 @@ class MedicineWithdrawal(models.Model):
     # PROTECT: a species' withdrawals are the farm's food-safety data; a hard delete of the species is refused.
     species = models.ForeignKey(Species, null=True, blank=True, on_delete=models.PROTECT,
                                 related_name='medicine_withdrawals', limit_choices_to={'is_deleted': False},
-                                verbose_name=_('Species'))
+                                verbose_name=pgettext_lazy('singular', 'Species'))
     degree_days = models.DecimalField(_('Withdrawal (degree-days)'), max_digits=7, decimal_places=1, null=True,
                                       blank=True, validators=[MinValueValidator(0),
                                                               MaxValueValidator(MAX_WITHDRAWAL_DEGREE_DAYS)])
@@ -419,6 +419,11 @@ class Treatment(AuditedModel):
     reason = models.CharField(_('Reason'), max_length=20, choices=TreatmentReason.choices)
     start_date = models.DateField(_('First day'))
     end_date = models.DateField(_('Last day'))
+    # Who said, and when, that a course planned ahead was given until its last day (the suggestions, A8: asked from that day
+    # on, farm.health.read.last_day_open); empty while nobody has, and for a course recorded on its last day or later.
+    end_confirmed_at = models.DateTimeField(_('Last day confirmed'), null=True, blank=True, editable=False)
+    end_confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                         related_name='+', editable=False, verbose_name=_('Last day confirmed by'))
     dose_value = models.DecimalField(_('Dose'), max_digits=10, decimal_places=3, null=True, blank=True,
                                      validators=[MinValueValidator(0)])
     dose_unit = models.CharField(_('Dose unit'), max_length=20, blank=True, choices=DoseUnit.choices)
@@ -489,6 +494,9 @@ class Treatment(AuditedModel):
                                           'treatment without a medicine names none.')),
             models.CheckConstraint(condition=Q(end_date__gte=F('start_date')), name='chk_treatments_dates',
                                    violation_error_message=_('The last day cannot be before the first.')),
+            models.CheckConstraint(condition=Q(end_confirmed_at__isnull=True, end_confirmed_by__isnull=True)
+                                   | Q(end_confirmed_at__isnull=False, end_confirmed_by__isnull=False),
+                                   name='chk_treatments_end_confirmed'),
             models.CheckConstraint(condition=_both_or_neither('dose_value', 'dose_unit'), name='chk_treatments_dose',
                                    violation_error_message=_('A dose needs its unit, and a unit its dose.')),
             models.CheckConstraint(condition=_both_or_neither('amount_value', 'amount_unit'),

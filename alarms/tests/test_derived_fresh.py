@@ -3,6 +3,7 @@
 stale value never ends an alarm, exactly as the stale temperature it was worked out from does not. T-01 stocked, NH₃-N
 limits 0.0125 (warning) and 0.025 (critical), a temperature limit 11 °C (critical above) beside it as the measured
 control (a critical opens the warning level beside it). Raised 40 h ago by a full sample (NH₃-N 0.8924, 12 °C); then a full sample inside both limits."""
+from core.testing import rewriting
 from datetime import timedelta
 from unittest import mock
 
@@ -509,7 +510,8 @@ class AnalyserAtOwnPointTests(WaterTestCase):
         its log entry says nothing (it was on time)."""
         from farm.models import WaterMeasurement
         lab = self.sample(self.t1, hours=24, source='lab', **BAD)
-        WaterMeasurement.objects.filter(pk=lab.pk).update(created_at=lab.measured_at + timedelta(minutes=5))
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.objects.filter(pk=lab.pk).update(created_at=lab.measured_at + timedelta(minutes=5))
         self.live()
         note = self.unit_water().get(NH3).note
         self.assertIn('Earlier result: critical 0.8924 at Middle on ', note)

@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the alarms' tables."""
 from core.datamap import Screen, machine, no, system
 
-from .views import (alarm_acknowledge, alarm_detail, alarm_list, alarm_snooze, alarm_snooze_end, alarm_snoozes,
+from .views import (alarm_acknowledge, alarm_detail, alarm_list, alarm_note, alarm_snooze, alarm_snooze_end, alarm_snoozes,
                     alarm_watch_notice)
 
 LOOP = 'written by the alarm pass (alarms/engine.py: the worker, manage.py run_alarm_worker, or run_alarms once)'
@@ -71,4 +71,8 @@ SCREENS = {
                               delete=no(APPEND_ONLY), read=(alarm_list, alarm_detail),
                               columns={'*': system('the person, the moment and the app or device that said it')},
                               note='The mobile app will acknowledge through the same service (alarms.services.acknowledge).'),
+    'AcknowledgementNote': Screen(create=(alarm_acknowledge, alarm_note), edit=no(APPEND_ONLY), delete=no(APPEND_ONLY),
+                                  read=(alarm_detail,),
+                                  columns={'*': system('the words of the person who acknowledged, and the moment')},
+                                  note='A correction is a new row that replaces the last one and says why.'),
 }

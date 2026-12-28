@@ -189,7 +189,7 @@ PLATFORM_TABS = [
     ('sensors', _('Sensors'), ['device_offline_intervals']),
     ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
-    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
+    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent', 'unusual_dose_percent']),
 ]
 
 
@@ -345,4 +345,10 @@ class PlatformSettingsForm(TabbedForm):
                                         'delivery, this far above or below the estimate for the batch that day is asked '
                                         'about before it is saved, in the same way. 5 to 1000 %; 50 until you set '
                                         'another.'),
+            'unusual_dose_percent': _('The amount of medicine used for a treatment, or taken from the store for it, this far '
+                                      'above or below what its dose gives for the fish or the water is asked about in the same '
+                                      'way. Half as much again is let through, since the fish’s weight is an estimate and a pack '
+                                      'is seldom used to the gram; a zero too many or a wrong unit is not. From 100 % only too '
+                                      'much is asked about. Confirm the limit with your vet. 10 to 1000 %; 50 until you set '
+                                      'another.'),
         }

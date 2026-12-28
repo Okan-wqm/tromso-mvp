@@ -15,6 +15,7 @@ therefore reports to a monitor **outside** the server, which alerts a person. `d
 | Messages the ingest alone holds | `scripts/heartbeat.sh` (the ingest's status rows, `sensors_ingest_status`, and the acknowledgements, `sensors_kept_loss_acks`) | a message kept from a broker session the broker discarded was lost before it was written, and nobody has acknowledged it yet: a gap in the readings no broker redelivers. The count is kept across the ingest's restarts and crashes (a process that died with kept messages waiting has them counted lost at its next start), so neither a restart nor the clock clears it: a person does, once the gap is looked at, on the page the Sensors overview's tile leads to ("Messages lost while only the ingest held them", Connections: Edit) or with `dc run --rm manage python manage.py ack_kept_loss --by <user>` (logged); a later loss fails it again. The ingest's log names each loss (an ERROR line with `kept_lost`). It is said on a monitor check of its own (`HEARTBEAT_KEPT_LOSS_URL`, below), so while it fails a new failure of any other check is still alerted on the main one. Kept messages still waiting to be written are said on a line of their own as a warning, in every case (and as unknown when the ingest's newest status is more than 90 s old): do not stop or restart the ingest then. Past an hour with none waiting at its last, and the ingest healthy, no connection reports (none configured since the ingest started; REVIEW-followups-5 F5-6): said so, and nothing holds an upgrade back (incident.md, REVIEW-followups-4 F4-6) |
 | TimescaleDB's own jobs | `scripts/heartbeat.sh` | a job of the database's scheduler (the readings' and the rollups' compression, the rollups' refresh) failed its last run, was switched off, is more than `HEARTBEAT_JOB_LATE_MINUTES` (60) past its start (the scheduler is not running: out of background workers, [upgrade.md](upgrade.md)), or has been running for longer than that (a run that hangs, or one cut off without a word: the backup role cannot tell them apart, and a run of the last minutes is never called late). The disk budget depends on them |
 | Backups | `agent.sh health` (the backup service's health check) | a dump, base backup or ship failed last or is overdue; the weekly check or the retention failed; **the database's WAL archiver is failing** (`pg_stat_archiver`); a ship found a WAL segment shorter than 16 MiB; **the owner's monthly prune is overdue** (`prunecheck`) |
+| The backup's own proof | `agent.sh proof-health` (the health check of the service `proof`; the heartbeat says it as `backup proof`) | the last restore of the newest dump into a throwaway database failed, found a table's rows not as counted, was not started for want of room or memory, or is more than two days overdue (`BACKUP_PROOF_DAYS`, 7) |
 | The disk | `scripts/heartbeat.sh` | the disk Docker keeps the volumes on is over `HEARTBEAT_DISK_PERCENT` (80 %): the database and the WAL archive stop when it is full |
 | Certificates | `scripts/heartbeat.sh` | the console's or the broker's certificate ends within `HEARTBEAT_CERT_DAYS` (21) days |
 | Sensors | `scripts/heartbeat.sh` | no reading stored for `HEARTBEAT_SILENCE_MINUTES` (30; `0` before the farm has sensors) |
@@ -147,6 +148,15 @@ on to the job under way by the loop, which ends once it has (`stop_grace_period`
 A farm whose jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_STALE_SECONDS`, which must stay more
 than 10 s longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no
 sense.
+
+## When the farm is slow
+
+`sh scripts/slow-queries.sh` (from `deploy/`) lists the database queries whose slowest run took two seconds or more, the most
+time in all first: how often each ran, its mean and slowest time, its rows and the role that sent it (`SLOW_MS=500` for a
+lower bound; `RESET=1` starts the count again, before a change whose effect is to be seen). The database counts every query
+with `$1` in place of each value (`pg_stat_statements`). It writes no slow statement to its log, and of a refused one the
+error alone, because the program's statements hold what people typed, and the log is kept for months outside the rules on
+privacy and erasure; the web server's, the jobs' and the alarm worker's logs leave the refused row out too (`core/logs.py`).
 
 ## When the alarm worker is red
 

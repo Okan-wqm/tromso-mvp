@@ -29,7 +29,7 @@ from .helpers import (
     OPENING_WAY_OUT, WINDOW_WAY_OUT, correction_window, make_facility, make_species, role, stock_fish,
 )
 from farm import withdrawal_gate
-from core.testing import NoMidnightInside, delete_confirmed
+from core.testing import NoMidnightInside, delete_confirmed, rewriting
 
 Status = Tank.Status
 
@@ -857,7 +857,8 @@ class PageTests(StockTestCase):
     def test_two_empty_states(self):
         self.assertContains(self.page(q='nothing like it'), 'No units match these filters.')
         self.assertContains(self.page(q='nothing like it'), f'href="{self.url}">Clear filters')
-        StockMovement.objects.all().delete()
+        with rewriting(StockMovement):
+            StockMovement.objects.all().delete()
         Tank.objects.all().delete()
         response = self.page()
         self.assertContains(response, 'No production units yet')

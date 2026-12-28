@@ -528,6 +528,12 @@ msgid "%(count)d min"
 msgstr "%(count)d dk"
 
 #, python-format
+msgid "%(count)d more"
+msgid_plural "%(count)d more"
+msgstr[0] "%(count)d tane daha"
+msgstr[1] "%(count)d tane daha"
+
+#, python-format
 msgid "%(count)d more critical alarms of one kind since %(since)s, %(open)d open now: %(alarms)s"
 msgstr ""
 "%(since)s itibarıyla aynı türden %(count)d kritik alarm daha, şu anda %(open)d tanesi açık: "
@@ -612,6 +618,26 @@ msgid "%(count)d reorder level saved."
 msgid_plural "%(count)d reorder levels saved."
 msgstr[0] "%(count)d yeniden sipariş seviyesi kaydedildi."
 msgstr[1] "%(count)d yeniden sipariş seviyesi kaydedildi."
+
+#, python-format
+msgid ""
+"%(count)d reviewed entry cites this document: a change of its file, authors, year or DOI makes it"
+" a draft again, until it is reviewed anew."
+msgid_plural ""
+"%(count)d reviewed entries cite this document: a change of its file, authors, year or DOI makes "
+"them drafts again, until they are reviewed anew."
+msgstr[0] ""
+"İncelenmiş %(count)d kayıt bu belgeyi kaynak gösteriyor: dosyası, yazarları, yılı ya da DOI'si "
+"değişirse yeniden incelenene kadar tekrar taslak olur."
+msgstr[1] ""
+"İncelenmiş %(count)d kayıt bu belgeyi kaynak gösteriyor: dosyası, yazarları, yılı ya da DOI'si "
+"değişirse yeniden incelenene kadar tekrar taslak olurlar."
+
+#, python-format
+msgid "%(count)d reviewed entry that cites it is a draft again, until it is reviewed anew."
+msgid_plural "%(count)d reviewed entries that cite it are drafts again, until they are reviewed anew."
+msgstr[0] "Onu kaynak gösteren incelenmiş %(count)d kayıt, yeniden incelenene kadar tekrar taslak."
+msgstr[1] "Onu kaynak gösteren incelenmiş %(count)d kayıt, yeniden incelenene kadar tekrar taslak."
 
 #, python-format
 msgid "%(count)d row saved."
@@ -1193,6 +1219,10 @@ msgstr ""
 #, python-format
 msgid "%(field)s “%(record)s” is deleted."
 msgstr "%(field)s “%(record)s” silinmiş."
+
+#, python-format
+msgid "%(first)s and %(second)s"
+msgstr "%(first)s ve %(second)s"
 
 #, python-format
 msgid "%(first)s et al."
@@ -1782,6 +1812,14 @@ msgstr "%(name)s (kopya %(number)d)"
 #, python-format
 msgid "%(name)s (copy)"
 msgstr "%(name)s (kopya)"
+
+#, python-format
+msgid "%(name)s (deleted)"
+msgstr "%(name)s (silindi)"
+
+#, python-format
+msgid "%(name)s can no longer use Messages: what you write is kept here, but they do not see it."
+msgstr "%(name)s artık Mesajlar'ı kullanamıyor: yazdığınız burada saklanır ama kendisi görmez."
 
 #, python-format
 msgid ""
@@ -3107,6 +3145,13 @@ msgid ""
 msgstr ""
 "Kanal, bir cihazın gönderdiği tek bir değerdir: neyi ölçtüğü, mesajda nerede olduğu ve nasıl "
 "saklandığı."
+
+msgid ""
+"A channel needs an owner who can use Messages, and its other owners no longer can: make a member "
+"who can an owner first."
+msgstr ""
+"Bir kanalın Mesajlar'ı kullanabilen bir sahibi olmalı, diğer sahipleri ise artık kullanamıyor: "
+"önce kullanabilen bir üyeyi sahip yapın."
 
 msgid "A channel needs an owner: make another member an owner first."
 msgstr "Bir kanalın sahibi olmalı: önce başka bir üyeyi sahip yapın."
@@ -5138,6 +5183,14 @@ msgstr "Zaten kaydedilmiş; başka bir şey kaydedilmedi."
 msgid "Also list"
 msgstr "Ayrıca listele"
 
+#, python-format
+msgid ""
+"Also set for a deleted species: %(species)s. That stays, and counts again when the species is "
+"restored."
+msgstr ""
+"Silinmiş bir tür için de geçerli: %(species)s. Bu kalır ve tür geri yüklendiğinde yeniden geçerli"
+" olur."
+
 msgid "Altinn form"
 msgstr "Altinn formu"
 
@@ -6530,6 +6583,10 @@ msgstr "Kalibrasyonlar, kanal oluşturulduktan sonra eklenebilir."
 msgid "Calibrations can be added once the equipment is created."
 msgstr "Kalibrasyonlar ekipman oluşturulduktan sonra eklenebilir."
 
+#, python-format
+msgid "Can no longer read tasks: %(names)s"
+msgstr "Artık görevleri göremiyor: %(names)s"
+
 msgid "Cancel"
 msgstr "İptal"
 
@@ -6709,6 +6766,9 @@ msgstr "Değiştirildi"
 #, python-format
 msgid "Changed by the person %(when)s."
 msgstr "Kişinin kendisi değiştirdi: %(when)s."
+
+msgid "Changed in the document"
+msgstr "Belgede değişen"
 
 msgid "Changes"
 msgstr "Değişiklikler"
@@ -7331,6 +7391,15 @@ msgstr "25 °C'de iletkenlik (µS/cm, sıcaklık telafili)"
 
 msgid "Conductivity at the water’s temperature (µS/cm, not compensated)"
 msgstr "Suyun kendi sıcaklığında iletkenlik (µS/cm, telafisiz)"
+
+#, python-format
+msgid ""
+"Confidential work is done at this place, and these people do not see it: %(names)s. They will not"
+" see “%(task)s” either. Give it to someone who does, or have them given access to the work."
+msgstr ""
+"Bu yerde gizli bir çalışma yapılıyor ve şu kişiler onu göremiyor: %(names)s. “%(task)s” görevini "
+"de görmeyecekler. Görevi onu görebilen birine verin ya da bu kişilere çalışmaya erişim "
+"verilmesini sağlayın."
 
 msgid "Configuration epoch"
 msgstr "Yapılandırma dönemi"
@@ -8306,6 +8375,13 @@ msgstr "Dalış ve ROV"
 
 msgid "Django model"
 msgstr "Django modeli"
+
+msgid "Do not see it"
+msgstr "Göremeyenler"
+
+#, python-format
+msgid "Do not see this place, confidential work is done there: %(names)s"
+msgstr "Bu yeri göremiyor, orada gizli bir çalışma yapılıyor: %(names)s"
 
 msgid "Document"
 msgstr "Belge"
@@ -14049,6 +14125,21 @@ msgstr "Başka örnekleme noktası yok"
 msgid "No other table."
 msgstr "Başka tablo yok."
 
+#, python-format
+msgid ""
+"No owner of this channel can use Messages any more. %(name)s has been in it the longest and can "
+"manage it now."
+msgstr ""
+"Bu kanalın hiçbir sahibi artık Mesajlar'ı kullanamıyor. En uzun süredir üye olan %(name)s artık "
+"kanalı yönetebilir."
+
+msgid ""
+"No owner of this channel can use Messages any more. You have been in it the longest, so you "
+"manage it now."
+msgstr ""
+"Bu kanalın hiçbir sahibi artık Mesajlar'ı kullanamıyor. En uzun süredir üye olan siz olduğunuz "
+"için kanalı artık siz yönetiyorsunuz."
+
 msgid "No parent (top level)"
 msgstr "Üst departman yok (en üst düzey)"
 
@@ -15035,10 +15126,12 @@ msgstr "Nöbet telefonu"
 
 msgid ""
 "One author per line, in the order of the document, family name first: “Olsen, Bjørn Erik”. An "
-"organisation as it is named: “Mattilsynet”."
+"organisation as it is named: Mattilsynet; one with a comma in its name in quotation marks: "
+"“Ministry of Trade, Industry and Fisheries”."
 msgstr ""
-"Her satıra bir yazar, belgedeki sırayla, önce soyadı: “Olsen, Bjørn Erik”. Bir kurum adıyla: "
-"“Mattilsynet”."
+"Her satıra bir yazar, belgedeki sırayla, önce soyadı: “Olsen, Bjørn Erik”. Kurumlar adıyla "
+"yazılır: Mattilsynet; adında virgül olan kurum tırnak içinde yazılır: “Ministry of Trade, "
+"Industry and Fisheries”."
 
 msgid ""
 "One card per unit, in the farm’s order. A card is drawn as the board says unless its row says "
@@ -15562,7 +15655,7 @@ msgstr ""
 " o zaman sıcaklık ölçülmeyen günler sayılır."
 
 msgid "Or start one: New message writes to one person, a channel to a group."
-msgstr "Ya da yeni bir tane başlatın: Yeni mesaj bir kişiye, kanal bir gruba yazar."
+msgstr "Ya da yeni bir tane başlatın: Yeni mesaj bir kişiye, kanal bir gruba gider."
 
 msgid "Or, instead of a sample, the average weight as measured."
 msgstr "Ya da örnek yerine ölçülen ortalama ağırlık."
@@ -15835,6 +15928,12 @@ msgstr "Sayfa %(number)s / %(total)s"
 #, python-format
 msgid "Page %(page)s"
 msgstr "Sayfa %(page)s"
+
+#, python-format
+msgid "Page %(pages)s is not in the PDF, which has %(count)d page: check the page."
+msgid_plural "Page %(pages)s is not in the PDF, which has %(count)d pages: check the page."
+msgstr[0] "%(pages)s numaralı sayfa PDF'de yok; PDF %(count)d sayfa: sayfa numarasını kontrol edin."
+msgstr[1] "%(pages)s numaralı sayfa PDF'de yok; PDF %(count)d sayfa: sayfa numarasını kontrol edin."
 
 msgid "Page label"
 msgstr "Sayfa etiketi"
@@ -18189,6 +18288,12 @@ msgstr "Silinmiş satırları göster"
 msgid "Show earlier messages"
 msgstr "Önceki mesajları göster"
 
+#, python-format
+msgid "Show earlier messages, %(count)s unread"
+msgid_plural "Show earlier messages, %(count)s unread"
+msgstr[0] "Önceki mesajları göster, %(count)s okunmamış"
+msgstr[1] "Önceki mesajları göster, %(count)s okunmamış"
+
 msgid "Show empty"
 msgstr "Boşları göster"
 
@@ -18445,6 +18550,13 @@ msgstr "Bazı değerler doğru değil; düzeltildiklerinde sonuçlar yeniden gö
 
 msgid "Someone at the sign-in page"
 msgstr "Oturum açma sayfasındaki biri"
+
+msgid ""
+"Someone changed the document this entry cites while you were reading it. Read both again before "
+"you review it."
+msgstr ""
+"Siz okurken biri bu kaydın kaynak gösterdiği belgeyi değiştirdi. İncelemeden önce ikisini de "
+"yeniden okuyun."
 
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Siz okurken biri bu kaydı değiştirdi. İncelemeden önce yeniden okuyun."
@@ -19979,6 +20091,9 @@ msgstr "Bir kara sahasının deşarj izni"
 msgid "The document in the library the knowledge comes from."
 msgstr "Bilginin geldiği kütüphane belgesi."
 
+msgid "The document it cites changed"
+msgstr "Kaynak gösterdiği belge değişti"
+
 msgid "The dots are manual and lab samples."
 msgstr "Noktalar manuel ve laboratuvar numuneleridir."
 
@@ -20204,6 +20319,9 @@ msgstr ""
 
 msgid "The figures are right"
 msgstr "Rakamlar doğru"
+
+msgid "The file has no pages: check that it is the right one, and complete."
+msgstr "Dosyada hiç sayfa yok: doğru ve eksiksiz dosya olduğunu kontrol edin."
 
 #, python-format
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
@@ -20927,6 +21045,9 @@ msgstr ""
 "Köken, tür, evre ve stoklama tarihi stoklamaya aittir: birini değiştirmek için stoklamayı iptal "
 "edip balıkları yeniden stoklayın. Buradaki bir değişiklik partinin günlüğüne yazılır."
 
+msgid "The other members can no longer use Messages: remove them first, then leave."
+msgstr "Diğer üyeler artık Mesajlar'ı kullanamıyor: önce onları çıkarın, sonra ayrılın."
+
 #, python-format
 msgid "The outlets of %(owner)s take %(total)s %% of its outflow, not 100 %%."
 msgstr "%(owner)s çıkışları, çıkış akımının %(total)s %% kadarını alıyor, 100 %% değil."
@@ -21250,6 +21371,11 @@ msgid ""
 msgstr ""
 "Soru, kuruma sorular kaydındadır. Onaylayana kadar bildirimin kaydı reddedilir ve onayınız "
 "günlüğe yazılır."
+
+msgid ""
+"The quote was not found in the text of the PDF: check that it is copied exactly, and from this "
+"document."
+msgstr "Alıntı PDF'nin metninde bulunamadı: birebir ve bu belgeden kopyalandığını kontrol edin."
 
 #, python-format
 msgid "The range %(low)s to %(high)s is outside what %(quantity)s can be: %(min)s to %(max)s."
@@ -22394,6 +22520,13 @@ msgstr "Toplam ağırlıkları (kg)"
 msgid "Theme"
 msgstr "Tema"
 
+msgid ""
+"There are tasks at the places of this experiment for people who do not see them: ask whoever "
+"plans the tasks to give them to someone who does."
+msgstr ""
+"Bu deneyin yerlerinde, onları göremeyen kişilere verilmiş görevler var: görevleri planlayan "
+"kişiden bunları görebilen birine vermesini isteyin."
+
 msgid "There is already a rule for this handling and species."
 msgstr "Bu elleçleme ve tür için zaten bir kural var."
 
@@ -22544,6 +22677,14 @@ msgid ""
 msgstr ""
 "Bu sonuçlar son değişikliğinizden önceki değerlere aittir: sunucu yanıt vermedi. Kendiliğinden "
 "yeniden sorulur ve yanıt verene kadar dozlar gizlenir."
+
+#, python-format
+msgid ""
+"These tasks at the places of this experiment are for people who do not see them: %(tasks)s. Give "
+"them to someone who does."
+msgstr ""
+"Bu deneyin yerlerindeki şu görevler, onları göremeyen kişilere verilmiş: %(tasks)s. Bunları "
+"görebilen birine verin."
 
 msgid "These warnings name confidential work that is not shared with you."
 msgstr "Bu uyarılar sizinle paylaşılmayan gizli bir çalışmayı anıyor."
@@ -22749,6 +22890,13 @@ msgstr ""
 msgid "This leave type is no longer offered."
 msgstr "Bu izin türü artık sunulmuyor."
 
+msgid ""
+"This line is no longer on the checklist: the list was changed meanwhile. Nothing was ticked; look"
+" at the list as it is now."
+msgstr ""
+"Bu satır artık kontrol listesinde yok: liste bu arada değiştirildi. Hiçbir şey işaretlenmedi; "
+"listenin şimdiki hâline bakın."
+
 #, python-format
 msgid "This liner is %(low)s to %(high)s mm thick."
 msgstr "Bu kaplama %(low)s ile %(high)s mm kalınlığındadır."
@@ -22927,6 +23075,13 @@ msgstr "Bu tablonun işaret ettikleri"
 #, python-format
 msgid "This task is already %(status)s."
 msgstr "Bu görev zaten %(status)s."
+
+msgid ""
+"This task is no longer there: it was deleted, or its recurring task was changed and planned "
+"again. Nothing was saved; look in the list for the task as it is now."
+msgstr ""
+"Bu görev artık yok: silindi ya da ait olduğu yinelenen görev değiştirilip yeniden planlandı. "
+"Hiçbir şey kaydedilmedi; görevin şimdiki hâli için listeye bakın."
 
 msgid "This task is open already."
 msgstr "Bu görev zaten açık."
@@ -23622,10 +23777,10 @@ msgid "Unresolved old courses"
 msgstr "Çözülmemiş eski kürler"
 
 msgid ""
-"Untick to pause it: its tasks from today on that nobody has started are removed, and none are "
+"Untick to pause it: its tasks from today on that nobody has touched are removed, and none are "
 "made until it is ticked again."
 msgstr ""
-"Duraklatmak için işareti kaldırın: bugünden itibaren kimsenin başlamadığı görevleri kaldırılır ve"
+"Duraklatmak için işareti kaldırın: bugünden itibaren kimsenin dokunmadığı görevleri kaldırılır ve"
 " yeniden işaretlenene kadar yenisi oluşturulmaz."
 
 msgid "Until"
@@ -27102,6 +27257,10 @@ msgstr "planlar"
 
 msgid "platform settings"
 msgstr "platform ayarları"
+
+#, python-format
+msgid "pp. %(pages)s"
+msgstr "ss. %(pages)s"
 
 #, python-format
 msgid "prescription %(number)s"

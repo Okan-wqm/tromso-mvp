@@ -517,6 +517,12 @@ msgid "%(count)d min"
 msgstr "%(count)d min"
 
 #, python-format
+msgid "%(count)d more"
+msgid_plural "%(count)d more"
+msgstr[0] "%(count)d til"
+msgstr[1] "%(count)d til"
+
+#, python-format
 msgid "%(count)d more critical alarms of one kind since %(since)s, %(open)d open now: %(alarms)s"
 msgstr "%(count)d kritiske alarmer til av samme slag siden %(since)s, %(open)d åpne nå: %(alarms)s"
 
@@ -603,6 +609,26 @@ msgid "%(count)d reorder level saved."
 msgid_plural "%(count)d reorder levels saved."
 msgstr[0] "%(count)d bestillingspunkt lagret."
 msgstr[1] "%(count)d bestillingspunkter lagret."
+
+#, python-format
+msgid ""
+"%(count)d reviewed entry cites this document: a change of its file, authors, year or DOI makes it"
+" a draft again, until it is reviewed anew."
+msgid_plural ""
+"%(count)d reviewed entries cite this document: a change of its file, authors, year or DOI makes "
+"them drafts again, until they are reviewed anew."
+msgstr[0] ""
+"%(count)d gjennomgått oppføring viser til dette dokumentet: en endring av fil, forfattere, år "
+"eller DOI gjør den til et utkast igjen, til den gjennomgås på nytt."
+msgstr[1] ""
+"%(count)d gjennomgåtte oppføringer viser til dette dokumentet: en endring av fil, forfattere, år "
+"eller DOI gjør dem til utkast igjen, til de gjennomgås på nytt."
+
+#, python-format
+msgid "%(count)d reviewed entry that cites it is a draft again, until it is reviewed anew."
+msgid_plural "%(count)d reviewed entries that cite it are drafts again, until they are reviewed anew."
+msgstr[0] "%(count)d gjennomgått oppføring som viser til det, er et utkast igjen, til den gjennomgås på nytt."
+msgstr[1] "%(count)d gjennomgåtte oppføringer som viser til det, er utkast igjen, til de gjennomgås på nytt."
 
 #, python-format
 msgid "%(count)d row saved."
@@ -1181,6 +1207,10 @@ msgstr ""
 #, python-format
 msgid "%(field)s “%(record)s” is deleted."
 msgstr "%(field)s «%(record)s» er slettet."
+
+#, python-format
+msgid "%(first)s and %(second)s"
+msgstr "%(first)s og %(second)s"
 
 #, python-format
 msgid "%(first)s et al."
@@ -1764,6 +1794,16 @@ msgstr "%(name)s (kopi %(number)d)"
 #, python-format
 msgid "%(name)s (copy)"
 msgstr "%(name)s (kopi)"
+
+#, python-format
+msgid "%(name)s (deleted)"
+msgstr "%(name)s (slettet)"
+
+#, python-format
+msgid "%(name)s can no longer use Messages: what you write is kept here, but they do not see it."
+msgstr ""
+"%(name)s kan ikke lenger bruke Meldinger: det du skriver, blir liggende her, men mottakeren ser "
+"det ikke."
 
 #, python-format
 msgid ""
@@ -3087,6 +3127,13 @@ msgstr ""
 "En kanal er én verdi et apparat sender: hva den måler, hvor den står i meldingen og hvordan den "
 "lagres."
 
+msgid ""
+"A channel needs an owner who can use Messages, and its other owners no longer can: make a member "
+"who can an owner first."
+msgstr ""
+"En kanal trenger en eier som kan bruke Meldinger, og de andre eierne kan ikke lenger det: gjør "
+"først et medlem som kan, til eier."
+
 msgid "A channel needs an owner: make another member an owner first."
 msgstr "En kanal trenger en eier: gjør først et annet medlem til eier."
 
@@ -3755,7 +3802,7 @@ msgid ""
 "A piece of knowledge in your own words, with its source: a document of the library, another "
 "published source, or an expert’s or your own observation."
 msgstr ""
-"En kunnskap med dine egne ord, med kilden: et dokument i biblioteket, en annen publisert kilde, "
+"Kunnskap med dine egne ord, med kilden: et dokument i biblioteket, en annen publisert kilde, "
 "eller en eksperts eller din egen observasjon."
 
 msgid "A placement cannot end before it starts."
@@ -5118,6 +5165,14 @@ msgstr "Allerede lagret; ingenting mer ble lagret."
 
 msgid "Also list"
 msgstr "List også"
+
+#, python-format
+msgid ""
+"Also set for a deleted species: %(species)s. That stays, and counts again when the species is "
+"restored."
+msgstr ""
+"Gjelder også en slettet art: %(species)s. Det blir stående og teller igjen når arten "
+"gjenopprettes."
 
 msgid "Altinn form"
 msgstr "Altinn-skjema"
@@ -6511,6 +6566,10 @@ msgstr "Kalibreringer kan legges til når kanalen er opprettet."
 msgid "Calibrations can be added once the equipment is created."
 msgstr "Kalibreringer kan legges til når utstyret er opprettet."
 
+#, python-format
+msgid "Can no longer read tasks: %(names)s"
+msgstr "Kan ikke lenger lese oppgaver: %(names)s"
+
 msgid "Cancel"
 msgstr "Avbryt"
 
@@ -6691,6 +6750,9 @@ msgstr "Endret"
 #, python-format
 msgid "Changed by the person %(when)s."
 msgstr "Endret av personen selv %(when)s."
+
+msgid "Changed in the document"
+msgstr "Endret i dokumentet"
 
 msgid "Changes"
 msgstr "Endringer"
@@ -7305,6 +7367,15 @@ msgstr "Ledningsevne ved 25 °C (µS/cm, temperaturkompensert)"
 
 msgid "Conductivity at the water’s temperature (µS/cm, not compensated)"
 msgstr "Ledningsevne ved vannets temperatur (µS/cm, ikke kompensert)"
+
+#, python-format
+msgid ""
+"Confidential work is done at this place, and these people do not see it: %(names)s. They will not"
+" see “%(task)s” either. Give it to someone who does, or have them given access to the work."
+msgstr ""
+"Det utføres konfidensielt arbeid på dette stedet, og disse ser det ikke: %(names)s. De vil heller"
+" ikke se «%(task)s». Gi oppgaven til noen som ser det, eller sørg for at de får tilgang til "
+"arbeidet."
 
 msgid "Configuration epoch"
 msgstr "Konfigurasjonsepoke"
@@ -8276,6 +8347,13 @@ msgstr "Dykking og ROV"
 msgid "Django model"
 msgstr "Django-modell"
 
+msgid "Do not see it"
+msgstr "Ser den ikke"
+
+#, python-format
+msgid "Do not see this place, confidential work is done there: %(names)s"
+msgstr "Ser ikke dette stedet, det utføres konfidensielt arbeid der: %(names)s"
+
 msgid "Document"
 msgstr "Dokument"
 
@@ -9157,7 +9235,7 @@ msgid "Everyone clocked in, all teams"
 msgstr "Alle innstemplet, alle team"
 
 msgid "Everyone in the conversation sees that a message was deleted, not what it said."
-msgstr "Alle i samtalen ser at en melding ble slettet, ikke hva den sa."
+msgstr "Alle i samtalen ser at en melding ble slettet, ikke hva som sto i den."
 
 msgid "Everyone who can use Messages is a member already."
 msgstr "Alle som kan bruke Meldinger, er allerede medlem."
@@ -14004,6 +14082,21 @@ msgstr "Ingen andre prøvepunkter"
 msgid "No other table."
 msgstr "Ingen andre tabeller."
 
+#, python-format
+msgid ""
+"No owner of this channel can use Messages any more. %(name)s has been in it the longest and can "
+"manage it now."
+msgstr ""
+"Ingen av eierne av denne kanalen kan bruke Meldinger lenger. %(name)s har vært medlem lengst og "
+"kan styre den nå."
+
+msgid ""
+"No owner of this channel can use Messages any more. You have been in it the longest, so you "
+"manage it now."
+msgstr ""
+"Ingen av eierne av denne kanalen kan bruke Meldinger lenger. Du har vært medlem lengst, så nå "
+"styrer du den."
+
 msgid "No parent (top level)"
 msgstr "Ingen overordnet (øverste nivå)"
 
@@ -15000,10 +15093,12 @@ msgstr "Vakttelefon"
 
 msgid ""
 "One author per line, in the order of the document, family name first: “Olsen, Bjørn Erik”. An "
-"organisation as it is named: “Mattilsynet”."
+"organisation as it is named: Mattilsynet; one with a comma in its name in quotation marks: "
+"“Ministry of Trade, Industry and Fisheries”."
 msgstr ""
 "Én forfatter per linje, i dokumentets rekkefølge, etternavn først: «Olsen, Bjørn Erik». En "
-"organisasjon slik den heter: «Mattilsynet»."
+"organisasjon slik den heter: Mattilsynet; en med komma i navnet i anførselstegn: «Ministry of "
+"Trade, Industry and Fisheries»."
 
 msgid ""
 "One card per unit, in the farm’s order. A card is drawn as the board says unless its row says "
@@ -15524,7 +15619,7 @@ msgstr ""
 "målt temperatur."
 
 msgid "Or start one: New message writes to one person, a channel to a group."
-msgstr "Eller start en: Ny melding skriver til én person, en kanal til en gruppe."
+msgstr "Eller start en: Ny melding går til én person, en kanal til en gruppe."
 
 msgid "Or, instead of a sample, the average weight as measured."
 msgstr "Eller, i stedet for en prøve, snittvekten som målt."
@@ -15799,6 +15894,12 @@ msgstr "Side %(number)s av %(total)s"
 #, python-format
 msgid "Page %(page)s"
 msgstr "Side %(page)s"
+
+#, python-format
+msgid "Page %(pages)s is not in the PDF, which has %(count)d page: check the page."
+msgid_plural "Page %(pages)s is not in the PDF, which has %(count)d pages: check the page."
+msgstr[0] "Side %(pages)s finnes ikke i PDF-en, som har %(count)d side: sjekk sidetallet."
+msgstr[1] "Side %(pages)s finnes ikke i PDF-en, som har %(count)d sider: sjekk sidetallet."
 
 msgid "Page label"
 msgstr "Sidetall"
@@ -18151,6 +18252,12 @@ msgstr "Vis slettede rader"
 msgid "Show earlier messages"
 msgstr "Vis tidligere meldinger"
 
+#, python-format
+msgid "Show earlier messages, %(count)s unread"
+msgid_plural "Show earlier messages, %(count)s unread"
+msgstr[0] "Vis tidligere meldinger, %(count)s ulest"
+msgstr[1] "Vis tidligere meldinger, %(count)s uleste"
+
 msgid "Show empty"
 msgstr "Vis tomme"
 
@@ -18407,6 +18514,13 @@ msgstr "Noen verdier er ikke riktige; resultatene vises igjen når de er det:"
 
 msgid "Someone at the sign-in page"
 msgstr "Noen på innloggingssiden"
+
+msgid ""
+"Someone changed the document this entry cites while you were reading it. Read both again before "
+"you review it."
+msgstr ""
+"Noen endret dokumentet denne oppføringen viser til, mens du leste den. Les begge igjen før du "
+"gjennomgår den."
 
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Noen endret denne oppføringen mens du leste den. Les den igjen før du gjennomgår den."
@@ -19929,6 +20043,9 @@ msgstr "Utslippstillatelsen til en landlokalitet"
 msgid "The document in the library the knowledge comes from."
 msgstr "Dokumentet i biblioteket kunnskapen kommer fra."
 
+msgid "The document it cites changed"
+msgstr "Dokumentet den viser til, ble endret"
+
 msgid "The dots are manual and lab samples."
 msgstr "Prikkene er manuelle prøver og laboratorieprøver."
 
@@ -20153,6 +20270,9 @@ msgstr ""
 
 msgid "The figures are right"
 msgstr "Tallene er riktige"
+
+msgid "The file has no pages: check that it is the right one, and complete."
+msgstr "Filen har ingen sider: sjekk at det er riktig fil, og at den er hel."
 
 #, python-format
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
@@ -20449,7 +20569,7 @@ msgid "The journal’s issue."
 msgstr "Tidsskriftets hefte."
 
 msgid "The journal’s volume."
-msgstr "Tidsskriftets volum."
+msgstr "Tidsskriftets årgang."
 
 msgid "The key figures"
 msgstr "Nøkkeltallene"
@@ -20877,6 +20997,9 @@ msgstr ""
 "Opprinnelse, art, stadium og utsettsdato hører til utsettet: for å endre en av dem, annuller "
 "utsettet og sett ut fisken på nytt. En endring her logges på fiskegruppen."
 
+msgid "The other members can no longer use Messages: remove them first, then leave."
+msgstr "De andre medlemmene kan ikke lenger bruke Meldinger: fjern dem først, og forlat så kanalen."
+
 #, python-format
 msgid "The outlets of %(owner)s take %(total)s %% of its outflow, not 100 %%."
 msgstr "Utløpene på %(owner)s tar %(total)s %% av utstrømmen, ikke 100 %%."
@@ -21198,6 +21321,13 @@ msgid ""
 msgstr ""
 "Spørsmålet står i registeret over spørsmål til myndighetene. Registreringen avvises til du "
 "bekrefter, og bekreftelsen loggføres."
+
+msgid ""
+"The quote was not found in the text of the PDF: check that it is copied exactly, and from this "
+"document."
+msgstr ""
+"Sitatet ble ikke funnet i teksten i PDF-en: sjekk at det er kopiert nøyaktig, og fra dette "
+"dokumentet."
 
 #, python-format
 msgid "The range %(low)s to %(high)s is outside what %(quantity)s can be: %(min)s to %(max)s."
@@ -22334,6 +22464,13 @@ msgstr "Samlet vekt (kg)"
 msgid "Theme"
 msgstr "Tema"
 
+msgid ""
+"There are tasks at the places of this experiment for people who do not see them: ask whoever "
+"plans the tasks to give them to someone who does."
+msgstr ""
+"Det er oppgaver på forsøkets plasser for personer som ikke ser dem: be den som planlegger "
+"oppgavene, gi dem til noen som ser dem."
+
 msgid "There is already a rule for this handling and species."
 msgstr "Det finnes allerede en regel for denne håndteringen og arten."
 
@@ -22483,6 +22620,14 @@ msgid ""
 msgstr ""
 "Disse resultatene gjelder verdiene før den siste endringen din: serveren har ikke svart. Den "
 "spørres på nytt automatisk, og dosene er skjult til den svarer."
+
+#, python-format
+msgid ""
+"These tasks at the places of this experiment are for people who do not see them: %(tasks)s. Give "
+"them to someone who does."
+msgstr ""
+"Disse oppgavene på forsøkets plasser er for personer som ikke ser dem: %(tasks)s. Gi dem til noen"
+" som ser dem."
 
 msgid "These warnings name confidential work that is not shared with you."
 msgstr "Disse advarslene nevner konfidensielt arbeid som ikke er delt med deg."
@@ -22689,6 +22834,13 @@ msgstr ""
 msgid "This leave type is no longer offered."
 msgstr "Denne permisjonstypen tilbys ikke lenger."
 
+msgid ""
+"This line is no longer on the checklist: the list was changed meanwhile. Nothing was ticked; look"
+" at the list as it is now."
+msgstr ""
+"Dette punktet er ikke lenger på sjekklisten: listen ble endret i mellomtiden. Ingenting ble "
+"krysset av; se på listen slik den er nå."
+
 #, python-format
 msgid "This liner is %(low)s to %(high)s mm thick."
 msgstr "Denne duken er %(low)s til %(high)s mm tykk."
@@ -22868,6 +23020,13 @@ msgstr "Denne tabellen peker på"
 #, python-format
 msgid "This task is already %(status)s."
 msgstr "Denne oppgaven er allerede %(status)s."
+
+msgid ""
+"This task is no longer there: it was deleted, or its recurring task was changed and planned "
+"again. Nothing was saved; look in the list for the task as it is now."
+msgstr ""
+"Denne oppgaven finnes ikke lenger: den ble slettet, eller den gjentakende oppgaven ble endret og "
+"planlagt på nytt. Ingenting ble lagret; se i listen etter oppgaven slik den er nå."
 
 msgid "This task is open already."
 msgstr "Denne oppgaven er allerede åpen."
@@ -23565,11 +23724,11 @@ msgid "Unresolved old courses"
 msgstr "Uavklarte gamle behandlinger"
 
 msgid ""
-"Untick to pause it: its tasks from today on that nobody has started are removed, and none are "
+"Untick to pause it: its tasks from today on that nobody has touched are removed, and none are "
 "made until it is ticked again."
 msgstr ""
-"Fjern krysset for å sette den på pause: oppgavene fra i dag som ingen har startet, fjernes, og "
-"ingen nye lages før den krysses av igjen."
+"Fjern krysset for å sette den på pause: oppgavene fra i dag som ingen har rørt, fjernes, og ingen"
+" nye lages før den krysses av igjen."
 
 msgid "Until"
 msgstr "Til og med"
@@ -27042,6 +27201,10 @@ msgstr "planer"
 
 msgid "platform settings"
 msgstr "plattforminnstillinger"
+
+#, python-format
+msgid "pp. %(pages)s"
+msgstr "s. %(pages)s"
 
 #, python-format
 msgid "prescription %(number)s"

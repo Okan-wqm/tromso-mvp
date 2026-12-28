@@ -473,7 +473,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 192 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 195 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -482,7 +482,7 @@ Who did what to which record, with old and new values.
 | user_id | integer | yes | auth_user (DO_NOTHING) | system: written by core.audit when the change is saved | alarms, core, experiments, farm/resources, hr, sensors | core, farm/resources, sensors |
 | user_name | varchar(150) |  |  | system: written by core.audit when the change is saved | core | core |
 | action | varchar(10) |  |  | system: written by core.audit when the change is saved | config, core, core/management/commands, crud, experiments, farm, farm/management/commands, farm/models, inventory, monitoring, reports, sensors, tasks | config, core, crud, experiments, farm, inventory, monitoring, reports, sensors, tasks |
-| entity_type | varchar(50) |  |  | system: written by core.audit when the change is saved | core, reports, sensors | core, sensors |
+| entity_type | varchar(50) |  |  | system: written by core.audit when the change is saved | core, knowledge, reports, sensors | core, sensors |
 | entity_id | varchar(64) |  |  | system: written by core.audit when the change is saved | core, farm/management/commands | core |
 | entity_label | varchar(255) |  |  | system: written by core.audit when the change is saved | core, core/management/commands | core |
 | changes | jsonb |  |  | system: written by core.audit when the change is saved | alarms, config, core, farm/management/commands, farm/models, sensors-ingest/src | config, core |
@@ -507,7 +507,7 @@ Who read which confidential record, when and how: the one read log (the activity
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | at | timestamp with time zone |  |  | system: written by core.sealing.log_access when the record is read | core |  |
-| user_id | integer | yes |  | system: written by core.sealing.log_access when the record is read | alarms, core, core/management/commands, experiments, farm/feeding, hr, hr/models, hr/resources, messaging | alarms, core, experiments, farm/feeding, hr, hr/resources |
+| user_id | integer | yes |  | system: written by core.sealing.log_access when the record is read | alarms, core, core/management/commands, experiments, farm/feeding, hr, hr/models, hr/resources, messaging | alarms, core, experiments, farm/feeding, hr, hr/resources, messaging |
 | user_name | varchar(150) |  |  | system: written by core.sealing.log_access when the record is read | core |  |
 | kind | varchar(8) |  |  | system: written by core.sealing.log_access when the record is read | core |  |
 | entity_type | varchar(64) |  |  | system: written by core.sealing.log_access when the record is read | core, experiments | experiments |
@@ -793,7 +793,7 @@ A group of replicates that get the same level of every factor.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Research › experiment_groups
 - **forms**: `GroupRowForm`
 - **constraints**: uq_experiment_groups_name_live (unique: name, experiment); uq_experiment_groups_id_experiment (unique: id, experiment); chk_experiment_groups_role (check)
-- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py` and 11 more
+- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -856,7 +856,7 @@ A person of the experiment's team, with their part.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Research › experiment_members
 - **forms**: `MemberForm`, `MemberForm`
 - **constraints**: uq_experiment_members_user (unique: experiment, user); uq_experiment_members_lead (unique: experiment); chk_experiment_members_role (check); chk_experiment_members_window (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `farm/tests/test_migration_withdrawal_words.py` and 27 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `farm/tests/test_migration_withdrawal_words.py` and 28 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -912,7 +912,7 @@ A tank booked to a replicate for a range of days, both included, on the site's c
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Research › experiment_replicate_units
 - **forms**: `PlaceRowForm`
 - **constraints**: chk_experiment_placements_period (check); excl_replicate_units_unit (exclusion: unit, from_on, until_on)
-- **tests that mention it**: `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py`, `experiments/tests/test_access.py` and 27 more
+- **tests that mention it**: `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py`, `experiments/tests/test_access.py` and 28 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -944,7 +944,7 @@ One experimental unit of a group, numbered within it.
 - **how it works**: One slot for each of the group's replicates; a slot holding tanks is never removed. Saved with the experiment's design on the Design tab (services.save_design), logged as one "Design" entry of the experiment; a row the design no longer has is deleted with the delete plan, and a started design cannot change.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Research › experiment_replicates
 - **constraints**: uq_experiment_replicates_number_live (unique: group, number); chk_experiment_replicates_number (check)
-- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py` and 13 more
+- **tests that mention it**: `core/test_world.py`, `inventory/tests/test_feed_plan.py`, `experiments/tests/__init__.py` and 14 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1003,7 +1003,7 @@ A trial of one species on one site: its design, its allocation and its dates; al
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Research › experiments
 - **forms**: `ExperimentForm`, `AudienceForm`
 - **constraints**: uq_experiments_code (unique: code); chk_experiments_code (check); chk_experiments_status (check); chk_experiments_audience (check); chk_experiments_approval (check); chk_experiments_endpoint (check); chk_experiments_duration (check); chk_experiments_template (check); chk_experiments_started (check); chk_experiments_allocation (check); chk_experiments_allocation_deal (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 41 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_entry_key.py` and 42 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1861,7 +1861,7 @@ A production unit within a site: a hatchery hall, a nursery, a grow-out unit.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › production_departments
 - **forms**: `ProductionDepartmentForm`
 - **constraints**: uq_production_departments_code_live (unique: code); uq_production_departments_site_name_live (unique: site, name); chk_production_departments_capacity (check); chk_production_departments_live_on_a_site (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 96 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_world.py` and 98 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1984,7 +1984,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 154 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 156 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2338,7 +2338,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 | code | varchar(20) |  |  | SystemForm › Details | alarms, experiments, farm, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks |
 | type | varchar(20) |  |  | SystemForm › Details | farm, farm/models, farm/resources, monitoring, monitoring/cards | the read page of systems, farm, farm/resources, monitoring, monitoring/cards |
 | water_flow | varchar(20) |  |  | SystemForm › Details | farm, farm/models, farm/resources | the read page of systems, farm, farm/resources |
-| status | varchar(20) |  |  | SystemForm › Details | alarms, config, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, sensors, tasks | the read page of systems, config, experiments, farm, farm/resources, farm/water, sensors |
+| status | varchar(20) |  |  | SystemForm › Details | alarms, config, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, sensors, tasks | the read page of systems, config, experiments, farm, farm/resources, farm/water, sensors, tasks |
 | description | varchar(1000) |  |  | SystemForm › Details | farm/resources | the read page of systems, farm/resources |
 | total_volume_m3 | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources | the read page of systems, farm, farm/resources |
 | max_biomass_kg | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources, farm/stock | the read page of systems, farm, farm/resources, farm/stock |
@@ -2355,7 +2355,7 @@ A unit fish are held in: a tank, a pond or a cage.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 138 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 139 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3458,7 +3458,7 @@ The text of one page of a document's PDF, as read from it (knowledge.extraction)
 - **how it works**: Written when a file is saved on the Library tab; what the search finds and what AI agents will read.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Knowledge › document_pages
 - **constraints**: uq_document_pages_number (unique: document, number); chk_document_pages_number (check)
-- **tests that mention it**: `knowledge/tests/test_documents.py`
+- **tests that mention it**: `knowledge/tests/test_documents.py`, `knowledge/tests/test_search.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3499,7 +3499,7 @@ An article, report, book, guideline or regulation in the library: its reference 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › documents
 - **forms**: `DocumentForm`
 - **constraints**: uq_documents_doi_live (unique: doi); chk_documents_title (check); chk_documents_authors (check); chk_documents_year (check); chk_documents_doi (check); chk_documents_url (check); chk_documents_language (check); chk_documents_topics (check); chk_documents_text_status (check); chk_documents_file (check); chk_documents_text_error (check); chk_documents_page_count (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 9 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 11 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3544,7 +3544,7 @@ A piece of knowledge in a person's own words, with its source: "In Atlantic salm
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › knowledge_entries
 - **forms**: `KnowledgeEntryForm`
 - **constraints**: chk_knowledge_entries_statement (check); chk_knowledge_entries_topics (check); chk_knowledge_entries_topics_not_empty (check); chk_knowledge_entries_source_kind (check); chk_knowledge_entries_document_source (check); chk_knowledge_entries_external_source (check); chk_knowledge_entries_expert_source (check); chk_knowledge_entries_quote (check); chk_knowledge_entries_url (check); chk_knowledge_entries_review (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_reads.py`, `core/tests_workspaces.py` and 6 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_newlook_reads.py`, `core/tests_workspaces.py` and 8 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3700,7 +3700,7 @@ A message: its author (a participant of the same conversation, a database rule),
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | conversation_id | uuid |  | conversations (PROTECT) | system: the conversation the message is posted to | config, messaging | config, messaging |
-| author_id | uuid |  | conversation_participants (PROTECT) | system: the sender, as a participant of the conversation | messaging | messaging |
+| author_id | uuid |  | conversation_participants (PROTECT) | system: the sender, as a participant of the conversation | messaging, tasks | messaging, tasks |
 | body | varchar(4000) |  |  | MessageForm | config, messaging, monitoring, sensors-ingest/src | config, messaging, monitoring |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
@@ -4763,7 +4763,7 @@ A line of a task's checklist and whether it is done, by whom and when (plain row
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Tasks › task_checklist_items
 - **forms**: `TaskChecklistItemForm`, `TaskChecklistItemForm`
 - **constraints**: chk_task_checklist_text (check); chk_task_checklist_done (check)
-- **tests that mention it**: `core/test_world.py`, `tasks/tests/test_models.py`, `tasks/tests/test_pages.py` and 2 more
+- **tests that mention it**: `core/test_world.py`, `tasks/tests/test_models.py`, `tasks/tests/test_pages.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4810,7 +4810,7 @@ A recurring task: the rule that plans a task at one place for its people, every 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Tasks › task_series
 - **forms**: `TaskSeriesForm`
 - **constraints**: chk_task_series_one_place (check); chk_task_series_title (check); chk_task_series_category (check); chk_task_series_priority (check); chk_task_series_frequency (check); chk_task_series_interval (check); chk_task_series_weekdays (check); chk_task_series_weekly (check); chk_task_series_monthly (check); chk_task_series_ends_after_start (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_logged_fields.py`, `core/tests_panel_next.py` and 10 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_logged_fields.py`, `core/tests_panel_next.py` and 13 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4893,7 +4893,7 @@ A job at one place for one or more people, due on a day on the clock of the plac
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Tasks › tasks
 - **forms**: `TaskForm`
 - **constraints**: chk_tasks_one_place (check); chk_tasks_title (check); chk_tasks_category (check); chk_tasks_priority (check); chk_tasks_status (check); chk_tasks_started (check); chk_tasks_in_progress_started (check); chk_tasks_open_not_started (check); chk_tasks_done (check); chk_tasks_cancelled (check); chk_tasks_occurrence (check); uq_tasks_series_occurrence (unique: series, occurrence_date)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 22 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_formpanels.py` and 25 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4921,6 +4921,7 @@ A job at one place for one or more people, due on a day on the clock of the plac
 | batch_id | uuid | yes | batches (DO_NOTHING) | TaskForm › Where | config, monitoring, tasks | the read page of tasks, config, monitoring, tasks |
 | series_id | uuid | yes | task_series (DO_NOTHING) | system: the recurring task that planned it; none for a task made by hand | tasks | tasks |
 | occurrence_date | date | yes |  | system: not editable: set by the code | tasks | tasks |
+| touched_at | timestamp with time zone | yes |  | system: not editable: set by the code | tasks |  |
 | started_at | timestamp with time zone | yes |  | system: not editable: set by the code | tasks | tasks |
 | started_by_id | integer | yes | auth_user (PROTECT) | system: not editable: set by the code | tasks | tasks |
 | completed_at | timestamp with time zone | yes |  | system: not editable: set by the code | tasks | tasks |

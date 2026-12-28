@@ -4992,6 +4992,7 @@
           "why": "written by core.audit when the change is saved",
           "read_by": [
             "core",
+            "knowledge",
             "reports",
             "sensors"
           ],
@@ -5273,6 +5274,7 @@
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
+        "knowledge/tests/test_source_changes.py",
         "messaging/tests/test_services.py",
         "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_draws.py",
@@ -5295,6 +5297,7 @@
         "reports/tests/test_take_away_once.py",
         "reports/tests/test_twice_at_once.py",
         "reports/tests/test_voided_events.py",
+        "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_private_text.py",
         "tasks/tests/test_reopen_keeps.py",
@@ -5338,6 +5341,7 @@
         "experiments/tests/test_sealed_restore.py",
         "experiments/tests/test_sharing.py",
         "experiments/tests/test_start.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "monitoring/tests/test_boards.py",
         "monitoring/tests/test_designer.py",
         "monitoring/tests/test_pages.py",
@@ -5430,7 +5434,8 @@
             "experiments",
             "farm/feeding",
             "hr",
-            "hr/resources"
+            "hr/resources",
+            "messaging"
           ],
           "unread": "",
           "unseen": ""
@@ -9245,6 +9250,7 @@
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/world.py",
         "alarms/tests/test_open_alarms.py"
@@ -9978,6 +9984,7 @@
         "experiments/tests/test_seal_budget.py",
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_withdrawal_words_stored.py",
@@ -10797,6 +10804,7 @@
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_survival.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_write_paths_sealed.py",
@@ -11120,6 +11128,7 @@
         "experiments/tests/test_places_sealed.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_start.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/world.py",
         "alarms/tests/test_open_alarms.py"
@@ -12360,6 +12369,7 @@
         "experiments/tests/test_sharing.py",
         "experiments/tests/test_start.py",
         "experiments/tests/test_survival.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_triggers.py",
         "experiments/tests/test_university.py",
         "experiments/tests/test_viewer_without_id.py",
@@ -25320,6 +25330,8 @@
         "inventory/tests/test_pages.py",
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
+        "tasks/tests/test_migration_touched.py",
+        "tasks/tests/test_races.py",
         "hr/tests/helpers_people.py",
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
@@ -27868,7 +27880,9 @@
         "reports/tests/test_told_diagnosis.py",
         "reports/tests/test_wrong_number.py",
         "tasks/tests/__init__.py",
+        "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_pages.py",
+        "tasks/tests/test_races.py",
         "tasks/tests/test_read.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_attendance.py",
@@ -33243,7 +33257,8 @@
             "farm",
             "farm/resources",
             "farm/water",
-            "sensors"
+            "sensors",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -35290,6 +35305,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_lots.py",
+        "messaging/tests/test_pages.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
         "inventory/tests/test_pages.py",
@@ -51262,7 +51278,8 @@
         "left_out": false
       },
       "tests": [
-        "knowledge/tests/test_documents.py"
+        "knowledge/tests/test_documents.py",
+        "knowledge/tests/test_search.py"
       ]
     },
     {
@@ -52204,10 +52221,12 @@
         "farm/tests/story_ch12b.py",
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_source.py",
+        "knowledge/tests/test_citation.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "knowledge/tests/test_search.py",
+        "knowledge/tests/test_source_changes.py",
         "inventory/tests/test_words.py"
       ]
     },
@@ -52931,11 +52950,13 @@
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch12b.py",
+        "knowledge/tests/test_citation.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
         "knowledge/tests/test_search.py",
-        "knowledge/tests/test_services.py"
+        "knowledge/tests/test_services.py",
+        "knowledge/tests/test_source_changes.py"
       ]
     },
     {
@@ -54197,10 +54218,12 @@
           "how": "system",
           "why": "the sender, as a participant of the conversation",
           "read_by": [
-            "messaging"
+            "messaging",
+            "tasks"
           ],
           "shown_at": [
-            "messaging"
+            "messaging",
+            "tasks"
           ],
           "unread": "",
           "unseen": ""
@@ -68627,6 +68650,7 @@
         "core/test_world.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
+        "tasks/tests/test_races.py",
         "tasks/tests/test_series.py",
         "experiments/tests/world.py"
       ]
@@ -69619,11 +69643,14 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch12b.py",
+        "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_pages_only_read.py",
         "tasks/tests/test_private_text.py",
+        "tasks/tests/test_races.py",
         "tasks/tests/test_series.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "monitoring/tests/test_render.py"
       ]
     },
@@ -70523,6 +70550,23 @@
           "unseen": ""
         },
         {
+          "name": "touched_at",
+          "field": "touched_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code",
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "started_at",
           "field": "started_at",
           "type": "timestamp with time zone",
@@ -70916,15 +70960,18 @@
         "farm/tests/story_ch12b.py",
         "tasks/tests/__init__.py",
         "tasks/tests/test_dialogs_next.py",
+        "tasks/tests/test_migration_touched.py",
         "tasks/tests/test_models.py",
         "tasks/tests/test_pages.py",
         "tasks/tests/test_pages_only_read.py",
         "tasks/tests/test_private_text.py",
+        "tasks/tests/test_races.py",
         "tasks/tests/test_read.py",
         "tasks/tests/test_series.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_oversee.py",
+        "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_university.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_golden.py",

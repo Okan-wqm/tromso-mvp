@@ -28,6 +28,8 @@ function show(name: string, moment = ''): void {
   if (!host || !notice?.hidden) return;
   const at = notice.querySelector('[data-at]');
   if (at) at.textContent = moment;
+  const back = notice.querySelector<HTMLAnchorElement>('a[data-back]');       // the sign-in, and then this page as it now is
+  if (back) back.search = `?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
   host.hidden = notice.hidden = false;
 }
 

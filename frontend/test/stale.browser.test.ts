@@ -94,12 +94,14 @@ test('a page says when what it shows is old', { skip: skipWithout(BROWSERS) }, a
       assert.equal(await printed(tab, '#board'), '');
     });
     await check('signed out: said on the part and over the page, with the way back in', async (tab) => {
+      await tab.evaluate(() => { history.replaceState(null, '', '?tab=water&unit=2'); });      // the page as it is now, not as it was asked for
       how = 'signedout';
       await state(tab, '#board', 'gone');
       assert.equal(await printed(tab, '#board'), 'Signed out, or no longer available');
       assert.deepEqual(await notices(tab), ['You are signed out, and this page is no longer updated. Sign in']);
       await tab.click('#page-old a:visible');
       await tab.waitForURL('**/accounts/login/**', { timeout: 5000 });
+      assert.match(new URL(tab.url()).searchParams.get('next') ?? '', /\?tab=water&unit=2$/);
     });
     await check('a part the person may no longer read is not a sign-out', async (tab) => {
       how = 'forbidden';
@@ -125,6 +127,8 @@ test('a page says when what it shows is old', { skip: skipWithout(BROWSERS) }, a
       await tab.clock.runFor('01:00:00');
       assert.deepEqual(await notices(tab),
         ['This page may show what was true on another day. It was opened: 27.12.2026 22:10. Load it again']);
+      await Promise.all([tab.waitForNavigation({ timeout: 10000 }), tab.click('[data-old="day"] a')]);
+      assert.deepEqual(await notices(tab), []);
       await tab.close();
     });
   } finally {

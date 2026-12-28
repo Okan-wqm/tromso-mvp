@@ -125,8 +125,8 @@
       <main class="content" id="content" tabindex="-1" data-measure="{% block measure %}fluid{% endblock %}">
         <div class="flash-list" id="page-old" hidden data-stale="{% trans "Not updated since %s" %}" data-gone="{% trans "Signed out, or no longer available" %}">{% comment %} What
            a page says when what it shows is old (frontend/stale.ts). {% endcomment %}
-          <p class="flash flash-error" role="alert" data-old="signedout" hidden>{% trans "You are signed out, and this page is no longer updated." %} <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% trans "Sign in" %}</a></p>
-          <p class="flash flash-warning" role="alert" data-old="day" hidden>{% trans "This page may show what was true on another day. It was opened:" %} <span data-at></span>. <a href="{{ request.get_full_path }}">{% trans "Load it again" %}</a></p>
+          <p class="flash flash-error" role="alert" data-old="signedout" hidden>{% trans "You are signed out, and this page is no longer updated." %} <a href="{% url 'login' %}" data-back>{% trans "Sign in" %}</a></p>
+          <p class="flash flash-warning" role="alert" data-old="day" hidden>{% trans "This page may show what was true on another day. It was opened:" %} <span data-at></span>. <a href="">{% trans "Load it again" %}</a></p>
         </div>
         {% if request.unsaved %}{% comment %} Back from the sign-in a form sent after its
            session ended led to: nothing of it was saved (REVIEW-1 M6, core.middleware.SignInRequiredMiddleware); on

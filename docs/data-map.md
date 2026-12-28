@@ -35,13 +35,13 @@ What a person wrote about the alarm they acknowledged (what they found or did), 
 - **how it works**: A correction is a new row that replaces the last one and says why.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_acknowledgement_notes
 - **constraints**: uq_alarm_acknowledgement_notes_first (unique: acknowledgement); chk_alarm_acknowledgement_notes_note (check); chk_alarm_acknowledgement_notes_why (check)
-- **tests that mention it**: `experiments/tests/test_alarm_note_sealed.py`, `alarms/tests/test_acknowledge_note.py`
+- **tests that mention it**: `core/test_datamap.py`, `experiments/tests/test_alarm_note_sealed.py`, `alarms/tests/test_acknowledge_note.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | acknowledgement_id | bigint |  | alarm_acknowledgements (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms, sensors-ingest/src | alarms |
-| note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms |  |
+| note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | written_at | timestamp with time zone |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | replaces_id | bigint | yes | alarm_acknowledgement_notes (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | why | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, sensors-ingest/src, templates | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
@@ -496,7 +496,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 213 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 214 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -508,7 +508,7 @@ Who did what to which record, with old and new values.
 | entity_type | varchar(50) |  |  | system: written by core.audit when the change is saved | core, experiments, knowledge, reports, sensors | core, experiments, sensors |
 | entity_id | varchar(64) |  |  | system: written by core.audit when the change is saved | core, farm/management/commands | core |
 | entity_label | varchar(255) |  |  | system: written by core.audit when the change is saved | core, core/management/commands, experiments | core, experiments |
-| changes | jsonb |  |  | system: written by core.audit when the change is saved | alarms, config, core, experiments, farm/management/commands, farm/models, sensors-ingest/src | config, core, experiments |
+| changes | jsonb |  |  | system: written by core.audit when the change is saved | alarms, config, core, experiments, farm/management/commands, farm/models, hr, sensors-ingest/src | config, core, experiments |
 | severity | varchar(10) |  |  | system: written by core.audit when the change is saved | alarms, core | core |
 | works | varchar(64)[] |  |  | system: not editable: set by the code | core, sensors-ingest/src | core |
 
@@ -678,7 +678,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
 - **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_feeding_ack_percent (check); chk_platform_settings_weigh_soon_days (check); chk_platform_settings_weigh_now_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_unusual_dose_percent (check); chk_platform_settings_report_weighing_days (check); chk_platform_settings_duty_soon_days (check); chk_platform_settings_task_ahead_days (check); chk_platform_settings_oxygen_tolerance_pct (check); chk_platform_settings_salted_window_days (check); chk_platform_settings_salted_spread_hours (check); chk_platform_settings_device_offline_intervals (check); chk_platform_settings_sea_unit_max_fish (check); chk_platform_settings_fallow_months (check); chk_platform_settings_cage_max_density (check); chk_platform_settings_chitin_months (check); chk_platform_settings_weigh_order (check); chk_platform_settings_salted (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 44 more
+- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 45 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1190,7 +1190,7 @@ A system a piece of equipment serves, and how: whether it is the equipment's pri
 | id | bigint |  |  | system: primary key |  | the read page of equipment |
 | equipment_id | uuid |  | equipment (CASCADE) | EquipmentForm.systems |  | the read page of equipment |
 | system_id | uuid |  | systems (CASCADE) | EquipmentForm.systems, EquipmentForm.systems |  | the read page of equipment |
-| is_primary | boolean |  |  | EquipmentForm.systems | farm/models, farm/resources | the read page of equipment, farm/resources |
+| is_primary | boolean |  |  | EquipmentForm.systems | farm, farm/models, farm/resources | the read page of equipment, farm, farm/resources |
 | role | varchar(50) |  |  | EquipmentSystemForm, EquipmentForm.systems | farm/resources, farm/water | the read page of equipment, farm/resources, farm/water |
 | criticality | smallint |  |  | EquipmentSystemForm, EquipmentForm.systems | farm/resources | the read page of equipment, farm/resources |
 
@@ -2244,8 +2244,8 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 | id | bigint |  |  | system: primary key |  |  |
 | operation_id | uuid |  | stock_operations (CASCADE) | system: the operation the line belongs to | core, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | core, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | batch_id | uuid |  | batches (PROTECT) | MortalityForm, CullForm, WeighingForm, TransferForm, GradingForm, HarvestForm, DeliveryForm, EscapeForm, CountCorrectionForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock |
-| unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
-| kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
+| unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
+| kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | count_delta | integer |  |  | MortalityForm.count, CullForm.count, LegForm.count, OutputForm.count, HarvestForm.count, DeliveryForm.count, EscapeForm.count, CountCorrectionForm.count, InputLineForm.count | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports, reports/compute |
 | avg_weight_g | numeric(12, 4) | yes |  | WeighingForm, OutputForm | experiments, farm, farm/feeding, farm/harvest, farm/management/commands, farm/models, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
 | measured_weight_kg | numeric(14, 3) | yes |  | MortalityForm, HarvestForm, DeliveryForm | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute |
@@ -3237,15 +3237,15 @@ The one row of scheduling limits and defaults (rest, breaks, daily and weekly ho
 
 One person’s plan for one day: the shift they start that day, or none for planned off.
 
-- **create**: plans tab (`/hr/schedule/new/`); hr.views.plan (`/production/team/schedule/plan/`, `/hr/schedule/plan/`)
+- **create**: plans tab (`/hr/schedule/new/`); hr.views.plan (`/production/team/schedule/plan/`, `/hr/schedule/plan/`); hr.views.copy_week (`/production/team/schedule/copy/`, `/hr/schedule/copy/`)
 - **edit**: plans tab (`/hr/schedule/<uuid:pk>/`); hr.views.plan (`/production/team/schedule/plan/`, `/hr/schedule/plan/`)
 - **delete**: plans tab (`/hr/schedule/<uuid:pk>/delete/`); hr.views.plan (`/production/team/schedule/plan/`, `/hr/schedule/plan/`)
 - **read**: plans tab (`/hr/schedule/`, `/hr/schedule/<uuid:pk>/view/`)
-- **how it works**: A cell is planned on its own dialog (hr.services.plan_day) or in a batch (hr.services.plan_shifts): all cells or none, by the same rules.
+- **how it works**: A cell is planned on its own dialog (hr.services.plan_day), in a batch (hr.services.plan_shifts) or by copying a week to empty days (hr.services.copy_week): all cells or none, by the same rules.
 - **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › shift_assignments (never shown: note)
 - **forms**: `ShiftAssignmentForm`
 - **constraints**: uq_shift_assignments_employee_day (unique: employee, day)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 33 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 34 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3275,7 +3275,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › shifts
 - **forms**: `ShiftForm`
 - **constraints**: uq_shifts_code_live (unique: code); chk_shifts_code (check); chk_shifts_span (check); chk_shifts_break (check); chk_shifts_grace (check); chk_shifts_tone (check); chk_shifts_status (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 37 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 38 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4888,15 +4888,15 @@ A note on a task by a person who can read it: part of the task's record, never e
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Tasks › task_notes
 - **forms**: `NoteForm`
 - **constraints**: chk_task_notes_body (check); chk_task_notes_kind (check)
-- **tests that mention it**: `farm/tests/story_ch12b.py`, `tasks/tests/test_erased_words.py`, `tasks/tests/test_models.py` and 5 more
+- **tests that mention it**: `core/test_datamap.py`, `farm/tests/story_ch12b.py`, `tasks/tests/test_erased_words.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | task_id | uuid |  | tasks (CASCADE) | system: the task the note is added to | tasks | tasks |
-| author_id | integer |  | auth_user (PROTECT) | system: the person who adds it | tasks |  |
-| body | varchar(4000) |  |  | NoteForm | tasks |  |
-| kind | varchar(20) |  |  | system: note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen) |  |  |
+| author_id | integer |  | auth_user (PROTECT) | system: the person who adds it | tasks | tasks |
+| body | varchar(4000) |  |  | NoteForm | tasks | tasks |
+| kind | varchar(20) |  |  | system: note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen) | tasks | tasks |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 
 <a id="taskstaskseries"></a>

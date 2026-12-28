@@ -7061,6 +7061,15 @@ and the reach of the day, so a lead's delete of their own plan is a 403 however 
 planned day is read on the clock, and with
 the holidays, of the site the person is placed on that day (`hr.read.planned_shifts`), in the save and in the grid.
 
+**Copy this week** (`/hr/schedule/copy/?week=`, beside the week's name, for who may add a plan; the schedule's department filter
+goes with it) plans another week like the one shown: `hr.services.week_copy` works out what would be planned, `copy_week` writes it
+through the same one writer as a batch (the same rules, reach, limit of days and log). Only days without a plan are filled; a
+shift, and a planned day off, goes to the same weekday; notes are not copied. The page shows first, for the week chosen, each
+person with how many days, what is left out and why (a plan is there already, a shift no longer in use, a person not the viewer's
+to plan or not employed then) and what the rules say of the plan it would make. A person the rules stop (a day of approved
+leave, a rest set to block) is not ticked, and what is ticked is copied whole or not at all: a day planned meanwhile refuses the
+copy instead of being written over. Nobody copies their own week.
+
 ### Time & shifts › Leave requests (`/hr/leave/`) and Leave types
 
 **Leave types** (`/hr/settings/leave-types/`, no menu line, reached from Scheduling settings, which lists them and

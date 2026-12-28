@@ -29,9 +29,9 @@ SCREENS = {
     ),
     'ShiftAssignment': Screen(
         restore=RESTORE,
-        create=(views.plan,), edit=(views.plan,), delete=(views.plan,),
-        note='A cell is planned on its own dialog (hr.services.plan_day) or in a batch (hr.services.plan_shifts): all '
-             'cells or none, by the same rules.',
+        create=(views.plan, views.copy_week), edit=(views.plan,), delete=(views.plan,),
+        note='A cell is planned on its own dialog (hr.services.plan_day), in a batch (hr.services.plan_shifts) or by copying a '
+             'week to empty days (hr.services.copy_week): all cells or none, by the same rules.',
     ),
     'AttendanceRecord': Screen(
         restore=RESTORE,

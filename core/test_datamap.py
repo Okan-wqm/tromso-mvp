@@ -145,6 +145,16 @@ class DataMapTests(SimpleTestCase):
         said = readers.readings()['templates/crud/_read_parts.html'].said
         self.assertEqual({word for word in said if word.endswith('.html')}, {'crud/_read_parts.html'})
 
+    def test_a_last_word_two_tables_share_leads_to_the_one_of_the_files_own_app(self):
+        """A task's note and the note on an alarm's acknowledgement both end in `note`: each is seen on its own app's page."""
+        from alarms.models import AcknowledgementNote
+        from tasks.models import TaskNote
+        task_note = readers.pages(readers.of(TaskNote, TaskNote._meta.get_field('body')))
+        self.assertIn('templates/tasks/_task_drawer.html', task_note)
+        self.assertEqual([path for path in task_note if path.startswith(('alarms/', 'templates/alarms/'))], [])
+        self.assertIn('templates/alarms/alarm_detail.html',
+                      readers.pages(readers.of(AcknowledgementNote, AcknowledgementNote._meta.get_field('note'))))
+
     def test_a_reader_is_a_file_that_takes_the_value(self):
         def names(text, path='farm/stock/read.py'):
             reading = readers.Reading()

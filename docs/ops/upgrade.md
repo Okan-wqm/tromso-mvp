@@ -42,7 +42,7 @@ dc up -d                                                           # 6. release 
 dc logs release                                                    #    "release: done"
 dc ps                                                              # 7. every service healthy
 sh scripts/check-roles.sh                                          # 8. the roles hold on the new tables
-dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W008, alarms.W001, W002
+dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W008, alarms.W001, W002, sensors.W003, W004
 ```
 
 **The first release whose proxy sends the library's PDFs** (`DJANGO_MEDIA_PROXY_PATH` in `deploy/compose.yml`) asks nothing
@@ -77,6 +77,13 @@ write those tables). The alarm worker runs the same check, on a thread of its ow
 hour, repairs what it finds and raises a critical alarm "The alarm queues were out of step" when it had to: a warning
 here that the worker has not yet repaired is repaired within the hour; run the statements by hand only with the worker
 stopped.
+
+Two warnings of the sensors are for a person to put right, once, before the readings can be trusted to arrive:
+sensors.W004 names the connections whose password file is not called `mqtt_...` (the ingest no longer reads such a file, so
+their devices send nothing: name the Docker secret so and write that name in Sensors › Connections), and sensors.W003 the
+devices whose topics can name the same message although they sign in differently (change one of the two topics, then
+`manage.py sensor_broker_sync`). The upgrade rehearsal (`scripts/upgrade_rehearsal.py settle`) does the first as it says
+and then asks for quiet.
 
 `check-roles.sh` names what a farm made by an earlier release lacks, set once by hand as the superuser (the release step is
 the owner and cannot): the two transaction limits, and the functions no runtime role may call

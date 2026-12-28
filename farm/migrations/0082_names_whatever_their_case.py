@@ -13,18 +13,19 @@ SITE = 'uq_sites_name_live'
 DEPARTMENT = 'uq_production_departments_site_name_live'
 SITE_TAKEN = 'Another site already uses this name.'
 DEPARTMENT_TAKEN = 'This site already has a production department with this name.'
-NAMES = (('sites', '1', 'Sites'), ('production_departments', 'site_id', 'Production departments'))
+# (table, what makes a name one, what the message calls the table)
+NAMES = (('sites', 'lower(name)', 'Sites'), ('production_departments', 'site_id, lower(name)', 'Production departments'))
 
 
 def preflight(connection):
     """[a sentence for each name two or more live sites, or departments of one site, have but for their capitals]."""
     found, there = [], connection.introspection.table_names()
     with connection.cursor() as cursor:
-        for table, within, where in NAMES:
+        for table, one, where in NAMES:
             if table not in there:            # a new database, asked before its first release
                 continue
             cursor.execute(f'SELECT array_agg(name::text ORDER BY code) FROM {table} WHERE NOT is_deleted '
-                           f'GROUP BY {within}, lower(name) HAVING count(*) > 1 ORDER BY min(code)')
+                           f'GROUP BY {one} HAVING count(*) > 1 ORDER BY min(code)')
             found += [f'{where}: {" and ".join(names)} are one name but for their capitals: rename all but one of them.'
                       for (names,) in cursor.fetchall()]
     return found

@@ -130,8 +130,9 @@ def make_unit(code, department, kind='tank', status=Status.PREPARING, **fields):
                  'max_density_kg_m3': 50},
         'pond': {'pond_type': 'earthen', 'surface_area_m2': 1000, 'depth': Decimal('1.5'), 'max_density_kg_m3': 2},
     }[kind]
+    water = 'saltwater' if department.site.type == 'sea_cage' else 'freshwater'          # the water a sea site's units hold
     unit = Tank.objects.create(name=f'Unit {code}', code=code, kind=kind, production_department=department,
-                               water_type='freshwater', status=status, **{**measures, **fields})
+                               status=status, **{**measures, 'water_type': water, **fields})
     unit.refresh_from_db()
     return unit
 
@@ -951,7 +952,7 @@ class DialogTests(StockTestCase):
         response = self.post(url, self.input_data([(self.t2, 5000)], **{**own, 'origin': 'wild'}, provenance='farmed'))
         self.assertEqual(response.context['form'].errors['provenance'],
                          ['Fish of the own hatchery are farmed, fish caught in the wild wild-caught.'])
-        lumpfish = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks', freshwater=False,
+        lumpfish = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks',
                                 cleaner_fish_type='lumpfish')
         response = self.post(url, self.input_data([(self.t2, 5000)], species=str(lumpfish.pk)))
         message = ['Farmed or wild-caught? The cleaner-fish report asks it of every cleaner fish.']

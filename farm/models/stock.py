@@ -244,6 +244,9 @@ def takes_fish(unit):
 # Operations that bring fish into a unit: the ones the capacity acknowledgement can belong to.
 ARRIVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING,
                        OperationKind.ADJUSTMENT)
+# ... and those that put fish into a unit's water: the ones the water-type acknowledgement can belong to (a recount finds
+# fish where they are).
+PLACING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING)
 # Operations that can take living fish into a site or out of one: what a listed disease at the site stops (LAW-3).
 MOVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING, OperationKind.HARVEST,
                      OperationKind.DELIVERY)
@@ -378,11 +381,14 @@ class StockOperation(AuditedModel):
     kind = models.CharField(_('Operation'), max_length=12, choices=OperationKind.choices)
     date = models.DateField(_('Date'))
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
-    # The person accepted that the fish arriving take a unit above its max density (owner decision Q4).
-    over_capacity_ack = models.BooleanField(_('Above the max density, accepted'), default=False)
+    # The person accepted that the fish arriving take a unit above its max density (owner decision Q4), or its system above
+    # the system's max biomass (XCK-2, farm/stock/loops.py).
+    over_capacity_ack = models.BooleanField(_('Above the max density or the system’s max biomass, accepted'), default=False)
     # The person accepted that the fish arriving leave a unit holding batches of a species further apart in weight than
     # the species' size limit (Species.max_weight_ratio; the owner, 2026-11-09).
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)
+    # The person accepted fish going into water their species is not marked for (Species: fresh, brackish, sea; XCK-3).
+    water_type_ack = models.BooleanField(_('Water the species is not marked for, accepted'), default=False)
     # The person went on although a listed disease is suspected or confirmed at a site the fish left or came to (LAW-3;
     # farm.health.read.stopping_movements), and Mattilsynet's permission as they gave it (blank: none given, which the
     # activity log says).
@@ -419,6 +425,10 @@ class StockOperation(AuditedModel):
             models.CheckConstraint(
                 condition=Q(size_mix_ack=False) | Q(kind__in=ARRIVING_OPERATIONS),
                 name='chk_stock_operations_size_mix_ack_on_arrival',
+            ),
+            models.CheckConstraint(
+                condition=Q(water_type_ack=False) | Q(kind__in=PLACING_OPERATIONS),
+                name='chk_stock_operations_water_type_ack_on_placing',
             ),
             models.CheckConstraint(
                 condition=Q(listed_disease_ack=False) | Q(kind__in=MOVING_OPERATIONS),

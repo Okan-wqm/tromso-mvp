@@ -208,6 +208,12 @@ class Species(CodedMixin, AuditedModel):
     def is_cleaner_fish(self):
         return bool(self.cleaner_fish_type)
 
+    def lives_in(self, water_type):
+        """Whether it is marked for a unit's water (`water_type`, a farm.models.tank.WaterType). Fish that live in fresh and
+        in sea water live in the brackish water between: the catalogue marks salmon and trout for the two, and a smolt
+        tank with salt added is not the wrong water for them."""
+        return getattr(self, water_type) or water_type == 'brackish' and self.freshwater and self.saltwater
+
     def water_environments(self):
         """The labels of the water environments ticked, e.g. [Fresh water, Sea water]."""
         return [self._meta.get_field(name).verbose_name for name in self.WATER_FIELDS if getattr(self, name)]

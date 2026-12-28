@@ -15,6 +15,7 @@ from core.crud import render_page
 from ..models import System
 from ..models.site import zone_of
 from ..models.water_point import site_of
+from ..stock import loops
 from .views import RECORD, VIEW, history_data, history_url, window_props
 
 
@@ -30,4 +31,7 @@ def system_water(request, pk):
     return render_page(request, 'farm/system_water.html', {
         'title': f'{system.code} · {_("Water")}', 'eyebrow': f'{place.section.label} · {place.entry.label}',
         'props': data, 'can_record': request.user.has_perm(RECORD),
-        'systems_url': reverse('farm:system_list')})
+        'systems_url': reverse('farm:system_list'),
+        # what it holds of its max biomass now, for who may read the stock (XCK-2)
+        'loads': [load for pk, load in loops.loads().items() if pk == system.pk]
+        if request.user.has_perm('farm.view_stockoperation') else []})

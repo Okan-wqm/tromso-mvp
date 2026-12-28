@@ -10370,6 +10370,13 @@ msgstr "Balık sağlığı"
 msgid "Fish held again by a withdrawal"
 msgstr "Arınma süresiyle yeniden tutulan balık"
 
+msgid ""
+"Fish held here are in confidential work: its team puts the sign up and leaves it until then, "
+"because people the work is not shared with are not told."
+msgstr ""
+"Burada bekletilen balıklar gizli bir çalışmada: tabelayı çalışmanın ekibi asar ve o zamana kadar "
+"bırakır, çünkü çalışmanın paylaşılmadığı kişilere bildirilmez."
+
 msgid "Fish in one production unit at sea, at most"
 msgstr "Denizdeki bir üretim biriminde en çok balık"
 
@@ -12379,10 +12386,6 @@ msgid "Issue"
 msgstr "Çıkış"
 
 #, python-format
-msgid "It can come down: no fish here is in a withdrawal since %(date)s."
-msgstr "İndirilebilir: %(date)s tarihinden beri burada arınma süresinde olan balık yok."
-
-#, python-format
 msgid "It cannot have been filed before its period began, %(day)s."
 msgstr "Dönemi başlamadan (%(day)s) önce sunulmuş olamaz."
 
@@ -12546,13 +12549,6 @@ msgid "It must stand beside the site number, seen from the sea and the way in: %
 msgstr ""
 "Saha numarasının yanında, denizden ve giriş yolundan görülecek şekilde durmalıdır: %(end)s "
 "(%(units)s)."
-
-msgid ""
-"It must stand beside the site number: fish here are in a withdrawal, some of them in confidential"
-" work that is not shared with you."
-msgstr ""
-"Saha numarasının yanında durmalıdır: buradaki balıklar arınma süresinde, bir kısmı sizinle "
-"paylaşılmayan gizli bir çalışmada."
 
 #, python-format
 msgid ""
@@ -14581,6 +14577,14 @@ msgstr ""
 
 msgid "No fish of the species have been in its tanks on their days."
 msgstr "Tanklarında, kendi günlerinde bu türden balık bulunmadı."
+
+#, python-format
+msgid ""
+"No fish shown to you here is in a withdrawal since %(date)s: the sign can come down when that is "
+"so of every fish of the site."
+msgstr ""
+"%(date)s tarihinden beri burada size gösterilen hiçbir balık arınma süresinde değil: sahadaki "
+"bütün balıklar için durum böyle olduğunda tabela indirilebilir."
 
 msgid "No fish were lost."
 msgstr "Hiç balık kaybedilmedi."

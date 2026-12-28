@@ -10121,6 +10121,7 @@
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_past_cell.py",
         "experiments/tests/test_guard_inputs_sealed.py",
+        "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_pages.py",
@@ -10132,6 +10133,7 @@
         "experiments/tests/test_start.py",
         "experiments/tests/test_tasks_out_of_sight.py",
         "experiments/tests/test_university.py",
+        "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_withdrawal_words_stored.py",
         "experiments/tests/test_write_paths_sealed.py",
@@ -17366,14 +17368,12 @@
           "why": "",
           "read_by": [
             "farm/feeding",
-            "farm/handling",
             "farm/health",
             "farm/resources",
             "inventory"
           ],
           "shown_at": [
             "farm/feeding",
-            "farm/handling",
             "farm/health",
             "farm/resources",
             "inventory"
@@ -17790,6 +17790,7 @@
         "farm/tests/test_fast_of_the_unit.py",
         "farm/tests/test_feeding.py",
         "farm/tests/test_feeding_of_its_day.py",
+        "farm/tests/test_gone_past.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_protocols.py",
@@ -19464,6 +19465,7 @@
         "farm/tests/test_withdrawal_shared_unit.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
         "farm/tests/test_withdrawal_wording.py",
+        "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_withdrawal_words_stored.py"
       ]
     },
@@ -21535,7 +21537,8 @@
       },
       "tests": [
         "core/tests_workspaces.py",
-        "farm/tests/test_health_controls.py"
+        "farm/tests/test_health_controls.py",
+        "farm/tests/test_migration_health_controls.py"
       ]
     },
     {
@@ -22532,6 +22535,7 @@
         "farm/tests/test_health_controls.py",
         "farm/tests/test_health_event_held.py",
         "farm/tests/test_listed_disease.py",
+        "farm/tests/test_migration_health_controls.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_treatment_event_choice.py",
         "farm/tests/test_vet_advice.py",
@@ -22545,6 +22549,7 @@
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
+        "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_listed_disease_sealed.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_review.py",
@@ -23633,7 +23638,8 @@
       },
       "tests": [
         "core/tests_workspaces.py",
-        "farm/tests/test_lice_rules.py"
+        "farm/tests/test_lice_rules.py",
+        "farm/tests/test_migration_lice_rules.py"
       ]
     },
     {
@@ -24013,7 +24019,8 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_minimum.py",
-        "inventory/tests/test_draw_locks.py"
+        "inventory/tests/test_draw_locks.py",
+        "experiments/tests/test_withdrawal_sign_sealed.py"
       ]
     },
     {
@@ -24716,6 +24723,7 @@
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py",
         "reports/tests/test_lice.py",
+        "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_read.py",
         "monitoring/tests/test_small.py",
@@ -29225,6 +29233,8 @@
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
+        "farm/tests/test_migration_health_controls.py",
+        "farm/tests/test_migration_lice_rules.py",
         "farm/tests/test_migration_loop_periods.py",
         "farm/tests/test_migration_names.py",
         "farm/tests/test_migration_points.py",
@@ -29304,8 +29314,10 @@
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_who_names_managers.py",
         "experiments/tests/test_amend.py",
+        "experiments/tests/test_confidential.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_guard_inputs_sealed.py",
+        "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_placements.py",
         "experiments/tests/test_places.py",
@@ -32835,6 +32847,7 @@
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_food_harvest_refused.py",
+        "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_ledger_corrected.py",
@@ -35255,7 +35268,6 @@
             "experiments",
             "farm",
             "farm/feeding",
-            "farm/handling",
             "farm/health",
             "farm/management/commands",
             "farm/models",
@@ -35272,7 +35284,6 @@
             "experiments",
             "farm",
             "farm/feeding",
-            "farm/handling",
             "farm/health",
             "farm/resources",
             "farm/stock",
@@ -36796,6 +36807,7 @@
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_withheld.py",
         "experiments/tests/test_guard_inputs_sealed.py",
+        "experiments/tests/test_health_controls_sealed.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_partial_shares.py",
@@ -39261,6 +39273,7 @@
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_farm_dialogs_next.py",
+        "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
         "farm/tests/test_loss_causes.py",
@@ -39287,6 +39300,7 @@
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_review.py",
+        "experiments/tests/test_withdrawal_sign_sealed.py",
         "experiments/tests/test_withdrawal_words_sealed.py",
         "experiments/tests/test_write_paths_sealed.py",
         "experiments/tests/world.py",
@@ -41606,6 +41620,7 @@
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_fast_maximum.py",
+        "farm/tests/test_gone_past.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_loop_periods.py",
@@ -41820,7 +41835,6 @@
             "core",
             "experiments",
             "farm",
-            "farm/handling",
             "farm/models",
             "farm/resources",
             "farm/water",
@@ -41832,7 +41846,6 @@
             "core",
             "experiments",
             "farm",
-            "farm/handling",
             "farm/resources",
             "farm/water",
             "sensors"
@@ -41860,7 +41873,6 @@
             "alarms",
             "experiments",
             "farm",
-            "farm/handling",
             "farm/models",
             "farm/resources",
             "farm/water",
@@ -41872,7 +41884,6 @@
             "alarms",
             "experiments",
             "farm",
-            "farm/handling",
             "farm/resources",
             "farm/water",
             "sensors"
@@ -41899,7 +41910,6 @@
           "read_by": [
             "alarms",
             "farm",
-            "farm/handling",
             "farm/models",
             "farm/resources",
             "farm/water",
@@ -41908,7 +41918,6 @@
           ],
           "shown_at": [
             "the read page of sampling points",
-            "farm/handling",
             "farm/resources",
             "farm/water",
             "sensors"

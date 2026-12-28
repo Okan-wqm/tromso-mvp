@@ -10327,6 +10327,13 @@ msgstr "Fiskehelse"
 msgid "Fish held again by a withdrawal"
 msgstr "Fisk holdt tilbake igjen av en tilbakeholdelsestid"
 
+msgid ""
+"Fish held here are in confidential work: its team puts the sign up and leaves it until then, "
+"because people the work is not shared with are not told."
+msgstr ""
+"Fisk som holdes tilbake her, er i konfidensielt arbeid: teamet for arbeidet setter opp skiltet og"
+" lar det stå til da, fordi de som arbeidet ikke er delt med, ikke får vite det."
+
 msgid "Fish in one production unit at sea, at most"
 msgstr "Fisk i én produksjonsenhet i sjø, høyst"
 
@@ -12321,10 +12328,6 @@ msgid "Issue"
 msgstr "Uttak"
 
 #, python-format
-msgid "It can come down: no fish here is in a withdrawal since %(date)s."
-msgstr "Det kan tas ned: ingen fisk her er i en tilbakeholdelsestid siden %(date)s."
-
-#, python-format
 msgid "It cannot have been filed before its period began, %(day)s."
 msgstr "Den kan ikke være sendt inn før perioden begynte, %(day)s."
 
@@ -12484,13 +12487,6 @@ msgstr "Den kan regnes som fersk så lenge"
 #, python-format
 msgid "It must stand beside the site number, seen from the sea and the way in: %(end)s (%(units)s)."
 msgstr "Det skal stå ved lokalitetsnummeret, synlig fra sjøen og adkomsten: %(end)s (%(units)s)."
-
-msgid ""
-"It must stand beside the site number: fish here are in a withdrawal, some of them in confidential"
-" work that is not shared with you."
-msgstr ""
-"Det skal stå ved lokalitetsnummeret: fisk her er i en tilbakeholdelsestid, noe av den i "
-"konfidensielt arbeid som ikke er delt med deg."
 
 #, python-format
 msgid ""
@@ -14521,6 +14517,14 @@ msgstr "Ingen fisk av %(batch)s er i %(unit)s den %(date)s: en ny telling korrig
 
 msgid "No fish of the species have been in its tanks on their days."
 msgstr "Ingen fisk av arten har vært i karene på dagene deres."
+
+#, python-format
+msgid ""
+"No fish shown to you here is in a withdrawal since %(date)s: the sign can come down when that is "
+"so of every fish of the site."
+msgstr ""
+"Siden %(date)s er ingen fisk som vises for deg her, i en tilbakeholdelsestid: skiltet kan tas ned"
+" når det gjelder all fisk på lokaliteten."
 
 msgid "No fish were lost."
 msgstr "Ingen fisk gikk tapt."

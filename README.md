@@ -3246,6 +3246,40 @@ Differences from the source (details in the bug document, WQ-01 to WQ-49):
   per unit, and a site's intake water. The rations read the latest water temperature from here and keep
   no copy of their own (WQ-02; `farm/feeding/temperature.py`).
 
+### Operations › Sea chemistry map (`/operations/sea/`)
+
+The water chemistry of the open sea at the farm's sites, off Norway and Turkey: oxygen, pH, chlorophyll, turbidity, nitrate,
+phosphate, ammonium, temperature and salinity, on a day and at a depth, as Copernicus Marine publishes them. The place is
+always a site's own: the coordinates on its page (Facility › Sites) are all it needs. For the chosen site: a map of the water
+round it (it stays on the site, + and − bring it closer or wider), every quantity's value, and the chosen quantity day by day
+(30 or 90 days back from the chosen day, the model's days ahead dashed, CSV). For people who may read the water
+(`farm.view_watermeasurement`).
+
+- **Drawn smoothly.** A model gives one figure for a cell of kilometres, which near by is a square. The map runs the colours
+  from cell to cell (`frontend/islands/lib/seatiles.ts`: drawn from the tiles of the zoom where a pixel is about a cell);
+  "In cells" shows them as they are. A figure is always its own cell's, never one between two.
+- **Satellite or model, said on every figure.** A satellite sees chlorophyll, turbidity and the surface's temperature, and
+  only the surface. No satellite measures oxygen, pH, nutrients or salinity: those are the values of Copernicus's sea models,
+  in cells of 0.5 to 7 km. They are the open sea round the place, never a measurement at the cages. Nothing here is stored,
+  raises an alarm or enters a calculation of the farm's.
+- **What is missing is said** (`seamap/read.py`): no product for the place, no value that day, cloud or too little light (a
+  satellite's newest view is taken up to 10 days back and carries its own day), a service that does not answer. On land for
+  the model, the nearest sea within 30 km is read and its distance and direction said. In the dark months the satellites give
+  no chlorophyll over Norway; the model's is its own row. No product gives oxygen or pH for the Sea of Marmara.
+- **pH** is on the total scale (all four models publish `sea_water_ph_reported_on_total_scale`); the farm's meters read NBS.
+- **The products** are `seamap/catalogue.py`: per quantity its layers in the order they are asked, each with its DOI, cell
+  size and extent. Copernicus renames its datasets' versions, so the newest is found in the service's own list at run time. A
+  dataset whose unit is no longer the one counted on is left out and logged as an error, never shown.
+- **The way out** (`seamap/client.py`): the server asks, never the browser (the page's policy stays same-origin), two hosts
+  over https only: `wmts.marine.copernicus.eu` (no account needed) and `tiles.emodnet-bathymetry.eu` (the base map). A
+  question holds a day, a depth and a map pixel or tile, nothing of the company, of a site's name or of a person. The pixel is at
+  most about a quarter of a cell wide, so the service can tell roughly where a place lies.
+- **Load**: each process has `SEAMAP_TILE_SLOTS` (2; 8 in development) and `SEAMAP_DATA_SLOTS` (1; 2) questions out at once;
+  more get a 503 at once and the page asks again, so the farm's own pages always have a thread. Answers are kept in the
+  process's memory within a fixed size; after three failures in a row a host is left alone for 30 s.
+- Credits as the licences ask: "Generated using E.U. Copernicus Marine Service Information" with each product's DOI, and
+  EMODnet Bathymetry. The tests (`seamap/tests/`) run on a stand-in for the service and never go out.
+
 ### Setup › Facility structure › Sampling points (`/sampling-points/`)
 
 Table `water_sampling_points`: **where in the water a sample is taken**, so that every sample says exactly where and
@@ -9057,6 +9091,7 @@ runs the server:
 | `/operations/water/record/` | Record a water sample (`?unit=<id>`, `?system=<id>` or `?equipment=<id>` offers that owner's points with its middle one chosen; `?point=<id>` names one) |
 | `/operations/water/round/` | A water round: the middle points of the units and loops of a site, production department or system (`include=` adds other kinds of point, or the equipment's) |
 | `/operations/water/void/<id>/` | Voids a water sample |
+| `/operations/sea/` | Operations › Sea chemistry map; what it asks: `layers/` (the products drawn), `water/` (every quantity at a site), `days/` and `days/csv/` (one day by day), `tile/…` and `base/…` (the map's pictures, through this server) |
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
 | `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
@@ -9154,6 +9189,7 @@ runs the server:
 | `experiments/` | Experiments (its own app, reading the farm): the design, the placements and the team (`models.py`), the endpoints (`variables.py`), the tab, its design view and its team list (`resources.py`, `forms.py`), what is wrong with a design (`design.py`), the seeded deal (`allocation.py`), the reads that every figure goes through and the deviations (`read.py`), the check of every started experiment (`integrity.py`, `manage.py check_experiments`), the write path of the design and the places (`services.py`), the constraints and composite keys (`migrations/0001_initial.py`), the triggers that freeze a started design (`migrations/0002_design_frozen.py`), `templates/experiments/`, tests, `docs/experiments.md` |
 | `hr/` | Human resources (Company › HR, its own app): people, departments, placements, shifts, leave and attendance (`models/`), the rules and the scope (`rules.py`, `scope.py`, `roles.py`), the write path (`services.py`), the reads (`read.py`), what the database cannot hold (`checks.py`, `manage.py check_hr`), the tabs (`resources/`, `forms/`), `templates/hr/`, tests (README, Human resources) |
 | `monitoring/` | Operations › Monitoring: the one card read and its state ladder with its words (`read.py`), the copy of a card template (`services.py`), the band above the cards (`read.band`), the card templates' catalogue, validator, resolution, drawing and the wall's slot rule (`cards/`, `cards/slots.py`), boards and templates (`models.py`, `resources.py`, `forms.py`), the page, the fragment and the designer's preview (`views.py`), `templates/monitoring/`, `static/css/monitor.css`, `frontend/poll.ts`, `frontend/announce.ts`, `frontend/designer.ts`, `frontend/windows.ts`, `frontend/wall.ts`, tests (README, Monitoring) |
+| `seamap/` | Operations › Sea chemistry map: Copernicus Marine's quantities and products (`catalogue.py`), the one way out (`client.py`), its map service (`wmts.py`), what is known of a place (`read.py`); no tables. The page is `frontend/islands/sea-map.tsx` with `lib/seamap.ts` and `lib/seatiles.ts` |
 | `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts and the trail (`chart.py`, `trail.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |

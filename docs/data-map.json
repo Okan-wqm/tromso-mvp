@@ -19713,7 +19713,8 @@
         "alarms/tests/test_migration_place.py",
         "alarms/tests/test_migration_reverse.py",
         "alarms/tests/test_migration_subjects.py",
-        "alarms/tests/test_reaction.py"
+        "alarms/tests/test_reaction.py",
+        "seamap/tests/test_views.py"
       ]
     },
     {
@@ -37580,7 +37581,8 @@
         "messaging/tests/test_dialogs_next.py",
         "messaging/tests/test_models.py",
         "messaging/tests/test_pages.py",
-        "messaging/tests/test_services.py"
+        "messaging/tests/test_services.py",
+        "seamap/tests/test_client.py"
       ]
     },
     {

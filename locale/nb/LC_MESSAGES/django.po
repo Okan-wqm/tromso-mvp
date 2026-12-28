@@ -911,6 +911,18 @@ msgid "%(days)s days a year"
 msgstr "%(days)s dager i året"
 
 #, python-format
+msgid "%(days)s days back"
+msgstr "%(days)s dager bakover"
+
+#, python-format
+msgid "%(days)s days did not arrive; they are left out, not zero."
+msgstr "%(days)s dager kom ikke fram; de er utelatt, ikke null."
+
+#, python-format
+msgid "%(days)s days have no value at Copernicus; they are left blank."
+msgstr "%(days)s dager har ingen verdi hos Copernicus; de er tomme."
+
+#, python-format
 msgid "%(days)s feeding day without an expected FCR"
 msgid_plural "%(days)s feeding days without an expected FCR"
 msgstr[0] "%(days)s fôringsdag uten forventet FCR"
@@ -931,6 +943,10 @@ msgstr "%(density)s kg/m³"
 #, python-format
 msgid "%(department)s (no site)"
 msgstr "%(department)s (uten lokalitet)"
+
+#, python-format
+msgid "%(depth)s m deep"
+msgstr "%(depth)s m dypt"
 
 #, python-format
 msgid "%(device)s is at %(site)s: a channel goes to another site with its whole device (Move device)."
@@ -1280,6 +1296,14 @@ msgid "%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after th
 msgstr "%(kind)s «%(record)s» beholder %(field)s «%(now)s», satt etter slettingen."
 
 #, python-format
+msgid "%(km)s km cells"
+msgstr "ruter på %(km)s km"
+
+#, python-format
+msgid "%(km)s km to the %(direction)s"
+msgstr "%(km)s km mot %(direction)s"
+
+#, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
 msgstr "%(label)s %(value)s, %(status)s; grenser: %(limits)s"
 
@@ -1452,6 +1476,10 @@ msgstr "%(medicine)s, %(method)s fra %(start)s til %(end)s."
 #, python-format
 msgid "%(medicine)s, %(method)s from %(start)s to %(end)s: withdrawal %(rule)s."
 msgstr "%(medicine)s, %(method)s fra %(start)s til %(end)s: tilbakeholdelsestid %(rule)s."
+
+#, python-format
+msgid "%(metres)s m cells"
+msgstr "ruter på %(metres)s m"
 
 #, python-format
 msgid "%(minutes)d min"
@@ -1631,6 +1659,10 @@ msgid "%(protocol)s: %(sfr)s %(said)s, %(meals)s meal"
 msgid_plural "%(protocol)s: %(sfr)s %(said)s, %(meals)s meals"
 msgstr[0] "%(protocol)s: %(sfr)s %(said)s, %(meals)s måltid"
 msgstr[1] "%(protocol)s: %(sfr)s %(said)s, %(meals)s måltider"
+
+#, python-format
+msgid "%(quantity)s day by day"
+msgstr "%(quantity)s dag for dag"
 
 #, python-format
 msgid "%(rating)s of 5"
@@ -4355,6 +4387,9 @@ msgstr "Ammoniakk"
 msgid "Ammonia sensor"
 msgstr "Ammoniakksensor"
 
+msgid "Ammonium"
+msgstr "Ammonium"
+
 msgid "Ammonium (mg/L NH₄⁺ as N)"
 msgstr "Ammonium (mg/L NH₄⁺ som N)"
 
@@ -4772,6 +4807,9 @@ msgstr "Akvaponi"
 msgid "Aragonite"
 msgstr "Aragonitt"
 
+msgid "Arctic Ocean model"
+msgstr "Modell for Polhavet"
+
 msgid "Area"
 msgstr "Areal"
 
@@ -4969,6 +5007,9 @@ msgstr ""
 "Ved denne pH er alkaliteten over %(floor)s mg/L som CaCO₃: hydroksidet, boratet og det oppgitte "
 "fosfatet alene er så mye."
 
+msgid "Atlantic ocean colour, gaps filled"
+msgstr "Havfarge i Atlanterhavet, hull fylt"
+
 msgid "Attached"
 msgstr "Fastsittende"
 
@@ -5088,6 +5129,9 @@ msgstr "Dårlig"
 
 msgid "Band"
 msgstr "Vektklasse"
+
+msgid "Base map: EMODnet Bathymetry"
+msgstr "Bakgrunnskart: EMODnet Bathymetry"
 
 #, python-format
 msgid "Based on the temperature from %(when)s (%(days)d day old)"
@@ -5316,6 +5360,12 @@ msgstr "Biomasse nå"
 
 msgid "Bit"
 msgstr "Bit"
+
+msgid "Black Sea model"
+msgstr "Modell for Svartehavet"
+
+msgid "Black Sea ocean colour, gaps filled"
+msgstr "Havfarge i Svartehavet, hull fylt"
 
 msgid "Block"
 msgstr "Blokker"
@@ -5872,6 +5922,12 @@ msgstr "Kjemikalier"
 msgid "Chiller"
 msgstr "Kjøleaggregat"
 
+msgid "Chlorophyll"
+msgstr "Klorofyll"
+
+msgid "Chlorophyll (model)"
+msgstr "Klorofyll (modell)"
+
 msgid "Choose a batch"
 msgstr "Velg en gruppe"
 
@@ -6235,6 +6291,9 @@ msgstr "Skjul menyen"
 msgid "Colleague"
 msgstr "Kollega"
 
+msgid "Colours from"
+msgstr "Farger fra"
+
 msgid "Column"
 msgstr "Kolonne"
 
@@ -6430,6 +6489,17 @@ msgstr "Kjølekapasitet"
 
 msgid "Copepodids and chalimus, in total."
 msgstr "Kopepoditter og chalimus, totalt."
+
+msgid "Copernicus Marine changed this product’s unit. Its values are not shown until it is checked."
+msgstr ""
+"Copernicus Marine har endret enheten til dette produktet. Verdiene vises ikke før det er "
+"kontrollert."
+
+msgid "Copernicus Marine did not answer in time."
+msgstr "Copernicus Marine svarte ikke i tide."
+
+msgid "Copernicus Marine does not answer at the moment."
+msgstr "Copernicus Marine svarer ikke for øyeblikket."
 
 #, python-format
 msgid "Copied as “%(copy)s”: a draft, to change and start."
@@ -6723,6 +6793,9 @@ msgstr "Skadet"
 
 msgid "Danish"
 msgstr "Dansk"
+
+msgid "Dashed: forecast."
+msgstr "Stiplet: varsel."
 
 #, python-format
 msgid "Dashed: the plan ahead of today (%(date)s)."
@@ -7280,6 +7353,9 @@ msgstr "Nede"
 msgid "Download"
 msgstr "Last ned"
 
+msgid "Download CSV"
+msgstr "Last ned CSV"
+
 msgid "Download every day (CSV)"
 msgstr "Last ned hver dag (CSV)"
 
@@ -7313,6 +7389,9 @@ msgstr ""
 
 msgid "Draw"
 msgstr "Tegn"
+
+msgid "Drawing the map…"
+msgstr "Tegner kartet…"
 
 msgid "Drum diameter"
 msgstr "Trommeldiameter"
@@ -8918,6 +8997,9 @@ msgstr ""
 msgid "For the oxygen saturation."
 msgstr "For oksygenmetningen."
 
+msgid "Forecast"
+msgstr "Varsel"
+
 msgid "Foreign key"
 msgstr "Fremmednøkkel"
 
@@ -9176,6 +9258,9 @@ msgstr "Gisper i overflaten"
 msgid "General"
 msgstr "Generelt"
 
+msgid "Generated using E.U. Copernicus Marine Service Information"
+msgstr "Laget med informasjon fra EUs Copernicus Marine Service"
+
 msgid "Generation method"
 msgstr "Produksjonsmetode"
 
@@ -9209,6 +9294,10 @@ msgstr "Oppgi en klient-ID."
 
 msgid "Give a date from 01.01.1900 to 31.12.2100."
 msgstr "Oppgi en dato fra 01.01.1900 til 31.12.2100."
+
+#, python-format
+msgid "Give a day as dd.mm.yyyy, at most %(days)s days ahead."
+msgstr "Oppgi en dag som dd.mm.åååå, høyst %(days)s dager fram."
 
 msgid "Give a start before the end on the site’s clock, a step in seconds and a cursor inside the range."
 msgstr ""
@@ -9325,6 +9414,12 @@ msgstr ""
 msgid "Give the year class of fish taken over."
 msgstr "Oppgi årsklassen til fisk som overtas."
 
+msgid "Give two numbers above zero, the lower one first."
+msgstr "Oppgi to tall over null, det laveste først."
+
+msgid "Give two numbers, the lower one first."
+msgstr "Oppgi to tall, det laveste først."
+
 msgid "Given"
 msgstr "Gitt"
 
@@ -9335,8 +9430,20 @@ msgstr "Gitt %(given)s"
 msgid "Given before the count"
 msgstr "Gitt før tellingen"
 
+msgid "Given by the North-West Shelf model (to 65° N) and the Mediterranean model only."
+msgstr "Gis bare av modellen for den nordvesteuropeiske sokkelen (til 65° N) og modellen for Middelhavet."
+
 msgid "Given together with others, combination"
 msgstr "Gitt sammen med andre, kombinasjon"
+
+msgid "Global ocean colour, archive"
+msgstr "Global havfarge, arkiv"
+
+msgid "Global ocean colour, gaps filled"
+msgstr "Global havfarge, hull fylt"
+
+msgid "Global sea surface temperature, gaps filled"
+msgstr "Global havoverflatetemperatur, hull fylt"
 
 msgid "Go on despite these warnings"
 msgstr "Fortsett tross disse advarslene"
@@ -9956,6 +10063,9 @@ msgstr "Hvor ofte apparatet sender en melding. Frakoblet etter tre ganger dette 
 msgid "How rations are worked out"
 msgstr "Slik regnes rasjonene ut"
 
+msgid "How the sea is drawn"
+msgstr "Slik tegnes havet"
+
 msgid "How the weight was measured."
 msgstr "Hvordan vekten ble målt."
 
@@ -10075,6 +10185,9 @@ msgstr "Imidakloprid"
 
 msgid "In"
 msgstr "Inn"
+
+msgid "In cells"
+msgstr "I ruter"
 
 msgid "In confidential work — fish data not shared"
 msgstr "I konfidensielt arbeid – fiskedata ikke delt"
@@ -10975,6 +11088,9 @@ msgstr "Laster skjemaet …"
 msgid "Loading the list…"
 msgstr "Laster listen …"
 
+msgid "Loading the map…"
+msgstr "Laster kartet…"
+
 msgid "Loading the organization chart…"
 msgstr "Laster organisasjonskartet…"
 
@@ -11121,6 +11237,9 @@ msgstr "Leder"
 msgid "Manufacturer"
 msgstr "Produsent"
 
+msgid "Map of the sea round the site"
+msgstr "Kart over havet rundt lokaliteten"
+
 msgid "Mark as done"
 msgstr "Merk som utført"
 
@@ -11145,6 +11264,9 @@ msgstr "Merket som gjennomgått av deg."
 
 msgid "Marketing authorisation number"
 msgstr "MT-nummer"
+
+msgid "Marmara Sea model"
+msgstr "Modell for Marmarahavet"
 
 msgid "Material"
 msgstr "Materiale"
@@ -11314,6 +11436,12 @@ msgstr "Legemidler"
 
 msgid "Medicines and vaccines"
 msgstr "Legemidler og vaksiner"
+
+msgid "Mediterranean Sea model"
+msgstr "Modell for Middelhavet"
+
+msgid "Mediterranean ocean colour, gaps filled"
+msgstr "Havfarge i Middelhavet, hull fylt"
 
 msgid "Medium"
 msgstr "Middels"
@@ -11829,6 +11957,9 @@ msgstr "Neste side (PageDown)"
 msgid "Next week"
 msgstr "Neste uke"
 
+msgid "Nitrate"
+msgstr "Nitrat"
+
 msgid "Nitrate (mg/L NO₃ as N)"
 msgstr "Nitrat (mg/L NO₃ som N)"
 
@@ -11939,6 +12070,9 @@ msgstr "Ingen telling samsvarer med disse filtrene."
 
 msgid "No count recorded yet"
 msgstr "Ingen telling registrert ennå"
+
+msgid "No day has a value here."
+msgstr "Ingen dag har en verdi her."
 
 msgid "No day is planned."
 msgstr "Ingen dag er planlagt."
@@ -12240,6 +12374,9 @@ msgstr "Ingen overordnet (system på øverste nivå)"
 msgid "No point yet. Use “Add point” to add a row."
 msgstr "Ingen punkter ennå. Bruk «Legg til punkt» for å legge til en rad."
 
+msgid "No product covers this place."
+msgstr "Ingen produkter dekker dette stedet."
+
 msgid "No production department"
 msgstr "Ingen produksjonsavdeling"
 
@@ -12283,6 +12420,14 @@ msgstr "Ingen prøver samsvarer med disse filtrene."
 msgid "No sampling points here."
 msgstr "Ingen prøvepunkter her."
 
+#, python-format
+msgid "No satellite view in the last %(days)s days: cloud, or too little light."
+msgstr "Ingen satellittbilder de siste %(days)s dagene: skyer eller for lite lys."
+
+#, python-format
+msgid "No sea at this depth within %(km)s km in the model."
+msgstr "Modellen har ikke hav på denne dybden innen %(km)s km."
+
 msgid "No sea-lice count recorded yet"
 msgstr "Ingen lusetelling registrert ennå"
 
@@ -12309,6 +12454,9 @@ msgstr "Ingen skift ennå."
 
 msgid "No site"
 msgstr "Ingen lokalitet"
+
+msgid "No site has coordinates yet. Give a site its coordinates and its water is shown here."
+msgstr "Ingen lokalitet har koordinater ennå. Gi en lokalitet koordinatene, så vises vannet der her."
 
 msgid "No site is bound by an annual duty outside this system."
 msgstr "Ingen lokalitet er bundet av en årlig plikt utenfor dette systemet."
@@ -12568,6 +12716,9 @@ msgstr "Nordland, Troms og Finnmark"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "North-West Shelf model"
+msgstr "Modell for den nordvesteuropeiske sokkelen"
+
 msgid "Norwegian"
 msgstr "Norsk"
 
@@ -12816,6 +12967,13 @@ msgstr "Notater"
 msgid "Nothing due today"
 msgstr "Ingenting har frist i dag"
 
+msgid "Nothing for this day."
+msgstr "Ingenting for denne dagen."
+
+#, python-format
+msgid "Nothing for this day; the newest is of %(day)s."
+msgstr "Ingenting for denne dagen; det nyeste er fra %(day)s."
+
 msgid "Nothing found"
 msgstr "Ingenting funnet"
 
@@ -12909,6 +13067,9 @@ msgstr "Ingenting registrert ennå."
 
 msgid "Nothing to compare"
 msgstr "Ingenting å sammenligne"
+
+msgid "Nothing to draw for this day."
+msgstr "Ingenting å tegne for denne dagen."
 
 msgid "Nothing to draw: no need ahead."
 msgstr "Ingenting å tegne: ikke noe behov framover."
@@ -13114,6 +13275,13 @@ msgstr ""
 "Etter klokken på lokaliteten. Spørres om når dagen har en telling; står det tomt, er det nå i dag"
 " og starten av dagen en annen dag."
 
+msgid ""
+"On the total scale, as sea water is reported. The farm’s own meters read the NBS scale, which "
+"gives another figure for the same water: do not compare the two directly."
+msgstr ""
+"På totalskalaen, slik sjøvann oppgis. Anleggets egne målere viser NBS-skalaen, som gir et annet "
+"tall for det samme vannet: ikke sammenlign de to direkte."
+
 msgid "On-call phone"
 msgstr "Vakttelefon"
 
@@ -13152,6 +13320,12 @@ msgstr[1] ""
 
 msgid "One county names 1 March of the next year, by e-mail (Møre og Romsdal, 2027)"
 msgstr "Ett fylke oppgir 1. mars året etter, på e-post (Møre og Romsdal, 2027)"
+
+msgid "One day earlier"
+msgstr "Én dag tidligere"
+
+msgid "One day later"
+msgstr "Én dag senere"
 
 msgid ""
 "One exception, whatever you choose, private too: the people whose role holds Oversee (given by "
@@ -14043,6 +14217,9 @@ msgstr "Fase"
 msgid "Phone"
 msgstr "Telefon"
 
+msgid "Phosphate"
+msgstr "Fosfat"
+
 #, python-format
 msgid ""
 "Phosphate %(value)s is the value loaded from %(point)s: it is as P already (a stored phosphate "
@@ -14549,6 +14726,10 @@ msgstr "Kvaliteten på siste verdi"
 msgid "Quantity"
 msgstr "Mengde"
 
+msgctxt "what is measured"
+msgid "Quantity"
+msgstr "Størrelse"
+
 msgid "Quantity and unit"
 msgstr "Parameter og enhet"
 
@@ -14658,6 +14839,9 @@ msgstr ""
 
 msgid "Read the text, page by page"
 msgstr "Les teksten side for side"
+
+msgid "Reading Copernicus Marine…"
+msgstr "Leser Copernicus Marine…"
 
 msgid "Reading order"
 msgstr "Lesestrekkefølge"
@@ -15378,6 +15562,9 @@ msgstr "Prøveveiing"
 msgid "Saprolegniosis"
 msgstr "Saprolegniose"
 
+msgid "Satellite"
+msgstr "Satellitt"
+
 msgid "Saturday"
 msgstr "Lørdag"
 
@@ -15591,6 +15778,9 @@ msgstr "Duksåpning"
 msgid "Sea cage"
 msgstr "Merd"
 
+msgid "Sea chemistry map"
+msgstr "Havkjemikart"
+
 msgid "Sea lice"
 msgstr "Lakselus"
 
@@ -15789,6 +15979,20 @@ msgstr "Se dem under Overvåking"
 msgid "Seed"
 msgstr "Frø"
 
+msgid ""
+"Seen by Sentinel-2 at 100 m, in a strip along the coast up to 62° N, only where the sky was clear"
+" that day."
+msgstr ""
+"Sett av Sentinel-2 med 100 m oppløsning, i en stripe langs kysten opp til 62° N, bare der "
+"himmelen var klar den dagen."
+
+msgid ""
+"Seen by satellite. In the dark months there is too little light over Norway for it: read the "
+"model’s chlorophyll then."
+msgstr ""
+"Sett fra satellitt. I de mørke månedene er det for lite lys over Norge til dette: les da "
+"modellens klorofyll."
+
 msgid "Seen by the person; it is not written to the log."
 msgstr "Sett av personen; den skrives ikke til loggen."
 
@@ -15966,6 +16170,9 @@ msgstr "Sendt"
 
 msgid "Sent to"
 msgstr "Sendt til"
+
+msgid "Sentinel-2 coastal waters"
+msgstr "Sentinel-2 kystvann"
 
 msgid "Separate water"
 msgstr "Eget vann"
@@ -16228,6 +16435,10 @@ msgstr "Lokaliteter"
 msgid "Sites served"
 msgstr "Lokaliteter den betjener"
 
+#, python-format
+msgid "Sites without coordinates, not shown here: %(count)s."
+msgstr "Lokaliteter uten koordinater, ikke vist her: %(count)s."
+
 msgid "Sites, production departments and office departments appear here."
 msgstr "Lokaliteter, produksjonsavdelinger og kontoravdelinger vises her."
 
@@ -16269,6 +16480,9 @@ msgstr "Små fisk"
 
 msgid "Smolt"
 msgstr "Smolt"
+
+msgid "Smooth"
+msgstr "Jevnt"
 
 msgid "Smooth between bands"
 msgstr "Jevnt mellom båndene"
@@ -16493,6 +16707,9 @@ msgstr "Utdatert, var kritisk"
 
 msgid "Stale, was warning"
 msgstr "Utdatert, var advarsel"
+
+msgid "Standard colours"
+msgstr "Standardfarger"
 
 msgid "Standard week"
 msgstr "Standarduke"
@@ -16809,8 +17026,14 @@ msgstr "Leveranser"
 msgid "Support read"
 msgstr "Lest for brukerstøtte"
 
+msgid "Surface"
+msgstr "Overflate"
+
 msgid "Surface area (m²)"
 msgstr "Overflateareal (m²)"
+
+msgid "Surface temperature"
+msgstr "Overflatetemperatur"
 
 msgid "Survival"
 msgstr "Overlevelse"
@@ -17015,6 +17238,9 @@ msgstr "Temp. (°C)"
 
 msgid "Temperature"
 msgstr "Temperatur"
+
+msgid "Temperature (model)"
+msgstr "Temperatur (modell)"
 
 msgid "Temperature (°C)"
 msgstr "Temperatur (°C)"
@@ -17433,6 +17659,9 @@ msgstr "Teamets innstemplinger i disse dagene vises her."
 
 msgid "The clock-out cannot be later than now: give the time the person really left."
 msgstr "Utstemplingen kan ikke være senere enn nå: oppgi tidspunktet personen faktisk gikk."
+
+msgid "The colours run smoothly from cell to cell; each figure is its own cell’s."
+msgstr "Fargene går jevnt fra rute til rute; hvert tall er sin egen rutes."
 
 msgid ""
 "The companies the farm buys from: feed, live fish and eggs, equipment, medicines and services "
@@ -18185,6 +18414,15 @@ msgstr "E-postserveren ble ikke ferdig i tide: e-posten kan likevel ha gått ut.
 
 msgid "The mail server took no message."
 msgstr "E-postserveren tok ikke imot meldingen."
+
+msgid "The map has no such quantity."
+msgstr "Kartet har ingen slik størrelse."
+
+msgid "The map is busy with other questions."
+msgstr "Kartet er opptatt med andre spørsmål."
+
+msgid "The map is incomplete: some parts did not arrive."
+msgstr "Kartet er ufullstendig: noen deler kom ikke fram."
 
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Legemidlene og vaksinene anlegget bruker, med tilbakeholdelsestiden før høsting."
@@ -19299,6 +19537,9 @@ msgstr ""
 " som registreres er nøyaktig dette innholdet; endres postene før du registrerer, blir du bedt om "
 "å se på nytt."
 
+msgid "The values could not be read"
+msgstr "Verdiene kunne ikke leses"
+
 msgid "The values to type"
 msgstr "Verdiene som skal skrives"
 
@@ -19595,8 +19836,18 @@ msgstr ""
 "Det finnes ingen aktiv permisjonstype ennå, så en søknad kan ikke sendes. Permisjonstyper legges "
 "til i %(where)s › %(types)s, av en person som har rollen til det."
 
+msgid "There is no such site."
+msgstr "Det finnes ingen slik lokalitet."
+
 msgid "Thermal delousing"
 msgstr "Termisk avlusing"
+
+msgid ""
+"These are Copernicus’ figures for the open sea round the place, not measurements at the cages. "
+"Nothing here raises an alarm or is stored."
+msgstr ""
+"Dette er Copernicus’ tall for det åpne havet rundt stedet, ikke målinger ved merdene. Ingenting "
+"her utløser alarm eller lagres."
 
 msgid ""
 "These are defaults the company can change, not the law: confirm them with your agreements. A "
@@ -19976,6 +20227,9 @@ msgstr "Denne lokaliteten har allerede en produksjonsavdeling med dette navnet."
 msgid "This site already has a system with this code."
 msgstr "Denne lokaliteten har allerede et system med denne koden."
 
+msgid "This site has no coordinates yet."
+msgstr "Denne lokaliteten har ingen koordinater ennå."
+
 msgid "This species already has limits for this parameter and water type."
 msgstr "Denne arten har allerede grenser for denne parameteren og vanntypen."
 
@@ -20328,6 +20582,9 @@ msgstr "Behandlinger, siste 90 dager"
 
 msgid "Trend"
 msgstr "Trend"
+
+msgid "Try again"
+msgstr "Prøv igjen"
 
 msgid "Try another search."
 msgstr "Prøv et annet søk."
@@ -20829,6 +21086,10 @@ msgstr "Vann"
 
 msgid "Water Quality Management Chart"
 msgstr "Diagram for styring av vannkvalitet"
+
+#, python-format
+msgid "Water at %(site)s"
+msgstr "Vannet ved %(site)s"
 
 msgid "Water by sampling point"
 msgstr "Vann per prøvepunkt"
@@ -21838,6 +22099,12 @@ msgstr "Brukernavnet ditt er %(username)s."
 msgid "Zero"
 msgstr "Null"
 
+msgid "Zoom in"
+msgstr "Zoom inn"
+
+msgid "Zoom out"
+msgstr "Zoom ut"
+
 msgid "a correction"
 msgstr "en korrigering"
 
@@ -22690,6 +22957,10 @@ msgstr "t.eks. °C"
 msgid "eFCR"
 msgstr "eFCR"
 
+msgctxt "direction"
+msgid "east"
+msgstr "øst"
+
 msgid "employee"
 msgstr "ansatt"
 
@@ -23396,6 +23667,18 @@ msgstr "ingenting målt, satt til 0 (den sikre siden)"
 msgid "none planned: %(why)s"
 msgstr "ingenting planlagt: %(why)s"
 
+msgctxt "direction"
+msgid "north"
+msgstr "nord"
+
+msgctxt "direction"
+msgid "north-east"
+msgstr "nordøst"
+
+msgctxt "direction"
+msgid "north-west"
+msgstr "nordvest"
+
 msgid "not enforced by the database"
 msgstr "ikke håndhevet av databasen"
 
@@ -23889,6 +24172,18 @@ msgstr "slakterier"
 msgid "slaughter facility"
 msgstr "slakteri"
 
+msgctxt "direction"
+msgid "south"
+msgstr "sør"
+
+msgctxt "direction"
+msgid "south-east"
+msgstr "sørøst"
+
+msgctxt "direction"
+msgid "south-west"
+msgstr "sørvest"
+
 msgid "species"
 msgstr "art"
 
@@ -23943,6 +24238,9 @@ msgstr "leverandørkontakter"
 
 msgid "suppliers"
 msgstr "leverandører"
+
+msgid "surface"
+msgstr "overflate"
 
 msgid "system"
 msgstr "system"
@@ -24279,6 +24577,10 @@ msgstr "vektkilde"
 msgid "weight sources"
 msgstr "vektkilder"
 
+msgctxt "direction"
+msgid "west"
+msgstr "vest"
+
 msgid "whatever is in it"
 msgstr "alt som er i den"
 
@@ -24392,6 +24694,10 @@ msgstr "«%(experiment)s» er startet."
 #, python-format
 msgid "“%(name)s” is not one of the specifications of this type."
 msgstr "«%(name)s» er ikke en av spesifikasjonene for denne typen."
+
+#, python-format
+msgid "“%(name)s” must be a number from %(low)s to %(high)s."
+msgstr "«%(name)s» må være et tall fra %(low)s til %(high)s."
 
 #, python-format
 msgid "“%(option)s” has no value."

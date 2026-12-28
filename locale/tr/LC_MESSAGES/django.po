@@ -919,6 +919,18 @@ msgid "%(days)s days a year"
 msgstr "yılda %(days)s gün"
 
 #, python-format
+msgid "%(days)s days back"
+msgstr "%(days)s gün geriye"
+
+#, python-format
+msgid "%(days)s days did not arrive; they are left out, not zero."
+msgstr "%(days)s gün gelmedi; sıfır değil, boş bırakıldı."
+
+#, python-format
+msgid "%(days)s days have no value at Copernicus; they are left blank."
+msgstr "%(days)s günün değeri Copernicus’ta yok; boş bırakıldı."
+
+#, python-format
 msgid "%(days)s feeding day without an expected FCR"
 msgid_plural "%(days)s feeding days without an expected FCR"
 msgstr[0] "beklenen FCR’si olmayan %(days)s yemleme günü"
@@ -939,6 +951,10 @@ msgstr "%(density)s kg/m³"
 #, python-format
 msgid "%(department)s (no site)"
 msgstr "%(department)s (sahasız)"
+
+#, python-format
+msgid "%(depth)s m deep"
+msgstr "%(depth)s m derinde"
 
 #, python-format
 msgid "%(device)s is at %(site)s: a channel goes to another site with its whole device (Move device)."
@@ -1291,6 +1307,14 @@ msgid "%(kind)s “%(record)s” keeps its %(field)s “%(now)s”, set after th
 msgstr "%(kind)s “%(record)s”, silmeden sonra verilen %(field)s değerini korur: “%(now)s”."
 
 #, python-format
+msgid "%(km)s km cells"
+msgstr "%(km)s km’lik hücreler"
+
+#, python-format
+msgid "%(km)s km to the %(direction)s"
+msgstr "%(km)s km %(direction)s yönünde"
+
+#, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
 msgstr "%(label)s %(value)s, %(status)s; sınırlar: %(limits)s"
 
@@ -1464,6 +1488,10 @@ msgstr "%(medicine)s, %(method)s, %(start)s – %(end)s."
 #, python-format
 msgid "%(medicine)s, %(method)s from %(start)s to %(end)s: withdrawal %(rule)s."
 msgstr "%(medicine)s, %(method)s, %(start)s – %(end)s: bekleme süresi %(rule)s."
+
+#, python-format
+msgid "%(metres)s m cells"
+msgstr "%(metres)s m’lik hücreler"
 
 #, python-format
 msgid "%(minutes)d min"
@@ -1645,6 +1673,10 @@ msgid "%(protocol)s: %(sfr)s %(said)s, %(meals)s meal"
 msgid_plural "%(protocol)s: %(sfr)s %(said)s, %(meals)s meals"
 msgstr[0] "%(protocol)s: %(sfr)s %(said)s, %(meals)s öğün"
 msgstr[1] "%(protocol)s: %(sfr)s %(said)s, %(meals)s öğün"
+
+#, python-format
+msgid "%(quantity)s day by day"
+msgstr "Gün gün %(quantity)s"
 
 #, python-format
 msgid "%(rating)s of 5"
@@ -4372,6 +4404,9 @@ msgstr "Amonyak"
 msgid "Ammonia sensor"
 msgstr "Amonyak sensörü"
 
+msgid "Ammonium"
+msgstr "Amonyum"
+
 msgid "Ammonium (mg/L NH₄⁺ as N)"
 msgstr "Amonyum (N olarak mg/L NH₄⁺)"
 
@@ -4792,6 +4827,9 @@ msgstr "Akuaponik"
 msgid "Aragonite"
 msgstr "Aragonit"
 
+msgid "Arctic Ocean model"
+msgstr "Arktik Okyanusu modeli"
+
 msgid "Area"
 msgstr "Alan"
 
@@ -4985,6 +5023,9 @@ msgstr ""
 "Bu pH’ta alkalinite %(floor)s mg/L (CaCO₃ olarak) değerinin üzerindedir: yalnızca hidroksit, "
 "borat ve girilen fosfat bu kadar eder."
 
+msgid "Atlantic ocean colour, gaps filled"
+msgstr "Atlantik okyanus rengi, boşlukları doldurulmuş"
+
 msgid "Attached"
 msgstr "Tutunmuş"
 
@@ -5104,6 +5145,9 @@ msgstr "Kötü"
 
 msgid "Band"
 msgstr "Ağırlık aralığı"
+
+msgid "Base map: EMODnet Bathymetry"
+msgstr "Altlık harita: EMODnet Bathymetry"
 
 #, python-format
 msgid "Based on the temperature from %(when)s (%(days)d day old)"
@@ -5333,6 +5377,12 @@ msgstr "Şimdiki biyokütle"
 
 msgid "Bit"
 msgstr "Bit"
+
+msgid "Black Sea model"
+msgstr "Karadeniz modeli"
+
+msgid "Black Sea ocean colour, gaps filled"
+msgstr "Karadeniz okyanus rengi, boşlukları doldurulmuş"
 
 msgid "Block"
 msgstr "Engelle"
@@ -5894,6 +5944,12 @@ msgstr "Kimyasallar"
 msgid "Chiller"
 msgstr "Soğutucu (chiller)"
 
+msgid "Chlorophyll"
+msgstr "Klorofil"
+
+msgid "Chlorophyll (model)"
+msgstr "Klorofil (model)"
+
 msgid "Choose a batch"
 msgstr "Bir parti seçin"
 
@@ -6263,6 +6319,9 @@ msgstr "Menüyü daralt"
 msgid "Colleague"
 msgstr "Çalışma arkadaşı"
 
+msgid "Colours from"
+msgstr "Renkler, başlangıç"
+
 msgid "Column"
 msgstr "Sütun"
 
@@ -6458,6 +6517,15 @@ msgstr "Soğutma kapasitesi"
 
 msgid "Copepodids and chalimus, in total."
 msgstr "Kopepoditler ve chalimuslar, toplam."
+
+msgid "Copernicus Marine changed this product’s unit. Its values are not shown until it is checked."
+msgstr "Copernicus Marine bu ürünün birimini değiştirdi. Değerleri, denetlenene kadar gösterilmez."
+
+msgid "Copernicus Marine did not answer in time."
+msgstr "Copernicus Marine zamanında yanıt vermedi."
+
+msgid "Copernicus Marine does not answer at the moment."
+msgstr "Copernicus Marine şu anda yanıt vermiyor."
 
 #, python-format
 msgid "Copied as “%(copy)s”: a draft, to change and start."
@@ -6752,6 +6820,9 @@ msgstr "Hasarlı"
 
 msgid "Danish"
 msgstr "Danca"
+
+msgid "Dashed: forecast."
+msgstr "Kesikli: tahmin."
 
 #, python-format
 msgid "Dashed: the plan ahead of today (%(date)s)."
@@ -7309,6 +7380,9 @@ msgstr "Kapalı"
 msgid "Download"
 msgstr "İndir"
 
+msgid "Download CSV"
+msgstr "CSV indir"
+
 msgid "Download every day (CSV)"
 msgstr "Her günü indir (CSV)"
 
@@ -7340,6 +7414,9 @@ msgstr "Taslak: hazırlanıyor. Etkin: atanabilir. Emekli: okunduğu günler iç
 
 msgid "Draw"
 msgstr "Çiz"
+
+msgid "Drawing the map…"
+msgstr "Harita çiziliyor…"
 
 msgid "Drum diameter"
 msgstr "Tambur çapı"
@@ -8957,6 +9034,9 @@ msgstr ""
 msgid "For the oxygen saturation."
 msgstr "Oksijen doygunluğu için."
 
+msgid "Forecast"
+msgstr "Tahmin"
+
 msgid "Foreign key"
 msgstr "Yabancı anahtar"
 
@@ -9215,6 +9295,9 @@ msgstr "Yüzeyde soluma"
 msgid "General"
 msgstr "Genel"
 
+msgid "Generated using E.U. Copernicus Marine Service Information"
+msgstr "AB Copernicus Marine Service bilgileri kullanılarak üretilmiştir"
+
 msgid "Generation method"
 msgstr "Üretim yöntemi"
 
@@ -9248,6 +9331,10 @@ msgstr "Bir istemci kimliği girin."
 
 msgid "Give a date from 01.01.1900 to 31.12.2100."
 msgstr "01.01.1900 ile 31.12.2100 arasında bir tarih girin."
+
+#, python-format
+msgid "Give a day as dd.mm.yyyy, at most %(days)s days ahead."
+msgstr "Günü gg.aa.yyyy biçiminde, en çok %(days)s gün ilerisi için girin."
 
 msgid "Give a start before the end on the site’s clock, a step in seconds and a cursor inside the range."
 msgstr ""
@@ -9362,6 +9449,12 @@ msgstr "Bekleme süresini KÜB’de yazdığı gibi gün-derece, gün ya da ikis
 msgid "Give the year class of fish taken over."
 msgstr "Devralınan balıkların yıl sınıfını verin."
 
+msgid "Give two numbers above zero, the lower one first."
+msgstr "Sıfırdan büyük iki sayı girin, küçük olan önce."
+
+msgid "Give two numbers, the lower one first."
+msgstr "İki sayı girin, küçük olan önce."
+
 msgid "Given"
 msgstr "Verilen"
 
@@ -9372,8 +9465,20 @@ msgstr "Verilen %(given)s"
 msgid "Given before the count"
 msgstr "Sayımdan önce yapıldı"
 
+msgid "Given by the North-West Shelf model (to 65° N) and the Mediterranean model only."
+msgstr "Yalnızca Kuzeybatı Şelfi modeli (65° K’ye kadar) ile Akdeniz modeli verir."
+
 msgid "Given together with others, combination"
 msgstr "Başkalarıyla birlikte yapıldı, kombinasyon"
+
+msgid "Global ocean colour, archive"
+msgstr "Küresel okyanus rengi, arşiv"
+
+msgid "Global ocean colour, gaps filled"
+msgstr "Küresel okyanus rengi, boşlukları doldurulmuş"
+
+msgid "Global sea surface temperature, gaps filled"
+msgstr "Küresel deniz yüzeyi sıcaklığı, boşlukları doldurulmuş"
 
 msgid "Go on despite these warnings"
 msgstr "Bu uyarılara rağmen devam et"
@@ -10003,6 +10108,9 @@ msgstr ""
 msgid "How rations are worked out"
 msgstr "Rasyonlar nasıl hesaplanır"
 
+msgid "How the sea is drawn"
+msgstr "Denizin çizimi"
+
 msgid "How the weight was measured."
 msgstr "Ağırlığın nasıl ölçüldüğü."
 
@@ -10120,6 +10228,9 @@ msgstr "İmidakloprid"
 
 msgid "In"
 msgstr "Giriş"
+
+msgid "In cells"
+msgstr "Hücre hücre"
 
 msgid "In confidential work — fish data not shared"
 msgstr "Gizli çalışmada — balık verileri paylaşılmıyor"
@@ -11024,6 +11135,9 @@ msgstr "Form yükleniyor…"
 msgid "Loading the list…"
 msgstr "Liste yükleniyor…"
 
+msgid "Loading the map…"
+msgstr "Harita yükleniyor…"
+
 msgid "Loading the organization chart…"
 msgstr "Organizasyon şeması yükleniyor…"
 
@@ -11170,6 +11284,9 @@ msgstr "Yönetici"
 msgid "Manufacturer"
 msgstr "Üretici"
 
+msgid "Map of the sea round the site"
+msgstr "Sahanın çevresindeki denizin haritası"
+
 msgid "Mark as done"
 msgstr "Tamamlandı olarak işaretle"
 
@@ -11194,6 +11311,9 @@ msgstr "Sizin tarafınızdan incelendi olarak işaretlendi."
 
 msgid "Marketing authorisation number"
 msgstr "Ruhsat numarası"
+
+msgid "Marmara Sea model"
+msgstr "Marmara Denizi modeli"
 
 msgid "Material"
 msgstr "Malzeme"
@@ -11363,6 +11483,12 @@ msgstr "İlaçlar"
 
 msgid "Medicines and vaccines"
 msgstr "İlaçlar ve aşılar"
+
+msgid "Mediterranean Sea model"
+msgstr "Akdeniz modeli"
+
+msgid "Mediterranean ocean colour, gaps filled"
+msgstr "Akdeniz okyanus rengi, boşlukları doldurulmuş"
 
 msgid "Medium"
 msgstr "Orta"
@@ -11879,6 +12005,9 @@ msgstr "Sonraki sayfa (PageDown)"
 msgid "Next week"
 msgstr "Sonraki hafta"
 
+msgid "Nitrate"
+msgstr "Nitrat"
+
 msgid "Nitrate (mg/L NO₃ as N)"
 msgstr "Nitrat (N olarak mg/L NO₃)"
 
@@ -11989,6 +12118,9 @@ msgstr "Bu filtrelere uyan sayım yok."
 
 msgid "No count recorded yet"
 msgstr "Henüz sayım kaydedilmedi"
+
+msgid "No day has a value here."
+msgstr "Burada hiçbir günün değeri yok."
 
 msgid "No day is planned."
 msgstr "Planlanan gün yok."
@@ -12286,6 +12418,9 @@ msgstr "Üst sistem yok (en üst düzey sistem)"
 msgid "No point yet. Use “Add point” to add a row."
 msgstr "Henüz nokta yok. Satır eklemek için “Nokta ekle”yi kullanın."
 
+msgid "No product covers this place."
+msgstr "Bu yeri kapsayan bir ürün yok."
+
 msgid "No production department"
 msgstr "Üretim departmanı yok"
 
@@ -12329,6 +12464,14 @@ msgstr "Bu filtrelere uyan numune yok."
 msgid "No sampling points here."
 msgstr "Burada numune noktası yok."
 
+#, python-format
+msgid "No satellite view in the last %(days)s days: cloud, or too little light."
+msgstr "Son %(days)s günde uydu görüntüsü yok: bulut ya da yetersiz ışık."
+
+#, python-format
+msgid "No sea at this depth within %(km)s km in the model."
+msgstr "Modelde %(km)s km içinde bu derinlikte deniz yok."
+
 msgid "No sea-lice count recorded yet"
 msgstr "Henüz deniz biti sayımı kaydedilmedi"
 
@@ -12355,6 +12498,9 @@ msgstr "Henüz vardiya yok."
 
 msgid "No site"
 msgstr "Saha yok"
+
+msgid "No site has coordinates yet. Give a site its coordinates and its water is shown here."
+msgstr "Henüz koordinatı olan saha yok. Bir sahaya koordinatlarını girin, suyu burada gösterilir."
 
 msgid "No site is bound by an annual duty outside this system."
 msgstr "Hiçbir lokasyon bu sistemin dışındaki yıllık bir yükümlülükle bağlı değil."
@@ -12612,6 +12758,9 @@ msgstr "Nordland, Troms ve Finnmark"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "North-West Shelf model"
+msgstr "Kuzeybatı Şelfi modeli"
+
 msgid "Norwegian"
 msgstr "Norveççe"
 
@@ -12856,6 +13005,13 @@ msgstr "Notlar"
 msgid "Nothing due today"
 msgstr "Bugün süresi dolan bir şey yok"
 
+msgid "Nothing for this day."
+msgstr "Bu gün için bir şey yok."
+
+#, python-format
+msgid "Nothing for this day; the newest is of %(day)s."
+msgstr "Bu gün için bir şey yok; en yenisi %(day)s tarihli."
+
 msgid "Nothing found"
 msgstr "Hiçbir şey bulunmadı"
 
@@ -12951,6 +13107,9 @@ msgstr "Henüz kayıt yok."
 
 msgid "Nothing to compare"
 msgstr "Karşılaştırılacak bir şey yok"
+
+msgid "Nothing to draw for this day."
+msgstr "Bu gün için çizilecek bir şey yok."
 
 msgid "Nothing to draw: no need ahead."
 msgstr "Çizilecek bir şey yok: önümüzdeki günlerde ihtiyaç yok."
@@ -13154,6 +13313,13 @@ msgstr ""
 "Tesisin saatine göre. O günde bir sayım varsa sorulur; boş bırakılırsa bugün için şimdi, başka "
 "bir gün için günün başlangıcıdır."
 
+msgid ""
+"On the total scale, as sea water is reported. The farm’s own meters read the NBS scale, which "
+"gives another figure for the same water: do not compare the two directly."
+msgstr ""
+"Deniz suyunda bildirildiği gibi toplam ölçekte. Çiftliğin kendi ölçerleri NBS ölçeğini okur; aynı"
+" su için başka bir sayı verir: ikisini doğrudan karşılaştırmayın."
+
 msgid "On-call phone"
 msgstr "Nöbet telefonu"
 
@@ -13192,6 +13358,12 @@ msgstr[1] ""
 
 msgid "One county names 1 March of the next year, by e-mail (Møre og Romsdal, 2027)"
 msgstr "Bir ilçe, ertesi yılın 1 Mart’ını e-postayla belirtiyor (Møre og Romsdal, 2027)"
+
+msgid "One day earlier"
+msgstr "Bir gün önce"
+
+msgid "One day later"
+msgstr "Bir gün sonra"
 
 msgid ""
 "One exception, whatever you choose, private too: the people whose role holds Oversee (given by "
@@ -14087,6 +14259,9 @@ msgstr "Faz"
 msgid "Phone"
 msgstr "Telefon"
 
+msgid "Phosphate"
+msgstr "Fosfat"
+
 #, python-format
 msgid ""
 "Phosphate %(value)s is the value loaded from %(point)s: it is as P already (a stored phosphate "
@@ -14591,6 +14766,10 @@ msgstr "Son değerin kalitesi"
 msgid "Quantity"
 msgstr "Miktar"
 
+msgctxt "what is measured"
+msgid "Quantity"
+msgstr "Büyüklük"
+
 msgid "Quantity and unit"
 msgstr "Parametre ve birim"
 
@@ -14701,6 +14880,9 @@ msgstr ""
 
 msgid "Read the text, page by page"
 msgstr "Metni sayfa sayfa oku"
+
+msgid "Reading Copernicus Marine…"
+msgstr "Copernicus Marine okunuyor…"
 
 msgid "Reading order"
 msgstr "Okuma sırası"
@@ -15422,6 +15604,9 @@ msgstr "Tartım örneklemesi"
 msgid "Saprolegniosis"
 msgstr "Saprolegniozis"
 
+msgid "Satellite"
+msgstr "Uydu"
+
 msgid "Saturday"
 msgstr "Cumartesi"
 
@@ -15635,6 +15820,9 @@ msgstr "Elek açıklığı"
 msgid "Sea cage"
 msgstr "Deniz kafesi"
 
+msgid "Sea chemistry map"
+msgstr "Deniz kimyası haritası"
+
 msgid "Sea lice"
 msgstr "Deniz biti"
 
@@ -15833,6 +16021,20 @@ msgstr "İzleme ekranında görün"
 msgid "Seed"
 msgstr "Tohum"
 
+msgid ""
+"Seen by Sentinel-2 at 100 m, in a strip along the coast up to 62° N, only where the sky was clear"
+" that day."
+msgstr ""
+"Sentinel-2’nin 100 m çözünürlükle gördüğü; 62° K’ye kadar kıyı boyunca bir şeritte, yalnızca o "
+"gün göğün açık olduğu yerde."
+
+msgid ""
+"Seen by satellite. In the dark months there is too little light over Norway for it: read the "
+"model’s chlorophyll then."
+msgstr ""
+"Uydudan görülen. Karanlık aylarda Norveç üzerinde bunun için yeterli ışık yoktur: o zaman modelin"
+" klorofilini okuyun."
+
 msgid "Seen by the person; it is not written to the log."
 msgstr "Kişi tarafından görülür; günlüğe yazılmaz."
 
@@ -16010,6 +16212,9 @@ msgstr "Gönderilme zamanı"
 
 msgid "Sent to"
 msgstr "Gönderilen adres"
+
+msgid "Sentinel-2 coastal waters"
+msgstr "Sentinel-2 kıyı suları"
 
 msgid "Separate water"
 msgstr "Ayrı su"
@@ -16272,6 +16477,10 @@ msgstr "Sahalar"
 msgid "Sites served"
 msgstr "Hizmet verilen sahalar"
 
+#, python-format
+msgid "Sites without coordinates, not shown here: %(count)s."
+msgstr "Koordinatı olmayan, burada gösterilmeyen sahalar: %(count)s."
+
 msgid "Sites, production departments and office departments appear here."
 msgstr "Sahalar, üretim departmanları ve ofis departmanları burada görünür."
 
@@ -16313,6 +16522,9 @@ msgstr "Küçük boy"
 
 msgid "Smolt"
 msgstr "Smolt"
+
+msgid "Smooth"
+msgstr "Yumuşak"
 
 msgid "Smooth between bands"
 msgstr "Bantlar arasında yumuşak"
@@ -16537,6 +16749,9 @@ msgstr "Eski, kritikti"
 
 msgid "Stale, was warning"
 msgstr "Eski, uyarıydı"
+
+msgid "Standard colours"
+msgstr "Standart renkler"
 
 msgid "Standard week"
 msgstr "Standart hafta"
@@ -16857,8 +17072,14 @@ msgstr "Tedarik ettikleri"
 msgid "Support read"
 msgstr "Destek için okundu"
 
+msgid "Surface"
+msgstr "Yüzey"
+
 msgid "Surface area (m²)"
 msgstr "Yüzey alanı (m²)"
+
+msgid "Surface temperature"
+msgstr "Yüzey sıcaklığı"
 
 msgid "Survival"
 msgstr "Yaşama"
@@ -17065,6 +17286,9 @@ msgstr "Sıc. (°C)"
 
 msgid "Temperature"
 msgstr "Sıcaklık"
+
+msgid "Temperature (model)"
+msgstr "Sıcaklık (model)"
 
 msgid "Temperature (°C)"
 msgstr "Sıcaklık (°C)"
@@ -17487,6 +17711,9 @@ msgstr "Ekibinizin bu günlerdeki girişleri burada görünür."
 
 msgid "The clock-out cannot be later than now: give the time the person really left."
 msgstr "Çıkış, şu andan sonra olamaz: kişinin gerçekten ayrıldığı saati girin."
+
+msgid "The colours run smoothly from cell to cell; each figure is its own cell’s."
+msgstr "Renkler hücreden hücreye yumuşak geçer; her sayı kendi hücresinindir."
 
 msgid ""
 "The companies the farm buys from: feed, live fish and eggs, equipment, medicines and services "
@@ -18237,6 +18464,15 @@ msgstr "E-posta sunucusu zamanında bitirmedi: e-posta yine de gitmiş olabilir.
 
 msgid "The mail server took no message."
 msgstr "E-posta sunucusu iletiyi almadı."
+
+msgid "The map has no such quantity."
+msgstr "Haritada böyle bir büyüklük yok."
+
+msgid "The map is busy with other questions."
+msgstr "Harita başka sorularla meşgul."
+
+msgid "The map is incomplete: some parts did not arrive."
+msgstr "Harita eksik: bazı parçalar gelmedi."
 
 msgid "The medicines and vaccines the farm uses, with their withdrawal before harvest."
 msgstr "Çiftliğin kullandığı ilaçlar ve aşılar, hasattan önceki bekleme süreleriyle."
@@ -19355,6 +19591,9 @@ msgstr ""
 "Yukarıdaki değerler, kurumun alan adlarıyla, yazdırma sayfasındadır: oradan yazın. Kaydedilen tam"
 " olarak bu içeriktir; kayıtlar siz kaydetmeden önce değişirse yeniden bakmanız istenir."
 
+msgid "The values could not be read"
+msgstr "Değerler okunamadı"
+
 msgid "The values to type"
 msgstr "Yazılacak değerler"
 
@@ -19659,8 +19898,18 @@ msgstr ""
 "Henüz etkin bir izin türü yok; bu yüzden talep oluşturulamaz. İzin türleri, %(where)s › %(types)s"
 " altında, rolü izin veren bir kişi tarafından eklenir."
 
+msgid "There is no such site."
+msgstr "Böyle bir saha yok."
+
 msgid "Thermal delousing"
 msgstr "Termal bitten arındırma"
+
+msgid ""
+"These are Copernicus’ figures for the open sea round the place, not measurements at the cages. "
+"Nothing here raises an alarm or is stored."
+msgstr ""
+"Bunlar Copernicus’un yerin çevresindeki açık deniz için verdiği sayılardır, kafeslerde yapılan "
+"ölçümler değildir. Buradaki hiçbir şey alarm vermez ya da kaydedilmez."
 
 msgid ""
 "These are defaults the company can change, not the law: confirm them with your agreements. A "
@@ -20041,6 +20290,9 @@ msgstr "Bu sahada bu adla bir üretim departmanı zaten var."
 msgid "This site already has a system with this code."
 msgstr "Bu sahada bu kodlu bir sistem zaten var."
 
+msgid "This site has no coordinates yet."
+msgstr "Bu sahanın henüz koordinatı yok."
+
 msgid "This species already has limits for this parameter and water type."
 msgstr "Bu balık türünün bu parametre ve su tipi için zaten sınırları var."
 
@@ -20390,6 +20642,9 @@ msgstr "Tedaviler, son 90 gün"
 
 msgid "Trend"
 msgstr "Eğilim"
+
+msgid "Try again"
+msgstr "Yeniden dene"
 
 msgid "Try another search."
 msgstr "Başka bir arama deneyin."
@@ -20892,6 +21147,10 @@ msgstr "Su"
 
 msgid "Water Quality Management Chart"
 msgstr "Su Kalitesi Yönetim Çizelgesi"
+
+#, python-format
+msgid "Water at %(site)s"
+msgstr "%(site)s: su"
 
 msgid "Water by sampling point"
 msgstr "Örnekleme noktasına göre su"
@@ -21903,6 +22162,12 @@ msgstr "Kullanıcı adınız: %(username)s."
 msgid "Zero"
 msgstr "Sıfır"
 
+msgid "Zoom in"
+msgstr "Yakınlaştır"
+
+msgid "Zoom out"
+msgstr "Uzaklaştır"
+
 msgid "a correction"
 msgstr "bir düzeltme"
 
@@ -22755,6 +23020,10 @@ msgstr "örn. °C"
 msgid "eFCR"
 msgstr "eFCR"
 
+msgctxt "direction"
+msgid "east"
+msgstr "doğu"
+
 msgid "employee"
 msgstr "çalışan"
 
@@ -23464,6 +23733,18 @@ msgstr "hiçbir şey ölçülmemiş, 0 alındı (ihtiyatlı taraf)"
 msgid "none planned: %(why)s"
 msgstr "hiçbiri planlanmadı: %(why)s"
 
+msgctxt "direction"
+msgid "north"
+msgstr "kuzey"
+
+msgctxt "direction"
+msgid "north-east"
+msgstr "kuzeydoğu"
+
+msgctxt "direction"
+msgid "north-west"
+msgstr "kuzeybatı"
+
 msgid "not enforced by the database"
 msgstr "veritabanı tarafından zorunlu kılınmıyor"
 
@@ -23957,6 +24238,18 @@ msgstr "kesimhaneler"
 msgid "slaughter facility"
 msgstr "kesimhane"
 
+msgctxt "direction"
+msgid "south"
+msgstr "güney"
+
+msgctxt "direction"
+msgid "south-east"
+msgstr "güneydoğu"
+
+msgctxt "direction"
+msgid "south-west"
+msgstr "güneybatı"
+
 msgid "species"
 msgstr "balık türü"
 
@@ -24011,6 +24304,9 @@ msgstr "tedarikçi kişileri"
 
 msgid "suppliers"
 msgstr "tedarikçiler"
+
+msgid "surface"
+msgstr "yüzey"
 
 msgid "system"
 msgstr "sistem"
@@ -24347,6 +24643,10 @@ msgstr "ağırlık kaynağı"
 msgid "weight sources"
 msgstr "ağırlık kaynakları"
 
+msgctxt "direction"
+msgid "west"
+msgstr "batı"
+
 msgid "whatever is in it"
 msgstr "içinde ne varsa"
 
@@ -24460,6 +24760,10 @@ msgstr "“%(experiment)s” deneyi başladı."
 #, python-format
 msgid "“%(name)s” is not one of the specifications of this type."
 msgstr "“%(name)s” bu türün teknik özelliklerinden biri değil."
+
+#, python-format
+msgid "“%(name)s” must be a number from %(low)s to %(high)s."
+msgstr "“%(name)s” %(low)s ile %(high)s arasında bir sayı olmalı."
 
 #, python-format
 msgid "“%(option)s” has no value."

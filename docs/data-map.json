@@ -1739,7 +1739,8 @@
         "alarms/tests/test_review_size.py",
         "alarms/tests/test_review_transports.py",
         "alarms/tests/test_snooze.py",
-        "alarms/tests/test_told_again.py"
+        "alarms/tests/test_told_again.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -2533,6 +2534,7 @@
         "experiments/tests/test_viewer_without_id.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_alarms.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_snooze.py"
@@ -2804,6 +2806,28 @@
           "unseen": ""
         },
         {
+          "name": "shift_ahead_days",
+          "field": "shift_ahead_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SeverityPolicyForm › Rule"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "alarms"
+          ],
+          "shown_at": [
+            "the read page of alarm severity rules",
+            "alarms"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "delivery_attempts",
           "field": "delivery_attempts",
           "type": "integer",
@@ -3042,6 +3066,12 @@
           "conditional": false
         },
         {
+          "name": "chk_alarm_severity_policies_shift_ahead",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_alarm_severity_policies_attempts",
           "kind": "check",
           "fields": [],
@@ -3152,6 +3182,7 @@
             "off_delay_seconds": "Rule",
             "escalation_minutes": "Rule",
             "repeat_minutes": "Rule",
+            "shift_ahead_days": "Rule",
             "delivery_attempts": "Rule",
             "retry_seconds": "Rule",
             "shelve_max_minutes": "Rule",
@@ -3185,6 +3216,7 @@
         "alarms/tests/test_clock_set_back.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_defects.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_ingest_dead_man.py",
         "alarms/tests/test_outbox.py",
@@ -4752,6 +4784,7 @@
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_derived_fresh.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_night_worker.py",
@@ -4772,6 +4805,7 @@
         "alarms/tests/test_said.py",
         "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_told_now.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
       ]
@@ -10115,7 +10149,8 @@
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -26602,6 +26637,7 @@
           ],
           "shown_at": [
             "the read page of production departments",
+            "alarms",
             "crud",
             "farm",
             "farm/harvest",
@@ -26710,6 +26746,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "config",
             "farm",
             "farm/models",
@@ -26720,6 +26757,7 @@
           ],
           "shown_at": [
             "the read page of production departments",
+            "alarms",
             "config",
             "farm",
             "farm/resources",
@@ -26811,10 +26849,12 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "farm/resources"
           ],
           "shown_at": [
             "the read page of production departments",
+            "alarms",
             "farm/resources"
           ],
           "unread": "",
@@ -29050,12 +29090,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "farm",
             "farm/models",
             "hr"
           ],
           "shown_at": [
             "the read page of sites",
+            "alarms",
             "farm",
             "hr"
           ],
@@ -35673,6 +35715,7 @@
           ],
           "shown_at": [
             "the read page of units",
+            "alarms",
             "config",
             "crud",
             "experiments",
@@ -36096,6 +36139,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "core",
             "core/database",
             "core/widgets",
@@ -36117,6 +36161,7 @@
           ],
           "shown_at": [
             "the read page of units",
+            "alarms",
             "core",
             "core/database",
             "core/widgets",
@@ -44670,11 +44715,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
+            "alarms",
             "hr",
             "hr/resources"
           ],
@@ -48628,12 +48675,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of plans",
+            "alarms",
             "hr",
             "hr/resources"
           ],
@@ -48854,8 +48903,10 @@
         "hr/tests/test_scope.py",
         "hr/tests/test_team_today.py",
         "hr/tests/test_today_next.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_night_worker.py",
-        "alarms/tests/test_reached_nobody.py"
+        "alarms/tests/test_reached_nobody.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -49415,8 +49466,10 @@
         "hr/tests/test_today_next.py",
         "hr/tests/test_working_time.py",
         "experiments/tests/test_oversee.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_night_worker.py",
-        "alarms/tests/test_reached_nobody.py"
+        "alarms/tests/test_reached_nobody.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -60291,6 +60344,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "experiments",
             "farm/feeding",
             "farm/handling",
@@ -60305,6 +60359,7 @@
           ],
           "shown_at": [
             "the read page of open questions",
+            "alarms",
             "experiments",
             "farm/feeding",
             "farm/handling",
@@ -65342,6 +65397,7 @@
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "core",
             "crud",
             "messaging",

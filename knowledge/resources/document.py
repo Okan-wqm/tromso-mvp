@@ -126,7 +126,7 @@ class DocumentResource(Resource):
             'query': query,
             'matches': matching_pages(document, query) if query and document.page_count else [],
             'can_read_entries': user.has_perm('knowledge.view_knowledgeentry'),
-            'entries': document.entries.select_related('reviewed_by').prefetch_related('species'),
+            'entries': document.entries.select_related('reviewed_by'),
             'add_entry_url': (f"{reverse('knowledge:knowledgeentry_create')}?document={document.pk}"
                               if user.has_perm('knowledge.add_knowledgeentry') else ''),
         }

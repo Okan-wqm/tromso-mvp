@@ -18,12 +18,16 @@ told the feeding the void would leave without fish. Now the guard takes the unit
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from core import sealing
 from farm import withdrawal_gate as gate
 from farm.models import (FeedingProtocol, FeedingRecord, HealthEvent, LiceCount, ProtocolAssignment, StockOperation,
                          Treatment)
+from farm.stock import read as stock_read, services as stock_services
+from farm.stock.unusual import Answer
 from farm.tests.helpers import may_record
 
 from ..models import Member
@@ -74,6 +78,23 @@ class GuardInputsTests(TestCase):
     def refused_with(self, response, words):
         self.assertNotEqual(response.status_code, 500)
         self.assertContains(response, words, status_code=response.status_code)
+
+    def test_a_figure_that_looks_typed_wrong_says_nothing_of_a_trial_tank_to_an_outsider(self):
+        """The questions of farm/stock/unusual.py name the fish of the book, the estimate and who recorded the same: they are
+        said only once the guard has let the person through (audit STK-12)."""
+        with sealing.system('test: the fish of the trial tank'):
+            share = stock_read.stock_of([self.cell_tank])[self.cell_tank.pk].shares[0]
+            stock_services.record_mortality(self.member, unit=self.cell_tank, batch=share.batch, day=self.today, count=2,
+                                            cause='disease')
+        for count in (2, share.count - 3):                      # the same as the member's; nearly all of them
+            fields = dict(unit=self.cell_tank, batch=share.batch, day=self.today, count=count, cause='disease',
+                          answer=Answer())
+            with self.assertRaises(ValidationError) as refused, sealing.as_viewer(self.outsider):
+                stock_services.record_mortality(self.outsider, **fields)
+            self.assertEqual(refused.exception.messages, [str(stock_services.GUARD)])
+            with self.assertRaises(ValidationError) as asked, sealing.as_viewer(self.member):
+                stock_services.record_mortality(self.member, **fields)
+            self.assertEqual(list(asked.exception.message_dict), ['unusual_ack'])
 
     def test_a_course_from_before_the_cell_is_not_voided_by_an_outsider(self):
         self.refused_with(self.post(self.outsider, 'farm:treatment_void', self.course.pk,

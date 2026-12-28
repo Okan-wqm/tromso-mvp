@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.fields import StoredJSONField
+from core.formsets import inlineformset_factory
 from farm.models import Species, System, Tank
 
 from .cards import catalogue, validate
@@ -99,9 +100,9 @@ class BaseBoardUnitFormSet(RowFormSet):
         return _('One card per unit.')
 
 
-BoardUnitFormSet = forms.inlineformset_factory(
+BoardUnitFormSet = inlineformset_factory(
     MonitorBoard, MonitorBoardUnit, form=BoardUnitForm, formset=BaseBoardUnitFormSet,
-    extra=0, can_delete=True, max_num=200, validate_max=True,
+    can_delete=True, max_num=200,
 )
 
 

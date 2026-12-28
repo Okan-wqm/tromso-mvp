@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import BoundedModelForm, RowFormSet
+from core.formsets import inlineformset_factory
 
 
 class ContactForm(BoundedModelForm):
@@ -37,7 +38,10 @@ class ContactFormSet(RowFormSet):
                                   params={'count': primaries})
 
 
+MAX_CONTACTS = 100
+
+
 def contact_formset(parent_model, model):
     """The contact list of a record: a site's, a supplier's."""
-    return forms.inlineformset_factory(parent_model, model, form=ContactForm, formset=ContactFormSet, extra=0,
-                                       can_delete=True)
+    return inlineformset_factory(parent_model, model, form=ContactForm, formset=ContactFormSet, can_delete=True,
+                                 max_num=MAX_CONTACTS)

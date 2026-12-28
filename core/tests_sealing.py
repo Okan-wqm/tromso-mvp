@@ -430,6 +430,8 @@ RAW_SQL = {
     'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
+    'sensors/models/device.py:gateways_that_meet': 'the codes and topics of devices, which no experiment seals (a database '
+                                                   'check, as the system)',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
                                                'by the closing of probe days, as the system)',
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '

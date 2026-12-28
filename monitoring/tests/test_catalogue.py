@@ -119,6 +119,22 @@ class ValidateTests(SimpleTestCase):
         big = layout(widget(opts={'size': 'normal'}, padding='x' * 33000))
         self.assertIn(('too_large', ''), codes(validate.validate(big)))
 
+    def test_over_a_limit_of_the_whole_layout_nothing_else_is_looked_at(self):
+        """The overlaps compare every pair of widgets, so the check stops at the first limit broken: one sentence, and no
+        work that grows by the square of what was sent."""
+        crowded = [widget(f'w{number}', 'tasks', x=0, y=0) for number in range(41)]
+        self.assertEqual(codes(validate.validate(layout(*crowded))), [('too_many', '')])
+        large = layout(*[widget(f'w{number}', 'tasks', x=0, y=0, padding='x' * 9000) for number in range(4)])
+        self.assertEqual(codes(validate.validate(large)), [('too_large', '')])
+
+    def test_a_layout_nested_too_deep_is_one_problem_said_in_words(self):
+        inner = []
+        for _level in range(30):
+            inner = [inner]
+        found = validate.validate(layout(widget(opts={'size': inner})))
+        self.assertEqual(codes(found), [('nested', '')])
+        self.assertEqual(found[0].message, 'The lists and named values stand in one another more than 20 levels deep.')
+
     def test_keys_ids_and_types(self):
         self.assertEqual(codes(validate.validate(layout(widget(colour='red')))), [('keys', 'w1')])
         missing = widget()

@@ -204,3 +204,57 @@ class TheFarmsLimitsTests(ProtocolTestCase):
         self.assertIn('“Weigh soon” comes before “Weigh now”.', str(answer.context['form'].errors))
         self.client.post(address, platform_settings_data(weigh_soon_days=10, weigh_now_days=20, feeding_ack_percent=15))
         self.assertEqual((platform.feeding_ack_percent(), platform.weigh_days()), (15, (10, 20)))
+
+
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
+class WhatAProfileAndATableAreReadForTests(ProtocolTestCase):
+    """A sentence on a page about what the ration reads stands beside a test that the ration does read it."""
+
+    def said_on(self, sentence, pages, never=''):
+        for address in pages:
+            for look in ('classic', 'next'):
+                with self.subTest(page=address, look=look):
+                    page = self.client.get(address, {'ui': look}).content.decode()
+                    self.assertIn(sentence, page)
+                    if never:
+                        self.assertNotIn(never, page)
+
+    def profile(self, celsius):
+        found = TemperatureProfile.objects.create(name='Hall', species=self.salmon, status='active')
+        TemperatureProfilePoint.objects.create(profile=found, weight_g=D(0), temperature_c=D(celsius))
+        return found
+
+    def test_a_profile_is_said_to_be_read_for_today_and_past_days_too(self):
+        """6-G6: the pages said the production plans read it for the days ahead, and today's ration changed with it."""
+        self.user.groups.add(role('Profile reader', 'view_temperatureprofile', 'view_temperatureprofileassignment'))
+        read_for, days_ahead = 'past days and the plans ahead', 'reads it for the days ahead'
+        profiles = reverse('farm:temperatureprofile_list')
+        self.said_on(read_for, [profiles], never=days_ahead)                               # none yet
+        self.profile('12')
+        self.said_on(read_for, [profiles, reverse('farm:temperatureprofileassignment_list')], never=days_ahead)
+
+    def test_a_profile_is_read_for_today_and_a_past_day_unless_a_temperature_was_measured(self):
+        """By hand: 10,000 fish of 50 g, 500 kg; the table gives 1.10 % at the profile's 12 °C, 5.5 kg, and 1.30 % at a
+        measured 14 °C, 6.5 kg."""
+        self.assign(self.make_protocol(), unit=self.t1)
+        TemperatureProfileAssignment.objects.create(profile=self.profile('12'), unit=self.t1, valid_from=self.day(20))
+        def ration(day):
+            return read.project([self.t1.pk], [(self.t1.pk, day)]).days[(self.t1.pk, day)].production[0].ration_kg
+        self.assertEqual([ration(self.today), ration(self.day(3))], [D('5.5'), D('5.5')])
+        self.water('14')
+        self.assertEqual([ration(self.today), ration(self.day(3))], [D('6.5'), D('5.5')])
+
+    def test_a_smooth_table_feeds_beside_a_band_of_zero_and_its_page_says_so(self):
+        """By hand: 0 % up to 60 g (its middle 30 g), 1.40 % at 12 °C from 60 to 120 g (90 g). A fish of 50 g stands a third
+        of the way: 0.4667 % smooth, 0 with a step; at the band's middle 0 either way."""
+        from ..feeding.ration import Table
+        def sfr(between, grams):
+            table = Table(protocol(between=between), (band(0, 60, table=((12, '0'), (14, '0')), pk=0),
+                                                      band(60, 120, table=((12, '1.40'), (14, '1.65')), pk=1)))
+            return policy(tables={'P': table}, temp=temperature('12')).basis('T1', 'B1', date(2026, 10, 5), D(grams)).sfr.value
+        self.assertEqual([round(sfr('smooth', 50), 4), sfr('step', 50), sfr('smooth', 30)], [D('0.4667'), D(0), D(0)])
+        table = self.make_protocol(bands=((0, 60, None), (60, 120, None)), sfr=(('0', '0'), ('1.40', '1.65')), between='smooth')
+        pages = [reverse(f'farm:feedingprotocol_{page}', args=[table.pk]) for page in ('edit', 'detail')]
+        self.said_on('gives nothing only with', pages)
+        self.assign(table, unit=self.t1)                                                     # the table is fixed now
+        self.said_on('gives nothing only with', pages)

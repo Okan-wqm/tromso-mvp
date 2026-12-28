@@ -241,12 +241,14 @@ A_DRAFT_COPY_WITH_THESE_POINTS = _('A draft copy with these points, to change an
 A_PROFILE_IS_ASSIGNED = _('A temperature profile is assigned as a feeding protocol is: to units (it applies to whatever '
                           'is in them), to a whole batch (it follows the batch into every unit it is moved to) or to a '
                           'batch in chosen units. For a batch in a unit the most specific row in force applies: batch '
-                          'in unit, then unit, then whole batch. A production plan reads it for the days ahead.')
+                          'in unit, then unit, then whole batch. It is read where no recent temperature is measured: for '
+                          'today’s ration, past days and the plans ahead.')
 A_PROFILE_GIVES = _('A temperature profile gives the water temperature the fish are expected to be kept at as they '
                     'grow: points of fish weight and temperature, read in between (smooth) or from each point on '
-                    '(step), the first point’s before it and the last point’s after it. A production plan reads it for '
-                    'the days ahead, at the fish’s projected weight each day; the past keeps the temperatures '
-                    'measured. It is assigned to units, batches or a batch in a unit as a feeding protocol is.')
+                    '(step), the first point’s before it and the last point’s after it. It is read at the fish’s '
+                    'estimated weight where no recent temperature is measured: for today’s ration, past days and '
+                    'the plans ahead; a day with a measured temperature keeps it. It is assigned to units, batches or a '
+                    'batch in a unit as a feeding protocol is.')
 PLAN_FROM = _('Plan from')
 TODAYS_ESTIMATE = _('Today’s estimate')
 MEASURED_AGAINST_THE_PLAN = _('Measured against the plan')

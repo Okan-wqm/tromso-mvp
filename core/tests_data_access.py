@@ -73,6 +73,8 @@ WRITE_PATHS = {
     'farm/handling/check.py': 'the handling acknowledgements',
     'farm/health/arrival.py': 'what fish were given before they came: the treatment and the answer kept on the batch, written '
                               'inside the stock services’ checked and guarded calls',
+    'farm/loops.py': 'which system a unit was in and what a system was nested in, over time: a move on an earlier moment, a '
+                     'correction and what a restore puts back (a move now is the database’s, by its triggers)',
     'farm/water/points.py': 'the sampling points',
     'sensors/bindings.py': 'where a channel measures',
     'sensors/credentials.py': "the broker's credentials",
@@ -310,6 +312,7 @@ LOW_LEVEL_ALLOWED = {
     'farm/health/withdrawal.py': (2, "the what-if of a moved or restored record: the record's own row put as it would "
                                      'be, through its plain manager, inside a savepoint that is always rolled back '
                                      '(weighing a write, weighing a restore); never a write that stays'),
+    'farm/loops.py': (1, 'a period of what a unit or a system was in, given by model (PERIODS), neither service-written'),
     'hr/management/commands/seed_hr_demo.py': (1, "the demonstration's accounts (get_user_model(): no record any "
                                                   'service writes)'),
     'reports/services.py': (2, "a closure or a duty done taken away (_take_away, given by model) and a correction's "
@@ -664,6 +667,7 @@ NON_LITERAL_SQL = {
                               'migrate'),
     'core/rev.py': (2, "the revision triggers' repair replaying the migration's DDL (manage.py core_rev_*), and the "
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
+    'farm/loops.py': (1, 'whether what a unit’s water is read from changed since a moment (CHANGED: a SELECT)'),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "
                                                               'composition (quoted identifiers and literals)'),
     'sensors/read.py': (3, "the readings' SELECTs, built from module constants only"),

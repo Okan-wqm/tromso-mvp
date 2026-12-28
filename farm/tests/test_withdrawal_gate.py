@@ -19,16 +19,17 @@ from django.core.management import call_command
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import AuditLog
 
 from .. import withdrawal_gate as gate
 from ..feeding import services as feeding_services
-from ..health import services
+from ..health import services, withdrawal
 from ..health.withdrawal import WithdrawalChanged
 from ..models import (
     Feed, FeedingRecord, MedicineWithdrawal, SamplingPoint, Species, StockMovement, StockOperation, Tank, Treatment,
-    WaterMeasurement, WithdrawalAcknowledgement,
+    UnitSystemPeriod, WaterMeasurement, WithdrawalAcknowledgement,
 )
 from ..stock import read as stock_read, services as stock_services
 from .helpers import going_on, logged, may_record, point_of
@@ -111,7 +112,6 @@ class OneRunTests(HarvestInsideTestCase):
 class ExplicitAcknowledgementTests(HarvestInsideTestCase):
     def test_there_is_no_ambient_acknowledgement(self):
         self.assertNotIn('farm.middleware.WithdrawalAcknowledgementMiddleware', settings.MIDDLEWARE)
-        from ..health import withdrawal
         self.assertFalse(hasattr(withdrawal, 'acknowledging'))
 
     def test_a_box_posted_to_one_dialog_acknowledges_only_that_write(self):
@@ -166,7 +166,9 @@ class DataLayerTests(HarvestInsideTestCase):
             'Treatment': None, 'Treatment_units': None, 'FeedingRecord': None, 'WaterMeasurement': None,
             'MedicineWithdrawal': None, 'StockOperation': None, 'StockMovement': None, 'Feed': ('feed_type',),
             'Species': ('withdrawal_temperature_c',),
-            'SamplingPoint': ('is_active', 'kind', 'unit', 'system', 'equipment'),
+            'SamplingPoint': ('is_active', 'inactive_since', 'kind', 'unit', 'system', 'equipment'),
+            # what a unit was in on days gone by (FAC-1): a move now is the database's
+            'UnitSystemPeriod': None,
             # the closed days of the temperature probes, the days closed and the floors (the degree-days' facts)
             'ProbeDay': None, 'ProbeDayClosing': None, 'WithdrawalFloor': None,
             # how long an unknown end holds fish (withdrawal rule 8, the owner's decision 10), the least a withdrawal
@@ -196,6 +198,8 @@ class DataLayerTests(HarvestInsideTestCase):
             lambda: Feed.objects.filter(pk=feed.pk).update(feed_type='grower'),
             lambda: Species.objects.filter(pk=self.salmon.pk).update(withdrawal_temperature_c=Decimal(40)),
             lambda: SamplingPoint.objects.filter(pk=point_of(self.t1).pk).update(is_active=False),
+            lambda: SamplingPoint.objects.filter(pk=point_of(self.t1).pk).update(inactive_since=timezone.now()),
+            lambda: UnitSystemPeriod.objects.filter(unit=self.t1).update(valid_from=timezone.now()),
         ]
         for index, write in enumerate(writes):
             # A refused write spoils its transaction, as it should: each is tried in a savepoint of its own.
@@ -255,17 +259,30 @@ class ReferenceDataPageTests(HarvestInsideTestCase):
         url, data = self.edit('farm:species_edit', self.salmon, withdrawal_temperature_c='40')
         self.assertAskedThenSaved(url, data)
 
-    def test_a_middle_point_made_inactive_that_brings_a_harvest_inside(self):
+    def harvested_after(self):
+        """55 degree-days reached three days ago by the samples of T-01's middle point, and fish harvested since. Its Setup
+        page, with `changes`."""
         bath = self.medicine(degree_days=55)
         for days_ago in (5, 4, 3):
             self.temperature(self.t1, days_ago, '20')
         self.treat(bath, 6, 6)
         self.harvest(1)
-        point = point_of(self.t1)
+        return point_of(self.t1)
+
+    def test_a_middle_point_that_becomes_another_kind_and_brings_a_harvest_inside(self):
+        point = self.harvested_after()
+        url, data = self.edit('farm:samplingpoint_edit', point, kind='inlet')        # its samples count for no fish
+        self.assertAskedThenSaved(url, data)
+        self.assertEqual(SamplingPoint.objects.get(pk=point.pk).kind, 'inlet')
+
+    def test_a_middle_point_made_inactive_counts_for_the_days_before_and_asks_nothing(self):
+        """FAC-V2: it used to take its samples out of the days gone by, and the harvest inside."""
+        point = self.harvested_after()
         url, data = self.edit('farm:samplingpoint_edit', point)
         data.pop('is_active', None)                          # unticked
-        self.assertAskedThenSaved(url, data)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
         self.assertFalse(SamplingPoint.all_objects.get(pk=point.pk).is_active)
+        self.assertEqual((self.held(), withdrawal.harvests_inside()), ([], []))
 
 
 class LockTests(HarvestInsideTestCase):

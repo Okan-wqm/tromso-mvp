@@ -32,7 +32,14 @@ def messages(screens=None, **patched):
 
 
 # What a form is told before it draws every box it has.
-TOLD = {'farm.Tank': [{'kind': 'tank'}, {'kind': 'pond', 'pond_type': 'lined'}, {'kind': 'cage'}]}
+TOLD = {'farm.Tank': [{'kind': 'tank'}, {'kind': 'pond', 'pond_type': 'lined'}, {'kind': 'cage'}],
+        'farm.SamplingPoint': [{'kind': 'outlet'}, {'kind': 'depth'}]}
+
+
+def boxes_of(tab, name):
+    """The boxes of the column `name` on a tab's form, told what draws them (a unit's kind, a point's)."""
+    forms = [tab.form_class(initial=told) for told in TOLD.get(tab.model._meta.label, [{}])]
+    return [form.fields[name] for form in forms if name in form.fields]
 
 
 class InformationTests(TestCase):
@@ -47,9 +54,7 @@ class InformationTests(TestCase):
                     continue
                 for tab in datamap.tabs_of(model):
                     with self.subTest(column=f'{label}.{name}'):
-                        # a unit's form draws the boxes of the kind it is told
-                        forms = [tab.form_class(initial=told) for told in TOLD.get(label, [{}])]
-                        boxes = [form.fields[name] for form in forms if name in form.fields]
+                        boxes = boxes_of(tab, name)
                         self.assertTrue(boxes, 'no form draws its box')
                         for box in boxes:
                             self.assertIn(str(INFORMATION), str(box.help_text))
@@ -59,7 +64,7 @@ class InformationTests(TestCase):
     def test_a_box_no_rule_follows_says_so_too(self):
         """A column a list shows or a check reads (a system's status, a sensor's address) has a reader, so the map cannot
         name it: its form does (TabbedForm.words_only)."""
-        named = {f'{tab.model._meta.label}.{name}': str(tab.form_class().fields[name].help_text)
+        named = {f'{tab.model._meta.label}.{name}': ' '.join(str(box.help_text) for box in boxes_of(tab, name))
                  for tab in Resource.registry for name in getattr(tab.form_class, 'words_only', ())}
         self.assertLessEqual({'farm.System.status', 'farm.Equipment.status', 'farm.SamplingPoint.flow_share_pct',
                               'sensors.Channel.address_protocol', 'sensors.Channel.address'}, set(named))

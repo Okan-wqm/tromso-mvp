@@ -122,7 +122,7 @@ class MoveNowTests(MovesTestCase):
             moment = timezone.now() - timedelta(days=ago)
             with self.subTest(ago=ago), transaction.atomic(), gate.opened('test: a move that day'):
                 unit = self.unit()
-                loops.move(unit, self.b.pk, at=moment, zone=zone_of(self.bergen))
+                loops.move(unit, self.b.pk, zone_of(self.bergen), at=moment)
                 Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
                 read = Temperatures([self.unit()], self.day(6), self.today, D(10))
                 values = [read.of(self.t1.pk, self.day(day)).value for day in (ago + 1, ago, ago - 1)]
@@ -146,18 +146,55 @@ class MoveNowTests(MovesTestCase):
         self.treat(self.medicine(degree_days=100), 8, 8)
         with gate.opened('test: a move four days ago'):
             unit = self.unit()
-            loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=4), zone=zone_of(self.bergen))
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=4))
             Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
         self.assertEqual(self.held()[0].accrual.counted, D(28))                 # 7 days at 4 °C, never at the 10 assumed
+
+    def test_the_unmeasured_days_after_a_move_count_no_more_than_the_new_loop_last_measured(self):
+        """Fish moved out of a warm loop into a cold one that was measured until the day before and never since: the water
+        they left said nothing of how cold theirs is now, so the days counted the 10 °C assumed, more than twice what the
+        program knew of the loop, and the fish were free too early."""
+        self.world('16', None)
+        for ago in (9, 8, 7, 6, 5):
+            self.temperature(self.b, ago, '4')
+        self.treat(self.medicine(degree_days=100), 8, 8)
+        with gate.opened('test: a move four days ago'):
+            unit = self.unit()
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=4))
+            Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
+        # days 7, 6 and 5 at 16 °C, then the day of the move and the three after it at 4 °C
+        [held] = self.held()
+        self.assertEqual((held.accrual.counted, held.accrual.days['capped']), (D(3 * 16 + 4 * 4), 4))
+
+    def test_what_is_measured_in_a_loop_after_the_unit_left_it_says_nothing_of_its_days_there(self):
+        """Three days in a loop nobody measured, then back: a cold sample taken there since would hold fish the past days
+        had freed, and the guard of the sample does not ask about a unit that had left."""
+        self.world('8', None)
+        self.treat(self.medicine(degree_days=100), 8, 8)
+        with gate.opened('test: into the other loop six days ago, back three days ago'):
+            for system, ago in ((self.b, 6), (self.a, 3)):
+                unit = self.unit()
+                loops.move(unit, system.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=ago))
+                Tank.all_objects.filter(pk=unit.pk).update(system=system)
+        before = self.held()[0].accrual.counted
+        self.temperature(self.b, 1, '1')
+        self.assertEqual((before, self.held()[0].accrual.counted), (D(7 * 8), D(7 * 8)))
 
     def test_a_sample_of_the_old_loop_asks_about_the_fish_that_were_in_it_that_day(self):
         self.world('4', '16')
         self.treat(self.medicine(degree_days=33), 8, 8)
         self.move(self.b)
         old, new = ([(point_of(system), None)] for system in (self.a, self.b))
-        self.assertIn(self.t1.pk, water_services.units_reached(old, self.day(4), self.day(4)))
-        self.assertNotIn(self.t1.pk, water_services.units_reached(new, self.day(4), self.day(4)))
-        self.assertIn(self.t1.pk, water_services.units_reached(new, self.today, self.today))
+        self.assertIn(self.t1.pk, water_services.units_reached(old, self.day(4)))
+        self.assertIn(self.t1.pk, water_services.units_reached(new, self.today))
+        # one of the new loop before the unit came is not its water, but caps its unmeasured days there: asked about too
+        self.assertIn(self.t1.pk, water_services.units_reached(new, self.day(4)))
+        # and one of the old loop after it left is nothing to it
+        Tank.objects.filter(pk=self.t2.pk).update(system=self.a)
+        with sealing.system('test: a move eight days ago'), gate.opened('test: a move eight days ago'):
+            UnitSystemPeriod.objects.filter(unit=self.t1, system=self.a).update(valid_to=timezone.now() - timedelta(days=8))
+            UnitSystemPeriod.objects.filter(unit=self.t1, system=self.b).update(valid_from=timezone.now() - timedelta(days=8))
+        self.assertEqual(water_services.units_reached(old, self.day(4)), {self.t2.pk})
 
     def test_a_system_fish_lived_in_is_not_deleted_after_their_unit_left_it(self):
         self.world('4', '16')
@@ -179,7 +216,7 @@ class MoveNowTests(MovesTestCase):
         self.world('4', '16', days=5)
         with gate.opened('test: a move three days ago'):
             unit = self.unit()
-            loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=3), zone=zone_of(self.bergen))
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=3))
             Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
         chart = sensors_read.series(self.unit(), 'temperature_c', timezone.now() - timedelta(days=8), timezone.now())
         self.assertEqual({(sample.value, sample.point_id) for sample in chart.samples},
@@ -248,7 +285,7 @@ class SaidMoveTests(MovesTestCase):
         self.treat(self.medicine(degree_days=100), 8, 8)
         unit = self.unit()
         with self.assertRaises(gate.UnguardedWithdrawalWrite), transaction.atomic():
-            loops.move(unit, self.b.pk, at=timezone.now() - timedelta(days=5), zone=zone_of(self.bergen))
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=5))
 
 
 class ShownTests(MovesTestCase):
@@ -375,15 +412,19 @@ class KeptByTheDatabaseTests(StockTestCase):
         self.a, self.b = (System.objects.create(name=code, code=code, site=self.bergen) for code in ('LA', 'LB'))
         self.unit = make_unit('K-01', self.hall)
 
+    def database_now(self):
+        """The clock the database writes a move by, never the tests' stopped one."""
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT clock_timestamp()')
+            return cursor.fetchone()[0]
+
     def test_a_new_unit_and_a_new_system_have_a_row_since_always(self):
         other = make_unit('K-02', self.hall, system=self.a)
         self.assertEqual((stays(self.unit), stays(other), stays(self.a)),
                          ([(None, True, True)], [('LA', True, True)], [(None, True, True)]))
 
     def test_a_queryset_update_is_a_move_now(self):
-        with connection.cursor() as cursor:                      # the database's clock, never the tests' stopped one
-            cursor.execute('SELECT clock_timestamp()')
-            moment = cursor.fetchone()[0]
+        moment = self.database_now()
         Tank.objects.filter(pk=self.unit.pk).update(system=self.a)
         Tank.objects.filter(pk=self.unit.pk).update(system=self.b)
         self.assertEqual(stays(self.unit), [(None, True, False), ('LA', False, False), ('LB', False, True)])
@@ -425,16 +466,16 @@ class KeptByTheDatabaseTests(StockTestCase):
         self.assertIn('unit K-01', said())
         self.assertIn('LB -> LA', said())
         with sealing.system('test fixture'), gate.opened('test fixture: put right'):
-            loops.move(Tank.objects.get(pk=self.unit.pk), self.b.pk, correct=True)
+            loops.move(Tank.objects.get(pk=self.unit.pk), self.b.pk, zone_of(self.bergen), correct=True)
             Tank.objects.filter(pk=self.unit.pk).update(system=self.b)
-            loops.move(Tank.objects.get(pk=self.unit.pk), self.a.pk, at=timezone.now() - timedelta(hours=1),
-                       zone=zone_of(self.bergen))
+            loops.move(Tank.objects.get(pk=self.unit.pk), self.a.pk, zone_of(self.bergen),
+                       at=timezone.now() - timedelta(hours=1))
             Tank.objects.filter(pk=self.unit.pk).update(system=self.a)
         self.assertIn('0 change(s)', said())
 
     def test_while_nothing_moved_a_read_of_the_past_is_the_read_of_now_and_one_query_more(self):
         Tank.objects.filter(pk=self.unit.pk).update(system=self.a)
-        unit, since = Tank.objects.get(pk=self.unit.pk), timezone.now()
+        unit, since = Tank.objects.get(pk=self.unit.pk), self.database_now()
         with self.assertNumQueries(2):
             now = water_read.tiers([unit], nested=False, sites=False)
         with self.assertNumQueries(3):

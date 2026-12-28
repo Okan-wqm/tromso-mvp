@@ -52,6 +52,7 @@
   <div class="ui-plate-head"><h2 id="leave-types">{% trans "Leave types" %}</h2>{% if perms.hr.view_leavetype %}<a class="ui-plate-link" href="{% url 'hr:leavetype_list' %}">{% trans "Manage leave types" %} <span aria-hidden="true">→</span></a>{% endif %}</div>
   {% if leave_types %}<ul class="ui-list" role="list">{% for kind in leave_types %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ kind.name }} ({{ kind.code }}){% if kind.annual_days is not None %} · {% blocktrans trimmed with days=kind.annual_days|floatformat:"-2" %}{{ days }} days a year{% endblocktrans %}{% endif %}{% if not kind.needs_approval %} · {% trans "granted without approval" %}{% endif %}{% if kind.status != "active" %} · {{ kind.get_status_display }}{% endif %}</span></span></li>{% endfor %}</ul>
   {% else %}<div class="ui-plate-body"><p class="ui-empty-text">{% trans "No leave types yet: a leave request cannot be filed until there is one." %}</p></div>{% endif %}
+  {% if perms.hr.view_leaveallowance %}<div class="ui-plate-body"><a href="{% url 'hr:leaveallowance_list' %}">{% trans "Extra leave of one person" %}</a></div>{% endif %}
 </section>
 </div>
 {% endblock %}

@@ -9,9 +9,11 @@ from core.widgets import DayInput
 from farm.stock.dates import site_today
 
 from .. import leave, scope, services
-from ..models import Employee, LeaveRequest, LeaveType
+from ..models import Employee, LeaveAllowance, LeaveRequest, LeaveType
+from ..names import by_name
 
 TYPE_TABS = [('details', _('Details'), ['name', 'code', 'annual_days', 'needs_approval', 'status'])]
+ALLOWANCE_TABS = [('details', _('Details'), ['employee', 'leave_type', 'year', 'days', 'note'])]
 REQUEST_TABS = [('request', _('Request'), ['employee', 'leave_type', 'first_day', 'last_day', 'reason'])]
 
 
@@ -22,7 +24,9 @@ class LeaveTypeForm(CodedFormMixin, TabbedForm):
         model = LeaveType
         fields = tab_fields(TYPE_TABS)
         help_texts = {
-            'annual_days': _('The days a person may take of this type in a year; empty for no limit.'),
+            'annual_days': _('The days a person may take of this type in a year, counted on the working weekdays of Scheduling '
+                             'settings; empty for no limit. Five weeks are 25 days counted Monday to Friday; the 25 days of the '
+                             'Holidays Act count Saturdays too, which is four weeks and a day.'),
             'needs_approval': _('Off: a request of this type is granted the moment it is filed, with no decider.'),
             'status': _('Inactive: kept on the old requests, not offered for new ones.'),
         }
@@ -32,6 +36,41 @@ class LeaveTypeForm(CodedFormMixin, TabbedForm):
             'annual_days': forms.TextInput(attrs={'inputmode': 'decimal'}),
         }
         localized_fields = ['annual_days']
+
+
+class LeaveAllowanceForm(TabbedForm):
+    """Extra leave days of one person, one type and one year; the three are chosen once. Only a type with a yearly
+    allowance has something to add to."""
+
+    tabs = ALLOWANCE_TABS
+    fixed_after_creation = ('employee', 'leave_type', 'year')
+
+    class Meta:
+        model = LeaveAllowance
+        fields = tab_fields(ALLOWANCE_TABS)
+        help_texts = {
+            'leave_type': _('The types with a yearly allowance.'),
+            'days': _('Added to the days a year of the type, for this person and year only; a negative number takes days away.'),
+            'note': _('Such as: carried over from last year by the agreement of a day; the extra week from the year of 60.'),
+        }
+        widgets = {'days': forms.TextInput(attrs={'inputmode': 'decimal'})}
+        localized_fields = ['days']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        today = site_today(None)
+        self.fields['employee'].queryset = Employee.objects.filter(
+            Q(left_on__isnull=True) | Q(left_on__gte=today) | Q(pk=self.instance.employee_id)).select_related('user').order_by(*by_name())
+        self.fields['leave_type'].queryset = LeaveType.objects.filter(
+            Q(status=LeaveType.Status.ACTIVE, annual_days__isnull=False) | Q(pk=self.instance.leave_type_id))
+        if self.instance._state.adding:
+            self.fields['year'].initial = today.year
+
+    def clean_days(self):
+        days = self.cleaned_data['days']
+        if days == 0:
+            raise ValidationError(_('Give the number of days, not 0.'))
+        return days
 
 
 class LeaveRequestForm(TabbedForm):

@@ -10,11 +10,11 @@ Differences from the source platform (docs/aquaculture-platform-bugs.md, "Human 
 """
 from .attendance import AttendanceRecord
 from .employee import Employee, EmploymentType
-from .leave import LeaveRequest, LeaveType
+from .leave import LeaveAllowance, LeaveRequest, LeaveType
 from .office_department import OfficeDepartment
 from .posting import Posting
 from .roster import ShiftAssignment
 from .scheduling import Holiday, SchedulingSettings, Shift, WorkingTimeGroup
 
-__all__ = ['AttendanceRecord', 'Employee', 'EmploymentType', 'Holiday', 'LeaveRequest', 'LeaveType', 'OfficeDepartment', 'Posting', 'SchedulingSettings', 'Shift', 'ShiftAssignment',
+__all__ = ['AttendanceRecord', 'Employee', 'EmploymentType', 'Holiday', 'LeaveAllowance', 'LeaveRequest', 'LeaveType', 'OfficeDepartment', 'Posting', 'SchedulingSettings', 'Shift', 'ShiftAssignment',
            'WorkingTimeGroup']

@@ -258,6 +258,7 @@ class MenuPlacementTests(TestCase):
             'hr.AttendanceRecord': 'Company · HR · HR dashboard',
             'hr.LeaveRequest': 'Company · HR · Time & shifts',
             'hr.LeaveType': 'Company · HR · Time & shifts',
+            'hr.LeaveAllowance': 'Company · HR · Time & shifts',
             'hr.Holiday': 'Company · HR · Time & shifts',
             'hr.SchedulingSettings': 'Company · HR · Time & shifts',
             'hr.WorkingTimeGroup': 'Company · HR · Time & shifts',

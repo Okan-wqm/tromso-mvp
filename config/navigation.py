@@ -85,6 +85,7 @@ WORKSPACES = [
                 Entry(_('Shifts'), 'hr:shift_list', 'timer', 'hr.view_shift', hidden=True),
                 Entry(_('Holidays'), 'hr:holiday_list', 'calendar', 'hr.view_holiday', hidden=True),
                 Entry(_('Leave types'), 'hr:leavetype_list', 'calendar-off', 'hr.view_leavetype', hidden=True),
+                Entry(_('Extra leave'), 'hr:leaveallowance_list', 'calendar-off', 'hr.view_leaveallowance', hidden=True),
                 Entry(_('Working time groups'), 'hr:workingtimegroup_list', 'clock', 'hr.view_workingtimegroup', hidden=True),
             ]),
         ]),

@@ -116,6 +116,8 @@ AREAS = [
     # types are the owner's list.
     Area(_('Leave requests'), 'hr.LeaveRequest', actions=('view', 'add', 'change')),
     Area(_('Leave types'), 'hr.LeaveType'),
+    # Extra leave: days one person has on top of a type's yearly allowance; of use only with Employees: Everyone.
+    Area(_('Extra leave'), 'hr.LeaveAllowance'),
     Area(_('Holidays'), 'hr.Holiday'),
     Area(_('Scheduling settings'), 'hr.SchedulingSettings', actions=('view', 'change')),
     # Whose ordinary week, longest day and averaging are not the company's standard (reached from Scheduling settings).

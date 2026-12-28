@@ -12,7 +12,7 @@ from decimal import Decimal
 from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext as _
 
-from .models import Holiday, LeaveRequest, LeaveType, SchedulingSettings
+from .models import Holiday, LeaveAllowance, LeaveRequest, LeaveType, SchedulingSettings
 from .models.leave import HOLDING, LeaveStatus
 from .placed import placements, site_of_day
 
@@ -73,8 +73,12 @@ def used(employee, leave_type, year, exclude=None):
 
 def allowed(employee, leave_type, year):
     """The days of `leave_type` the person may take in `year`, or None when the type has no limit: the one answer, for a
-    save and for every page that says what is left."""
-    return leave_type.annual_days
+    save and for every page that says what is left: the type's days a year and the person's own extra days of that year
+    (LeaveAllowance)."""
+    if leave_type.annual_days is None:
+        return None
+    extra = LeaveAllowance.objects.filter(employee=employee, leave_type=leave_type, year=year).values_list('days', flat=True).first()
+    return max(leave_type.annual_days + (extra or 0), Decimal(0))
 
 
 def balance(employee, leave_type, year):

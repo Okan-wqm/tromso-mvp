@@ -33,6 +33,7 @@
 {% if left %}
 {% trans "Leave left this year" as part %}{% plate part %}
   <ul class="plain-list">{% for item in left %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% if perms.hr.view_leaveallowance and perms.hr.all_employee %}<p><a href="{% url 'hr:leaveallowance_list' %}?q={{ object.employee_number|urlencode }}">{% trans "Extra leave of one person" %}</a></p>{% endif %}
 {% endplate %}
 {% endif %}
 {% endblock %}

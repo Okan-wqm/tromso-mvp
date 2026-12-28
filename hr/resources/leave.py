@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Case, Q, Value, When
 from django.utils.translation import gettext_lazy as _
 
@@ -12,8 +12,8 @@ from core.find import matching
 from farm.stock.dates import site_today
 
 from .. import leave, scope, services
-from ..forms.leave import LeaveRequestForm, LeaveTypeForm
-from ..models import LeaveRequest, LeaveType, SchedulingSettings
+from ..forms.leave import LeaveAllowanceForm, LeaveRequestForm, LeaveTypeForm
+from ..models import LeaveAllowance, LeaveRequest, LeaveType, SchedulingSettings
 from ..models.leave import LeaveStatus
 from ..names import by_name, person_match
 from ..placed import placements, site_of_day
@@ -44,6 +44,51 @@ class LeaveTypeResource(Resource):
                     'approval': L.cell(_('Yes') if kind.needs_approval else _('No')),
                     'status': L.cell(chip=L.chip(L.STATUS_CHIP.get(kind.status, 'neutral'), kind.get_status_display())),
                 }, L.edit_delete(view, context, kind, kind.name)) for kind in objects]}
+
+
+class LeaveAllowanceResource(services.PersonFirst, Resource):
+    """Extra leave days of a person in a year (a hidden menu entry, reached from Scheduling settings and the person's page):
+    what was carried over, or given on top. Whose leave of which type is the holders of Everyone's to read, so the tab is
+    theirs alone: anyone else finds no rows and no person to choose."""
+
+    model = LeaveAllowance
+    form_class = LeaveAllowanceForm
+    name, plural = _('extra leave'), _('extra leave')
+    url_prefix = 'hr/settings/extra-leave'
+    list_template = 'hr/leave_allowance_list.html'
+    icon = 'calendar-off'
+    page_size = 50
+    search_placeholder = _('Search by name or number')
+    empty_text = _('Days carried over from the year before, or given to one person on top of the days a year of a leave type.')
+
+    @classmethod
+    def queryset(cls):
+        return super().queryset().select_related('employee__user', 'leave_type')
+
+    @classmethod
+    def scoped(cls, request, objects):
+        return objects if request.user.has_perm(scope.ALL) else objects.none()
+
+    @classmethod
+    def form(cls, request, *args, **kwargs):
+        if not request.user.has_perm(scope.ALL):
+            raise PermissionDenied
+        return super().form(request, *args, **kwargs)
+
+    @classmethod
+    def search(cls, objects, query):
+        return objects.filter(person_match(query, 'employee__'))
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Leave type')),
+                            L.column('year', _('Year'), numeric=True), L.column('days', _('Extra days'), numeric=True),
+                            L.column('note', _('Why'))],
+                'rows': [L.row(item.pk, {
+                    'employee': L.title(view, context, item, item.employee.full_name, sub=[item.employee.employee_number]),
+                    'type': L.cell(item.leave_type.name), 'year': L.cell(str(item.year)),
+                    'days': L.cell(floatformat(item.days, '-2')), 'note': L.cell(item.note),
+                }, L.edit_delete(view, context, item, str(item))) for item in objects]}
 
 
 class OnePage:

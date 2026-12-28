@@ -92,3 +92,66 @@ class HoursWorkedTests(PlanCase):
             return len(queries)
         count(90, 1)                                                  # what a first reading of the process looks up once
         self.assertEqual(count(0, 2), count(10, 20))
+
+
+class ExtraLeaveTests(PlanCase):
+    def setUp(self):
+        super().setUp()
+        self.holiday = LeaveType.objects.create(name='Holiday', code='HOL', annual_days=Decimal('2'))
+        self.keeper = user('keeper', 'view_leaveallowance', 'add_leaveallowance', 'change_leaveallowance', 'delete_leaveallowance',
+                           'view_leaverequest', 'view_employee', 'view_schedulingsettings', 'all_employee', group='Keeper role')
+
+    def data(self, **values):
+        return {'employee': str(self.person.pk), 'leave_type': str(self.holiday.pk), 'year': '2026', 'days': '3',
+                'note': 'Carried over by agreement of 15.12.2025', **values}
+
+    def test_days_carried_over_count_for_that_person_and_year_only(self):
+        with self.assertRaisesMessage(ValidationError, 'This is 4 days of Holiday in 2026 and 2 are left.'):
+            services.file_leave(self.lead, self.person, self.holiday, d(9), d(12))
+        self.client.force_login(self.keeper)
+        self.client.post(reverse('hr:leaveallowance_create'), self.data())
+        extra = LeaveAllowance.objects.get()
+        self.assertEqual((extra.days, extra.note, extra.created_by), (3, 'Carried over by agreement of 15.12.2025', self.keeper))
+        services.file_leave(self.lead, self.person, self.holiday, d(9), d(12))                # four days
+        self.assertEqual([str(item) for item in leave.left_this_year(self.person, WED)], ['Holiday: 1 of 5 days left in 2026'])
+        self.assertEqual(leave.allowed(self.person, self.holiday, 2027), 2)
+        self.assertEqual(leave.allowed(self.in_a, self.holiday, 2026), 2)
+        self.assertIsNone(leave.allowed(self.person, self.annual, 2026))
+        page = self.client.get(reverse('hr:production_employee_detail', args=[self.person.pk]))
+        self.assertContains(page, 'Holiday: 1 of 5 days left in 2026')
+        self.assertContains(page, f'{reverse("hr:leaveallowance_list")}?q=E-50')
+
+    def test_it_is_changed_and_deleted_and_the_log_keeps_it_for_everyones_readers(self):
+        self.client.force_login(self.keeper)
+        self.client.post(reverse('hr:leaveallowance_create'), self.data())
+        extra = LeaveAllowance.objects.get()
+        self.client.post(reverse('hr:leaveallowance_edit', args=[extra.pk]), self.data(days='-1', version='1'))
+        extra.refresh_from_db()
+        self.assertEqual((extra.days, leave.allowed(self.person, self.holiday, 2026)), (-1, 1))
+        for ui in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('hr:leaveallowance_list'), {'ui': ui}), 'Carried over by agreement')
+        delete_confirmed(self.client, reverse('hr:leaveallowance_delete', args=[extra.pk]))
+        self.assertEqual(leave.allowed(self.person, self.holiday, 2026), 2)
+        self.assertEqual(AuditLog.objects.filter(entity_type='extra leave', entity_id=str(extra.pk)).count(), 3)
+
+    def test_without_everyone_there_is_nothing_to_read_or_to_write(self):
+        LeaveAllowance.objects.create(employee=self.person, leave_type=self.holiday, year=2026, days=1, note='x')
+        self.client.force_login(user('half', 'view_leaveallowance', 'add_leaveallowance', 'change_leaveallowance'))
+        self.assertNotContains(self.client.get(reverse('hr:leaveallowance_list')), 'Haugland')
+        self.assertEqual(self.client.get(reverse('hr:leaveallowance_create')).status_code, 403)
+        self.assertEqual(self.client.post(reverse('hr:leaveallowance_create'), self.data(year='2027')).status_code, 403)
+        self.assertEqual(LeaveAllowance.objects.count(), 1)
+
+    def test_the_rules_of_a_row(self):
+        self.client.force_login(self.keeper)
+        self.assertContains(self.client.post(reverse('hr:leaveallowance_create'), self.data(days='0')), 'Give the number of days, not 0.')
+        self.client.post(reverse('hr:leaveallowance_create'), self.data())
+        self.assertContains(self.client.post(reverse('hr:leaveallowance_create'), self.data(days='1')),
+                            'This person already has extra days of this type for the year')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            LeaveAllowance.objects.create(employee=self.person, leave_type=self.holiday, year=2026, days=1, note='x')
+
+    def test_the_settings_page_leads_to_it(self):
+        self.client.force_login(self.keeper)
+        for ui in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('hr:schedulingsettings_list'), {'ui': ui}), reverse('hr:leaveallowance_list'))

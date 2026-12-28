@@ -52,7 +52,9 @@ The rules, for a batch b and a treatment T with a medicine:
      ends tomorrow at the earliest (`waits`). A floor (farm.models.WithdrawalFloor: the end the withdrawal had, kept
      when a write nobody could be asked about, the daily closing of probe days or a landing, would have moved it
      earlier) holds the end at its day: `until` is the later of the days' own end (`worked_out`) and the floor, said
-     in the text, until the floor's day passes or a person lifts it through the guard (farm/health/services.py).
+     in the text, until the floor's day passes or a person lifts it through the guard (farm/health/services.py). It
+     holds an end in days (rule 2) as it holds one in degree-days, and keeps an end without a rule (rule 8) from giving
+     up before its day.
 4. Days and degree-days both given: the later end wins. Several treatments: each holds b on its own, and
    the latest end decides what the page shows.
 5. Not reached by today, the rest is projected at the mean of the last 7 days with a temperature within
@@ -372,7 +374,7 @@ class Reader:
         self.in_feed = [each for each in every if each.method == TreatmentMethod.IN_FEED]
         self.listed = {each.pk for each in also}
         self.treatments = [each for each in every if each.pk in self.listed or not self._over(each)]
-        self._floored = [each.pk for each in (*self.treatments, *also)]      # the courses whose floors are read
+        self._counted = [each.pk for each in (*self.treatments, *also)]      # the courses a catch-up can be under way for
         records = list(FeedingRecord.objects.filter(feed__feed_type=FeedType.MEDICATED, date__lte=self.last)
                        .select_related('feed', 'unit'))
         self.feedings = [record for record in records
@@ -406,24 +408,32 @@ class Reader:
         """Whether a course's withdrawal has ended before the window whatever fish it reached: its medicine has no
         degree-day row, and the longest it can hold has run out: its longest row in days, and, when a species may be
         without a row (none is for every species), the days an unknown end holds (rule 8). A degree-day row needs
-        the fish read to say."""
+        the fish read to say, and a floor later than that holds the course's fish on."""
         rows = self.rows.get(treatment.medicine_id, ())
         if any(row.degree_days is not None for row in rows):
             return False
         longest = max((Rule.of(row).days for row in rows), default=0)
         if not any(row.species_id is None for row in rows):
             longest = max(longest, self.ceiling)
-        return treatment.end_date + (longest + 1) * DAY <= self.first
+        return (treatment.end_date + (longest + 1) * DAY <= self.first
+                and not any(floor.not_before is None or floor.not_before > self.first
+                            for floor in self._floors_of(treatment.pk)))
 
     def _bounded(self, held):
         """A withdrawal whose end is unknown for want of a rule (no withdrawal row for the species, a medicated
         feeding no course covers) with the day it gives up (rule 8); any other as it is. A degree-day withdrawal never
         gives up (the owner's decisions 9 and 11): its end is not reached yet, or cannot be counted until a temperature
-        is recorded, and its fish stay held as they always were."""
+        is recorded, and its fish stay held as they always were. A floor later than that day holds it on (without a day
+        of its own: until it is lifted)."""
         if held.until is not None or held.rule is not None:
             return held
-        last = held.treatment.end_date if held.treatment is not None else held.feeding.date
-        return replace(held, gives_up=last + (self.ceiling + 1) * DAY)
+        if held.treatment is None:
+            return replace(held, gives_up=held.feeding.date + (self.ceiling + 1) * DAY)
+        gives_up = held.treatment.end_date + (self.ceiling + 1) * DAY
+        floor = self.floor_of(held.treatment.pk, held.batch_id)
+        if floor is not None and (floor.not_before is None or floor.not_before > gives_up):
+            return replace(held, gives_up=floor.not_before, floor=floor)
+        return replace(held, gives_up=gives_up)
 
     def _life(self, treatments, back=None):
         """The first day that can matter to the batches asked: their earliest live harvest or live delivery (the lines
@@ -521,21 +531,22 @@ class Reader:
         if rule is None:                    # nothing recorded for this species: unknown, never "no withdrawal"
             return Withdrawal(batch_id, None, False, treatment, species=species)
         by_days = end + (rule.days + 1) * DAY if rule.days is not None else None
-        if rule.degree_days is None:
-            return Withdrawal(batch_id, by_days, treatment=treatment, rule=rule, species=species)
-        worked, estimated, accrual = self.degree_days(batch_id, end, rule.degree_days)
-        degrees_decide = worked is None or by_days is None or by_days <= worked
-        if not degrees_decide:
-            worked, estimated = by_days, False
-        # A floor holds the end while its day is later than the days' own (None: unknown until it is lifted); an end
-        # that is unknown already is held by nothing more.
+        worked, estimated, accrual, degrees_decide = by_days, False, None, False
+        if rule.degree_days is not None:
+            reached, projected, accrual = self.degree_days(batch_id, end, rule.degree_days)
+            degrees_decide = reached is None or by_days is None or by_days <= reached
+            if degrees_decide:
+                worked, estimated = reached, projected
+        # A floor holds the end, whatever kind of rule gave it, while its day is later than the days' own (None: unknown
+        # until it is lifted); an end that is unknown already is held by nothing more.
         floor = self.floor_of(treatment.pk, batch_id) if worked is not None else None
         if floor is not None and floor.not_before is not None and floor.not_before <= worked:
             floor = None
         until, waits = (worked if floor is None else floor.not_before), False
         # A probe day not closed yet is projected: the sum is "about" and frees nobody today (the day closes first). So
         # is the sum of a withdrawal whose catch-up of probe days is under way: its days are half closed (R7).
-        catching = until is not None and until <= self.today and self.catching_up(treatment.pk, batch_id)
+        catching = (rule.degree_days is not None and until is not None and until <= self.today
+                    and self.catching_up(treatment.pk, batch_id))
         if (accrual is not None and accrual.unclosed or catching) and until is not None and until <= self.today:
             until, estimated, waits = self.today + DAY, True, True
         return Withdrawal(batch_id, until, estimated, treatment, rule=rule, species=species,
@@ -548,22 +559,23 @@ class Reader:
         """Whether a catch-up of probe days is under way for this course and batch (its ClosingBaseline): the
         baselines of every course of the reader in one query, read when the first degree-day withdrawal asks."""
         if self._catching is None:
-            self._catching = set(ClosingBaseline.objects.filter(treatment__in=self._floored)
+            self._catching = set(ClosingBaseline.objects.filter(treatment__in=self._counted)
                                  .values_list('treatment_id', 'batch_id'))
         return (treatment_id, batch_id) in self._catching
 
-    def floor_of(self, treatment_id, batch_id):
-        """The live floor that holds the withdrawal of this batch from this treatment latest (an unknown one before any
-        day), or None: the floors of every course of the reader in one query, read when the first degree-day
-        withdrawal asks."""
+    def _floors_of(self, treatment_id):
+        """The live floors of a course: every live floor (few) in one query, read when the first course asks."""
         if self._floors is None:
             self._floors = defaultdict(list)
-            for floor in WithdrawalFloor.objects.filter(lifted_at__isnull=True, treatment__in=self._floored):
-                self._floors[(floor.treatment_id, floor.batch_id)].append(floor)
-        found = self._floors.get((treatment_id, batch_id))
-        if not found:
-            return None
-        return max(found, key=lambda floor: (floor.not_before is None, floor.not_before or date.min, floor.pk))
+            for floor in WithdrawalFloor.objects.filter(lifted_at__isnull=True):
+                self._floors[floor.treatment_id].append(floor)
+        return self._floors.get(treatment_id, ())
+
+    def floor_of(self, treatment_id, batch_id):
+        """The live floor that holds the withdrawal of this batch from this treatment latest (an unknown one before any
+        day), or None."""
+        return max((floor for floor in self._floors_of(treatment_id) if floor.batch_id == batch_id), default=None,
+                   key=lambda floor: (floor.not_before is None, floor.not_before or date.min, floor.pk))
 
     def uncovered_feedings(self):
         """Withdrawals of unknown end for the medicated feedings of the batches that no live in-feed
@@ -1674,9 +1686,10 @@ def describe(withdrawal, hidden=None):
     params = {'medicine': treatment.medicine, 'method': str(treatment.get_method_display()).lower(),
               'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)}
     if withdrawal.rule is None:
-        return (_('%(medicine)s, %(method)s from %(start)s to %(end)s.') % params + ' '
+        text = (_('%(medicine)s, %(method)s from %(start)s to %(end)s.') % params + ' '
                 + _('No withdrawal is recorded for %(species)s of %(medicine)s: add it in Reference data › '
                     'Medicines.') % {'species': withdrawal.species.common_name, 'medicine': treatment.medicine})
+        return f'{text} {floor_sentence(withdrawal)}' if withdrawal.floor is not None else text
     text = _('%(medicine)s, %(method)s from %(start)s to %(end)s: withdrawal %(rule)s.') % {
         **params, 'rule': withdrawal.rule.text()}
     if withdrawal.floor is not None:
@@ -1708,8 +1721,11 @@ def floor_sentence(withdrawal):
     """What a withdrawal held by a floor says: to which day, what the days themselves give, why and when the floor was
     set (its origin, in the reader's language: the stored reason is the log's) and how it goes."""
     floor = withdrawal.floor
-    params = {'worked': shown_date(withdrawal.worked_out), 'why': floor.get_origin_display(),
+    params = {'worked': shown_date(withdrawal.worked_out) if withdrawal.worked_out else '', 'why': floor.get_origin_display(),
               'when': shown_date(floor.created_at.astimezone(company_zone()).date())}
+    if withdrawal.worked_out is None:                   # an end without a rule (rule 8) held past the day it gives up
+        return _('A floor (%(why)s, %(when)s) holds the fish longer. It is lifted by the platform’s administrator, who '
+                 'answers the withdrawal question first.') % params
     if floor.not_before is None:
         return _('Held without an end by a floor (%(why)s, %(when)s), although the days counted give %(worked)s: '
                  'the end it had was unknown and is kept. The floor is lifted by the platform’s administrator, who '
@@ -1830,7 +1846,8 @@ def ends_now():
     unit on its site's today), the exposed batch's own: what a write nobody can be asked about, and a landing, compare
     before and after (`earlier`)."""
     units = list(Tank.objects.select_related('production_department__site'))
-    stocked = [unit for unit in units if unit.pk in stock_read.stock_of(units)]
+    stock = stock_read.stock_of(units)                   # one fold for every unit (HLT-11)
+    stocked = [unit for unit in units if unit.pk in stock]
     found = {}
     for holds in of_units(stocked).values():
         for hold in holds:
@@ -1928,8 +1945,9 @@ def unresolved(today=None):
     list them with what gives each an end (`unresolved_text`). A degree-day withdrawal is never one of them: it holds
     until it can be counted (decision 11)."""
     today = today or local_today()
-    # A last day before this has given up: last + days + 1 <= today.
-    return without_a_rule(today, today - unknown_withdrawal_days() * DAY)
+    # A last day before this has given up: last + days + 1 <= today; unless a floor holds it on.
+    return [(batch, held) for batch, held in without_a_rule(today, today - unknown_withdrawal_days() * DAY)
+            if held.gives_up is not None and held.gives_up <= today]
 
 
 def without_a_rule(today, before=None):

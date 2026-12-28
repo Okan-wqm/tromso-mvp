@@ -4457,7 +4457,8 @@ corrected temperature or a backdated transfer changes it at once:
     closed, now at a warmer probe), and so would end a withdrawal in force earlier than it was shown to, the end it had
     stays as a **floor**, which names the days that moved (`farm.models.WithdrawalFloor`: a recorded decision, not a stored end; the withdrawal is still
     worked out on read and ends at the later of the two, "Held to 29.11.2026 by a floor (A probe day closed,
-    26.11.2026), although the days counted give 27.11.2026 ..."). A floor ends by itself on its day, and none is set at a day
+    26.11.2026), although the days counted give 27.11.2026 ..."). It holds an end in days as one in degree-days, and keeps an
+    end without a rule from giving up before its day (HLT-V3). A floor ends by itself on its day, and none is set at a day
     already past; before, it is lifted only through the withdrawal guard, which asks the Released question (`manage.py
     withdrawal_floors`). **A projection that meets the water sets none** (the coordinator's decision N-5 of REVIEW-2):
     a day that was projected (not over, or not closed yet) and closes warmer than the projection frees the fish when
@@ -9115,7 +9116,8 @@ midnight (if a midnight passes in between, start again at step 3). The dumps hol
    - It fails with `EARLIER` lines: **stop and give the list to the owner.** Then either roll back (restore the backup,
      reset `main` to `origin/main`), or, with the owner's yes, run it again with `--floor --reason "<the rule's change
      and its date>"`: each such withdrawal then ends no earlier than it did, said on its line, until a person lifts the
-     floor through the withdrawal question (`manage.py withdrawal_floors`).
+     floor through the withdrawal question (`manage.py withdrawal_floors`). It works the ends out again and counts what the
+     floors really hold; `NOT HELD` lines (a course that no longer reaches those fish) fail it: **stop**, a person decides.
    - Either way, then `python manage.py check_withdrawal` for the harvests a later end now puts inside a withdrawal,
      and read the `later` and `fast` lines of the compare.
 6. `manage.py check --database default` must be quiet; then start the dev server and the alarm worker (`docker start balik-ciftligi-alarms-1`) and do the live check (landing step 6).

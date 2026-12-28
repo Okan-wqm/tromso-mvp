@@ -21,7 +21,7 @@ from .test_stock import StockTestCase, make_unit
 
 MODAL = {'X-Modal': '1'}
 FALLOW = 'Stocked before the site’s fallow was over, accepted'
-ROOM = 'More fish than the unit or its system may hold, accepted'
+ROOM = 'More fish than the unit, its system or its site may hold, accepted'
 
 
 def make_cage(code, department, **fields):

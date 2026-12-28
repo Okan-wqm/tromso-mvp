@@ -119,9 +119,10 @@ class EnteredAgain:
 
 def acknowledgement():
     return forms.BooleanField(
-        label=_('Go above what the unit or its system may hold'), required=False,
-        help_text=_('The unit will hold more fish than its max density allows or than one unit at sea may hold, or its system '
-                    'more than its max biomass. Tick it only when that is meant, e.g. for a few days before a split.'))
+        label=_('Go above what the unit, its system or its site may hold'), required=False,
+        help_text=_('What is gone past is said here: the unit’s max density, the law’s limits for a unit at sea, its system’s '
+                    'max biomass or what the site’s permits allow. Tick it only when that is meant, e.g. for a few days '
+                    'before a split. The tick is kept with the operation.'))
 
 
 def size_mix_acknowledgement():

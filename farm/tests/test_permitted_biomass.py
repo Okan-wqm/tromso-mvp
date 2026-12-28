@@ -9,11 +9,13 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from core.island_props import props_of
+from core.models import AuditLog
 
-from ..models import Site, Tank
-from .helpers import role
+from ..models import Site, StockOperation, Tank
+from ..stock import services
+from .helpers import make_facility, role
 from .test_sites import site_data
-from .test_stock import StockTestCase
+from .test_stock import StockTestCase, make_unit
 
 LIST = 'farm:site_list'
 OVER = 'Over MTB'
@@ -59,6 +61,41 @@ class PermittedBiomassTests(StockTestCase):
         cells, classic = self.said()
         self.assertEqual(cells, {'Bergen': (None, [], []), 'Tromso': ('not entered', [], [])})
         self.assertContains(classic, 'not entered', count=1)
+
+    def words(self, kilos, permitted, days_ago=1, held='Bergen would hold'):
+        return {'over_capacity_ack': [
+            f'{held} {kilos} kg on {services.shown_date(self.day(days_ago))}, above the {permitted} kg its permits allow at any '
+            'time (MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway.']}
+
+    def test_fish_that_take_the_site_over_it_are_asked_about_and_fish_moved_inside_it_are_not(self):
+        """LAW-8: the write that brings them in asks, on the tick of the unit's capacity; before, only the card said it, after."""
+        t3 = make_unit('T-03', self.hall)
+        self.permit(750)
+        said = self.refused(self.stock, t3, count=10, weight='100', days_ago=1)
+        self.assertEqual(said, self.words(751, 750))
+        batch = self.stock(t3, count=10, weight='100', days_ago=1, ack=True)
+        operation = StockOperation.objects.latest('created_at')
+        entry = AuditLog.objects.filter(entity_type='stock operation', action='create').latest('created_at')
+        self.assertEqual((operation.over_capacity_ack, entry.changes['Limits gone past'], entry.severity),
+                         (True, [None, said['over_capacity_ack'][0]], 'critical'))
+        services.record_transfer(self.user, source=t3, batch=batch, day=self.today, legs=[(make_unit('T-04', self.hall), 5)],
+                                 reason='density')                                       # it is over, and gets no fish
+        dead = self.mortality(batch, 5, days_ago=0, unit=t3)
+        self.assertEqual(self.refused(services.void, self.user, dead, 'typed twice'), self.words(751, 750, 0))
+
+    def test_a_move_between_sites_and_an_earlier_stocking_are_asked_and_a_harvest_is_not(self):
+        trout = self.stock(self.p1, count=50, weight='100', days_ago=5, ack=True, size_mix_ack=True)
+        self.permit(752)
+        moved = dict(source=self.p1, batch=trout, day=self.today, legs=[(make_unit('T-03', self.hall), 30)], reason='density')
+        self.assertEqual(self.refused(services.record_transfer, self.user, **moved), self.words(753, 752, 0))
+        services.record_transfer(self.user, **moved, ack=True)
+        # stocked before it: the day of the move is the first it is over by this one more
+        self.permit(754)
+        self.assertEqual(self.refused(self.stock, make_unit('T-04', self.hall), count=20, weight='100', days_ago=9),
+                         self.words(755, 754, 0))
+        services.record_harvest(self.user, unit=self.p1, batch=trout, day=self.today, count=20,
+                                measured_weight_kg=Decimal(2), facility=make_facility())
+        self.assertEqual(StockOperation.objects.filter(over_capacity_ack=True, date=self.today).count(), 1)
 
     def test_who_may_not_read_all_its_fish_is_told_no_sum(self):
         self.permit(600)

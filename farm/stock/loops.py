@@ -1,19 +1,21 @@
-"""The max biomass of a system (System › Details) against the fish in its units, and in those of the systems nested in it
+"""The max biomass units share: that of a system (System › Details), of its units and of those of the systems nested in it
 (XCK-2: it was typed and compared with nothing; in a recirculating loop the biofilter's limit is the loop's, however many
-units share it). A warning, never a stop, as a unit's own max density:
-- `over`: the question of a stock write that brings production fish into a unit of it, on the day of the write and on the
+units share it), and what a site's permits allow it at any time (MTB, akvakulturdriftsforskriften § 47: Site › Reports; LAW-8,
+permitted.py says it on the site's card and in the report). A warning, never a stop, as a unit's own max density:
+- `over`: the question of a stock write that brings production fish into a unit of either, on the day of the write and on the
   later days the write puts it over (services `_validate`, step 5, the same tick);
 - `loads`: what a system holds now, for the Systems list, a unit's drawer and the system's water page.
 Both read the biomass a unit's density is read from: the production fish at the estimate a threshold reads. A system
 without a max is asked and said nothing; the Systems list says that no limit is set."""
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from django.utils.translation import gettext as _
 
 from core import sealing
 
-from ..models import System, Tank
+from ..models import Site, System, Tank
 from ..templatetags.stock import kilos, percent
 from . import read
 from .fold import fold
@@ -42,12 +44,28 @@ def limited(unit_ids=None):
             if wanted is None or wanted & set(units)}
 
 
+def permitted(production):
+    """{Site with a permitted biomass: the ids of its units} of the sites a write brings production fish to (`production`: {unit
+    id: how many more its units hold for it}): fish moved between two units of one site bring it none."""
+    with sealing.system('the stock: the sites with a permitted biomass and their units'):
+        brought = {}
+        for unit_id, site_id in Tank.objects.filter(pk__in=production).values_list('pk', 'production_department__site'):
+            brought[site_id] = brought.get(site_id, 0) + production[unit_id]
+        sites = Site.objects.filter(max_biomass_kg__isnull=False).in_bulk(
+            [pk for pk, fish in brought.items() if pk is not None and fish > 0])
+        found = {}
+        for unit_id, site_id in Tank.objects.filter(production_department__site__in=sites).order_by('code').values_list(
+                'pk', 'production_department__site') if sites else ():
+            found.setdefault(sites[site_id], []).append(unit_id)
+    return found
+
+
 # ---- the question of a write -------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Over:
-    """A system the write leaves over its max biomass: when first, with how many kilos, whether they are estimated, and the
-    units that hold them (whose data a person must be able to read to be told the figure)."""
-    system: System
+    """A system or a site the write leaves over its max biomass: when first, with how many kilos, whether they are estimated,
+    and the units that hold them (whose data a person must be able to read to be told the figure)."""
+    holder: System | Site
     day: object
     kilos: Decimal
     estimated: bool
@@ -90,20 +108,20 @@ def _at(states, key):
 
 
 def over(batch_ids, day, change, written=None, voided=None):
-    """[Over] of the systems a write leaves over their max biomass: at the write's own moment (`change`, services
-    `Entering`) whenever it brings the system production fish, however over it was before (fish moved between two units of
-    one system bring it none), at any later moment when it was not over without the write: the new operation (`written`, in the ledger already) or the void of `voided` (no longer in it). `batch_ids`: the
-    write's own batches. Every batch of the loop is read as the system: a sum without some of its fish is a wrong figure."""
+    """[Over] of the systems and the sites a write leaves over their max biomass: at the write's own moment (`change`, services
+    `Entering`) whenever it brings one production fish, however over it was before (fish moved between two of its units bring it
+    none), at any later moment when it was not over without the write: the new operation (`written`, in the ledger already) or
+    the void of `voided` (no longer in it). `batch_ids`: the write's own batches. Every batch with fish in its units from `day`
+    on is read as the system: a sum without some of its fish is a wrong figure."""
     from ..feeding import read as feeding_read          # the feeding's walk reads the stock's fold
     asked = []
-    for system, units in limited(change.production).items():
-        with sealing.system('the stock: every batch in the units of a system with a max biomass'):
-            batches = read.batches_ever_in(units) | set(batch_ids)
+    for holder, units in (*limited(change.production).items(), *permitted(change.brought).items()):
+        with sealing.system('the stock: every batch in the units of a system or a site with a max biomass'):
+            # those gone before the day weigh nothing from it on: a site's years of emptied batches are not folded
+            batches = read.between(read.spans(), units, day, date.max) | set(batch_ids)
         lines = read.ledger(batches)
-        base = (read.ledger(batches, include_op=voided) if voided is not None else
-                [line for line in lines if line.op.id != written])
-        cleaner = {line.batch_id for line in (*lines, *base) if line.cleaner}
-        now, then = _states(lines, set(units), day, cleaner), _states(base, set(units), day, cleaner)
+        cleaner = {line.batch_id for line in lines if line.cleaner}
+        now, then = _states(lines, set(units), day, cleaner), None
         moments = sorted({change.moment, *(key for key, _held in now if _order(key) > _order(change.moment))}, key=_order)
         pairs = sorted({(unit_id, key[0]) for key in moments for unit_id, _batch in _at(now, key)}, key=str)
         days = feeding_read.estimated(sorted({unit_id for unit_id, _day in pairs}, key=str), pairs).days if pairs else {}
@@ -115,13 +133,18 @@ def over(batch_ids, day, change, written=None, voided=None):
                 factor = next((share.capped_factor for share in shares if share.batch_id == batch_id), None)
                 grams, book = grams + stored * (factor if factor is not None else 1), book + stored
             return grams / 1000, grams != book
-        brings = _fish(_at(now, change.moment)) > _fish(_at(then, change.moment))
         for key in moments:
             held = _at(now, key)
             kilos_with, estimated = total(held, key[0])
-            if kilos_with > system.max_biomass_kg and (
-                    key == change.moment and brings or total(_at(then, key), key[0])[0] <= system.max_biomass_kg):
-                asked.append(Over(system, key[0], kilos_with, estimated, frozenset(unit_id for unit_id, _batch in held)))
+            if kilos_with <= holder.max_biomass_kg:
+                continue
+            if then is None:                    # the timeline without the write: worked out for one that is over only
+                base = (read.ledger(batches, include_op=voided) if voided is not None else
+                        [line for line in lines if line.op.id != written])
+                then = _states(base, set(units), day, cleaner | {line.batch_id for line in base if line.cleaner})
+            if (key == change.moment and _fish(held) > _fish(_at(then, key))
+                    or total(_at(then, key), key[0])[0] <= holder.max_biomass_kg):
+                asked.append(Over(holder, key[0], kilos_with, estimated, frozenset(unit_id for unit_id, _batch in held)))
                 break
     return asked
 

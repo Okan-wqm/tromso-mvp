@@ -122,8 +122,8 @@ delete is a soft delete. Differences from the source:
   food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
   as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
   (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
-  capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
-  person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
+  capacity read, and marks a site above it (`farm/stock/permitted.py`); fish that take it above are asked about when they are recorded (Production units, A
+  site at sea); nothing is refused. A sea site without one says so; a person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
   The card of a sea site says its **fallow** too (LAW-10): until when it stands fallow after its last production fish left, or
   since when it holds fish, and "Not known" where the stock records hold no production fish that left it (Production units,
   A site at sea).
@@ -865,16 +865,23 @@ record may be the wrong one; the tick is stored on the operation (`water_type_ac
 these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
 is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
 
-**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Two rules of akvakulturdriftsforskriften are asked about where
+**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Three rules of akvakulturdriftsforskriften are asked about where
 fish are put, never refused; each number is the platform owner's (Settings › Platform settings, Sites at sea), the law's
 until set otherwise:
 
 - **Fish in one unit** (LAW-9, § 47a: at most 200 000 in one production unit at sea). A stocking, an opening balance, a
   transfer, a grading, a recount up or a void that leaves more production fish in the unit is asked about on the tick of its
-  capacity: the max density, the system's max biomass and the number of fish all say that the unit gets too many, so the
-  person answers for the unit once, with every limit gone past said above the box. The tick (`over_capacity_ack`) cannot tell
+  capacity: the max density, the law's, the number of fish, the system's max biomass and the site's permits all say that the
+  unit gets too many, so the person answers for the unit once, with every limit gone past said at the box. The tick (`over_capacity_ack`) cannot tell
   them apart, so the log entry keeps the words of each ("Limits gone past"). Cleaner fish are not counted: the law's text does not
   say, and they are not in the biomass either.
+- **Density in an open cage** (LAW-7, § 25: food fish and broodstock of salmon and rainbow trout at no more than 25 kg/m³, but in
+  slaughter cages and closed units). Asked beside the cage's own max density, which can be set up to 300, at the same
+  estimate and on the same tick, and said in the drawer ("Open cage: 26.1 of at most 25 kg/m³"). An open cage is a unit of the kind cage, on a site whose production form is not juveniles or research. A
+  slaughter cage is not kept as such: the question says that it is not bound.
+- **What the site's permits allow** (LAW-8, § 47, MTB: Site › Reports, Max biomass) is asked on the same tick by a write that
+  brings the site production fish and leaves it over, on that day or because of it on a later one (`farm/stock/loops.py`, the
+  one sum of a system's and of a site's units); fish moved between two units of the site bring it none.
 - **Fallow** (LAW-10, § 40: at least two months without production fish after every production cycle). Worked out from the
   ledger: the first production fish to come to the site after the day its last ones left are asked about while the months are
   not over ("Outer sound stands fallow until 10.03.2026: its last production fish left on 10.01.2026 ..."), on a tick of their
@@ -7582,9 +7589,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
   `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
-- **Sites at sea** (LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`) and
+- **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
+  the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
-  § 47a and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
+  § 47a, § 25 and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a

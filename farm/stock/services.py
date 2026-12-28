@@ -816,6 +816,7 @@ class Entering:
     moment: tuple = None                  # (date, AFTER, the operation's order) of the change
     units: frozenset = frozenset()        # the units fish come into
     production: frozenset = frozenset()   # ... those production fish come into (the capacity is theirs, D-2)
+    brought: dict = field(default_factory=dict)      # {unit id: how many production fish more (or fewer) it holds for it}
 
 
 def entering(lines, voided=False):
@@ -830,8 +831,12 @@ def entering(lines, voided=False):
     sign = -1 if voided else 1
     coming = [line for line in lines if sign * line.count_delta > 0]
     op = lines[0].op
+    brought = Counter()
+    for line in lines:
+        if not line.cleaner:
+            brought[line.unit_id] += sign * line.count_delta
     return Entering((op.date, AFTER, op.seq), frozenset(line.unit_id for line in coming),
-                    frozenset(line.unit_id for line in coming if not line.cleaner))
+                    frozenset(line.unit_id for line in coming if not line.cleaner), dict(brought))
 
 
 def _states(lines, unit_ids, day, cleaner):
@@ -1086,26 +1091,35 @@ def _crowd_message(unit, day, fish, most):
 
 
 def _loop_questions(over):
-    """What is asked of the systems a write leaves over their max biomass (loops.over; XCK-2), on the capacity's tick. A
-    system, or a unit with fish of it, that the person may not read is asked about without its name, day and figures."""
-    return [Question(partial(_loop_message, found), HIDDEN_LOOP, partial(_loop_shut, found)) for found in over]
+    """What is asked of the systems a write leaves over their max biomass (loops.over; XCK-2) and of the sites it leaves over
+    what their permits allow (LAW-8), on the capacity's tick. One that the person may not read, or with a unit with fish of it
+    that they may not, is asked about without its name, day and figures."""
+    return [Question(partial(_loop_message, found), HIDDEN_SITE if isinstance(found.holder, Site) else HIDDEN_LOOP,
+                     partial(_loop_shut, found)) for found in over]
 
 
 def _loop_shut(found):
-    """Whether the person looking may not read the system, or a unit with fish of it that day."""
+    """Whether the person looking may not read the system or the site, or a unit with fish of it that day."""
     units = list(Tank.all_objects.filter(pk__in=found.units))
-    return (not System.objects.filter(pk=found.system.pk).exists() or len(units) < len(found.units)
+    return (not type(found.holder).objects.filter(pk=found.holder.pk).exists() or len(units) < len(found.units)
             or bool(read.withheld(units))
             or bool(sealing.hidden_places(StockMovement, [(unit_id, found.day) for unit_id in found.units])))
 
 
 def _loop_message(found):
-    text = (_('System %(system)s would hold an estimated %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick '
-              'the box below to go on anyway.') if found.estimated else
-            _('System %(system)s would hold %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick the box below '
-              'to go on anyway.'))
-    return text % {'system': found.system.name, 'kilos': _above(found.kilos, found.system.max_biomass_kg),
-                   'date': shown_date(found.day), 'max': number(found.system.max_biomass_kg)}
+    if isinstance(found.holder, Site):
+        text = (_('%(name)s would hold an estimated %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow at any time '
+                  '(MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway.') if found.estimated else
+                _('%(name)s would hold %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow at any time (MTB, '
+                  'akvakulturdriftsforskriften § 47). Tick the box below to go on anyway.'))
+    else:
+        text = (_('System %(system)s would hold an estimated %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick '
+                  'the box below to go on anyway.') if found.estimated else
+                _('System %(system)s would hold %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick the box below '
+                  'to go on anyway.'))
+    return text % {'system': found.holder.name, 'name': found.holder.name,
+                   'kilos': _above(found.kilos, found.holder.max_biomass_kg), 'date': shown_date(found.day),
+                   'max': number(found.holder.max_biomass_kg)}
 
 
 def _names(unit_id=None, batch_id=None, species_ids=()):
@@ -1156,6 +1170,8 @@ HIDDEN_FALLOW = gettext_lazy('The site has not stood fallow long enough since it
                              'shown: you may not see the fish of all its units. Tick the box below to put fish there anyway.')
 HIDDEN_LOOP = gettext_lazy('A system would be over its max biomass, with fish in confidential work that is not shared with you. '
                            'Tick the box below to go on anyway.')
+HIDDEN_SITE = gettext_lazy('A site would hold more than its permits allow at any time (MTB), with fish in confidential work that '
+                           'is not shared with you. Tick the box below to go on anyway.')
 HIDDEN_SIZES = gettext_lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
                             'with you. Tick the box below to put them together anyway.')
 # The health records a stock write must leave with fish (health.read.dated_records' kinds), by the model they are of.
@@ -1442,7 +1458,9 @@ LEGACY_LABELS = (gettext_noop('Count correction above a tenth of the book acknow
                  # before the same tick answered for a system's max biomass too (XCK-2)
                  gettext_noop('Above the max density, accepted'),
                  # ... and for the fish one unit at sea may hold (LAW-9)
-                 gettext_noop('Above the max density or the system’s max biomass, accepted'))
+                 gettext_noop('Above the max density or the system’s max biomass, accepted'),
+                 # ... and for the law's density in an open cage and the site's permits (LAW-7, LAW-8)
+                 gettext_noop('More fish than the unit or its system may hold, accepted'))
 # The platform owner's right: the opening balance is theirs (it is the one record dated beyond the correction window).
 OPENING_PERM = 'core.change_platformsettings'
 

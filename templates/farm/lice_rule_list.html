@@ -1,0 +1,48 @@
+{% extends "crud/list.html" %}
+{% load i18n health %}
+{% comment %} Setup › Reference data › Sea-lice limits (farm.resources.lice_rule): the limits and samples of the regulation's areas, and the
+   sites' own. {% endcomment %}
+{% block search_placeholder %}{% trans "Search by site or source" %}{% endblock %}
+{% block filters %}
+<form method="get" class="toolbar-filter">
+  {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+  <label class="sr-only" for="kind-filter">{% trans "What it sets" %}</label>
+  <select id="kind-filter" name="kind" data-autosubmit>
+    <option value="">{% trans "Limits and samples" %}</option>
+    {% for value, label in kinds %}<option value="{{ value }}"{% if chosen_kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label class="sr-only" for="site-filter">{% trans "Site" %}</label>
+  <select id="site-filter" name="site" data-autosubmit>
+    <option value="">{% trans "Areas and sites" %}</option>
+    <option value="{{ none_value }}"{% if chosen_site == none_value %} selected{% endif %}>{% trans "The areas’ rules" %}</option>
+    {% for site in sites %}<option value="{{ site.pk }}"{% if chosen_site == site.pk|stringformat:"s" %} selected{% endif %}>{{ site.name }}</option>{% endfor %}
+  </select>
+  <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
+</form>
+{% endblock %}
+{% block notice %}<p class="panel-help">{{ intro }}</p>{% endblock %}
+{% block empty_text %}{% trans "No limit is on file: no sea-lice count is judged until one is." %}{% endblock %}
+{% block items %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th scope="col">{% trans "What it sets" %}</th><th scope="col">{% trans "Area or site" %}</th><th scope="col">{% trans "Weeks" %}</th><th scope="col">{% trans "Value" %}</th><th scope="col">{% trans "Source or decision" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for rule in objects %}
+      <tr>
+        <td><a class="row-title" href="{% if can_change %}{% url 'farm:licerule_edit' rule.pk %}{% else %}{% url 'farm:licerule_detail' rule.pk %}{% endif %}" data-modal>{{ rule.get_kind_display }}</a></td>
+        <td>{% if rule.site %}{{ rule.site.name }}{% else %}{{ rule.get_area_display }}{% endif %}</td>
+        <td>{{ rule|lice_rule_weeks }}{% if rule|lice_rule_held %}<span class="row-sub">{{ rule|lice_rule_held }}</span>{% endif %}</td>
+        <td>{{ rule|lice_rule_asks }}{% if rule.in_place %}<span class="row-sub">{% trans "in place of the area’s value" %}</span>{% endif %}</td>
+        <td>{{ rule.reference|default:"—" }}</td>
+        <td class="row-actions">
+          {% if can_change %}<a class="icon-button" href="{% url 'farm:licerule_edit' rule.pk %}" data-modal title="{% blocktrans with name=rule %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=rule %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
+          {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:licerule_delete' rule.pk %}" data-modal title="{% blocktrans with name=rule %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=rule %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

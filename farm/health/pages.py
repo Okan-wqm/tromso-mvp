@@ -16,7 +16,7 @@ from core import listprops as L
 from core.templatetags.dates import company_clock, site_clock
 
 from .. import words
-from ..templatetags.health import held_until, lice, per_fish, unit_voidable, withdrawal_reason
+from ..templatetags.health import held_until, lice, lice_limit_said, lice_samples_said, per_fish, unit_voidable, withdrawal_reason
 
 DASH = '—'
 
@@ -180,19 +180,18 @@ def _week_row(week):
     if week.stocked:
         sub.append(_('%(counted)s of %(stocked)s units with fish that week') % {'counted': len(week.counts),
                                                                                 'stocked': week.stocked})
-    if week.small_samples:
-        sub.append(_('Fewer than %(fish)s fish examined in:') % {'fish': week.minimum_fish} + ' '
-                   + ', '.join(count.unit.code for count in week.small_samples))
-    over = [L.chip('critical', str(words.OVER_THE_LIMIT))] if week.over_limit else ()
+    small = lice_samples_said(week)
+    over = ([L.chip('critical', str(words.OVER_THE_LIMIT))] if week.over_limit
+            else [L.chip('warning', _('Over the site’s own limit'))] if week.over_own else ())
     return L.row(f'{week.site.pk if week.site else "none"}-{week.year}-{week.week}', {
         'week': L.cell(_('Week %(week)s, %(year)s') % {'week': week.week, 'year': week.year}, strong=True),
         'site': L.cell(week.site.name if week.site else DASH, sub=[
             str(words.AREA_NOT_SET_THE_STRICTER_LIMIT_APPLIES) if week.area_unknown else '']),
-        'adult': L.cell(lice(week.adult_females), strong=bool(week.over_limit), chips=over),
-        'limit': L.cell(lice(week.limit)),
+        'adult': L.cell(lice(week.adult_females), strong=bool(over), chips=over),
+        'limit': L.cell(lice(week.limit), sub=lice_limit_said(week)),
         'mobile': L.cell(lice(week.mobile)), 'attached': L.cell(lice(week.attached)),
-        'units': L.cell(counted or None, sub=sub),
-    }, status='critical' if week.over_limit else ('warning' if week.small_samples else None))
+        'units': L.cell(counted or None, sub=[*sub, *small]),
+    }, status='critical' if week.over_limit else ('warning' if week.over_own or small else None))
 
 
 def _count_row(row):

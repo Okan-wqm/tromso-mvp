@@ -452,7 +452,8 @@ class LiceCountForm(ServiceErrors, BoundedModelForm):
         fields = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
         widgets = {'date': DATE, 'notes': NOTES}
         help_texts = {
-            'fish_counted': _('At least 10 fish a cage, 20 in the spring weeks (lakselusforskriften, Vedlegg 1).'),
+            'fish_counted': _('How many fish are examined in each cage, week by week, is set in Setup › Reference data › Sea-lice '
+                              'limits (lakselusforskriften, Vedlegg 1).'),
             'adult_females': _('All adult female lice found on the fish examined, with or without egg strings.'),
             'mobile': _('Pre-adult lice and adult males, in total.'),
             'attached': _('Copepodids and chalimus, in total.'),

@@ -15,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.models import ProtectedError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
@@ -729,36 +729,45 @@ class RegistryTests(SimpleTestCase):
 
 
 # ---- the statutory lice limits --------------------------------------------------------------------------
-class LiceLimitTests(SimpleTestCase):
+class LiceLimitTests(TestCase):
+    """The regulation's values as the migration put them on file (farm 0087): what a site of each area is judged
+    by."""
+
+    def setUp(self):
+        self.rules = lice.Rules.load()
+
     def test_the_limits_of_lakselusforskriften_section_8(self):
         cases = [(lice.SOUTH, 15, '0.5'), (lice.SOUTH, 16, '0.2'), (lice.SOUTH, 21, '0.2'), (lice.SOUTH, 22, '0.5'),
                  (lice.NORTH, 20, '0.5'), (lice.NORTH, 21, '0.2'), (lice.NORTH, 26, '0.2'), (lice.NORTH, 27, '0.5'),
                  ('', 18, '0.2'), ('', 24, '0.2'), ('', 30, '0.5')]
         for area, week, expected in cases:
             with self.subTest(area=area, week=week):
-                self.assertEqual(lice.limit(area, week), Decimal(expected))
+                self.assertEqual(self.rules.limit(Site(lice_area=area), 2026, week), lice.Asked(value=Decimal(expected)))
 
     def test_at_the_limit_is_over_it(self):
-        self.assertTrue(lice.over(Decimal('0.5'), lice.SOUTH, 30))     # "færre enn 0,5"
-        self.assertFalse(lice.over(Decimal('0.49'), lice.SOUTH, 30))
+        self.assertTrue(lice.over(Decimal('0.5'), Decimal('0.5')))     # "færre enn 0,5"
+        self.assertFalse(lice.over(Decimal('0.49'), Decimal('0.5')))
 
     def test_the_sample_of_vedlegg_1(self):
-        self.assertEqual([lice.minimum_fish(lice.SOUTH, week) for week in (13, 14, 21, 22)], [10, 20, 20, 10])
-        self.assertEqual([lice.minimum_fish(lice.NORTH, week) for week in (18, 19, 26, 27)], [10, 20, 20, 10])
-        self.assertEqual(lice.minimum_fish('', 24), 20)
+        def least(area, *weeks):
+            return [self.rules.sample(Site(lice_area=area), 2026, week).value for week in weeks]
+
+        self.assertEqual(least(lice.SOUTH, 13, 14, 21, 22), [10, 20, 20, 10])
+        self.assertEqual(least(lice.NORTH, 18, 19, 26, 27), [10, 20, 20, 10])
+        self.assertEqual(least('', 24), [20])
 
     def test_the_site_averages_the_cages_averages(self):
         # Vedlegg 1 point 6: cage A 6 adult females on 20 fish (0.30), cage B 1 on 10 (0.10): the site 0.20,
         # every cage weighing the same. The source pooled the fish: 7 / 30 = 0.233 (HLT-22).
         site = Site(name='Sea', code='SEA', lice_area=lice.SOUTH)
-        week = LiceWeek(site, 2026, 18, counts=[
+        week = LiceWeek(site, 2026, 18, rules=self.rules, counts=[
             LiceCount(fish_counted=20, adult_females=6, mobile=10, attached=4),
             LiceCount(fish_counted=10, adult_females=1, mobile=2, attached=0)])
         self.assertEqual((week.adult_females, week.mobile, week.attached), (Decimal('0.2'), Decimal('0.35'),
                                                                             Decimal('0.1')))
         self.assertEqual(week.limit, Decimal('0.2'))
         self.assertTrue(week.over_limit)                               # 0.20 is not below 0.2
-        self.assertFalse(LiceWeek(site, 2026, 30, counts=week.counts).over_limit)
+        self.assertFalse(LiceWeek(site, 2026, 30, rules=self.rules, counts=week.counts).over_limit)
         self.assertEqual([count.fish_counted for count in week.small_samples], [10])   # 20 in week 18
 
 

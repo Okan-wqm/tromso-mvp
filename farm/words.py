@@ -342,9 +342,10 @@ LAST_DAY = _('Last day')
 UNRESOLVED_OLD_COURSES = _('Unresolved old courses')
 AREA_NOT_SET_THE_STRICTER_LIMIT_APPLIES = _('Area not set: the stricter limit applies (Facility › Sites)')
 A_SITE_AVERAGES_THE_AVERAGES_OF_ITS = _('A site averages the averages of its units counted that week, every unit '
-                                        'weighing the same, and must stay below the limit: 0.5 adult female lice '
-                                        'per fish, 0.2 in the spring weeks (lakselusforskriften § 8 and Vedlegg '
-                                        '1). The latest count of each unit in the week counts.')
+                                        'weighing the same, and must stay below the limit of adult female lice per '
+                                        'fish beside it (Setup › Reference data › Sea-lice limits; '
+                                        'lakselusforskriften § 8 and Vedlegg 1). The latest count of each unit in '
+                                        'the week counts.')
 SHARED_A_UNIT = _('shared a unit')
 KIND = _('Kind')
 OPEN_2 = _('Open')

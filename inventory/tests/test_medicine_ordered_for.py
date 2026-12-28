@@ -25,11 +25,13 @@ SAID = 'Medicine ordered for another treatment or site, accepted'
 
 
 class OrderedFixtures(DrawFixtures):
-    def ordered(self, number='S7', prescription='RX-1', site=None, **fields):
-        """A delivery of 2.5 L of lot `number`, ordered on `prescription` for `site` (None: its location's own)."""
-        delivery = self.stock(lot_number=number, prescription_ref=prescription,
-                              ordered_for=str(site.pk) if site else '', **fields)
-        return delivery, self.medicine_lot(number)
+    def ordered(self, number='S7', prescription='RX-1', site=None, received=2, **fields):
+        """A delivery of 2.5 L of lot `number`, ordered on `prescription` for `site` (None: its location's own), taken in
+        `received` days ago."""
+        row = self.row(lot_number=number, prescription_ref=prescription, ordered_for=str(site.pk) if site else '', **fields)
+        answer = self.post_delivery([row], date=self.day(received).isoformat())
+        self.assertEqual(answer.status_code, 204, answer.content.decode()[:2000])
+        return InventoryOperation.objects.filter(kind='receipt').latest('entered'), self.medicine_lot(number)
 
     def entry(self, operation):
         return AuditLog.objects.get(entity_type='inventory operation', entity_id=str(operation.pk), action='create')
@@ -92,13 +94,13 @@ class TakingTests(OrderedFixtures):
         self.critical(self.take(lot=lot, acks=ACK), 'ordered for Tromso')
 
     def test_what_is_left_after_an_earlier_treatment_is_asked_about(self):
-        earlier = self.course(first=6, last=5)
-        self.take(treatment=earlier, day=self.day(5))
-        said = ('What is left of lot S1 of Test Florfenicol after the treatment that ended on '
+        _delivery, lot = self.ordered(prescription='', received=6)               # nothing said: nothing to compare
+        self.take(treatment=self.course(first=6, last=5), lot=lot, day=self.day(5))
+        said = ('What is left of lot S7 of Test Florfenicol after the treatment that ended on '
                 f'{shown_date(self.day(5))} is not kept for later use: it is returned to the pharmacy or handed in for '
                 'destruction.')
-        self.assertEqual(self.refused(self.take), {'medicine_ack': [said]})
-        self.critical(self.take(acks=ACK), said)
+        self.assertEqual(self.refused(self.take, lot=lot), {'medicine_ack': [said]})
+        self.critical(self.take(lot=lot, acks=ACK), said)
 
     def test_one_lot_number_ordered_twice_was_ordered_for_each(self):
         self.ordered(prescription='RX-9', site=self.tromso)
@@ -106,7 +108,7 @@ class TakingTests(OrderedFixtures):
         self.assertFalse(self.take(lot=lot).medicine_ack)
 
     def test_two_courses_on_one_prescription_are_one_order(self):
-        _delivery, lot = self.ordered()
+        _delivery, lot = self.ordered(received=6)
         self.take(treatment=self.course(first=6, last=5), lot=lot, day=self.day(5))
         self.assertFalse(self.take(lot=lot).medicine_ack)
 

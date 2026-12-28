@@ -31,7 +31,7 @@ from ..models import (Batch, Feed, HandlingAcknowledgement, Medicine, MedicineWi
                       WithdrawalAcknowledgement)
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import brought, going_on, logged, may_record, point_of
+from .helpers import brought, going_on, logged, may_record, minimum_withdrawal, point_of
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 from .test_withdrawal_cleaner_fish import CleanerWithdrawalTestCase
@@ -312,7 +312,11 @@ class Case5And6UnknownEndTests(LotsTestCase):
         self.assertEqual(self.warned(self.t4)[0], [(b.code, None)])
         self.assertEqual(self.warned(self.t3)[0], [])
         self.assertTrue(self.t4.withdrawal_blockers())
-        self.assertEqual(self.t3.withdrawal_blockers(), [])
+        # T-03 is free, and yet its water counts in the minimum the unknown end holds for, as in any end in degree-days
+        # (LAW-4; test_withdrawal_minimum.py shows it moving the end), so it waits too; by days alone it moves nothing
+        self.assertTrue(self.t3.withdrawal_blockers())
+        with minimum_withdrawal(0):
+            self.assertEqual(self.t3.withdrawal_blockers(), [])
 
     def test_case_6_medicated_feed_with_no_treatment_holds_the_fed_unit_and_where_its_fish_went(self):
         b = self.stock(self.t2, count=3000, days_ago=9)
@@ -538,6 +542,8 @@ class BudgetTests(LotsTestCase):
     def counted(self, call):
         with CaptureQueriesContext(connection) as queries:
             found = call()
+        floors = [query['sql'] for query in queries if 'FROM "withdrawal_floors"' in query['sql']]
+        self.assertLessEqual(len(floors), 1, 'the floors are read once, not once for each course, unit or batch')
         return len(queries), found
 
     def measure(self, count):
@@ -572,8 +578,9 @@ class BudgetTests(LotsTestCase):
 
 
 # The queries of each reader, whatever the number of units or batches (measured at 6 and at 24 units). These units have
-# no sampling point, so the degree-days read nothing of the water.
-RECORDED = {'of_units': 10, 'in_force_of': 11, 'of_treatments': 14, 'blockers': 18, 'snapshot': 16,
+# no sampling point, so the degree-days read nothing of the water. One more each since 28.12.2026 (HLT-V3): the live floors,
+# which hold a course in days too (it was read of a course in degree-days only), in one query of them all (`counted`).
+RECORDED = {'of_units': 11, 'in_force_of': 12, 'of_treatments': 15, 'blockers': 19, 'snapshot': 17,
             'harvests_inside': 1}
 # The same with every unit's sampling points (measured 2026-11-27, review N-14): the units' own-water points, the
 # closings of the clocks and the closed probe days, three more each, whatever the number of units.

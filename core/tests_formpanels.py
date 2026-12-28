@@ -391,6 +391,13 @@ class GuardQuestionSavesTests(GuardTestCase):
         data = rows_posted(block)
         [days] = [name for name in data if name.endswith('-days')]
         data[days] = ['7']
+        # a row from before says not where its withdrawal is from: the list asks that first (LAW-4), nothing saved
+        unsaid = self.client.post(block['action'], data)
+        self.assertEqual(unsaid.status_code, 200)
+        self.assertContains(unsaid, 'Say where this withdrawal is from')
+        self.assertEqual(list(bath.withdrawals.values_list('days', flat=True)), [1])
+        [basis] = [name for name in data if name.endswith('-basis')]
+        data[basis] = ['label']
         refused = self.client.post(block['action'], data)
         self.assertEqual(refused.status_code, 422)
         props = props_of(refused.content.decode(), 'record-form')

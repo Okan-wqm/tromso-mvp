@@ -1,5 +1,6 @@
 """The sensors' checks of the database (`manage.py check --database default`, as core.W003 and core.W004): channels a
-probe's silence raises no alarm for (sensors.W001), the sensor data's storage (sensors.W002)."""
+probe's silence raises no alarm for (sensors.W001), the sensor data's storage (sensors.W002), devices of two gateways whose
+topics can name the same message (sensors.W003)."""
 from django.core.checks import Tags, Warning, register
 
 # How many channels the warning names; the rest are counted.
@@ -48,3 +49,25 @@ def storage(app_configs, **kwargs):
         return []
     return [Warning(f"The sensor data's storage: {problem}.", hint='Run `manage.py migrate` (README, Sensors, Storage).',
                     id='sensors.W002') for problem in found]
+
+
+@register(Tags.database)
+def gateways_apart(app_configs, **kwargs):
+    """Devices of one broker whose topics can name the same message while they publish with different credentials: a
+    gateway may then send the other's values. Refused since sensors 0027; a pair from before is kept and named here."""
+    from django.db import DatabaseError
+
+    from .models.device import gateways_that_meet
+    try:
+        found = gateways_that_meet()
+    except DatabaseError:
+        return []
+    if not found:
+        return []
+    named = '; '.join(f'{one} ({topic}) and {other} ({second})' for one, topic, other, second in found[:NAMED])
+    more = f' and {len(found) - NAMED} more' if len(found) > NAMED else ''
+    return [Warning(
+        f'{len(found)} pair(s) of devices publish with different credentials on topics that can name the same message: '
+        f'{named}{more}. A gateway of one may send values of the other.',
+        hint='In Sensors › Devices, change one of the two topics, or give both devices the same credential; then run '
+             '`manage.py sensor_broker_sync`.', id='sensors.W003')]

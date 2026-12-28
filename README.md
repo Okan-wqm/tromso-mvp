@@ -6749,6 +6749,12 @@ the device.
   shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
   a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
   before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
+- A gateway sends its own devices' values only. A device's topic may hold one “+”, and the broker lets the device's credential
+  write whatever it stands for, so two devices of one broker (one host and port, over whichever connections) whose topics can
+  name the same message have one credential: the form says it on the topic and names the other device, a connection's on its
+  host, and the database refuses it (trigger `trg_sensors_gateways_apart`, also for a device brought back). A pair from
+  before is kept, named by the migration and by the check `sensors.W003`. A device without a credential has no gateway and
+  is not compared: to move such a pair to another credential, take it from one, change the other, then the first.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
@@ -6756,8 +6762,8 @@ the device.
   said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
-  a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
-  (`sensors.W002`, Storage); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
+  (`sensors.W002`, Storage) and of devices of two gateways whose topics can name the same message (`sensors.W003`); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
   one refused as too old (it holds a reading, kept for ever like the readings).
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;

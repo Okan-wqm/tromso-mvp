@@ -35,7 +35,8 @@
   <h2 class="section-title">{% trans "Holidays" %}</h2>
   {% if holidays %}
   <ul class="plain-list">{% for holiday in holidays %}<li>{{ holiday.day|date:"DATE_FORMAT" }} · {{ holiday.name }}</li>{% endfor %}</ul>
-  {% else %}<p class="muted">{% trans "No holidays yet." %}</p>{% endif %}
+  {% if more_holidays %}<p class="muted">{% blocktrans with more=more_holidays %}and {{ more }} more{% endblocktrans %}</p>{% endif %}
+  {% else %}<p class="muted">{% trans "No holidays entered from today on." %}</p>{% endif %}
   {% if perms.hr.view_holiday %}<p><a href="{% url 'hr:holiday_list' %}">{% trans "Manage holidays" %}</a></p>{% endif %}
 </section>
 <section class="detail-section">

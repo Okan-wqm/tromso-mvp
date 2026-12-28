@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 
 from core import listprops as L
 from core.crud import Resource
+from farm.stock.dates import site_today
 
 from .. import rules, services
 from ..forms.scheduling import HolidayForm, SchedulingSettingsForm, ShiftForm
@@ -91,8 +92,11 @@ class SchedulingSettingsResource(Resource):
     list_template = 'hr/settings_list.html'
     list_template_next = 'hr/settings_next.html'
     icon = 'settings'
+    HOLIDAYS = 10            # the coming holidays named here; the page says how many more there are, and where
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {'shifts': Shift.objects.all(), 'holidays': Holiday.objects.select_related('site')[:10],
+        coming = Holiday.objects.filter(day__gte=site_today(None)).select_related('site')
+        shown = list(coming[:cls.HOLIDAYS])
+        return objects, {'shifts': Shift.objects.all(), 'holidays': shown, 'more_holidays': coming.count() - len(shown),
                          'leave_types': LeaveType.objects.all()}

@@ -123,6 +123,30 @@ class EachDayTests(PlanCase):
                                 'Each day: the people on this page')
 
 
+class ComingHolidaysTests(PlanCase):
+    def test_the_settings_page_names_the_coming_ones_and_counts_the_rest(self):
+        """HR-15."""
+        self.boss.groups.add(self._settings_role())
+        self.client.force_login(self.boss)
+        url = reverse('hr:schedulingsettings_list')
+        for ui in LOOKS:
+            self.assertContains(self.client.get(url, {'ui': ui}), 'No holidays entered from today on.')
+        Holiday.objects.create(day=d(1, 1), name='New Year past')
+        for n in range(SchedulingSettingsResource.HOLIDAYS + 2):
+            Holiday.objects.create(day=WED + timedelta(days=n), name=f'Coming {n:02}')
+        for ui in LOOKS:
+            page = self.client.get(url, {'ui': ui})
+            self.assertNotContains(page, 'New Year past')
+            self.assertContains(page, 'Coming 00')
+            self.assertContains(page, 'Coming 09')
+            self.assertNotContains(page, 'Coming 10')
+            self.assertContains(page, 'and 2 more')
+
+    def _settings_role(self):
+        from farm.tests.helpers import role
+        return role('Limits', 'view_schedulingsettings', 'view_holiday')
+
+
 class NotOnTheChartTests(PlanCase):
     """HR-19: the chart draws departments, so it says who is in none, and where they are."""
 

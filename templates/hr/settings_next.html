@@ -32,8 +32,8 @@
 </section>
 <section class="ui-plate" data-span="4" aria-labelledby="holidays">
   <div class="ui-plate-head"><h2 id="holidays">{% trans "Holidays" %}</h2>{% if perms.hr.view_holiday %}<a class="ui-plate-link" href="{% url 'hr:holiday_list' %}">{% trans "Manage holidays" %} <span aria-hidden="true">→</span></a>{% endif %}</div>
-  {% if holidays %}<ul class="ui-list" role="list">{% for holiday in holidays %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ holiday.day|date:"DATE_FORMAT" }} · {{ holiday.name }}</span></span></li>{% endfor %}</ul>
-  {% else %}<div class="ui-plate-body"><p class="ui-empty-text">{% trans "No holidays yet." %}</p></div>{% endif %}
+  {% if holidays %}<ul class="ui-list" role="list">{% for holiday in holidays %}<li class="ui-list-item"><span class="ui-list-main"><span>{{ holiday.day|date:"DATE_FORMAT" }} · {{ holiday.name }}</span></span></li>{% endfor %}{% if more_holidays %}<li class="ui-list-item"><span class="ui-list-main"><span class="ui-cell-sub">{% blocktrans with more=more_holidays %}and {{ more }} more{% endblocktrans %}</span></span></li>{% endif %}</ul>
+  {% else %}<div class="ui-plate-body"><p class="ui-empty-text">{% trans "No holidays entered from today on." %}</p></div>{% endif %}
 </section>
 <section class="ui-plate" data-span="4" aria-labelledby="leave-types">
   <div class="ui-plate-head"><h2 id="leave-types">{% trans "Leave types" %}</h2>{% if perms.hr.view_leavetype %}<a class="ui-plate-link" href="{% url 'hr:leavetype_list' %}">{% trans "Manage leave types" %} <span aria-hidden="true">→</span></a>{% endif %}</div>

@@ -200,6 +200,8 @@ class WrittenOnce(Statements):
 
     - `once`: the columns written together one time, on a row that has none of them yet (who voided it, when and why);
     - `may_change`: columns that may change at any time (a row's version, a stored conversion worked out again);
+    - `people`: links to an account that go to NULL, and nowhere else, when the account is removed (SET_NULL): the row
+      stays without the person, and the activity log keeps who it was;
     - `removable`: the rows may be deleted, never changed (a page of a document, gone with its file).
 
     A table of which nothing may change or go has the trigger `trg_<table>_append_only`, and the app role loses UPDATE and
@@ -209,9 +211,10 @@ class WrittenOnce(Statements):
     What must rewrite such a row all the same, a migration or the erasure of a person's words (docs/erasure.md), runs as the
     table's owner, sets the trigger aside for its own statement and puts it back in the same transaction."""
 
-    def __init__(self, table, once=(), may_change=(), removable=False):
+    def __init__(self, table, once=(), may_change=(), people=(), removable=False):
         self.table, self.once, self.may_change, self.removable = table, tuple(once), tuple(may_change), removable
-        names = [table, *self.once, *self.may_change]
+        self.people = tuple(people)
+        names = [table, *self.once, *self.may_change, *self.people]
         if any(not NAME.match(name) for name in names) or len(self.trigger) > LONGEST:
             raise ValueError(f'WrittenOnce: {names!r} must be plain lower-case names, and the trigger at most {LONGEST} '
                              f'characters.')
@@ -219,22 +222,25 @@ class WrittenOnce(Statements):
     @property
     def trigger(self):
         """The trigger's name: `_append_only` says that nothing of the table may change or go."""
-        open_ = self.once or self.may_change or self.removable
+        open_ = self.once or self.may_change or self.people or self.removable
         return f'trg_{self.table}_{"written_once" if open_ else "append_only"}'
 
     def deconstruct(self):
-        given = {name: value for name in ('once', 'may_change', 'removable') if (value := getattr(self, name))}
+        given = {name: value for name in ('once', 'may_change', 'people', 'removable') if (value := getattr(self, name))}
         return self.__class__.__name__, [self.table], given
 
     def sql_forwards(self):
         refusal = f"USING ERRCODE = 'restrict_violation', CONSTRAINT = '{self.trigger}'"
         kept = ', '.join(f"'{name}'" for name in (*self.once, *self.may_change))
         once = ', '.join(f"'{name}'" for name in self.once)
+        people = ', '.join(f"'{name}'" for name in self.people)
         body = [
             'DECLARE was jsonb; will jsonb;',
             'BEGIN',
             f"IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'A row of {self.table} is never deleted.' {refusal}; END IF;",
             'was := to_jsonb(OLD); will := to_jsonb(NEW);',
+            *([f"SELECT will || coalesce(jsonb_object_agg(name, was -> name), '{{}}') INTO will FROM unnest(ARRAY[{people}]) AS "
+               "name WHERE will -> name = 'null';"] if people else []),          # an account removed is no change of the row
             f"IF was - ARRAY[{kept}]::text[] IS DISTINCT FROM will - ARRAY[{kept}]::text[] THEN",
             f"RAISE EXCEPTION 'A row of {self.table} is never edited.' {refusal}; END IF;",
         ]

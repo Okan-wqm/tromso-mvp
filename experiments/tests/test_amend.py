@@ -370,7 +370,7 @@ class DietMovedBeforeItBeganTests(StartTestCase):
         with connection.cursor() as cursor:                                             # its first day has come: never again
             cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')    # a table with pending deferred checks cannot be altered
             cursor.execute('ALTER TABLE experiment_replicate_units DISABLE TRIGGER trg_experiment_replicate_units_frozen')
-            ReplicateUnit.objects.filter(pk=row.pk).update(from_on=self.today)
+            ReplicateUnit.objects.filter(pk=row.pk).update(from_on=self.today - timedelta(days=1))      # yesterday: come on both clocks
             cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
             cursor.execute('ALTER TABLE experiment_replicate_units ENABLE TRIGGER trg_experiment_replicate_units_frozen')
         with self.assertRaises(IntegrityError), transaction.atomic():

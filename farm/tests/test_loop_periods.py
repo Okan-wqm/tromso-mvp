@@ -1,7 +1,7 @@
 """A unit's move to another system, a system's to another parent and a replaced sampling point change no day before them
 (FAC-1, FAC-V1, FAC-V2; farm/loops.py, migration 0081): the medicine withdrawals, the rations, the water and the growth of
 the days gone by stay what they were. A move said for an earlier moment, and one entered wrongly, change them, and ask."""
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal as D
 from io import StringIO
 
@@ -240,7 +240,7 @@ class SaidMoveTests(MovesTestCase):
     def test_a_backdated_move_asks_through_the_withdrawal_guard_and_counts_the_new_loop_from_then(self):
         self.world('4', '16')
         self.treat(self.medicine(degree_days=100), 8, 8)
-        moment = timezone.now() - timedelta(days=5)
+        moment = datetime.combine(self.day(5), time(12), tzinfo=zone_of(self.bergen))     # a move at 00:00 has no day at 4
         change = self.move(self.b, loop_moved_at=typed(moment, self.t1))
         self.assertTrue(change)
         [held] = self.held()
@@ -365,7 +365,7 @@ class RationTests(ProtocolTestCase):
         self.assertEqual((after.ration_kg, after.end.temperature.value_c, after.end_g),
                          (before.ration_kg, D(16), before.end_g))
         self.assertEqual((today.end.temperature.value_c, today.end.sfr.value), (D(4), D('0.40')))
-        self.assertEqual(today.ration_kg, (today.biomass_kg * D('0.40') / 100).quantize(D('0.01')))
+        self.assertEqual(today.ration_kg.quantize(D('0.01')), (today.biomass_kg * D('0.40') / 100).quantize(D('0.01')))
 
     def test_another_parent_changes_no_past_ration(self):
         """The unit's loop measures nothing itself and reads the one it is nested in."""

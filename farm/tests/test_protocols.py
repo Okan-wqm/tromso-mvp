@@ -435,8 +435,8 @@ class BoardTests(WorkedExampleTestCase):
         form = self.client.get(row['record_url']).context['form']
         self.assertEqual((form.initial['amount_kg'], form.initial['meals'], form.initial['feed']),
                          (D('3.569'), 1, self.feed.pk))
-        posted = self.client.post(row['record_url'], self.data(date=self.today.isoformat(), amount_kg='3.569',
-                                                               meals='1'), headers={'X-Modal': '1'})
+        posted = self.client.post(row['record_url'], self.data(date=self.today.isoformat(), time='00:00',
+                                                               amount_kg='3.569', meals='1'), headers={'X-Modal': '1'})
         self.assertEqual(posted['X-Modal-Redirect'], reverse('farm:meal_board'))
         record = FeedingRecord.objects.get(unit=self.t2, date=self.today)
         self.assertEqual((record.amount_kg, record.meals), (D('3.569'), 1))

@@ -11,7 +11,7 @@ a grading day), and the ledger is indexed once for every unit asked."""
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, time as clock, timedelta
+from datetime import date, datetime, time as clock, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
@@ -23,6 +23,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.testing import StartedClock
 
 from ..feeding import read as feeding_read, services as feeding_services
 from ..handling import check
@@ -315,9 +316,11 @@ class LaterRecordsTests(FastTestCase):
                          ('fasting', Decimal('15.0'), self.day(2)))
 
 
-class PlannedFastTests(FastTestCase):
+class PlannedFastTests(StartedClock, FastTestCase):
     """Cases 12 and 13: the days the meal board shows "Fasting" for a planned harvest and the days on which a feeding
-    makes the harvest's check warn are the same days, of the same unit."""
+    makes the harvest's check warn are the same days, of the same unit. The clock starts in the evening: the meal of noon
+    today is given (a time to come is refused)."""
+    NOW = datetime(2026, 12, 2, 18, 0, tzinfo=dt_timezone.utc)
 
     def plan(self, unit, batch=None):
         return HandlingPlanItem.objects.create(kind='harvest', date=self.today, unit=unit, batch=batch or self.batch,

@@ -33,17 +33,19 @@ class FarmConfig(AppConfig):
         withdrawal.register(provider)
         # What a withdrawal is worked out from: changed only inside the withdrawal guard (farm/withdrawal_gate.py), a
         # treatment's units through their link table too, and what a unit was in on days gone by (farm/loops.py: a move
-        # dated earlier, a correction; the database writes a move now). Conditional, each weighed as the row stands: a
-        # unit's loop (whose samples count for a unit without its own) counts when moving it now changes a withdrawal of
-        # the fish ever in the unit (worked out as the guard works it, rolled back); a system, a unit, a species or a
-        # sampling point deleted or restored counts while its withdrawal_blockers(), as they stand with it live, say why
-        # (fish it reaches held by a withdrawal; samples on the point).
+        # dated earlier, a correction; the database writes a move now), and since when a point is inactive (the database's
+        # stamp). Conditional, each weighed as the row stands: a unit's loop (whose samples count for a unit without its
+        # own) counts when moving it now changes a withdrawal of the fish ever in the unit (worked out as the guard works
+        # it, rolled back); a system, a unit, a species or a sampling point deleted or restored counts while its
+        # withdrawal_blockers(), as they stand with it live, say why (fish it reaches held by a withdrawal; samples on the
+        # point).
         deleted = {'is_deleted': lambda stored, new: ' '.join(blockers_while_live(stored))}
         loop = {'system': lambda stored, new: ' '.join(weighed(stored, {'system_id': new.system_id}, [stored.pk]))}
         withdrawal_gate.install({
             Treatment: None, Treatment.units.through: None, FeedingRecord: None, WaterMeasurement: None,
             MedicineWithdrawal: None, StockOperation: None, StockMovement: None, Feed: ('feed_type',),
-            Species: ('withdrawal_temperature_c',), SamplingPoint: ('is_active', 'kind', 'unit', 'system', 'equipment'),
+            Species: ('withdrawal_temperature_c',),
+            SamplingPoint: ('is_active', 'inactive_since', 'kind', 'unit', 'system', 'equipment'),
             # the degree-days' facts and rules: a temperature probe's closed days and the days closed, the floors that
             # keep an end from moving earlier unasked, and the settings a probe day and the cap are worked out with
             ProbeDay: None, ProbeDayClosing: None, WithdrawalFloor: None, UnitSystemPeriod: None,

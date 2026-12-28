@@ -422,8 +422,8 @@ def middles_over(owners, systems=(), since=None):
     condition = Q()
     for owner_type, ids in wanted.items():
         condition |= Q(**{f'{owner_type}__in': ids})
-    found = SamplingPoint.objects.filter(condition, points_then(since), kind=PointKind.MIDDLE).with_owners()
-    return sorted(found, key=lambda point: (not point.is_active, -(point.inactive_since or BEGINNING).timestamp()))
+    points = SamplingPoint.objects.filter(condition, points_then(since), kind=PointKind.MIDDLE).with_owners()
+    return sorted(points, key=lambda point: (not point.is_active, -(point.inactive_since or BEGINNING).timestamp()))
 
 
 def middle_points(owners, systems=()):
@@ -1591,7 +1591,7 @@ class Context:
             return moment, moment
         zone = zone_of(site_of(place))
         return (datetime.combine(day, time.min, tzinfo=zone),
-                datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone) - timedelta(microseconds=1))
+                elapsed.shifted(datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone), -timedelta(microseconds=1)))
 
     def _day_of(self, observation):
         """The day of an observation at its point, asked only where a day changes who shared the water (`_past`)."""

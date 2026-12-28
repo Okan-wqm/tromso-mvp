@@ -15,6 +15,19 @@ restored with water samples on it. The rule is given the row as stored and as it
 reason the change counts, or nothing. A queryset update or bulk update of such a field is weighed row by row the same
 way; a value the database works out (F(), a subquery) is not weighed: it counts.
 
+**A unit moved to another loop** (the fish go with it) changes the water its days are read from, and is asked about by
+what the move says of the days gone by:
+- moved on an earlier moment, or said never to have been there (farm/loops.py `move`): days gone by are read from other
+  water, so an end can come earlier. Always through the guard, which asks when one does (UnitSystemPeriod, whole);
+- **moved now**: no day before it changes, and of today the lower of the two loops counts, so it never makes a withdrawal
+  end earlier and frees no fish: free, unless it holds a harvest or a live delivery recorded today longer, which is asked
+  about (the conditional rule of `system`). The days AHEAD are not asked about: what ends a withdrawal is a day that is
+  over, counted in the water the fish are in that day: as measured there, or, where nobody measured, at the species'
+  assumed temperature, never above the coldest of the water they left and of the last days measured in the loop they came
+  into (farm/water/degree_days.py), said in the withdrawal's text. It is what holds for fish moved to another unit. Until
+  then the end stands as "about", worked out from the last measured days.
+A sampling point made inactive follows the same rule: the days before it keep its samples.
+
 `install()` (the farm app's ready()) holds the rule for every way a row is written through the ORM: a model's save and
 delete (pre_save, pre_delete; `loaddata` too: a fixture is a write like any other, loaded inside `opened()` when it is
 meant to), a treatment's units (m2m_changed, from either side), and a queryset's update, delete, bulk create and bulk

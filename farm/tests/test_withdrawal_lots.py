@@ -580,7 +580,9 @@ class BudgetTests(LotsTestCase):
 # The queries of each reader, whatever the number of units or batches (measured at 6 and at 24 units). These units have
 # no sampling point, so the degree-days read nothing of the water. One more each since 28.12.2026 (HLT-V3): the live floors,
 # which hold a course in days too (it was read of a course in degree-days only), in one query of them all (`counted`).
-RECORDED = {'of_units': 11, 'in_force_of': 12, 'of_treatments': 15, 'blockers': 19, 'snapshot': 17,
+# And one more each since the days gone by are read from the system a unit was in then (FAC-1, 28.12.2026): whether one of
+# them moved or a point was made inactive (farm.loops.changed_since, which says why its answer is not kept).
+RECORDED = {'of_units': 12, 'in_force_of': 13, 'of_treatments': 16, 'blockers': 20, 'snapshot': 18,
             'harvests_inside': 1}
 # The same with every unit's sampling points (measured 2026-11-27, review N-14): the units' own-water points, the
 # closings of the clocks and the closed probe days, three more each, whatever the number of units.

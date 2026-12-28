@@ -249,6 +249,8 @@
   background: var(--surface-sunken); color: var(--text-1);
   font-size: var(--fs-head); font-weight: 600; line-height: 1.2; white-space: nowrap; vertical-align: middle;
 }
+/* on a phone a chip takes a second line outside a table, before its words are cut at a plate's edge (UI-14) */
+@media (max-width: 640px) { :is(.ui-chip, .badge):not(td *, th *) { flex: 0 1 auto; max-width: 100%; white-space: normal; } }
 :is(.ui-chip, .badge) .icon, .ui-chip .ui-icon { width: var(--icon-inline); height: var(--icon-inline); stroke-width: 2; }
 .ui-chip[data-status="ok"] { padding: 0; background: none; color: var(--ok); }
 .ui-chip[data-status="ok"] > span { color: var(--text-1); }

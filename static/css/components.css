@@ -936,13 +936,19 @@ polygon.deffeyes-arrow.deffeyes-reagent-hcl { fill: var(--chart-s3); }
 
 /* Database viewer: the table list, a spreadsheet-style grid and a table's structure (templates/core/database) */
 .mono, code { font-family: inherit; font-size: .875em; }
+code { overflow-wrap: anywhere; }
 .faint { color: var(--text-3); opacity: .8; }
 .section-title { margin: 0 0 .75rem; font-size: 1.0625rem; }
 .db-section + .db-section { margin-top: 2rem; }
-.db-section .data-table { table-layout: fixed; }
+.db-section .data-table { table-layout: fixed; min-width: 48rem; }
 .db-section .data-table th:nth-child(1) { width: 17rem; }
 .db-section .data-table th:nth-child(3),
 .db-section .data-table th:nth-child(4) { width: 7rem; }
+@media (max-width: 640px) {
+  .db-section .data-table { min-width: 40rem; }
+  .db-section .data-table th:nth-child(1) { width: 12rem; }
+  .db-section .data-table td:nth-child(1) { overflow-wrap: anywhere; }
+}
 .db-about { max-width: 60rem; margin: -.25rem 0 1.25rem; }
 .db-about .faint { display: block; font-size: .875rem; }
 .eyebrow a { color: inherit; }

@@ -33,7 +33,6 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.conf import settings
 from django.db.models import Prefetch, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _, ngettext
@@ -1253,13 +1252,13 @@ def weeks(units, stock, today, walked):
 
 # ---- the meal board's lines ---------------------------------------------------------------------------------
 def drift(today, measured_on):
-    """How far the estimate has run since its measured point (owner decision Q6): '', 'soon' or 'now'."""
+    """How far the estimate has run since its measured point (owner decision Q6; the days are the platform owner's:
+    core.platform.weigh_days): '', 'soon' or 'now'."""
     if measured_on is None:
         return ''
     days = (today - measured_on).days
-    if days > settings.WEIGH_NOW_DAYS:
-        return 'now'
-    return 'soon' if days > settings.WEIGH_SOON_DAYS else ''
+    soon, now = platform.weigh_days()
+    return 'now' if days > now else 'soon' if days > soon else ''
 
 
 def meal_lines(unit_day, batches, today):

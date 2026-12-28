@@ -7,6 +7,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
 - `feed_plan_rules()`: the feed plan's margin after a target, its days for a batch without a target, its warning days and
   its order margin (inventory/feed_plan.py);
+- `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py);
+  `weigh_days()`: when an estimated weight is old enough to say "weigh soon" and "weigh now" (farm/feeding/read.py);
 - `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
   species' optimum; `ration_temperature_max_age_hours()`: how long a measured one gives the ration before a profile
   does;
@@ -83,6 +85,17 @@ def feed_plan_rules():
     row = current()
     return (row.feed_plan_margin_days, row.feed_plan_default_days, row.feed_plan_warning_days,
             row.feed_plan_order_margin_days)
+
+
+def feeding_ack_percent():
+    """Above which share (%) of the fish's biomass, estimated at the start of the day, the day's feed is asked again."""
+    return current().feeding_ack_percent
+
+
+def weigh_days():
+    """(the days since the last measured weight after which a page says "weigh soon", and "weigh now")."""
+    row = current()
+    return row.weigh_soon_days, row.weigh_now_days
 
 
 def expiry_warning_days():

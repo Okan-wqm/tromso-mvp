@@ -11,7 +11,6 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 from django.test import SimpleTestCase
@@ -19,7 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core import access, database, navigation
+from core import access, database, navigation, platform
 from core.models import AuditLog, PlatformSettings, Profile
 
 from ..feeding import ration, read
@@ -978,7 +977,7 @@ class BulkFiguresTests(WorkedExampleTestCase):
                              [(line['batch'], line['why'], line['drift'], line['estimate_days']) for line in again])
 
     def test_drift_is_soon_after_the_soon_days_and_now_after_the_now_days(self):
-        today, soon, now = self.today, settings.WEIGH_SOON_DAYS, settings.WEIGH_NOW_DAYS
+        today, soon, now = self.today, *platform.weigh_days()
         self.assertEqual([read.drift(today, None)] + [read.drift(today, today - timedelta(days=days))
                                                       for days in (0, soon, soon + 1, now, now + 1)],
                          ['', '', '', 'soon', 'soon', 'now'])

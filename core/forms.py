@@ -180,6 +180,7 @@ PLATFORM_TABS = [
     ('schedule', _('Shift schedule'), ['plan_batch_cells']),
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days']),
+    ('feeding', _('Feeding'), ['feeding_ack_percent', 'weigh_soon_days', 'weigh_now_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
 ]
@@ -262,6 +263,15 @@ class PlatformSettingsForm(TabbedForm):
                                              'stock runs out, less the feed’s delivery time, less this many days, so '
                                              'the delivery arrives before the last feed is used. 0 to 365; 2 until you '
                                              'set another.'),
+            'feeding_ack_percent': _('When the feed given to a unit’s fish on one day comes to more than this much of their '
+                                     'biomass, estimated at the start of that day, the person recording it has to tick that '
+                                     'the amount is right. It catches a kilo typed for a gram; a hatchery that feeds its fry '
+                                     'more sets it higher. 1 to 100; 10 until you set another.'),
+            'weigh_soon_days': _('The weight between two weighings is an estimate from the feed given. When the last measured '
+                                 'weight is older than this many days, the meal board and the monitoring cards say “Weigh '
+                                 'soon”. 1 to 364; 14 until you set another.'),
+            'weigh_now_days': _('Past this many days they say “Weigh now”: the ration rests on an estimate too old to trust. '
+                                'More than the days above. 2 to 365; 28 until you set another.'),
             'expiry_warning_days': _('The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this '
                                      'many days before its expiry date. 1 to 366; 30 until you set another.'),
             'signin_tries': _('After this many wrong passwords for one username the next try has to wait. A browser the '

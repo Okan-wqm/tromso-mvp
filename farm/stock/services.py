@@ -506,7 +506,7 @@ def _check_adjustment(kind, entries, escape):
 
 
 # A recount that finds more than this share of the book (%) is asked again, as a day's feeding above its share of the
-# biomass is (settings.FEEDING_ACK_PERCENT): REVIEW-1 of core-fixes-5, L2.
+# biomass is (core.platform.feeding_ack_percent): REVIEW-1 of core-fixes-5, L2.
 LARGE_RECOUNT_PERCENT = 10
 
 

@@ -5,19 +5,23 @@ dates (farm/stock/dates.py), the form's token, and one void for every daily reco
 (farm.stock.services.voided).
 
 A failure raises ValidationError (a dict of field to message: 'unit', 'date', 'feed', 'feeder', 'target',
-'amount_kg', 'meals', 'time' (a fast's first day needs the last meal's time), 'high_rate_ack', 'reason' or
+'amount_kg', 'meals', 'time' (later than now; a fast's first day needs the last meal's time), 'high_rate_ack', 'reason' or
 NON_FIELD_ERRORS) and nothing is written."""
-from django.conf import settings
+from datetime import datetime
+
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, audit
+from core import access, audit, platform
+from core.dates import on_clock_or_sooner
 from core.models import EntryKey
 from farm.handling import fasting
 from farm.health import withdrawal
 from farm.models import Feed, FeedingRecord
 from farm.models.feeding import FeedTarget
+from farm.models.site import zone_of
 from farm.stock.dates import check_date, local_today, shown_date, sites_of
 from farm.stock.services import AlreadyRecorded, lock_fish, refuse_withheld, voided
 from farm.templatetags.feeding import amount
@@ -44,8 +48,8 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
                    target=FeedTarget.PRODUCTION, token=None, withdrawal_ack=None, replaces=None):
     """Feed given to `unit` on `day`, for its production fish or for the cleaner fish beside them (`target`, D-1).
     It needs fish of its target in the unit at the start or the end of that day (the stock ledger), a feed that is
-    active, and, above FEEDING_ACK_PERCENT of their biomass estimated at the start of the day (8-G2; capped by the ration,
-    REVIEW-06-08 M5), the person's acknowledgement (stored on the record; owner decision Q-F5): a kilo typed for a gram is
+    active, and, above the platform owner's limit (core.platform.feeding_ack_percent) of their biomass estimated at the start of the
+    day (8-G2; capped by the ration, REVIEW-06-08 M5), the person's acknowledgement (stored on the record; owner decision Q-F5): a kilo typed for a gram is
     caught here, a hatchery's fry may well be fed more. On the first day
     of a fast that starts inside it, a feeding needs its time, the last meal's, from which the fast is counted (the
     owner's decision of 2026-12-06; here, so every way in obeys it: the dialog shows the refusal on its field).
@@ -128,7 +132,8 @@ def _high_rate(user, unit, day, target, book, ack):
     threshold = read.threshold_of(unit, day, book)
     biomass_kg = threshold.biomass_kg
     rate = 100 * (day_kg or 0) / biomass_kg
-    if rate <= settings.FEEDING_ACK_PERCENT:
+    limit = platform.feeding_ack_percent()
+    if rate <= limit:
         return False
     if ack:
         return True
@@ -140,7 +145,7 @@ def _high_rate(user, unit, day, target, book, ack):
         '%(kilos)s kg fed on %(date)s, this feeding included, is %(rate)s %% of the %(biomass)s kg in %(unit)s at the '
         'start of that day; more than %(limit)s %% a day is unusual. Tick the box below to record it anyway.')) % {
         'kilos': amount(day_kg), 'rate': number(rate, 1), 'anchor': threshold.anchor, 'biomass': number(biomass_kg, 1),
-        'unit': unit.code, 'date': shown_date(day), 'limit': settings.FEEDING_ACK_PERCENT}
+        'unit': unit.code, 'date': shown_date(day), 'limit': limit}
     # the estimate's days fed outside the table, as every page that shows it says them (REVIEW-1 of core-fixes-4, L3)
     outside = threshold.outside_said_to(user)
     raise ValidationError({'high_rate_ack': f'{asked} {outside}.' if outside else asked})

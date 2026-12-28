@@ -323,3 +323,23 @@ test('the number on an entry of the phone\'s bar can be read, in both looks and 
     await tab.close();
   });
 });
+
+test('of Clock in and Clock out only the one that can be done is on the page, in both looks', { skip: skipWithout(BROWSERS) }, async () => {
+  // the two forms as the page writes them; the server hides the one that does not apply (hr/today.html, hr/today_next.html)
+  const punches = (look: Look, clockedIn: boolean): string => {
+    const text = readFileSync(resolve(look === 'next' ? 'templates/hr/today_next.html' : 'templates/hr/today.html'), 'utf8');
+    const bar = /<div class="[^"]*toolbar[^"]*">/.exec(text)?.[0];
+    const forms = [...text.matchAll(/<form method="post" action="\{% url 'hr:punch'\|mounted:request '(in|out)' %\}" \{% if (not )?open_punch %\}hidden\{% endif %\}>.*?<button type="submit" class="([^"]*)">/g)];
+    assert.ok(bar && forms.length === 2, `${look}: the page has its two forms`);
+    return `${bar}${forms.map(([, way, not, button]) => `<form method="post" action="/${way}/" ${clockedIn === !not ? 'hidden' : ''}><button type="submit" class="${button}">Clock ${way}</button></form>`).join('')}</div>`;
+  };
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/?view=open`);
+    for (const clockedIn of [false, true]) {
+      await tab.evaluate((html) => { (document.getElementById('rows') as HTMLElement).innerHTML = html; }, punches(look, clockedIn));
+      assert.deepEqual(await tab.locator('#rows button:visible').allInnerTexts(), [clockedIn ? 'Clock out' : 'Clock in'], look);
+    }
+    await tab.close();
+  });
+});

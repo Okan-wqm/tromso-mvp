@@ -148,7 +148,7 @@
 }
 :is(.ui-toolbar, .toolbar, .filter-bar) > :is(.ui-btn, .button):last-child { margin-left: auto; }
 /* A filter's own form is no box: its controls are the bar's items. The search is the exception: its form is the frame. */
-.ui-toolbar form:not(.ui-search) { display: contents; }
+.ui-toolbar form:not(.ui-search, [hidden]) { display: contents; }
 :is(.ui-toolbar, .monitor-filters, .feeding-filters, .water-filters) label:has(> :is(select, input:not([type="checkbox"]))) {
   display: grid; gap: var(--space-1); min-width: 0;
   color: var(--text-2); font-size: var(--fs-small); font-weight: 600;

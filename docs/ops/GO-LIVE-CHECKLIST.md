@@ -35,7 +35,8 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 - [ ] `SECRETS_DIR` outside the checkout, folder 0700, made by `make-secrets.sh` on this server.
 - [ ] `restic_password` and `django_audit_digest_key` in the owner's password safe (checked by opening them there).
 - [ ] `DJANGO_HSTS_SECONDS` raised to `31536000` after https was confirmed.
-- [ ] `email_password` and `backup.env` filled in; `cloudflared.env` only with Cloudflare.
+- [ ] `email_password` and `backup.env` filled in; `cloudflared.env` only with Cloudflare, and then the heartbeat's
+      `client address` line says "as the Cloudflare Tunnel passes it on" ([access.md](access.md), A).
 
 ## Running
 
@@ -162,10 +163,11 @@ Farm: ____________________  Server: ____________________  Release: ____________ 
 
 - [ ] The off-server secret inventory in the owner's safe, each entry opened once to check it
       ([rotate-secrets.md](rotate-secrets.md)); the break-glass items prepared and sealed ([incident.md](incident.md)).
-- [ ] The reboot test passed: WireGuard, every service, the heartbeat and both DOCKER-USER rules
+- [ ] The reboot test passed: WireGuard, every service, the heartbeat and the DOCKER-USER rules
       (`sh scripts/docker-user-rules.sh --check farm.env`) back by themselves ([upgrade.md](upgrade.md)).
 - [ ] `balik-docker-user` enabled (`systemctl is-enabled balik-docker-user`), and `iptables -S DOCKER-USER` shows each
-      of the two rules once ([install.md](install.md)).
+      of the three rules once ([install.md](install.md)); `PROXY_CONNECTIONS_PER_ADDRESS` fits the people behind the
+      site's one public address (500 is 40 people at their worst).
 - [ ] The MQTT certificates' end dates in the farm's record, with a reminder a month before.
 
 - [ ] The farm's record complete ([per-farm.md](per-farm.md)).

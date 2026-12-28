@@ -283,6 +283,13 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000
 # no MEDIA_URL route: a file is never a public static file, it is sent by the view that checks who asks
 # (knowledge.views.document_file). Set DJANGO_MEDIA_ROOT to a folder outside the checkout anywhere else.
 MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
+# Where the proxy in front finds MEDIA_ROOT, for its own use: with it a view's answer names the file and nginx sends it
+# (core/sendfile.py; deploy/compose.yml sets it, deploy/proxy has the place). Unset, as on a development server and in the
+# tests, Django sends the file itself. A value no proxy can answer is refused (core.E013).
+MEDIA_PROXY_PATH = os.environ.get('DJANGO_MEDIA_PROXY_PATH', '')
+# The proxy reads them as a user of its own: said here, not left to the process's umask.
+FILE_UPLOAD_PERMISSIONS = 0o644
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 
 # The largest PDF the library takes (knowledge.models.document). The web server in front of Django must cap a
 # request's body too (e.g. nginx client_max_body_size 25m): Django streams a large upload to a temporary

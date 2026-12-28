@@ -6210,7 +6210,12 @@ storage under `MEDIA_ROOT` (`DJANGO_MEDIA_ROOT`, by default `media/` in the chec
 name of our own (`knowledge/documents/<random>.pdf`); the uploaded file's name is kept on the document for the
 person and the download. **There is no public address**: no `MEDIA_URL` route exists, and the file is sent only
 by `knowledge.views.document_file` (`/knowledge/library/<id>/file/`, `?download` for an attachment) to a
-signed-in person with the Library's read permission, for a live document, `private` for caches. Replacing or
+signed-in person with the Library's read permission, for a live document, `private` for caches. On a production server
+that view checks and names the file, and the proxy sends it (`core/sendfile.py`, `DJANGO_MEDIA_PROXY_PATH`, set by
+`deploy/compose.yml`): with the view's own headers, and by parts too, so a phone that lost its link goes on where it
+stopped, each part checked anew; the browser asks again at every opening and is sent nothing when it has the file. The
+proxy's own address of the files answers nobody. Without that setting (a development server, the tests) Django sends the
+file itself, whole. Replacing or
 removing the file (the File tab's **Remove the file**) deletes the old one from the storage once the change is
 committed (a rolled-back save keeps it); a deleted document keeps its file and text, for a restore. Django
 streams a large upload to a temporary file before the form can refuse it, so the web server in front must cap
@@ -8287,7 +8292,8 @@ The database connection reads `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and
 defaults match the local container in `docker-compose.yml`. The mail settings (`EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, `PUBLIC_BASE_URL` and the rest) are listed under Email: a development server needs none and prints its mail in the `runserver` terminal. `COMPANY_TIME_ZONE` is the company's time zone, a new site's and the one migration farm/0028 gives a site without one
 (default `Europe/Oslo`; the server's own clock stays UTC; one of the zones a site may have, or the server refuses to start: `farm.E001`). `DB_CONN_MAX_AGE` keeps a connection open between requests for that many seconds (default 0, one per request) and is meant for a server with long-lived worker threads or processes (gunicorn); a kept connection is health-checked before reuse. Never set it for `manage.py runserver`: the development server starts a new thread for every request, so each request leaves its own connection open until the database refuses new clients ("too many clients"). Uploaded files (the library's PDFs) go to
 `MEDIA_ROOT`: `DJANGO_MEDIA_ROOT`, by default `media/` in the checkout (ignored by git); keep it outside the
-checkout anywhere but a developer's machine, and back it up with the database.
+checkout anywhere but a developer's machine, and back it up with the database. `DJANGO_MEDIA_PROXY_PATH` says that a proxy
+in front sends them; it is the stack's alone, and refused on a development server (`core.E013`).
 
 ## Water-chemistry core (`chemcore/`)
 
@@ -9946,8 +9952,10 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
   library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
   silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
   waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
-  Bodies, library downloads and pages wait in spaces of their own in the proxy's memory (160, 128 and 64 MB): with more than
-  about six downloads of a 20 MB PDF taken slowly at once, the next one is cut short and the browser says it failed;
+  Bodies and pages wait in spaces of their own in the proxy's memory (160 and 64 MB). A library file waits nowhere: the
+  proxy reads it from the uploads' volume, which it cannot write. How many connections one address may hold open at all is
+  the host's firewall's to say (500, `PROXY_CONNECTIONS_PER_ADDRESS`, `deploy/scripts/docker-user-rules.sh`,
+  docs/ops/install.md has the count);
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).

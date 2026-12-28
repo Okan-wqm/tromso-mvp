@@ -12,7 +12,10 @@
    forms is rate limited per client (429), reading them is not; a path with a dot segment is refused. The words sent
    here in queries and as the page before (LEFT_OUT) must be in no log: stack.sh looks for them after this;
 7. forms and uploads that are begun and not finished hold no thread of the web server: more of them than it has threads, and
-   the sign-in page answers; past its share of them an address is told so (429, in words).
+   the sign-in page answers; past its share of them an address is told so (429, in words);
+8. a file of the library goes in through its form and comes out whole, with the application's headers, a part of it by Range
+   and nothing when the browser has it already; without a session it does not. The proxy's own address of the uploads
+   answers nobody: stack.sh asks for the very file there after this.
 Exit 1 on the first failure. Standard library only."""
 import argparse
 import http.client
@@ -73,6 +76,40 @@ def unfinished_uploads(host, context, get):
                 connection.close()
 
 
+def library_file(base, get, token, stranger):
+    """Section 8: the proxy sends what the application names (core/sendfile.py). `stranger`: an opener without the session."""
+    text = '%PDF-1.4\n' + 'smoke test\n' * 5000 + '%%EOF\n'
+    fields = {'csrfmiddlewaretoken': token, 'title': 'Smoke test file', 'language': '', 'year': ''}
+    body = ''.join(f'--smoke\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+                   for name, value in fields.items())
+    body += ('--smoke\r\nContent-Disposition: form-data; name="file"; filename="smoke.pdf"\r\n'
+             f'Content-Type: application/pdf\r\n\r\n{text}\r\n--smoke--\r\n')
+    form = f'{base}/knowledge/library/new/'
+    status = get(form, body.encode(), {'Referer': form, 'Content-Type': 'multipart/form-data; boundary=smoke'})[0]
+    check(status == 302, f'a PDF is saved in the library ({status})')
+    found = re.search(r'/knowledge/library/[0-9a-f-]{36}/', get(f'{base}/knowledge/library/?q=Smoke+test+file')[2])
+    check(found is not None, 'the library lists it')
+    if not found:
+        return
+    address = f'{base}{found.group(0)}file/'
+    status, headers, sent = get(address)
+    check(status == 200 and sent == text, f'its file comes out whole ({status}, {len(sent)} of {len(text)} bytes)')
+    for name, wanted in (('Content-Type', 'application/pdf'), ('Content-Disposition', 'inline; filename="smoke.pdf"'),
+                         ('Cache-Control', 'private, no-cache'), ('X-Content-Type-Options', 'nosniff'),
+                         ('X-Frame-Options', 'DENY')):
+        check(headers.get(name) == wanted, f'{name}: {headers.get(name)}')
+    for name in ('Content-Security-Policy', 'Strict-Transport-Security', 'Referrer-Policy', 'Vary'):
+        check(bool(headers.get(name)), f'{name}: {headers.get(name)}')
+    check('X-Accel-Redirect' not in headers, 'where it is stored is not told')
+    tag = headers.get('ETag') or ''
+    status, headers, rest = get(address, None, {'Range': 'bytes=20000-', 'If-Range': tag})
+    check(status == 206 and rest == text[20000:],
+          f'the rest of it after a lost link ({status}, {headers.get("Content-Range")})')
+    check(get(address, None, {'If-None-Match': tag})[0] == 304, 'opened again it is not sent again')
+    status = get(address, None, {'Range': 'bytes=0-4'}, stranger)[0]
+    check(status == 302, f'without a session it is not sent, nor a part of it ({status})')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--host', required=True)
@@ -87,7 +124,7 @@ def main():
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context),
                                          urllib.request.HTTPCookieProcessor(jar), Keep())
 
-    def get(url, data=None, headers=None):
+    def get(url, data=None, headers=None, opener=opener):
         request = urllib.request.Request(url, data=data, headers=headers or {})
         try:
             with opener.open(request, timeout=60) as response:
@@ -203,6 +240,10 @@ def main():
 
     print('== 7. uploads that are not finished')
     unfinished_uploads(options.host, context, get)
+
+    print('== 8. a file of the library')
+    library_file(base, get, next((cookie.value for cookie in jar if cookie.name == 'csrftoken'), ''),
+                 urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), Keep()))
 
     if failures:
         print(f'smoke: {len(failures)} check(s) failed')

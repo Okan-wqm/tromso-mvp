@@ -389,6 +389,7 @@
   --stripe-rail: inset 0 3px 0 #94bce3;
   --gradient-rail: linear-gradient(180deg, #1d2d3d 0%, #1d2d3d 100%);
 }
+@media screen {
 [data-theme="polarnatt"] {
   --surface-canvas: #0f161d;
   --surface-sheet: #16202a;
@@ -584,6 +585,8 @@
   --stripe-rail: inset 0 3px 0 #7cb8be;
   --gradient-rail: linear-gradient(180deg, #0e162d 0%, #0a1124 100%);
 }
+}
+@media screen {
 [data-theme="nordlys"] {
   --surface-canvas: #0a0f1c;
   --surface-sheet: #111828;
@@ -778,6 +781,7 @@
   --edge-warn: inset 4px 0 0 #f0be4e;
   --stripe-rail: inset 0 3px 0 #7de0c3;
   --gradient-rail: linear-gradient(180deg, #060a14 0%, #0a1322 62%, #0e2a2e 100%);
+}
 }
 [data-theme="tang"] {
   --surface-canvas: #f2f5f1;

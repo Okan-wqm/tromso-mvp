@@ -989,3 +989,21 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
   .content .op-void { padding: 14px var(--space-3); margin-block: -14px; margin-right: calc(-1 * var(--space-3)); }
   .content summary { padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3)); }
 }
+
+/* Paper, both looks: a list is carried to the pens or handed to an inspector, printed from its own page. What can only be
+   pressed stays off it: the pinned actions lay over the row's last values. What a colour's fill says is printed with its
+   fill, for without it a critical chip's white words were near white on white. The page's frame (app.css) and an open
+   panel or dialog (components.css) have their rules where they are drawn; a night theme's colours are for the screen
+   (scripts/tokens.mjs). */
+@media print {
+  :is(.ui-chip, .badge, .ui-strip-item, .ui-shift-code, .shift-chip, .ui-meter, .meter) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :is(.ui-btn, .button, .icon-button, .op-void, .ui-scroll-cue) { display: none; }
+  :is(.ui-table, .data-table) :is(th, td):is(.ui-actions, .row-actions, .sticky-end) { display: none; }
+  .ui-table :is(th, td).sticky-first { position: static; }
+  :is(.ui-table, .data-table) :is(th, td) { padding: 6px var(--space-2); }
+  :is(.ui-table, .data-table) tr, .field { break-inside: avoid; }
+  :is(.ui-table-wrap, .table-wrap) { border: 0; }   /* its right line ran through the last column of a table wider than the sheet */
+  /* paper has no title to read the rest of a tile's words in */
+  :is(.ui-tile, .ui-tiles[data-fixed]) :is(.ui-tile-label-text, .ui-tile-figure, .ui-tile-sub, .ui-tile-sub2, .ui-tile-source) { display: block; overflow: visible; white-space: normal; -webkit-line-clamp: none; line-clamp: none; }
+  ::placeholder { color: transparent; }             /* the example date in an empty box read as the days the list covers */
+}

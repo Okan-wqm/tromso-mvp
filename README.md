@@ -9596,6 +9596,11 @@ shows the current tab, the charts' text size):
   a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
   table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
   `frontend/test/cards.browser.test.ts` holds it.
+- **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
+  What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
+  values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or
+  dialog is printed alone and whole. The night themes hold on the screen alone (`scripts/tokens.mjs`): on paper the day
+  colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. `frontend/test/paper.browser.test.ts` prints and measures.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.

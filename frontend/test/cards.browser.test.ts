@@ -6,18 +6,11 @@
 // table it was, and a classic one keeps its actions at the frame's edge. Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, join, resolve } from 'node:path';
 
 import type { Page } from 'playwright-core';
 
-import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
-import { policy } from './csp.js';
-
-const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const LOOKS = ['classic', 'next'] as const;
-type Look = typeof LOOKS[number];
+import { BROWSERS, skipWithout } from './browsers.js';
+import { each, type Look } from './shell.js';
 
 const HEADS = ['Connection', 'Broker', 'Client id', 'Devices', 'Channels', 'Last message', 'Recorded by', 'State'];
 const row = (name: string, chip: string): string => `<tr class="late-${chip}"${chip === 'critical' ? ' data-status="critical"' : ''}><td><a class="row-title" href="/open/">${name}</a></td>
@@ -35,39 +28,6 @@ function lists(look: Look): string {
 <tr><th scope="rowgroup" rowspan="2">T-01</th><td>B-1</td><td rowspan="2">8.1 °C</td></tr><tr><td>B-2</td></tr><tr><td>T-02</td><td id="why">${'The end cannot be worked out: record the water temperature. '.repeat(3)}</td><td>7.9 °C</td></tr><tr><td colspan="3">Nothing more.</td></tr></tbody></table></div>`;
 }
 
-async function each(run: (look: Look, origin: string, open: (width: number) => Promise<Page>) => Promise<void>): Promise<void> {
-  const browser = await launch();
-  try {
-    for (const look of LOOKS) {
-      const page = readFileSync(resolve('frontend/test/pages/shell-next.html'), 'utf8').replace('data-ui="next"', look === 'next' ? 'data-ui="next"' : '')
-        .replace(/(<main[^>]*>)[\s\S]*?(<\/main>)/, (_all, open: string, close: string) => `${open}${lists(look)}${close}`);
-      const server = createServer((request, response) => {
-        const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-        const type = TYPES[extname(pathname)];
-        if (type) {
-          try {
-            response.writeHead(200, { 'Content-Type': type });
-            response.end(readFileSync(join(resolve('.'), pathname)));
-          } catch { response.end(); }
-          return;
-        }
-        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': policy('layout') });
-        response.end(page);
-      });
-      await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
-      const address = server.address();
-      const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
-      try {
-        await run(look, origin, async (width) => {
-          const tab = await browser.newPage({ viewport: { width, height: 844 } });
-          await tab.goto(`${origin}/`);
-          return tab;
-        });
-      } finally { server.close(); }
-    }
-  } finally { await browser.close(); }
-}
-
 /** What of a list lies past its frame's right edge, before anyone scrolls: chips, buttons, links, any cell. */
 const hidden = (tab: Page, id: string, what: string): Promise<string[]> => tab.evaluate(([frame, wanted]) => {
   const wrap = document.getElementById(frame as string) as HTMLElement;
@@ -77,7 +37,7 @@ const hidden = (tab: Page, id: string, what: string): Promise<string[]> => tab.e
 }, [id, what]);
 
 test('on a phone a list\'s warning, its words and its actions are in sight without scrolling sideways', { skip: skipWithout(BROWSERS) }, async () => {
-  await each(async (look, _origin, open) => {
+  await each(lists, async (look, open) => {
     const tab = await open(390);
     assert.deepEqual(await hidden(tab, 'list', '.ui-chip'), [], `${look}: a warning is past the edge`);
     assert.deepEqual(await hidden(tab, 'list', 'tbody td, a, button'), [], `${look}: a value or an action is past the edge`);
@@ -100,7 +60,7 @@ test('on a phone a list\'s warning, its words and its actions are in sight witho
 });
 
 test('a cell that spans rows or columns names no value by another\'s column', { skip: skipWithout(BROWSERS) }, async () => {
-  await each(async (look, _origin, open) => {
+  await each(lists, async (look, open) => {
     const tab = await open(390);
     assert.deepEqual(await tab.evaluate(() => [...document.querySelectorAll('#spans tbody :is(th, td)')].map((cell) => cell.getAttribute('data-label'))), ['', 'Batch', 'Water', 'Batch', 'Unit', 'Batch', 'Water', ''], look);
     await tab.close();
@@ -108,7 +68,7 @@ test('a cell that spans rows or columns names no value by another\'s column', { 
 });
 
 test('a table that is read across stays a table on a phone, and from 640 px every list is the table it was', { skip: skipWithout(BROWSERS) }, async () => {
-  await each(async (look, _origin, open) => {
+  await each(lists, async (look, open) => {
     const drawn = (tab: Page, id: string): Promise<string> => tab.evaluate((frame) => getComputedStyle(document.querySelector(`#${frame} tbody tr`) as Element).display, id);
     const phone = await open(390);
     assert.equal(await drawn(phone, 'across'), 'table-row', look);

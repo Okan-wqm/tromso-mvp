@@ -786,6 +786,15 @@ class EntryKey(models.Model):
                      .values_list('entity_id', flat=True).first())
         return None if entity_id is None else model._base_manager.filter(pk=entity_id).first()
 
+    @staticmethod
+    def posted(data):
+        """The key a posted form carries ({% entry_key %}), or None: a form without one, or a text that is none."""
+        from .crud import ENTRY_KEY
+        try:
+            return uuid.UUID(data.get(ENTRY_KEY, ''))
+        except ValueError:
+            return None
+
 
 class DetachedLink(models.Model):
     """A link a delete cleared on a record that stays (SET_NULL, core.softdelete.execute), kept so that the restore of

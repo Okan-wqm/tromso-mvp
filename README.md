@@ -5029,7 +5029,8 @@ optionally a due time, and:
   who can no longer be chosen (deactivated, or the role taken away) stays on the tasks they had, marked so.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.
-- **notes**: anyone who can read Tasks adds one in the drawer; a note is never edited or removed there (task
+- **notes**: anyone who can read Tasks adds one in the drawer; the same form sent again (a network cut before the answer)
+  writes it once, by the form's one-time key; a note is never edited or removed there (task
   notes are part of the work record; Messages are not, see below). The activity log says that a note was added,
   by whom and when, never its words; a description (a task's and a recurring task's), a completion note and a
   reason for cancelling are logged the same way (a person's free text is private in the log, which nobody can
@@ -5053,8 +5054,8 @@ date has passed, or on its due date once its due time has passed, each on the cl
 
 **The page** has three views, each a query of its own, filtered and paged on the server (50 a page):
 **Today** (the overdue first, then the ones due today by time and priority, then the ones done today),
-**Open** (every open one and in progress, by due date) and **Completed** (done and cancelled, latest first),
-with the number of each, a search, filters (site or "without a site", place, assignee or **My tasks**,
+**Open** (every open one and in progress, by due date), each with its number, and **Completed** (done and cancelled,
+latest first; no number: it only grows), a search, filters (site or "without a site", place, assignee or **My tasks**,
 priority, category, due from and to) and the overdue count. A row is one link: it opens **the drawer**
 (`?task=`) with the place (shown "Place deleted" once its place is deleted), batch, due date, people,
 recurring task, who started, completed or cancelled it, the checklist with a tick per line, the notes, and
@@ -5077,11 +5078,20 @@ planning). When the job is behind, so that a recurring task has its tasks not ma
 day (`tasks.read.unplanned`), the Tasks and Recurring tasks pages, the production overview and the monitoring cards'
 task counts say how many, since their counts then miss those tasks;
 one recurring task per transaction, locked, and a unique key per recurring task and day, so each day is made
-once however often and however concurrently. A planned task that nobody touched (open, never edited, no tick,
-no note) is only the rule's projection: **changing, pausing or deleting** the recurring task replaces or
+once however often and however concurrently. A planned task that nobody touched (open, never edited or worked
+on, no tick, no note) is only the rule's projection: **changing, pausing or deleting** the recurring task replaces or
 removes those from today on and keeps every other one; a task a person deleted is not made again; resuming
-does not make the paused days. The list shows each rule in words ("Every 2 weeks on Monday, Thursday at
+does not make the paused days. `Task.touched_at` says when a person first edited a task or worked on it: its version
+does not, since deleting and restoring a recurring task (or its place) steps that too. Work done at the very moment the
+recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks, then judges them). The list shows each rule in words ("Every 2 weeks on Monday, Thursday at
 08:00"), the place, the people, the next day and whether it is active.
+
+**People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
+that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
+("Do not see it"); so does booking a tank, starting a trial, replacing a tank or closing who may read it, for the tasks
+already there (`tasks.read.reaching`, `out_of_sight_at`). It is a warning, never a refusal. The list of recurring tasks and
+a task's drawer name them, and those who can no longer read tasks at all; "Nobody" is said when no one is left who does
+both.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
 wait for its tasks (owner decision 7): they keep the link (`DO_NOTHING`), stay in the lists showing "Place
@@ -5458,7 +5468,10 @@ read from one statement a request (`core.sealing.reach`: per part the experiment
 digest of what they read, added to the token so a grant, a share's end or an audience change moves it). The seal
 itself is never read on a poll. Each of the seal's rules has one owner: the audience rule (who reads an experiment only as team or grantee: for the platform admin the private ones, for anyone else all but open) is `experiments.sealing.barred_audiences`, read by the seal's statement, the token, the viewer and the read log; Oversee is `holders` (SQL) and `holds_oversee` (Python); the channels that can leave are `alarms.transports.connected_channels`; a subject key's unit is made and read in `alarms/place.py` (`water_key`, `unit_subject`; `unit_of_key`, `water_key_parts`); a moment's day on a cell's clock is `core.sealing.day_on` / `_cell_day`, and a cell's today is `core.sealing.cell_today` (`experiments.sealing.today`), one function on one clock, the code's, for the seal's statement (the moment written into it when it is compiled) and for every rule about a trial's cells: a tank's last day on its release ("yesterday at the earliest"), a replacement's first, the days passed a seal would take, day 0 come, the overview, the deviations and the tanks' cards. The seal had read it on the database's clock while the release rule read the code's, so with a midnight between them a tank released yesterday was still hidden as in its cell; the code's clock because a release also ends the diet's farm assignment, judged on it like every daily record, and because the tests hold it. `experiments.tests.test_one_clock` holds the code's clock past the database's midnight, and refuses any other day made in the cells' modules (`OneDayTests`). The booking guard's trigger (experiments 0010) still reads the database's clock, the one a trigger has: a backstop that may judge a system's booking a day apart from the code near a midnight. Recorded as the decision (H2-9 of REVIEW-2 of core-fixes-3): a cell's day is the code's clock; a team place's and a share's window (`experiments.sealing.live`, `Now()`) and the booking trigger are the database's. They agree on one host: the production stack runs the database in the same compose project on the same machine as the web, the jobs and the alarms (deploy/compose.yml), and a container reads its host's kernel clock, so the two are one clock read milliseconds apart (the trigger's moment always after the code's reading; a release's last day is the code's yesterday, so the trigger never sees the cell still booked). On two hosts they would differ by the clocks' skew around a site's midnight: keep the database on the app's host, or both clocks synchronised (the go-live checklist). The midnight test legs hold the code's clock past the database's on purpose, so they are the place a test that crosses the two would show it. `OneDayTests` reads every module of the experiments app, the seal's core and `farm.feeding.assignments`, and refuses a day made there of the database's clock (`_cell_day(Now())`, `TruncDate(Now())`, `Cast(Now(), DateField())`, `current_date` in SQL) or of now by hand (`day_on(timezone.now(), zone)`, `now().astimezone(zone).date()`), besides `site_today`, `localdate` and the rest; the days that are not a cell's (an experiment's code year, the raw-data file's name, the preflight report) are listed with why. `core/tests_sealing.py` (`RULE_OWNERS`) fails when another place states one of them (a comparison with an audience, in words or as a literal; a key or name that begins `unit:`; a `localtime(...).date()` in the experiments or the alarms; a read of `ALARM_TRANSPORTS`); the view `experiment_cells` states the audience rule in SQL, and a test holds it to the owner. The activity log's pages and the database viewer's audit_log decide from the seals
 at read time and also leave out an entry stamped with a work hidden from the person: an entry's text is written once
-and may name what its record reached then (a transfer from an open tank into a sealed one names both units). A person who reads no confidential work gets the token as before. The delete plan says that records the person may not see are
+and may name what its record reached then (a transfer from an open tank into a sealed one names both units). A planned
+task is the one record with entries of its own that is removed for good (its recurring task was planned again): when its
+removal is stamped with a work hidden from the person, the entries before it, written before the trial was booked, are left
+out with it (`core.audit._of_the_gone`, `removed_for_good`). A person who reads no confidential work gets the token as before. The delete plan says that records the person may not see are
 reached, never how many; and the records that hold a delete (a weight source's weighings, a protocol's assignments, a
 site's units, a facility's harvests, a point's samples, a supplier's plain rows) are counted as the person may see
 them, while those they may not see hold it all the same, said with no number when only they hold it
@@ -5917,7 +5930,8 @@ panel switcher a panel's total. App `messaging`, tables `conversations`, `conver
 
 **The page** has the person's conversations on the left, the latest activity first, each with its last
 message ("You: …" for one's own) and its unread count, and the open conversation on the right: its latest 50
-messages (earlier ones a link away), a "New" line above the first one not read before, the compose box
+messages (earlier ones a link away; when unread ones lie above what is shown, the link says how many, and the "New" line
+follows to the first of them), a "New" line above the first one not read before, the compose box
 (Enter sends, Shift+Enter starts a new line) and, for a channel, its member count and **Members**. **New
 message** asks for a person and opens your direct conversation with them, the one you already have if there
 is one; **New channel** asks for a name and the first members. On a phone one of the two columns shows.
@@ -5939,20 +5953,27 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
 - Only the members of a conversation read and write it: to anyone else it does not exist (404 on every
   page and fragment, also for the platform admin, who is not a member of other people's conversations).
 - A channel's owners add people, remove members and make members owners or owners members; anyone leaves.
-  A channel with members keeps an owner: the last one cannot leave, be removed or step down while others
-  remain. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
+  A channel with members keeps an owner who can use Messages: the last one cannot leave, be removed or step down while
+  others remain. When none of its owners can use Messages any more (deactivated, or without the right), the member who has
+  been in it the longest and can manages it: the page says so, and their first change of the members makes them an owner,
+  logged. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
   it, and the admin's restore brings it back with that member), so its name is free again (F-110, cross review F5).
   Channel names are unique among live channels, whatever their case.
+- The same form sent again, because the network was cut before its answer came, writes its message once: the form carries
+  a one-time key (`core.models.EntryKey`), and the same words with it are the message that is there. Other words sent from
+  that form (a page come back to) are a message of their own, never taken for the first ones.
 - Messages are never edited: a correction is a new message, as a void and a new entry is for the records.
   The author deletes a message: the row stays with who deleted it and when, and everyone sees "Message
   deleted", never the text again (in the conversation, the list, the polls).
 - Only people who may use Messages (an active account with the area's Read) are offered or accepted as the
-  other party or as members; they could never read what is written to them otherwise.
+  other party or as members; they could never read what is written to them otherwise. When the other party of a direct
+  conversation can no longer use Messages, the page says so above the compose box; what is written is kept.
 
 **Unread** for a participant: the messages of the conversation after their read pointer, written by someone
 else, not deleted. Opening a conversation (and each poll of it) moves the pointer to the last message it
 shows; the pointer only moves forward (one `UPDATE … WHERE last_read < n`). A new member starts with the
-conversation's latest message as read, so joining a channel brings no history in as unread. The pointer is a
+conversation's latest message as read, so joining a channel brings no history in as unread; a member who left and is
+added again reads all of it, what was written while they were away too (it is the same membership again). The pointer is a
 message number, not a time: posting locks the conversation, so its messages are numbered in the order they
 are committed and a reader's pointer never passes a message that was still being written (the source's
 time-based pointer could, MSG-21).
@@ -6046,12 +6067,13 @@ fish, and it belongs to the organisation, so it sits in the **Company** panel, i
 **The Library** holds documents: articles, reports, books, guidelines, regulations. A document has its
 reference (title; authors, one per line, family name first, in their order; year; where it was published;
 volume, issue and pages; DOI and web address), its abstract, language, topics, species and optionally its
-PDF. The list (50 a page) shows each document with how a text cites it ("Olsen & Hansen (2019)"), its year,
+PDF. The list (50 a page) shows each document with how a text cites it ("Olsen and Hansen (2019)"), its year,
 topics, species, the PDF with its page count and whether its text was found, and how many knowledge entries
 cite it; filters by topic, species and year; a search over everything, PDFs included. The read page
 (`/knowledge/library/<id>/view/`, for everyone who may read the library) shows the full reference in APA 7 form
 (`knowledge/citation.py`: "Olsen, B. E., & Hansen, K. (2019). Title. *Aquaculture*, *512*(3), 45–67.
-https://doi.org/…"; a document without authors is cited by its title, one without a year with "n.d."), the
+https://doi.org/…"; a document without authors is cited by its title, one without a year with "n.d."; an
+organisation with a comma in its name is typed in quotation marks and cited as written, without them), the
 abstract and details, **Open the PDF** and **Download**, what reading its text gave, after a search the pages
 where the words are with their passages, and the knowledge entries taken from it with **Add knowledge from this
 document**. **Read the text, page by page** shows what was read from the PDF, 20 pages a screen.
@@ -6077,27 +6099,34 @@ a request's body too (e.g. nginx `client_max_body_size 25m`).
 **Its text** is read when a new file is saved (`Document.save`, `knowledge/extraction.py`, pypdf): page by page
 into `document_pages` (the page's number and, when the PDF labels its pages as the journal does, its printed
 number, so a citation can say "p. 237"), normalised to NFKC (the ligatures of PDFs, "ﬁ", read as "fi"; "CO₂" as
-"CO2") and without control characters. The outcome is on the document: **Text found** (with the page count),
-**No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet), or
-**Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
+"CO2") but for raised digits and fractions ("10⁶ cells" is not "106 cells"), and without control characters. The outcome is on the document: **Text found** (with the page count),
+**No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet;
+(a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
 password is read, with `cryptography`). The PDF is kept whatever the outcome. The reading runs in the request
 (fine for the MVP's articles; a worker with a time limit is the place for it when books and scans come).
 
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
-(title weighted A, authors B, abstract C, venue D), one per page of its PDF (so no vector meets PostgreSQL's 1 MB
-limit and a hit names its page), and an entry's (statement A, quote B, section and citation C, person D). The
-stored texts are analysed with the **`simple`** configuration: lower case, every word as written, whatever the
-language. The library holds English, Norwegian and Turkish texts, often mixed in one document (a Norwegian
+(title weighted A, authors B, abstract C, venue D), one per page of its PDF (so a hit names its page; of a page of more
+than 200,000 characters, a table printed as one, the beginning is searched: PostgreSQL keeps at most 1 MB in one vector;
+`knowledge/0002` works the vectors out again with the library locked, about 8 s for each 1,000 full pages on the audit's machine),
+and an entry's (statement A, quote B, section and citation C, person D). The
+stored texts are analysed with the **`simple`** configuration: every word as written, whatever the
+language, its letters folded by the one rule of every search (`core/find.py`): CO₂ is found by co2, "SAĞLIK" by sağlık,
+"Balık" by balik; a letter's own mark counts ("ciftlik" does not find "çiftlik"). A word that a line's end breaks in a PDF
+("nephro-" and "calcinosis") is found whole and by its parts. The library holds English, Norwegian and Turkish texts, often mixed in one document (a Norwegian
 report with an English abstract, a Turkish thesis with an English one), so no single language's stemmer suits
 the stored side, and a per-document language would stem half of such a document wrongly. The stemming is
 done on the **query** side instead: each word typed is analysed with the `english`, `norwegian` and `turkish`
 stemmers and with `simple`, and each stem is a prefix, so "diseases" finds "disease", "fisken" finds
-"fiskehelse", "balıklar" finds "balıklarda"; stems shorter than three letters and numbers match whole ("pH" is
+"fiskehelse", "balıklar" finds "balıklarda", "sağlık" finds "sağlığı" (a Turkish stem's last letter softens before a
+vowel: k and ç always, p and t only in a word with a letter that Turkish alone has, so "feet" does not find "feed"); stems
+shorter than three letters and numbers match whole ("pH" is
 not "phosphorus", "15" is not "150"). Every word must be in the document, in its own vector or on any of its
 pages ("Olsen nephrocalcinosis" finds Olsen's article that speaks of it on page 4); an entry matches by its own
 words or those of the document it cites. Results are ranked by `ts_rank` (a title hit above an abstract hit
-above a hit in the text), the best page's passage shown with the words marked. What is typed is turned into
+above a hit in the text), the best page's passage shown with the words marked (one written otherwise than typed, "m³" for
+"m3", is found but not marked). What is typed is turned into
 quoted lexemes, never read as query syntax.
 
 **Knowledge entries.** An entry is a statement in the person's own words (at most 2000 characters), its topics
@@ -6113,7 +6142,7 @@ The form shows the fields of the kind chosen (choosing another renders the form 
 empties the fields of the other kinds (`KnowledgeEntry.clean`). The database holds it whatever writes the row:
 one check per kind says that kind has what it needs and that the other kinds' fields are empty, a check keeps
 the kind in its list and the quote away from an observation. The list (50 a page) shows each statement with its
-source in a line ("Olsen & Hansen (2019), p. 4, 3.2 Results") and its status; filters by topic, species, kind of
+source in a line ("Olsen and Hansen (2019), p. 4, 3.2 Results", "pp. 12–13" for several pages) and its status; filters by topic, species, kind of
 source and status; the read page shows the statement, the source (the document's full reference, linked to it
 for people who may read the library) and the quote.
 
@@ -6122,8 +6151,17 @@ for people who may read the library) and the quote.
 reviewer is the person signed in and the time is now, never typed, and a database check keeps the status, the
 reviewer and the time together. The review is refused when the entry changed since the reviewer opened it (its
 version), and **Back to draft** undoes it. Editing the statement, topics, species or source of a reviewed entry
-takes it back to draft and says so, so a review always covers the words as they are. AI agents will act on
-reviewed entries only.
+takes it back to draft and says so, so a review always covers the words as they are. **So does a change of the
+document it cites**: another file (or none), other authors, another year or DOI take its reviewed entries back to draft in
+the same save (`knowledge.services.source_changed`), deleted ones too, each logged with the reason and what changed; the
+document's form says beforehand how many, and the review is refused when the document changed while the reviewer read it.
+A corrected title, journal, volume, pages or abstract does not, nor does filling in an empty year, author or DOI. AI agents
+will act on reviewed entries only.
+
+**The page and the quote are compared with the PDF** when an entry is saved (`knowledge/checking.py`), and what is not
+found there is said, never refused: a page is known by its place in the file, by the PDF's own label or by the pages of the
+reference; a quote by its letters, whatever its line breaks, hyphens and quotation marks, in parts where it says "…".
+Nothing is said of a document without text. An observation cannot be dated after today (the latest day of the sites' clocks).
 
 **Who may do what:** the areas Library and Knowledge entries (Company · Knowledge) with read, create, edit and
 delete; for entries, Edit also reviews. Reading the PDF and its text needs the Library's read.
@@ -6132,8 +6170,9 @@ delete; for entries, Edit also reviews. Reading the PDF and its text needs the L
 entry pointing at nothing would say nothing anyone could check, and the "exactly one source" check would refuse
 the detached row anyway. The confirmation says how many entries cite it; re-point or delete them first. A
 deleted entry's document can then go; restoring the entry waits for its document (core.softdelete.restore).
-Deleting a species keeps the documents' and entries' links to it, out of sight, as for feeds. Both are soft
-deletes, restored from the admin.
+Deleting a species keeps the documents' and entries' links to it, and the pages go on naming it ("Halibut (deleted)":
+what holds for one species never reads "Any species"); the form offers the live ones and names the others beside them. Both
+are soft deletes, restored from the admin.
 
 **The activity log** records a document's metadata as for every tab, its file by its own name (never the
 storage's), where each upload is stored as a private value (Stored file, `core.audit.private`: another PDF of the
@@ -9335,7 +9374,8 @@ What one tab needed and the next ones will too lives in `core/`:
   kind of record (`entry_keys`, `core.models.EntryKey`, F-232): the same form sent twice (a double click, a retried
   request, two at once) creates one record and the second sending opens it. The write paths of their own (a stock
   operation, a feeding, a treatment, a sea-lice count, a storage operation, a water sample, an experiment's copy) and
-  the dialogs that write their own way (feeding assignments, a sensor's Move) keep and read their key in the same table
+  the dialogs that write their own way (feeding assignments, a sensor's Move), a message and a task's note keep and read
+  their key in the same table
   (`EntryKey.note` / `record_of`, cross review F7): one mechanism. A key that already stands for a record of another
   kind (tampering, a broken client) is refused with a reason on the form, never a server error (F7c).
 - `Output` (`core/widgets.py`): a value the form shows but nobody types (a unit's volume), on a

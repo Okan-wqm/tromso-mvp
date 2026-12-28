@@ -18,10 +18,10 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 from core.dates import company_today
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel
-from farm.models import Species
+from farm.models.species import Species, SpeciesLinked
 
 from .. import citation, extraction
-from .common import Language, Topic, search_vector, topic_labels
+from .common import Language, Topic, page_vector, search_vector, topic_labels
 
 # A DOI as stored: the prefix 10.<registrant>/ and a suffix without spaces; no https://doi.org/ before it.
 DOI = r'^10\.[0-9]{4,9}/\S+$'
@@ -80,7 +80,7 @@ class TextStatus(models.TextChoices):
     FAILED = extraction.FAILED, _('Could not be read')
 
 
-class Document(AuditedModel):
+class Document(SpeciesLinked, AuditedModel):
     """An article, report, book, guideline or regulation in the library: its reference (authors, year, venue,
     DOI or address), its abstract, what it is about, and optionally its PDF with the text read from it.
 
@@ -247,6 +247,8 @@ class Document(AuditedModel):
             found = self.pages.exclude(text='').count()
             return ngettext('Text found on %(found)d of %(count)d page.', 'Text found on %(found)d of %(count)d pages.',
                             self.page_count) % {'found': found, 'count': self.page_count}
+        if self.text_status == TextStatus.NO_TEXT and not self.page_count:
+            return gettext('The file has no pages: check that it is the right one, and complete.')
         if self.text_status == TextStatus.NO_TEXT:
             return gettext('No text found: the pages are images, as in a scan. Its text needs OCR, which the '
                            'library does not do yet.')
@@ -273,7 +275,7 @@ class DocumentPage(models.Model):
     label = models.CharField(_('Page label'), max_length=extraction.LABEL_LENGTH, blank=True)
     text = models.TextField(_('Text'), blank=True)
     search_vector = models.GeneratedField(
-        expression=search_vector(('text', 'D')), output_field=SearchVectorField(), db_persist=True,
+        expression=page_vector('text'), output_field=SearchVectorField(), db_persist=True,
         verbose_name=_('Search vector'),
     )
 

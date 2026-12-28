@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
+from core.models import EntryKey
 
 from . import events
 from .models import CHANNEL_NAME_TAKEN, MAX_BODY, Conversation, Message, Participant, person_name
@@ -74,15 +75,40 @@ def _locked(conversation_id):
     return get_object_or_404(Conversation.objects.select_for_update(), pk=conversation_id)
 
 
+def reading(conversation):
+    """The members who can read the conversation now, the longest-standing first: people with an active account who may
+    use Messages. The others stay members, so that they find it again when they come back."""
+    return list(conversation.participants.filter(user__in=contacts().order_by().values('pk'))
+                .select_related('user').order_by('created_at', 'pk'))
+
+
+def acting_owner(conversation):
+    """The member who takes over a channel none of whose owners can use Messages any more (their accounts were deactivated,
+    or they lost the right): the one who has been in it the longest (12b-G8). None while it has an owner who can, and for a
+    channel nobody can read."""
+    able = reading(conversation)
+    return None if any(each.is_owner for each in able) else next(iter(able), None)
+
+
+def manages(participant):
+    """Whether the member manages the channel: its owner, or the one who takes over."""
+    if not participant.conversation.is_channel:
+        return False
+    return participant.is_owner or acting_owner(participant.conversation) == participant
+
+
 def owner(user, conversation_id, lock=False):
     """The person's membership of a channel they own (the channel locked when asked); PermissionDenied when they
-    are a member who does not own it."""
+    are a member who does not own it. The member who takes over a channel without an owner who can use Messages
+    (`acting_owner`) is made its owner with the first thing they do as one (`lock`), logged."""
     access.require(user, USE)                  # who may not use messaging is refused before any conversation is read
     if lock:
         _locked(conversation_id)
     actor = member(user, conversation_id)
-    if not (actor.conversation.is_channel and actor.is_owner):
+    if not manages(actor):
         raise PermissionDenied
+    if lock and not actor.is_owner:
+        _set_role(user, actor, Participant.Role.OWNER)
     return actor
 
 
@@ -170,12 +196,20 @@ def add_members(user, conversation_id, people):
 
 
 def _keep_an_owner(conversation, target, leaving):
-    """A channel with members keeps an owner: the last one cannot leave, be removed or stop being one while
-    others remain."""
-    live = list(conversation.participants.all())
-    owners = [p for p in live if p.is_owner]
-    if owners == [target] and (len(live) > 1 if leaving else True):
+    """A channel with members keeps an owner who can use Messages: the last one cannot leave, be removed or stop being one
+    while others remain. An owner whose account was deactivated is none: with the last active one gone nobody could add a
+    member, remove one or name an owner (12b-G8)."""
+    able = reading(conversation)
+    if [p for p in able if p.is_owner] != [target]:
+        return
+    others = conversation.participants.exclude(pk=target.pk)
+    if len(able) > 1 or not leaving:
+        if others.filter(role=Participant.Role.OWNER).exists():
+            raise ValidationError(_('A channel needs an owner who can use Messages, and its other owners no longer can: '
+                                    'make a member who can an owner first.'))
         raise ValidationError(_('A channel needs an owner: make another member an owner first.'))
+    if others.exists():
+        raise ValidationError(_('The other members can no longer use Messages: remove them first, then leave.'))
 
 
 def _remove(user, conversation, target):
@@ -229,19 +263,25 @@ def set_role(user, conversation_id, participant_id, role):
         return
     if role == Participant.Role.MEMBER:
         _keep_an_owner(actor.conversation, target, leaving=False)
-    before = _roster(actor.conversation)
+    _set_role(user, target, role)
+
+
+def _set_role(user, target, role):
+    before = _roster(target.conversation)
     target.role, target.updated_by = role, user
     target.version += 1
     target.save(update_fields=['role', 'updated_by', 'version', 'updated_at'])
-    _log_roster(user, actor.conversation, before)
+    _log_roster(user, target.conversation, before)
 
 
 # ---- messages --------------------------------------------------------------------------------------------
 @transaction.atomic
-def post(author, body):
+def post(author, body, key=None):
     """A message by `author`, a participant: a person's (`post_as`), or later an assistant's. The conversation
     is locked so that its messages are numbered in the order they are committed. `events.message_posted` is
-    sent once the message is committed."""
+    sent once the message is committed. `key`: the one-time key of the form it was written in (core.models.EntryKey): the
+    same words sent again with it, because the answer to the first sending was lost on the way, are the message that is
+    there; other words are a message of their own."""
     Conversation.objects.select_for_update().get(pk=author.conversation_id)
     author = Participant.objects.filter(pk=author.pk).first()
     if author is None:
@@ -251,15 +291,20 @@ def post(author, body):
         raise ValidationError({'body': _('Write a message first.')})
     if len(text) > MAX_BODY:
         raise ValidationError({'body': _('A message has at most %(count)d characters.') % {'count': MAX_BODY}})
+    first = EntryKey.record_of(key, Message) if key is not None else None
+    if first is not None and (first.author_id, first.body, first.is_deleted) == (author.pk, text, False):
+        return first
     message = Message.objects.create(conversation_id=author.conversation_id, author=author, body=text)
+    if key is not None and first is None:
+        EntryKey.note(key, message)
     transaction.on_commit(lambda: events.message_posted.send(
         sender=Message, message_id=message.pk, conversation_id=message.conversation_id))
     return message
 
 
-def post_as(user, conversation_id, body):
+def post_as(user, conversation_id, body, key=None):
     """A message by the person, in a conversation they are a member of."""
-    return post(member(user, conversation_id), body)
+    return post(member(user, conversation_id), body, key)
 
 
 def own_message(user, conversation_id, message_id, lock=False):

@@ -89,6 +89,7 @@ class Designer {
   private shown: Layout;                  // what the canvas draws: the history's present, or a gesture's preview
   private timer = 0;
   private request: AbortController | null = null;
+  private dragging = false;               // a pointer gesture holds a widget: its node is not moved in the page
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -163,8 +164,10 @@ class Designer {
       node.style.cssText = `--x:${item.x};--y:${item.y};--w:${item.w};--h:${item.h}`;
       node.querySelector('.designer-item-label')!.textContent = this.labelOf(item);
       node.setAttribute('aria-pressed', String(item.id === this.selected));
-      if (place !== node) {
-        this.canvas.insertBefore(node, place);                     // DOM order follows reading order
+      // DOM order follows reading order, but not while a pointer holds a widget: a node taken out of the page loses the
+      // pointer, and the drop then never came (MON-7); the entry the gesture ends with puts the order right.
+      if (place !== node && !(this.dragging && node.isConnected)) {
+        this.canvas.insertBefore(node, place);
       }
       place = node.nextElementSibling;
     }
@@ -389,16 +392,36 @@ class Designer {
   }
 
   private step(move_: (history: History) => History): void {
+    if (this.dragging) {
+      return;                                                      // the gesture ends first: it is one entry of its own
+    }
     const before = this.history.present;
     this.history = move_(this.history);
     this.shown = this.history.present;
     this.textarea.value = JSON.stringify(serialize(this.history.present, this.cat.schema));
     this.announce(changes(before, this.history.present), before);
     this.render();
+    this.keepFocus();
     this.schedulePreview();
   }
 
+  // A step that takes away the widget with the focus (an add undone), or leaves its own button nothing more to do, puts
+  // the focus on a widget: with it on the page's body the next Ctrl+Z reached nobody (MON-17).
+  private keepFocus(): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && this.root.contains(active) && !active.matches(':disabled')) {
+      return;
+    }
+    const target = this.canvas.querySelector<HTMLElement>(`.designer-item[data-id="${this.selected}"]`)
+      ?? this.canvas.querySelector<HTMLElement>('.designer-item')
+      ?? this.root.querySelector<HTMLElement>('[data-designer-palette] button');
+    target?.focus();
+  }
+
   private onKey(event: KeyboardEvent, id: string): void {
+    if (this.dragging) {
+      return;
+    }
     const result = applyKey(this.history.present, id, event.key, event.shiftKey, this.cat);   // the widget with the focus
     if (result !== null) {
       event.preventDefault();
@@ -412,7 +435,7 @@ class Designer {
   }
 
   private onPointerDown(event: PointerEvent, id: string): void {
-    if (event.button !== 0) {
+    if (event.button !== 0 || this.dragging) {
       return;
     }
     const item = this.history.present.find((each) => each.id === id);
@@ -421,8 +444,9 @@ class Designer {
     }
     const resizing = (event.target as HTMLElement).hasAttribute('data-handle');
     const node = event.currentTarget as HTMLElement;
-    node.setPointerCapture(event.pointerId);
     this.select(id);
+    node.setPointerCapture(event.pointerId);
+    this.dragging = true;
     const rect = this.canvas.getBoundingClientRect();
     const style = getComputedStyle(this.canvas);
     const box = { left: rect.left + parseFloat(style.paddingLeft), top: rect.top + parseFloat(style.paddingTop),
@@ -438,21 +462,26 @@ class Designer {
       this.shown = moved(where);                              // a preview of the gesture, not an entry
       this.render();
     };
-    const onUp = (where: PointerEvent): void => {
+    const ended = (): void => {
       node.removeEventListener('pointermove', onMove);
       node.removeEventListener('pointerup', onUp);
-      node.removeEventListener('pointercancel', onCancel);
+      node.removeEventListener('pointercancel', onLost);
+      node.removeEventListener('lostpointercapture', onLost);
+      this.dragging = false;
+    };
+    const onUp = (where: PointerEvent): void => {
+      ended();
       this.record(moved(where));                              // the whole gesture is one entry
     };
-    const onCancel = (): void => {
-      node.removeEventListener('pointermove', onMove);
-      node.removeEventListener('pointerup', onUp);
+    const onLost = (): void => {                              // no drop: the canvas shows what is saved again
+      ended();
       this.shown = this.history.present;
       this.render();
     };
     node.addEventListener('pointermove', onMove);
     node.addEventListener('pointerup', onUp);
-    node.addEventListener('pointercancel', onCancel);
+    node.addEventListener('pointercancel', onLost);
+    node.addEventListener('lostpointercapture', onLost);
   }
 
   // ---- the server's answer -------------------------------------------------------------------------------------

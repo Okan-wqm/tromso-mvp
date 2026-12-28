@@ -31,12 +31,11 @@ def _voided(record):
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
-def _days(treatment, today):
+def _days(treatment, running):
     sub = []
     if treatment.end_date != treatment.start_date:
         sub.append(_('to %(date)s') % {'date': _day(treatment.end_date)})
-    # the classic page's "Running" (its context has no `today`, so it never says it: the same here)
-    chips = [L.chip('accent', str(words.RUNNING))] if today is not None and treatment.end_date > today else []
+    chips = [L.chip('accent', str(words.RUNNING))] if running else []
     return L.cell(_day(treatment.start_date), sub=sub, chips=chips)
 
 
@@ -52,21 +51,29 @@ def _treatment(treatment):
     medicine = treatment.medicine
     sub = []
     said = [treatment.get_method_display(), medicine.active_substance] if medicine else []
-    said.append(treatment.get_reason_display())
+    said.append(treatment.why)
     if treatment.bath_minutes:
         said.append(_('%(minutes)s min') % {'minutes': treatment.bath_minutes})
     sub.append(' · '.join(str(part) for part in said))
     if treatment.health_event:
         sub.append(str(treatment.health_event))
-    return L.cell(medicine.name if medicine else treatment.get_method_display(), sub=sub)
+    return L.cell(treatment.what, sub=sub)
 
 
-def _dose(treatment):
+def _dose(row):
+    """The dose, the amount and where the medicine came from (SPEC 4.5), the missing paperwork marked."""
+    treatment = row['treatment']
     dose = (f'{floatformat(treatment.dose_value, "-3")} {treatment.get_dose_unit_display()}'
             if treatment.dose_value is not None else DASH)
     amount = (f'{floatformat(treatment.amount_value, "-3")} {treatment.get_amount_unit_display()}'
               if treatment.amount_value is not None else '')
-    return L.cell(dose, sub=[amount])
+    missing = row['paperwork_missing'] and not treatment.is_deleted
+    chips = [L.chip('warning', str(words.PAPERWORK_MISSING))] if missing else []
+    said = row['source']
+    if row['not_taken'] and not treatment.is_deleted:
+        chips.append(L.chip('warning', said))           # a store treatment that took nothing yet: amber (SPEC 4.5)
+        said = ''
+    return L.cell(dose, sub=[amount, said], chips=chips)
 
 
 def _batches(parts):
@@ -104,7 +111,7 @@ def _by(treatment):
 
 def treatments_props(request, context):
     """Treatments: every treatment, newest first, the batches it reached and the withdrawal it puts on each."""
-    params, choices, today = context['params'], context['choices'], context.get('today')
+    params, choices = context['params'], context['choices']
     columns = [L.column('days', str(words.DAYS)), L.column('units', str(words.UNITS)), L.column('treatment', str(words.TREATMENT)),
                L.column('dose', str(words.DOSE_AMOUNT)), L.column('batches', str(words.BATCHES_AND_WITHDRAWAL)),
                L.column('prescription', str(words.PRESCRIPTION)), L.column('by', str(words.RECORDED_BY))]
@@ -113,16 +120,21 @@ def treatments_props(request, context):
         treatment = row['treatment']
         actions = []
         if not treatment.is_deleted:
+            if row['take_url']:
+                actions.append(L.link(row['take_url'], str(words.TAKE_FROM_THE_STORE), 'plus', labelled=True))
+            if row['paperwork_url']:
+                actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
+                                      labelled=True))
             if row['last_day_url']:
                 actions.append(L.link(row['last_day_url'], str(words.LAST_DAY), 'calendar', labelled=True))
             if row['void_url'] and unit_voidable(treatment):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         held = any(part.held for part in row['batches'])
-        days = _days(treatment, today)
+        days = _days(treatment, row['running'])
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
-            'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(treatment),
+            'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(row),
             'batches': _batches(row['batches']), 'prescription': _prescription(treatment), 'by': _by(treatment),
         }, actions, voided=treatment.is_deleted, status='warning' if held and not treatment.is_deleted else None))
     filters = [
@@ -165,8 +177,8 @@ def _week_row(week):
     counted = ', '.join(count.unit.code for count in week.counts)
     sub = []
     if week.stocked:
-        sub.append(_('%(counted)s of %(stocked)s units with fish now') % {'counted': len(week.counts),
-                                                                          'stocked': week.stocked})
+        sub.append(_('%(counted)s of %(stocked)s units with fish that week') % {'counted': len(week.counts),
+                                                                                'stocked': week.stocked})
     if week.small_samples:
         sub.append(_('Fewer than %(fish)s fish examined in:') % {'fish': week.minimum_fish} + ' '
                    + ', '.join(count.unit.code for count in week.small_samples))
@@ -205,6 +217,12 @@ def _count_row(row):
     }, actions, voided=count.is_deleted)
 
 
+def _on_land(context):
+    """The line of the sites whose counts are in no weekly average (farm/lice_list.html's words), when there are any."""
+    return [_('Not in these averages, as they are not at sea: %(sites)s. Their counts are in the list below.') % {
+        'sites': context['on_land']}] if context['on_land'] else []
+
+
 def lice_props(request, context):
     """Sea-lice counts: the sites' weekly averages against the statutory limit (a section above the list), then every
     count."""
@@ -219,7 +237,7 @@ def lice_props(request, context):
             L.column('attached', str(words.ATTACHED_PER_FISH), numeric=True), L.column('units', str(words.UNITS_COUNTED))],
             [_week_row(week) for week in context['weeks']], lines=[' '.join([ngettext(
                 'The latest week of counts, per site.', 'The latest %(weeks)s weeks of counts, per site.', shown)
-                % {'weeks': shown}, str(words.A_SITE_AVERAGES_THE_AVERAGES_OF_ITS)])])
+                % {'weeks': shown}, str(words.A_SITE_AVERAGES_THE_AVERAGES_OF_ITS)]), *_on_land(context)])
     columns = [L.column('date', str(words.DATE)), L.column('unit', str(words.UNIT)), L.column('fish', str(words.FISH_EXAMINED), numeric=True),
                L.column('adult', str(words.ADULT_FEMALES), numeric=True), L.column('mobile', str(words.MOBILE), numeric=True),
                L.column('attached', str(words.ATTACHED), numeric=True), L.column('by', str(words.RECORDED_BY))]
@@ -238,6 +256,7 @@ def lice_props(request, context):
                  'link': None, 'add': None}
     props = L.page_props(request, label=context['title'], columns=columns, rows=[_count_row(row) for row in context['rows']],
                          filters=filters, add=(context['record_url'], str(words.RECORD_SEA_LICE_COUNT))
-                         if context['record_url'] else None, lines=[context['count_line']], empty=empty,
+                         if context['record_url'] else None,
+                         lines=[*([] if weeks else _on_land(context)), context['count_line']], empty=empty,
                          page=context['page'], pager_query=context['pager_query'], sections=[weeks] if weeks else ())
     return props

@@ -122,6 +122,21 @@ class EvaluateTests(AlarmCase):
         alarms.evaluate()
         self.assertFalse(AlarmEvent.objects.exists())
 
+    def test_a_device_switched_off_ends_the_events_of_every_rule_about_it(self):
+        """ALM-10: a rule on the channel went on for ever after its device was switched off; one on the quantity ended."""
+        AlarmRule.objects.create(kind='low', severity='critical', channel=self.flow, threshold=10)
+        AlarmRule.objects.create(kind='no_data', severity='critical', channel=self.flow)
+        AlarmRule.objects.create(kind='device_offline', severity='critical', channel=self.flow)
+        AlarmRule.objects.create(kind='low', severity='warning', quantity='flow_m3_h', threshold=10)
+        self.state(self.flow, 5)
+        alarms.evaluate()
+        self.state(self.flow, 5, seconds=7200)
+        alarms.evaluate()
+        self.assertEqual(AlarmEvent.objects.filter(closed_at__isnull=True).count(), 4)
+        type(self.device).objects.filter(pk=self.device.pk).update(is_active=False)
+        alarms.evaluate()
+        self.assertFalse(AlarmEvent.objects.filter(closed_at__isnull=True).exists())
+
     def test_the_command_runs_once(self):
         AlarmRule.objects.create(kind='low', severity='warning', channel=self.flow, threshold=10)
         self.state(self.flow, 1)
@@ -237,11 +252,19 @@ class PlaceTests(AlarmCase):
 
     def test_the_time_above_counts_only_the_readings_taken_there(self):
         AlarmRule.objects.create(kind='high', severity='warning', channel=self.orp, threshold=400, for_s=600)
-        self.readings(self.orp, [(500, 300), (200, 450), (5, 460)])     # 300 was taken before it came here
-        self.place(timezone.now() - timedelta(seconds=300))
+        self.readings(self.orp, [(720, 300), (680, 450), (200, 450), (5, 460)])     # 300 was taken before it came here
+        self.place(timezone.now() - timedelta(seconds=700))
         self.state(self.orp, 460)
         alarms.evaluate()
         self.assertEqual(AlarmEvent.objects.count(), 1)
+
+    def test_a_probe_placed_less_than_the_time_ago_has_not_been_above_for_it(self):
+        AlarmRule.objects.create(kind='high', severity='warning', channel=self.orp, threshold=400, for_s=600)
+        self.readings(self.orp, [(720, 450), (200, 450), (5, 460)])                 # 450 at 720 s: at another place
+        self.place(timezone.now() - timedelta(seconds=300))
+        self.state(self.orp, 460)
+        alarms.evaluate()
+        self.assertFalse(AlarmEvent.objects.exists())
 
 
 class PhScaleRateTests(AlarmCase):

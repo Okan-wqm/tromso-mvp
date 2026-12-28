@@ -3,8 +3,9 @@
 Computed on read, once per request; nothing derived is stored.
 
 - **The need** (`need`, THE reader of "the need per site, feed and day"; the page, its file, its charts and a later
-  purchasing agent all read it): every batch in stock in every unit (the production fish of the unit, stock.read
-  `counted`; cleaner fish kept beside them are not counted yet, and the page says so), walked ahead by the production
+  purchasing agent all read it): every batch in stock in every unit (the production fish of the unit, or its cleaner
+  fish when they are alone in it: feeding.read `own_shares`; cleaner fish kept beside production fish are not counted yet,
+  and the page says so), walked ahead by the production
   plan's one projection (farm/harvest/forecast.py `forecasts`, the growth rule farm/feeding/growth.py: nothing of it is
   worked out again here). Each day's feed is the day's ration, named by the protocol band at the fish's projected weight
   that day (`growth.Point.feed`): a fasting day gives none, mortality lowers the fish and so the feed. Today counts what
@@ -14,7 +15,8 @@ Computed on read, once per request; nothing derived is stored.
   the default days, today the first, and it is said; both are the platform owner's settings
   (core.platform.feed_plan_rules), the production plans' horizon (today + H − 1) bounding both. A plan that stops before
   its target (no protocol, a weight outside its bands, no temperature) is counted up to its stop and said; a stop inside
-  the margin, after the target, is only noted.
+  the margin, after the target, is only noted. Fish an open plan takes away are counted to its day; a transport's are
+  counted on from the next in the unit they go to, a stay of their own (`Stay.departure`), on that site's stock (11-G6).
 - **Confidential work** (FP1-1, the owner 2026-12-03, review REVIEW-5): the totals are a stock figure, the need read
   as the system (`need`), so a tank booked to a sealed experiment counts for whoever looks, in every day, run-out and
   order-by day. What a person is shown by name is their own reading of the same reader (`need_as_read`), through the
@@ -47,6 +49,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from core import platform, sealing
+from farm.feeding import read as feeding_read
 from farm.harvest import forecast
 from farm.models import Feed, ProductionPlan, Site, Tank
 from farm.stock import read as stock_read
@@ -78,10 +81,19 @@ class Stay:
     today: date
     target_g: Decimal = None
     planned: object = None
+    departure: object = None      # the planned transport that brings them (forecast.Departure): not in the unit yet
 
     @property
     def key(self):
-        return self.unit.pk, self.batch.pk
+        """The batch in the unit; for fish a planned transport brings, that plan too."""
+        return (self.unit.pk, self.batch.pk) + ((self.departure.item.pk,) if self.departure is not None else ())
+
+    @property
+    def label(self):
+        said = f'{self.unit.code} · {self.batch.code}'
+        if self.departure is None:
+            return said
+        return _('%(stay)s, planned to come on %(date)s') % {'stay': said, 'date': _shown(self.departure.day)}
 
     @property
     def weight_g(self):
@@ -125,7 +137,8 @@ class Stay:
     @property
     def short_of_target(self):
         """The target is not reached within the platform's plan horizon: counted to its end, and said."""
-        return self.target_g is not None and self.reached is None and not (self.curve is not None and self.curve.why)
+        return self.target_g is not None and self.reached is None and not (
+            self.curve is not None and (self.curve.why or self.curve.emptied))
 
     def days(self):
         """(day, feed id, kg) of every day it is fed: the plan's days, today the first (what is left of its ration)."""
@@ -158,7 +171,8 @@ class Need:
     def values(self, complete):
         """This need as plain values (`plain`): ids as text, kilos as Decimal, ordered by site, feed and day.
           rows: [{site_id, site, feed_id, feed, day, kg}]
-          stays: [{unit_id, unit, batch_id, batch, site_id, fish, weight_g, target_g, target_day, last_day, why}]
+          stays: [{unit_id, unit, batch_id, batch, site_id, fish, weight_g, target_g, target_day, last_day, why,
+                   planned_to_come}]
           rules: {margin_days, default_days, warning_days, order_margin_days}
           complete: bool"""
         stays = self.stays
@@ -173,7 +187,8 @@ class Need:
             'stays': [{'unit_id': str(stay.unit.pk), 'unit': stay.unit.code, 'batch_id': str(stay.batch.pk),
                        'batch': stay.batch.code, 'site_id': str(stay.site.pk) if stay.site else None,
                        'fish': stay.fish, 'weight_g': stay.weight_g, 'target_g': stay.target_g,
-                       'target_day': stay.reached, 'last_day': stay.end, 'why': stay.why} for stay in stays],
+                       'target_day': stay.reached, 'last_day': stay.end, 'why': stay.why,
+                       'planned_to_come': stay.departure.day if stay.departure is not None else None} for stay in stays],
             'rules': {'margin_days': self.margin_days, 'default_days': self.default_days,
                       'warning_days': self.warning_days, 'order_margin_days': self.order_margin_days},
             'complete': complete,
@@ -189,7 +204,7 @@ def _walk():
     margin_days, default_days, warning_days, order_margin_days = platform.feed_plan_rules()
     units = list(Tank.objects.select_related('production_department__site').order_by('code'))
     stock = stock_read.stock_of(units)
-    shares = [(item.unit, share) for item in stock.values() for share in item.counted]
+    shares = [(item.unit, share) for item in stock.values() for share in feeding_read.own_shares(item)]
     targets = dict(ProductionPlan.objects.filter(batch__in={share.batch.pk for _unit, share in shares})
                    .values_list('batch_id', 'target_weight_g'))
     found = forecast.forecasts(shares, targets, beyond_days=margin_days, untargeted_days=default_days)
@@ -198,8 +213,12 @@ def _walk():
         planned = found.get((unit.pk, share.batch.pk))
         stay = Stay(unit, unit.production_department.site, share.batch, Decimal(share.count), local_today(unit),
                     targets.get(share.batch.pk), planned)
-        stays.append(stay)
-        feed_ids |= {feed_id for _day, feed_id, _kg in stay.days()}
+        # the fish of its planned transports are fed where they go, on that site's store, from the day after (11-G6)
+        for each in (stay, *(Stay(arrival.unit, arrival.unit.production_department.site, share.batch,
+                                  arrival.forecast.fish, local_today(arrival.unit), stay.target_g, arrival.forecast,
+                                  arrival.departure) for arrival in (planned.arrivals if planned is not None else ()))):
+            stays.append(each)
+            feed_ids |= {feed_id for _day, feed_id, _kg in each.days()}
     stays.sort(key=lambda stay: (stay.site.name if stay.site else '', stay.unit.code, stay.batch.code))
     feeds = Feed.all_objects.select_related('manufacturer').in_bulk(feed_ids)
     sites = {stay.site.pk: stay.site for stay in stays if stay.site is not None}

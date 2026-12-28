@@ -183,6 +183,239 @@ async fn messages_published_while_the_ingest_is_down_arrive_after_it_comes_back(
     run.stop().await;
 }
 
+/// A device whose format has no time path, with one channel at /a; its channel number.
+async fn undated(a: &tokio_postgres::Client, fx: &Fx, n: u128, topic: &str, reduction: &str, deadband: f64) -> i32 {
+    let format = Uuid::from_u128(0xF300 + n);
+    format_row(a, format, &format!("undated {n}"), "object", "", "iso8601", "", "", "", "").await;
+    let dev = Uuid::from_u128(0xD300 + n);
+    device(a, fx, dev, &format!("ZZ-UNDATED-{n}"), topic, format).await;
+    channel(a, dev, "A", "/a", "", reduction, deadband, 60, None).await.1
+}
+
+fn value(topic: &str, v: i64) -> (String, Vec<u8>) {
+    (topic.into(), format!("{{\"a\": {v}}}").into_bytes())
+}
+
+/// ING-V1: a backlog of messages without a device time comes off the broker at the speed the ingest reads, and several
+/// are read in one microsecond. Each is a reading of its own: every value sent is stored, or counted in a run. Only an
+/// optimised build reads that fast (Cargo.toml, `[profile.test]`): before the fix it lost up to a third of them here,
+/// with nothing but `ignored_total` to say so.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_burst_of_messages_without_a_device_time_loses_none() {
+    let _g = serial();
+    let Some(w) = world("ingest-live-burst").await else { return };
+    let a = admin(&w.url).await;
+    let all = undated(&a, &w.fx, 1, "live/burst", "all", 0.0).await;
+    let band = undated(&a, &w.fx, 2, "live/band", "deadband", 1e9).await;
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    run.stop().await;
+    let n: i64 = 9_000;
+    publish(&w.host, &(0..n).map(|v| value("live/burst", v)).collect::<Vec<_>>()).await;
+    publish(&w.host, &(0..n).map(|v| value("live/band", v)).collect::<Vec<_>>()).await;
+    let run = start(&w.url, &w.secrets.0);
+    let taken = "SELECT coalesce(sum(accepted_total), 0)::bigint FROM sensors_device_state";
+    assert_eq!(rows_until(&a, taken, 2 * n).await, 2 * n);
+    run.stop().await;
+    let values = format!("SELECT count(DISTINCT value) FROM sensors_reading WHERE channel_no = {all}");
+    let run_n = format!(
+        "SELECT (SELECT sum(n) FROM sensors_reading WHERE channel_no = {band}) \
+         + (SELECT run_n FROM sensors_channel_state WHERE channel_no = {band})"
+    );
+    assert_eq!((count(&a, &values).await, count(&a, &run_n).await), (n, n));
+    assert_eq!(count(&a, "SELECT sum(ignored_total)::bigint FROM sensors_device_state").await, 0);
+    // acknowledged: a restart brings none of them again (each would be a new reading, dated by its new arrival)
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    run.stop().await;
+    assert_eq!(count(&a, &format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {all}")).await, n);
+}
+
+/// Publishes one retained message, and returns once the broker has it.
+async fn retain(host: &str, topic: &str, qos: QoS, payload: &str) {
+    let mut o = MqttOptions::new(format!("pub-{}", Uuid::new_v4()), host, 1883);
+    o.set_credentials("dev", "dev-pw");
+    let (c, mut el) = AsyncClient::new(o, 10);
+    c.publish(topic, qos, true, payload).await.unwrap();
+    // a QoS 1 message after it on the same connection: its PUBACK says that both arrived
+    c.publish("live/none", QoS::AtLeastOnce, false, "{}").await.unwrap();
+    let mut left = if qos == QoS::AtMostOnce { 1 } else { 2 };
+    while left > 0 {
+        if let Event::Incoming(Packet::PubAck(_)) = el.poll().await.unwrap() {
+            left -= 1;
+        }
+    }
+}
+
+/// ING-1: a retained message without a device time is one reading, however often the broker sends its stored copy again
+/// (every reconnect), and the channel does not come back to life by it. The copy that is the only one (QoS 0, published
+/// while the ingest was off) is kept as a dead letter with its value.
+#[tokio::test]
+async fn a_retained_message_is_one_reading_and_its_only_copy_is_not_lost() {
+    let _g = serial();
+    let Some(w) = world(&format!("ingest-live-kept-{}", Uuid::new_v4())).await else { return };
+    let a = admin(&w.url).await;
+    let topic = format!("live/kept-{}", Uuid::new_v4()); // the broker keeps what an earlier run left on its own
+    let ch = undated(&a, &w.fx, 1, &topic, "all", 0.0).await;
+    let two = std::time::Duration::from_secs(2);
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(two).await;
+    retain(&w.host, &topic, QoS::AtLeastOnce, "{\"a\": 7.0}").await;
+    let rows = format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch}");
+    assert_eq!(rows_until(&a, &rows, 1).await, 1);
+    run.stop().await;
+    let seen = format!(
+        "SELECT s.last_good_at, d.last_message_at FROM sensors_channel_state s, sensors_device_state d \
+         WHERE s.channel_no = {ch}"
+    );
+    let state = |r: &tokio_postgres::Row| (r.get::<_, Option<Ts>>(0), r.get::<_, Option<Ts>>(1));
+    let before = state(&a.query_one(&seen, &[]).await.unwrap());
+    for _ in 0..3 {
+        let run = start(&w.url, &w.secrets.0);
+        tokio::time::sleep(two).await;
+        run.stop().await;
+    }
+    let ignored = "SELECT sum(ignored_total)::bigint FROM sensors_device_state";
+    let dead = "SELECT count(*) FROM sensors_dead_letter";
+    assert_eq!((count(&a, &rows).await, count(&a, ignored).await, count(&a, dead).await), (1, 3, 0));
+    assert_eq!(state(&a.query_one(&seen, &[]).await.unwrap()), before, "neither the probe nor its device was heard");
+    // two more while the ingest is off, QoS 0: the broker queues neither, its stored copy is the last one's only trace
+    retain(&w.host, &topic, QoS::AtMostOnce, "{\"a\": 6.1}").await;
+    retain(&w.host, &topic, QoS::AtMostOnce, "{\"a\": 5.2}").await;
+    let run = start(&w.url, &w.secrets.0);
+    rows_until(&a, dead, 1).await;
+    run.stop().await;
+    let kept = a.query("SELECT reason, payload FROM sensors_dead_letter", &[]).await.unwrap();
+    let kept: Vec<(String, Vec<u8>)> = kept.iter().map(|r| (r.get(0), r.get(1))).collect();
+    assert_eq!(kept, vec![("missing_time".to_string(), b"{\"a\": 5.2}".to_vec())]);
+    assert_eq!(count(&a, &rows).await, 1);
+    assert_eq!(state(&a.query_one(&seen, &[]).await.unwrap()), before);
+}
+
+/// When the newest good value of a channel came that is known to be new, and the newest value.
+async fn good(a: &tokio_postgres::Client, ch: i32) -> (Option<Ts>, Option<f64>) {
+    let sql = "SELECT last_good_at, last_value FROM sensors_channel_state WHERE channel_no = $1";
+    a.query_opt(sql, &[&ch]).await.unwrap().map_or((None, None), |r| (r.get(0), r.get(1)))
+}
+
+/// ING-6: a backlog without device times is dated by its arrival, all of it now. Every message is stored, also the ones
+/// beyond the broker's window (20,000), and the probe that stopped meanwhile does not look alive; the one that goes on
+/// sending does, soon, though a stream and a retained message (sent again at every SUBSCRIBE) keep coming.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backlog_does_not_make_a_silent_probe_look_alive() {
+    let _g = serial();
+    let Some(w) = world(&format!("ingest-live-backlog-{}", Uuid::new_v4())).await else { return };
+    let a = admin(&w.url).await;
+    let run = Uuid::new_v4();
+    let [stopped, goes_on, kept] = ["stopped", "goes-on", "kept"].map(|t| format!("live/{t}-{run}"));
+    let silent = undated(&a, &w.fx, 1, &stopped, "all", 0.0).await;
+    let alive = undated(&a, &w.fx, 2, &goes_on, "all", 0.0).await;
+    undated(&a, &w.fx, 3, &kept, "all", 0.0).await;
+    let two = std::time::Duration::from_secs(2);
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(two).await;
+    retain(&w.host, &kept, QoS::AtLeastOnce, "{\"a\": 7.0}").await;
+    publish(&w.host, &[value(&stopped, -1)]).await;
+    let one = format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {silent}");
+    assert_eq!(rows_until(&a, &one, 1).await, 1);
+    run.stop().await;
+    let before = good(&a, silent).await;
+    assert!(before.0.is_some());
+    let n: i64 = 25_000;
+    publish(&w.host, &(0..n).map(|v| value(&stopped, v)).collect::<Vec<_>>()).await;
+    let started = Ts::now();
+    let run = start(&w.url, &w.secrets.0);
+    let (host, stop) = (w.host.clone(), Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let stream = tokio::spawn({
+        let (stop, topic) = (stop.clone(), goes_on.clone());
+        async move {
+            while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+                publish(&host, &(0..20).map(|v| value(&topic, v)).collect::<Vec<_>>()).await;
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        }
+    });
+    let values =
+        format!("SELECT count(DISTINCT value) FROM sensors_reading WHERE channel_no = {silent} AND value >= 0");
+    assert_eq!(rows_until(&a, &values, n).await, n);
+    let mut seen = None;
+    for _ in 0..100 {
+        seen = good(&a, alive).await.0;
+        if seen.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    stream.await.unwrap();
+    run.stop().await;
+    assert!(seen > Some(started), "the probe that goes on sending is known to be alive: {seen:?}");
+    #[allow(clippy::cast_precision_loss)]
+    let newest = Some((n - 1) as f64);
+    assert_eq!(good(&a, silent).await, (before.0, newest), "its newest value, and when it was last known to be new");
+}
+
+/// The same after a database outage: everything unacknowledged comes again, and how long it waited nobody knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_waited_out_a_database_outage_does_not_look_new() {
+    let _g = serial();
+    let Some(w) = world(&format!("ingest-live-outage-{}", Uuid::new_v4())).await else { return };
+    let a = admin(&w.url).await;
+    let topic = format!("live/outage-{}", Uuid::new_v4());
+    let ch = undated(&a, &w.fx, 1, &topic, "all", 0.0).await;
+    let run = start(&w.url, &w.secrets.0);
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    publish(&w.host, &[value(&topic, 1)]).await;
+    let rows = format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch}");
+    assert_eq!(rows_until(&a, &rows, 1).await, 1);
+    let before = good(&a, ch).await;
+    let lock = admin(&w.url).await;
+    lock.batch_execute("BEGIN; LOCK TABLE sensors_reading IN ACCESS EXCLUSIVE MODE").await.unwrap();
+    publish(&w.host, &[value(&topic, 2), value(&topic, 3)]).await;
+    let killed = "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = current_database() \
+                  AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()";
+    assert!(rows_until(&a, killed, 1).await >= 1, "the write waiting for the lock is cut off");
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    lock.batch_execute("ROLLBACK").await.unwrap();
+    assert_eq!(rows_until(&a, &rows, 3).await, 3);
+    assert_eq!(good(&a, ch).await, (before.0, Some(3.0)));
+    publish(&w.host, &[value(&topic, 4)]).await;
+    assert_eq!(rows_until(&a, &rows, 4).await, 4);
+    run.stop().await;
+    let after = good(&a, ch).await;
+    assert!(after.0 > before.0 && after.1 == Some(4.0), "the next live one is new: {after:?}");
+}
+
+/// ING-3: a payload format that no longer fits a device's channels (one object made a list, say) once unsubscribed the
+/// device, and what it sent meanwhile was nowhere. Its topic stays: every message is a reading or a dead letter.
+#[tokio::test]
+async fn a_device_whose_format_does_not_fit_its_channels_keeps_its_topic() {
+    let _g = serial();
+    let Some(w) = world(&format!("ingest-live-format-{}", Uuid::new_v4())).await else { return };
+    let a = admin(&w.url).await;
+    let topic = format!("live/format-{}", Uuid::new_v4());
+    let ch = undated(&a, &w.fx, 1, &topic, "all", 0.0).await;
+    let format = Uuid::from_u128(0xF301);
+    let run = start(&w.url, &w.secrets.0);
+    let wait = std::time::Duration::from_secs(5); // the configuration is looked at every 2 s
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    publish(&w.host, &[value(&topic, 1)]).await;
+    let rows = format!("SELECT count(*) FROM sensors_reading WHERE channel_no = {ch}");
+    assert_eq!(rows_until(&a, &rows, 1).await, 1);
+    let shape = "UPDATE sensors_payload_format SET shape = $1, name_key = $2, value_key = $3 WHERE id = $4";
+    a.execute(shape, &[&"array", &"n", &"v", &format]).await.unwrap();
+    tokio::time::sleep(wait).await;
+    publish(&w.host, &[value(&topic, 2), value(&topic, 3)]).await;
+    let dead = "SELECT count(*) FROM sensors_dead_letter WHERE reason = 'no_channel_match'";
+    assert_eq!(rows_until(&a, dead, 2).await, 2);
+    a.execute(shape, &[&"object", &"", &"", &format]).await.unwrap();
+    tokio::time::sleep(wait).await;
+    publish(&w.host, &[value(&topic, 4)]).await;
+    assert_eq!(rows_until(&a, &rows, 2).await, 2);
+    run.stop().await;
+    assert_eq!((good(&a, ch).await.1, count(&a, dead).await), (Some(4.0), 2));
+}
+
 #[tokio::test]
 async fn a_new_device_is_subscribed_and_garbage_is_dead_lettered_without_a_restart() {
     let _g = serial();

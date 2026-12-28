@@ -73,7 +73,7 @@ class DraftTests(ReportPagesTestCase):
                                                  None))
         page = self.client.get(reverse('reports:report_detail', args=[report.pk]))
         self.assertContains(page, 'As the records give it now')
-        self.assertContains(page, '3850')
+        self.assertContains(page, '3,850')
         self.assertEqual(page.context['deadline'], day(11, 7))
         self.client.post(reverse('reports:report_edit', args=[report.pk]), report_data(
             contact_phone='+47 12345678', notes='Checked', version='1'))
@@ -148,6 +148,27 @@ class DraftTests(ReportPagesTestCase):
         response, _again = self.start(found_at=soon.strftime('%Y-%m-%dT%H:%M'), **{
             **values, 'occurred_on': soon.date().isoformat()})
         self.assertEqual(response.context['form'].errors['found_at'], ['The time cannot be in the future.'])
+
+    def test_a_reports_notes_are_shown_on_its_page_and_never_in_what_is_sent(self):
+        """XCK-9: a note was seen in the edit form alone, which a filed report no longer offers."""
+        self.october()
+        _response, report = self.start(notes='Counted twice, <b>ask Ola</b>\nbefore January.')
+        form = self.client.get(reverse('reports:report_edit', args=[report.pk]))
+        self.assertContains(form, 'Kept here with the report, not sent to the authority.')
+        shown = 'Counted twice, &lt;b&gt;ask Ola&lt;/b&gt;<br>before January.'
+        for filed in (False, True):
+            if filed:
+                self.file(report)
+                self.assertIsNotNone(Report.objects.get(pk=report.pk).submitted_at)
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('reports:report_detail', args=[report.pk]), {'ui': look})
+                self.assertContains(page, 'Notes (kept here, not sent to the authority)', msg_prefix=look)
+                self.assertContains(page, shown, msg_prefix=look)
+            self.assertNotContains(self.client.get(reverse('reports:report_print', args=[report.pk])), 'Counted twice')
+            for kind in ('csv', 'excel', 'json'):
+                self.assertNotContains(self.client.get(reverse('reports:report_export', args=[report.pk, kind])), 'Counted twice')
+        _response, bare = self.start(period_start='2026-09-17')
+        self.assertNotContains(self.client.get(reverse('reports:report_detail', args=[bare.pk])), 'Notes (kept here')
 
     def test_the_answers_of_a_biomass_report_are_a_list_of_their_own(self):
         _response, report = self.start(kind='biomass', site=str(self.sea.pk))
@@ -274,7 +295,7 @@ class FilingTests(ReportPagesTestCase):
         self.assertIn(f'/units/{self.k2.pk}/fish_at_end', paths)
         self.assertIn(f'/units/{self.k2.pk}/moved_out_of_site', paths)
         # Said as the figures are named on the page, the unit by its number, never as a key of the content.
-        self.assertContains(page, '<li>Unit K-02 · Fish at the month’s end: 500 → 1000</li>', html=True)
+        self.assertContains(page, '<li>Unit K-02 · Fish at the month’s end: 500 → 1,000</li>', html=True)
         self.assertContains(page, '<li>Unit K-02 · Moved out of the site: 500 → 0</li>', html=True)
         self.assertNotContains(page, f'/units/{self.k2.pk}/')
         response = self.client.post(reverse('reports:report_correct', args=[report.pk]))
@@ -315,7 +336,7 @@ class ExportTests(ReportPagesTestCase):
         self.assertEqual(errors(body, 'SettefiskrapportDto'), [])
         self.assertEqual((body['klientReferanse'], body['organisasjonsnummer'], body['lokalitetsnummer'],
                           body['rapporteringsmåned'], body['rapporteringsår']),
-                         (str(report.pk), '987654321', 12345, 10, 2026))
+                         (str(report.pk), '987654325', 12345, 10, 2026))
         self.assertEqual(body['produksjonsenheter'][0], {
             'karId': 'K-01', 'artskode': 'SAL', 'snittvektGram': 5, 'beholdningVedMånedsslutt': 3850,
             'antallAvlivet': 50, 'antallSelvdød': 100, 'antallFlyttetEksternt': 0})
@@ -325,7 +346,7 @@ class ExportTests(ReportPagesTestCase):
 
     def test_the_planned_slaughter_as_mattilsynets_api_takes_it(self):
         operator = Supplier.objects.create(name='Fjord Slakteri AS', code='FSL', supplies=['slaughter'],
-                                           organisation_number='NO912345678MVA')
+                                           organisation_number='NO912345688MVA')
         self.facility.operator = operator
         self.facility.save()
         batch = self.stock(self.m1, 1000, '4000', day(10, 1))
@@ -339,8 +360,8 @@ class ExportTests(ReportPagesTestCase):
         self.assertEqual((body['uke'], body['år'], body['godkjenningsnummer'],
                           body['planlagteLokaliteter'][0]['ukeplanPerArt'][0]['onsdagKg']), (47, 2026, 'M123', 2501))
         # The company that files is the slaughterhouse's operator, never a farm whose fish it slaughters.
-        self.assertEqual(body['organisasjonsnummer'], '912345678')
-        self.assertEqual(body['planlagteLokaliteter'][0]['organisasjonsnummer'], '987654321')
+        self.assertEqual(body['organisasjonsnummer'], '912345688')
+        self.assertEqual(body['planlagteLokaliteter'][0]['organisasjonsnummer'], '987654325')
 
     def test_a_planned_slaughter_of_a_facility_without_an_operator_is_not_ready(self):
         batch = self.stock(self.m1, 1000, '4000', day(10, 1))

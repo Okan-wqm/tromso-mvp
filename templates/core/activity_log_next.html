@@ -10,8 +10,10 @@
 {% block heading %}{% trans "Activity log" %}{% endblock %}
 {% block content %}
 <div class="ui-notice">{% include "icons/_icon.html" with name="info" %}<div class="ui-notice-body">{% trans "Every change anyone made: who, when, which record and the old and new values. Entries cannot be edited or deleted." %}</div></div>
+{% if record %}<p class="ui-notice-body">{% blocktrans trimmed %}Only the changes of {{ record }}.{% endblocktrans %}</p>{% endif %}
 <div class="ui-toolbar">
   <form method="get" role="search" aria-label="{% trans "Filter" %}" class="ui-list-filters">
+    {% if filters.record %}<input type="hidden" name="record" value="{{ filters.record }}">{% endif %}
     <div class="ui-search">
       {% include "icons/_icon.html" with name="search" %}
       <label class="sr-only" for="f-q">{% trans "Record" %}</label>

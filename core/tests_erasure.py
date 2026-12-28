@@ -522,6 +522,16 @@ class WhatIsCheckedTests(ErasureCase):
         apply('per.old@example.com')                      # it informs; it does not judge
         self.assertEqual(AuditLog.objects.filter(entity_id=str(per.pk), changes__has_key='Erased on request').count(), 1)
 
+    def test_a_password_the_person_changed_is_the_accounts_own_use_of_it(self):
+        """0-G3: a change on the change page names no link; it is counted with what the account wrote itself."""
+        from core import accountmail
+        self.assertNotIn('the account wrote', run(STRANGER))
+        with mock.patch('django.utils.timezone.now', return_value=AuditLog.objects.filter(
+                action='password', entity_id=str(self.kari.pk)).get().created_at + timedelta(microseconds=1)):
+            AuditLog.objects.create(user=self.kari, user_name='kari', action='password', entity_type='user',
+                                    entity_id=str(self.kari.pk), entity_label='kari', changes=accountmail.PASSWORD_CHANGED)
+        self.assertIn('the account wrote 1 other log row(s) itself while it was its address', run(STRANGER))
+
     def test_the_refusal_and_the_help_say_what_is_checked(self):
         from core.management.commands.erase_stranger_address import Command
         with self.assertRaisesMessage(CommandError, 'This command erases only an address that no account has now'):

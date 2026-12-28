@@ -12,15 +12,16 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as gettext_now, gettext_lazy as _, ngettext_lazy
 
-from core import formpanels, listprops, sealing
+from core import audit, formpanels, listprops, sealing
 from core.crud import CreateView, Resource, RowList, done, filter_by, refusal_text, render_page
 from core.models import AuditLog
+from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
 from farm.models.site import zone_of
 
 from . import alarms, bindings, credentials, lists, words
 from .forms import (AlarmRuleForm, BindForm, BindingForm, CalibrationFormSet, ChannelForm, ConnectionForm,
-                    CredentialForm, DeviceForm, PayloadFormatForm, place_of)
+                    CredentialForm, DeviceForm, PayloadFormatForm, default_fresh_s, place_of)
 from .models import AlarmRule, Binding, Channel, Connection, Credential, Device, PayloadFormat, Role
 
 
@@ -203,6 +204,25 @@ class ChannelResource(Resource):
         return super().queryset().select_related('device__connection', 'device__payload_format', 'device__site')
 
     @classmethod
+    def change_severity(cls, before, obj):
+        """Values made to count as fresh for longer than they did and than the quantity's default: critical (the person was
+        asked: forms.ChannelForm), since a probe that stops is noticed that much later."""
+        longer = longer_fresh(obj.heartbeat_s * obj.fresh_heartbeats, before.fresh_s, default_fresh_s(obj.quantity))
+        return AuditLog.Severity.CRITICAL if longer else super().change_severity(before, obj)
+
+    @classmethod
+    def after_save(cls, request, obj, created):
+        obj.refresh_from_db(fields=['fresh_s'])
+        usual = default_fresh_s(obj.quantity)
+        if created and longer_fresh(obj.fresh_s, None, usual):
+            # asked as on an edit: its own critical entry beside the new channel's, the quantity's default and what was chosen
+            with audit.source_language():
+                audit.record(request.user, AuditLog.Action.UPDATE, obj, {'Fresh for (seconds)': [usual, obj.fresh_s]},
+                             severity=AuditLog.Severity.CRITICAL)
+        if words.fresh_short(obj):
+            messages.warning(request, words.fresh_short(obj))
+
+    @classmethod
     def filter_list(cls, request, objects):
         """The channels of one device, when the address names it (a device's Channels tab links here)."""
         device = request.GET.get('device', '')
@@ -310,7 +330,8 @@ class BindView(CreateView):
         try:
             with transaction.atomic():
                 form.note_sent(bindings.move(request.user, data['channel'], data['valid_from'], role=data['role'],
-                                             note=data['note'], **{data['target_kind']: data['target_object']}))
+                                             note=data['note'], closed_days_ack=data.get(bindings.CLOSED_DAYS_ACK, ''),
+                                             **{data['target_kind']: data['target_object']}))
         except ValidationError as error:
             for field, messages_ in error.message_dict.items():
                 form.add_error(field if field in form.fields else None, messages_)
@@ -353,6 +374,18 @@ class BindingResource(Resource):
     search_placeholder = _('Search by channel, device or place')
     empty_text = _("A binding says where a channel's values belong from a moment on: a sampling point or a system for a "
                    'water value, a piece of equipment or a system for a process value.')
+
+    @classmethod
+    def snapshot(cls, obj):
+        """The end and the note, and the closed probe days a new end leaves as they are (BindingForm found them)."""
+        left = getattr(obj, 'closed_days_left', None)
+        return {**audit.snapshot(obj, ['valid_to', 'note']),
+                **{label: value for label, (_none, value) in bindings.closed_days_logged(left).items()}}
+
+    @classmethod
+    def change_severity(cls, before, obj):
+        """An end moved back over closed probe days is logged as critical, as a move over them is (sensors/bindings.py)."""
+        return bindings.severity_of(getattr(obj, 'closed_days_left', None))
 
     @classmethod
     def queryset(cls):

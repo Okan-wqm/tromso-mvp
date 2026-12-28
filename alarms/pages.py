@@ -75,7 +75,7 @@ def snoozes_props(request, page, in_force, label):
     def state(snooze):
         if snooze.pk in in_force:
             return L.cell(chip=L.chip('neutral', _('In force')))
-        if snooze.end:
+        if getattr(snooze, 'end', None) is not None:             # no row of its end: it ran out
             return L.cell(_('Ended early by %(person)s, %(at)s') % {
                 'person': person(snooze.end.user), 'at': moment(snooze.end.ended_at, snooze.alarm.site)})
         return L.cell(_('Ran out'))

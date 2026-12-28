@@ -18,13 +18,14 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
+from core.dates import day_name
 from core.models import AuditedModel, SealedManager
 from core.sealing import SealedMixin
 
 from .site import Site
 from .species import Species
 from .supplier import Supplier, SupplierLink, SupplyCategory
-from .tank import ON_A_SITE, Tank, on_a_site
+from .tank import ON_A_SITE, Status as UnitStatus, Tank, on_a_site
 
 
 # ---- the choices ---------------------------------------------------------------------------------
@@ -88,7 +89,10 @@ class MovementKind(models.TextChoices):
 
 
 class MortalityCause(models.TextChoices):
-    """One list (the source had two that disagreed, STK-17): its superset."""
+    """One list (the source had two that disagreed, STK-17): its superset. From 1 January 2027 every loss is reported to
+    Fiskeridirektoratet with its cause (LAW-1), so every case the authority's page names has a cause here (Mattilsynet,
+    "Nye krav til rapportering av tap i oppdrett fra januar 2027", reviewed 09.11.2026); which category a cause goes to
+    is reference data (reports.LossPlacement), never written here."""
     DISEASE = 'disease', _('Disease')
     WATER_QUALITY = 'water_quality', _('Water quality')
     OXYGEN = 'oxygen', _('Low oxygen')
@@ -103,13 +107,22 @@ class MortalityCause(models.TextChoices):
     # Deaths caused by a treatment or the handling around it (behandlingsdødelighet), counted apart from
     # the disease treated (health-maturity §2).
     TREATMENT = 'treatment', _('Treatment')
+    INFECTION = 'infection', _('Infectious disease')
+    INJURY = 'injury', _('Injury')
+    POISONING = 'poisoning', _('Poisoning')
+    EGG_FRY = 'egg_fry', _('Egg or fry mortality')
+    SMOLTIFICATION = 'smoltification', _('Smoltification')
+    FAILED_ADAPTATION = 'failed_adaptation', _('Failed adaptation')
+    DEFICIENCY = 'deficiency', _('Deficiency disease')
+    TUMOUR = 'tumour', _('Tumour')
     UNKNOWN = 'unknown', _('Unknown')
     OTHER = 'other', _('Other')
 
 
 class CullReason(models.TextChoices):
     """Why fish were culled. A cleaner fish is culled for one of Mattilsynet's six causes (the cleaner-fish report's
-    `uttak`, its OpenAPI read 2026-11-03), a production fish for one of the others; the stock service holds which."""
+    `uttak`, its OpenAPI read 2026-11-03), a production fish for one of PRODUCTION_CULL_REASONS, which name every case of
+    the authority's "avliving" from January 2027 (LAW-1, as MortalityCause); the stock service holds which."""
     SMALL_SIZE = 'small_size', _('Small size')
     DEFORMED = 'deformed', _('Deformed')
     SICK = 'sick', _('Sick')
@@ -122,12 +135,24 @@ class CullReason(models.TextChoices):
     SALMON_HANDLING = 'salmon_handling', _('Healthy, before the salmon are handled')
     POOR_ENVIRONMENT = 'poor_environment', _('Healthy, before a poor environment')
     NOT_USED = 'not_used', _('Healthy, no longer to be used')
+    INFECTION = 'infection', _('Infectious disease')
+    INFECTION_CONTROL = 'infection_control', _('Healthy, to stop an infection spreading')
+    TREATMENT_HARM = 'treatment_harm', _('Harmed by handling or a treatment')
+    ENVIRONMENT = 'environment', _('Harmed by the environment')
+    SMOLTIFICATION = 'smoltification', _('Smoltification')
+    FAILED_ADAPTATION = 'failed_adaptation', _('Failed adaptation')
+    DEFICIENCY = 'deficiency', _('Deficiency disease')
+    TUMOUR = 'tumour', _('Tumour')
+    SAMPLING = 'sampling', _('Taken as samples')
 
 
 # The causes of a cleaner fish's cull (antallAvlivetSykdom … antallAvlivetSkalIkkeBrukes) and of a production fish's.
 CLEANER_CULL_REASONS = (CullReason.SICK, CullReason.INJURED, CullReason.EMACIATED, CullReason.SALMON_HANDLING,
                         CullReason.POOR_ENVIRONMENT, CullReason.NOT_USED)
-PRODUCTION_CULL_REASONS = (CullReason.SMALL_SIZE, CullReason.DEFORMED, CullReason.SICK, CullReason.POOR_GROWTH,
+PRODUCTION_CULL_REASONS = (CullReason.SMALL_SIZE, CullReason.DEFORMED, CullReason.SICK, CullReason.INFECTION,
+                           CullReason.INJURED, CullReason.TREATMENT_HARM, CullReason.ENVIRONMENT,
+                           CullReason.INFECTION_CONTROL, CullReason.SMOLTIFICATION, CullReason.FAILED_ADAPTATION,
+                           CullReason.DEFICIENCY, CullReason.TUMOUR, CullReason.SAMPLING, CullReason.POOR_GROWTH,
                            CullReason.GRADING, CullReason.QUALITY, CullReason.OTHER)
 
 
@@ -219,6 +244,9 @@ def takes_fish(unit):
 # Operations that bring fish into a unit: the ones the capacity acknowledgement can belong to.
 ARRIVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING,
                        OperationKind.ADJUSTMENT)
+# Operations that can take living fish into a site or out of one: what a listed disease at the site stops (LAW-3).
+MOVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING, OperationKind.HARVEST,
+                     OperationKind.DELIVERY)
 REMOVALS = (MovementKind.MORTALITY, MovementKind.CULL, MovementKind.TRANSFER_OUT, MovementKind.HARVEST,
             MovementKind.DELIVERY)
 ARRIVALS = (MovementKind.INPUT, MovementKind.TRANSFER_IN)
@@ -230,6 +258,14 @@ REASONS = {
     MovementKind.TRANSFER_OUT: TransferReason,
     MovementKind.ADJUSTMENT: AdjustmentReason,
 }
+
+
+class MedicineBefore(models.TextChoices):
+    """Whether the fish were given medicine before they came, with a withdrawal not over yet: what the supplier or the
+    transport papers say. Blank (no choice of its own): it was not asked."""
+    NONE = 'none', _('No')
+    GIVEN = 'given', _('Yes')
+    UNKNOWN = 'unknown', _('Not known')
 
 
 class Batch(AuditedModel):
@@ -274,6 +310,10 @@ class Batch(AuditedModel):
         _('Year class'), null=True, blank=True,
         validators=[MinValueValidator(1980, YEAR_CLASS_MESSAGE), MaxValueValidator(2100, YEAR_CLASS_MESSAGE)])
     strain = models.CharField(_('Strain'), max_length=100, blank=True)
+    # Asked when the fish are stocked or taken over (HLT-2): blank is "not asked", which holds nobody and is said. What
+    # was given is a Treatment of its own (`Treatment.before_batch`), and so is "not known" (one without a medicine).
+    medicine_before = models.CharField(_('Medicine before they came, withdrawal not over?'), max_length=10, blank=True,
+                                       choices=MedicineBefore.choices)
     input_date = models.DateField(_('Stocking date'))
     expected_harvest_date = models.DateField(_('Expected harvest'), null=True, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
@@ -285,7 +325,9 @@ class Batch(AuditedModel):
         verbose_name_plural = _('batches')
         constraints = [
             # Never reused, not even the number of a voided batch: the history keeps pointing at one batch.
-            models.UniqueConstraint(fields=['code'], name='uq_batches_code'),
+            models.UniqueConstraint(
+                fields=['code'], name='uq_batches_code',
+                violation_error_message=_('This batch number was taken meanwhile: save again for the next one.')),
             models.CheckConstraint(condition=Q(code__regex=r'^B-[0-9]{4}-[0-9]{3,}$'), name='chk_batches_code'),
             models.CheckConstraint(condition=Q(input_stage__in=InputStage.values), name='chk_batches_stage'),
             models.CheckConstraint(condition=Q(origin__in=Origin.values), name='chk_batches_origin'),
@@ -304,6 +346,8 @@ class Batch(AuditedModel):
                 | Q(origin=Origin.WILD, provenance=Provenance.WILD_CAUGHT),
                 name='chk_batches_origin_provenance',
                 violation_error_message=_('Fish of the own hatchery are farmed, fish caught in the wild wild-caught.')),
+            models.CheckConstraint(condition=Q(medicine_before='') | Q(medicine_before__in=MedicineBefore.values),
+                                   name='chk_batches_medicine_before'),
             models.CheckConstraint(
                 condition=Q(year_class__isnull=True) | Q(year_class__gte=1980, year_class__lte=2100),
                 name='chk_batches_year_class', violation_error_message=YEAR_CLASS_MESSAGE),
@@ -339,11 +383,23 @@ class StockOperation(AuditedModel):
     # The person accepted that the fish arriving leave a unit holding batches of a species further apart in weight than
     # the species' size limit (Species.max_weight_ratio; the owner, 2026-11-09).
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)
+    # The person went on although a listed disease is suspected or confirmed at a site the fish left or came to (LAW-3;
+    # farm.health.read.stopping_movements), and Mattilsynet's permission as they gave it (blank: none given, which the
+    # activity log says).
+    listed_disease_ack = models.BooleanField(_('Moved although a listed disease is suspected or confirmed'), default=False)
+    mattilsynet_permission = models.CharField(_('Mattilsynet’s permission'), max_length=200, blank=True)
     # The health event the deaths or culls belong to (Operations › Health events), on a mortality or a cull
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='stock_operations', verbose_name=_('Health event'))
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of a voided operation (`replaces`, once), as a feeding and a movement of the store are: on
+    # its day it keeps that one's place in the order of the day (`place`: the order of entry it keeps, that one's first
+    # line), so what was recorded after it that day is read after it still (STK-3). None: its own first line.
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='entered_again_as', editable=False,
+                                    verbose_name=_('Entered again in place of'))
+    place = models.BigIntegerField(_('Order of entry kept'), null=True, blank=True, editable=False)
 
     class Meta:
         db_table = 'stock_operations'
@@ -365,9 +421,19 @@ class StockOperation(AuditedModel):
                 name='chk_stock_operations_size_mix_ack_on_arrival',
             ),
             models.CheckConstraint(
+                condition=Q(listed_disease_ack=False) | Q(kind__in=MOVING_OPERATIONS),
+                name='chk_stock_operations_listed_disease_ack',
+            ),
+            models.CheckConstraint(
+                condition=Q(mattilsynet_permission='') | Q(listed_disease_ack=True),
+                name='chk_stock_operations_mattilsynet_permission',
+            ),
+            models.CheckConstraint(
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),
                 name='chk_stock_operations_health_event',
             ),
+            models.CheckConstraint(condition=Q(place__isnull=True) | Q(replaces__isnull=False),
+                                   name='chk_stock_operations_place'),
         ]
         indexes = [models.Index(fields=['date'])]
 
@@ -382,18 +448,22 @@ class StockOperation(AuditedModel):
         return getattr(self, 'opening_balance', None)
 
     def kind_label(self):
-        """Its kind as a list names it: a stocking with an opening balance is an opening balance."""
-        return gettext('Opening balance') if self.opening is not None else self.get_kind_display()
+        """Its name wherever it is said, a list, its void's question and message, the activity log (STK-11): a stocking
+        with an opening balance is an opening balance, a count adjustment with an escape record an escape, any other a
+        count correction (the write path takes no third)."""
+        if self.opening is not None:
+            return gettext('Opening balance')
+        if self.kind == OperationKind.ADJUSTMENT:
+            return gettext('Escape') if self.escape is not None else gettext('Count correction')
+        return self.get_kind_display()
 
     def __str__(self):
-        if self.opening is not None:
-            return f'{gettext("Opening balance")} {self.date.isoformat()}'
         if self.escape is not None:
             line = next(iter(self.movements.all()), None)
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
-                    'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': self.date.isoformat()}
-        return f'{self.get_kind_display()} {self.date.isoformat()}'
+                    'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': day_name(self.date)}
+        return f'{self.kind_label()} {day_name(self.date)}'
 
 
 def _sign_rule():
@@ -502,6 +572,10 @@ class StockMovement(models.Model):
     # How a weighing's average was measured (reference data): every weighing line has one, no other line does.
     weight_source = models.ForeignKey(WeightSource, null=True, blank=True, on_delete=models.PROTECT,
                                       related_name='weighings', verbose_name=_('Weight source'))
+    # The status the operation moved the unit from, with its reason, on its first line there; '' when it moved none (or was
+    # recorded before this was kept): what a void puts back (farm.stock.services `_moved_back`, STK-7).
+    status_before = models.CharField(_('Unit status before'), max_length=20, blank=True, choices=UnitStatus.choices)
+    status_reason_before = models.CharField(_('Reason for the status before'), max_length=500, blank=True)
 
     objects = SealedManager()
 
@@ -532,6 +606,7 @@ class StockMovement(models.Model):
             _check('weight_source', Q(kind=MovementKind.WEIGHING, weight_source__isnull=False)
                    | (~Q(kind=MovementKind.WEIGHING) & Q(weight_source__isnull=True))),
             _check('sample', _sample_rule()),
+            _check('status_before', Q(status_before='', status_reason_before='') | Q(status_before__in=UnitStatus.values)),
             models.UniqueConstraint(fields=['operation', 'unit', 'batch', 'kind', 'pair'], nulls_distinct=False,
                                     name='uq_stock_movements_line'),
         ]

@@ -19,6 +19,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import AuditedModel, SealedManager
 from farm.models import ProductionDepartment, SamplingPoint, Site, System, Tank
 from farm.water.parameters import LIMIT_CHOICES
@@ -184,7 +185,7 @@ class AlarmQueueRepair(models.Model):
         constraints = [models.CheckConstraint(condition=Q(rows_repaired__gte=1), name='chk_alarm_queue_repairs_rows')]
 
     def __str__(self):
-        return f'{self.repaired_at:%Y-%m-%d %H:%M} {self.found}'
+        return f'{moment_name(self.repaired_at)} {self.found}'
 
 
 class AlarmClearance(models.Model):
@@ -203,9 +204,11 @@ class AlarmClearance(models.Model):
         verbose_name = _('alarm clearance')
         verbose_name_plural = _('alarm clearances')
         constraints = [models.CheckConstraint(condition=Q(cause__in=ClearCause.values), name='chk_alarm_clearances_cause')]
+        # Every pass asks for the criticals cleared lately that nobody was told of (alarms/engine.py `_untold`, ALM-V2).
+        indexes = [models.Index(fields=['cleared_at'], name='ix_alarm_clearances_cleared_at')]
 
     def __str__(self):
-        return f'{self.alarm} · {self.cleared_at:%Y-%m-%d %H:%M}'
+        return f'{self.alarm} · {moment_name(self.cleared_at)}'
 
 
 class AlarmSubjectState(models.Model):
@@ -342,13 +345,16 @@ class NotificationKind(models.TextChoices):
     SNOOZED = 'snoozed', _('The alarm was snoozed')
     # A snooze ended with the alarm still open and nobody's acknowledgement: its level is told again (alarms/engine.py).
     RESUMED = 'resumed', _('The snooze ended; the alarm is still open')
+    # Its last level was told and nobody has acknowledged it: that level is told again (alarms/engine.py _repeat).
+    REPEATED = 'repeated', _('Told again; the alarm is still open')
 
 
 class Notification(models.Model):
     """The outbox: one alarm for one person through one channel at one level, queued by the alarm pass. It is sent when a
     transport for its channel took it (a DeliveryAttempt `sent`); with no transport connected it waits here. `kind`: the
-    alarm itself (once per alarm, person, channel and level), or a word about its snooze (`shelve`: once per snooze,
-    person, channel and kind). Each waits in alarms.OutboxEntry until it is sent or given up (alarms/outbox.py)."""
+    alarm itself (once per alarm, person, channel and level), a word about its snooze (`shelve`: once per snooze, person,
+    channel and kind), or the alarm told again (once per alarm, person, channel and `round`). Each waits
+    in alarms.OutboxEntry until it is sent or given up (alarms/outbox.py)."""
 
     id = models.BigAutoField(primary_key=True)
     alarm = models.ForeignKey(Alarm, on_delete=models.PROTECT, related_name='notifications', verbose_name=_('Alarm'))
@@ -363,6 +369,7 @@ class Notification(models.Model):
                             db_default=NotificationKind.ALARM)
     shelve = models.ForeignKey('AlarmShelve', null=True, blank=True, on_delete=models.PROTECT,
                                related_name='notifications', verbose_name=_('Snooze'))
+    round = models.PositiveIntegerField(_('Told again, time'), default=0, db_default=0)
 
     objects = SealedManager()
 
@@ -376,9 +383,13 @@ class Notification(models.Model):
                                     condition=Q(kind=NotificationKind.ALARM), name='uq_alarm_notifications_once'),
             models.UniqueConstraint(fields=['shelve', 'recipient', 'channel', 'kind'],
                                     condition=Q(shelve__isnull=False), name='uq_alarm_notifications_snooze_once'),
-            models.CheckConstraint(condition=Q(kind=NotificationKind.ALARM, shelve__isnull=True)
+            models.UniqueConstraint(fields=['alarm', 'recipient', 'channel', 'round'],
+                                    condition=Q(kind=NotificationKind.REPEATED), name='uq_alarm_notifications_round_once'),
+            models.CheckConstraint(condition=Q(kind=NotificationKind.ALARM, shelve__isnull=True, round=0)
                                    | Q(kind__in=[NotificationKind.SNOOZED, NotificationKind.RESUMED],
-                                       shelve__isnull=False), name='chk_alarm_notifications_kind'),
+                                       shelve__isnull=False, round=0)
+                                   | Q(kind=NotificationKind.REPEATED, shelve__isnull=True, round__gte=1),
+                                   name='chk_alarm_notifications_kind'),
             models.CheckConstraint(condition=Q(channel__in=Channel.values), name='chk_alarm_notifications_channel'),
             models.CheckConstraint(condition=Q(level__lte=MAX_LEVEL), name='chk_alarm_notifications_level'),
         ]
@@ -500,7 +511,7 @@ class Acknowledgement(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.alarm} · {self.user or "—"} · {self.acknowledged_at:%Y-%m-%d %H:%M}'
+        return f'{self.alarm} · {self.user or "—"} · {moment_name(self.acknowledged_at)}'
 
     @property
     def delay(self):
@@ -537,7 +548,7 @@ class AlarmShelve(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.alarm} · {self.shelved_at:%Y-%m-%d %H:%M}'
+        return f'{self.alarm} · {moment_name(self.shelved_at)}'
 
     def ends_at(self):
         """When it ends or ended: when someone ended it, or its `until`."""
@@ -562,7 +573,7 @@ class AlarmShelveEnd(models.Model):
         verbose_name_plural = _('alarm snooze ends')
 
     def __str__(self):
-        return f'{self.shelve} · {self.ended_at:%Y-%m-%d %H:%M}'
+        return f'{self.shelve} · {moment_name(self.ended_at)}'
 
 
 # ---- the rules: the user's reference data (owner, alarm plan §7c) ---------------------------------------------------
@@ -577,6 +588,11 @@ ON_DELAY_BOUNDS = {Severity.CRITICAL: (0, 10), Severity.WARNING: (0, 900)}
 # Escalate after (minutes), per severity: a critical alarm nobody acknowledged goes to the next level within 30 min (six
 # times the owner's 5 min, §7a Q7); a warning within a day.
 ESCALATION_BOUNDS = {Severity.CRITICAL: (1, 30), Severity.WARNING: (1, 1440)}
+# Tell again after (minutes), per severity: an alarm nobody acknowledged though its last level was told is told to that level
+# again and again (audit of 2026-12-26, section D). A critical at least every four hours; a warning within a day, 0: never.
+REPEAT_BOUNDS = {Severity.CRITICAL: (1, 240), Severity.WARNING: (0, 1440)}
+# What a policy's row written without the column gets (an older server beside the new schema): told again, the safe side.
+REPEAT_DEFAULT = 15
 ATTEMPTS_BOUNDS = (1, 20)
 # Retry after (seconds), per severity: a second to five minutes between two attempts of a critical notification (it is
 # tried again, the wait doubling up to the severity's escalation time, until its alarm is acknowledged or cleared:
@@ -637,6 +653,8 @@ class SeverityPolicy(AuditedModel):
     off_delay_seconds = models.PositiveIntegerField(
         _('Clear after (seconds)'), validators=[MinValueValidator(DELAY_BOUNDS[0]), MaxValueValidator(DELAY_BOUNDS[1])])
     escalation_minutes = models.PositiveIntegerField(_('Escalate after (minutes)'))
+    # A row written outside the form (a restore, a hand edit) without it is told again: the critical's seeded time.
+    repeat_minutes = models.PositiveIntegerField(_('Tell again after (minutes)'), db_default=REPEAT_DEFAULT)
     delivery_attempts = models.PositiveIntegerField(
         _('Delivery attempts'), validators=[MinValueValidator(ATTEMPTS_BOUNDS[0]), MaxValueValidator(ATTEMPTS_BOUNDS[1])])
     retry_seconds = models.PositiveIntegerField(_('Retry after (seconds)'))
@@ -670,6 +688,8 @@ class SeverityPolicy(AuditedModel):
                                    name='chk_alarm_severity_policies_on_delay'),
             models.CheckConstraint(condition=_per_severity('escalation_minutes', ESCALATION_BOUNDS),
                                    name='chk_alarm_severity_policies_escalation'),
+            models.CheckConstraint(condition=_per_severity('repeat_minutes', REPEAT_BOUNDS),
+                                   name='chk_alarm_severity_policies_repeat'),
             models.CheckConstraint(condition=Q(delivery_attempts__gte=ATTEMPTS_BOUNDS[0],
                                                delivery_attempts__lte=ATTEMPTS_BOUNDS[1]),
                                    name='chk_alarm_severity_policies_attempts'),
@@ -705,6 +725,7 @@ class SeverityPolicy(AuditedModel):
         errors = {}
         for field, bounds, unit in (('on_delay_seconds', ON_DELAY_BOUNDS, _('seconds')),
                                     ('escalation_minutes', ESCALATION_BOUNDS, _('minutes')),
+                                    ('repeat_minutes', REPEAT_BOUNDS, _('minutes')),
                                     ('shelve_max_minutes', SHELVE_BOUNDS, _('minutes')),
                                     ('retry_seconds', RETRY_BOUNDS, _('seconds')),
                                     ('flood_window_seconds', FLOOD_WINDOW_BOUNDS, _('seconds')),

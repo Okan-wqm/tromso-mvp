@@ -31,13 +31,19 @@ class Duty:
     unverified: object = ''         # what is not known, and the question of the register it rests on
     recordable: bool = False        # an annual duty a person records as done here (OutsideDuty)
 
+    @property
+    def bound(self):
+        """[(the production form in words, whom of it the duty binds)], as a site's form names it (XCK-14)."""
+        return [(FORM(form).label, who) for form, who in self.binds.items()]
+
 
 DUTIES = (
     Duty(OutsideDuty.DRIFTSPLAN, _('Operating plan (driftsplan)'),
          _('1 October each year, for the two next calendar years (the saved page: "Fristen for å sende inn driftsplan for 2027 '
            'og 2028 er 1. oktober 2026")'),
          _('Mattilsynet’s new solution in Altinn 3; the reporting API also has an endpoint for it (not on the entry page)'),
-         _('Mattilsynet: "Slik sender du inn driftsplan i Mattilsynets nye løsning" (reviewed 2026-09-18)'),
+         _('Akvakulturdriftsforskriften § 40 second paragraph; Mattilsynet: "Slik sender du inn driftsplan i Mattilsynets nye '
+           'løsning" (reviewed 2026-09-18)'),
          'https://info.altinn.no/skjemaoversikt/mattilsynet/driftsplan-for-akvakulturanlegg-med-stamfisk-og-matfisk-i-sjoe/',
          {FORM.MATFISK: _('every sea site that produces food fish: also a site not to be in use in the period'),
           FORM.STAMFISK: _('every sea site that produces broodstock: also a site not to be in use in the period'),
@@ -69,7 +75,9 @@ DUTIES = (
          _('Not built. The form and the channel are unverified.')),
     Duty('recapture', _('Recapture after an escape (akvakulturdriftsforskriften § 39 third paragraph)'),
          _('When a recapture starts and when it ends'),
-         _('Not saved; unverified'), _('Akvakulturdriftsforskriften § 39'),
+         _('To Fiskeridirektoratet, in the escape message on its own site (form FD-1019), which is kept up to date with the recapture, '
+           'and to the county governor (Statsforvalteren)'),
+         _('Akvakulturdriftsforskriften § 39'),
          'https://lovdata.no/forskrift/2008-06-17-822/§39',
          {FORM.MATFISK: _('every site where fish escape'), FORM.STAMFISK: _('every site where fish escape'),
           FORM.SETTEFISK: _('every site where fish escape'), 'other': _('every site where fish escape')},
@@ -119,7 +127,7 @@ def applies(duty, site, salmonids):
 @dataclass(frozen=True)
 class DutyLine:
     """Where an annual duty outside the system stands for a site and a year: done (with the person's record), overdue, due within 60
-    days, or upcoming."""
+    days, upcoming, or not counted (the site has no reports-from date)."""
     duty: Duty
     site: object
     year: int
@@ -128,12 +136,19 @@ class DutyLine:
     done: object = None
 
 
-DONE, OVERDUE, DUE_SOON, UPCOMING = 'done', 'overdue', 'due_soon', 'upcoming'
+DONE, OVERDUE, DUE_SOON, UPCOMING, UNCOUNTED = 'done', 'overdue', 'due_soon', 'upcoming', 'uncounted'
 SOON_DAYS = 60
 
 
+def opens(year):
+    """The first day the annual duty of `year` (due 1 October) can have been done."""
+    return date(year, 1, 1)
+
+
 def lines_of(site, today, records, salmonids):
-    """The lines of the annual duties that bind `site`, from the first 1 October the texts name to this year's."""
+    """The lines of the annual duties that bind `site`: from the first 1 October on or after its reports-from date (as every
+    report of it is counted, D3), and not before the first the texts name, to this year's; what a person recorded as done is
+    listed whatever its year. A site with no such date has this year's line, not counted."""
     found = []
     for duty in DUTIES:
         if not duty.recordable or not applies(duty, site, salmonids)[0]:
@@ -141,8 +156,12 @@ def lines_of(site, today, records, salmonids):
         for year in range(FIRST_YEAR, today.year + 1):
             deadline = date(year, 10, 1)
             done = records.get((duty.code, site.pk, year))
+            if done is None and (year != today.year if site.reports_from is None else deadline < site.reports_from):
+                continue
             if done is not None:
                 status = DONE
+            elif site.reports_from is None:
+                status = UNCOUNTED
             elif today > deadline:
                 status = OVERDUE
             elif (deadline - today).days <= SOON_DAYS:

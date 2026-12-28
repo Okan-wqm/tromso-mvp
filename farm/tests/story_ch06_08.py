@@ -199,6 +199,7 @@ class FeedingStory(StoreStory):
             data = _sent(browser.get(new_batch, {'unit': unit.pk}), 'token')
             return browser.post(new_batch, {**data, 'species': str(salmon.pk), 'input_stage': 'fingerlings',
                                             'count': '1000', 'avg_weight_g': '50', 'origin': 'own_hatchery',
+                                            'medicine_before': 'none',
                                             'units-0-unit': str(unit.pk), 'units-0-count': '1000', **fields})
         # refused first: a discontinued species (the form offers active and experimental ones only: the promise of
         # chapter 4); a day 60 days back (the window is 45 days, chapter 1)
@@ -386,10 +387,10 @@ class FeedingStory(StoreStory):
 
         # 8.5 The store draws the feeding from North's lots, the earliest expiry first among those not expired: L-2612 in
         # the silo (20.12.2026), not the expired L-2599 nor L-2611 (2027). North holds 2090 − 0.094 = 2089.906 kg; fed this
-        # week 0.094 kg; days of cover 2089.906 ÷ (0.094 ÷ 7) = 155 631.3.
+        # week 0.094 kg, its first feeding there today; days of cover 2089.906 ÷ (0.094 ÷ 1) = 22 233.0.
         north_tg3 = next(row for row in store_read.overview().site_items if row.site == f['north'])
         t.assertEqual((north_tg3.on_hand, north_tg3.fed_week, round(north_tg3.cover_days, 1)),
-                      (D('2089.906'), D('0.094'), D('155631.3')))
+                      (D('2089.906'), D('0.094'), D('22233.0')))
         _lines, fed = store_read.lot_trace(InventoryLot.objects.get(number='L-2612'))
         t.assertEqual([(day, location.code, kilos) for day, location, kilos in fed],
                       [(date(2026, 12, 8), 'TSI-1', D('0.094'))])

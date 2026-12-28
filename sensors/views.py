@@ -204,8 +204,11 @@ def chart_csv(request):
     writer = csv.writer(response)
     writer.writerow(['start', 'end', 'average', 'lowest', 'highest', 'messages', 'channel', 'role', 'source'])
     for bucket in found.buckets:
+        # a bucket that holds a change of probe names every one it is made of, in the order they count
         writer.writerow([bucket.start.isoformat(), bucket.end.isoformat(), repr(bucket.avg), repr(bucket.vmin),
-                         repr(bucket.vmax), bucket.n, bucket.channel_no, bucket.role, bucket.origin])
+                         repr(bucket.vmax), bucket.n, *('+'.join(dict.fromkeys(str(getattr(segment, name)) for segment
+                                                                              in bucket.segments))
+                                                        for name in ('channel_no', 'role', 'origin'))])
     return response
 
 
@@ -222,18 +225,14 @@ def chart_bands(user, place):
 
 
 def chart_now(found, now):
-    """The newest value of the channel drawn last in the window, with its time and whether it is fresh (sensors.read
-    `latest`, the channel's own freshness): what a chart's "now" dot says; None when nothing is bound there. The channel
-    drawn last is the last bucket's (a place's own probe, or the backup or the system's channel where it has none);
-    with nothing drawn, the place's first channel (`segments` are in the order they count: own first, the system's
-    last), never the last of them (review of batch 1, F3)."""
-    if not found.segments:
+    """What a chart's "now" says: the value of the probe that speaks for the place NOW, whatever window is drawn, with its
+    time and whether it is fresh (`sensors.read.now_of`: only a value measured there, never one the probe took in the
+    place it was moved to); without a value where nothing was measured there yet, None when nothing is bound there."""
+    state = read.now_of(found.target, found.quantity.code, now)
+    if state is None:
         return None
-    channel = found.buckets[-1].channel_no if found.buckets else found.segments[0].channel_no
-    state = read.latest([channel], now)[channel]
-    if state.value is None:
-        return {'value': None, 'at': None, 'fresh': False, 'channel': state.channel_no}
-    return {'value': state.value, 'at': int(state.at.timestamp()), 'fresh': state.fresh, 'channel': state.channel_no}
+    return {'value': state.value, 'at': None if state.at is None else int(state.at.timestamp()), 'fresh': state.fresh,
+            'channel': state.channel_no}
 
 
 @permission_required(READ, raise_exception=True)
@@ -303,15 +302,20 @@ def target_charts(request):
 @permission_required(READ, raise_exception=True)
 def live(request):
     """Sensors › Operations › Live values: every channel listened to, its last value, how old it is and whether it is
-    fresh, and where it is bound now."""
+    fresh, and where it is bound now. A value taken before the channel was bound there is not that place's: it is not
+    shown beside it (`read.State.taken_at`, the charts' and the water's rule)."""
     now = timezone.now()
     channels = list(Channel.objects.exclude(state=ChannelStatus.RETIRED).select_related('device__site')
                     .order_by('device__code', 'code'))
     states = read.latest([channel.channel_no for channel in channels], now)
     places = {binding.channel_id: binding for binding in Binding.objects.visible().at(now)
               .select_related('point__unit', 'point__system', 'point__equipment', 'system', 'equipment')}
-    rows = [{'channel': channel, 'state': states[channel.channel_no], 'binding': places.get(channel.pk)}
-            for channel in channels]
+    rows = []
+    for channel in channels:
+        state, binding = states[channel.channel_no], places.get(channel.pk)
+        here = state if binding is None else state.taken_at(binding)
+        rows.append({'channel': channel, 'state': here, 'binding': binding,
+                     'elsewhere': here.value is None and state.value is not None})
     if ui.is_next(request):
         return _next_list(request, 'sensors:live', pages.live_props(request, rows))
     return render_page(request, 'sensors/live.html', _context('sensors:live', rows=rows, now=now))
@@ -357,7 +361,7 @@ def device_move(request):
         data = form.cleaned_data
         try:
             bindings.move_device(request.user, data['device'], data['valid_from'], data['place'], role=data['role'],
-                                 note=data['note'])
+                                 note=data['note'], closed_days_ack=data.get(bindings.CLOSED_DAYS_ACK, ''))
         except ValidationError as error:
             form.add_error(None, error.messages)
         except IntegrityError as error:
@@ -596,6 +600,11 @@ def alarm_event_acknowledge(request, pk):
     return redirect(reverse('sensors:alarm_events'))
 
 
+def _frames_refused():
+    return JsonResponse({'error': _('Give a start before the end on the site’s clock, a step in seconds and a '
+                                    'cursor inside the range.')}, status=400)
+
+
 @gzip_page                 # owner amendment B4: the page compressed (geometry, no secret)
 @permission_required((READ, 'farm.view_watermeasurement'), raise_exception=True)
 def deffeyes_frames(request):
@@ -620,10 +629,13 @@ def deffeyes_frames(request):
             end = timezone.now().replace(minute=0, second=0, microsecond=0)
             start = end - dict(RANGES).get(request.GET.get('range', ''), timedelta(days=7))
         step = timedelta(seconds=int(request.GET.get('step') or 3600))
-        found = read.deffeyes_frames(target, start, end, step, cursor=int(request.GET.get('cursor') or 0))
+        cursor = int(request.GET.get('cursor') or 0)
     except (ValueError, OverflowError, ValidationError):     # OverflowError: a step longer than a timedelta holds
-        return JsonResponse({'error': _('Give a start before the end on the site’s clock, a step in seconds and a '
-                                        'cursor inside the range.')}, status=400)
+        return _frames_refused()
+    try:
+        found = read.deffeyes_frames(target, start, end, step, cursor=cursor)
+    except (read.FramesRefused, OverflowError):              # the range's own fault; a fault of the water is not one
+        return _frames_refused()
     frames = found.frames
     return JsonResponse({
         'plot': {'left': deffeyes.LEFT, 'top': deffeyes.TOP, 'size': deffeyes.PLOT},

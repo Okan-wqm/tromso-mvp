@@ -195,17 +195,37 @@ SYSTEM_CALLS = {
                                   'never named',
     'experiments/read.py:booked': 'the booking check: a booking holds its tank whoever may read it, and is said with '
                                   'its days only',
+    'experiments/services.py:sealed_with_source': 'what a copy took from its source, compared to seal it in the copy’s log '
+                                                  'with the source; nothing of it is shown',
+    'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
+                                               'day alone, as the booking check says it',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
     'reports/compute/__init__.py:compute': 'a regulatory report counts every unit (a legal figure is never partial); '
                                            'who opens it is the right to read reports (owner amendment C1)',
+    'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
+                                                'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
     'farm/health/withdrawal.py:_harvest_lines': 'the withdrawal’s facts: the harvests of every unit',
     'farm/health/withdrawal.py:_reached': 'the withdrawal’s facts: where the treated fish went',
     'farm/health/withdrawal.py:guarded_ceiling': 'the withdrawal guard’s ceiling over every unit',
+    'farm/health/withdrawal.py:_lots': 'the withdrawal guard: the lots its warnings are about, as stored (a lot in a tank '
+                                      'hidden today raised KeyError read as the person, REVIEW-1 of core-fixes-6a M3); '
+                                      'what is said of them is said through the seal (`_shown`)',
+    'farm/health/read.py:ever_given': 'whether any treatment names a medicine (one hidden from the person was given with it '
+                                      'all the same): the medicine’s fields are fixed, no treatment is named',
+    'farm/health/read.py:stopping_movements': 'a listed disease at a site binds whoever moves its fish; one hidden from the '
+                                              'person is said without its name and day (`movement_warning`)',
+    'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
+    'inventory/ordered.py:_used_before': 'whether a lot is left over from an earlier treatment; the day of one hidden from '
+                                         'the person is not said (`asked`)',
+    'inventory/ordered.py:asked': 'the site of the treatment the caller holds, for the site its medicine was ordered for',
+    'inventory/ordered.py:leftovers': 'the store’s book: a lot no treatment uses any more, no treatment is named',
+    'inventory/services.py:_log': 'the treatment a taking is for, as stored: the words the person went past are kept in the '
+                                  'log under its seal (core.audit.sealed)',
     'inventory/read.py:_feeding': 'the store’s book: feed drawn per site and day is a stock figure, every feeding '
                                   'counts',
     'inventory/read.py:feeding_days': 'the store’s feeding per site, feed and day (its book and overview): a stock '
@@ -214,22 +234,72 @@ SYSTEM_CALLS = {
     'inventory/feed_plan.py:need': 'the feed plan’s need: a stock figure, every batch in stock counts whoever looks '
                                    '(FP1-1); a batch in confidential work is shown to them as one anonymous total',
     'inventory/views.py:_feeding_days': 'the store’s feeding per site, feed and day, the same figure as the book',
+    # the store's book and its own checks read every line, a taking for confidential work too (medicine stock SPEC 2.8a)
+    'inventory/read.py:_counts': 'the store’s book: every count (a count is never hidden)',
+    'inventory/read.py:_lines': 'the store’s book: every line, a taking for confidential work too (its quantity is a '
+                                'stock figure, the same whoever looks)',
+    'inventory/read.py:_all_takings_at': 'the takings of every work per day, location and lot: less the person’s, '
+                                         'the one anonymous amount they are shown (SPEC 7.2)',
+    'inventory/read.py:costs': 'the store’s stock value: every delivered line (a delivery is never hidden)',
+    'inventory/integrity.py:problems': 'the store’s check, every row',
+    'inventory/services.py:item_for': 'whether a medicine’s item has a live line before it is retired: a taking the '
+                                      'person may not see holds the unit too',
+    'inventory/services.py:_placed': 'whether a voided operation was already entered again, by anyone (M2): never a '
+                                     'second entry in its place',
+    'inventory/services.py:_taken_again_for': 'the voided taking’s draw and the works of its treatment and of the new '
+                                              'one (M2): Enter again never crosses the seal',
+    'inventory/services.py:void': 'whether a lot keeps a live line, a hidden taking too, before it is retired with its '
+                                  'last voided one',
+    'inventory/views.py:_movements': 'which voided operations were already entered again, by anyone (M2): no Enter '
+                                     'again is offered for one',
+    'inventory/takings.py:TakingsProvider.live_draw_days': 'the days of a treatment’s live takings, for its own void '
+                                                           'and last day: one the person may not see still stops them',
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
-    'alarms/sources.py:_unreached': 'the alarm system supervises itself: how many critical alarms were told to nobody '
-                                    '(a count, no alarm named)',
+    'alarms/sources.py:_unreached': 'the alarm system supervises itself: the critical alarms told to nobody (each an '
+                                    'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
+    'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '
+                                   'a batch hidden from the person says only that its fish data is not shared '
+                                   '(read.withheld), never empty (EXP-17)',
+    'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
+    'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
+    'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
+                                       'being stocked): said as "a restricted batch" or "the new batch"',
+    'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
+                                   'before: asked of a batch the caller holds, no unit is named',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
+    'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
+                                                'stored '
+                                                '(read as the person, a trial\'s fish were neither locked nor asked)',
+    'farm/resources/withdrawal_input.py:WithdrawalInput.edited': 'the fish a reference-data edit reaches, as stored: '
+                                                                 'the withdrawal guard\'s inputs (core-fixes-6a-2)',
+    'farm/resources/medicine.py:MedicineWithdrawalList.save': 'the courses given with a medicine, as stored: the '
+                                                              'withdrawal guard\'s inputs (an outsider\'s change moved a '
+                                                              'trial\'s withdrawal unasked)',
+    'farm/water/services.py:units_reached': 'the units of a system whose water a sample, a probe day or a moved probe gives, '
+                                            'as stored: the withdrawal guard\'s inputs',
+    'farm/stock/services.py:locked': 'the locks a write takes: the rows in turn, as stored (a batch hidden from the '
+                                     'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
+    'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '
+                                          'holds it); how many is said as they may read them, the delete plan\'s rule',
+    'farm/health/services.py:event_named.held': 'whether a record that names the event stands against its edit, as stored; one '
+                                                'hidden from the person is said to be there, no more',
     'farm/stock/services.py:refuse_withheld': 'the write guard reads the units a write names as stored, by their ids: '
                                                'read as the person, a unit in confidential work dropped out of the very '
                                                'list it guards (REVIEW-1 of core-fixes-6a, M1)',
     'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
                                    'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
                                    'core-fixes-6a, M4)',
+    'farm/stock/services.py:_entered_again': 'the units of the voided operation entered again, as stored: the write guard\'s '
+                                             'input (refuse_withheld), refused before anything of it is said',
+    'farm/stock/services.py:_moved_back': 'the status a void gives a unit back is the one its last operation moved it from, '
+                                          'whoever voids: a fact of the unit, which the guard let the person write',
     'farm/stock/services.py:_validate': 'the stock check of a write: every feeding and health record that needs the '
                                         'fish protects them whoever writes; one the writer may not read is named '
                                         'without its unit or day (core-fixes-6 A1)',
@@ -240,6 +310,9 @@ SYSTEM_CALLS = {
     'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '
                                            'today, for its ration’s days; the unit is never shown (sealing-hotfix '
                                            'REVIEW-1 H-1)',
+    'farm/feeding/read.py:wasted_of': 'the stock fold: which harvests among its lines were destroyed or ensiled; the '
+                                      'economic feed conversion is one figure for everyone who may read the unit’s, and '
+                                      'nothing of the harvest is shown',
     'farm/feeding/read.py:estimated': 'the stock’s estimate (density, capacity, a unit’s room, the questions of fish '
                                       'arriving, the 10 % acknowledgement): a figure of the stock, the same whoever '
                                       'asks (the coordinator’s call of 2026-12-12); the feed behind it is printed as '
@@ -281,6 +354,7 @@ RAW_SQL = {
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',
+    'core/signin.py:begin': 'the lock that lets one try of a name in at a time: no row is read',
     'core/versions.py:as_of': 'the versions of kept rows (core_row_versions); a sealed model’s are those its sealed '
                               'manager’s own query returns, run over each version as it was and over the row now',
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
@@ -289,7 +363,7 @@ RAW_SQL = {
     'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
-    'sensors/alarms.py:_extremes': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
+    'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
@@ -297,7 +371,7 @@ RAW_SQL = {
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
     'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
-    'sensors/read.py:chart_rows': 'the readings and rollups of the channels the sealed managers returned',
+    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',
     'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned',
     'sensors/storage.py:_rows': 'the catalogue of the sensor data’s storage (jobs, compression, sizes) and the readings '
                                 'counted per channel and day, as the system (a database check, the heartbeat, an '
@@ -458,6 +532,10 @@ SEALED_PAST_THE_SEAL = {
     'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
+    'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '
+                                          'the place is taken; only that no link is offered shows',
+    'farm/stock/services.py:_entered_again': 'whether the voided operation is entered again already, as stored (once, as the '
+                                             'column holds): the refusal says neither where nor by whom',
 }
 
 
@@ -553,6 +631,8 @@ HARVESTED = 'the `__in` rows are the sealed manager\'s own (the harvest lines th
 CHOSEN_SYSTEM = ('the equipment of a system the person chose among those they see (filter_by checks the choice): its '
                  'links to that system are sealed by the system, so as visible as it')
 ROLES = '`groups` here is a person\'s roles (auth), not an experiment\'s groups: a shared name'
+STORE_BOOK = ('the store\'s book: every line, a taking for confidential work too, as the book reads them (a stock '
+              'figure, the same whoever looks; SYSTEM_CALLS)')
 
 
 def _joins(site, paths, why):
@@ -561,7 +641,7 @@ def _joins(site, paths, why):
 
 
 SEALED_JOINS = {
-    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__attempted_at', 'attempts__outcome'),
+    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__outcome'),
              f'an alarm\'s delivery attempts: {SAME_SEAL}'),
     **_joins('alarms/read.py:listing', ('acknowledgements', 'escalations__level', 'notifications'),
              f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}'),
@@ -578,14 +658,27 @@ SEALED_JOINS = {
     **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
                                                  'movements__in', 'production_departments__tanks__movements__in',
                                                  'tanks__movements__in'), HARVESTED),
+    # The tonnes planned for one slaughter day at a facility: the plans the reader may see, each with its own harvest.
+    **_joins('farm/harvest/read.py:day_loads', ('operation__harvest_record__facility', 'operation__harvest_record__facility__in'),
+             'the plans are read through their sealed manager; the harvest joined is the plan’s own, of the same unit and day'),
     **_joins('farm/health/withdrawal.py:_harvest_lines', ('operation__delivery_record',
                                                           'operation__harvest_record__facility'),
              'the withdrawal\'s facts, read as the system (SYSTEM_CALLS): the harvests of every unit'),
-    **_joins('farm/stock/read.py:ledger', ('operation__opening_balance',),
+    **_joins('farm/stock/again.py:asked', ('delivery_record', 'escape_record', 'harvest_record', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('farm/stock/services.py:_entered_again', ('escape_record', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('farm/stock/unusual.py:_twice', ('movements__unit__in',),
+             f'an operation\'s lines, read as the person: {SAME_SEAL}'),
+    **_joins('farm/stock/views.py:void_operation', ('escape_record', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('farm/stock/read.py:ledger', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/views.py:_drawer', ('delivery_record', 'escape_record', 'harvest_record__facility',
                                              'harvest_record__transport', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('alarms/engine.py:_untold', ('clearance__cleared_at__gte',),
+             f'an alarm\'s clearance, read by the pass as the system: {SAME_SEAL}'),
     **_joins('alarms/floods.py:recent', ('notification__alarm__clearance__cleared_at',),
              f'an attempt\'s notification\'s alarm\'s clearance, each sealed via its parent: {SAME_SEAL}'),
     **_joins('alarms/read.py:ended', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
@@ -595,9 +688,13 @@ SEALED_JOINS = {
              f'a notification\'s attempts: {SAME_SEAL}'),
     **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
-    **_joins('reports/compute/slaughter.py:items_of', ('operation__harvest_record__facility',), REPORT),
+    **_joins('reports/compute/slaughter.py:plans', ('operation__harvest_record__facility',), REPORT),
+    **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
+    **_joins('farm/stock/read.py:units_naming_event', ('movements__operation__in',),
+             'the units of the mortalities and culls that name an event: the operations are a sealed subquery, so a unit is '
+             'named only for a record the person may read; that one is there is asked as the system (`held`)'),
     **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),
     **_joins('farm/health/views.py:_filtered_treatments', ('units', 'units__production_department__site'),
              TREATMENT_UNITS),
@@ -612,14 +709,59 @@ SEALED_JOINS = {
     **_joins('reports/compute/cleaner.py:scope', ('feedings__date__gte', 'feedings__date__lte', 'feedings__unit__in'),
              REPORT),
     **_joins('reports/compute/lice.py:left_out', ('units__production_department__site',), REPORT),
+    **_joins('reports/compute/lice.py:_stays', ('operation__opening_balance__isnull',), REPORT),
+    **_joins('reports/due.py:_site_notices', ('operation__movements__unit__production_department__site',),
+             'the regulatory due list, read as the system (SYSTEM_CALLS): the deliveries of every unit of the site'),
     **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),
              REPORT),
     **_joins('reports/compute/lice.py:week_treatments', ('units__production_department__site',), REPORT),
-    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'plan_items__date__gte',
-                                                    'plan_items__date__lte', 'plan_items__facility', 'plan_items__kind'),
+    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'operation__harvest_record__facility',
+                                                    'plan_items__date__range', 'plan_items__facility', 'plan_items__kind'),
              REPORT),
+    **_joins('reports/compute/slaughter.py:_units_before_version_3', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_harvests_of', ('harvest_record__facility',), REPORT),
     **_joins('reports/compute/stock.py:scope_rows', ('batches__in', 'movements__batch_id__in'), REPORT),
+    # The store (medicine stock SPEC 2.8a): its book's joins count every line, as the book does (a stock figure); its
+    # pages' and the hook's joins start from operations or lines through their sealed manager.
+    **_joins('inventory/read.py:book_at', ('lots__lines__location',), STORE_BOOK),
+    **_joins('inventory/read.py:holds_stock', ('lots__lines__location',), STORE_BOOK),
+    **_joins('inventory/read.py:variances_of', ('lots__lines__location__in',), STORE_BOOK),
+    **_joins('inventory/services.py:_check_timeline', ('counts', 'lines__operation'),
+             'the deleted locations of the one operation being voided, which the person sees: its own lines or its count'),
+    **_joins('inventory/services.py:_items_at', ('lots__lines__location',),
+             'the items a count locks: every item the location’s lines hold, as the book does'),
+    **_joins('inventory/read.py:placed_after', ('lines__location',), f'an operation’s own lines: {SAME_SEAL}'),
+    **_joins('inventory/ordered.py:_used_before', ('operation__draw__treatment', 'operation__draw__treatment__end_date',
+                                                   'operation__draw__treatment__end_date__lt'),
+             'whether a lot is left over from an earlier treatment, read as the system; one hidden from the person is not named'),
+    **_joins('inventory/ordered.py:leftovers', ('operation__draw__isnull', 'operation__draw__treatment__end_date'),
+             'whether a lot is left over from any treatment, read as the system; no treatment is named'),
+    **_joins('inventory/services.py:_placed', ('replaced_by__isnull',),
+             'the day’s counts and whether each was entered again: a count is entered again only by a count, '
+             'never hidden'),
+    **_joins('inventory/views.py:_movements', ('lines__isnull', 'lines__lot__item'), f'an operation’s own lines: {SAME_SEAL}'),
+    **_joins('inventory/views.py:_movements', ('inventory_operations__isnull',),
+             'the suppliers of the store’s operations: a taking, the one hidden operation, has no supplier'),
+    **_joins('inventory/read.py:_takings_at', ('operation__draw__isnull',),
+             f'a taking’s lines, read as the person and as the system (hidden_takings: the difference is the one '
+             f'anonymous amount, SPEC 7.2): {SAME_SEAL}'),
+    **_joins('farm/health/read.py:waiting_for_store', ('draws__operation__is_deleted',),
+             f'a treatment’s own takings, sealed with it: {SAME_SEAL}'),
+    **_joins('inventory/takings.py:_lines', ('operation__draw', 'operation__draw__treatment__in'),
+             f'a taking’s lines and its draw: {SAME_SEAL}'),
+    **_joins('inventory/takings.py:TakingsProvider.taken', ('operation__draw__treatment',
+                                                            'operation__draw__treatment__in'),
+             f'a taking’s lines and its draw: {SAME_SEAL}'),
+    **_joins('inventory/takings.py:TakingsProvider.live_draw_days', ('operation__draw__treatment',),
+             'a treatment’s takings, read as the system (SYSTEM_CALLS)'),
+    **_joins('farm/stock/read.py:seen_lines', ('lines',),
+             '`lines` here is the count just annotated (a number), not the store’s lines: a shared name'),
+    **_joins('farm/water/degree_days.py:Temperatures._newest_of_places', ('counts',),
+             '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),
+    **_joins('sensors/bindings.py:closed_days_left', ('counts',),
+             '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),
+    **_joins('farm/water/degree_days.py:Temperatures._read', ('counts',),
+             '`counts` here is a probe day’s own flag, not a location’s counts: a shared name'),
 }
 
 

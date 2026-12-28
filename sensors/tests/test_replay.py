@@ -165,6 +165,22 @@ class FrameTests(ReplayCase):
                                             'water_origin': 'salt_added'})
             self.assertEqual(mine.point.co2_mg_l, deffeyes.analyse(made['water']).co2_mg_l)
 
+    def test_a_probe_that_proves_salt_makes_its_frames_salt_added_water(self):
+        """The audit's WAT-4 (26.12.2026): in a unit marked fresh water a conductivity probe at 17 000 µS/cm (10 ‰) makes
+        the reading salt-added water; the frames were worked out on the sea path. As the chart of the same moment."""
+        conductivity = make_channel(self.device, 'conductivity_25_us_cm')
+        bindings.move(self.user, conductivity, point=self.mid1, at=START - timedelta(days=1))
+        self.steady()
+        insert(conductivity.channel_no, [(START + timedelta(minutes=m), 17000.0) for m in range(0, 60, 5)])
+        frames = read.deffeyes_frames(self.t1, START + timedelta(minutes=5), START + timedelta(minutes=35),
+                                      timedelta(minutes=10))
+        for frame in frames.frames:
+            with self.subTest(at=frame.at):
+                chart = calculation.chart_of(frames.target, at=frame.at).calculation.analysis
+                self.assertEqual((frame.inputs['salinity_ppt'].value, chart.equilibria.water_origin), (10.0, 'salt_added'))
+                self.assertEqual((frame.point.dic, frame.point.co2_mg_l), (chart.dic, chart.co2_mg_l))
+                self.assertEqual(frames.figures[frame.figure], self.figure_at(frames, frame))
+
     def test_mixed_origins_are_named(self):
         self.steady()
         frame = read.deffeyes_frames(self.t1, START + timedelta(minutes=30), START + timedelta(minutes=31),

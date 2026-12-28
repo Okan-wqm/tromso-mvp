@@ -5,12 +5,14 @@ is filed, else the content the records give now (the page says which). The field
 authority writes them."""
 import csv
 import io
+import re
 
 from django.utils.translation import gettext
 
-from core.dbgrid import formula_safe
+from core import csvfile
 
 from .kinds import ReportKind
+from .labels import TABLED, names
 
 # The reports Mattilsynet's reporting API takes: the kinds `api_json` builds.
 API_KINDS = (ReportKind.SEA_LICE, ReportKind.SMOLT, ReportKind.CLEANER_FISH, ReportKind.SLAUGHTER_PLANNED)
@@ -186,22 +188,65 @@ def api_json(report, content):
     return None
 
 
+HEADER = ('section', 'field', 'value')
+PART = re.compile(r'[.\[\]]+')
+def daily_shape(content):
+    """The days of a monthly report from January 2027 with the field names of Fiskeridirektoratet's reporting interface (its
+    "tap" and "beholdning" requests; OpenAPI read 26.12.2026): what a person types from or checks a sender against. It is no
+    body to send: the interface wants its own codes (the category's, from a list behind a login, and a species code of 4 to
+    6 characters, where the farm holds the FAO one), so a category's name stands beside its code and no JSON is offered."""
+    losses, holdings = [], []
+    for day, held in sorted(content['days'].items()):
+        lost, stock = [], []
+        for unit in sorted(held['units'].values(), key=lambda unit: unit['number']):
+            cohorts = [({'fiskeart': row['species'], 'aarsklasse': row['year_class']}, row)
+                       for _key, row in sorted(unit['cohorts'].items())]
+            stock.append({'enhetId': unit['number'], 'beholdningPerKohort': [
+                {'kohort': cohort, 'utgaaendeBeholdning': row['fish'], 'snittvekt': row['avg_weight_g']}
+                for cohort, row in cohorts]})
+            per_cohort = [{'kohort': cohort, 'tap': [
+                {'tapskategoriKode': content['categories'][key]['official_code'],
+                 'tapskategori': content['categories'][key]['category'], 'antall': fish}
+                for key, fish in sorted(row['lost'].items())]} for cohort, row in cohorts if row.get('lost')]
+            if per_cohort:
+                lost.append({'enhetId': unit['number'], 'tapPerKohort': per_cohort})
+        holdings.append({'dato': day, 'beholdningPerEnhet': stock})
+        if lost:
+            losses.append({'dato': day, 'tapPerEnhet': lost})
+    return {'tap': losses, 'beholdning': holdings}
+
+
 def csv_text(report, content):
     """The report as CSV: one row per field, `section,field,value`; free text guarded against spreadsheet formulas,
-    numbers left as numbers."""
+    numbers left as numbers, a negative one too (core.csvfile.guarded)."""
     out = io.StringIO()
     writer = csv.writer(out, lineterminator='\n')
-    writer.writerow(['section', 'field', 'value'])
+    writer.writerow(HEADER)
     for section, field, value in rows(report, content):
-        writer.writerow([section, field, formula_safe(value) if isinstance(value, str) else value])
+        writer.writerow([section, field, csvfile.guarded(value)])
     return out.getvalue()
+
+
+def excel_text(report, content):
+    """The same rows as a file to open in a spreadsheet of the reader's language (core.csvfile.for_excel); what names (an
+    organisation number, a unit's number) is no figure there. The API's shape has its figures as numbers, so its texts name;
+    the content of a kind without one keeps its decimals as text, and labels.names tells the two apart."""
+    shaped = report.kind in API_KINDS
+
+    def cell(section, field, value):
+        parts = [part for part in PART.split(f'{section}.{field}') if part]
+        return csvfile.Name(value) if isinstance(value, str) and (shaped or names(parts)) else value
+    return csvfile.for_excel([HEADER, *((section, field, cell(section, field, value))
+                                        for section, field, value in rows(report, content))])
 
 
 def rows(report, content):
     """(section, field, value) of every leaf: of the API's shape, with its Norwegian field names, for a kind the API
-    takes; else of the content, the contact person first."""
+    takes; else of the content, the contact person first (its days by `daily_shape`)."""
     shaped = api_json(report, content)
     source = shaped if shaped is not None else {'kontaktperson': contact(report), **content}
+    if 'days' in content:
+        source = {**{key: value for key, value in source.items() if key not in TABLED}, **daily_shape(content)}
     found = []
     for key, value in source.items():
         found += _leaves(key, value)

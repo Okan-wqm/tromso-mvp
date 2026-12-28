@@ -29,7 +29,7 @@ from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water import services as water_services
-from .helpers import going_on, make_facility, point_of
+from .helpers import brought, going_on, make_facility, point_of
 from .test_stock import make_species, make_unit, stock_fish
 
 
@@ -74,7 +74,7 @@ class TakeTurnsTests(TransactionTestCase):
         with withdrawal_gate.opened('test fixture: a withdrawal row straight in the database'):
             MedicineWithdrawal.objects.create(medicine=bath, species=None, days=7, safety_margin_pct=0, note='')
         health_services.record_treatment(self.user, units=[self.t1], method='bath', reason='sea_lice',
-                                         start_date=self.day(6), end_date=self.day(6), medicine=bath)
+                                         start_date=self.day(6), end_date=self.day(6), medicine=bath, **brought())
         stock_services.record_transfer(self.user, source=self.t2, batch=self.b, day=self.day(2),
                                        legs=[(self.t3, 500)], reason='density')
 

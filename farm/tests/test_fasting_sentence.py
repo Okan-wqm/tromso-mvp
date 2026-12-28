@@ -6,20 +6,24 @@ the same feeding by its day: "Last fed 21.10.2026, no time recorded: counted fro
 with the feeding's own day (and time when it has one); a feeding on the handling's own day says so instead of "0.0 h
 before". Which feedings count, the hours and what is stored are unchanged."""
 import re
-from datetime import time as clock
+from datetime import datetime, time as clock, timezone as dt_timezone
 from decimal import Decimal
 
 from django.urls import reverse
 from django.utils import translation
 
 from core.models import AuditLog
+from core.testing import FrozenClock
 
 from ..models import HandlingAcknowledgement
 from ..stock.dates import shown_date, start_of
 from .test_harvest import HarvestTestCase
+from .helpers import logged
 
 
-class OneLineTests(HarvestTestCase):
+class OneLineTests(FrozenClock, HarvestTestCase):
+    NOW = datetime(2026, 12, 2, 12, 0, tzinfo=dt_timezone.utc)
+
     def test_a_feeding_without_a_time_is_named_by_its_day_once(self):
         self.fed(1)                                                          # yesterday, no time
         result = self.assess()
@@ -74,8 +78,8 @@ class OneLineTests(HarvestTestCase):
         self.fed(1)
         operation = self.harvest(count=100, kilos='5.5', handling_ack=self.assess().fingerprint)
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
-        logged = entry.changes['Handling warnings acknowledged'][1]
-        self.assertEqual(logged, f'Last fed {shown_date(self.day(1))} (no time recorded: counted from the end of the '
+        kept = logged(entry, 'Handling warnings acknowledged')
+        self.assertEqual(kept, f'Last fed {shown_date(self.day(1))} (no time recorded: counted from the end of the '
                                  f'day) in T-01, 0.0 h before {shown_date(self.today)}: the harvest rule asks for 72 h.')
         row = HandlingAcknowledgement.objects.get()
         self.assertEqual((row.warning, row.last_fed_at, row.fasted_hours, row.required_hours),

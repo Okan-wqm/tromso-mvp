@@ -84,7 +84,7 @@ class FiguresTests(CleanerFishTestCase):
         moved, = units['2']['species']
         self.assertEqual((moved['origin'], moved['opening'], moved['moved_in'], moved['closing']),
                          ('farmed', 0, 500, 500))
-        self.assertEqual(result.content['identity']['organisation_number'], '987654321')
+        self.assertEqual(result.content['identity']['organisation_number'], '987654325')
 
     def test_the_production_fish_are_not_in_it_and_a_unit_without_cleaner_fish_is_not_listed(self):
         units = self.result().content['units']
@@ -136,7 +136,7 @@ class FiguresTests(CleanerFishTestCase):
         StockMovement.objects.create(operation=operation, batch=self.farmed, unit=self.m1, kind='cull',
                                      count_delta=-5, reason='grading')
         problems = self.result().problems
-        self.assertIn(f'A cull of {self.farmed.code} on 2026-10-23 has the reason “grading”, which is none of '
+        self.assertIn(f'A cull of {self.farmed.code} on 23.10.2026 has the reason “grading”, which is none of '
                       'Mattilsynet’s six causes for cleaner fish.', problems)
         self.assertIn('Unit 1: the fish of LUM at the start and the month’s lines do not add up to the fish at its '
                       'end: look at its operations.', problems)
@@ -167,7 +167,7 @@ class ExportAndPageTests(CleanerFishTestCase):
         body = exports.api_json(report, compute.compute(report).content)
         self.assertEqual(errors(body, 'RensefiskrapporteringDto'), [])
         self.assertEqual((body['rapporteringsår'], body['rapporteringsmåned'], body['tørrforKg'], body['våtforKg'],
-                          body['organisasjonsnummer'], body['lokalitetsnummer']), (2026, 10, 7, 2, '987654321', 23456))
+                          body['organisasjonsnummer'], body['lokalitetsnummer']), (2026, 10, 7, 2, '987654325', 23456))
         first = body['produksjonsenheter'][0]
         self.assertEqual(first['merdId'], '1')
         # One row per species (`ArtDto` is per species): the farmed and the wild-caught lumpfish of the cage are added

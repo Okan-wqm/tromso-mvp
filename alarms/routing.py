@@ -2,7 +2,8 @@
 level whose site and production department are the alarm's or every one (an alarm of the alarm system that none
 reaches: every rule, `Router.reaching`), and whose least severity the alarm reaches; its
 role's active members or its person, if active; with `on_shift_only`, only those on shift now (hr.read.on_shift). A person
-reached by several rules is notified once, by the first.
+reached by several rules is notified once, by the first. The alarm system's own alarm that alarms reach nobody (TO_OVERSEERS)
+goes to everybody those rules name when nobody they name is on shift.
 
 A pass reads the rules, the roles' members and who is on shift once (`Router`), whatever the number of alarms it routes
 (alarm plan, defect 7).
@@ -98,10 +99,11 @@ class Router:
             return severe
         return found
 
-    def people(self, rule):
-        """The active people a rule names now (its person, or its role's members; on shift only, when it says so)."""
+    def people(self, rule, whoever=False):
+        """The active people a rule names now (its person, or its role's members; on shift only, when it says so, unless
+        `whoever`)."""
         people = [rule.user] if rule.user_id else self.members[rule.role_id]
-        if rule.on_shift_only:
+        if rule.on_shift_only and not whoever:
             on_shift = self.on_shift()
             people = [person for person in people if person.pk in on_shift]
         return [person for person in people if person.is_active]
@@ -122,6 +124,13 @@ class Router:
                     found[person.pk] = (person, rule)
         first = level == min((rule.level for rule in reaching), default=0)
         at_level = [rule for rule in reaching if rule.level == level]
+        own = alarm.source == Source.SYSTEM and alarm.parameter in TO_OVERSEERS
+        if own and not found:
+            # Its rules name only those on shift and nobody is: everybody they name, on shift or not. This alarm says that
+            # alarms reach nobody, so it must reach somebody (audit of 2026-12-26, HR-V1).
+            for rule in at_level:
+                for person in self.people(rule, whoever=True):
+                    found.setdefault(person.pk, (person, rule))
         # A sealed alarm at a level where nobody named may see it goes to the keepers of its fish, at EVERY level that
         # has rules (review 3, S1: an escalation is never lost to the seal), and at the first when no rule reaches it.
         if alarm.pk in self.sealed and not found and (at_level or (first and not reaching)) \
@@ -133,7 +142,7 @@ class Router:
                 keepers = [person for person in keepers if person.pk in on_shift] or keepers
             for person in keepers:
                 found.setdefault(person.pk, (person, None))
-        if alarm.source == Source.SYSTEM and alarm.parameter in TO_OVERSEERS and first:
+        if own and first:
             for person in self.overseers():
                 found.setdefault(person.pk, (person, None))
         return sorted(found.values(), key=lambda pair: pair[0].get_username())

@@ -5,6 +5,7 @@ A computation reads the records through the farm's own reads (farm/stock/read.py
 recomputes a stock figure its own way. It returns the content (JSON-ready: codes and ids, never translated words;
 decimals as text), what keeps it from being ready (problems) and what the person should know (warnings), both in the
 reader's language and never frozen, and the scope it read, for the fingerprint."""
+import copy
 import hashlib
 import json
 from dataclasses import dataclass, field
@@ -13,6 +14,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import sealing
+from farm import organisation
+from farm.stock.dates import shown_date
 
 FORMAT_VERSION = 1
 
@@ -26,6 +29,9 @@ class Result:
     warnings: list = field(default_factory=list)
     scope: list = field(default_factory=list)
     questions: list = field(default_factory=list)     # the numbers of the open questions (reports.OpenQuestion) it rests on
+    # {(unit key, index in its stock): the ids of the feedings} of each count of feeding days outside the feeding table
+    # in the content (basis.outside_days): what a draft says to a reader is judged by (`said_to`); never in the content
+    outside: dict = field(default_factory=dict)
 
     @property
     def ready(self):
@@ -53,6 +59,26 @@ class OutsideWarning(str):
         from farm.feeding.read import counts_shown
         [counted] = counts_shown(user, self.feedings)
         return str(self) if counted else NOT_COUNTED_WARNING
+
+
+def said_to(result, user):
+    """The content of a DRAFT as `user` may read it (core-fixes-6a-2 B7, REVIEW-1 of core-fixes-6a L6): a count of feeding
+    days outside the feeding table (basis.outside_days) is said as True ("Yes" on the page) to a reader who may not read
+    every feeding it counts (farm.feeding.read.counts_shown, the one rule of every such count), as the warning says it
+    without its number. A copy: what is computed, and filed, stays the system's (`result.content`). A filed report's
+    content is its snapshot, the system's for everyone (the bf41752f call)."""
+    if not result.outside:
+        return result.content
+    from farm.feeding.read import counts_shown
+    keys = list(result.outside)
+    shown = counts_shown(user, *(result.outside[key] for key in keys))
+    if all(shown):
+        return result.content
+    content = copy.deepcopy(result.content)
+    for (unit_key, index), counted in zip(keys, shown):
+        if not counted:
+            content['units'][unit_key]['stock'][index]['basis']['outside_days'] = True
+    return content
 
 
 NOT_COUNTED_WARNING = gettext_lazy('A batch’s projected biomass counts feed given in water outside the feeding '
@@ -97,18 +123,27 @@ def taken_over(lines, units, batches, warnings):
             note(warnings, _('%(fish)d fish of %(batch)s in unit %(unit)s were taken over on %(date)s (an opening balance, '
                              'from %(document)s): they are counted as stock the farm already had, not as fish stocked.') % {
                 'fish': line.count, 'batch': batches[line.batch_id].code, 'unit': unit_number(units[line.unit_id]),
-                'date': line.date.isoformat(), 'document': openings[line.operation_id].document})
+                'date': shown_date(line.date), 'document': openings[line.operation_id].document})
 
 
 def identity(site, problems):
     """The site as the authority knows it; what is missing goes into `problems`."""
-    organisation = site.organisation_number      # nine digits or empty: the database holds it
-    if not organisation:
+    number = site.organisation_number            # nine digits or empty: the database holds it
+    if not number:
         note(problems, _('%(site)s has no organisation number (Facility › Sites, its Reports tab).') % {'site': site})
+    else:
+        number_fits(number, _('Correct it on %(site)s (Facility › Sites, its Reports tab).') % {'site': site}, problems)
     if site.lokalitetsnummer is None:
         note(problems, _('%(site)s has no lokalitetsnummer (Facility › Sites).') % {'site': site})
-    return {'organisation_number': organisation or None, 'lokalitetsnummer': site.lokalitetsnummer,
+    return {'organisation_number': number or None, 'lokalitetsnummer': site.lokalitetsnummer,
             'site': site.name, 'site_code': site.code}
+
+
+def number_fits(number, where, problems):
+    """An organisation number stored before its check digit was asked (LAW-24) keeps the report from being filed under a
+    number nobody has; `where`: the sentence that says where to correct it."""
+    if not organisation.fits(number):
+        note(problems, f'{organisation.wrong(number)} {where}')
 
 
 def species_code(species, problems):

@@ -95,7 +95,7 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
         'history': None if obj is None else {
             'label': _('History'),
             'intro': _('The latest changes to this %(name)s.') % {'name': name},
-            'link': {'href': history_url, 'label': _('See all in the activity log')},
+            'link': {'href': history_url, 'label': _('See all in the activity log')} if history_url else None,
             'empty': _('No changes recorded yet.'), 'critical': _('Critical'), 'empty_value': _('empty'),
             'entries': [{'key': str(entry.pk), 'action': str(entry.get_action_display()),
                          'critical': entry.severity == 'critical', 'by': by(entry.user_name), 'when': when(entry.created_at),
@@ -109,9 +109,9 @@ def record_form_props(request, form, *, action, name, obj, list_url, delete_url,
     }
 
 
-def confirm_delete_props(request, obj, plan, *, name, action, cancel):
+def confirm_delete_props(request, obj, plan, *, name, action, cancel, losing=()):
     from django.middleware.csrf import get_token
-    return {**delete_payload(obj, plan, name, action=action, cancel=cancel), 'csrfToken': get_token(request)}
+    return {**delete_payload(obj, plan, name, action=action, cancel=cancel, losing=losing), 'csrfToken': get_token(request)}
 
 
 def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=None, leave_out=(), question=None,
@@ -148,8 +148,6 @@ def dialog_props(request, form, *, action, submit, cancel, intro=(), fieldsets=N
                 fieldset['fields'] = [field for field in fieldset['fields'] if field['name'] not in gone]
     if cancel_label:
         props['cancel']['label'] = str(cancel_label)
-    # said, politely, while a draft refresh of the dialog loads (its fields are closed meanwhile)
-    props['updating'] = _('Updating…')
     props.update(submit=str(submit), tabsLabel=str(submit), intro=[block for block in intro if block], danger=bool(danger),
                  grid=grid, last=ending, after=[block for block in after if block],
                  **({'submitDisabled': True} if submit_disabled else {}))

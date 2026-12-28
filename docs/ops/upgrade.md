@@ -17,8 +17,9 @@
   the two match again; the broker keeps its session only up to its window meanwhile. So build every image of the
   release (step 4), never roll back or pin the ingest image alone (`INGEST_IMAGE`), and never run `migrate` by hand
   with the old ingest left running (it refuses at its next reconnect). The steps below are the order: the ingest is
-  stopped before the schema changes, and the release migrates before the new ingest starts. Going back is the restore
-  of the dump of step 1 with the old images (below), which brings the old contract and the old ingest back together.
+  stopped before the schema changes, and the release migrates before the new ingest starts. Going back is the
+  database as it was at step 5 with the old images (below), which brings the old contract and the old ingest back
+  together.
 
 ## Steps
 
@@ -33,12 +34,15 @@ WEB_IMAGE=balik-web:<new tag> dc build                             # 4. the new 
 dc run --rm manage python manage.py check_pending_constraints   # 4b. the new CHECK constraints against the
                                                                    #    rows there are: a broken row is named now
 dc stop web jobs alarms ingest                                     # 5. nothing writes while the schema changes
+dc exec db psql -U postgres -Atc "SELECT clock_timestamp()"        # 5b. the moment to go back to: WRITE IT DOWN
+dc exec db psql -U postgres -Atc "SELECT pg_current_xact_id()" -c "SELECT pg_switch_wal()"   # and its WAL goes to
+dc exec backup sh /usr/local/lib/balik-backup/agent.sh ship        #     the archive, then off the server
 dc up -d                                                           # 6. release runs: check --deploy, migrate,
                                                                    #    rights, static files; then everything starts
 dc logs release                                                    #    "release: done"
 dc ps                                                              # 7. every service healthy
 sh scripts/check-roles.sh                                          # 8. the roles hold on the new tables
-dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W007, alarms.W001, W002
+dc run --rm manage python manage.py check --database default   #  quiet: core.W003 to core.W008, alarms.W001, W002
 ```
 
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
@@ -58,7 +62,8 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
 
 - **`release` exits with an error before `migrate`**: the deploy check (a setting is unsafe or missing, its id says
   which: fix `farm.env` or the secret), or `check_pending_constraints` (rows that a new CHECK constraint would refuse,
-  named by migration and constraint: correct them with the old release running, or as the release notes say). Then
+  named by migration and constraint: correct them with the old release running, or as the release notes say; two accounts
+  or two roles whose names differ by their letters alone, named: rename one on Users or Roles). Then
   `dc up -d` again. Nothing has changed in the database.
 - **`migrate` fails half-way**: a migration runs in a transaction unless it says `atomic = False`, and then the
   failed one left nothing; the ones before it are applied. A migration that is not atomic runs each of its steps on
@@ -66,15 +71,28 @@ readings arrive (Sensors). Write the release and the date in the farm's record.
   continuous aggregate and its policies, each its own step). No migration here builds an index CONCURRENTLY, but an
   administrator's CREATE INDEX CONCURRENTLY or REINDEX CONCURRENTLY that failed leaves the index invalid, and a
   migration that makes an index of that name stops at "already exists": `dc run --rm manage python manage.py check
-  --database default` names each invalid index (core.W006) with the `DROP INDEX ...` that removes it (CONCURRENTLY,
+  --database default` names each invalid index (core.W008) with the `DROP INDEX ...` that removes it (CONCURRENTLY,
   except on a partitioned table's index). Do not start the old code on the new schema. Either fix forward (a corrected
   release), or go back:
   1. `dc down` (volumes stay);
   2. `git checkout <old tag>`, build the old images (or set the old `WEB_IMAGE` tags);
-  3. restore the dump taken in step 1 into an empty database ([backup-and-restore.md](backup-and-restore.md),
-     "Restore a dump");
-  4. `dc up -d`.
-  Migrations are not run backwards on a farm's database: going back is always a restore.
+  3. put the database back to the moment of step 5b: step 1's base backup and the archived WAL up to it, both still on
+     the server. Not step 1's dump: what was recorded between steps 1 and 5 is not in it, and its counts would agree.
+     ```
+     dc --profile ops run --rm --no-deps --entrypoint sh restore -c 'ls -d /backups/base/*'      # step 1's: the newest
+     dc --profile ops run --rm --no-deps -u root -v <project>_pgdata:/pgdata -v <project>_wal-archive:/wal-archive:ro \
+       --entrypoint sh restore -c '
+         test -f /backups/base/balik-<time>/base.tar.gz && rm -rf /pgdata/..?* /pgdata/.[!.]* /pgdata/* &&
+         sh /usr/local/lib/balik-backup/agent.sh prepare-pitr /backups/base/balik-<time> /wal-archive /pgdata \
+           "<the moment of step 5b>" && chown -R postgres:postgres /pgdata'
+     dc up -d db && dc logs -f db      # "recovery stopping before commit ...", then "ready to accept connections"
+     ```
+     The database goes on in the same WAL archive, on a new timeline of its own.
+  4. `dc up -d`, look at the newest records, then `dc exec backup sh /usr/local/lib/balik-backup/agent.sh now`: a base
+     backup of the new timeline.
+  Without the moment of step 5b (it was not written down, or the server is a new one): the dump of step 1, into a new
+  database ([backup-and-restore.md](backup-and-restore.md), "Restore a dump"), and what was recorded after it is lost:
+  tell the farm from when. Migrations are not run backwards on a farm's database: going back is always a restore.
 - **A service stays unhealthy**: `dc logs <service>`; the web server's start runs the deploy check too and names
   what it refuses.
 
@@ -128,8 +146,8 @@ DB_EXEC="$dc exec -T db" DB_USER=postgres RECREATE="$dc up -d db" MANAGE="$dc ru
   sh scripts/timescaledb-move.sh move /var/backups/balik-timescaledb <the new TimescaleDB release>
 ```
 
-(with `dc="docker compose --env-file farm.env"`). Its way back on a farm is the restore of Steps 1's backup on the old
-images ([backup-and-restore.md](backup-and-restore.md)). The go-live stack workflow tests the script on the development
+(with `dc="docker compose --env-file farm.env"`). Its way back on a farm is going back on the old
+images as in "When it fails" above (so write down the moment of step 5b before the move). The go-live stack workflow tests the script on the development
 database's setup (below), not yet on a farm's stack: the first farm to move does it on a restored copy first.
 
 **One release everywhere (24.11.2026):** TimescaleDB **2.32.1**, the same image by the same digest

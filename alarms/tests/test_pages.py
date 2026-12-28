@@ -6,14 +6,17 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
+from core.dates import company_zone
 from core.models import AuditLog
 from farm.tests.helpers import role
 from sensors import bindings
 from sensors.models import AlarmEvent, AlarmRule
 from sensors.tests import make_channel, make_connection, make_device, make_format
 
+from .. import services
 from ..models import Acknowledgement, RecipientRule
 from . import NOTHING_CONNECTED, AlarmsCase
 from core.testing import delete_confirmed
@@ -52,6 +55,17 @@ class PageTests(AlarmsCase):
         self.assertContains(page, 'T-01')
         self.assertContains(page, reverse('alarms:alarm_detail', args=[self.alarm.pk]))
 
+    def test_the_list_says_from_when_it_is_and_keeps_asking_whether_the_worker_runs(self):
+        """UI-C3 (FIELD 5): an alarm list left open does not follow new alarms, and nothing on it said so."""
+        self.client.force_login(self.desk)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('alarms:alarm_list'), {'ui': look, 'state': 'all'})
+                self.assertContains(page, f'The alarms as they were at {timezone.localtime(timezone=company_zone()):%d.%m.%Y}')
+                self.assertContains(page, f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
+        self.assertContains(self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk])),
+                            f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
+
     def test_an_alarms_page_shows_its_history(self):
         self.client.force_login(self.desk)
         self.loop(minutes=1)
@@ -69,6 +83,39 @@ class PageTests(AlarmsCase):
         self.assertEqual((ack.user, ack.app, ack.device), (self.operator, 'console', ''))
         page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]))
         self.assertContains(page, 'Acknowledged')
+
+    def test_how_late_it_was_acknowledged_is_said_in_words(self):
+        """ALM-13: "0:02:49.049032 after it opened", on the page and in the activity log."""
+        services.acknowledge(self.alarm, self.desk, at=self.alarm.opened_at + timedelta(seconds=49, microseconds=49032))
+        services.acknowledge(self.alarm, self.operator, at=self.alarm.opened_at + timedelta(minutes=65, seconds=9))
+        self.client.force_login(self.desk)
+        for look in ('', '?ui=next'):
+            page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]) + look)
+            self.assertContains(page, 'from console, 49 s after it opened')
+            self.assertContains(page, 'from console, 1 h 5 min after it opened')
+        logged = [str(entry.changes) for entry in AuditLog.objects.filter(entity_type='alarm acknowledgement')]
+        self.assertTrue(any("'49 s'" in entry for entry in logged) and any("'1 h 5 min'" in entry for entry in logged), logged)
+
+    def test_a_person_the_alarm_was_sent_to_opens_and_acknowledges_it_without_any_right_and_no_other_alarm(self):
+        """ALM-8: the worker who was called got a 403 on the alarm's page and on acknowledging it."""
+        other = services.open_alarm(source='system', farm_wide=True, parameter='x', severity='critical', at=self.now,
+                                    summary='Another alarm')
+        self.client.force_login(self.operator)
+        self.assertFalse(self.operator.has_perm('alarms.view_alarm'))
+        for look in ('', '?ui=next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk]) + look)
+                self.assertContains(page, reverse('alarms:alarm_acknowledge', args=[self.alarm.pk]))
+                self.assertNotContains(page, reverse('alarms:alarm_snooze', args=[self.alarm.pk]))
+        for pk in (other.pk, 999_999):                         # there or not: the same answer
+            self.assertEqual(self.client.get(reverse('alarms:alarm_detail', args=[pk])).status_code, 403)
+            self.assertEqual(self.client.post(reverse('alarms:alarm_acknowledge', args=[pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('alarms:alarm_list')).status_code, 403)
+        self.assertEqual(self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]),
+                                          {'minutes': 10, 'reason': 'x'}).status_code, 403)
+        self.assertRedirects(self.client.post(reverse('alarms:alarm_acknowledge', args=[self.alarm.pk])),
+                             reverse('alarms:alarm_detail', args=[self.alarm.pk]))
+        self.assertEqual(Acknowledgement.objects.get().user, self.operator)
 
     def test_a_reader_not_notified_may_not_acknowledge(self):
         self.manager.groups.add(role('Alarm reader', *READER))

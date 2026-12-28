@@ -96,7 +96,7 @@
   <span class="ui-tile-label"><span class="tw:min-w-0">Rapporter som skal sendes</span></span>
   <span class="ui-tile-figure" data-figure title="4">4</span>
   <span class="tw:flex"><span class="ui-chip" data-status="warning"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-1 forsinket</span></span>
+1 forfalt</span></span>
   <span class="ui-tile-source" data-source>Rapporter kl. 10:19</span>
 </a>
 
@@ -109,9 +109,16 @@
     
     <section class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:min-w-0 tw:items-baseline tw:sm:grid-cols-[auto_minmax(0,1fr)]" aria-labelledby="attention-title">
       <h2 id="attention-title" class="tw:m-0 tw:text-h2">Trenger oppfølging</h2>
-      <p class="ui-safety tw:m-0 tw:sm:justify-self-end"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+      <div class="tw:grid tw:gap-2 tw:min-w-0 tw:sm:justify-self-end">
+
+<p class="ui-safety" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
 </svg>
-Ingen blir varslet: kritiske verdier vises her, de sendes ikke.</p>
+Ingenting sendes ennå: push-transporten er ikke tilkoblet. Alarmene utløses og listes (Selskap › Alarmer); varslene deres venter.</p>
+<p class="notice notice-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+</svg>
+Alarmene blir IKKE sjekket: ingen alarmtjeneste har kjørt her. Ingen alarm utløses og ingen varsles.</p>
+
+</div>
       
       
       <ul class="ui-sheet tw:m-0 tw:p-0 tw:list-none tw:divide-y tw:divide-hair tw:overflow-hidden tw:sm:col-span-2" role="list">
@@ -185,7 +192,7 @@ Ingen blir varslet: kritiske verdier vises her, de sendes ikke.</p>
         <li class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:py-2 tw:pr-3 tw:pl-4 tw:[box-shadow:var(--edge-warn)] tw:grid-cols-[minmax(0,1fr)_auto] tw:items-center tw:xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)_auto]" data-attention="tasks">
           <span class="tw:flex tw:col-start-1"><span class="ui-chip" data-status="warning"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
 Forfalt</span></span>
-          <span class="tw:font-semibold tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1">18 oppgaver er forsinket</span>
+          <span class="tw:font-semibold tw:min-w-0 tw:col-start-1 tw:xl:col-start-2 tw:xl:row-start-1">18 oppgaver er forfalt</span>
           <a class="ui-btn tw:min-h-8 tw:px-3 tw:text-small tw:col-start-2 tw:row-start-1 tw:row-span-2 tw:self-center tw:justify-self-end tw:xl:col-start-3 tw:xl:row-span-1 tw:coarse:min-h-12" href="#">Oppgaver</a>
         </li>
         

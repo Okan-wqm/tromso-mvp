@@ -10,6 +10,8 @@ from django.urls import reverse
 
 from core.tests_e2e_story import _saved, flashed, form_on
 
+from reports.compute.slaughter import WEEKDAYS
+
 from .story_ch04_05 import _sent
 from .story_ch09_10 import WaterHealthStory
 
@@ -46,12 +48,13 @@ class HarvestReportStory(WaterHealthStory):
         # Its fast ran to the day planned and stops there: today TT-02 has a ration again (11-G1).
         _response, _row, share = self.board(tt02)
         t.assertIsNotNone(share.ration_kg)
-        # The dialog opened from the plan starts from it: the planned day (10.12, before today; 11-G2, decided: today) and
-        # the leg to TT-03.
+        # The dialog opened from the plan starts from it: the leg to TT-03, on today, the planned day (10.12) named beside
+        # it (11-G2).
         page = admin.get(row['record_url'])
         sent = _sent(page, 'token')
-        t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('10.12.2026', str(tt03.pk),
+        t.assertEqual((sent['date'], sent['rows-0-unit'], sent['plan_item']), ('15.12.2026', str(tt03.pk),
                                                                                str(transport.pk)))
+        t.assertEqual(str(page.context['form'].fields['date'].help_text), 'Planned for 10.12.2026.')
         # It happens today: all 300 fish. TT-03's fish are held by the antibacterial until 20.12 (harvest from 21.12; chapter 10); TT-02's are
         # not: the move puts held and free fish together, so the withdrawal guard asks first. Ticked, it goes; the
         # plan is done, planned against actual: 300 fish, 300 × 60 g = 18 kg of the book.
@@ -110,7 +113,7 @@ class HarvestReportStory(WaterHealthStory):
         [said] = refused.context['form'].errors['purpose']
         t.assertTrue(said.startswith('These fish cannot be harvested for food: Not suitable for harvest — medicine '
                                      'withdrawal of B-2026-001: harvest from about 29.12.2026.'), said)
-        harvest['purpose'] = 'destruction'
+        harvest['purpose'], harvest['loss_reason'] = 'destruction', 'sick'          # and why: a loss is reported with it
         asked = admin.post(record, harvest)
         t.assertEqual(asked.status_code, 422)
         t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])
@@ -127,9 +130,11 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual(read.stock_of([tank])[tank.pk].count, 380)
 
         # 11.5 Harvested: the book against the scale. The 100 fish left the book at TT-01's average, 55 g: 5.5 kg; the
-        # scale said 5.8: 0.3 kg more, 0.3 ÷ 5.5 = 5.45 % of the book.
+        # scale said 5.8: 0.3 kg more, 0.3 ÷ 5.5 = 5.45 % of the book. They were destroyed, so they are added up as not for
+        # food, and no kilo of a harvest for food is shown (HRP-3).
         harvested = admin.get(reverse('farm:harvests'))
-        grand = harvested.context['grand']
+        t.assertIsNone(harvested.context['grand'])
+        grand = harvested.context['grand_not_food']
         t.assertEqual((grand.fish, grand.weighed_kg, grand.book_kg, grand.difference_kg, round(grand.difference_pct, 2)),
                       (100, D('5.8'), D('5.5'), D('0.3'), D('5.45')))
 
@@ -146,7 +151,7 @@ class HarvestReportStory(WaterHealthStory):
     def chapter_12(self):
         t, f = self.test, self.facts
         admin, north, tank, slaughter = f['admin'], f['north'], f['tank'], f['slaughter']
-        from farm.models import HealthEvent
+        from farm.models import HandlingPlanItem, HealthEvent
         from farm.tests.test_health import event_data
         from reports.models import Report
 
@@ -160,24 +165,35 @@ class HarvestReportStory(WaterHealthStory):
 
         # 12a.2 North set up: food fish (matfisk), reports from 1 November. On land, food fish owe the yearly stock (the
         # year 2026 is not over yet, so nothing is due for it); a land site owes no sea-lice report, so none is due for
-        # chapter 10's lice week at North (one started by hand is not refused: 12a-G7). The planned harvest of chapter 11
-        # now owes Test Slaughter AS's planned-slaughter notice for week 51 (14-20.12): due by the earlier of Thursday of
-        # the week before (10.12) and the day its fish start fasting (the 48 hours before 17.12: 15.12), but never before
-        # the day the plan was agreed, read as the day it was entered (today, 15.12): 15.12, not overdue yet.
+        # chapter 10's lice week at North (one started by hand is refused: 12a-G7). The harvest of chapter 11 owes no
+        # planned-slaughter notice, though it was planned: its fish were destroyed, nothing was slaughtered to be eaten
+        # (HRP-3). A harvest of 100 fish (5.5 kg) planned today for Thursday 17.12 owes Test Slaughter AS's notice for week
+        # 51 (14-20.12): due by the earlier of Thursday of the week before (10.12) and the day its fish start fasting (the
+        # 48 hours before 17.12: 15.12): 10.12. The plan was entered today, 15.12: the notice is late from the start, and
+        # its row says why (LAW-5: § 9a has no exception for a slaughter agreed after the Thursday).
         edit = reverse('farm:site_edit', args=[north.pk])
         _saved(t, admin.post(edit, {**form_on(admin.get(edit), 'name'), 'production_form': 'matfisk',
                                     'reports_from': '2026-11-01'}))
         listed = admin.get(reports).context
         t.assertNotIn(north, {entry.site for entry in listed['not_set_up']})
-        t.assertFalse([row for row in listed['due'] if row.kind == 'sea_lice'])
+        t.assertFalse([row for row in listed['due'] if row.kind in ('sea_lice', 'slaughter_planned')])
+        # Its first fish came on 23.11, after its reports-from date: the site was taken into use, and nobody told (12a-G8).
+        t.assertEqual([(row.kind, row.occurred_on, row.overdue) for row in listed['due']
+                       if row.kind in ('site_in_use', 'site_emptied')], [('site_in_use', date(2026, 11, 23), True)])
+        plan_new = f"{reverse('farm:handlingplanitem_create')}?kind=harvest&unit={tank.pk}&batch={f['batch'].pk}"
+        _saved(t, admin.post(plan_new, {**form_on(admin.get(plan_new), 'date'), 'date': '2026-12-17',
+                                        'planned_count': '100', 'planned_kg': '5.5', 'facility': str(slaughter.pk)}))
+        thursday = HandlingPlanItem.objects.get(kind='harvest', operation__isnull=True)
+        listed = admin.get(reports).context
         (owed,) = [row for row in listed['due'] if row.kind == 'slaughter_planned']
         t.assertEqual((owed.place, owed.period.key, owed.deadline, owed.overdue),
-                      (slaughter, '2026-W51', date(2026, 12, 15), False))
+                      (slaughter, '2026-W51', date(2026, 12, 10), True))
+        t.assertEqual(owed.note, 'TT-01 planned after the deadline of 10.12.2026: notify now, and expect Mattilsynet to ask why')
 
-        # 12a.3 The notice started from its due row: a draft, computed from the harvest plan whenever it is shown. The
-        # harvest recorded from the plan stays the plan's: 5.5 kg planned for Thursday at North, salmon, reported as a
-        # whole number, 6 kg, though the fish left on Tuesday (12a-G3, decided: the harvest's day). It cannot be filed
-        # yet: the facility has no company that files for it, and North has neither its organisation number nor its
+        # 12a.3 The notice started from its due row: a draft, computed from the harvest plan whenever it is shown: 5.5 kg
+        # planned for Thursday at North, salmon, reported as a whole number, 6 kg. It holds nothing of the fish destroyed
+        # on Tuesday, and says so, since a notice filed before would have had them. It cannot be filed yet: the facility has
+        # no company that files for it, and North has neither its organisation number nor its
         # lokalitetsnummer.
         start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
         _saved(t, admin.post(start, form_on(admin.get(start), 'contact_name')))
@@ -185,8 +201,11 @@ class HarvestReportStory(WaterHealthStory):
         shown = admin.get(reverse('reports:report_detail', args=[notice.pk])).context
         t.assertEqual(notice.period_start, date(2026, 12, 14))
         locality = shown['content']['localities'][str(north.pk)]
-        t.assertEqual((shown['content']['facility']['approval_number'], locality['species']['SAL']['thursday']),
-                      ('M123', 6))
+        t.assertEqual((shown['content']['facility']['approval_number'], locality['species']['SAL']),
+                      ('M123', {**dict.fromkeys(WEEKDAYS), 'thursday': 6}))
+        t.assertEqual(shown['content']['items'], [str(thursday.pk)])
+        t.assertIn('The fish of the planned harvest of TT-01 on 17.12.2026 did not go to food (destroyed or ensilage): it is '
+                   'not in this report; correct the notice if it was filed.', shown['warnings'])
         t.assertTrue(any('has no company that files for it' in problem for problem in shown['problems']),
                      shown['problems'])
         t.assertIn(f'{north} has no organisation number (Facility › Sites, its Reports tab).', shown['problems'])
@@ -194,9 +213,8 @@ class HarvestReportStory(WaterHealthStory):
 
         # 12a.3b A second harvest, of 50 of TT-01's fish, planned today for Tuesday 22.12 (week 52), 4.5 kg. Its notice is
         # due by Thursday of the week before, 17.12: earlier than the first day of its fast (20.12, the 48 hours before
-        # 22.12) and later than the day it was agreed (today). Its draft says Tuesday 5 kg: 4.5 rounded half up (half to
+        # 22.12). Its draft says Tuesday 5 kg: 4.5 rounded half up (half to
         # even would say 4).
-        plan_new = f"{reverse('farm:handlingplanitem_create')}?kind=harvest&unit={tank.pk}&batch={f['batch'].pk}"
         _saved(t, admin.post(plan_new, {**form_on(admin.get(plan_new), 'date'), 'date': '2026-12-22',
                                         'planned_count': '50', 'planned_kg': '4.5', 'facility': str(slaughter.pk)}))
         (later,) = [row for row in admin.get(reports).context['due'] if row.kind == 'slaughter_planned'
@@ -226,8 +244,8 @@ class HarvestReportStory(WaterHealthStory):
         # 12a.5 The notice, started from its row and filed. It is not ready: it does not say when the disease was found,
         # and North lacks its two numbers. Recorded as filed through Altinn with no receipt, it is refused ("Give the
         # receipt …", checked before readiness); as phoned in at once, it is recorded all the same, with no receipt and
-        # its problems kept in the log ("Not ready when filed"), frozen as it was shown, not late (a notice owed at once
-        # has no deadline: 12a-G4). The notice is then no longer due, and the event no longer asks to notify Mattilsynet.
+        # its problems kept in the log ("Not ready when filed"), frozen as it was shown, not late (owed at once, and
+        # told within the day: 12a-G4). The notice is then no longer due, and the event no longer asks to notify Mattilsynet.
         start = f"{reverse('reports:report_create')}?{'&'.join(f'{key}={value}' for key, value in owed.start_query.items())}"
         _saved(t, admin.post(start, form_on(admin.get(start), 'contact_name')))
         notice = Report.objects.get(kind='disease')
@@ -243,7 +261,7 @@ class HarvestReportStory(WaterHealthStory):
         t.assertIn('Recorded as filed. What was filed is kept as it is.', flashed(filed))
         notice.refresh_from_db()
         t.assertEqual((notice.channel, notice.reference, notice.filed_late, notice.deadline_on),
-                      ('telephone', '', False, None))
+                      ('telephone', '', False, date(2026, 12, 15)))
         t.assertEqual(notice.snapshot.content_sha256, filing['content_sha256'])
         # the filing's one entry, found by what it says
         (logged,) = [entry.changes['Not ready when filed'][1] for entry in self.entries('regulatory report',
@@ -256,13 +274,18 @@ class HarvestReportStory(WaterHealthStory):
         # 12a.6 Rights: the operator's role does not reach the reports.
         t.assertEqual(f['operator_browser'].get(reports).status_code, 403)
 
-        # 12a.7 Wednesday 16.12: the planned-slaughter notice of week 51, due 15.12 and still a draft, is overdue; week
+        # 12a.7 Wednesday 16.12: the planned-slaughter notice of week 51, due 10.12 and still a draft, is overdue; week
         # 52's, due 17.12, is not.
         self.travel(datetime(2026, 12, 16, 7, 0, tzinfo=UTC))
         self.signs_in_again()                  # more than 8 hours since the last page (core-fixes-4's 7-G9)
         owed = {row.period.key: (row.deadline, row.overdue) for row in admin.get(reports).context['due']
                 if row.kind == 'slaughter_planned'}
-        t.assertEqual(owed, {'2026-W51': (date(2026, 12, 15), True), '2026-W52': (date(2026, 12, 17), False)})
+        t.assertEqual(owed, {'2026-W51': (date(2026, 12, 10), True), '2026-W52': (date(2026, 12, 17), False)})
+        # Thursday's harvest is called off: week 51 owes nothing any more, and TT-01 fasts for Tuesday's alone.
+        edit = reverse('farm:handlingplanitem_edit', args=[thursday.pk])
+        _saved(t, admin.post(edit, {**form_on(admin.get(edit), 'date'), 'cancelled_reason': 'Test: inside the withdrawal'}))
+        t.assertEqual([row.period.key for row in admin.get(reports).context['due'] if row.kind == 'slaughter_planned'],
+                      ['2026-W52'])
 
         f.update(slaughter_notice=Report.objects.get(kind='slaughter_planned', period_start=date(2026, 12, 14)),
                  suspected=suspected, disease_notice=notice)
@@ -292,7 +315,8 @@ class HarvestReportStory(WaterHealthStory):
         # g ÷ 480 = 55.37208 g. On 15.12 the day's stock lines come before its meals: the 100 fish harvested left at
         # 55.37208 g, and the morning's 0.094 kg (the board's 26.57860 kg × 1.42149 %, the profile's 10.21488 °C at that
         # weight, ÷ 4 meals = 0.0944529 kg, to the gram; it was 0.100 at the 11.0 °C held before core-fixes-5) grew the
-        # 380 that stayed by 89.3 g: (380 × 55.37208 + 89.3) ÷ 380 = 55.6071 g (11-G7). No target yet: the row plans
+        # 380 that stayed by 89.3 g: (380 × 55.37208 + 89.3) ÷ 380 = 55.6071 g (11-G7: one meal is under the 380's own
+        # day's ration, 0.2991 kg, so it is counted theirs, farm/feeding/order.py). No target yet: the row plans
         # nothing ahead.
         row = row_of(tank)
         t.assertEqual((row['share'].count, round(row['forecast'].now_g, 4), row['plan'], row['forecast'].planned),
@@ -311,16 +335,17 @@ class HarvestReportStory(WaterHealthStory):
         # 0.3005689 × 0.95 ÷ 380 = 0.7514 g, to 56.3585 g; and so on each day, 95 % eaten, FCR 1.00. 17.12: 10.2543 °C,
         # 57.1217 g; 18.12: 57.8969 g; 19.12: 58.6843 g. 20, 21 and 22.12 are the fast of the harvest planned for 22.12
         # (48 hours before its day, and the day itself): no feed, no growth. 23.12: 59.4841 g, the target reached. Feed to
-        # it 0.3006 + 0.3053 + 0.3101 + 0.3150 + 0.3199 = 1.5508 kg; FCR on feed given and economic FCR 1 ÷ 0.95 = 1.0526
-        # (no deaths expected). Plan harvest starts on that day: 380 fish × 59 g = 22.420 kg.
+        # it 0.3006 + 0.3053 + 0.3101 + 0.3150 + 0.2778 (330 fish: 50 leave on 22.12, 11-G6) = 1.5087 kg; FCR on feed given and economic FCR 1 ÷ 0.95 = 1.0526
+        # (no deaths expected). Plan harvest offers 29.12, when the bath's withdrawal is over: 380 fish × 59 g = 22.420 kg.
         row = row_of(tank)
         forecast = row['forecast']
         t.assertEqual((forecast.day, round(forecast.curve.feed_kg, 4), round(forecast.curve.economic_fcr, 4),
                        round(forecast.curve.fcr_on_feed_given, 4)),
-                      (date(2026, 12, 23), D('1.5508'), D('1.0526'), D('1.0526')))
+                      (date(2026, 12, 23), D('1.5087'), D('1.0526'), D('1.0526')))
         t.assertEqual(row['forecast_said']['lines'][0], 'target on 23.12.2026, on the temperature profile Test salmon water')
         t.assertEqual((row['prefill']['planned_count'], row['prefill']['planned_kg']), (380, D('22.420')))
-        t.assertIn('date=2026-12-23', row['plan_harvest_url'])       # inside the bath's withdrawal (11-G5)
+        # the target is reached inside the bath's withdrawal: offered from the day the fish may be harvested (11-G5)
+        t.assertIn('date=2026-12-29', row['plan_harvest_url'])
         # TT-03's fish of the batch are past 59 g already (200 at 75 g and 300 at 60 g in the book): target reached.
         t.assertTrue(row_of(tt03)['forecast_said']['reached_already'])
         # the feed plan's line under the list, for who may read the store
@@ -351,9 +376,9 @@ class HarvestReportStory(WaterHealthStory):
         t.assertEqual((line.on_hand, line.runs_out, line.order_by, line.lead.days, line.status, line.expired_kg,
                        line.expiring[1]),
                       (D('2089.682'), None, None, 3, 'warning', D(20), date(2026, 12, 20)))
-        # counted for 380 fish after 22.12, though 50 are planned to leave that day (11-G6)
+        # the 50 fish planned to leave on 22.12 are not fed after it (11-G6): 5.0474 less 50/380 of the 3.8165 kg from 23.12 on
         (eater,) = [each for each in line.eaters if each.stay.unit == tank]
-        t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('5.0474'), date(2026, 12, 16), date(2027, 1, 2)))
+        t.assertEqual((round(eater.kg, 4), eater.first, eater.last), (D('4.5452'), date(2026, 12, 16), date(2027, 1, 2)))
         t.assertEqual({each.stay.unit for each in line.eaters}, {tank, tt03})
         drill = reverse('inventory:feed_plan_line', args=[north.pk, f['grower'].pk])
         t.assertEqual(admin.get(drill).context['line'].on_hand, D('2089.682'))

@@ -13,10 +13,14 @@ migrations 0004 and 0007).
   by hand).
   `unbind_device` takes the device out of the water (storage, calibration): its readings are still stored, and belong
   to no place until it is placed again.
+- A move, an end or a device move dated before closed probe days of the channel leaves those days counting its readings
+  as the water of the place it left (MON-V1, 27.12.2026: a withdrawal there can end too early, and nobody was told):
+  `closed_days_left` names them, the person goes on past exactly them, and it is logged as critical. Never blocked.
 - `clock`: the clock a moment of a binding is typed and shown on: the place's site, else the device's.
 
 The rules a move checks are in one place, `refusals`: the kind of place a channel's quantity goes to (owner rule A1),
 one primary and one backup per place and quantity, a channel moved alone stays at its device's site."""
+import hashlib
 from dataclasses import dataclass
 from itertools import groupby
 
@@ -28,9 +32,10 @@ from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
 from core.models import AuditLog
-from farm.models import Equipment, SamplingPoint, System, Tank
+from farm.models import Equipment, ProbeDay, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import owner_key, site_of
+from farm.water import parameters
 from farm.water.read import middle_points
 
 from . import alarms
@@ -87,6 +92,28 @@ def _check_moment(at, current):
         raise ValidationError({'valid_from': refusal})
 
 
+def _clash(place, role, channel, start, end=None, moving=()):
+    """'' or why `channel` cannot be the `role` channel of its quantity at `place` from `start` to `end` (None: open): another
+    channel is, some of that time. `moving`: channels that leave the place then."""
+    found = (Binding.objects.filter(**{kind_of(place): place}, role=role, channel__quantity=channel.quantity)
+             .exclude(channel__in=[channel.pk, *[each.pk for each in moving]])
+             .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start)).select_related('channel__device'))
+    clash = (found if end is None else found.filter(valid_from__lt=end)).first()
+    if clash is None:
+        return ''
+    return _('%(target)s already has a %(role)s %(quantity)s channel then: %(channel)s.') % {
+        'target': place, 'role': clash.get_role_display().lower(), 'quantity': channel.quantity_info.label,
+        'channel': clash.channel}
+
+
+def end_refusal(binding, end):
+    """'' or why the binding cannot end at `end` (None: it still holds): before it began, or over the time another channel
+    holds its place (the database refuses both: chk_sensors_binding_period, trg_sensors_binding_rules)."""
+    if end is not None and end <= binding.valid_from:
+        return _('The end comes after the start.')
+    return _clash(binding.target, binding.role, binding.channel, binding.valid_from, end)
+
+
 def refusals(channel, place, role, at, moving=(), alone=True):
     """[(field, message)]: why `channel` cannot be bound to `place` (a sampling point, a system or a piece of equipment)
     as `role` from `at`. `moving`: the channels moved with it, whose bindings end then; `alone`: the channel moves without
@@ -101,14 +128,84 @@ def refusals(channel, place, role, at, moving=(), alone=True):
     if alone and site is not None and site.pk != channel.device.site_id:
         found.append(('target', _('%(device)s is at %(site)s: a channel goes to another site with its whole device '
                                   '(Move device).') % {'device': channel.device, 'site': channel.device.site}))
-    clash = (Binding.objects.filter(**{kind: place}, role=role, channel__quantity=channel.quantity)
-             .exclude(channel__in=[channel.pk, *[each.pk for each in moving]])
-             .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=at)).select_related('channel__device').first())
-    if clash is not None:
-        found.append(('role', _('%(target)s already has a %(role)s %(quantity)s channel then: %(channel)s.') % {
-            'target': place, 'role': clash.get_role_display().lower(), 'quantity': channel.quantity_info.label,
-            'channel': clash.channel}))
+    # Its open binding ends at `at` (`_moment_refusal`); one that ended later than that holds the time the move would take.
+    past = (Binding.objects.filter(channel=channel, valid_to__gt=at).order_by('-valid_to')
+            .select_related('channel__device__site').first())
+    if past is not None:
+        found.append(('valid_from', _('The channel was at %(place)s until %(moment)s: a move starts then or later.') % {
+            'place': past.target,
+            'moment': formats.date_format(timezone.localtime(past.valid_to, clock(channel.device, past.target)),
+                                          'DATETIME_FORMAT')}))
+    clash = _clash(place, role, channel, at, moving=moving)
+    if clash:
+        found.append(('role', clash))
     return found
+
+
+# ---- closed probe days a binding's end leaves behind (MON-V1) --------------------------------------------------
+CLOSED_DAYS_ACK = 'closed_days_ack'                  # the box a dialog carries for them, and the refusal's field
+
+
+@dataclass(frozen=True)
+class ClosedDaysLeft:
+    """The closed days (farm.ProbeDay, live and counting) that hold a channel's readings of after its binding's end: the
+    degree-days go on counting them as the water of the place it left. A closed day does not change by itself, so the
+    person is told and asked, never stopped (`fingerprint`: the box's value, what exactly was shown)."""
+    rows: tuple = ()
+
+    def __bool__(self):
+        return bool(self.rows)
+
+    @property
+    def fingerprint(self):
+        return hashlib.sha256(','.join(str(row.pk) for row in self.rows).encode()).hexdigest()[:16] if self.rows else ''
+
+    @property
+    def places(self):
+        """'T-01 › Middle: 22.12.2026 to 25.12.2026 (4 days); …'."""
+        found = {}
+        for row in self.rows:
+            found.setdefault(str(row.point or row.system), []).append(row.day)
+        return '; '.join((_('%(place)s: %(first)s to %(last)s (%(count)d days)') if len(days) > 1 else '%(place)s: %(first)s') % {
+            'place': place, 'first': formats.date_format(days[0], 'SHORT_DATE_FORMAT'),
+            'last': formats.date_format(days[-1], 'SHORT_DATE_FORMAT'), 'count': len(days)}
+            for place, days in found.items())
+
+    @property
+    def said(self):
+        return _('Closed days that hold its readings from after that time: %(places)s. They stay as they are and go on '
+                 'counting as the water there, so a withdrawal of the fish there can end too early. Have them corrected '
+                 'afterwards (manage.py probe_days correct).') % {'places': self.places}
+
+
+def closed_days_left(ends):
+    """ClosedDaysLeft of `ends`, [(binding, the moment it ends at, where its channel goes then or None)]: the closed days of
+    its channel at its place from the day of that moment on, up to the day it ended before (a binding already over). None
+    for a channel that stays at the place (another role)."""
+    wanted = Q()
+    for binding, at, to in ends:
+        if binding is None or at is None or binding.channel.quantity != parameters.TEMPERATURE or not (
+                binding.point_id or binding.system_id) or binding.target == to:
+            continue
+        zone = clock(binding.channel.device, binding.target)
+        here = Q(channel_no=binding.channel.channel_no, point=binding.point_id, system=binding.system_id,
+                 day__gte=timezone.localtime(at, zone).date())
+        if binding.valid_to is not None:
+            here &= Q(day__lte=timezone.localtime(binding.valid_to, zone).date())
+        wanted |= here
+    if not wanted:
+        return ClosedDaysLeft()
+    return ClosedDaysLeft(tuple(ProbeDay.objects.filter(wanted, voided_at__isnull=True, counts=True)
+                                .select_related('point__unit', 'point__system', 'point__equipment', 'system')
+                                .order_by('day', 'pk')))
+
+
+def _asked_closed_days(ends, seen):
+    """The ClosedDaysLeft of a write, refused until the person has gone on past exactly them (`seen`)."""
+    left = closed_days_left(ends)
+    if left and seen != left.fingerprint:
+        raise ValidationError({CLOSED_DAYS_ACK: left.said})
+    return left
 
 
 def _close(user, binding, at):
@@ -125,9 +222,19 @@ def _start(user, channel, at, role, note, place):
                                   updated_by=user, **{kind_of(place): place})
 
 
-def _record_channel(user, channel, before, after):
+def _record_channel(user, channel, before, after, left=ClosedDaysLeft()):
     with audit.source_language():
-        audit.record(user, AuditLog.Action.UPDATE, channel, {LABEL: [_target_label(before), _target_label(after)]})
+        audit.record(user, AuditLog.Action.UPDATE, channel, {
+            LABEL: [_target_label(before), _target_label(after)], **closed_days_logged(left)}, severity=severity_of(left))
+
+
+def closed_days_logged(left):
+    return {str(_('Closed days left as they are')): [None, left.places]} if left else {}
+
+
+def severity_of(left):
+    """Going on past the closed days a move leaves is logged as critical, as every warning that protects fish or food."""
+    return AuditLog.Severity.CRITICAL if left else AuditLog.Severity.NORMAL
 
 
 def _lock_device(device):
@@ -142,9 +249,10 @@ def _lock_channel(channel):
     return Channel.objects.select_for_update(of=('self',)).select_related('device__site').get(pk=channel.pk)
 
 
-def move(user, channel, at, role=Binding.Role.PRIMARY, note='', **target):
+def move(user, channel, at, role=Binding.Role.PRIMARY, note='', closed_days_ack='', **target):
     """Binds `channel` from `at` to one target (point=, system= or equipment=), closing its open binding there. Returns the
-    new binding."""
+    new binding. A time before a closed day of the channel at the place it leaves is asked about (`_asked_closed_days`)
+    and logged as critical, never blocked."""
     access.require(user, BIND)
     (place,) = target.values()
     with transaction.atomic():
@@ -154,15 +262,16 @@ def move(user, channel, at, role=Binding.Role.PRIMARY, note='', **target):
         refused = refusals(channel, place, role, at)
         if refused:
             raise ValidationError({field: message for field, message in refused})
+        left = _asked_closed_days([(current, at, place)], closed_days_ack)
         if current is not None:
             _close(user, current, at)
         binding = _start(user, channel, at, role, note, place)
-        _record_channel(user, channel, current, binding)
+        _record_channel(user, channel, current, binding, left)
     return binding
 
 
-def unbind(user, channel, at):
-    """Ends the channel's open binding at `at`; nothing to end is said."""
+def unbind(user, channel, at, closed_days_ack=''):
+    """Ends the channel's open binding at `at`; nothing to end is said; its closed days as `move` asks."""
     access.require(user, BIND)
     with transaction.atomic():
         channel = _lock_channel(channel)
@@ -170,8 +279,9 @@ def unbind(user, channel, at):
         if current is None:
             raise ValidationError(_('The channel is not bound anywhere now.'))
         _check_moment(at, current)
+        left = _asked_closed_days([(current, at, None)], closed_days_ack)
         _close(user, current, at)
-        _record_channel(user, channel, current, None)
+        _record_channel(user, channel, current, None, left)
     return current
 
 
@@ -251,9 +361,9 @@ def plan_device(device, target, at, role=Binding.Role.PRIMARY):
             if step.moves or step.current is not None]
 
 
-def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note=''):
+def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note='', closed_days_ack=''):
     """Moves every channel of the device from `at` to `target` (None: out of the water, `unbind_device`), all or nothing.
-    Returns the steps."""
+    Returns the steps. Closed days it leaves are asked about as `move` asks."""
     access.require(user, BIND)
     with transaction.atomic():
         device = _lock_device(device)
@@ -266,6 +376,7 @@ def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note=''):
             raise ValidationError(_('The device is not placed anywhere now.'))
         if target is not None and not any(step.moves for step in steps):
             raise ValidationError(_('The device has no channel to place.'))
+        left = _asked_closed_days([(step.current, at, step.place) for step in steps], closed_days_ack)
         for step in steps:
             if step.current is not None:
                 _close(user, step.current, at)
@@ -283,14 +394,15 @@ def move_device(user, device, at, target, role=Binding.Role.PRIMARY, note=''):
                 _record_channel(user, step.channel, step.current, step.binding)
                 changes[f'{LABEL} ({step.channel.code})'] = [_target_label(step.current), _target_label(step.binding)]
         with audit.source_language():
-            audit.record(user, AuditLog.Action.UPDATE, device, changes)
+            audit.record(user, AuditLog.Action.UPDATE, device, {**changes, **closed_days_logged(left)},
+                         severity=severity_of(left))
     return steps
 
 
-def unbind_device(user, device, at):
+def unbind_device(user, device, at, closed_days_ack=''):
     """Takes the device out of the water from `at`: every open binding of its channels ends then."""
     access.require(user, BIND)
-    return move_device(user, device, at, None)
+    return move_device(user, device, at, None, closed_days_ack=closed_days_ack)
 
 
 # ---- where devices are -------------------------------------------------------------------------------------

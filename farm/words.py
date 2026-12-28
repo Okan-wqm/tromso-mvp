@@ -34,6 +34,9 @@ BETWEEN_TWO_BANDS_THE_FCR = _('Each band’s FCR, uneaten share and SFR sit at t
                               'edge; with “Step at the band edge” it is the fish’s own band’s. The rule is chosen '
                               'per quantity on the General tab. The FCR on feed given is the FCR divided by the share '
                               'eaten.')
+A_BAND_OF_ZERO_BESIDE_ANOTHER = _('A band with 0 % at a temperature gives nothing only with “Step at the band edge”: with “Smooth '
+                                  'between bands” fish between its middle and the next band’s still get part of that '
+                                  'band’s SFR.')
 VALUES_USED_OVER_THE_WEIGHT = _('Values used over the fish’s weight')
 THE_VALUES_THE_TABLE_GIVES = _('What the stored table gives fish of each weight, worked out by the rule the rations and '
                                'the production plan use: at each band’s lower weight and at the weight where the '
@@ -188,6 +191,13 @@ NO_HARVEST_RECORDED_YET = _('No harvest recorded yet')
 A_HARVEST_IS_RECORDED_FROM_ITS_UNIT = _('A harvest is recorded from its unit’s drawer on Production units, or '
                                         'from its plan.')
 HANDLING_WARNING_ACKNOWLEDGED = _('Handling warning acknowledged')
+# An operation gone on with although a listed disease was suspected or confirmed at its site (LAW-3).
+MOVED_LISTED_DISEASE = _('Moved although a listed disease is suspected or confirmed')
+NO_PERMISSION_GIVEN = _('No permission from Mattilsynet was given.')
+PAPERWORK_MISSING = _('Paperwork missing')
+COMPLETE_THE_PAPERWORK = _('Complete the paperwork')
+TAKE_FROM_THE_STORE = _('Take from the store')
+WHERE_THE_MEDICINE_CAME_FROM = _('Where the medicine came from')
 UNACCOUNTED_LOSS = _('Unaccounted loss')
 TRANSPORT = _('Transport')
 ALL_SLAUGHTER_FACILITIES = _('All slaughter facilities')
@@ -256,6 +266,7 @@ STOCKED = _('Stocked')
 WEIGHED = _('Weighed')
 HARVESTED_OUT = _('Harvested out')
 DOWNLOAD_EVERY_DAY_CSV = _('Download every day (CSV)')
+FOR_EXCEL = _('For Excel')
 BACK_TO_PRODUCTION_PLANS = _('Back to Production plans')
 NO_DAY_IS_PLANNED = _('No day is planned.')
 THE_PLAN_AHEAD_COUNTS = _('Every day of the plan counts the day’s ration as given. A past day is never planned: the '
@@ -288,6 +299,7 @@ BATCHES_AND_WITHDRAWAL = _('Batches and withdrawal')
 PRESCRIPTION = _('Prescription')
 WHAT_WAS_GIVEN = _('What was given')
 PER_BATCH = _('Per batch')
+NOT_FOR_FOOD = _('Not for food (destroyed or ensilage)')
 ADD_UNIT = _('Add unit')
 CHOOSE_THE_UNIT_THAT_WAS_FED = _('Choose the unit that was fed.')
 NO_UNIT_HOLDS_FISH_A_FEEDING_NEEDS = _('No unit holds fish: a feeding needs fish in its unit.')
@@ -342,7 +354,7 @@ SIGNS = _('Signs')
 MATTILSYNET = _('Mattilsynet')
 EXAMINED_BY = _('Examined by')
 DEATHS = _('Deaths')
-CLOSED = _('Closed')
+CLOSED = pgettext_lazy('health event', 'Closed')
 ALL_KINDS = _('All kinds')
 OPEN_AND_CLOSED = _('Open and closed')
 A_LISTED_DISEASE_IS_SUSPECTED_OR_CONFIRMED = _('A listed disease is suspected or confirmed and Mattilsynet has '
@@ -382,3 +394,5 @@ def sfr_at(temperature):
     """A feeding table's SFR column (`temperature` as it is said, e.g. 8 °C)."""
     from django.utils.translation import gettext
     return gettext('SFR at %(temperature)s') % {'temperature': temperature}
+# A total of the units' biomass that is not the book's alone (farm.stock.read.held_together).
+ESTIMATED_SINCE = _('estimated: the feed since the last measured weight counted')

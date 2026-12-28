@@ -7,7 +7,8 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TransactionTestCase
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from core.models import AuditLog, Profile
 from core.testing import DialogPages, NoMidnightInside, one_moment
@@ -18,10 +19,11 @@ from farm.tests.helpers import may_record
 from farm.tests.test_protocols import ProtocolTestCase
 
 from .. import read, services
-from ..models import Experiment, ReplicateUnit
+from ..models import Experiment, ExperimentShare, ReplicateUnit
 from . import D
 from .test_overview import RanTrialCase
-from .test_pages import person
+from .test_pages import STUDENT, person
+from .test_start import StartTestCase
 
 
 def message_of(error):
@@ -81,6 +83,20 @@ class ReleaseTests(AmendTestCase):
         row = self.row(2)
         self.assertEqual([cell.last for cell in row.cells], [self.day(1)])
         self.assertEqual((row.conversion.feed_kg, row.conversion.gain_kg), (26, 30))      # to the weighing of its last day
+
+    def test_a_diet_row_that_ended_before_needs_nothing_done_and_the_tank_leaves(self):
+        """EXP-3: someone ended the tank's assignment on Assignments when the pump failed; the release and the replacement
+        were then refused ("The row ends on ... already"), and the tank stayed booked to the end."""
+        for tank, leave in ((self.tanks[1], lambda: self.release(self.tanks[1], last_day=self.today)),
+                            (self.tanks[0], lambda: self.replace(self.tanks[0], self.tanks[4],
+                                                                 from_day=self.today + timedelta(days=1)))):
+            with self.subTest(tank=tank.code):
+                assignments.end(self.user, self.assignment(tank), self.day(1))
+                version = self.assignment(tank).version
+                leave()
+                self.assertEqual(self.placed(tank).until_on, self.today)
+                self.assertEqual((self.assignment(tank).valid_until, self.assignment(tank).version), (self.day(1), version))
+        self.assertEqual(self.assignment(self.tanks[4]).valid_from, self.today + timedelta(days=1))
 
     def test_what_may_not_be_released_and_nothing_is_written(self):
         cases = [
@@ -250,6 +266,100 @@ class ReplaceTests(AmendTestCase):
         self.assertEqual(self.placed(self.tanks[0]).until_on, self.end)
 
 
+class DietMovedBeforeItBeganTests(StartTestCase):
+    """EXP-V2: a trial started ahead of its day 0, whose diet's first day was moved on the Assignments page (allowed before
+    it begins): the row was looked for by its first day, not found, and ran on in the tank that had left."""
+
+    days_ago = -6
+
+    def stock(self, unit=None, days_ago=10, **fields):
+        return super().stock(unit, days_ago=max(days_ago, 0), **fields)            # stocked today, day 0 to come
+
+    def setUp(self):
+        super().setUp()
+        may_record(self.user)
+        self.start()
+        self.trial.refresh_from_db()
+
+    def test_the_rows_of_the_days_given_up_end_or_go(self):
+        begun, ahead = self.tanks[0], self.tanks[1]
+        # one row begins inside the days the tank keeps, the other only in the days it gives up
+        ProtocolAssignment.objects.filter(unit=begun).update(valid_from=self.first + timedelta(days=1))
+        ProtocolAssignment.objects.filter(unit=ahead).update(valid_from=self.first + timedelta(days=9))
+        last = self.first + timedelta(days=3)
+        for tank in (begun, ahead):
+            services.release_unit(self.user, ReplicateUnit.objects.get(unit=tank), last, 'The pump failed',
+                                  Experiment.objects.get(pk=self.trial.pk).version)
+        self.assertEqual(ProtocolAssignment.objects.get(unit=begun).valid_until, last)
+        self.assertFalse(ProtocolAssignment.objects.filter(unit=ahead).exists())
+        self.assertEqual(ProtocolAssignment.objects.filter(unit=self.tanks[2]).get().valid_until, self.end)
+
+    def amend(self, call, tank, *args):
+        with translation.override('en'):
+            return call(self.user, ReplicateUnit.objects.get(unit=tank), *args, 'The pump failed',
+                        Experiment.objects.get(pk=self.trial.pk).version)
+
+    def test_another_tank_takes_the_whole_place_before_its_first_day(self):
+        # EXP-V3: the tank stayed booked although nothing had happened in it, and neither dialog let it go before day 0
+        leaving, coming = self.tanks[0], self.tanks[4]
+        old = ReplicateUnit.objects.get(unit=leaving)
+        services.replace_unit(self.user, old, coming, self.first, 'The pump failed',
+                              Experiment.objects.get(pk=self.trial.pk).version)
+        new = ReplicateUnit.objects.get(unit=coming)
+        self.assertEqual((new.replicate_id, new.from_on, new.until_on), (old.replicate_id, self.first, self.end))
+        kept = ReplicateUnit.all_objects.get(pk=old.pk)                                # kept, with why, and out of the way
+        self.assertEqual((kept.is_deleted, kept.left_reason, kept.deleted_by, kept.from_on, kept.until_on),
+                         (True, 'The pump failed', self.user, self.first, self.end))
+        self.assertFalse(ProtocolAssignment.objects.filter(unit=leaving).exists())
+        self.assertEqual([(row.valid_from, row.valid_until) for row in ProtocolAssignment.objects.filter(unit=coming)],
+                         [(self.first, self.end)])
+        self.assertEqual([cell.unit.code for cell in read.cells(self.trial) if cell.replicate.pk == old.replicate_id],
+                         [coming.code])
+        entry = AuditLog.objects.filter(entity_id=str(self.trial.pk), changes__has_key='Reason it left').get()
+        self.assertIn(leaving.code, entry.changes['Places'][0])
+        self.assertNotIn(leaving.code, entry.changes['Places'][1])
+        # free again, for another experiment too: the place it left can be booked
+        services.replace_unit(self.user, new, leaving, self.first, 'It works again',
+                              Experiment.objects.get(pk=self.trial.pk).version)
+        self.assertEqual(ReplicateUnit.objects.get(unit=leaving).from_on, self.first)
+
+    def test_a_release_before_the_first_day_says_the_two_ways(self):
+        with self.assertRaises(ValidationError) as caught:
+            self.amend(services.release_unit, self.tanks[0], self.today)
+        with translation.override('en'):
+            day = date_format(self.first, 'DATE_FORMAT')
+        self.assertEqual(message_of(caught), [
+            f'The tank comes into the experiment on {day}: give that day as its last and it is free from the day after, or '
+            f'replace it with another tank from its first day.'])
+        with self.assertRaises(ValidationError) as caught:
+            self.amend(services.replace_unit, self.tanks[0], self.tanks[4], self.today)
+        self.assertEqual(message_of(caught), [
+            f'The tank comes into the experiment on {day}: the new tank takes its place from that day, or a later one.'])
+
+    def test_the_database_takes_a_placement_back_only_before_its_first_day_and_nothing_else_with_it(self):
+        from django.db import connection
+        from .. import sealing
+        row = ReplicateUnit.objects.get(unit=self.tanks[0])
+        for change in ({'is_deleted': True, 'until_on': self.first}, {'is_deleted': True, 'from_on': self.today}):
+            with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
+                ReplicateUnit.objects.filter(pk=row.pk).update(**change, deleted_at=timezone.now())
+        self.assertGreater(row.from_on, sealing.today(self.trial.site))
+        with connection.cursor() as cursor:                                             # its first day has come: never again
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')    # a table with pending deferred checks cannot be altered
+            cursor.execute('ALTER TABLE experiment_replicate_units DISABLE TRIGGER trg_experiment_replicate_units_frozen')
+            ReplicateUnit.objects.filter(pk=row.pk).update(from_on=self.today)
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+            cursor.execute('ALTER TABLE experiment_replicate_units ENABLE TRIGGER trg_experiment_replicate_units_frozen')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ReplicateUnit.objects.filter(pk=row.pk).update(is_deleted=True, deleted_at=timezone.now())
+
+    def test_the_dialogs_offer_the_first_day_while_it_is_ahead(self):
+        row = ReplicateUnit.objects.get(unit=self.tanks[0])
+        for route, field in (('experiment_release', 'last_day'), ('experiment_replace', 'from_day')):
+            page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk, row.pk]))
+            self.assertEqual(page.context['form'][field].value(), self.first)
+
+
 class EndAssignmentTests(ProtocolTestCase):
     """farm/feeding/assignments.end, the row the experiment ends, with the farm's own rule for a row that has started."""
 
@@ -309,6 +419,19 @@ class AmendPageTests(AmendTestCase):
         self.release(self.tanks[1])
         page = self.client.get(self.data_url)
         self.assertNotContains(page, f'href="{self.release_url}"')            # it has left: nothing more to do to it
+
+    def test_a_person_with_a_share_of_the_data_is_not_offered_what_answers_403(self):
+        """EXP-12: Edit in their role and a share of the data; only the team amends (`experiments.sealing.in_team`)."""
+        grantee = person('grantee', *STUDENT)
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='sealed')
+        ExperimentShare.objects.create(experiment=self.trial, user=grantee, part='data', reason='The partner reads it',
+                                       valid_until=timezone.now() + timedelta(days=5))
+        self.client.force_login(grantee)
+        self.assertEqual(self.client.get(self.release_url).status_code, 403)
+        page = self.client.get(self.data_url)
+        self.assertContains(page, 'T-02')
+        self.assertNotContains(page, self.release_url)
+        self.assertNotContains(page, self.replace_url)
 
     def test_the_dialogs_show_the_tank_and_the_days_and_ask_for_the_reason(self):
         page = self.client.get(self.release_url, headers={'X-Modal': '1'})

@@ -22,14 +22,17 @@ What follows from it:
   dc run --rm --no-deps release python manage.py erase_stranger_address <address> ...
   ```
   (`erase_stranger_address` sets the log's trigger aside inside its transaction, which needs the table's owner;
-  `docs/erasure.md`.) Every other product command (README, Management commands) runs as the app role:
+  `docs/erasure.md`. So does migration farm 0066, which the release runs as the owner: it seals the withdrawal warnings
+  the log kept as plain words, setting the trigger aside in a transaction of its own before its updates and back in
+  one of its own after them, whatever happened; on a database with no such entry it touches nothing.) Every other product command (README, Management commands) runs as the app role:
   `dc run --rm manage python manage.py <command>`.
 - `manage.py sensors_ingest_role` is a development tool on a farm's server: the ingest's role signs in with the
   password `roles.sql` gave it.
-- **The append-only tables** (the activity log, the alarms' history, the withdrawal acknowledgements, the filed reports'
-  snapshots) are refused `UPDATE` and `DELETE` by the app role's rights as well as by their triggers (grants.sql). One
-  exception: `alarms` keeps `UPDATE`, because the alarm service locks an alarm's row (`SELECT ... FOR UPDATE`, which
-  needs it); its trigger still refuses every change. `check-roles.sh` tries them.
+- **The append-only tables** (the activity log, who opened what, the alarms' history and shelving, the withdrawal
+  acknowledgements, the filed reports' snapshots) are refused `UPDATE` and `DELETE` by the app role's rights as well
+  as by their triggers (grants.sql). One exception: `alarms` keeps `UPDATE`, because the alarm service locks an
+  alarm's row (`SELECT ... FOR UPDATE`, which needs it); its trigger still refuses every change. `check-roles.sh` tries
+  them.
 - **The alarms' queues** (`alarm_open`, the open alarms; `alarm_unmirrored_events`, the sensor events still to mirror)
   are written only by their triggers, whose functions run as the owner (SECURITY DEFINER,
   `core.operations.DefinerTrigger`); the app role may read them, never write them (grants.sql). So that

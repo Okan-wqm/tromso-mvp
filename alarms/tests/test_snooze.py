@@ -11,9 +11,10 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connection, transaction
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
-from core.models import AuditLog
+from core.models import AuditLog, Profile
 from farm.tests.helpers import role
 
 from .. import outbox, read, services
@@ -43,6 +44,40 @@ class SnoozeCase(AlarmsCase):
 
     def snooze(self, minutes=60, reason='Probe being cleaned', at=1, alarm=None):
         return services.shelve(alarm or self.alarm, self.snoozer, minutes, reason, at=self.at(at))
+
+
+class SnoozeListTests(SnoozeCase):
+    def test_the_page_says_each_snoozes_state_in_both_looks(self):
+        """ALM-7: the new look answered 500 from the moment a snooze had run out."""
+        services.shelve(self.alarm, self.snoozer, 5, 'ran out', at=timezone.now() - timedelta(minutes=10))
+        early = services.open_alarm(source='system', farm_wide=True, parameter='early', severity='critical',
+                                    at=self.now, summary='Ended early')
+        services.shelve(early, self.snoozer, 60, 'early', at=timezone.now() - timedelta(minutes=10))
+        services.unshelve(early, self.snoozer, at=timezone.now() - timedelta(minutes=5))
+        running = services.open_alarm(source='system', farm_wide=True, parameter='running', severity='critical',
+                                      at=self.now, summary='Still snoozed')
+        services.shelve(running, self.snoozer, 60, 'running', at=timezone.now() - timedelta(minutes=1))
+        self.client.force_login(self.snoozer)
+        for look in ('', '?ui=next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('alarms:alarm_snoozes') + look)
+                for said in ('Ran out', 'Ended early by Siri', 'In force'):
+                    self.assertContains(page, said)
+
+
+class FirstToldAtItsEndTests(SnoozeCase):
+    def test_a_person_first_told_when_the_snooze_is_over_is_told_once(self):
+        """ALM-14: they got the alarm and "Still open after its snooze" in one breath."""
+        self.snooze(minutes=20, at=1)
+        self.rule(user=self.keeper)                                  # joins while it is snoozed
+        self.loop(minutes=10)
+        self.assertFalse(Notification.objects.filter(recipient=self.keeper).exists())
+        for minutes in (22, 23, 40):
+            self.loop(minutes=minutes)
+        told = Notification.objects.filter(alarm=self.alarm, level=0)
+        self.assertEqual(list(told.filter(recipient=self.keeper).values_list('kind', flat=True)), ['alarm'])
+        self.assertEqual(sorted(told.filter(recipient=self.operator).values_list('kind', flat=True)),
+                         ['alarm', 'resumed', 'snoozed'])
 
 
 class RuleTests(SnoozeCase):
@@ -170,7 +205,19 @@ class PageTests(SnoozeCase):
         response = self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]),
                                     {'minutes': '500', 'reason': 'x'}, follow=True)
         self.assertContains(response, '1 to 240 minutes')
+        # a reason PostgreSQL cannot hold (a NUL) is a bad request, never a server error: nothing is snoozed (S1, HR-23)
+        response = self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]), {'minutes': '30', 'reason': 'a\0'})
+        self.assertEqual(response.status_code, 400)
         self.assertFalse(AlarmShelve.objects.exists())
+
+    def test_the_minutes_are_read_as_every_typed_number(self):
+        """core.numbers: a thousand minutes typed the Turkish way is a thousand (past the longest snooze), never 1; what the
+        page does not read is refused too."""
+        Profile.objects.update_or_create(user=self.snoozer, defaults={'language': 'tr'})
+        with mock.patch.object(services, 'shelve', side_effect=ValidationError('no')) as shelve:
+            for typed, minutes in (('1.000', 1000), ('30', 30), ('1,5', None), ('1,000', None), ('', None)):
+                self.client.post(reverse('alarms:alarm_snooze', args=[self.alarm.pk]), {'minutes': typed, 'reason': 'x'})
+                self.assertEqual(shelve.call_args.args[2], minutes, typed)
 
     def test_nobody_without_the_right_snoozes(self):
         reader = get_user_model().objects.create_user('reader', 'reader@example.com', 'x')

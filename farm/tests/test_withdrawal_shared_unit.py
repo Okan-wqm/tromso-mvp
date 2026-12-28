@@ -18,7 +18,7 @@ from core.models import AuditLog
 from ..handling import check
 from ..models import HandlingAcknowledgement, StockMovement, Treatment, WithdrawalAcknowledgement
 from ..stock import services as stock_services
-from .helpers import going_on
+from .helpers import going_on, logged
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 
@@ -81,7 +81,7 @@ class HeldUnitTests(SharedUnitTestCase):
         self.assertNotContains(shown, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.b.pk), 'date': self.today.isoformat(), 'count': '100',
                 'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '',
-                'purpose': 'destruction'}                    # not for food (11-G4)
+                'purpose': 'destruction', 'loss_reason': 'sick'}         # not for food (11-G4)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)
         self.assertContains(refused, 'Tick the box to go on despite these warnings.', status_code=422)
@@ -95,7 +95,7 @@ class HeldUnitTests(SharedUnitTestCase):
                          (line.operation, 'withdrawal', self.a, self.until, f'treatment:{self.treatment.pk}'))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(line.operation_id))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn(f'medicine withdrawal of {self.a.code}', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn(f'medicine withdrawal of {self.a.code}', logged(entry, 'Handling warnings acknowledged'))
         self.assertIn(self.b.code, entry.entity_label)                       # the harvest is of B, the hold of A
 
     def test_check_withdrawal_lists_the_harvest_of_the_untreated_batch(self):

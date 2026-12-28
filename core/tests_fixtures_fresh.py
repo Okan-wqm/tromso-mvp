@@ -55,13 +55,17 @@ class FixturesAreFreshTests(TestCase):
 
     def test_what_varies_is_put_in_a_fixed_form_and_nothing_else(self):
         one = ('<script nonce="abc">x</script><a href="/tasks/3f1e2d4c-1111-4222-8333-944455556666/check/12/?v=99">'
-               '<li id="m40"><span>23.11.2026 13:41</span>')
+               '<li id="m40"><span>23.11.2026 13:41</span><a href="/activity/?record=user%3A1">')
         two = ('<script nonce="zzz">x</script><a href="/tasks/0a0b0c0d-1111-4222-8333-944455556666/check/97/?v=17">'
-               '<li id="m3"><span>23.11.2026 13:41</span>')
+               '<li id="m3"><span>23.11.2026 13:41</span><a href="/activity/?record=user%3A92">')
         self.assertEqual(recorded_fixtures.normalised(one), recorded_fixtures.normalised(two))
         self.assertIsNone(recorded_fixtures.first_difference('panel/x.html', one, two))
         changed = two.replace('13:41', '13:42')
         self.assertIn('panel/x.html, line 1', recorded_fixtures.first_difference('panel/x.html', one, changed))
+        # a record's id in a log address is one id, whatever digits it begins with
+        logged = '<a href="/activity/?record=task%3A{}-ced0-4bed-8bad-d36646408272">'
+        for each in ('c34b94ef', '62e13daf', '11110306'):
+            self.assertEqual(recorded_fixtures.normalised(logged.format(each)), '<a href="/activity/?record=task%3A<id 1>">')
         # a person in a list by their user name, never a number that only looks like an id
         people = {'7': [('role', {'Test role'}, 'Test role'), ('user', {'test.admin', 'Test Admin'}, 'test.admin')]}
         self.assertEqual(recorded_fixtures._stable_people('<option value="7">Test Admin</option><option value="7">7 kg</option>'

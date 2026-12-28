@@ -898,8 +898,14 @@ mod tests {
     #[tokio::test]
     async fn a_message_taken_into_the_batch_gives_its_room_on_the_queue_back() {
         let room = Room::new(1000);
-        let msg =
-            Msg { connection_id: uuid::Uuid::nil(), topic: "t".into(), payload: vec![0; 600], received_at: Ts::now() };
+        let msg = Msg {
+            connection_id: uuid::Uuid::nil(),
+            topic: "t".into(),
+            payload: vec![0; 600],
+            received_at: Ts::now(),
+            retained: false,
+            waited: false,
+        };
         let env = Envelope { generation: 0, qos0: true, msg, ack: None, kept: None, room: room.take(600).await };
         assert_eq!(room.free(), 400);
         let mut batch = Batch::default();
@@ -936,7 +942,14 @@ mod tests {
     }
 
     fn kept(shared: &Arc<Shared>, n: u8) -> Envelope {
-        let msg = Msg { connection_id: uuid::Uuid::nil(), topic: "t".into(), payload: vec![n], received_at: Ts::now() };
+        let msg = Msg {
+            connection_id: uuid::Uuid::nil(),
+            topic: "t".into(),
+            payload: vec![n],
+            received_at: Ts::now(),
+            retained: false,
+            waited: false,
+        };
         Envelope { generation: 0, qos0: false, msg, ack: None, kept: Some(Kept::new(Some(shared.clone()))), room: None }
     }
 

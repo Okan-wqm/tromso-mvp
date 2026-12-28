@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import F, Q, Value
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import day_name
 from core.models import AuditedModel
 from core.ranges import DateRange
 from farm.models import ProductionDepartment
@@ -72,4 +73,4 @@ class Posting(AuditedModel):
         return self.valid_until is None
 
     def __str__(self):
-        return f'{self.employee}: {self.department} from {self.valid_from}'
+        return f'{self.employee}: {self.department} from {day_name(self.valid_from)}'

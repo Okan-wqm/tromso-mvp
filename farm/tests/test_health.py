@@ -39,7 +39,10 @@ from ..stock import integrity, services as stock_services
 from ..stock.dates import local_today
 from ..feeding import services as feeding_services
 from .. import withdrawal_gate as gate
-from .helpers import going_on, make_facility, make_species, may_record, point_of, role, rows_data
+from .helpers import (
+    PRESCRIBED, brought, brought_data, going_on, logged, make_facility, make_species, may_record, minimum_withdrawal, point_of,
+    role, rows_data,
+)
 from .test_stock import StockTestCase, make_unit
 from farm import withdrawal_gate
 
@@ -84,6 +87,8 @@ class HealthTestCase(StockTestCase):
     def treat(self, medicine, start_ago, end_ago, units=None, reason='sea_lice', **fields):
         """A course from `start_ago` to `end_ago` days back (negative: ahead), through the service."""
         method = fields.pop('method', medicine.administration if medicine else 'thermal')
+        if medicine is not None:                  # a pharmacy of its own: the maker's links stay the test's
+            fields = {**(PRESCRIBED if 'medicine_source' in fields else brought()), **fields}
         return services.record_treatment(self.user, units=units or [self.t1], method=method, reason=reason,
                                          start_date=self.day(start_ago), end_date=self.day(end_ago), medicine=medicine,
                                          **fields)
@@ -317,13 +322,17 @@ class WithdrawalTests(HealthTestCase):
         self.treat(medicine, 3, 3)
         [held] = self.held()
         # Unknown: it holds, to the day the platform owner's setting gives (rule 8, the owner's decision 10: 180 days
-        # after the course's last day, where it held without end before), and no longer.
+        # after the course's last day, where it held without end before), and no longer. That is with no minimum in
+        # degree-days: the minimum (LAW-4) is test_withdrawal_minimum's.
         self.assertEqual((held.until, held.rule, held.holds_on(self.day(-170))), (None, None, True))
-        self.assertFalse(held.holds_on(self.day(-400)))
+        with minimum_withdrawal(0):
+            [counted] = self.held()
+            self.assertEqual((counted.holds_on(self.day(-170)), counted.holds_on(self.day(-400))), (True, False))
+            self.assertNotIn('record the water temperature', withdrawal.describe(counted))
         text = withdrawal.describe(held)
         self.assertIn('No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › '
                       'Medicines.', text)
-        self.assertNotIn('record the water temperature', text)
+        self.assertIn('for at least 500 degree-days, and those cannot be counted: record the water temperature', text)
         [block] = registry.blocks(self.t1, self.today)
         self.assertEqual((block.until, block.approximate), (None, False))
         # The harvest is warned: an unknown end is never clear.
@@ -758,7 +767,7 @@ class TreatmentServiceTests(HealthTestCase):
     def refused_treatment(self, medicine=None, **fields):
         values = {'units': [self.t1], 'method': medicine.administration if medicine else 'thermal',
                   'reason': 'sea_lice', 'start_date': self.day(1), 'end_date': self.day(1), 'medicine': medicine,
-                  **fields}
+                  **(brought() if medicine is not None else {}), **fields}
         return self.refused(services.record_treatment, self.user, **values)
 
     def test_a_treatment_is_stored_with_every_field_and_logged(self):
@@ -766,9 +775,10 @@ class TreatmentServiceTests(HealthTestCase):
         medicine = self.medicine(days=7, degree_days=100)
         treatment = services.record_treatment(
             self.user, units=[self.t1], method='bath', reason='sea_lice', start_date=self.day(2),
-            end_date=self.day(1), medicine=medicine, dose_value=Decimal('0.2'), dose_unit='mg_l',
-            amount_value=Decimal('1.5'), amount_unit='KILO', bath_minutes=60, prescribed_by='Dr. Hansen',
-            prescription_ref='RX-77', vet=self.vet, health_event=event, notes='Calm sea', token=uuid.uuid4())
+            end_date=self.day(1), medicine=medicine, dose_value=Decimal('0.2'), dose_unit='mg_l', bath_minutes=60,
+            vet=self.vet, health_event=event, notes='Calm sea', token=uuid.uuid4(),
+            **{**brought(self.pharma), 'amount_value': Decimal('1.5'), 'prescribed_by': 'Dr. Hansen',
+               'prescription_ref': 'RX-77'})
         treatment.refresh_from_db()
         self.assertEqual(
             (list(treatment.units.all()), treatment.method, treatment.medicine, treatment.reason, treatment.start_date,
@@ -805,7 +815,7 @@ class TreatmentServiceTests(HealthTestCase):
             ({'medicine': bath, 'units': [self.t1, self.p1]}, 'units'),
             ({'medicine': bath, 'units': [self.t2]}, 'units'),             # no fish in T-02
             ({'medicine': bath, 'dose_value': Decimal('1')}, 'dose_unit'),
-            ({'medicine': bath, 'amount_unit': 'KILO'}, 'amount_value'),
+            ({'medicine': bath, 'amount_unit': ''}, 'amount_unit'),
         ]
         for fields, field in cases:
             with self.subTest(fields=fields):
@@ -871,13 +881,29 @@ class TreatmentServiceTests(HealthTestCase):
     def test_the_stock_refuses_to_leave_a_treatment_without_fish(self):
         self.treat(self.medicine(days=7), 3, 3)
         self.assertEqual(registry.blocks(self.t1, self.day(5)), [])        # before the treatment: not held
+        # held today, so a harvest dated before the course is asked first (core-fixes-6a-2 B6): gone on with
+        seen = handling_check.assess('harvest', self.t1, self.day(5), self.batch, operation='harvest').fingerprint
         refused = self.refused(stock_services.record_harvest, self.user, unit=self.t1, batch=self.batch,
                                day=self.day(5), count=2000, measured_weight_kg=Decimal('250'),
-                               facility=make_facility(), everything=True)
+                               facility=make_facility(), everything=True, handling_ack=seen)
         self.assertEqual(refused['__all__'],
                          [f'The treatment of {stock_services.shown_date(self.day(3))} in T-01 would have no fish: '
                           'void it first.'])
         self.assertEqual(integrity.problems(), [])
+
+    def test_a_bath_in_a_tank_the_fish_entered_and_left_the_same_day(self):
+        """HLT-10: it was refused with "holds no fish on ...". The stock's own check, and check_stock, ask the same rule of it;
+        a sea-lice count stays at the two ends of the day."""
+        for source, target in ((self.t1, self.t2), (self.t2, self.t1)):
+            stock_services.record_transfer(self.user, source=source, batch=self.batch, day=self.day(3), legs=[(target, 2000)],
+                                           reason='health')
+        self.assertEqual(self.refused(services.record_lice_count, self.user, unit=self.t2, day=self.day(3), fish_counted=10,
+                                      adult_females=0, mobile=0, attached=0)['date'],
+                         [f'T-02 holds no fish on {stock_services.shown_date(self.day(3))}.'])
+        self.treat(self.medicine(days=7), 3, 3, units=[self.t2])
+        self.assertEqual(integrity.problems(), [])
+        stock_services.record_mortality(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=1, cause='unknown')
+        self.assertTrue(registry.blocks(self.t1, self.today))                        # the fish carry its withdrawal with them
 
     def test_check_withdrawal_lists_the_fish_held(self):
         self.treat(self.medicine(days=7), 3, 3)
@@ -893,8 +919,8 @@ class TreatmentServiceTests(HealthTestCase):
                                              end_date=self.day(2))
         treatment.units.set([self.t2])
         self.assertEqual(integrity.problems(),
-                         [f'Treatment {treatment.pk} of {self.day(2)} in unit T-02: no fish in the unit at the start '
-                          'or the end of that day.'])
+                         [f'Treatment {treatment.pk} of {self.day(2)} in unit T-02: no fish in the unit at any '
+                          'moment of that day.'])
 
 
 class LiceCountServiceTests(HealthTestCase):
@@ -961,7 +987,10 @@ class NoticesRegistryTests(HealthTestCase):
 
     def provider(self, *told):
         return mock.patch.object(notices, '_providers', [FakeNotices({
-            event.pk: notices.Notified(self.told_at, 'AR-1') for event in told})])
+            event.pk: self.notified(event) for event in told})])
+
+    def notified(self, event):
+        return notices.Notified(self.told_at, 'AR-1', frozenset({event.diagnosis}))
 
     def test_with_no_provider_nothing_is_checked(self):
         with mock.patch.object(notices, '_providers', []):
@@ -975,7 +1004,7 @@ class NoticesRegistryTests(HealthTestCase):
     def test_the_events_of_a_listed_disease_not_yet_told_are_pending_and_a_void_or_a_sea_lice_count_is_not(self):
         with self.provider(self.isa):
             self.assertEqual(notices.pending([self.pd, self.isa, self.lice]), [self.pd])
-            self.assertEqual(notices.told([self.pd, self.isa]), {self.isa.pk: notices.Notified(self.told_at, 'AR-1')})
+            self.assertEqual(notices.told([self.pd, self.isa]), {self.isa.pk: self.notified(self.isa)})
             self.pd.is_deleted = True
             self.assertEqual(notices.pending([self.pd]), [])
             self.pd.is_deleted = False
@@ -987,6 +1016,22 @@ class NoticesRegistryTests(HealthTestCase):
         earlier = FakeNotices({self.pd.pk: notices.Notified(self.told_at, 'AR-1')})
         with mock.patch.object(notices, '_providers', [later, earlier]):
             self.assertEqual(notices.told([self.pd])[self.pd.pk].reference, 'AR-1')
+
+    def test_a_notice_tells_of_the_diagnosis_it_named(self):
+        """HLT-1: a notice of another diagnosis, or of none, leaves the event pending; what any provider told counts."""
+        of = lambda *codes: FakeNotices({self.pd.pk: notices.Notified(self.told_at, 'AR-1', frozenset(codes))})  # noqa: E731
+        for providers, pending in (([of('pd')], []), ([of('bkd')], [self.pd]), ([of()], [self.pd]),
+                                   ([of('bkd'), of('pd')], []), ([of('bkd', 'pd')], [])):
+            with self.subTest(providers), mock.patch.object(notices, '_providers', providers):
+                self.assertEqual(notices.pending([self.pd]), pending)
+        with mock.patch.object(notices, '_providers', [of('bkd')]):
+            day = self.told_at.strftime('%d.%m.%Y')
+            self.assertEqual(notices.told_otherwise(notices.told([self.pd]), self.pd),
+                             f'told as Bacterial kidney disease (BKD) on {day}; now Pancreas disease (PD)')
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('farm:healthevent_list'), {'ui': look})
+                self.assertContains(page, 'Notify at once')
+                self.assertContains(page, f'told as Bacterial kidney disease (BKD) on {day}; now Pancreas disease (PD)')
 
     def test_the_list_offers_the_notice_and_shows_when_it_was_filed(self):
         with self.provider(self.isa):
@@ -1129,9 +1174,9 @@ class MedicineWithdrawalPageTests(HealthTestCase):
     def test_create_read_edit_delete(self):
         # Create: one for every species, two of their own, and a row left blank.
         response = self.client.post(self.url, self.data([
-            {'species': '', 'degree_days': '150', 'days': '7', 'safety_margin_pct': '20', 'note': 'SPC 2024'},
-            {'species': str(self.salmon.pk), 'degree_days': '', 'days': '10', 'safety_margin_pct': '', 'note': ''},
-            {'species': str(self.trout.pk), 'degree_days': '0', 'days': '', 'safety_margin_pct': '12.5',
+            {'species': '', 'degree_days': '150', 'days': '7', 'basis': 'label', 'safety_margin_pct': '20', 'note': 'SPC 2024'},
+            {'species': str(self.salmon.pk), 'degree_days': '', 'days': '10', 'basis': 'label', 'safety_margin_pct': '', 'note': ''},
+            {'species': str(self.trout.pk), 'degree_days': '0', 'days': '', 'basis': 'label', 'safety_margin_pct': '12.5',
              'note': 'Vet, Nov 2026'},
             {'species': '', 'degree_days': '', 'days': '', 'safety_margin_pct': '', 'note': ''},
         ]))
@@ -1157,10 +1202,10 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         # Edit: a value changes, a margin is cleared, a species is changed; Delete: a row is removed.
         every, salmon, trout = self.slice.withdrawals.all()
         self.client.post(self.url, self.data([
-            {'id': str(every.pk), 'species': '', 'degree_days': '', 'days': '14', 'safety_margin_pct': '',
+            {'id': str(every.pk), 'species': '', 'degree_days': '', 'days': '14', 'basis': 'label', 'safety_margin_pct': '',
              'note': 'SPC 2025'},
             {'id': str(salmon.pk), 'species': str(self.cod.pk), 'degree_days': '', 'days': '10',
-             'safety_margin_pct': '5', 'note': ''},
+             'basis': 'label', 'safety_margin_pct': '5', 'note': ''},
             {'id': str(trout.pk), 'species': str(self.trout.pk), 'degree_days': '0', 'days': '', 'DELETE': True},
         ], initial=3))
         self.assertEqual(self.rows(), [
@@ -1170,8 +1215,10 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         entry = AuditLog.objects.filter(entity_type='medicine', action='update').latest('created_at')
         self.assertEqual(list(entry.changes), ['Withdrawal'])
         before, after = entry.changes['Withdrawal']
-        self.assertIn('Rainbow trout: 0 degree-days + 12.5 % safety margin = 0 degree-days (Vet, Nov 2026)', before)
-        self.assertEqual(after, 'Every species: 14 days (SPC 2025); Atlantic cod: 10 days + 5 % safety margin = 11 days')
+        self.assertIn('Rainbow trout: 0 degree-days + 12.5 % safety margin = 0 degree-days, from the product text (Vet, '
+                      'Nov 2026)', before)
+        self.assertEqual(after, 'Every species: 14 days, from the product text (SPC 2025); Atlantic cod: 10 days + '
+                                '5 % safety margin = 11 days, from the product text')
         # Delete them all: the medicine has no withdrawal recorded.
         self.client.post(self.url, self.data([]))
         self.assertEqual(self.rows(), [])
@@ -1181,7 +1228,7 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         def post(*rows):
             return self.client.post(self.url, self.data(list(rows)))
 
-        every = {'species': '', 'degree_days': '', 'days': '3'}
+        every = {'species': '', 'degree_days': '', 'days': '3', 'basis': 'label'}
         for row, field in (({'species': str(self.salmon.pk)}, 'degree_days'),                  # no value at all
                            ({**every, 'days': '-1'}, 'days'), ({**every, 'days': '1001'}, 'days'),
                            ({**every, 'degree_days': '10001'}, 'degree_days'),
@@ -1200,7 +1247,7 @@ class MedicineWithdrawalPageTests(HealthTestCase):
                          302)
         self.assertEqual(self.rows(), [(None, Decimal('10000.0'), 1000, Decimal('200.0'), '')])
         # One row per species, and one for every species.
-        for rows in ([{'species': str(self.salmon.pk), 'days': '3'}, {'species': str(self.salmon.pk), 'days': '4'}],
+        for rows in ([{**every, 'species': str(self.salmon.pk)}, {**every, 'species': str(self.salmon.pk), 'days': '4'}],
                      [every, {**every, 'days': '4'}]):
             response = post(*rows)
             self.assertIn('Two rows are for the same species.', response.context['withdrawals'].non_form_errors())
@@ -1220,8 +1267,8 @@ class MedicineWithdrawalPageTests(HealthTestCase):
         for fields in ({'species': None}, {'species': self.salmon, 'degree_days': None, 'days': None},
                        {'species': None, 'days': -1}, {'species': None, 'days': 1001},
                        {'species': None, 'degree_days': Decimal(-1)}, {'species': None, 'degree_days': Decimal(10001)},
-                       {'species': None, 'days': 1, 'safety_margin_pct': Decimal(-1)},
-                       {'species': None, 'days': 1, 'safety_margin_pct': Decimal(200.1)}):
+                       {'species': None, 'days': 1, 'basis': 'label', 'safety_margin_pct': Decimal(-1)},
+                       {'species': None, 'days': 1, 'basis': 'label', 'safety_margin_pct': Decimal(200.1)}):
             with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
                 make(**fields)
         make(species=None, days=1)
@@ -1404,9 +1451,8 @@ class TreatmentPageTests(HealthTestCase):
         back = reverse('farm:treatments')
         response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", treatment_data(
             [self.t1], method='bath', medicine=str(medicine.pk), start_date=self.day(2).isoformat(),
-            end_date=self.day(1).isoformat(), dose_value='0,2', dose_unit='mg_l', amount_value='1.5',
-            amount_unit='KILO', bath_minutes='45', prescribed_by='Dr. Hansen', prescription_ref='RX-1',
-            vet=str(self.vet.pk), notes='Calm'), headers={'Accept-Language': 'nb'})
+            end_date=self.day(1).isoformat(), dose_value='0,2', dose_unit='mg_l', bath_minutes='45',
+            vet=str(self.vet.pk), notes='Calm', **{**brought_data(self.pharma), 'amount_value': '1.5'}), headers={'Accept-Language': 'nb'})
         self.assertRedirects(response, back, fetch_redirect_response=False)
         treatment = Treatment.objects.get()
         self.assertEqual((list(treatment.units.all()), treatment.medicine, treatment.dose_value, treatment.dose_unit,
@@ -1512,7 +1558,8 @@ class TokyoCase(HealthTestCase):
         batch = self.stock(self.k1, count=1000, weight='100', days_ago=10)
         last = there - timedelta(days=last_day_ago)
         treatment = services.record_treatment(self.user, units=[self.k1], method='bath', reason='sea_lice',
-                                              start_date=last, end_date=last, medicine=self.medicine(days=days))
+                                              start_date=last, end_date=last, medicine=self.medicine(days=days),
+                                              **brought(self.pharma))
         return batch, treatment, last + timedelta(days=days + 1)
 
     def moved_here(self, batch):
@@ -1544,6 +1591,8 @@ class EarliestTodayTests(FrozenClock, TokyoCase):
 
 class LicePageTests(HealthTestCase):
     def test_record_read_void(self):
+        Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE, latitude=Decimal('60.1'),
+                                                      longitude=Decimal('5.2'))      # the average is of a site at sea
         back = reverse('farm:lice_counts')
         response = self.client.post(f"{reverse('farm:lice_record')}?next={back}", {
             'token': str(uuid.uuid4()), 'unit': str(self.t1.pk), 'date': self.day(1).isoformat(),
@@ -1642,7 +1691,7 @@ class TreatmentHandlingTests(HealthTestCase):
                          (treatment, None, 'fasting', Decimal('6.0'), 24, 'treatment'))
         log = AuditLog.objects.get(entity_type='treatment', action='create')
         self.assertEqual(log.severity, AuditLog.Severity.CRITICAL)
-        self.assertIn('Last fed', log.changes['Handling warnings acknowledged'][1])
+        self.assertIn('Last fed', logged(log, 'Handling warnings acknowledged'))
 
     def test_a_fast_long_enough_or_medicated_feed_asks_nothing(self):
         self.fed(3, 6)                       # 42 h before
@@ -1664,7 +1713,7 @@ class TreatmentHandlingTests(HealthTestCase):
         self.assertEqual(page.context['form']['start_date'].value(), self.today)
         self.assertContains(page, 'The treatment rule for Atlantic salmon asks for 24 h.')
         data = treatment_data([self.t1], method='bath', medicine=str(bath.pk), start_date=self.day(1).isoformat(),
-                              end_date=self.day(1).isoformat())
+                              end_date=self.day(1).isoformat(), **brought_data(self.pharma))
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, 422)
         self.assertIn('handling_ack', response.context['form'].errors)

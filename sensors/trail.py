@@ -50,14 +50,10 @@ class Trail:
 
 def hourly_means(owner, conditions, code, start, end):
     """{hour start: (mean, the hour's last reading's time, the channel's pH scale)} of the sensors bound by `conditions`
-    (one tier's) for one quantity, from the hour tier: the first segment, in the order they count, with readings in that
-    hour. A pH channel's scale is '' for NBS; its readings from before a change of scale are none (read.segments_for)."""
-    zone, chosen = read.zone_for(owner), {}
-    for segment in read.segments_for(conditions, code, start, end):
-        for begin, n, total, _low, _high, _first, last in read.chart_rows(segment, HOUR, read.tier_of(HOUR), zone):
-            if begin not in chosen and n:
-                chosen[begin] = (total / n, last, segment.ph_scale)
-    return chosen
+    (one tier's) for one quantity, from the hour tier, each hour by the charts' one rule (read.place_rows). A pH channel's
+    scale is '' for NBS; its readings from before a change of scale are none (read.segments_for)."""
+    rows, _beside = read.place_rows(read.segments_for(conditions, code, start, end), HOUR, read.tier_of(HOUR), read.zone_for(owner))
+    return {begin: (total / n, last, segment.ph_scale) for begin, n, total, _low, _high, _first, last, segment, _every in rows}
 
 
 @dataclass(frozen=True)
@@ -144,7 +140,8 @@ def trail(owner, start, end):
                 continue
             values[parameters.PH] = float(converted.value)
         water = (values[parameters.TEMPERATURE], values[parameters.SALINITY], values['alkalinity_mg_l'])
-        ions = {**{code: values.get(code) for code in IONS}, 'water_origin': origin}
+        ions = {**{code: values.get(code) for code in IONS}, 'water_origin': water_read.origin_with(by_rule[2] if by_rule is not None else '',
+                                                                                                    origin)}
         try:
             equilibria = chemistry.water_equilibria(*water, **ions)
         except (ValueError, ArithmeticError):       # the core refuses the water: the gate's words for it

@@ -29,7 +29,7 @@ from ..models.site import zone_of
 from ..resources.feed import FeedResource
 from ..stock import services as stock_services
 from ..water import services as water_services
-from .helpers import correction_window, may_record, point_of, rows_data
+from .helpers import correction_window, logged, may_record, point_of, rows_data
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 
@@ -74,7 +74,7 @@ class HarvestBroughtInsideTests(GuardTestCase):
         self.assertEqual(row.source, f'feeding:{record.pk}')
         log = AuditLog.objects.get(entity_type='feeding record', entity_id=str(record.pk),
                                    severity=AuditLog.Severity.CRITICAL)
-        self.assertIn('lies inside this withdrawal', log.changes['Withdrawal warnings acknowledged'][1])
+        self.assertIn('lies inside this withdrawal', logged(log, 'Withdrawal warnings acknowledged'))
 
     def test_a_backdated_treatment_asks_through_the_same_box(self):
         harvest = self.harvest(3)
@@ -91,7 +91,7 @@ class HarvestBroughtInsideTests(GuardTestCase):
         self.treat(bath, 5, 5)                               # held until 3 days ago
         self.harvest(2)
         url = reverse('farm:medicine_withdrawals', args=[bath.pk])
-        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '7', 'safety_margin_pct': '',
+        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '7', 'basis': 'label', 'safety_margin_pct': '',
                                           'note': ''}], 0, record=bath)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)
@@ -149,7 +149,7 @@ class FreedFishTests(GuardTestCase):
         bath = self.medicine(days=7)
         self.treat(bath, 3, 3)                               # held until 5 days ahead
         url = reverse('farm:medicine_withdrawals', args=[bath.pk])
-        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'safety_margin_pct': '',
+        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'basis': 'label', 'safety_margin_pct': '',
                                           'note': ''}], 0, record=bath)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)

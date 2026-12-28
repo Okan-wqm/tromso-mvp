@@ -94,7 +94,7 @@ class SmoltTests(ReportTestCase):
         })
         self.assertEqual(result.problems, [])
         self.assertEqual(len([text for text in result.warnings if 'K-03 was emptied' in text]), 1)
-        self.assertEqual(result.content['identity'], {'organisation_number': '987654321', 'lokalitetsnummer': 12345,
+        self.assertEqual(result.content['identity'], {'organisation_number': '987654325', 'lokalitetsnummer': 12345,
                                                       'site': 'Hatchery', 'site_code': 'HA'})
 
     def test_a_unit_emptied_by_moving_its_fish_within_the_site_does_not_count_them_twice(self):
@@ -107,7 +107,7 @@ class SmoltTests(ReportTestCase):
                          (0, '5.00', 3850))                       # the average just before, the fish in K-03 only
         self.assertEqual(sum(row['fish_at_end'] for row in rows.values()), 3850)
         self.assertEqual(result.problems, [])
-        self.assertIn('3850 of the fish of K-01 were moved on 2026-10-30 to other units of the site: they are in '
+        self.assertIn('3850 of the fish of K-01 were moved on 30.10.2026 to other units of the site: they are in '
                       'those units’ counts, not in this one’s (its average weight is the one just before).',
                       result.warnings)
 
@@ -175,7 +175,7 @@ class BiomassTests(ReportTestCase):
         # projection has a feeding day without a feeding table (no protocol): the book, marked stale (D-7).
         self.assertEqual((stock[500]['biomass_kg'], stock[500]['basis']['method'], stock[500]['basis']['measured_on']),
                          ('1.0', biomass.STALE, '2026-09-20'))
-        self.assertIn('A batch’s biomass is its last measured average from 2026-09-20: no weighing in the 30 days '
+        self.assertIn('A batch’s biomass is its last measured average from 20.09.2026: no weighing in the 30 days '
                       'before the month’s end, and the projection has feeding days without a feeding table.',
                       result.warnings)
         # 800 stocked on 20 October: weighed within 30 days, the book.
@@ -200,7 +200,7 @@ class BiomassTests(ReportTestCase):
         item, warnings = figure()
         self.assertEqual((item['biomass_kg'], item['basis']), ('200.0', {'method': biomass.STALE,
                                                                        'measured_on': '2026-09-01'}))
-        self.assertIn('A batch’s biomass is its last measured average from 2026-09-01: no weighing in the 30 days '
+        self.assertIn('A batch’s biomass is its last measured average from 01.09.2026: no weighing in the 30 days '
                       'before the month’s end, and no feeding with a feeding table was recorded since to project it '
                       'from.', warnings)
         # Fed to a feeding table with an expected FCR of 1 whose ration (10 % a day) is above the 15 kg a day fed: 75 kg
@@ -249,7 +249,7 @@ class PlannedSlaughterTests(ReportTestCase):
     def setUp(self):
         super().setUp()
         self.facility.operator = Supplier.objects.create(name='Fjord Slakteri AS', code='FSL', supplies=['slaughter'],
-                                                         organisation_number='912345678')
+                                                         organisation_number='912345688')
         self.facility.save()
 
     def plan(self, on, kilos, unit=None, **fields):
@@ -269,18 +269,18 @@ class PlannedSlaughterTests(ReportTestCase):
         report = self.report(Report.Kind.SLAUGHTER_PLANNED, WEEK_47)
         result = compute.compute(report)
         locality, = result.content['localities'].values()
-        self.assertEqual((locality['lokalitetsnummer'], locality['organisation_number']), (23456, '987654321'))
+        self.assertEqual((locality['lokalitetsnummer'], locality['organisation_number']), (23456, '987654325'))
         self.assertEqual(locality['species'], {'SAL': {'monday': 2000, 'tuesday': None, 'wednesday': 1501,
                                                        'thursday': None, 'friday': None, 'saturday': None,
                                                        'sunday': None}})
         self.assertEqual(result.content['facility'], {'name': 'Fjord Slakteri', 'approval_number': 'M123',
-                                                      'organisation_number': '912345678'})
+                                                      'organisation_number': '912345688'})
         self.assertEqual(result.problems, [])
 
     def test_a_plan_without_kilos_keeps_it_from_being_ready(self):
         self.plan(day(11, 17), None, planned_count=100)
         problems = compute.compute(self.report(Report.Kind.SLAUGHTER_PLANNED, WEEK_47)).problems
-        self.assertEqual(problems, ['The planned harvest of M-01 on 2026-11-17 has no planned kilos (Operations › '
+        self.assertEqual(problems, ['The planned harvest of M-01 on 17.11.2026 has no planned kilos (Operations › '
                                     'Harvest › Harvest plan).'])
 
     def test_the_deadline_is_thursday_before_or_when_the_fish_start_fasting(self):

@@ -14,7 +14,7 @@ from .test_health import HealthTestCase
 class WithdrawalRuleChangeTests(HealthTestCase):
     def post(self, medicine, days):
         return self.client.post(reverse('farm:medicine_withdrawals', args=[medicine.pk]), rows_data(
-            'withdrawals', [{'species': '', 'degree_days': '', 'days': days, 'safety_margin_pct': '', 'note': ''}],
+            'withdrawals', [{'species': '', 'degree_days': '', 'days': days, 'basis': 'label', 'safety_margin_pct': '', 'note': ''}],
             0, record=medicine))
 
     def logged(self, medicine):

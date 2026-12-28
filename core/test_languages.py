@@ -10,7 +10,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.management import call_command
-from django.test import TestCase
+from django.db.models.fields import BLANK_CHOICE_LABEL
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import translation
 
@@ -216,6 +217,7 @@ class PagesInEveryLanguageTests(TestCase):
         pages += [reverse('farm:treatments'), reverse('farm:treatment_record'),
                   reverse('farm:treatment_last_day', args=[self.treatment.pk]),
                   reverse('farm:treatment_void', args=[self.treatment.pk]),
+                  reverse('farm:treatment_paperwork', args=[self.treatment.pk]),
                   reverse('farm:healthevent_list'), reverse('farm:healthevent_create'),
                   reverse('farm:healthevent_edit', args=[self.event.pk]),
                   reverse('farm:healthevent_void', args=[self.event.pk]),
@@ -520,3 +522,16 @@ class UserLanguageFieldTests(TestCase):
         self.client.post(reverse('core:user_create'), user_data(language=''))
         self.assertEqual(Profile.objects.get(user__username='kari').language, '')
         self.assertEqual(AuditLog.objects.get(action='create').changes.get('Language'), None)
+
+
+class EmptyChoiceTests(SimpleTestCase):
+    def test_the_empty_choice_of_a_select_is_said_in_every_language(self):
+        """EXP-C4: Django's Norwegian catalog has no word for it, so every select stayed English there; ours gives it."""
+        from .widgets import DJANGO_WORDS
+        with translation.override('en'):
+            english = str(BLANK_CHOICE_LABEL)
+        self.assertIn(english, DJANGO_WORDS)                                     # Django's text as it is now, marked for ours
+        for language in LANGUAGES:
+            if language != 'en':
+                with self.subTest(language=language), translation.override(language):
+                    self.assertNotEqual(str(BLANK_CHOICE_LABEL), english)

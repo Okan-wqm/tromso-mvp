@@ -9,7 +9,10 @@
 {% block heading %}{{ heading }}{% endblock %}
 {% block content %}{% farm_words as fw %}
 {% include "farm/_operation_context.html" %}
-{% if not form and stock %}
+{% if not form and withheld %}
+<p class="notice notice-warning">{% trans "In confidential work — fish data not shared" %}</p>
+<div class="form-actions"><a class="ui-btn" href="{{ back_url }}" data-modal-close>{% trans "Close" %}</a></div>
+{% elif not form and stock %}
 <p class="notice notice-warning">{% blocktrans trimmed with unit=unit.code %}{{ unit }} holds cleaner fish only: they are not harvested. Record their cull at the end of their use.{% endblocktrans %}</p>
 <div class="form-actions"><a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Close" %}</a></div>
 {% elif not form %}

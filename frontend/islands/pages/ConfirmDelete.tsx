@@ -8,8 +8,9 @@ interface Group { kind: string; count: number; records: string[]; title: string;
 export interface ConfirmDeleteProps {
   action: string; cancel: string; cancelLabel: string; csrfToken: string; question: string; heading: string; submit: string;
   blocked: { title: string; reasons: string[] } | null; groups: Group[]; canDelete: boolean; outcome: string;
-  // the record's version as confirmed: a delete of a record changed since is refused by the server
-  version?: number | null;
+  // what the confirmation posts back (core.confirmed.confirmation): a record changed since, or one that takes other
+  // records along by now, is not deleted
+  version?: number | string | null;
 }
 
 export function ConfirmDelete({ action, cancel, cancelLabel, csrfToken, question, submit, blocked, groups, canDelete, outcome, version }: ConfirmDeleteProps) {

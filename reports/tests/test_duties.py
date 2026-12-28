@@ -48,6 +48,35 @@ class LinesTests(DueTestCase):
         self.assertEqual(self.lines(self.sea, date(2026, 10, 1))[0].status, duties.DUE_SOON)    # on the day itself
         self.assertEqual([line.year for line in self.lines(self.sea, date(2027, 2, 1))], [2026, 2027])
 
+    def test_a_site_owes_them_from_its_reports_from_date(self):
+        """D3: a site set up on 1 March 2027 did not owe October 2026 here."""
+        def of(reports_from, today=date(2027, 11, 3)):
+            self.sea.reports_from = reports_from
+            self.sea.save()
+            return [(line.year, line.status) for line in self.lines(self.sea, today)]
+        self.assertEqual(of(date(2026, 10, 1)), [(2026, duties.OVERDUE), (2027, duties.OVERDUE)])       # due on the day itself
+        self.assertEqual(of(date(2026, 10, 2)), [(2027, duties.OVERDUE)])
+        self.assertEqual(of(date(2027, 10, 2)), [])
+        self.assertEqual(of(None), [(2027, duties.UNCOUNTED)])
+        self.sea.reports_from = None
+        self.sea.save()
+        OutsideDutyDone.objects.create(duty='driftsplan', site=self.sea, year=2026, done_on=date(2026, 9, 1))
+        self.assertEqual([(line.year, line.status) for line in self.lines(self.sea, date(2027, 11, 3))],
+                         [(2026, duties.DONE), (2027, duties.UNCOUNTED)])
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('reports:outside_duties'), {'ui': look})
+            self.assertContains(page, 'Operating plan (driftsplan)')
+        OutsideDutyDone.objects.all().delete()
+        self.assertContains(self.client.get(reverse('reports:outside_duties')), 'Not counted: no reports-from date')
+
+    def test_the_recapture_says_whom_it_is_told_to(self):
+        """LAW-22: § 39 names Fiskeridirektoratet and the county governor; the first is told in its escape message (LAW-23)."""
+        recapture = duties.BY_CODE['recapture']
+        self.assertIn('Fiskeridirektoratet', str(recapture.channel))
+        self.assertIn('FD-1019', str(recapture.channel))
+        self.assertIn('Statsforvalteren', str(recapture.channel))
+        self.assertIn('§ 40', str(duties.BY_CODE['driftsplan'].basis))
+
 
 class RecordTests(DueTestCase):
     def setUp(self):
@@ -75,6 +104,10 @@ class RecordTests(DueTestCase):
     def test_what_is_refused(self):
         future = self.client.post(self.url, {'done_on': '2099-01-01', 'reference': ''})
         self.assertEqual(future.status_code, 422)
+        for early in ('1900-01-01', '2025-12-31'):                       # before its year opens (HRP-C2)
+            refused = self.client.post(self.url, {'done_on': early, 'reference': ''})
+            self.assertEqual(refused.status_code, 422)
+            self.assertEqual(refused.context['form'].errors['done_on'], ['The duty of 2026 opens on 01.01.2026.'])
         elsewhere = reverse('reports:duty_done') + f'?duty=driftsplan&site={self.hatchery.pk}&year=2026'
         self.assertEqual(self.client.post(elsewhere, {'done_on': '2026-09-28'}).status_code, 422)   # a land site
         self.assertFalse(OutsideDutyDone.objects.exists())
@@ -119,6 +152,20 @@ class PageTests(DueTestCase):
         self.assertContains(page, 'https://lovdata.no/forskrift/2008-06-17-822/§45')
         self.assertContains(page, 'unverified')
         self.assertEqual({duty.code for duty in duties.DUTIES if duty.recordable}, {'driftsplan', 'lice_plan'})
+
+    def test_the_production_forms_are_said_in_words_in_the_persons_language(self):
+        """XCK-14: the codes were printed ("matfisk", "other") in all three languages."""
+        words = {'en': ('Food fish (matfisk)', 'Broodstock (stamfisk)', 'Juveniles (settefisk)', 'Research or other production'),
+                 'nb': ('Matfisk', 'Stamfisk', 'Settefisk', 'Forskning eller annen produksjon'),
+                 'tr': ('Pazar balığı (matfisk)', 'Damızlık (stamfisk)', 'Yavru balık (settefisk)', 'Araştırma veya diğer üretim')}
+        for language, shown in words.items():
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('reports:outside_duties'), {'ui': look}, headers={'accept-language': language})
+                self.assertEqual(page.headers['Content-Language'], language)
+                for word in shown:
+                    self.assertContains(page, f'<strong>{word}</strong>', msg_prefix=f'{language} {look}')
+                for code in Site.ProductionForm.values:
+                    self.assertNotContains(page, f'<strong>{code}</strong>', msg_prefix=f'{language} {look}')
 
     def test_the_reports_page_and_the_overview_remind_of_an_overdue_one(self):
         reports = self.client.get(reverse('reports:report_list'))

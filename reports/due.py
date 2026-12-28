@@ -10,8 +10,9 @@ and an overdue mark. Slaughter is owed per slaughter facility and week from the 
 records of it with no filed notice. Every date is a calendar day in Europe/Oslo, whatever clock a site keeps.
 
 Nothing here computes a figure of a report: that is reports/compute; this decides only which reports exist to be started."""
-from dataclasses import dataclass, field
-from datetime import date, timedelta
+from collections import defaultdict
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, time, timedelta
 
 
 from django.db.models import Exists, OuterRef, Prefetch, Q
@@ -20,19 +21,21 @@ from core import sealing
 from core.platform import correction_window_days
 
 from farm.health import diseases, notices
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from farm.models import (
-    Batch, EscapeRecord, HandlingPlanItem, HarvestRecord, HealthEvent, Site, SlaughterFacility, StockMovement, Tank,
+    Batch, EscapeRecord, HarvestRecord, HealthEvent, OpeningBalance, Site, SlaughterFacility, StockMovement, Tank,
 )
-from farm.models.harvest import FacilityStatus, PlanKind
+from farm.models.harvest import NOT_FOR_FOOD, FacilityStatus
 from farm.models.species import SALMONID_CODES
+from farm.stock.dates import shown_date
 from farm.stock.read import Presence
 
-from . import compute, periods
+from . import compute, health, periods
 from .kinds import EVENTS, KINDS, PERIODIC, ReportKind
 from . import duties
-from .models import DueClosure, OutsideDutyDone, Report
+from .models import HEALTH_EVENT_KINDS, SITE_NOTICES, DueClosure, OutsideDutyDone, Report
 
 SEA_SITE = Site.Type.SEA_CAGE
 PRODUCTION_FORM = Site.ProductionForm
@@ -42,8 +45,9 @@ ANY, SALMONID, CLEANER, PRODUCTION = 'any', 'salmonid', 'cleaner', 'production'
 @dataclass(frozen=True)
 class DueRow:
     """One report owed: its kind, for whom (a site, a slaughter facility), the period (None for a notice), the deadline
-    (None for a notice, which is filed at once), whether the deadline has passed, the draft already started (or None), and
-    the health event or escape a notice is about."""
+    (None for a notice, which is filed at once), whether it has passed (a notice: compute.notices.late_from), the draft already started (or None), and
+    the health event or escape a notice is about. `corrects`: the filed notice that no longer tells what is owed (its
+    correction is what is owed, not a new report), and `note` says why."""
     kind: str
     place: object
     period: object = None
@@ -51,6 +55,16 @@ class DueRow:
     overdue: bool = False
     report: object = None
     event: object = None
+    corrects: object = None
+    note: str = ''
+    occurred_on: object = None          # the day of a notice about no record: a site taken into use or emptied
+
+    @property
+    def about(self):
+        """The health event or the escape a notice is about, as the pages name it; '' for a report of a period."""
+        if self.event is None:
+            return ''
+        return str(self.event)
 
     @property
     def start_query(self):
@@ -65,6 +79,8 @@ class DueRow:
             query['facility' if self.kind == ReportKind.SLAUGHTER_PLANNED else 'site'] = self.place.pk
         if self.period is not None:
             query['period'] = self.period.key
+        if self.occurred_on is not None:
+            query['occurred_on'] = self.occurred_on.isoformat()
         return query
 
 
@@ -152,8 +168,7 @@ def due(today=None):
     _slaughter(today, existing, found.rows)
     _escapes(today, existing, found.rows)
     _diseases(today, existing, found.rows)
-    _unexplained(today, existing, found.rows)
-    _lines_of_notices(sites, found)
+    _lines_of_notices(sites, found, _unexplained(today, existing, found.rows))
     _lines_of_slaughter(found)
     found.rows.sort(key=lambda row: (not row.overdue, row.deadline or date.min, str(row.kind), str(row.place)))
     found.duties.sort(key=lambda line: (line.status != duties.OVERDUE, line.deadline, line.site.name, line.duty.code))
@@ -161,9 +176,18 @@ def due(today=None):
 
 
 class Existing(dict):
-    """The reports started, by key, and the keys a person closed with a reason (DueClosure): neither is owed."""
+    """The reports started, by key, their corrections, and the keys a person closed with a reason (DueClosure)."""
     closed = frozenset()
     done = {}
+    corrections = {}
+    site_notices = {}                   # (kind, site id) -> the notices that a site was taken into use or emptied
+
+    def standing(self, report):
+        """(what was filed last, the draft after it) of the report and its corrections; None for the one there is not."""
+        filed = None
+        while report is not None and report.submitted_at is not None:
+            filed, report = report, self.corrections.get(report.pk)
+        return filed, report
 
 
 def _existing():
@@ -173,7 +197,14 @@ def _existing():
                   for record in OutsideDutyDone.objects.select_related('recorded_by')}
     index.closed = frozenset((closure.kind, closure.site_id, closure.facility_id, closure.period_start, None)
                              for closure in DueClosure.objects.all())
-    for report in Report.objects.filter(corrects__isnull=True):
+    index.corrections, index.site_notices = {}, {}
+    for report in Report.objects.all():
+        if report.corrects_id is not None:
+            index.corrections[report.corrects_id] = report
+            continue
+        if report.kind in SITE_NOTICES:
+            index.site_notices.setdefault((report.kind, report.site_id), []).append(report)
+            continue
         key = (report.kind, report.site_id, report.facility_id, report.period_start,
                report.health_event_id or report.escape_id)
         index[key] = report
@@ -181,15 +212,26 @@ def _existing():
 
 
 def _row(kind, place, period, today, existing, event=None):
-    """The row of a report owed, or None when it was filed already."""
+    """The row of a report owed, or None when it was filed already. One filed before its period was over is owed until it is
+    corrected (compute.before_its_end)."""
     key = (kind, place.pk if isinstance(place, Site) else None,
            place.pk if kind == ReportKind.SLAUGHTER_PLANNED else None, period.start if period else None,
            event.pk if event is not None else None)
-    report = existing.get(key)
-    if report is not None and report.submitted_at is not None or key in existing.closed:
+    filed, draft = existing.standing(existing.get(key))
+    if key in existing.closed or filed is not None and not compute.before_its_end(kind, period, filed.submitted_at):
         return None
     deadline = compute.deadline_of(kind, place, period)          # the one deadline (F-101)
-    return DueRow(kind, place, period, deadline, deadline is not None and today > deadline, report, event)
+    late = (today > deadline if deadline is not None else event is not None and filed is None
+            and _asked_at(today) >= compute.notices.late_from(kind, place, event, draft)[1])
+    return DueRow(kind, place, period, deadline, late, draft, event,
+                  corrects=filed if draft is None else None,
+                  note=_('filed on %(day)s, before the period was over') % {'day': formats.date_format(
+                      periods.oslo_today(filed.submitted_at), 'DATE_FORMAT')} if filed is not None else '')
+
+
+def _asked_at(today):
+    """The moment the list is asked for: now, or the start of another day it is asked as of."""
+    return timezone.now() if today == periods.oslo_today() else datetime.combine(today, time.min, periods.OSLO)
 
 
 def _site(site, today, existing, found):
@@ -205,6 +247,7 @@ def _site(site, today, existing, found):
     if (site.reports_from is None or not site.production_form or uncoded) and holds:
         found.not_set_up.append(SetUp(site, reports_from=site.reports_from is None,
                                       production_form=not site.production_form, species=uncoded))
+    _site_notices(site, today, existing, presence, found)
     salmonids = any(_category(batch)[SALMONID] for batch in batches.values())
     found.duties.extend(duties.lines_of(site, today, existing.done, salmonids))
     for kind in SITE_KINDS:
@@ -216,6 +259,53 @@ def _site(site, today, existing, found):
             found.lines.append(Line(kind, site, NOT_DUE, _('no reports-from date: its periods are not counted')))
         else:
             found.lines.append(_periodic_line(site, kind, owed_kinds[kind], today, existing, presence, batches, found))
+
+
+def reports_its_use(site):
+    """Whether a site tells when it is taken into use and emptied (§ 44a): one of food fish or broodstock on land."""
+    return site.type != SEA_SITE and site.production_form in (PRODUCTION_FORM.MATFISK, PRODUCTION_FORM.STAMFISK)
+
+
+def _stays(presence):
+    """[[the day fish came to an empty site, the day the last of them left or None]] from the ledger's counts."""
+    change = defaultdict(int)
+    for days, counts in presence.timelines.values():
+        for day, count, before in zip(days, counts, [0, *counts]):
+            change[day] += count - before
+    stays, held = [], 0
+    for day in sorted(change):
+        before, held = held, held + change[day]
+        if before <= 0 < held:
+            stays.append([day, None])
+        elif held <= 0 < before:
+            stays[-1][1] = day
+    return stays
+
+
+def _site_notices(site, today, existing, presence, found):
+    """A site taken into use, or emptied, on or after its reports-from date with no filed notice (12a-G8), from the days its
+    first fish came and its last left. Fish the farm already had (an opening balance) take no site into use. A notice is of
+    the stay it is dated in: the deliveries that follow the first, or a day the site stood empty, tell of the same one."""
+    if site.reports_from is None or not reports_its_use(site):
+        return
+    stays = _stays(presence)
+    already = set(OpeningBalance.objects.filter(
+        operation__is_deleted=False, operation__movements__unit__production_department__site=site).values_list(
+        'operation__date', flat=True)) if stays else set()
+    following = [day for day, _left in stays[1:]] + [None]
+    for (came, left), again in zip(stays, following):
+        for kind, day, until in ((ReportKind.SITE_IN_USE, None if came in already else came, left),
+                                 (ReportKind.SITE_EMPTIED, left, again)):
+            if day is None or day < site.reports_from or day > today:
+                continue
+            of_it = [existing.standing(report) for report in existing.site_notices.get((kind, site.pk), ())]
+            of_it = [(filed, draft) for filed, draft in of_it
+                     if day <= (draft or filed).occurred_on and (until is None or (draft or filed).occurred_on < until)]
+            if any(filed is not None for filed, _draft in of_it):
+                continue
+            draft = next((draft for _filed, draft in of_it), None)
+            late = _asked_at(today) >= compute.notices.late_from(kind, site, report=draft, day=day)[1]
+            found.rows.append(DueRow(kind, site, None, None, late, draft, note=shown_date(day), occurred_on=day))
 
 
 def _periodic_line(site, kind, fish, today, existing, presence, batches, found):
@@ -237,10 +327,28 @@ def _periodic_line(site, kind, fish, today, existing, presence, batches, found):
         return Line(kind, site, DUE, count=len(rows))
     if with_fish:
         return Line(kind, site, UP_TO_DATE, _('every period since %(date)s with fish is filed') % {
-            'date': site.reports_from.isoformat()})
+            'date': shown_date(site.reports_from)})
     if open_fish:
         return Line(kind, site, NOT_DUE, _('owed once the month or week now running has closed'))
-    return Line(kind, site, NOT_DUE, NO_FISH[fish] % {'site': site.name, 'date': site.reports_from.isoformat()})
+    return Line(kind, site, NOT_DUE, NO_FISH[fish] % {'site': site.name, 'date': shown_date(site.reports_from)})
+
+
+def ruled_out(site, kind):
+    """Why a site can never owe a kind, by its type: '' when it can (12a-G7). A report of a kind ruled out is not started by
+    hand (reports/forms.py). A production form or a reports-from date not given yet, or a period without fish, rules nothing
+    out: a person may know what the records do not."""
+    sea = site.type == SEA_SITE
+    if kind in (ReportKind.SEA_LICE, ReportKind.CLEANER_FISH) and not sea:
+        return _('%(site)s is not a sea site') % {'site': site.name}
+    if kind == ReportKind.BIOMASS and not sea:
+        return _('%(site)s is on land: it reports its yearly stock') % {'site': site.name}
+    if kind == ReportKind.SMOLT and sea and site.production_form != PRODUCTION_FORM.SETTEFISK:
+        return _('%(site)s is not a juvenile (settefisk) site') % {'site': site.name}
+    if kind == ReportKind.LAND_STOCK and sea:
+        return _('%(site)s is at sea: it reports the monthly biomass') % {'site': site.name}
+    if kind in SITE_NOTICES and sea:
+        return _('only a site of food fish or broodstock on land reports it')
+    return ''
 
 
 def _not_owed(site, kind):
@@ -264,36 +372,39 @@ def _not_owed(site, kind):
     return _('only a site of food fish, broodstock or cleaner-fish juveniles on land reports it')
 
 
-def _lines_of_notices(sites, found):
-    """The lines of the notices of every site: an escape or a listed disease owed, or why none is; a welfare event and the
-    two notices of a land site are started by a person when something happens."""
+def _lines_of_notices(sites, found, assessing):
+    """The lines of the notices of every site: an escape, a listed disease, or a land site taken into use or emptied, owed,
+    or why none is; a welfare event is started by a person when something happens, and an increased mortality still being
+    assessed (`assessing`, of `_unexplained`) says what the regulation asks of it from its first day (LAW-13)."""
     counts = {}
     for row in found.rows:
-        if row.kind in (ReportKind.ESCAPE, ReportKind.DISEASE, ReportKind.WELFARE):
+        if row.kind in EVENTS:
             counts[(row.kind, row.place.pk)] = counts.get((row.kind, row.place.pk), 0) + 1
     nothing = {ReportKind.ESCAPE: _('no escape without a filed notice since %(date)s'),
-               ReportKind.DISEASE: _('no listed disease without a filed notice since %(date)s')}
+               ReportKind.DISEASE: _('no listed disease without a filed notice since %(date)s'),
+               ReportKind.SITE_IN_USE: _('no fish came to the empty site without a filed notice since %(date)s'),
+               ReportKind.SITE_EMPTIED: _('the site was not emptied without a filed notice since %(date)s')}
     for site in sites:
         for kind in EVENTS:
-            if kind in nothing:
+            if kind in nothing and (kind not in SITE_NOTICES or reports_its_use(site)):
                 if site.reports_from is None:
                     found.lines.append(Line(kind, site, NOT_DUE, _('no reports-from date: nothing is counted')))
                 elif counts.get((kind, site.pk)):
                     found.lines.append(Line(kind, site, DUE, count=counts[(kind, site.pk)]))
                 else:
                     found.lines.append(Line(kind, site, NOT_DUE, nothing[kind] % {
-                        'date': site.reports_from.isoformat()}))
+                        'date': shown_date(site.reports_from)}))
             elif kind == ReportKind.WELFARE:
                 if counts.get((kind, site.pk)):
                     found.lines.append(Line(kind, site, DUE, count=counts[(kind, site.pk)]))
+                elif site.pk in assessing:
+                    found.lines.append(Line(kind, site, NOT_DUE, ' '.join(_still_unclear(event) for event in assessing[site.pk])))
                 else:
                     found.lines.append(Line(kind, site, NOT_DUE, _(
                         'no increased mortality has stayed unexplained for 14 days; otherwise started by a person '
                         'when an event happens')))
             elif not site.production_form:
                 found.lines.append(Line(kind, site, NOT_DUE, _('site not set up: no production form')))
-            elif site.type != SEA_SITE and site.production_form in (PRODUCTION_FORM.MATFISK, PRODUCTION_FORM.STAMFISK):
-                found.lines.append(Line(kind, site, NOT_DUE, _('started by a person when it happens')))
             else:
                 found.lines.append(Line(kind, site, NOT_DUE,
                                         _('only a site of food fish or broodstock on land reports it')))
@@ -320,32 +431,36 @@ def _slaughter(today, existing, rows):
     """A planned slaughter per facility and week, from the first week the site reports (its reports-from date): the duty
     arises from the harvest, planned or done (restkontrollforskriften § 9a), so a harvest that was never planned owes it
     too, and a week stays owed after it has passed until the notice is filed or a person closes it with a reason."""
-    weeks = {}
-    # Open or done: a plan whose harvest was voided is planned again and still owed.
-    plans = (HandlingPlanItem.objects.filter(kind=PlanKind.HARVEST, cancelled_reason='', facility__isnull=False)
-             .select_related('facility', 'unit__production_department__site'))
+    weeks, planned = {}, {}
+    # Open or done, where it counts (slaughter.placed): a plan whose harvest was voided is planned again and still owed.
+    plans = list(compute.slaughter.plans())
+    wasted = {item.pk for item in compute.slaughter.wasted_of(plans)}      # destroyed or ensiled: no slaughter to report
     for item in plans:
-        site = item.unit.production_department.site
-        if site is None or site.reports_from is None or item.date < site.reports_from:
+        if item.pk in wasted:
             continue
-        key = (item.facility_id, periods.Period.of(periods.WEEK, item.date))
-        weeks[key] = item.facility
+        site = item.unit.production_department.site
+        facility, day = compute.slaughter.placed(item)
+        if site is None or site.reports_from is None or day < site.reports_from:
+            continue
+        key = (facility.pk, periods.Period.of(periods.WEEK, day))
+        weeks[key] = facility
+        planned.setdefault(key, []).append(item)
     lines = Prefetch('operation__movements', StockMovement.objects.select_related(
         'unit__production_department__site').order_by('id'))
     records = list(HarvestRecord.objects.select_related('facility', 'operation').prefetch_related(lines))
     from_plans = compute.slaughter.plans_of(record.operation_id for record in records)   # owed with their plan
     for record in records:
-        if record.operation_id in from_plans:
+        if record.operation_id in from_plans or record.purpose in NOT_FOR_FOOD:
             continue
         first = next(iter(record.operation.movements.all()), None)
         site = first.unit.production_department.site if first is not None else None
         if site is None or site.reports_from is None or record.operation.date < site.reports_from:
             continue
         weeks.setdefault((record.facility_id, periods.Period.of(periods.WEEK, record.operation.date)), record.facility)
-    for (_facility_id, period), facility in weeks.items():
+    for (facility_id, period), facility in weeks.items():
         row = _row(ReportKind.SLAUGHTER_PLANNED, facility, period, today, existing)
         if row is not None:
-            rows.append(row)
+            rows.append(replace(row, note=compute.slaughter.planned_late(planned.get((facility_id, period), ()), row.deadline)))
 
 
 def _escapes(today, existing, rows):
@@ -364,17 +479,20 @@ def _escapes(today, existing, rows):
 
 def _diseases(today, existing, rows):
     """A health event of a listed disease, suspected or confirmed, since its site's reports-from date with no filed notice
-    (the health records' own rule, farm/health/notices.py: asked once for all the events)."""
+    of that disease (the health records' own rule, farm/health/notices.py: asked once for all the events). When its notice was
+    filed with another diagnosis, what is owed is the correction of it: a second notice of an event is refused."""
     events = list(HealthEvent.objects.filter(diagnosis__in=diseases.NOTIFIABLE).select_related('site'))
-    for event in notices.pending(events) or []:
-        if event.site.reports_from is None or event.date < event.site.reports_from:
-            continue
-        row = _row(ReportKind.DISEASE, event.site, None, today, existing, event)
-        if row is not None:
-            rows.append(row)
-
-
-REASSESS_DAYS = 14          # dyrehelseforskriften § 7 second paragraph: a new assessment within 14 days
+    pending = [event for event in notices.pending(events) or []
+               if event.site.reports_from is not None and event.date >= event.site.reports_from]
+    if not pending:
+        return
+    told, standing = notices.told(pending), health.standing_notices(pending)
+    for event in pending:
+        report = standing.get(event.pk)
+        filed = report is not None and report.submitted_at is not None
+        late = not filed and _asked_at(today) >= compute.notices.late_from(ReportKind.DISEASE, event.site, event, report)[1]
+        rows.append(DueRow(ReportKind.DISEASE, event.site, None, None, late, None if filed else report, event,
+                           corrects=report if filed else None, note=notices.told_otherwise(told, event)))
 
 
 def _unexplained(today, existing, rows):
@@ -383,24 +501,44 @@ def _unexplained(today, existing, rows):
     records model it as a health event of the kind increased mortality with no diagnosis and not closed: giving the event a
     diagnosis, or closing it with its outcome, says the cause is clear and ends the duty. The system holds no field for
     the reassessment itself, only these two ways to say it is explained. Other signs of disease and a reduced production
-    rate, which the paragraph also names, are not events the records hold."""
-    events = list(HealthEvent.objects.filter(
-        kind=HealthEvent.Kind.MORTALITY, diagnosis='', closed_on__isnull=True,
-        date__lte=today - timedelta(days=REASSESS_DAYS)).select_related('site'))
-    told = notices.told(events) or {}
-    for event in events:
+    rate, which the paragraph also names, are not events the records hold. Returns those whose 14 days have not passed,
+    {site id: [event]}: the notice may be owed before (once the second assessment leaves the cause unclear), which the site's
+    line says (`_still_unclear`)."""
+    events = list(HealthEvent.objects.filter(kind=HealthEvent.Kind.MORTALITY, diagnosis='', closed_on__isnull=True)
+                  .select_related('site'))
+    told, assessing = notices.told(events) or {}, {}
+    for event in reversed(events):                          # the oldest first
         if event.pk in told or event.site.reports_from is None or event.date < event.site.reports_from:
+            continue
+        if event.date > today - timedelta(days=compute.notices.REASSESS_DAYS):
+            assessing.setdefault(event.site_id, []).append(event)
             continue
         row = _row(ReportKind.WELFARE, event.site, None, today, existing, event)
         if row is not None:
             rows.append(row)
+    return assessing
+
+
+def _still_unclear(event):
+    """What § 7 second paragraph asks of an increased mortality with no cause yet, and when its notice is owed."""
+    return _('The increased mortality of %(day)s has no cause yet: a vet or fish-health biologist assesses it as soon as '
+             'possible, and again by %(by)s. If the cause is still unclear after that, notify Mattilsynet at once, also before that '
+             'day: “Start one”, and choose the event. When the cause is known, give the event its diagnosis or close it '
+             '(Operations › Health).') % {
+        'day': shown_date(event.date), 'by': shown_date(event.date + timedelta(days=compute.notices.REASSESS_DAYS))}
 
 
 @sealing.reads_as_system('the regulatory due list')
 def no_longer_match(today=None):
     """The filed reports, not replaced by a correction, whose records have changed since they were filed. Only the rows a
     report reads are compared (compute.scope), never its figures; a report of a period that closed before the
-    correction window (core.platform) cannot change and is not read again, a notice (it has no period) always is."""
+    correction window (core.platform) cannot change and is not read again, a notice (it has no period) always is.
+
+    A notice of a health event is listed when what it says of the event changed, not when the event's row did: closing the
+    event is the normal end of every one, and changes nothing that was told. A planned slaughter likewise: deleting the unit
+    its harvest emptied changes no figure of it (HRP-5). So such a report whose rows changed, and only it, is computed again
+    (services.differences, as its page does)."""
+    from .services import differences
     today = today or periods.oslo_today()
     recent = today - timedelta(days=correction_window_days())
     filed = (Report.objects.filter(submitted_at__isnull=False).exclude(snapshot__format_version=0)
@@ -414,6 +552,11 @@ def no_longer_match(today=None):
         if report.is_superseded or report.period and report.period.end < recent:
             continue
         scope = compute.scope(report, version=report.snapshot.scope_version)       # as it was filed
-        if compute.fingerprint(scope) != report.snapshot.sources_fingerprint:
-            found.append(report)
+        if compute.fingerprint(scope) == report.snapshot.sources_fingerprint:
+            continue
+        if report.kind in (*HEALTH_EVENT_KINDS, ReportKind.SLAUGHTER_PLANNED):
+            now = differences(report)
+            if not (now['figures'] or now['identity']):
+                continue
+        found.append(report)
     return found

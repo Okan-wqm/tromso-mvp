@@ -192,6 +192,52 @@ def user_data(**overrides):
     return data
 
 
+class RecordHistoryTests(TestCase):
+    """COR-6: "See all in the activity log" searched the record's name of today, so after a rename it left out every change
+    made before; and it was offered to who may not open the log (403)."""
+
+    def setUp(self):
+        self.root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        self.site = Site.objects.create(name='Bergen', code='BG')
+        self.other = Site.objects.create(name='Bergen Two', code='B2')
+        for number, name in enumerate(('Alpha', 'Beta')):
+            audit.record(self.root, AuditLog.Action.UPDATE, self.site, {'Name': ['x', name]}, label=f'{name} (BG)')
+        audit.record(self.root, AuditLog.Action.UPDATE, self.other, {}, label='Beta (B2)')
+        self.url = reverse('farm:site_edit', args=[self.site.pk])
+        self.record = f'site:{self.site.pk}'
+
+    def link(self, client, look):
+        page = client.get(self.url, {'ui': look})
+        return page.context['history_url'] if look == 'classic' else (page.context['props']['history']['link'] or {}).get('href', '')
+
+    def test_it_leads_to_every_entry_of_the_record_whatever_it_was_called(self):
+        self.client.force_login(self.root)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(self.link(self.client, look))
+                self.assertEqual([entry.entity_label for entry in page.context['page']], ['Beta (BG)', 'Alpha (BG)'])
+                self.assertContains(page, 'Only the changes of Beta (BG).')
+                self.assertContains(page, f'name="record" value="{self.record}"')         # another filter narrows it
+        narrowed = self.client.get(reverse('core:activity_log'), {'record': self.record, 'q': 'alpha'})
+        self.assertEqual([entry.entity_label for entry in narrowed.context['page']], ['Alpha (BG)'])
+
+    def test_who_may_not_open_the_log_is_offered_no_link(self):
+        editor = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        editor.user_permissions.set(Permission.objects.filter(codename__in=['view_site', 'change_site']))
+        self.client.force_login(editor)
+        for look in ('classic', 'next'):
+            self.assertEqual(self.link(self.client, look), '', look)
+            self.assertNotContains(self.client.get(self.url), 'See all in the activity log')
+
+    def test_a_malformed_record_is_no_filter_and_an_unknown_one_finds_nothing(self):
+        self.client.force_login(self.root)
+        for value in ('', 'site', ':', 'site:', ':7'):
+            self.assertEqual(len(self.client.get(reverse('core:activity_log'), {'record': value}).context['page']), 3, value)
+        page = self.client.get(reverse('core:activity_log'), {'record': 'site:nothing'})
+        self.assertEqual(len(page.context['page']), 0)
+        self.assertContains(page, 'No changes match these filters.')
+
+
 class RevisionTests(TestCase):
     """audit.revision(): the change signal the monitoring wall polls on."""
 
@@ -250,6 +296,45 @@ class AdminPageTests(AdminTestCase):
             for headers in ({}, {'X-Modal': '1'}):
                 self.assertEqual(self.client.get(url, headers=headers).status_code, 200, (url, headers))
         self.assertContains(self.client.get(reverse('core:group_list')), 'Sites: read; Activity log: read')
+
+
+class DeletedRoleTests(AdminTestCase):
+    """0-G6: a role's delete took it off its people without a word: the confirmation named nobody, and neither the log nor a
+    person's History said that they had lost it."""
+
+    def setUp(self):
+        super().setUp()
+        self.role, self.other = Group.objects.create(name='Feeder'), Group.objects.create(name='Vet')
+        self.kari, self.ola = (get_user_model().objects.create_user(name, f'{name}@example.com', 'x') for name in ('kari', 'ola'))
+        self.kari.groups.set([self.role, self.other])
+        self.ola.groups.set([self.role])
+        self.url = reverse('core:group_delete', args=[self.role.pk])
+
+    def test_the_confirmation_names_who_loses_the_role_in_both_looks(self):
+        for look in ('classic', 'next'):
+            page = self.client.get(self.url, {'ui': look})
+            for words in ('Users that lose their role', 'kari', 'ola'):
+                self.assertContains(page, words, msg_prefix=look)
+        spare = Group.objects.create(name='Spare')
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('core:group_delete', args=[spare.pk]), {'ui': look})
+            self.assertNotContains(page, 'that lose their', msg_prefix=look)
+
+    def test_the_log_says_who_lost_it_on_the_role_and_on_each_person(self):
+        delete_confirmed(self.client, self.url, headers={'Accept-Language': 'nb'})
+        self.assertEqual(list(self.kari.groups.all()), [self.other])
+        self.assertEqual(AuditLog.objects.get(entity_type='role', action='delete').changes, {'Users': ['kari, ola', None]})
+        self.assertEqual({row.entity_label: row.changes for row in AuditLog.objects.filter(entity_type='user', action='update')},
+                         {'kari': {'Roles': ['Feeder, Vet', 'Vet']}, 'ola': {'Roles': ['Feeder', None]}})
+        history = self.client.get(reverse('core:user_edit', args=[self.kari.pk])).context['history']
+        self.assertEqual(history[0].changes, {'Roles': ['Feeder, Vet', 'Vet']})
+
+    def test_a_role_an_alarm_rule_names_stays_with_its_people_and_logs_nothing(self):
+        from django.db.models import ProtectedError
+        with mock.patch.object(Group, 'delete', side_effect=ProtectedError('held', {self.other})):
+            delete_confirmed(self.client, self.url)
+        self.assertEqual(set(self.role.user_set.all()), {self.kari, self.ola})
+        self.assertFalse(AuditLog.objects.filter(entity_type__in=['user', 'role']).exists())
 
 
 class RoleTests(AdminTestCase):

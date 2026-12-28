@@ -102,6 +102,17 @@ def read_time(text):
 STORED_MOMENT = re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{1,6})?)?[+-][0-9]{2}:[0-9]{2}$')
 
 
+def read_iso(value):
+    """An address carries a day or a moment as ISO (?date=2026-11-06, a new record opened from a plan): the box shows it
+    as every other date (UI-12). A moment without its time stays a day, never 00:00; any other text stays as it is."""
+    if isinstance(value, str) and value[:4].isdigit():
+        try:
+            return (datetime if ':' in value else date).fromisoformat(value.strip())
+        except ValueError:
+            pass
+    return value
+
+
 def stored_moment(text):
     """An instant the code wrote itself as ISO with its offset (a report's content, `found_at`), aware; None for anything
     else. Never for what a person typed: that is read_moment's, on a site's clock."""
@@ -112,6 +123,11 @@ def stored_moment(text):
     except ValueError:
         return None
     return moment if inside(moment.date()) else None
+
+
+def week_start(year, week):
+    """The Monday of an ISO week, by the year the week is numbered in; ValueError for a week that year has not."""
+    return date.fromisocalendar(year, week, 1)
 
 
 PERIOD_KEY = re.compile(r'^([0-9]{4})(?:-W([0-9]{2})|-([0-9]{2}))?$')          # ASCII digits only
@@ -126,7 +142,7 @@ def read_period(key):
     year, week, month = int(found[1]), found[2], found[3]
     try:
         if week is not None:
-            grain, start = 'week', date.fromisocalendar(year, int(week), 1)
+            grain, start = 'week', week_start(year, int(week))
         elif month is not None:
             grain, start = 'month', date(year, int(month), 1)
         else:
@@ -202,6 +218,41 @@ def _shaped(text):
 def show_day(day):
     """A date as an input shows it: dd.mm.yyyy."""
     return formats.localize_input(day) if day else ''
+
+
+def day_name(day):
+    """A date inside a record's name (a model's `__str__`): dd.mm.yyyy in every language, as the pages and the activity log
+    show dates. A name is text, so nothing after it can turn an ISO date round. A date not read back yet may be ISO text."""
+    day = date.fromisoformat(day) if isinstance(day, str) else day
+    return f'{day:%d.%m.%Y}' if day else ''
+
+
+def moment_name(at, seconds=False):
+    """A moment inside a record's name: dd.mm.yyyy HH:MM on the clock it carries (a site's, a wall clock's); a stored one,
+    which carries UTC, on the company's clock."""
+    if at is None:
+        return ''
+    if at.tzinfo is dt_timezone.utc:
+        at = at.astimezone(company_zone())
+    return f'{at:%d.%m.%Y %H:%M:%S}' if seconds else f'{at:%d.%m.%Y %H:%M}'
+
+
+# A date or moment as the activity log stores it: the whole of a value, or one part of a label ("Feeding · T-01 · 2026-10-26 ·
+# 12 kg"), a treatment's first and last day among them ("2026-10-26–2026-10-30"). Never one inside a person's own words ("Old
+# system export 2026-11-01").
+_LOGGED = re.compile(r'(?:(?<= · )|^)(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?([+-]\d\d:\d\d|Z)?'
+                     r'|–(\d{4})-(\d\d)-(\d\d))?(?= · |$)')
+
+
+def logged_dates(text):
+    """A text of the activity log, stored with ISO dates, as a page shows it: dd.mm.yyyy, the moment with the offset it was
+    stored with."""
+    def shown(found):
+        year, month, day, clock, offset, *last = found.groups()
+        if last[0]:
+            return f'{day}.{month}.{year}–{last[2]}.{last[1]}.{last[0]}'
+        return ' '.join(part for part in (f'{day}.{month}.{year}', clock, offset and offset.replace('Z', '+00:00')) if part)
+    return _LOGGED.sub(shown, text) if isinstance(text, str) else text
 
 
 def weekday_day(day):

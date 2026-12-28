@@ -1,12 +1,14 @@
 """Each kind of report's computation from the farm's records (one module per kind) and the one entry point the pages,
 the exports, the filing and the "still matches?" check all call, so they cannot disagree."""
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
 from core import sealing
 
+from .. import periods
 from ..kinds import KINDS, ReportKind
 from . import biomass, cleaner, lice, notices, slaughter, smolt
-from .common import FORMAT_VERSION, Result, content_hash, fingerprint, flatten  # noqa: F401
+from .common import FORMAT_VERSION, Result, content_hash, fingerprint, flatten, said_to  # noqa: F401
 
 # The kinds whose computation is built; a report of another kind cannot be started yet.
 COMPUTE = {
@@ -14,7 +16,8 @@ COMPUTE = {
     ReportKind.SMOLT: lambda report: smolt.compute(report.site, report.period),
     ReportKind.CLEANER_FISH: lambda report: cleaner.compute(report.site, report.period, report),
     ReportKind.BIOMASS: lambda report: biomass.compute(report.site, report.period, report),
-    ReportKind.SLAUGHTER_PLANNED: lambda report: slaughter.compute(report.facility, report.period),
+    ReportKind.SLAUGHTER_PLANNED: lambda report: slaughter.compute(report.facility, report.period,
+                                                                    correction=bool(report.corrects_id)),
     ReportKind.LAND_STOCK: notices.land_stock,
     ReportKind.SITE_IN_USE: notices.site_change,
     ReportKind.SITE_EMPTIED: notices.site_change,
@@ -61,6 +64,17 @@ def scope(report, version=None):
     return SCOPE[report.kind](report, version or scope_version(report.kind))
 
 
+# The kinds filed while their period runs, as their rules ask: the lice week and the planned slaughter.
+FILED_WITHIN = (ReportKind.SEA_LICE, ReportKind.SLAUGHTER_PLANNED)
+
+
+def before_its_end(kind, period, moment=None):
+    """Whether a report of `kind` for `period` filed at `moment` (default: now) is filed before the period is over (the day in
+    Oslo), so that its figures cannot be whole: such a filing is warned of, logged, and leaves the report owed until it is
+    corrected (HRP-9). Never one of FILED_WITHIN, nor a notice."""
+    return period is not None and kind not in FILED_WITHIN and periods.oslo_today(moment) <= period.end
+
+
 def compute(report):
     """The report's Result as the records give it now, with the contact person the authority can ask (every report
     names one, Mattilsynet's `kontaktperson`). Read as the system: a legal figure counts every unit, a sealed
@@ -71,6 +85,10 @@ def compute(report):
                                  'phone': report.contact_phone}
     if not all(value.strip() for value in result.content['contact'].values()):
         result.problems.append(_('Give the contact person’s name, e-mail and telephone (the Contact person tab).'))
+    if report.submitted_at is None and before_its_end(report.kind, report.period):
+        result.warnings.append(_('%(period)s is not over before the end of %(day)s: what is recorded after this moment is '
+                                 'not in the report. Filed now, it stays owed until it is corrected.') % {
+            'period': report.period.label(), 'day': formats.date_format(report.period.end, 'DATE_FORMAT')})
     return result
 
 
@@ -86,9 +104,40 @@ def deadline_of(kind, place, period):
     return rule(period)
 
 
+def _notice_owed(report):
+    """notices.late_from of a notice as it is written now."""
+    with sealing.system('the regulatory report'):
+        return notices.late_from(report.kind, report.site, report.health_event or report.escape, report)
+
+
+def overdue(report, now=None):
+    """Whether a report not filed yet is past its deadline: the day in Oslo, and for a notice owed at once the moment
+    notices.late_from gives (12a-G4). Never a correction (HRP-11)."""
+    if report.submitted_at is not None or report.corrects_id:
+        return False
+    if report.period is None:
+        return (now or timezone.now()) >= _notice_owed(report)[1]
+    return report.deadline is not None and periods.oslo_today(now) > report.deadline
+
+
+def lateness(report, submitted_at):
+    """(the deadline, whether a filing at `submitted_at` comes after it) kept with the filing: for a notice the day it was
+    owed from. A correction has neither (its first filing's stand)."""
+    if report.corrects_id:
+        return None, None
+    if report.period is None:
+        day, late = _notice_owed(report)
+        return day, submitted_at >= late
+    last = deadline(report)
+    return last, last is not None and periods.oslo_today(submitted_at) > last
+
+
 def deadline(report):
     """The report's deadline (Report.deadline, the list, the page, the filing): the one recorded when it was filed, which
-    later records do not move, else deadline_of."""
-    if report.submitted_at is not None and report.deadline_on is not None:
+    later records do not move, else deadline_of. A correction has none of its own: the deadline was the first filing's, which
+    keeps it and whether it was late (HRP-11). A notice says "at once" until it is filed, and keeps the day it was owed from."""
+    if report.submitted_at is not None and (report.deadline_on is not None or report.period is None):
         return report.deadline_on
+    if report.corrects_id:
+        return None
     return deadline_of(report.kind, report.facility if report.facility_id else report.site, report.period)

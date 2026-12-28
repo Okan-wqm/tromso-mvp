@@ -14,15 +14,18 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
+from core.fields import StoredJSONField
+from farm.forms.freshness import AsksLongerFresh
+from farm.forms.stock import AcknowledgeInput
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
 from farm.models.site import zone_of
 from farm.models.water import NBS
 from farm.water.parameters import PH
 from core.widgets import MomentInput
 
-from . import bindings, quantities
-from .models import (AlarmRule, Binding, Calibration, Channel, Connection, Credential, Device, PayloadFormat, Shape,
-                     TimeUnit)
+from . import bindings, quantities, words
+from .models import (AlarmRule, Binding, Calibration, Channel, ChannelStatus, Connection, Credential, Device,
+                     PayloadFormat, Shape, TimeUnit)
 from .models.alarm import DEFAULT_FIXED
 
 DECIMAL = {'inputmode': 'decimal'}
@@ -61,6 +64,32 @@ FORMAT_TABS = [
 ]
 
 
+# How a channel finds its value in a message of each shape: the field that says it, and the one that has no meaning
+# there. A channel without its field is not read (sensors-ingest/src/config.rs `check` leaves it out): the channel's
+# own form asks for it, and the forms that put another shape under a channel refuse to leave one without (`unread`).
+READ_BY = {
+    Shape.OBJECT: ('value_path', gettext_lazy('Give the value’s path: the device’s payload format is one object.'),
+                   'item_name', gettext_lazy('No item name: the device’s payload format is one object.')),
+    Shape.ARRAY: ('item_name', gettext_lazy('Give the item’s name: the device’s payload format is a list of items.'),
+                  'value_path', gettext_lazy('No value path: the device’s payload format is a list of items.')),
+}
+
+
+def unread(shape, channels):
+    """Why a payload format of this shape may not come under these channels: the ones in use it would not be read for,
+    named with their devices; None when there is none."""
+    channels = channels.exclude(state=ChannelStatus.RETIRED).filter(**{READ_BY[shape][0]: ''})
+    names = ', '.join(f'{channel.device.code} {channel.code}'
+                      for channel in channels.select_related('device').order_by('device__code', 'code'))
+    if not names:
+        return None
+    if shape == Shape.ARRAY:
+        return _('These channels have no item name, so a list of items gives them nothing: %(channels)s. Retire them, '
+                 'save this, then give each its item name and set it active again.') % {'channels': names}
+    return _('These channels have no value path, so one object gives them nothing: %(channels)s. Retire them, save '
+             'this, then give each its value path and set it active again.') % {'channels': names}
+
+
 class PayloadFormatForm(TabbedForm):
     tabs = FORMAT_TABS
 
@@ -77,6 +106,15 @@ class PayloadFormatForm(TabbedForm):
             'name_key': gettext_lazy('A list of items: the key of an item that names its channel, e.g. n.'),
             'value_key': gettext_lazy('A list of items: the key of an item’s value, e.g. v.'),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('shape') and 'shape' in self.changed_data and not self.instance._state.adding:
+            why = unread(cleaned['shape'], Channel.objects.filter(device__payload_format=self.instance,
+                                                                  device__is_deleted=False))
+            if why:
+                self.add_error('shape', why)
+        return cleaned
 
 
 DEVICE_TABS = [
@@ -137,6 +175,10 @@ class DeviceForm(CodedFormMixin, TabbedForm):
                     'Channel %(code)s stores at least every %(heartbeat)d seconds, more often than the device would send: '
                     'lengthen its heartbeat first.') % {'code': channel.code, 'heartbeat': channel.heartbeat_s})
                 break
+        if payload_format and 'payload_format' in self.changed_data and not self.instance._state.adding:
+            why = unread(payload_format.shape, self.instance.channels.all())
+            if why:
+                self.add_error('payload_format', why)
         return cleaned
 
 
@@ -156,7 +198,7 @@ def number(value):
     return format(Decimal(value).normalize(), 'f')
 
 
-class AddressField(forms.JSONField):
+class AddressField(StoredJSONField):
     """A channel's address: a JSON object (an empty one for MQTT)."""
 
     def to_python(self, value):
@@ -167,12 +209,19 @@ class AddressField(forms.JSONField):
         return found
 
 
-class ChannelForm(CodedFormMixin, TabbedForm):
+def default_fresh_s(quantity):
+    """How long a value of the quantity is fresh when nobody chose otherwise: its heartbeat, the default number of times."""
+    return quantities.get(quantity).heartbeat_s * Channel._meta.get_field('fresh_heartbeats').default
+
+
+class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
     """A channel. Its device and its quantity are chosen once: the readings stored under its number mean that quantity
     of that device. A new channel's empty reduction fields take the quantity's defaults, and choosing the quantity shows
-    them."""
+    them. Values fresh for longer than they were and than the quantity's default asks (AsksLongerFresh); fresh for so
+    short that a normal delay leaves a gap is said, never refused (words.fresh_short)."""
 
     tabs = CHANNEL_TABS
+    longer_fresh_tab = 'reduction'
     fixed_after_creation = ('device', 'quantity')
     refresh_on = ('quantity',)
 
@@ -213,6 +262,7 @@ class ChannelForm(CodedFormMixin, TabbedForm):
         super().__init__(*args, **kwargs)
         self.fields['device'].queryset = Device.objects.select_related('payload_format').order_by('code')
         adding = self.instance._state.adding
+        self.stored_fresh_s = self.instance.fresh_s if not adding else None        # before the form's values are put on it
         for name in DEFAULTED:
             if adding:
                 self.fields[name].required = False
@@ -227,6 +277,8 @@ class ChannelForm(CodedFormMixin, TabbedForm):
         else:
             # Empty: as it is (a new channel: NBS), so a form or a client that does not send it changes nothing.
             self.fields['ph_scale'].required = False
+        if not adding:
+            self.tab_help['reduction'] = words.fresh_short(self.instance)
         if 'ph_scale' in self.fields and not adding and self.instance.ph_scale_from is not None:
             self.tab_help['quantity'] = _('The pH scale was changed on %(time)s: what the probe measured before is used '
                                           'nowhere (its scale is not known).') % {
@@ -277,6 +329,9 @@ class ChannelForm(CodedFormMixin, TabbedForm):
         self._check_range(cleaned, quantity)
         if device is not None:
             self._check_device(cleaned, device)
+        if cleaned.get('heartbeat_s') and cleaned.get('fresh_heartbeats'):
+            self.ask_longer_fresh(cleaned['heartbeat_s'] * cleaned['fresh_heartbeats'],
+                                  None if self.instance._state.adding else self.stored_fresh_s, default_fresh_s(code))
         return cleaned
 
     def _check_deadband(self, cleaned, quantity):
@@ -300,15 +355,11 @@ class ChannelForm(CodedFormMixin, TabbedForm):
             self.add_error('heartbeat_s', _('A heartbeat of %(heartbeat)d seconds is shorter than the %(interval)d '
                                             'seconds the device sends every.') % {
                 'heartbeat': heartbeat, 'interval': device.expected_interval_s})
-        shape = device.payload_format.shape
-        if shape == Shape.OBJECT and not cleaned.get('value_path'):
-            self.add_error('value_path', _('Give the value’s path: the device’s payload format is one object.'))
-        if shape == Shape.OBJECT and cleaned.get('item_name'):
-            self.add_error('item_name', _('No item name: the device’s payload format is one object.'))
-        if shape == Shape.ARRAY and not cleaned.get('item_name'):
-            self.add_error('item_name', _('Give the item’s name: the device’s payload format is a list of items.'))
-        if shape == Shape.ARRAY and cleaned.get('value_path'):
-            self.add_error('value_path', _('No value path: the device’s payload format is a list of items.'))
+        needed, give, unused, none = READ_BY[device.payload_format.shape]
+        if not cleaned.get(needed):
+            self.add_error(needed, give)
+        if cleaned.get(unused):
+            self.add_error(unused, none)
 
 
 class SiteClockDateTimeField(forms.DateTimeField):
@@ -398,7 +449,8 @@ class CredentialForm(TabbedForm):
 
 
 
-BIND_TABS = [('general', gettext_lazy('Binding'), ['channel', 'target', 'role', 'valid_from', 'note'])]
+BIND_TABS = [('general', gettext_lazy('Binding'), ['channel', 'target', 'role', 'valid_from', 'note',
+                                                   bindings.CLOSED_DAYS_ACK])]
 # The places a dialog or a chart names as "kind:pk": a unit (tank, pond, cage), a sampling point, a system, a piece of
 # equipment. A channel is bound to the last three; a unit stands for its middle point (sensors/bindings.py `landing`).
 PLACE_KINDS = {'unit': Tank, 'point': SamplingPoint, 'system': System, 'equipment': Equipment}
@@ -426,7 +478,33 @@ def place_choices(units=True):
     ]
 
 
-class BindForm(TabbedForm):
+def closed_days_box():
+    return forms.CharField(label=gettext_lazy('Go on: the closed days stay as they are'), required=False,
+                           widget=AcknowledgeInput, help_text=gettext_lazy('Going on is logged as critical.'))
+
+
+class AsksClosedDays:
+    """The box of a dialog that ends a channel's binding before closed probe days of it (sensors/bindings.py
+    `closed_days_left`): there only when there are such days, its value their fingerprint (AcknowledgeInput), so a
+    dialog whose days changed meanwhile asks again. The form declares `closed_days_ack = closed_days_box()`, a dialog
+    not sent yet has none (`carry_closed_days` in __init__), and `ask_closed_days` in clean keeps or drops it."""
+
+    def carry_closed_days(self):
+        if not self.is_bound:
+            self.fields.pop(bindings.CLOSED_DAYS_ACK, None)
+
+    def ask_closed_days(self, cleaned, ends):
+        left = bindings.closed_days_left(ends)
+        if not left:
+            self.fields.pop(bindings.CLOSED_DAYS_ACK, None)
+            return left
+        self.fields[bindings.CLOSED_DAYS_ACK].widget.fingerprint = left.fingerprint
+        if cleaned.get(bindings.CLOSED_DAYS_ACK) != left.fingerprint:
+            self.add_error(bindings.CLOSED_DAYS_ACK, left.said)
+        return left
+
+
+class BindForm(AsksClosedDays, TabbedForm):
     """The Move dialog: bind a channel from a moment to a sampling point, a system or a piece of equipment (one choice,
     `target`, that fills the column of its kind). The channel's open binding ends at that moment (sensors/bindings.py).
     The moment is typed on the clock of the place's site (sensors/bindings.py `clock`)."""
@@ -435,6 +513,7 @@ class BindForm(TabbedForm):
     target = forms.ChoiceField(label=gettext_lazy('Bound to'))
     valid_from = forms.DateTimeField(label=gettext_lazy('From'),
                                      widget=MomentInput())
+    closed_days_ack = closed_days_box()
 
     class Meta:
         model = Binding
@@ -450,6 +529,7 @@ class BindForm(TabbedForm):
         self.fields['target'].help_text = _('A water value goes to a sampling point or a system; a process value '
                                             '(flow, level, power…) to a piece of equipment or a system.')
         self.fields['valid_from'].help_text = _('On the clock of the place’s site. Its binding until now ends then.')
+        self.carry_closed_days()
 
     def clean(self):
         cleaned = super().clean()
@@ -470,6 +550,8 @@ class BindForm(TabbedForm):
         for field, message in bindings.refusals(channel, target, cleaned.get('role'),
                                                 cleaned.get('valid_from') or timezone.now()):
             self.add_error(field, message)
+        self.ask_closed_days(cleaned, [
+            (channel.bindings.filter(valid_to__isnull=True).first(), cleaned.get('valid_from'), target)])
         cleaned['target_kind'], cleaned['target_object'] = bindings.kind_of(target), target
         return cleaned
 
@@ -479,18 +561,19 @@ class BindForm(TabbedForm):
         pass
 
 
-EDIT_BINDING_TABS = [('general', gettext_lazy('Binding'), ['valid_to', 'note'])]
+EDIT_BINDING_TABS = [('general', gettext_lazy('Binding'), ['valid_to', 'note', bindings.CLOSED_DAYS_ACK])]
 
 
-class BindingForm(TabbedForm):
+class BindingForm(AsksClosedDays, TabbedForm):
     """An existing binding: only its end and its note change; where and from when it held is history (a move is a new
     binding)."""
 
     tabs = EDIT_BINDING_TABS
+    closed_days_ack = closed_days_box()
 
     class Meta:
         model = Binding
-        fields = tab_fields(EDIT_BINDING_TABS)
+        fields = ['valid_to', 'note']
         help_texts = {'valid_to': gettext_lazy('When the channel stopped being here; empty while it still is.')}
 
     def __init__(self, *args, **kwargs):
@@ -498,18 +581,32 @@ class BindingForm(TabbedForm):
         zone = bindings.clock(self.instance.channel.device, self.instance.target) if self.instance.channel_id else None
         self.fields['valid_to'] = SiteClockDateTimeField(label=self.fields['valid_to'].label, required=False, zone=zone,
                                                          help_text=self.fields['valid_to'].help_text)
+        self.carry_closed_days()
+
+    def clean(self):
+        cleaned = super().clean()
+        # the binding as it is stored: its end moved back leaves the closed days between (one moved on leaves none)
+        stored = Binding.objects.filter(pk=self.instance.pk).first()         # None: the form without a binding
+        self.instance.closed_days_left = self.ask_closed_days(cleaned, [(stored, cleaned.get('valid_to'), None)])
+        return cleaned
 
     def clean_valid_to(self):
         value = self.cleaned_data.get('valid_to')
         if value is not None and value > timezone.now():
             raise ValidationError(_('A binding cannot end in the future.'))
+        # only what the person changes: an end that stays as the page showed it is not questioned (its note is edited)
+        was = self.initial.get('valid_to')
+        shown = (was, was and was.replace(microsecond=0), was and was.replace(second=0, microsecond=0))
+        refusal = '' if value in shown else bindings.end_refusal(self.instance, value)
+        if refusal:
+            raise ValidationError(refusal)
         return value
 
 
 OUT = 'out'
 
 
-class DeviceMoveForm(forms.Form):
+class DeviceMoveForm(AsksClosedDays, forms.Form):
     """The Move device dialog: a whole device (a portable probe) to a unit, a sampling point, a system or a piece of
     equipment, or out of the water, from a moment typed on the clock of the place's site (sensors/bindings.py
     `move_device`, `clock`). Choosing the device, the place or the role renders the dialog again with where each channel
@@ -522,6 +619,7 @@ class DeviceMoveForm(forms.Form):
     valid_from = forms.DateTimeField(label=gettext_lazy('From'), widget=MomentInput())
     note = forms.CharField(label=gettext_lazy('Note'), max_length=300, required=False,
                            help_text=gettext_lazy('e.g. moved to the new tank after the grading'))
+    closed_days_ack = closed_days_box()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -535,6 +633,7 @@ class DeviceMoveForm(forms.Form):
                                                 'ends then.')
         for name in self.refresh_on:
             self.fields[name].widget.attrs['data-refresh'] = DRAFT
+        self.carry_closed_days()
 
     def chosen(self):
         """(device, place, out) as far as the data names them: for the landing shown before the move."""
@@ -561,6 +660,9 @@ class DeviceMoveForm(forms.Form):
                 cleaned['valid_from'] = on_site_clock(wall, bindings.clock(device, place))
             except ValidationError as error:
                 self.add_error('valid_from', error)
+        at = cleaned.get('valid_from')
+        self.ask_closed_days(cleaned, [] if device is None or not chosen or at is None else [
+            (step.current, at, step.place) for step in bindings.plan_device(device, place, at)])
         return cleaned
 
 
@@ -591,8 +693,9 @@ class AlarmRuleForm(TabbedForm):
                                       'a pH among them, takes no above or below here: the water limits judge its level '
                                       '(a pH on the NBS scale). A rate of pH is about the same on every scale, and does '
                                       'not compare a value with one from before the channel’s pH scale was changed.'),
-            'for_s': gettext_lazy('Above or below: every value of this time must be past the threshold. No fresh value: '
-                                  'this long past the channel’s freshness. A rate: the change over this time.'),
+            'for_s': gettext_lazy('Above or below: the value must have been past the threshold for this whole time. No '
+                                  'fresh value: this long past the channel’s freshness. A rate: the change over this '
+                                  'time.'),
             'hysteresis': gettext_lazy('An open alarm closes only once the value is back past the threshold by this much.'),
             'off_reason': gettext_lazy('Needed to switch a default rule off: what then tells that a probe of this '
                                        'quantity stopped sending. Logged.'),

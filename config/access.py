@@ -79,10 +79,14 @@ AREAS = [
          note=_('Read also shows and exports the farm figures a report is computed from (stock and biomass, feed '
                 'given, slaughter and harvest plans, smolt, cleaner fish, sea-lice counts and treatments with their '
                 'medicines, health events with diagnosis and deaths, escapes, sea temperature) to a person without '
-                'Read on the farm areas they come from.')),
+                'Read on the farm areas they come from, also of the tanks in a confidential experiment.')),
     # Questions for the authority: the register of what only Mattilsynet, Fiskeridirektoratet or the county can answer, which
     # the people who run the reports keep (Read, Create, Edit with the answer, Delete).
     Area(_('Questions for the authority'), 'reports.OpenQuestion'),
+    # The authority's loss categories with their codes (Read, Create, Edit, Delete), and the category each cause recorded
+    # here is reported under: one row per cause, seeded, so Read and Edit only.
+    Area(_('Loss categories'), 'reports.LossCategory'),
+    Area(_('Causes of loss'), 'reports.LossPlacement', actions=('view', 'change')),
     # Messages: Read is the Messages page, writing in one's own conversations and starting a direct one; Create
     # also creates channels. Only the members of a conversation read it, whatever the role (messaging/services.py).
     Area(_('Messages'), 'messaging.Conversation', actions=('view', 'add')),

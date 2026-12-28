@@ -16,7 +16,7 @@ SAID = {
     'en': {
         'Experiments': ('Read also shows the farm figures of an experiment’s own tanks (batches, fish, biomass, survival, '
                         'feed conversion) to a person without Read on the farm areas they come from.'),
-        'Regulatory reports': 'Read also shows and exports the farm figures a report is computed from (stock and biomass, feed given, slaughter and harvest plans, smolt, cleaner fish, sea-lice counts and treatments with their medicines, health events with diagnosis and deaths, escapes, sea temperature) to a person without Read on the farm areas they come from.',
+        'Regulatory reports': 'Read also shows and exports the farm figures a report is computed from (stock and biomass, feed given, slaughter and harvest plans, smolt, cleaner fish, sea-lice counts and treatments with their medicines, health events with diagnosis and deaths, escapes, sea temperature) to a person without Read on the farm areas they come from, also of the tanks in a confidential experiment.',
         'Alarm rules': ('Delete also switches off the default “No fresh value” rule of a water quantity (with a reason, '
                         'logged as critical): a probe of that quantity that stops sending then raises no alarm of its own '
                         '(for the dissolved oxygen of a unit with fish, the alarm system’s critical alarm still says it, '
@@ -25,7 +25,7 @@ SAID = {
     'nb': {
         'Forsøk': ('Les viser også driftstallene for forsøkets egne kar (fiskegrupper, fisk, biomasse, overlevelse, '
                    'fôrfaktor) til en person uten Les på driftsområdene de kommer fra.'),
-        'Lovpålagte rapporter': 'Les viser og eksporterer også driftstallene en rapport beregnes fra (beholdning og biomasse, utfôring, slakt og slakteplaner, smolt, rensefisk, lusetellinger og behandlinger med legemidlene, helsehendelser med diagnose og dødelighet, rømminger, sjøtemperatur) til en person uten Les på driftsområdene de kommer fra.',
+        'Lovpålagte rapporter': 'Les viser og eksporterer også driftstallene en rapport beregnes fra (beholdning og biomasse, utfôring, slakt og slakteplaner, smolt, rensefisk, lusetellinger og behandlinger med legemidlene, helsehendelser med diagnose og dødelighet, rømminger, sjøtemperatur) til en person uten Les på driftsområdene de kommer fra, også for karene i et konfidensielt forsøk.',
         'Alarmregler': ('Slett slår også av standardregelen «Ingen fersk verdi» for en vannparameter (med en begrunnelse, '
                         'logget som kritisk): en sonde for den parameteren som slutter å sende, gir da ingen egen alarm '
                         '(for løst oksygen i en enhet med fisk sier alarmsystemets kritiske alarm det likevel, også når '
@@ -34,7 +34,7 @@ SAID = {
     'tr': {
         'Deneyler': ('Görüntüle, bir deneyin kendi tanklarının çiftlik rakamlarını da (partiler, balık, biyokütle, hayatta '
                      'kalma, yem dönüşümü) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir.'),
-        'Yasal raporlar': 'Görüntüle, bir raporun hesaplandığı çiftlik rakamlarını da (stok ve biyokütle, verilen yem, kesim ve hasat planları, smolt, temizleyici balık, deniz biti sayımları ve ilaçlarıyla tedaviler, tanı ve ölümleriyle sağlık olayları, kaçışlar, deniz suyu sıcaklığı) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir ve dışa aktarır.',
+        'Yasal raporlar': 'Görüntüle, bir raporun hesaplandığı çiftlik rakamlarını da (stok ve biyokütle, verilen yem, kesim ve hasat planları, smolt, temizleyici balık, deniz biti sayımları ve ilaçlarıyla tedaviler, tanı ve ölümleriyle sağlık olayları, kaçışlar, deniz suyu sıcaklığı) geldikleri çiftlik alanlarında Görüntüle yetkisi olmayan kişiye gösterir ve dışa aktarır; gizli bir deneydeki tanklar da buna dahildir.',
         'Alarm kuralları': ('Sil yetkisi bir su parametresinin varsayılan “Güncel değer yok” kuralını da kapatır '
                             '(gerekçeyle, kritik olarak günlüğe yazılır): o parametrenin veri göndermeyi bırakan bir '
                             'sondası artık kendi alarmını vermez (balık bulunan bir birimin çözünmüş oksijeni için alarm '

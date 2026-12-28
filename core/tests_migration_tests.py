@@ -7,7 +7,10 @@ import ast
 from pathlib import Path
 
 from django.conf import settings
+from django.db import connection
 from django.test import SimpleTestCase
+
+from core.testing import MigrationTestCase
 
 SKIP = {'node_modules', '.venv', 'static', 'media', '.git', 'chemcore', 'sensors-ingest', 'frontend'}
 
@@ -52,3 +55,27 @@ class MigrationTestsRestoreTheSchemaTests(SimpleTestCase):
         modules = [path.name for path in test_modules()]
         self.assertIn('tests_migration_tests.py', modules)
         self.assertIn('test_migration_withdrawal_acknowledgements.py', modules)
+
+
+class RestoreSchemaTests(MigrationTestCase):
+    """REVIEW-slice1 L7: the base heals the incident itself. farm taken back below 0063 and forward to farm's own leaf
+    leaves inventory 0005 (which depends on farm 0063) unapplied, as test_migration_withdrawal_acknowledgements did in
+    stack run 49090560393; `schema_behind_leaves` names it and `restore_schema` puts it back."""
+
+    def columns(self, table):
+        with connection.cursor() as cursor:
+            return {column.name for column in connection.introspection.get_table_description(cursor, table)}
+
+    def test_the_schema_left_behind_is_named_and_restored(self):
+        from django.db.migrations.executor import MigrationExecutor
+
+        from core.testing import restore_schema, schema_behind_leaves
+        executor = MigrationExecutor(connection)
+        executor.migrate([('farm', '0062_site_closed_on')])
+        executor = MigrationExecutor(connection)
+        executor.migrate([node for node in executor.loader.graph.leaf_nodes() if node[0] == 'farm'])
+        self.assertIn(('inventory', '0005_medicine_items'), schema_behind_leaves())
+        self.assertNotIn('medicine_id', self.columns('inventory_items'))
+        restore_schema()
+        self.assertEqual(schema_behind_leaves(), [])
+        self.assertIn('medicine_id', self.columns('inventory_items'))

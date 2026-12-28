@@ -48,7 +48,7 @@ def batches_in_stock():
     from ..stock import read
     ids = read.present('batch_id').values('batch_id')
     if any(sealing.reach().hidden.values()):
-        rows = list(read.present('unit_id', 'batch_id').values_list('unit_id', 'batch_id'))
+        rows = [(row['unit_id'], row['batch_id']) for row in read.fish_now('unit_id', 'batch_id')]
         hidden = read.withheld([SimpleNamespace(pk=unit_id) for unit_id in {unit_id for unit_id, _batch_id in rows}])
         ids = {batch_id for unit_id, batch_id in rows if unit_id not in hidden}
     return Batch.objects.filter(pk__in=ids).select_related('species').order_by('-input_date', '-code')
@@ -72,7 +72,7 @@ def edit_tabs(subject):
 
 
 HELP = {
-    'valid_from': _('The first day it feeds by, on the farm’s clock.'),
+    'valid_from': _('The first day it feeds by, on the site’s clock.'),
     'valid_until': _('Optional: the last day. Empty: until it is ended.'),
 }
 WIDGETS = {'valid_from': DayInput(), 'valid_until': DayInput(), 'notes': forms.Textarea(attrs={'rows': 2})}

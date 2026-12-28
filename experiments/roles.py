@@ -13,6 +13,8 @@ from django.db import transaction
 from django.utils import translation
 from django.utils.translation import gettext, gettext_noop
 
+from core.people import same_name
+
 COLLABORATOR = gettext_noop('Research collaborator')
 RIGHTS = ('experiments.view_experiment',)
 
@@ -23,11 +25,19 @@ def permission(name):
 
 
 def create(language='en'):
-    """Makes the Research collaborator role, named in `language`, when no role has that name. Returns (name, created)."""
+    """Makes the Research collaborator role, named in `language`, when no role has that name, logged as the roles tab logs a
+    new role (by the system: an operator's command, as hr.roles). Returns (name, created)."""
+    from core import audit
+    from core.resources import RoleResource
     with translation.override(language):
         name = gettext(COLLABORATOR)
     with transaction.atomic():
-        group, created = Group.objects.get_or_create(name=name)
+        group = same_name(Group, 'name', name)        # however its letters are written
+        created = group is None
+        if created:
+            group = Group.objects.create(name=name)
         if created:
             group.permissions.set([permission(right) for right in RIGHTS])
+            with audit.source_language():
+                audit.record_create(None, group, RoleResource.recorded(group), entity_type=RoleResource.entity_type())
     return name, created

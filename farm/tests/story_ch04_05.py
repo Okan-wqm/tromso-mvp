@@ -57,11 +57,11 @@ class StoreStory(FarmStory):
         # supplies is kept in the categories' order; its own e-mail is private in the activity log (the log never holds
         # the address, only that one was set).
         _saved(t, admin.post(reverse('farm:supplier_create'), supplier_data(
-            name='Test Feed Mill AS', code='tfm', organisation_number='923 456 789', supplies=['transport', 'feed'],
+            name='Test Feed Mill AS', code='tfm', organisation_number='923 456 783', supplies=['transport', 'feed'],
             email='test.orders@example.com', sites=[str(north.pk)])))
         mill = Supplier.objects.get(code='TFM')
         t.assertEqual((mill.organisation_number, mill.supplies, list(mill.sites.all())),
-                      ('923456789', ['feed', 'transport'], [north]))
+                      ('923456783', ['feed', 'transport'], [north]))
         made = self.entries('supplier', AuditLog.Action.CREATE, entity_id=str(mill.pk)).get()
         t.assertEqual(made.changes['Email'], [None, audit.private('test.orders@example.com')])
         t.assertNotIn('test.orders@example.com', str(made.changes))
@@ -77,7 +77,8 @@ class StoreStory(FarmStory):
         vet = Supplier.objects.get(code='TVS')
         # Two people on the vet's form: the owner opens it; the deputy blocks the vet on the same form as the page draws it
         # for her; the owner's save from the form opened before (version 1) is refused, nothing overwritten. As it is today
-        # (4-G1), the blocked vet is still taken as a medicine's manufacturer (4.4): a supplier's status is a label.
+        # (4-G1), the blocked vet is still taken as a medicine's manufacturer (4.4): a supplier's status is a label there; a
+        # delivery of it to the store is asked about (5.10).
         vet_edit = reverse('farm:supplier_edit', args=[vet.pk])
         opened = form_on(admin.get(vet_edit), 'organisation_number')
         _saved(t, f['deputy'].post(vet_edit, {**form_on(f['deputy'].get(vet_edit), 'organisation_number'),
@@ -89,7 +90,7 @@ class StoreStory(FarmStory):
         t.assertEqual((vet.status, vet.rating, vet.version), ('blocked', None, 2))
         # the same name in other letters, the same code, the same number written with spaces: refused, each on its field
         errors = admin.post(reverse('farm:supplier_create'), supplier_data(
-            name='TEST FEED MILL as', code='tfm', organisation_number='923 456 789')).context['form'].errors
+            name='TEST FEED MILL as', code='tfm', organisation_number='923 456 783')).context['form'].errors
         t.assertEqual((errors['name'], errors['code'], errors['organisation_number']),
                       (['Another supplier already has this name.'], ['Another supplier already uses this code.'],
                        ['Another supplier already has this organisation number.']))
@@ -206,16 +207,17 @@ class StoreStory(FarmStory):
                       (['Only a sea-lice medicine has a substance in the lice report.'],
                        ['A strength needs its unit, and a unit its strength.']))
         withdrawals = reverse('farm:medicine_withdrawals', args=[salmosan.pk])
-        every = {'species': '', 'degree_days': '', 'days': '7', 'safety_margin_pct': '', 'note': 'SPC 2026'}
-        own = {'species': str(salmon.pk), 'degree_days': '150', 'days': '', 'safety_margin_pct': '12.5', 'note': ''}
+        every = {'species': '', 'degree_days': '', 'days': '7', 'basis': 'label', 'safety_margin_pct': '', 'note': 'SPC 2026'}
+        own = {'species': str(salmon.pk), 'degree_days': '150', 'days': '', 'basis': 'label', 'safety_margin_pct': '12.5', 'note': ''}
         twice = admin.post(withdrawals, rows_data('withdrawals', [own, {**every, 'species': str(salmon.pk)}],
                                                   record=salmosan))
         t.assertIn('Two rows are for the same species.', twice.context['withdrawals'].non_form_errors())
         _saved(t, admin.post(withdrawals, rows_data('withdrawals', [every, own], record=salmosan)))
         # 150 degree-days × (1 + 12.5 ÷ 100) = 168.75, rounded up: 169. The row for every species first.
         t.assertEqual(self.entries('medicine', AuditLog.Action.UPDATE, entity_id=str(salmosan.pk)).get().changes,
-                      {'Withdrawal': [None, 'Every species: 7 days (SPC 2026); Atlantic salmon: 150 degree-days + 12.5 % '
-                                            'safety margin = 169 degree-days']})
+                      {'Withdrawal': [None, 'Every species: 7 days, from the product text (SPC 2026); Atlantic salmon: '
+                                            '150 degree-days + 12.5 % safety margin = 169 degree-days, from the product '
+                                            'text']})
 
         # 4.5 Weight sources. The platform's "Manual sample" is there (what a weighing that names none means) and kept;
         # a new one's code is chosen once.
@@ -559,10 +561,18 @@ class StoreStory(FarmStory):
                          'A lot of medicines and vaccines needs its number and its expiry date.', status_code=422)
         t.assertFalse(InventoryOperation.objects.filter(reference='TVS-DN-1').exists())
         # 2.000 kg of S-2611 (expires 31.05.2027) and 0.500 kg of S-2599 (expires 10.12.2026: within the 30 days the
-        # overview warns of, 20.11 + 30 = 20.12); no cost, so the values above stand
-        made = delivery([medicine_line(), medicine_line(lot_number='S-2599', expiry_date='2026-12-10', quantity='0.500',
-                                                        unit='')], supplier=str(vet.pk), reference='TVS-DN-1')
+        # overview warns of, 20.11 + 30 = 20.12); no cost, so the values above stand. The vet is blocked since chapter 4:
+        # asked, nothing written; ticked, recorded with the tick, critical in the log (5-G2).
+        rows = [medicine_line(), medicine_line(lot_number='S-2599', expiry_date='2026-12-10', quantity='0.500', unit='')]
+        t.assertContains(delivery(rows, supplier=str(vet.pk), reference='TVS-DN-1'),
+                         'Test Vet Supply AS (TVS) is marked “Blocked” (Purchasing › Suppliers).', status_code=422)
+        t.assertFalse(InventoryOperation.objects.filter(reference='TVS-DN-1').exists())
+        made = delivery(rows, supplier=str(vet.pk), reference='TVS-DN-1', supplier_ack='on')
         t.assertIn('Delivery from Test Vet Supply AS (TVS) recorded: 2 lines.', flashed(made))
+        from_vet = InventoryOperation.objects.get(reference='TVS-DN-1')
+        t.assertEqual((from_vet.supplier_ack, from_vet.expired_ack, from_vet.no_lot_ack), (True, False, False))
+        t.assertEqual(self.entries('inventory operation', AuditLog.Action.CREATE, entity_id=str(from_vet.pk)).get().severity,
+                      AuditLog.Severity.CRITICAL)
         s2611, s2599 = (InventoryLot.objects.get(number=number) for number in ('S-2611', 'S-2599'))
         t.assertEqual((s2611.item.medicine, s2611.item.unit, s2611.item.category), (salmosan, 'kg', 'medicines'))
         # A medicine never leaves by an issue nor a return to the supplier (a medicine given to fish leaves with its

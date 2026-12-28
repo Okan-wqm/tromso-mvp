@@ -14,7 +14,7 @@
     <div><dt>{% trans "Starts on" %}</dt><dd>{% if object.starts_on %}{{ object.starts_on|date:"DATE_FORMAT" }}{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Duration (days)" %}</dt><dd>{{ object.duration_days }}</dd></div>
     <div><dt>{% trans "Primary endpoint" %}</dt><dd>{{ object.get_primary_endpoint_display|default:"–" }}</dd></div>
-    {% if object.copied_from_id %}<div><dt>{% trans "Copied from" %}</dt><dd>{{ object.copied_from }}</dd></div>{% endif %}
+    {% if source %}<div><dt>{% trans "Copied from" %}</dt><dd>{{ source }}</dd></div>{% endif %}
   </dl>
   {% if "design" in parts %}
   {% if object.hypothesis %}<h2 class="section-title">{% trans "Hypothesis" %}</h2><p>{{ object.hypothesis|linebreaksbr }}</p>{% endif %}
@@ -22,6 +22,7 @@
   {% endif %}
 {% endplate %}
 {% if can_start %}<p><a class="button button-inline" href="{{ start_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Start the experiment" %}</a></p>{% endif %}
+{% if can_end %}<p><a class="ui-btn" href="{{ end_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "End the experiment" %}</a></p>{% endif %}
 {% if in_team %}{% include "experiments/_copy_buttons.html" %}{% endif %}
 {% if is_lead %}<p><a class="ui-btn" href="{{ sharing_url }}">{% trans "Sharing" %}</a></p>{% endif %}
 <nav class="ui-tabs" aria-label="{% trans "Experiment" %}">

@@ -26,6 +26,12 @@ measured weights beside it, and the plan as it was from any measured point. Comp
   feed, never the average weight.
 - A fasting day ahead (a planned harvest or transport, farm/handling/fasting.py) gives no feed and no growth; the first
   day of a fast that starts inside it is fed the share of its ration before the start (ration.Basis.day_sfr_pct).
+- The fish an open plan takes away (a harvest or a transport planned for today or later) leave at the end of its day, and
+  a transport's go on in its destination, fed there from the next day by that unit's protocol and temperature
+  (`Forecast.departures`, `arrivals`; 11-G6): the need follows the fish. A plan that cannot be counted so (overdue, no
+  number of fish, a transport with no destination yet) keeps its fish where they are, and it is said (`departures_said`).
+  Each reader's own plans: one the seal hides from a person takes no fish out of what they read. A plan from a past start
+  keeps every fish.
 - No protocol, a weight outside its bands or a temperature outside its table stops the walk: the page shows the
   basis's reason, never a default FCR or SFR. The platform owner's horizon (core.platform.plan_horizon_days) stops it too."""
 import uuid
@@ -33,17 +39,103 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.utils.translation import gettext as _
+from django.db.models import Q
+from django.utils.translation import gettext as _, ngettext
 
 from core import platform, versions
 from farm.feeding import growth, ration, read as feeding_read
 from farm.feeding.fold import PointKind
 from farm.feeding.projection import outside_said as outside_words_of
-from farm.stock.dates import day_of, end_of, local_today
-from farm.templatetags.stock import number
+from farm.models import HandlingPlanItem, Tank
+from farm.models.harvest import PlanKind
+from farm.stock.dates import day_of, end_of, local_today, shown_date
+from farm.templatetags.stock import fish as fish_text, number
 
 HUNDRED = Decimal(100)
 WEEK = 7
+
+
+@dataclass(frozen=True)
+class Departure:
+    """Fish an open plan takes out of the unit at the end of its day, at the weight the plan ahead gives them then; `unit`:
+    where a transport takes them, as far as the reader may see it."""
+    item: HandlingPlanItem
+    day: date
+    fish: Decimal
+    weight_g: Decimal
+    unit: Tank = None
+
+    @property
+    def said(self):
+        count = round(self.fish)
+        words = {'fish': fish_text(count), 'date': shown_date(self.day), 'unit': self.unit.code if self.unit else ''}
+        if self.unit is not None:
+            return ngettext('%(fish)s fish is planned to go to %(unit)s on %(date)s: counted there from the day after.',
+                            '%(fish)s fish are planned to go to %(unit)s on %(date)s: counted there from the day after.',
+                            count) % words
+        return ngettext('%(fish)s fish is planned to leave on %(date)s: not counted after that day.',
+                        '%(fish)s fish are planned to leave on %(date)s: not counted after that day.', count) % words
+
+
+@dataclass(frozen=True)
+class Arrival:
+    """The fish of a planned transport in the unit it takes them to: their plan there from the day they come."""
+    departure: Departure
+    forecast: object
+
+    @property
+    def unit(self):
+        return self.departure.unit
+
+
+def _not_counted(item, today):
+    """Why an open plan's fish stay counted where they are ('' when the plan is counted)."""
+    words = {'date': shown_date(item.date)}
+    if item.date < today:
+        return _('The plan for %(date)s is overdue: its fish are still counted here.') % words
+    if item.kind == PlanKind.TRANSPORT and item.destination_unit_id is None:
+        return _('The transport planned for %(date)s has no destination yet: its fish are still counted here.') % words
+    if item.planned_count is None and item.planned_kg is None:
+        return _('The plan for %(date)s gives no number of fish: they are all still counted here.') % words
+    return ''
+
+
+class _Leaving:
+    """The open plans of the units' batches, as whoever is reading may read them, and the units transports go to: one read
+    for a page's plans."""
+
+    def __init__(self, keys):
+        self.items = {}
+        for item in HandlingPlanItem.objects.filter(
+                Q(operation__isnull=True) | Q(operation__is_deleted=True), cancelled_reason='',
+                unit__in={unit_id for unit_id, _batch in keys}, batch__in={batch_id for _unit, batch_id in keys},
+        ).order_by('date', 'created_at'):
+            self.items.setdefault((item.unit_id, item.batch_id), []).append(item)
+        going = {item.destination_unit_id for items in self.items.values() for item in items} - {None}
+        self.units = {unit.pk: unit for unit in Tank.objects.filter(pk__in=going).select_related(
+            'production_department__site')} if going else {}
+
+    def of(self, unit, batch, today):
+        """(growth.curve's `leaving`, the Departures it finds as it is walked, why other plans are not counted)."""
+        counted, kept, found = {}, [], []
+        for item in self.items.get((unit.pk, batch.pk), ()):
+            why = _not_counted(item, today)
+            if why:
+                kept.append(why)
+            else:
+                counted.setdefault(item.date, []).append(item)
+
+        def leaving(day, weight_g, fish):
+            gone = Decimal(0)
+            for item in counted.get(day, ()):
+                asked = Decimal(item.planned_count) if item.planned_count else item.planned_kg * 1000 / weight_g
+                taken = min(asked, fish - gone)
+                if taken > 0:
+                    gone += taken
+                    found.append(Departure(item, day, taken, weight_g, self.units.get(item.destination_unit_id)))
+            return gone
+
+        return leaving if counted else None, found, tuple(kept)
 
 
 @dataclass(frozen=True)
@@ -58,6 +150,8 @@ class Forecast:
     profiles: tuple = ()
     horizon_days: int = None
     held: object = None           # the temperature held (feeding.temperature.Temperature), with its age: never silent
+    # today's measured temperature, for a plan that read no other (one that ends today: HRP-8): nothing is held
+    today_at: object = None
     protocols: tuple = ()         # the feeding protocols its days read, in the order first read
     as_recorded: bool = False     # a plan from a past start: as it stood that day
     # a plan from a start before the rows were kept in every version (core.versions): the day their keeping began
@@ -73,6 +167,14 @@ class Forecast:
     # feedings hidden from them; REVIEW-2 of core-fixes-4+5, pre-landing M1). Never the words: they are the reader's.
     outside_days: int = 0
     outside_feedings: frozenset = frozenset()
+    departures: tuple = ()        # Departure: the fish open plans take out of the unit on its days
+    arrivals: tuple = ()          # Arrival: those of its transports, in the units they go to
+    not_counted: tuple = ()       # why other open plans keep their fish here
+
+    @property
+    def departures_said(self):
+        """The open plans of these fish, in words: what each takes out and when, and those whose fish are still counted."""
+        return [*(each.said for each in self.departures), *self.not_counted]
 
     @property
     def outside_said(self):
@@ -82,8 +184,9 @@ class Forecast:
 
     @property
     def stale(self):
-        """What to say when the temperature held is not fresh ('' when it is, or when none is held)."""
-        return self.held.warning if self.held is not None and self.planned else ''
+        """What to say when the temperature held, or the one today is read at, is not fresh ('' when it is, or with none)."""
+        read = self.held or self.today_at
+        return read.warning if read is not None and self.planned else ''
 
     @property
     def day(self):
@@ -108,6 +211,8 @@ class Forecast:
             return self.curve.why
         if self.curve.target_g is None:
             return ''
+        if self.curve.emptied is not None:
+            return _('All its fish are planned to leave by %(date)s.') % {'date': shown_date(self.curve.emptied)}
         return _('Not reached within %(days)d days at this rate.') % {'days': self.horizon_days}
 
     @property
@@ -149,7 +254,8 @@ class Forecast:
         return [point for index, point in enumerate(points, start=1) if index % WEEK == 0 or index == len(points)]
 
 
-def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, today, beyond_days=0, *, estimate):
+def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, today, beyond_days=0, *, estimate,
+           leaving=None, arriving=False):
     """The Forecast from `start`, where the fish weigh `weight_g` and number `fish` (`beyond_days`: growth.curve's, the
     feed plan's safety margin past the target). Each day's terms are the policy's
     basis of that day (ration.Policy.basis: the protocol in force, the band, the SFR, the fast a planned harvest or
@@ -166,13 +272,16 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
     the estimate reads a ration of its own (the meal board's), today is read as it reads it (ration.Policy.basis, the one
     temperature rule: measured, a profile's, the stand-in), even where a temperature profile is in force (REVIEW-3
     P3-1): today's row then says the temperature and the ration the staff are given; the profile rules from tomorrow on
-    (decision 17). Only where the board has no ration is today read like the days ahead."""
-    if start == today and estimate is None:
+    (decision 17). Only where the board has no ration is today read like the days ahead. `leaving` (_Leaving): the open
+    plans of the units, whose fish leave this one and go on in the next; `arriving`: the fish come to the unit on `start`,
+    today or later, and their plan there begins the day after."""
+    if start == today and estimate is None and not arriving:
         raise ValueError('A plan from today needs today\'s estimate: what is left of today\'s ration is planned.')
-    past = start < today
+    past = start < today and not arriving
     then = policy.temperature(unit.pk, start) if past else None
-    held, profiles, protocols, stand_ins, gaps = [], [], [], [], []
-    boards_today = start == today and estimate.calculated_kg is not None
+    held, todays, profiles, protocols, stand_ins, gaps = [], [], [], [], [], []
+    boards_today = start == today and estimate is not None and estimate.calculated_kg is not None
+    going, departures, kept = leaving.of(unit, batch, today) if leaving is not None else (None, [], ())
 
     def terms_of(day, weight):
         board = boards_today and day == today
@@ -207,19 +316,25 @@ def _ahead(policy, unit, batch, start, weight_g, fish, target_g, horizon_days, t
                 stand_ins.append(read)
         else:
             source = None
-            if not held and not board:
-                held.append(read)
+            if not (todays if board else held):
+                (todays if board else held).append(read)
         # the day's SFR, of the share of the day before a fast that starts inside it (ration.Basis.day_sfr_pct)
         return growth.Terms(basis.day_sfr_pct, basis.fcr, basis.uneaten_pct, basis.mortality_pct_month, read.value_c,
                             temperature_from=source, feed=basis.band.feed)
 
-    if start == today:
+    if start == today and not arriving:
         curve = growth.curve_from_today(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of,
-                                        estimate.left_kg, beyond_days)
+                                        estimate.left_kg, beyond_days, going)
+        last = today + timedelta(days=horizon_days - 1)
+        arrivals = tuple(Arrival(each, _ahead(policy, each.unit, batch, each.day, each.weight_g, each.fish, target_g,
+                                              max((last - each.day).days, 0), today, beyond_days, estimate=None,
+                                              arriving=True)) for each in departures if each.unit is not None)
     else:
-        curve = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days)
+        curve, arrivals = growth.curve(start, weight_g, Decimal(fish), target_g, horizon_days, terms_of, beyond_days), ()
     return Forecast(weight_g, Decimal(fish), start, curve, tuple(profiles), horizon_days, held[0] if held else None,
-                    tuple(protocols), past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps))
+                    protocols=tuple(protocols), as_recorded=past, stand_in=stand_ins[0] if stand_ins else None, gaps=tuple(gaps),
+                    departures=tuple(departures), arrivals=arrivals, not_counted=kept,
+                    today_at=todays[0] if todays and not (held or profiles or stand_ins) else None)
 
 
 def outside_words(user, forecasts):
@@ -249,8 +364,9 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
     horizon_days = platform.plan_horizon_days()
     if untargeted_days is not None:
         untargeted_days = min(untargeted_days, horizon_days)
+    leaving = _Leaving({(unit.pk, share.batch.pk) for unit, share in wanted})
     # one walk, its policy reading the fasts of the days ahead too (one read of the planned harvests and transports)
-    projection = feeding_read.project(list(today), [(unit_id, day) for unit_id, day in today.items()],
+    projection = feeding_read.project([*today, *(leaving.units.keys() - today.keys())], [(unit_id, day) for unit_id, day in today.items()],
                                       ahead_days=horizon_days)
     policy = projection.projector.policy
     found = {}
@@ -261,10 +377,10 @@ def forecasts(shares, targets, beyond_days=0, untargeted_days=None):
         target = targets.get(share.batch.pk)
         if target is not None:
             planned = _ahead(policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count, target,
-                             horizon_days, today[unit.pk], beyond_days, estimate=estimate)
+                             horizon_days, today[unit.pk], beyond_days, estimate=estimate, leaving=leaving)
         elif untargeted_days is not None:
             planned = _ahead(policy, unit, share.batch, today[unit.pk], estimate.end_g, share.count, None,
-                             untargeted_days, today[unit.pk], estimate=estimate)
+                             untargeted_days, today[unit.pk], estimate=estimate, leaving=leaving)
         else:
             planned = Forecast(estimate.end_g, Decimal(share.count), today[unit.pk])
         found[(unit.pk, share.batch.pk)] = replace(planned, outside_days=estimate.outside_days,
@@ -330,7 +446,8 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     within = start_day is not None and share.since <= start_day < today
     asked = [(unit.pk, today)] + ([(unit.pk, start_day)] if within else [])
     horizon_days = platform.plan_horizon_days() if horizon_days is None else horizon_days
-    projection = feeding_read.project([unit.pk], asked, ahead_days=horizon_days)
+    leaving = _Leaving({(unit.pk, batch.pk)})
+    projection = feeding_read.project([unit.pk, *leaving.units], asked, ahead_days=horizon_days)
     estimate = _estimate(projection, unit, batch, today)
     if estimate is None:
         return None
@@ -340,7 +457,7 @@ def plan(unit, share, target_g, start_day=None, horizon_days=None, segments=Fals
     policy = projection.projector.policy
     if chosen is None:
         forecast = replace(_ahead(policy, unit, batch, today, estimate.end_g, share.count, target_g, horizon_days, today,
-                                  estimate=estimate), outside_days=estimate.outside_days,
+                                  estimate=estimate, leaving=leaving), outside_days=estimate.outside_days,
                            outside_feedings=frozenset(estimate.counted_feedings))
     else:
         recorded, history_from = _as_recorded(policy, unit, batch, chosen.day, horizon_days)
@@ -377,7 +494,8 @@ def plan_of(unit, batch_id, start_day=None, horizon_days=None, segments=False):
     from farm.models import ProductionPlan
     from farm.stock import read as stock_read
     stock = stock_read.stock_of([unit]).get(unit.pk)
-    share = next((each for each in (stock.counted if stock is not None else ()) if each.batch.pk == batch_id), None)
+    share = next((each for each in (feeding_read.own_shares(stock) if stock is not None else ())
+                  if each.batch.pk == batch_id), None)
     if share is None:
         return None
     target = ProductionPlan.objects.filter(batch=share.batch).first()
@@ -424,6 +542,7 @@ def projection(unit_id, batch_id, start_day=None, horizon_days=None):
     dates, lists and dicts; no record of the database), its keys pinned by a test:
       unit_id, unit, batch_id, batch (ids as text, codes), start_day, start_weight_g, start_fish, horizon_days,
       as_recorded (the plan as it stood on a past start), target_g, target_day, why (why the target is not reached),
+      planned_departures (the open plans of these fish in words: what each takes out and when, and those not counted),
       feed_kg, eaten_kg, uneaten_kg, fcr_on_feed_given, economic_fcr, protocols, temperature_profiles (names),
       temperature_held_c, history_from (for a start before the rows were kept in every version, the day their
       keeping began, else None), days (a dict per day planned, today the first from today's estimate (the start and it
@@ -448,7 +567,8 @@ def projection(unit_id, batch_id, start_day=None, horizon_days=None):
         'unit_id': str(unit.pk), 'unit': unit.code, 'batch_id': str(share_batch.pk), 'batch': share_batch.code,
         'start_day': forecast.start, 'start_weight_g': forecast.now_g, 'start_fish': forecast.fish,
         'horizon_days': forecast.horizon_days, 'as_recorded': forecast.as_recorded, 'target_g': curve.target_g,
-        'target_day': forecast.day, 'why': str(forecast.why), 'feed_kg': curve.feed_kg, 'eaten_kg': curve.eaten_kg,
+        'target_day': forecast.day, 'why': str(forecast.why),
+        'planned_departures': forecast.departures_said, 'feed_kg': curve.feed_kg, 'eaten_kg': curve.eaten_kg,
         'uneaten_kg': curve.uneaten_kg, 'fcr_on_feed_given': curve.fcr_on_feed_given,
         'economic_fcr': curve.economic_fcr, 'protocols': [each.name for each in forecast.protocols],
         'temperature_profiles': [each.name for each in forecast.profiles],

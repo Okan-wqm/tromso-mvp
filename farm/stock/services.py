@@ -14,7 +14,8 @@ code that changes a unit's status for stock reasons. In one transaction it:
 3. writes the operation and its lines;
 4. folds every batch the operation touches, and every batch that was ever in its units, from the
    first line, and checks the whole timeline, not only today: no share ever below 0 fish, a weighing
-   only where there are fish, one species per unit (owner decision Q1; on a sea site cleaner fish may join
+   only where there are fish, no fish left where a later grading weighed them all or a later harvest
+   emptied the unit (fold.unsettled), one species per unit (owner decision Q1; on a sea site cleaner fish may join
    its production species, D-1), and every feeding recorded in its units from its date on still finds fish
    of its target there at the start or the end of its day (the feeding records, farm/feeding), as every
    treatment on its first day and every sea-lice count (production fish) on its day (the health records,
@@ -40,8 +41,8 @@ operation (or the feeding) that depends on it, when later operations need its fi
 one void of the farm's daily records, a stock operation's and a feeding's.
 
 Fields the errors are reported on: 'date', 'count', 'unit', 'batch', 'species', 'provenance', 'notes',
-'avg_weight_g', 'measured_weight_kg', 'destinations', 'over_capacity_ack', 'size_mix_ack', 'handling_ack', 'facility',
-'transport', 'vessel', 'plan_item', 'health_event', 'cause', 'destination', 'reason' and NON_FIELD_ERRORS.
+'avg_weight_g', 'measured_weight_kg', 'destinations', 'over_capacity_ack', 'size_mix_ack', 'unusual_ack', 'handling_ack',
+'facility', 'transport', 'vessel', 'plan_item', 'health_event', 'cause', 'destination', 'reason', 'replaces' and NON_FIELD_ERRORS.
 
 A harvest, a transfer and a grading run the handling check (farm/handling/check.py) after the locks: a
 medicine withdrawal in force (a harvest only) or too short a fast is a warning, and the person goes on by acknowledging the
@@ -60,23 +61,26 @@ fish out of the company (with who received them, DeliveryRecord), an escape (a c
 EscapeRecord) and a count correction (a count adjustment of the reason count_correction, fewer or more fish than the
 book with the reason the person gives: REVIEW-06-08 M3); each is voidable."""
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, ROUND_UP, Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
-from django.utils.translation import gettext as _, gettext_lazy
+from django.db.models import Q
+from django.utils.translation import gettext as _, gettext_lazy, gettext_noop
 
-from core import access, atomic, audit, sealing
+from core import access, atomic, audit, platform, sealing
 from core.already import AlreadyRecorded
 from core.codes import next_code
+from core.confirmed import ChangedMeanwhile, changed_meanwhile, unchanged
 from core.models import AuditLog, EntryKey
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import walk
 from farm.feeding.projection import outside_said
 from farm.handling import check, fasting
-from farm.health import read as health_read, withdrawal
+from farm.health import arrival, read as health_read, withdrawal
 from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
     OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank, Treatment,
@@ -85,17 +89,17 @@ from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
 from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
-    CullReason, MovementKind, OperationKind, TransferReason, WeightSource,
+    MOVING_OPERATIONS, CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason, WeightSource,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
 
-from . import read
+from . import read, unusual
 # The farm's dates are one rule for every daily record; services.local_today and the others stay here.
 from .dates import (  # noqa: F401
     check_date, earliest, earliest_today, local_today, opening_way_out, shown_date, site_earliest, sites_of, too_old,
 )
-from .fold import StockError, fold
+from .fold import StockError, fold, unsettled, unsettled_of
 from .sizes import Lots, size_mixes
 
 Status = Tank.Status
@@ -106,7 +110,7 @@ STOCKABLE_SPECIES = (Species.Status.ACTIVE, Species.Status.EXPERIMENTAL)
 EMPTIED = {Status.ACTIVE: Status.FALLOW, Status.HARVESTING: Status.CLEANING, Status.QUARANTINE: Status.CLEANING}
 # The batch fields the activity log shows for a new batch.
 BATCH_FIELDS = ['code', 'name', 'species', 'input_stage', 'origin', 'provenance', 'supplier', 'supplier_batch_ref',
-                'strain', 'year_class', 'input_date', 'expected_harvest_date', 'notes']
+                'strain', 'year_class', 'medicine_before', 'input_date', 'expected_harvest_date', 'notes']
 
 
 @dataclass
@@ -130,6 +134,7 @@ class Entry:
 class NewBatch:
     fields: dict = field(default_factory=dict)
     input_date: object = None          # the stocking date when it is not the operation's (an opening balance)
+    given: dict = field(default_factory=dict)       # medicine before the fish came (farm.health.arrival.write)
 
 
 # ---- the one write path --------------------------------------------------------------------------
@@ -137,9 +142,12 @@ def locked(model, pks, no_key=False):
     """The rows, locked for this transaction in primary-key order, deleted ones included (a feeding
     locks its unit the same way, so a feeding and a stock operation of one unit take turns). `no_key`: FOR NO KEY
     UPDATE, which an UPDATE of the row's columns waits for and a row that only names it (its foreign-key check, FOR
-    KEY SHARE) does not."""
-    return model.all_objects.select_for_update(of=('self',), no_key=no_key).filter(pk__in=pks).order_by(
-        'pk').in_bulk()
+    KEY SHARE) does not. Taken as stored, whoever writes: read through the sealed managers as the person, a batch hidden
+    from them (fish moved out of a trial's cell, a batch a withdrawal reaches there) was not locked, and their write and
+    a write of the trial's team on those fish did not take turns (REVIEW-1 of core-fixes-6a, its fix-round check)."""
+    with sealing.system('the locks: the rows a write takes in turn, as stored'):
+        return model.all_objects.select_for_update(of=('self',), no_key=no_key).filter(pk__in=pks).order_by(
+            'pk').in_bulk()
 
 
 def lock_fish(unit_ids, first=None, also=()):
@@ -160,9 +168,13 @@ def lock_fish(unit_ids, first=None, also=()):
     between is locked too (cross-review 2, 7). That late lock is the one taken
     after a unit's: the operation that brought the batch has committed (it is read), so only an operation begun since,
     holding the batch and waiting for one of these units, can cross it; the database sees that deadlock and fails one of
-    the two whole, nothing written, and the person sends it again (cross-review 3, 5)."""
+    the two whole, nothing written, and the person sends it again (cross-review 3, 5).
+
+    Which fish those are is read as stored, whoever writes: read as the person, the fish of a trial's tank or a batch
+    hidden from them were neither locked nor asked of the withdrawal guard (the 6a fix-round check; core-fixes-6a-2)."""
     def present():
-        presence = read.Presence.of_units(unit_ids)
+        with sealing.system('the fish a write reaches: locked and asked of the withdrawal guard as stored'):
+            presence = read.Presence.of_units(unit_ids)
         return {batch_id for unit_id in unit_ids for batch_id in presence.batches.get(unit_id, ())
                 if first is None or presence.during_between(unit_id, batch_id, first, date.max)}
 
@@ -217,7 +229,7 @@ def _places_locked(units):
                   no_key=True)
 
 
-def refuse_withheld(user, units, written=(), message=None, dated=None):
+def refuse_withheld(user, units, written=(), message=None, dated=None, own=False):
     """THE guard of every stock, feeding, health and assignment write (`_commit`, `void`, farm.feeding.services,
     farm.feeding.assignments, farm.health.services; sealing-hotfix REVIEW-1 M-2, core-fixes-4 REVIEW-1 L10, core-fixes-6
     A1): `user` writes nothing into a unit whose fish data they may not read today (read.withheld: a tank in a
@@ -236,18 +248,27 @@ def refuse_withheld(user, units, written=(), message=None, dated=None):
     `units`: the ids of the units the write names (a unit row is taken by its id), read HERE as stored: a list or a query
     made through a sealed manager as the person writing leaves out the very units in confidential work the guard is
     for, and the guard then passed (REVIEW-1 of core-fixes-6a, M1: a void of a course given before a trial on a unit in
-    it today, a whole batch's assignment). A query is refused outright; the callers pass ids read as stored."""
+    it today, a whole batch's assignment). A query, or a list of units, is refused outright (TypeError, whoever writes:
+    a list made through a sealed manager would pass silently, the 6a fix-round check); the callers pass ids read as
+    stored, or the ids of the units a write names.
+
+    `own` (with `dated`): the model is also sealed with its parents (`via`: a plan's batch and destination), which the
+    write chose among what its writer may see (a form's choices, read through the sealed managers): the day is asked of
+    the row's own unit and day (sealing.hidden_places, `own`)."""
     if isinstance(units, models.QuerySet):
         raise TypeError('refuse_withheld takes unit ids: a query is read as the person and leaves out a hidden unit')
-    ids = {getattr(unit, 'pk', unit) for unit in units}
+    units = list(units)
+    if any(isinstance(unit, models.Model) for unit in units):
+        raise TypeError('refuse_withheld takes unit ids: a list of units made as the person leaves out a hidden unit')
+    ids = set(units)
     with sealing.as_viewer(user):
         if not any(sealing.reach().hidden.values()):
             return
     with sealing.system('the write guard: the units a write names, as stored'):
         units = list(Tank.all_objects.select_related('production_department__site').filter(pk__in=ids))
     with sealing.as_viewer(user):
-        if read.withheld(units) or _hidden_day(units, dated) or any(sealing.hidden_among(model, ids)
-                                                                     for model, ids in written):
+        if read.withheld(units) or _hidden_day(units, dated, own) or any(sealing.hidden_among(model, ids)
+                                                                          for model, ids in written):
             raise ValidationError({NON_FIELD_ERRORS: [message or GUARD]})
 
 
@@ -256,9 +277,9 @@ GUARD = gettext_lazy('A unit of this record is in confidential work whose fish d
                      'or void its stock or its feeding.')
 
 
-def _hidden_day(units, dated):
+def _hidden_day(units, dated, own=False):
     """Whether a row of `dated` (model, day or (first, last)) on any of `units` would be hidden from the person looking
-    (sealing.hidden_places), a span cut at each unit's today."""
+    (sealing.hidden_places; `own`: its own unit and day, refuse_withheld), a span cut at each unit's today."""
     if dated is None:
         return False
     model, day = dated
@@ -272,7 +293,7 @@ def _hidden_day(units, dated):
             places.append((unit.pk, (first, today if last is None or last > today else last)))
         elif day <= local_today(unit):
             places.append((unit.pk, day))                 # a day ahead: refused as in the future, never told a booking
-    return bool(places) and bool(sealing.hidden_places(model, places))
+    return bool(places) and bool(sealing.hidden_places(model, places, own=own))
 
 
 def _already(token):
@@ -284,7 +305,8 @@ def _already(token):
 
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, token=None, new_batch=None,
             handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None, delivery=None,
-            withdrawal_ack=None, opening=None, large_count_ack=False):
+            withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
+            mattilsynet_permission='', replaces=None, answer=None):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
@@ -292,25 +314,38 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     or cull may name its `health_event`; an escape (a count adjustment) writes its `escape` record and a delivery
     its `delivery` record, the way a harvest writes its own; an opening balance (a stocking) its `opening` record.
     `ack` and `size_mix_ack` are the person's ticks of the two questions of step 5 (above the max biomass, batches of
-    different sizes): a tick not needed is not stored; `large_count_ack`, of a recount that finds more than a tenth of
-    the book (`_check_count_corrections`). A count adjustment is an escape with its record or a count correction without
+    different sizes): a tick not needed is not stored; `large_count_ack`, of a recount that finds more than the farm's share of
+    the book (`_check_count_corrections`); `listed_disease_ack`, of fish taken into a site or out of one where a listed
+    disease is suspected or confirmed (`_listed_disease`), with Mattilsynet's permission as the person gave it.
+    `replaces`: the voided operation it is entered again in place of (`_entered_again`). `answer`: what the person at a
+    dialog answered to the figures that look typed wrong (unusual.py: asked, never refused); None: no person, nothing
+    asked. A count adjustment is an escape with its record or a count correction without
     one, never anything else (`_check_adjustment`)."""
     _check_adjustment(kind, entries, escape)
     with transaction.atomic():
         # first, before anything of the day is read (core-fixes-6 A1)
-        refuse_withheld(user, {entry.unit for entry in entries}, dated=(StockMovement, day))
+        refuse_withheld(user, {entry.unit.pk for entry in entries}, dated=(StockMovement, day))
         batches, units, sharing = _locked_for(kind, day,
                                               {entry.batch.pk for entry in entries if entry.batch is not None},
                                               {entry.unit.pk for entry in entries})
         sites = _places_locked(units.values())
         _already(token)
+        replaces, place = _entered_again(user, replaces, kind, day, opening=opening is not None, escape=escape is not None)
         _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
             _check_event(health_event, day, units.values())
+        diseased = _listed_disease(kind, day, entries, units, opening)
+        with sealing.as_viewer(user):
+            stopped = [health_read.movement_warning(event) for event in diseased]
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item, harvest)
+        if stopped and not listed_disease_ack:
+            raise ValidationError({'listed_disease_ack': stopped})
 
         def write(batches):
             before = read.unit_counts(list(units))
+            looks_wrong = [] if answer is None else unusual.questions(
+                kind, day, entries, answer, earliest_today(units.values()),
+                species=new_batch.fields['species'] if new_batch is not None else None)
             if new_batch is not None:
                 stocked = new_batch.input_date or day
                 batch = Batch(**new_batch.fields, code=next_code(Batch, f'B-{stocked.year}-'), input_date=stocked,
@@ -320,13 +355,22 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 batches[batch.pk] = batch
                 for entry in entries:
                     entry.batch = batch
-            operation = StockOperation.objects.create(kind=kind, date=day, notes=notes, health_event=health_event,
-                                                      created_by=user, updated_by=user)
+            operation = StockOperation.objects.create(
+                kind=kind, date=day, notes=notes, health_event=health_event, listed_disease_ack=bool(stopped),
+                mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', replaces=replaces,
+                place=place, created_by=user, updated_by=user)
             if token is not None:
                 EntryKey.note(token, operation)
             # every weighing line says how it was measured: by hand unless the entry names another source
             manual = WeightSource.manual() if any(entry.kind == MovementKind.WEIGHING and entry.weight_source is None
                                                   for entry in entries) else None
+            # the status each unit is moved from by this operation (`_follow_status`), kept on its first line there
+            fish_in = Counter()
+            for entry in entries:
+                fish_in[entry.unit.pk] += entry.count_delta
+            left = {pk: (unit.status, unit.status_reason) for pk, unit in units.items()
+                    if _moved_to(unit, before.get(pk, 0), before.get(pk, 0) + fish_in[pk]) is not None}
+            stands = [left.pop(entry.unit.pk, ('', '')) for entry in entries]
             written = StockMovement.objects.bulk_create([
                 StockMovement(operation=operation, batch=batches[entry.batch.pk], unit=units[entry.unit.pk],
                               kind=entry.kind, count_delta=entry.count_delta, avg_weight_g=entry.avg_weight_g,
@@ -334,9 +378,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                               size_class=entry.size_class, sample_count=entry.sample_count,
                               sample_weight_kg=entry.sample_weight_kg,
                               weight_source=(entry.weight_source or manual) if entry.kind == MovementKind.WEIGHING
-                              else None)
-                for entry in entries])
-            refuse_withheld(user, units.values(), [(StockMovement, [line.pk for line in written])])
+                              else None, status_before=status, status_reason_before=reason)
+                for entry, (status, reason) in zip(entries, stands)])
+            refuse_withheld(user, list(units), [(StockMovement, [line.pk for line in written])])
             # A recount's own checks read the book of its day: only once the guard of rows dated inside a cell has passed
             # (REVIEW-2 H1), on the book without it
             large = _check_count_corrections(day, entries, large_count_ack, operation.pk)
@@ -345,12 +389,17 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 # batch is sealed with its lines), so a batch stocked into a sealed tank never moves an outsider's token.
                 with audit.source_language():
                     audit.record_create(user, batch, audit.snapshot(batch, BATCH_FIELDS))
+                arrival.write(user, batch, list(units.values()), day, batch.medicine_before, **new_batch.given)
             over, mixed = _check_timeline(user, operation, batches, units, entries)
-            asked = {name: messages for name, messages, ticked in (('over_capacity_ack', over, ack),
-                                                                   ('size_mix_ack', mixed, size_mix_ack))
+            shown = unusual.fingerprint(looks_wrong)
+            asked = {name: messages for name, messages, ticked in (
+                ('over_capacity_ack', over, ack), ('size_mix_ack', mixed, size_mix_ack),
+                ('unusual_ack', [say() for say in looks_wrong], answer is not None and answer.ack == shown))
                      if messages and not ticked}
             if asked:
-                raise ValidationError(asked)
+                refusal = ValidationError(asked)
+                refusal.unusual = shown              # what the box ticks: these questions and no other
+                raise refusal
             operation.over_capacity_ack, operation.size_mix_ack = bool(over), bool(mixed)
             if over or mixed:
                 operation.save(update_fields=['over_capacity_ack', 'size_mix_ack'])
@@ -377,10 +426,11 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 record.save()
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
-            _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large)
+            _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,
+                 diseased=diseased)
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
-            _follow_status(user, units, before)
+            _follow_status(user, units, before, operation)
             return operation
 
         # A stock operation moves fish into or out of a course's units and days, or voids them: through the withdrawal
@@ -388,6 +438,42 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         return withdrawal.guarded(user, set(batches) | sharing, earliest_today(units.values()),
                                   lambda: write(batches), seen=withdrawal_ack,
                                   exclude_operation=lambda operation: operation.pk, combining=True)
+
+
+def _listed_disease(kind, day, entries, units, opening=None):
+    """The health events that stop this operation's fish (LAW-3; farm.health.read.stopping_movements): of a site its fish
+    are taken out of (a harvest, whatever it is for, and a delivery; a move to another site) or into (a stocking; the
+    same move). A move inside one site takes no fish out of it, and an opening balance is of fish already there."""
+    if kind not in MOVING_OPERATIONS or opening is not None:
+        return []
+    left, reached = ({units[entry.unit.pk].production_department.site_id for entry in entries if sign * entry.count_delta > 0}
+                     for sign in (-1, 1))
+    sites = left | reached if kind in (OperationKind.INPUT, OperationKind.HARVEST, OperationKind.DELIVERY) else (
+        left ^ reached)
+    return health_read.stopping_movements(sites, day)
+
+
+def _entered_again(user, replaces, kind, day, opening, escape):
+    """(the voided operation `replaces` this one is entered again in place of, locked, or None; the place in the day's
+    order it keeps, or None): THE way a stock operation is corrected without moving what was recorded after it that day
+    (STK-3: a weighing typed 510 for 150 before half the fish were moved, voided and entered again after the move, left
+    the moved fish at the weight before it). Only a voided operation of the same kind (an opening balance for one, an
+    escape for an escape), once, and never one the person may not read. On its day it keeps that one's order of entry,
+    in whatever unit it is now said to have happened (the wrong tank is a correction too); on another day it is a new
+    entry."""
+    if replaces is None:
+        return None, None
+    stored = (StockOperation.all_objects.select_for_update(of=('self',))
+              .select_related('escape_record', 'opening_balance').filter(pk=replaces.pk).first())
+    if (stored is None or not stored.is_deleted or stored.kind != kind or (stored.opening is not None) != opening
+            or (stored.escape is not None) != escape
+            or StockOperation._base_manager.filter(replaces=stored).exists()):
+        raise ValidationError({'replaces': _('Only a voided operation of the same kind is entered again in its place, '
+                                             'once.')})
+    with sealing.system('the stock: the lines of the operation entered again, as stored'):
+        lines = list(StockMovement.objects.filter(operation=stored).order_by('pk').values_list('pk', 'unit_id'))
+    refuse_withheld(user, {unit_id for _pk, unit_id in lines}, [(StockMovement, [pk for pk, _unit_id in lines])])
+    return stored, (stored.place or lines[0][0]) if stored.date == day else None
 
 
 def _handling(user, kind, day, entries, batches, units, seen, plan_item=None, harvest=None):
@@ -419,15 +505,24 @@ def refuse_food(assessment, purpose):
     as critical. The blocks are the handling check's, worked out as the system (the withdrawal registry's provider reads
     every unit), and the refusal says each held batch and its end in the words every page shows
     (check.withdrawal_text), never the treatment, the medicine or confidential work. Cleaner fish beside the production
-    fish are a note, not a block (check.held_apart), and refuse nothing."""
+    fish are a note, not a block (check.held_apart), and refuse nothing. With no withdrawal provider registered the
+    withdrawal was not checked, and food is refused all the same (core-fixes-6a-2 B5: it failed open on the
+    configuration). A withdrawal that holds the fish only today, of a harvest dated before it, is asked, not refused
+    (check's `held_today`, B6)."""
     if purpose in NOT_FOR_FOOD:
         return
-    held = [warning.block for warning in assessment.warnings if warning.warning == AcknowledgedWarning.WITHDRAWAL]
+    if not assessment.withdrawal_checked:
+        raise ValidationError({'purpose': FOOD_NOT_CHECKED})
+    held = [warning.block for warning in assessment.warnings
+            if warning.warning == AcknowledgedWarning.WITHDRAWAL and not warning.held_today]
     if held:
         raise ValidationError({'purpose': FOOD_REFUSED % {
             'withdrawals': ' '.join(check.withdrawal_text(block) for block in held)}})
 
 
+FOOD_NOT_CHECKED = gettext_lazy('These fish cannot be harvested for food: the medicine withdrawal was not checked (the health '
+                                'records are not in yet). Choose "Destroyed" or "Ensilage" as where the fish go, or '
+                                'harvest them for food once it can be checked.')
 FOOD_REFUSED = gettext_lazy('These fish cannot be harvested for food: %(withdrawals)s Choose "Destroyed" or "Ensilage" as '
                             'where the fish go, or harvest them for food once the withdrawal has ended.')
 
@@ -480,21 +575,16 @@ def _check_adjustment(kind, entries, escape):
                      f'{sorted(reasons)} {"with" if escape is not None else "without"} a record.')
 
 
-# A recount that finds more than this share of the book (%) is asked again, as a day's feeding above its share of the
-# biomass is (settings.FEEDING_ACK_PERCENT): REVIEW-1 of core-fixes-5, L2.
-LARGE_RECOUNT_PERCENT = 10
-
-
 def _check_count_corrections(day, entries, ack, operation_id):
     """A count correction's own checks, on the book of its day without the operation (`operation_id`, written), and only
     after the guard of the rows just written (`refuse_withheld`): a recount dated inside a confidential cell the person
     may not read, in a unit open today, is refused there with nothing of that day, never answered from the book first
     with its fish (REVIEW-2 H1: "… more than 10 % of the 95 fish in the book", or "No fish of …", one request a day giving
     the cell's daily stock). Fish found are of a batch the unit holds on that day, never of one it does not; fish found
-    above a tenth of the book (`LARGE_RECOUNT_PERCENT`) are asked again (`ack`, the person's tick; the log entry is then
+    above the farm's share of the book (core.platform.unusual_loss_percent) are asked again (`ack`, the person's tick; the log entry is then
     critical). Fish a recount finds were in the unit all along: its status and a Closed site do not stop them
     (`_check_static`, the coordinator's call of 2026-12-12). Returns whether the larger recount was ticked."""
-    asked = []
+    asked, limit = [], platform.unusual_loss_percent()
     for entry in entries:
         if entry.reason != AdjustmentReason.COUNT_CORRECTION or entry.count_delta <= 0:
             continue
@@ -503,11 +593,11 @@ def _check_count_corrections(day, entries, ack, operation_id):
             raise ValidationError({'count': _('No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the '
                                               'fish that are there.') % {
                 'batch': entry.batch.code, 'unit': entry.unit.code, 'date': shown_date(day)}})
-        if entry.count_delta * 100 > book * LARGE_RECOUNT_PERCENT:
+        if entry.count_delta * 100 > book * limit:
             asked.append(_('%(count)s more fish of %(batch)s found in %(unit)s on %(date)s is more than %(limit)s %% of '
                            'the %(book)s fish in the book. Tick the box below if the count is right.') % {
                 'count': number(entry.count_delta), 'batch': entry.batch.code, 'unit': entry.unit.code,
-                'date': shown_date(day), 'limit': LARGE_RECOUNT_PERCENT, 'book': number(book)})
+                'date': shown_date(day), 'limit': limit, 'book': number(book)})
     if asked and not ack:
         raise ValidationError({'large_count_ack': asked})
     return bool(asked)
@@ -561,10 +651,18 @@ def _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
                                                    'cleaner fish.')})
 
 
+def locked_event(event):
+    """The health event a new record names, locked after the fish and the units: an event being voided or moved by somebody
+    else is waited for and read as it stands then, so no live record names a voided event (HLT-V4). Two records naming one
+    event take turns; a row that only names it (its foreign-key check) waits for nobody."""
+    return HealthEvent.all_objects.select_for_update(of=('self',), no_key=True).get(pk=event.pk)
+
+
 def _check_event(event, day, units):
     """The health event a mortality or a cull names: live, of the unit's site, covering the unit (or the whole
-    site), and not dated after the operation."""
-    event = HealthEvent.all_objects.prefetch_related('units').get(pk=event.pk)
+    site), and not dated after the operation. The event's edit asks the same from the other side
+    (farm.health.services.event_named)."""
+    event = locked_event(event)
     for unit in units:
         covered = not event.units.all() or unit in event.units.all()
         if event.is_deleted or event.site_id != unit.production_department.site_id or not covered:
@@ -607,10 +705,19 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
                                                           if line.unit_id == unit_id]):
                     raise ValidationError({'species': HIDDEN_MIX})
                 raise _mixed(op, unit_id, kinds, unit_id in sea)
+        if (problem := unsettled(op, lines_of.get(op.id, ()), shares)) is not None:
+            left.append(problem)
+
+    def without():
+        """The timeline without the change: the ledger without the new operation, or with the voided one."""
+        if removed_op_id is not None:
+            return read.ledger(batch_ids, include_op=removed_op_id)
+        return [line for line in lines if line.op.id != new_op_id]
 
     lines_of = {}
     for line in lines:
         lines_of.setdefault(line.op.id, []).append(line)
+    left = []                       # what an operation said of the fish that stay and this timeline no longer bears out
     # Every record that needs fish, as the system: one the writer may not read still protects its fish (the 12-07 call
     # on the delete plan), and is named without its unit or day (`_rows_hidden_from`)
     with sealing.system('the stock check: every feeding and health record that needs fish'):
@@ -621,6 +728,14 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
                       observe=observe)
     except StockError as error:
         raise _explain(error, new_op_id, user) from None
+    baseline = without() if left or asked else None
+    if left:
+        # only what this change brings about: one that was there before it (a ledger written before the rule) stops no
+        # record of these fish, it may lie further back than anything can still be voided
+        before = {op.id for op, _problem in unsettled_of(baseline)}
+        for problem in left:
+            if problem.line.op.id not in before:
+                raise _explain(problem, new_op_id, user)
     if walked.orphans:
         feeding = walked.orphans[0]
         if _rows_hidden_from(user, FeedingRecord, [feeding.id]):
@@ -640,10 +755,8 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
     if not asked:
         return [], []
     if removed_op_id is not None:
-        baseline = read.ledger(batch_ids, include_op=removed_op_id)
         change = entering([line for line in baseline if line.op.id == removed_op_id], voided=True)
     else:
-        baseline = [line for line in lines if line.op.id != new_op_id]
         change = entering([line for line in lines if line.op.id == new_op_id])
     return _questions(user, lines, baseline, set(unit_ids), day, cleaner, change)
 
@@ -738,7 +851,7 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
          for batch_id in state[2]})
     held, outside, anchors, feedings = _held_estimates(with_states, units, batches)
     over, mixed = {}, {}
-    for key in sorted(moments, key=lambda moment: (moment[0], moment[1], str(moment[2]))):
+    for key in sorted(moments, key=lambda moment: (moment[0], moment[1], moment[2] or ())):     # START has no order
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
             unit = units[unit_id]
             _key, production_with, held_with = _state_at(with_states[unit_id], key)
@@ -841,6 +954,15 @@ def _size_message(unit, day, mix):
         'light': mix.lightest.text, 'ratio': number(mix.ratio_shown, 2), 'limit': times(mix.limit)}
 
 
+def _above(value, limit):
+    """`value`, which is above `limit`, as a whole number, or with the fewest decimals that show it above, rounded up
+    (STK-13: "5,000 kg, 100 % of its max biomass (5,000 kg)" of 0.1 kg too much)."""
+    if number(value) != number(limit):
+        return number(value)
+    step = next((step for step in (Decimal('0.1'), Decimal('0.01')) if value - limit >= step), Decimal('0.001'))
+    return number(value.quantize(step, rounding=ROUND_UP), -step.as_tuple().exponent)
+
+
 def _capacity_message(unit, day, kilos, anchor=''):
     """The capacity question; `anchor`: the kilos are the estimate's, not the book's (REVIEW-06-08 M2), and that is the
     measured point it runs from (farm.feeding.read.anchor_of: never "the last weighing" of fish never weighed)."""
@@ -850,8 +972,10 @@ def _capacity_message(unit, day, kilos, anchor=''):
             _('%(unit)s would hold %(kilos)s kg on %(date)s, %(percent)s %% of its max biomass (%(max)s kg at '
               '%(density)s kg/m³). Tick the box below to stock it anyway.'))
     return text % {
-        'unit': unit.code, 'date': shown_date(day), 'kilos': number(kilos), 'anchor': anchor,
-        'percent': number(100 * kilos / unit.max_biomass_kg), 'max': number(unit.max_biomass_kg),
+        'unit': unit.code, 'date': shown_date(day), 'kilos': _above(kilos, unit.max_biomass_kg),
+        'anchor': anchor, 'max': number(unit.max_biomass_kg),
+        'percent': (number(100 * kilos / unit.max_biomass_kg) if number(kilos) != number(unit.max_biomass_kg) else
+                    _above(100 * kilos / unit.max_biomass_kg, 100)),
         'density': number(unit.max_density_kg_m3, 2)}
 
 
@@ -942,35 +1066,77 @@ def _explain(error, new_op_id, user=None):
         return ValidationError({NON_FIELD_ERRORS: _(
             'These fish of %(batch)s weigh as much as the book holds for %(unit)s on %(date)s, or more: weigh the '
             'unit first.') % params})
+    if error.reason == StockError.UNWEIGHED:
+        return ValidationError({NON_FIELD_ERRORS: _(
+            'The grading of %(date)s weighed every fish of %(batch)s in %(unit)s: with this change %(available)s fish '
+            'would stay there with no weight. Void that grading first, then enter it again with the weight of the fish '
+            'that stay.') % params})
+    if error.reason == StockError.NOT_EMPTIED:
+        return ValidationError({NON_FIELD_ERRORS: _(
+            'The harvest of %(date)s took every fish of %(batch)s out of %(unit)s: with this change %(available)s fish '
+            'would still be there after it. Void that harvest first, then enter it again.') % params})
     return ValidationError({NON_FIELD_ERRORS: _(
         'The stock of %(batch)s in %(unit)s does not add up on %(date)s.') % params})
 
 
-def _follow_status(user, units, before):
-    """Step 6: a unit that got fish while it had none becomes active: from preparing or fallow by an
-    arrival, from any status that holds no fish when a void brings its fish back (the harvest that
-    emptied it into cleaning, say). One that lost its last fish becomes fallow (from active) or is to be
-    cleaned (from harvesting or quarantine); maintenance stays."""
+def _moved_to(unit, was, now):
+    """The status a stock operation gives a unit whose fish went from `was` to `now`, or None (it stays): active when it
+    got fish while it had none, from any status that holds no fish; fallow (from active) or to be cleaned (from
+    harvesting or quarantine) when it lost its last ones; maintenance stays."""
+    if not was and now and unit.status in NEEDS_NO_FISH:
+        return Status.ACTIVE
+    return EMPTIED.get(unit.status) if was and not now else None
+
+
+def _moved_back(operation, unit, was, now):
+    """(the status, its reason) a unit goes back to when `operation` is voided, or None (it stays): the status an
+    operation had moved it from, as that operation's line keeps it (`StockMovement.status_before`, STK-7). Fish that come
+    back find the unit as it was before the last of them left it, whether this operation or another took them (in
+    quarantine with its reason, being harvested; a void made it active, its quarantine gone unsaid). A unit this
+    operation stocked, empty again, is what it was before (being prepared; it read fallow). Where no line says (a record
+    older than the rule, a status changed by a person since), the rule of any stock operation (`_moved_to`)."""
+    status = _moved_to(unit, was, now)
+    if status is None:
+        return None
+    if now:
+        said = Q(operation=operation) | Q(operation__is_deleted=False), Q(status_before__in=list(EMPTIED))
+    elif unit.status == Status.ACTIVE:
+        said = Q(operation=operation), Q(status_before__in=NEEDS_NO_FISH)
+    else:
+        return status, ''
+    with sealing.system('the stock void: the status its unit was moved from, as stored'):
+        line = StockMovement.objects.filter(*said, unit=unit).order_by('-pk').first()
+    return (line.status_before, line.status_reason_before) if line is not None else (status, '')
+
+
+def _follow_status(user, units, before, operation, void=False):
+    """Step 6: each unit's status follows its fish (`_moved_to`; of a void, `_moved_back`), its entry in the activity log
+    saying which stock operation moved it (7-G8). A deleted unit gets no fish back."""
     after = read.unit_counts(list(units))
     for unit in units.values():
         was, now = before.get(unit.pk, 0), after.get(unit.pk, 0)
         if now > 0 and unit.is_deleted:
             raise ValidationError({NON_FIELD_ERRORS: _('%(unit)s is deleted and would hold fish again: restore it '
                                                        'first.') % {'unit': unit.code}})
-        status = None
-        if not was and now and unit.status in NEEDS_NO_FISH:
-            status = Status.ACTIVE
-        elif was and not now:
-            status = EMPTIED.get(unit.status)
-        if status is None:
+        if void:
+            moved = _moved_back(operation, unit, was, now)
+        else:
+            status = _moved_to(unit, was, now)
+            moved = (status, '') if status is not None else None
+        if moved is None:
             continue
         with audit.source_language():
             old = audit.snapshot(unit, ['status', 'status_reason'])
-            unit.status = status
+            unit.status, reason = moved
             unit.updated_by = user
             unit.version += 1
-            unit.save()
-            audit.record_update(user, unit, old, audit.snapshot(unit, ['status', 'status_reason']))
+            unit.save()                                 # a new status clears the reason of the old one (Tank.save)
+            if reason:
+                unit.status_reason = reason
+                unit.save(update_fields=['status_reason'])
+            by = str(_('Voided stock operation') if void else _('Stock operation'))
+            audit.record_update(user, unit, old, {**audit.snapshot(unit, ['status', 'status_reason']),
+                                                  by: label(operation)})
 
 
 def _describe(line):
@@ -1001,13 +1167,9 @@ def label(operation, lines=None):
     lines = lines if lines is not None else list(operation.movements.select_related('unit', 'batch'))
     codes = list(dict.fromkeys(line.unit.code for line in lines))
     batches = ', '.join(dict.fromkeys(line.batch.code for line in lines))
-    if operation.escape is not None:
-        kind = _('Escape')
-    elif any(line.reason == AdjustmentReason.COUNT_CORRECTION for line in lines):
-        kind = _('Count correction')          # a recount (REVIEW-06-08 M3): searchable as what it is
-    else:
+    with audit.source_language():
         kind = operation.kind_label()
-    head, tail = f'{audit.english(kind)} · ', f' · {batches} · {operation.date.isoformat()}'
+    head, tail = f'{kind} · ', f' · {batches} · {operation.date.isoformat()}'
     units = ', '.join(codes)
     room = audit.LABEL_LENGTH - len(head) - len(tail)
     if len(units) > room:                      # a stocking into many tanks: the first ones, then an ellipsis, never a failed write
@@ -1020,11 +1182,13 @@ def label(operation, lines=None):
     return f'{head}{units}{tail}'
 
 
-def _log(user, action, operation, assessment=None, large_count=False):
+def _log(user, action, operation, assessment=None, large_count=False, looks_wrong=(), diseased=()):
     """The operation's activity-log entry: what, when, its lines, where a harvest went, and the handling
     warnings the person went on past, which make the entry critical; an opening balance (a carve-out from the correction
-    window) is critical too, with its source document and the real stocking date, and a recount that found more than a
-    tenth of the book (`large_count`, ticked)."""
+    window) is critical too, with its source document and the real stocking date, and so are a recount that found many more
+    fish than the book (`large_count`, ticked), figures that looked typed wrong (`looks_wrong`: the questions of
+    unusual.py the person said yes to, kept word for word) and fish a listed disease stops (`diseased`: its health events,
+    gone past), with Mattilsynet's permission or that none was given."""
     lines = list(operation.movements.select_related('unit', 'batch'))
     with audit.source_language():
         names = ['kind', 'date', 'notes', *(['over_capacity_ack'] if operation.over_capacity_ack else []),
@@ -1033,7 +1197,9 @@ def _log(user, action, operation, assessment=None, large_count=False):
         changes = {label_: [None, value] for label_, value in audit.snapshot(operation, names).items()
                    if value is not None}
         changes[str(_('Stock lines'))] = [None, '; '.join(_describe(line) for line in lines)]
-        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose']),
+        harvest = getattr(operation, 'harvest_record', None)
+        emptied = ['emptied'] if harvest is not None and harvest.emptied else []
+        for model, names in ((HarvestRecord, ['facility', 'transport', 'vessel', 'purpose', 'loss_reason', *emptied]),
                              (EscapeRecord, ['found_time', 'suspected', 'cause', 'health_status', 'recaptured']),
                              (DeliveryRecord, ['destination', 'destination_site_number']),
                              (OpeningBalance, ['document'])):
@@ -1041,13 +1207,23 @@ def _log(user, action, operation, assessment=None, large_count=False):
             if record is not None:
                 changes.update({label_: [None, value] for label_, value in audit.snapshot(record, names).items()
                                 if value is not None})
+        if operation.replaces is not None:
+            changes[str(_('Entered again in place of'))] = [None, label(operation.replaces)]
         if operation.opening is not None:
             changes[str(_('Stocked on'))] = [None, lines[0].batch.input_date.isoformat()]
         if large_count:
-            changes[str(_('Count correction above a tenth of the book acknowledged'))] = [None, str(_('Yes'))]
-        critical = (assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
+            changes[str(_('Count correction far above the book acknowledged'))] = [None, str(_('Yes'))]
+        if looks_wrong:
+            changes[str(_('Unusual figures confirmed'))] = [None, ' '.join(say() for say in looks_wrong)]
+        if diseased:
+            changes[str(_('Moved although a listed disease is suspected or confirmed'))] = [
+                None, audit.sealed(lambda: ' '.join(health_read.movement_warning(event) for event in diseased))]
+            changes[str(_('Mattilsynet’s permission'))] = [None, operation.mattilsynet_permission or str(_('None given'))]
+        critical = ((assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
+                    or bool(looks_wrong) or bool(diseased))
         if assessment is not None and assessment.warnings:
-            changes[str(_('Handling warnings acknowledged'))] = [None, ' '.join(assessment.messages())]
+            # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
+            changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
         audit.record(user, action, operation, changes, label=label(operation, lines),
                      severity=AuditLog.Severity.CRITICAL if critical else AuditLog.Severity.NORMAL)
 
@@ -1080,6 +1256,12 @@ def voided(user, entry, reason, sites, label, check=None, noted=None):
 
 
 # ---- the operations ------------------------------------------------------------------------------
+ANY_VERSION = object()      # a caller with no page behind it (a command): the batch as it is now
+
+# What an average weight's column holds (StockMovement.avg_weight_g: 12 digits, 4 of them decimals).
+MOST_GRAMS = Decimal(10) ** 8
+
+
 def _quantize(grams):
     return Decimal(grams).quantize(GRAMS, rounding=ROUND_HALF_UP)
 
@@ -1092,12 +1274,17 @@ def record_input(user, **fields):
 
 def _input(user, *, species, input_stage, origin, day, lines, supplier=None, supplier_batch_ref='',
                  strain='', name='', expected_harvest_date=None, notes='', provenance='', year_class=None, ack=False,
-                 size_mix_ack=False, token=None, withdrawal_ack=None, stocked_on=None, opening=None):
+                 size_mix_ack=False, token=None, withdrawal_ack=None, stocked_on=None, opening=None, disease=None,
+                 medicine_before='', medicine_given=None, medicine_last_day=None, medicine_prescription='', replaces=None,
+                 answer=None):
     """A new batch stocked into one or several units: `lines` = [(unit, fish, average weight in g)].
     The batch has no count of its own: its input lines are the count (STK-05). Its provenance is the origin's when
     the origin says it (the own hatchery, the farm's catch), else as given: required for a cleaner fish, whose
     report asks it. Its year class is as given, never defaulted (D-14). `stocked_on` and `opening` are an opening
-    balance's (record_opening_balance), never a stocking's."""
+    balance's (record_opening_balance), never a stocking's. `medicine_before` and what was given say whether the fish came
+    inside a withdrawal (farm/health/arrival.py): the forms require the answer; blank is kept as "not asked"."""
+    if medicine_before or medicine_given or medicine_last_day or medicine_prescription:
+        arrival.check_answer(medicine_before, medicine_given, medicine_last_day, medicine_prescription, day)
     units = [unit for unit, _count, _weight in lines]
     if len(set(units)) != len(units):
         raise ValidationError({'unit': _('Each unit can be listed once.')})
@@ -1106,15 +1293,20 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
     batch = NewBatch({'species': species, 'input_stage': input_stage, 'origin': origin,
                       'provenance': provenance or PROVENANCE_OF_ORIGIN.get(origin, ''), 'year_class': year_class,
                       'supplier': supplier, 'supplier_batch_ref': supplier_batch_ref, 'strain': strain,
-                      'name': name, 'expected_harvest_date': expected_harvest_date, 'notes': notes},
-                     input_date=stocked_on)
+                      'name': name, 'expected_harvest_date': expected_harvest_date, 'notes': notes,
+                      'medicine_before': medicine_before},
+                     input_date=stocked_on, given={'medicine': medicine_given, 'last_day': medicine_last_day,
+                                                   'prescription_ref': medicine_prescription})
     return _commit(user, OperationKind.INPUT, day, entries, withdrawal_ack=withdrawal_ack, ack=ack,
-                   size_mix_ack=size_mix_ack, token=token, new_batch=batch, opening=opening)
+                   size_mix_ack=size_mix_ack, token=token, new_batch=batch, opening=opening, replaces=replaces, answer=answer,
+                   **(disease or {}))
 
 
 # Who may read stock operations, record them and void them (the pages and the readers ask the same). Every public writer below
 # asks itself (core.access.require), so a caller that is not a page cannot skip it (the data-layering audit, L-6).
 VIEW, RECORD, VOID = 'farm.view_stockoperation', 'farm.add_stockoperation', 'farm.delete_stockoperation'
+# What the log's rows said of a large recount while its limit was a tenth for every farm: in the catalogs for those rows.
+LEGACY_LABELS = (gettext_noop('Count correction above a tenth of the book acknowledged'),)
 # The platform owner's right: the opening balance is theirs (it is the one record dated beyond the correction window).
 OPENING_PERM = 'core.change_platformsettings'
 
@@ -1140,13 +1332,24 @@ def record_opening_balance(user, *, species, input_stage, origin, stocked_on, da
                   year_class=year_class, stocked_on=stocked_on, opening={'document': document.strip()}, **fields)
 
 
-def correct_batch(user, *, batch, year_class=None, provenance=''):
-    """Gives a batch its year class and whether its fish are farmed or wild-caught: the two facts of a batch the reports
-    ask for, which fish stocked before they were asked for do not have (stock is never edited, so there is no other way
-    to set them). Logged as an update of the batch, whose version moves on, so a report filed from it is told to need a
-    correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner fish."""
+def correct_batch(user, *, batch, year_class=None, provenance='', medicine_before=None, medicine_given=None,
+                  medicine_last_day=None, medicine_prescription='', withdrawal_ack=None, seen=ANY_VERSION):
+    """Gives a batch its year class, whether its fish are farmed or wild-caught, and whether they were given medicine before
+    they came: the facts of a batch fish stocked before they were asked for do not have (stock is never edited, so there is
+    no other way to set them). Logged as an update of the batch, whose version moves on, so a report filed from it is told
+    to need a correction. The provenance follows the origin where the origin says it, and is required for a bought cleaner
+    fish. `medicine_before` (None: not said here) and what was given: `_answer_medicine`. `seen`: the version of the batch
+    the person's dialog showed: a batch corrected by someone else since is not changed over them (STK-8), and the same
+    values sent again are what is stored."""
     access.require(user, RECORD)
     with transaction.atomic():
+        # the lock reads as stored (the locks a write takes, `locked`): whether the person may read the batch is asked
+        # of its sealed manager here, as their page reaches it (a batch with no line they read does not exist for them)
+        if not Batch.all_objects.filter(pk=batch.pk).exists():
+            raise ValidationError({NON_FIELD_ERRORS: [GUARD]})
+        if medicine_before is not None and _answer_medicine(
+                user, batch, medicine_before, medicine_given, medicine_last_day, medicine_prescription, withdrawal_ack, seen):
+            seen = ANY_VERSION          # answered under the batch's lock, of the version they saw: its own change since
         found = locked(Batch, {batch.pk}).get(batch.pk)
         if found is None or found.is_deleted:
             raise ValidationError({'batch': _('This batch has been voided.')})
@@ -1163,6 +1366,8 @@ def correct_batch(user, *, batch, year_class=None, provenance=''):
             before = audit.snapshot(found, ['provenance', 'year_class'])
             if (found.provenance, found.year_class) == (provenance, year_class):
                 return found
+            if seen is not ANY_VERSION and not unchanged(seen, found):
+                raise ChangedMeanwhile(changed_meanwhile(Batch._meta.verbose_name))
             found.provenance, found.year_class = provenance, year_class
             found.full_clean(exclude=['code'])
             found.version += 1
@@ -1172,19 +1377,68 @@ def correct_batch(user, *, batch, year_class=None, provenance=''):
     return found
 
 
+def _answer_medicine(user, batch, answer, medicine, last_day, prescription_ref, withdrawal_ack, seen=ANY_VERSION):
+    """Answers for a batch already here whether its fish were given medicine before they came (farm/health/arrival.py): a
+    batch taken in before it was asked, an answer that was not known, one more medicine found out later. "Yes" adds the
+    medicine named (none named: what is recorded stands); an answer that takes the place of "not known" voids that record;
+    "No" and "Not known" are refused while a medicine is recorded, which is voided first, with its reason. Whatever the day:
+    it says what was so when they came. Through the withdrawal guard, the fish locked as a treatment locks them: recorded
+    harvests it brings inside a withdrawal, and held fish an answer frees, are asked about. `seen`: the version of the batch
+    the person answered for. Returns whether anything was written (nothing: what they say is what is recorded)."""
+    day, unit_ids = arrival.came(batch)
+    if day is None:
+        raise ValidationError({'batch': _('This batch has been voided.')})
+    refuse_withheld(user, unit_ids)
+    units, batch_ids = lock_fish(unit_ids, day, also={batch.pk})
+    batch = Batch.all_objects.get(pk=batch.pk)
+    if batch.is_deleted:
+        raise ValidationError({'batch': _('This batch has been voided.')})
+    recorded = arrival.rows(batch)
+    known = [each for each in recorded if each.medicine_id is not None]
+    named = bool(medicine or last_day or (prescription_ref or '').strip())
+    if answer == batch.medicine_before and not named:
+        return False
+    if not answer:
+        raise ValidationError({'medicine_before': _('An answer is not taken back: answer “Not known” when it is not.')})
+    arrival.check_answer(answer, medicine, last_day, prescription_ref, day)
+    if known and answer != MedicineBefore.GIVEN:
+        raise ValidationError({'medicine_before': _(
+            '%(medicines)s is recorded as given before they came: if that is wrong, void it first under Health › '
+            'Treatments.') % {'medicines': ', '.join(sorted({each.what for each in known}))}})
+    if any((each.medicine_id, each.end_date) == (medicine.pk, last_day) for each in known if medicine is not None):
+        raise ValidationError({'medicine_given': _('It is recorded already with that last day.')})
+    if seen is not ANY_VERSION and not unchanged(seen, batch):
+        raise ChangedMeanwhile(changed_meanwhile(Batch._meta.verbose_name))
+
+    def write():
+        for each in recorded:
+            if each.medicine_id is None:                # "not known", answered now
+                with audit.source_language():
+                    reason = str(_('Answered: %(answer)s') % {'answer': MedicineBefore(answer).label})
+                voided(user, each, reason, (), arrival.label(each))
+        written = arrival.write(user, batch, list(units.values()), day, answer, medicine, last_day, prescription_ref)
+        if batch.medicine_before != answer:
+            arrival.answered(user, batch, answer)
+        return written or batch
+
+    withdrawal.guarded(user, batch_ids, earliest_today(units.values()), write, seen=withdrawal_ack)
+    return True
+
+
 def needs_notes(reason, notes):
     if reason == 'other' and not notes.strip():
         raise ValidationError({'notes': _('Say what it was: the reason is “other”.')})
 
 
 def record_mortality(user, *, unit, batch, day, count, cause, measured_weight_kg=None, notes='', health_event=None,
-                     token=None, withdrawal_ack=None):
+                     token=None, withdrawal_ack=None, replaces=None, answer=None):
     """Fish found dead. They leave the book at the share's average; their weighed weight, when given,
     is kept as a separate fact. `health_event`: the event they died under, if any."""
     access.require(user, RECORD)
     needs_notes(cause, notes)
     entry = Entry(unit, batch, MovementKind.MORTALITY, -count, reason=cause, measured_weight_kg=measured_weight_kg)
-    return _commit(user, OperationKind.MORTALITY, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token, health_event=health_event)
+    return _commit(user, OperationKind.MORTALITY, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
+                   health_event=health_event, replaces=replaces, answer=answer)
 
 
 def cull_reasons(batch):
@@ -1193,7 +1447,8 @@ def cull_reasons(batch):
     return CLEANER_CULL_REASONS if batch.species.is_cleaner_fish else PRODUCTION_CULL_REASONS
 
 
-def record_cull(user, *, unit, batch, day, count, reason, notes='', health_event=None, token=None, withdrawal_ack=None):
+def record_cull(user, *, unit, batch, day, count, reason, notes='', health_event=None, token=None, withdrawal_ack=None,
+                replaces=None, answer=None):
     """Fish taken out and killed (too small, deformed, sick), at the share's average. `health_event`: the
     event they were culled under, if any."""
     access.require(user, RECORD)
@@ -1202,11 +1457,12 @@ def record_cull(user, *, unit, batch, day, count, reason, notes='', health_event
             'reason': CullReason(reason).label, 'batch': batch.code}})
     needs_notes(reason, notes)
     entry = Entry(unit, batch, MovementKind.CULL, -count, reason=reason)
-    return _commit(user, OperationKind.CULL, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token, health_event=health_event)
+    return _commit(user, OperationKind.CULL, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
+                   health_event=health_event, replaces=replaces, answer=answer)
 
 
 def record_weighing(user, *, unit, batch, day, avg_weight_g=None, sample_count=None, sample_weight_kg=None,
-                    notes='', token=None, withdrawal_ack=None, source=None):
+                    notes='', token=None, withdrawal_ack=None, source=None, replaces=None, answer=None):
     """A sample weighed: the average of the fish of the batch in the unit, given directly or as a number
     of fish and their weight together (the usual bulk weighing, STK-42). From that day the share's
     biomass is its count times this average. `source`: how it was measured (farm.WeightSource; None: a sample
@@ -1216,12 +1472,19 @@ def record_weighing(user, *, unit, batch, day, avg_weight_g=None, sample_count=N
         if avg_weight_g is not None:
             raise ValidationError({'avg_weight_g': _('Give the average or the sample, not both.')})
         avg_weight_g = _quantize(sample_weight_kg * 1000 / sample_count)
+        if not 0 < avg_weight_g < MOST_GRAMS:
+            # typed wrong, and no average the ledger can keep: said on the sample, never a failed write (STK-6)
+            raise ValidationError({'sample_weight_kg': _(
+                '%(count)s fish weighing %(kilos)s kg together make an average of %(grams)s g each: check the number of '
+                'fish and their weight.') % {'count': number(sample_count), 'kilos': number(sample_weight_kg, 4),
+                                             'grams': number(sample_weight_kg * 1000 / sample_count, 4)}})
     elif avg_weight_g is None or sample_count is not None or sample_weight_kg is not None:
         raise ValidationError({'avg_weight_g': _('Give the average weight, or the number of fish weighed and their '
                                                  'weight together.')})
     entry = Entry(unit, batch, MovementKind.WEIGHING, 0, avg_weight_g=_quantize(avg_weight_g),
                   sample_count=sample_count, sample_weight_kg=sample_weight_kg, weight_source=source)
-    return _commit(user, OperationKind.WEIGHING, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token)
+    return _commit(user, OperationKind.WEIGHING, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
+                   replaces=replaces, answer=answer)
 
 
 def _destinations(source, units):
@@ -1235,7 +1498,8 @@ def _destinations(source, units):
 
 
 def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=False, size_mix_ack=False,
-                    handling_ack=None, plan_item=None, token=None, withdrawal_ack=None):
+                    handling_ack=None, plan_item=None, token=None, withdrawal_ack=None, replaces=None, answer=None,
+                    disease=None):
     """Fish of one batch moved out of `source` into one or several units: `legs` = [(unit, fish)]. A
     split is a transfer into several. Each leg is a pair of lines, out of the source and into its unit,
     whose fish add up to 0; the fish leave at the batch's average in the source and arrive with exactly
@@ -1248,11 +1512,13 @@ def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=Fal
         entries.append(Entry(source, batch, MovementKind.TRANSFER_OUT, -count, pair=pair, reason=reason))
         entries.append(Entry(unit, batch, MovementKind.TRANSFER_IN, count, pair=pair))
     return _commit(user, OperationKind.TRANSFER, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
-                   size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack, plan_item=plan_item)
+                   size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack, plan_item=plan_item,
+                   replaces=replaces, answer=answer, **(disease or {}))
 
 
 def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=None, notes='', ack=False,
-                   size_mix_ack=False, handling_ack=None, token=None, withdrawal_ack=None):
+                   size_mix_ack=False, handling_ack=None, token=None, withdrawal_ack=None, replaces=None, answer=None,
+                   disease=None):
     """The fish of one batch in `source` graded by size: `outputs` = [(unit, fish, measured average in g,
     size class)], each moved with its measured weight. A grading weighs the whole lot: the fish that stay
     in the source get their own measured average (required when any stay), so the outputs never take
@@ -1262,7 +1528,7 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
     _destinations(source, [unit for unit, _count, _weight, _size in outputs])
     with transaction.atomic():
         # the guard of the day before its book is read: "N fish stay" of a day inside a cell is the cell's (A1)
-        refuse_withheld(user, [source, *(unit for unit, *_rest in outputs)], dated=(StockMovement, day))
+        refuse_withheld(user, [source.pk, *(unit.pk for unit, *_rest in outputs)], dated=(StockMovement, day))
         # The locks `_commit` takes, taken here first (the count that stays is read under them), in the order of every
         # write: the batches it can reach in one statement, then the units (verification of 27e554e, W-3: its own batch
         # and units first, then the reach, could cross another write's order into a deadlock).
@@ -1280,29 +1546,35 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
             entries.append(Entry(source, batch, MovementKind.WEIGHING, 0,
                                  avg_weight_g=_quantize(remainder_avg_weight_g)))
         return _commit(user, OperationKind.GRADING, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
-                       size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack)
+                       size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack, replaces=replaces, answer=answer,
+                       **(disease or {}))
 
 
 def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
                    everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
-                   purpose=HarvestPurpose.FOOD):
+                   purpose=HarvestPurpose.FOOD, loss_reason='', replaces=None, answer=None, disease=None):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
     book. The book loses the fish at the batch's average in the unit, and the last fish take whatever it
     holds, so a harvest is never refused for weighing more than the book says (the source's STK-29); the
     difference is the book's error. `everything`: the harvest empties the unit of this batch, and fish
     the book holds beyond the count are an unaccounted loss (a count adjustment of the same operation,
-    taken before the harvest so the harvest takes the rest of the book). Where the fish went is its
+    taken before the harvest so the harvest takes the rest of the book); it is kept on the record
+    (`HarvestRecord.emptied`), and no correction of an earlier record leaves fish there after it. Where the fish went is its
     HarvestRecord: the slaughter facility (required), the transport supplier and the wellboat or vehicle, and whether the
     fish go to food (`purpose`: food, unless destroyed or sent to ensilage; a harvest for food inside a medicine
-    withdrawal is refused, `refuse_food`). Cleaner fish are not harvested: they are culled at the end of their use, which
-    their report asks the cause of."""
+    withdrawal is refused, `refuse_food`), and when not, why (`loss_reason`: from January 2027 they are reported as a loss
+    with its cause; the dialog asks it, a harvest without one is said by the report). Cleaner fish are not harvested: they
+    are culled at the end of their use, which their report asks the cause of."""
     access.require(user, RECORD)
+    if loss_reason and purpose not in NOT_FOR_FOOD:
+        raise ValidationError({'loss_reason': _('Only fish that do not go to food have a reason why.')})
+    needs_notes(loss_reason, notes)
     if batch.species.is_cleaner_fish:
         raise ValidationError({'batch': _('Cleaner fish are not harvested: record their cull, with the reason “%(reason)s” '
                                           'at the end of their use.') % {'reason': CullReason.NOT_USED.label}})
     with transaction.atomic():
         # the guard of the day before its book is read: "Only N fish" of a day inside a cell is the cell's (A1)
-        refuse_withheld(user, [unit], dated=(StockMovement, day))
+        refuse_withheld(user, [unit.pk], dated=(StockMovement, day))
         _locked_for(OperationKind.HARVEST, day, {batch.pk}, {unit.pk})
         book = read.share_on(unit.pk, batch.pk, day).count
         if count > book:
@@ -1314,9 +1586,9 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
                                  reason=AdjustmentReason.UNACCOUNTED_LOSS))
         entries.append(Entry(unit, batch, MovementKind.HARVEST, -count, measured_weight_kg=measured_weight_kg))
         return _commit(user, OperationKind.HARVEST, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, token=token,
-                       handling_ack=handling_ack, plan_item=plan_item,
+                       handling_ack=handling_ack, plan_item=plan_item, replaces=replaces, answer=answer, **(disease or {}),
                        harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip(),
-                                'purpose': purpose})
+                                'purpose': purpose, 'loss_reason': loss_reason, 'emptied': everything})
 
 
 def _positive(count):
@@ -1326,7 +1598,7 @@ def _positive(count):
 
 
 def record_escape(user, *, unit, batch, day, count, cause, suspected=False, found_time=None, health_status='',
-                  recaptured=None, notes='', token=None, withdrawal_ack=None):
+                  recaptured=None, notes='', token=None, withdrawal_ack=None, replaces=None, answer=None):
     """Fish of `batch` escaped from `unit` (or are suspected to have: the count is then an estimate): `count` fish leave
     the book at the share's average, as a count adjustment of the reason escape, with its record: the cause (required),
     the time found, the health status of the fish and the fish recaptured as known now. Fiskeridirektoratet's notice is a
@@ -1336,20 +1608,21 @@ def record_escape(user, *, unit, batch, day, count, cause, suspected=False, foun
         raise ValidationError({'cause': _('Say what caused it, or what is thought to have.')})
     _positive(count)
     entry = Entry(unit, batch, MovementKind.ADJUSTMENT, -count, reason=AdjustmentReason.ESCAPE)
-    return _commit(user, OperationKind.ADJUSTMENT, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token, escape={
+    return _commit(user, OperationKind.ADJUSTMENT, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
+                   replaces=replaces, answer=answer, escape={
         'found_time': found_time, 'suspected': suspected, 'cause': cause.strip(),
         'health_status': health_status.strip(), 'recaptured': recaptured})
 
 
 def record_count_correction(user, *, unit, batch, day, count_delta, reason, ack=False, size_mix_ack=False,
-                            large_count_ack=False, token=None, withdrawal_ack=None):
+                            large_count_ack=False, token=None, withdrawal_ack=None, replaces=None, answer=None):
     """A recount of `batch` in `unit` on `day` found `count_delta` fish more (above 0) or fewer (below 0) than the book
     (REVIEW-06-08 M3): a count adjustment of the reason count_correction, with `reason`, the person's account of the
     count (required, kept as the operation's notes). It is neither a death nor an escape: the fish leave or join the book
     at the batch's average in the unit, the monthly biomass report counts them as its "counting error" (both ways), and no
     escape notice starts. Fish found were in the unit all along, so its status does not stop them, but they are asked
     about as an arrival is (above the max biomass, a size mix: `ack`, `size_mix_ack`); a recount finds fish of a batch
-    the unit holds on that day, never of one it does not, and one that finds more than a tenth of the book is asked
+    the unit holds on that day, never of one it does not, and one that finds more than the farm's share of the book is asked
     again (`large_count_ack`), its log entry critical (`_check_count_corrections`, inside the write after its locks)."""
     access.require(user, RECORD)
     reason = reason.strip()
@@ -1360,11 +1633,13 @@ def record_count_correction(user, *, unit, batch, day, count_delta, reason, ack=
         raise ValidationError({'count': _('Give the number of fish: at least 1.')})
     entry = Entry(unit, batch, MovementKind.ADJUSTMENT, count_delta, reason=AdjustmentReason.COUNT_CORRECTION)
     return _commit(user, OperationKind.ADJUSTMENT, day, [entry], notes=reason, ack=ack, size_mix_ack=size_mix_ack,
-                   large_count_ack=large_count_ack, token=token, withdrawal_ack=withdrawal_ack)
+                   large_count_ack=large_count_ack, token=token, withdrawal_ack=withdrawal_ack, replaces=replaces,
+                   answer=answer)
 
 
 def record_delivery(user, *, unit, batch, day, count, destination, destination_site_number=None,
-                    measured_weight_kg=None, handling_ack=None, notes='', token=None, withdrawal_ack=None):
+                    measured_weight_kg=None, handling_ack=None, notes='', token=None, withdrawal_ack=None,
+                    replaces=None, answer=None, disease=None):
     """Live fish delivered out of the company, to `destination` (a customer, with the receiving site's lokalitetsnummer
     when it has one): they leave at the batch's average in the unit, their weighed kilos kept beside the book as a harvest's
     are. Moving fish alive is a transport, so the handling check runs its fast (too short a fast); fish sold alive may be
@@ -1375,8 +1650,10 @@ def record_delivery(user, *, unit, batch, day, count, destination, destination_s
         raise ValidationError({'destination': _('Say who received the fish.')})
     _positive(count)
     entry = Entry(unit, batch, MovementKind.DELIVERY, -count, measured_weight_kg=measured_weight_kg)
-    return _commit(user, OperationKind.DELIVERY, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token, handling_ack=handling_ack,
-                   delivery={'destination': destination.strip(), 'destination_site_number': destination_site_number})
+    return _commit(user, OperationKind.DELIVERY, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token,
+                   handling_ack=handling_ack, replaces=replaces, answer=answer,
+                   delivery={'destination': destination.strip(), 'destination_site_number': destination_site_number},
+                   **(disease or {}))
 
 
 def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=False):
@@ -1417,9 +1694,11 @@ def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=F
 
             voided(user, operation, reason, sites_of(units.values()), label(operation, lines), check=check,
                    noted=lambda: answered)
-            _follow_status(user, units, before)
+            _follow_status(user, units, before, operation, void=True)
             if operation.kind == OperationKind.INPUT:
                 for batch in batches.values():
+                    for given in arrival.rows(batch):           # what came with the fish goes with them
+                        voided(user, given, reason, (), arrival.label(given))
                     batch.soft_delete(user)
                     with audit.source_language():
                         audit.record_delete(user, batch)

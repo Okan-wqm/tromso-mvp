@@ -27,7 +27,8 @@ from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
-from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, now
+from core.dates import day_name
+from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, SealedManager, now
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
 from farm.models.feed import CURRENCY, currency_code
 from farm.models.supplier import SupplierLink, SupplyCategory
@@ -56,7 +57,8 @@ class Unit(models.TextChoices):
     nor in packs: a count finds opened packs, and the weekly lice report asks for the amount used in g, kg, t or L
     (farm.models.health.AmountUnit; plan/medicine-stock/SPEC.md D2)."""
     KG = 'kg', _('kg')
-    UNITS = 'units', _('units')
+    # Translators: things counted, after a number: 500 units.
+    UNITS = 'units', pgettext_lazy('quantity', 'units')
     LITRE = 'l', _('L')
 
 
@@ -165,7 +167,10 @@ class InventoryItem(AuditedModel):
     by the database, so a delivery's supplier can be checked against it and keeps that category.
 
     A feed is weighed (kg). A medicine is counted in kg or L, said once, at its first stocking: the unit is the
-    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for)."""
+    store's fact, kept on the item (plan/medicine-stock/SPEC.md D3; inventory.services.item_for). That service is the
+    item's one writer (`service_written`): the admin never restores a retired item beside its successor."""
+
+    service_written = True
 
     feed = models.ForeignKey(Feed, null=True, blank=True, on_delete=models.PROTECT, related_name='inventory_items',
                              verbose_name=_('Feed'))
@@ -181,7 +186,8 @@ class InventoryItem(AuditedModel):
 
     class Meta:
         db_table = 'inventory_items'
-        ordering = ['feed__name', 'medicine__name']        # the feeds, then the medicines
+        # the feeds, then the medicines: a medicine's item has no feed name, and PostgreSQL puts NULLs last ascending
+        ordering = ['feed__name', 'medicine__name']
         verbose_name = _('inventory item')
         verbose_name_plural = _('inventory items')
         constraints = [
@@ -200,6 +206,10 @@ class InventoryItem(AuditedModel):
         ]
 
     def __str__(self):
+        """The product's name; a retired item (a medicine's first item in the wrong unit, SPEC v2 L4) says so and its
+        unit, so a list of every item never names one medicine twice alike (REVIEW-slice1 N3)."""
+        if self.is_deleted:
+            return gettext('%(product)s (retired, %(unit)s)') % {'product': self.product, 'unit': self.get_unit_display()}
         return str(self.product)
 
     @property
@@ -301,6 +311,13 @@ class IssueReason(models.TextChoices):
 WITH_SUPPLIER = (OperationKind.RECEIPT, OperationKind.RETURN)
 REASONS = {OperationKind.WRITE_OFF: WriteOffReason, OperationKind.ISSUE: IssueReason}
 
+# What a delivery is asked about before it is recorded, each its own tick (inventory.services `_delivery_warnings`).
+DELIVERY_ACKS = ('supplier_ack', 'expired_ack', 'no_lot_ack')
+# What taking or moving a medicine is asked about: other fish than it was ordered for, or another site (LAW-2;
+# inventory/ordered.py).
+MEDICINE_ACK = 'medicine_ack'
+ACKS = (*DELIVERY_ACKS, MEDICINE_ACK)
+
 
 def _reason_rule():
     rule = Q(~Q(kind__in=list(REASONS)), reason='')
@@ -321,7 +338,8 @@ class InventoryOperation(AuditedModel):
     happened in that day.
 
     A count counts its whole location (`location`): every lot it lists is set to the counted quantity at
-    its time, and anything else the book has there to 0. Its variance is computed on read against the book
+    its time, and anything else there to 0 (a count that leaves out a lot the book has then is refused:
+    inventory.services `_check_counted`). Its variance is computed on read against the book
     just before it, never stored (owner decision Q-S7; the source froze an expected quantity at the start
     and booked a stale variance, STR-05). What happened before it that day is in the book it counts; what
     happened after it comes after it (5-G3, inventory/fold.py): the time each says decides it.
@@ -370,6 +388,14 @@ class InventoryOperation(AuditedModel):
     entered = models.BigIntegerField(_('Order of entry'), db_default=ENTERED, editable=False)
     replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='replaced_by',
                                     editable=False, verbose_name=_('Entered again in place of'))
+    # What the person ticked to record a delivery all the same (DELIVERY_ACKS): true only where it was asked. Who and
+    # when are the row's own created_by and created_at; the activity log marks the delivery critical.
+    supplier_ack = models.BooleanField(_('From a blocked or suspended supplier, accepted'), default=False)
+    expired_ack = models.BooleanField(_('Expired lot, accepted'), default=False)
+    no_lot_ack = models.BooleanField(_('Medicated feed without its lot number or expiry, accepted'), default=False)
+    # The person took a medicine for other fish than it was ordered for, or moved it to another site, all the same
+    # (inventory/ordered.py; LAW-2).
+    medicine_ack = models.BooleanField(_('Medicine ordered for another treatment or site, accepted'), default=False)
 
     class Meta:
         db_table = 'inventory_operations'
@@ -393,16 +419,28 @@ class InventoryOperation(AuditedModel):
                 | (~Q(kind=OperationKind.COUNT) & Q(location__isnull=True)),
                 name='chk_inventory_operations_count_location',
             ),
+            models.CheckConstraint(
+                condition=Q(kind=OperationKind.RECEIPT) | Q(**dict.fromkeys(DELIVERY_ACKS, False)),
+                name='chk_inventory_operations_acks_on_receipt',
+            ),
+            models.CheckConstraint(
+                condition=Q(medicine_ack=False) | Q(kind=OperationKind.ISSUE, reason=IssueReason.TREATMENT)
+                | Q(kind=OperationKind.TRANSFER), name='chk_inventory_operations_medicine_ack',
+            ),
         ]
         indexes = [models.Index(fields=['date'])]
 
     def __str__(self):
-        return f'{self.get_kind_display()} {self.date.isoformat()}'
+        return f'{self.get_kind_display()} {day_name(self.date)}'
 
     def reason_label(self):
         """The reason as its list names it."""
         choices = REASONS.get(self.kind)
         return choices(self.reason).label if choices and self.reason else ''
+
+    def accepted(self):
+        """What the person accepted to record it (ACKS), as the ledger says it."""
+        return [self._meta.get_field(name).verbose_name for name in ACKS if getattr(self, name)]
 
 
 class LineKind(models.TextChoices):
@@ -440,6 +478,16 @@ class InventoryLine(models.Model):
     pair = models.PositiveSmallIntegerField(null=True, blank=True)   # transfer out ↔ in of one operation
     unit_cost = models.DecimalField(_('Unit cost'), max_digits=14, decimal_places=4, null=True, blank=True)
     currency = models.CharField(_('Currency'), max_length=3, blank=True, validators=[currency_code])
+    # What a delivered medicine was ordered for (LAW-2; inventory/ordered.py): its prescription, and the site when it is
+    # another than its location's (a central store). Of a delivery's line, never of its lot: one lot number may come twice,
+    # for two prescriptions.
+    prescription_ref = models.CharField(_('Prescription number'), max_length=100, blank=True)
+    ordered_for = models.ForeignKey(Site, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
+                                    verbose_name=_('Ordered for'))
+
+    # Sealed with its operation (inventory/sealing.py: a taking for a treatment in confidential work is hidden from
+    # whoever may not see that work); the book reads every line as the system (inventory.read).
+    objects = SealedManager()
 
     class Meta:
         db_table = 'inventory_lines'
@@ -454,6 +502,7 @@ class InventoryLine(models.Model):
             _check('cost', Q(unit_cost__isnull=True, currency='')
                    | Q(kind=LineKind.IN, unit_cost__isnull=False, unit_cost__gte=0, currency__regex=CURRENCY),
                    _('A unit cost needs its currency, and a currency a unit cost.')),
+            _check('ordered', Q(prescription_ref='', ordered_for__isnull=True) | Q(kind=LineKind.IN)),
             models.UniqueConstraint(fields=['operation', 'lot', 'location', 'kind', 'pair'], nulls_distinct=False,
                                     name='uq_inventory_lines_line'),
         ]
@@ -461,6 +510,34 @@ class InventoryLine(models.Model):
 
     def __str__(self):
         return f'{self.location.code} {self.lot} {self.quantity.normalize():f}'
+
+
+class TreatmentDraw(models.Model):
+    """A taking for a treatment (plan/medicine-stock/SPEC.md 2.4): the issue that took a medicine's lot out of a location
+    for `treatment`, one lot in one location per taking, a treatment as many takings as it needs. Its own row, never a
+    link on the operation: it is sealed with its treatment (inventory/sealing.py), and the operation and its lines are
+    hidden while it is, so a taking for confidential work is never shown, joined or counted to someone who may not see
+    that work, while the book (read as the system) counts it for everyone. Written by the taking's write path inside
+    its transaction, after the lines and before the log entry (inventory.services.draw_for_treatment; M1), so the log
+    entry is stamped with the treatment's work. Never edited: a taking is voided with its operation."""
+
+    id = models.BigAutoField(primary_key=True)
+    operation = models.OneToOneField(InventoryOperation, on_delete=models.PROTECT, related_name='draw',
+                                     verbose_name=_('Operation'))
+    treatment = models.ForeignKey('farm.Treatment', on_delete=models.PROTECT, related_name='draws',
+                                  verbose_name=_('Treatment'))
+    created_at = models.DateTimeField(_('Created at'), auto_now_add=True)
+
+    objects = SealedManager()
+
+    class Meta:
+        db_table = 'inventory_treatment_draws'
+        default_permissions = ()
+        verbose_name = _('taking for a treatment')
+        verbose_name_plural = _('takings for treatments')
+
+    def __str__(self):
+        return f'{self.operation_id} → {self.treatment_id}'
 
 
 class ReorderLevel(models.Model):
@@ -481,7 +558,7 @@ class ReorderLevel(models.Model):
 
     class Meta:
         db_table = 'inventory_reorder_levels'
-        ordering = ['item__feed__name', 'item__medicine__name']
+        ordering = ['item__feed__name', 'item__medicine__name']     # the feeds, then the medicines (NULLs last)
         verbose_name = _('reorder level')
         verbose_name_plural = _('reorder levels')
         constraints = [

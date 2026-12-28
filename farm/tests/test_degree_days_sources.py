@@ -201,6 +201,21 @@ class ClosedDayTests(SourcesCase):
         self.assertEqual((row.mean_c, row.covered_seconds, row.hours, row.readings, row.counts, row.how,
                           row.hours_needed, row.hold_seconds), (D('4.00'), 86400, 24, 24, True, 'closed', 20, 3600))
 
+    def test_a_value_that_never_changed_is_the_days_mean(self):
+        """14 °C all day, the messages at uneven moments: the mean of the seconds came to 13.999999999999998 and was kept as
+        13.99 (MON-C2). A mean that is truly lower is still rounded down."""
+        moments = {5: 0.1, 4: 0.7, 3: 1.3, 2: 2.9, 1: 7.77}
+        with connection.cursor() as cursor:
+            for days_ago, odd in moments.items():
+                begin = datetime.combine(self.day(days_ago), time.min, tzinfo=self.zone())
+                cursor.executemany('INSERT INTO sensors_reading (channel_no, ts, value, quality) VALUES (%s, %s, %s, 0)', [
+                    (self.probe.channel_no, begin + timedelta(seconds=n * (600 + odd)), 13.9999 if days_ago == 1 else 14.0)
+                    for n in range(int(86400 // (600 + odd)))])
+        self.job(5)
+        self.job(1)
+        self.assertEqual({days_ago: self.row(days_ago).mean_c for days_ago in moments},
+                         {5: D('14.00'), 4: D('14.00'), 3: D('14.00'), 2: D('14.00'), 1: D('13.99')})
+
     def test_a_binding_deleted_after_the_day_was_closed_changes_nothing(self):
         # Assumed 10 °C; the probe measured 4 °C on five closed days. Deleting the binding and the readings must not
         # turn them into assumed days (50 by yesterday, free): they stay 20, 20 to go at 4 °C.

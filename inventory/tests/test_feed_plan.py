@@ -509,6 +509,28 @@ class PageTests(FeedPlanWorld, TestCase):
         unknown = self.client.get(self.url, {'ui': 'classic', 'site': 'not-a-site'})
         self.assertEqual(len(unknown.context['lines']), 5)    # an unknown site is no filter
 
+    def test_a_feeds_name_is_no_formula_in_the_file(self):
+        """HRP-C5: a feed named "=1+0" was a formula to the spreadsheet that opened it; a projected stock below zero is a number."""
+        Feed.objects.filter(code='GR-6').update(name='=1+0')
+        rows = list(csv.reader(io.StringIO(self.client.get(self.url, {'format': 'csv'}).content.decode())))
+        named = [row for row in rows if row[1] == 'GR-6']
+        self.assertEqual({row[2] for row in named}, {"'=1+0"})
+        self.assertIn('-11.000', [row[5] for row in named])
+
+    def test_the_file_for_a_spreadsheet_of_the_readers_language(self):
+        """HRP-C4: beside the program's file, on both pages."""
+        norwegian = {'accept-language': 'nb'}
+        for page in (self.url, reverse('inventory:feed_plan_line', args=[self.tromso.pk, Feed.objects.get(code='GR-6').pk])):
+            for look in ('classic', 'next'):
+                self.assertContains(self.client.get(page, {'ui': look}), 'format=excel')
+            response = self.client.get(page, {'format': 'excel'}, headers=norwegian)
+            self.assertIn('-excel.csv', response['Content-Disposition'])
+            text = response.content.decode()
+            self.assertTrue(text.startswith('\ufeffsite;feed_code;feed;date;need_kg;'))
+            rows = list(csv.reader(io.StringIO(text), delimiter=';'))
+            self.assertIn((self.ahead(1).isoformat(), '11,000', '-11,000'),
+                          [(row[3], row[4], row[5]) for row in rows if row[1] == 'GR-6'])
+
     def test_a_feed_at_a_site_shows_its_eaters_its_days_and_its_chart(self):
         url = reverse('inventory:feed_plan_line', args=[self.tromso.pk, self.f2.pk])
         growth = reverse('farm:production_plan', args=[self.t4.pk, self.c.pk])
@@ -562,6 +584,24 @@ class PageTests(FeedPlanWorld, TestCase):
             html = self.client.get(self.url, {'ui': look}).content.decode()
             self.assertIn('The feed of cleaner fish kept beside production fish is not counted yet.',
                           html if look == 'classic' else str(props_of(html, 'list-page')))
+
+    def test_cleaner_fish_alone_in_a_tank_are_its_fish_and_their_feed_is_planned(self):
+        """FED-C1: 1,000 lumpfish of 50 g alone in a tank in Bergen on a table of 10 % at FCR 1.00 eat 5, 5.5, 6.05 and
+        6.655 kg over the 4 days the plan looks ahead without a target; the need said nothing of them."""
+        lump = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks', freshwater=False,
+                            cleaner_fish_type='lumpfish')
+        block = Feed.objects.create(name='Lumpfish block', code='LB', feed_type='grower', manufacturer=self.mill)
+        tank = make_unit('T-09', self.t1.production_department)
+        ProtocolAssignment.objects.create(protocol=self.protocol('Lumpfish', lump, [(0, None, block, None)]), unit=tank,
+                                          valid_from=self.day(10))
+        self.water(tank)
+        batch = self.stock([(tank, 1000, '50')], lump)
+        need = feed_plan.need()
+        self.assertEqual(need.by_site_feed_day()[(self.bergen.pk, block.pk)],
+                         {self.ahead(0): D(5), self.ahead(1): D('5.5'), self.ahead(2): D('6.05'), self.ahead(3): D('6.655')})
+        self.assertEqual([stay.batch for stay in need.stays if stay.unit == tank], [batch])
+        from farm.harvest import forecast
+        self.assertEqual(forecast.plan_of(tank, batch.pk).forecast.curve.points[0].feed_kg, D(5))     # and its growth plan
 
     def test_the_page_stays_fast_and_its_queries_do_not_grow_with_its_rows(self):
         started = clock.perf_counter()
@@ -927,6 +967,19 @@ class ConfidentialTests(ConfidentialWorld, TestCase):
             planned = {(line.site.pk, line.feed.pk): line.on_hand for line in lines if line.on_hand}
             self.assertEqual(planned, store, user.username)
             self.assertEqual(store[(self.tromso.pk, self.f2.pk)], D(95))
+
+    def test_a_plan_of_confidential_work_moves_fish_in_the_systems_need_only(self):
+        """11-G6: A's transport from T-02 into the work's T-04 is the work's plan. The system counts its fish on in T-04; the
+        planner's reading keeps them in T-02 and names neither the plan nor the unit; the signed line makes up the kilos."""
+        HandlingPlanItem.objects.filter(unit=self.t2).update(destination_unit=self.t4, planned_count=500, date=self.ahead(3))
+        coming = [stay for stay in feed_plan.need().stays if stay.departure is not None]
+        self.assertEqual([(stay.unit, stay.batch, stay.fish) for stay in coming], [(self.t4, self.a, 500)])
+        page = self.client.get(reverse('inventory:feed_plan'), {'ui': 'classic'})
+        self.assertNotContains(page, 'planned to')
+        self.assertNotContains(page, 'T-04')
+        for line in page.context['lines']:
+            self.assertEqual(sum((eater.kg for eater in line.eaters), D(0)) + line.hidden_kg, line.need_kg,
+                             (line.site.name, line.feed.name))
 
     def test_the_eaters_and_the_signed_line_add_up_to_the_need_of_every_row(self):
         # Review REVIEW-6 F6-2, the coordinator's call: one signed line, the row's need less its eaters' kilos,

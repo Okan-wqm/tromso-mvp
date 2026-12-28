@@ -24,12 +24,16 @@ from farm.models.stock import MovementKind, OperationKind
 from farm.models.tank import NEEDS_FISH, NEEDS_NO_FISH
 
 from . import read
-from .fold import StockError, fold
+from .fold import StockError, fold, unsettled_of
 
 # The lines each kind of operation is made of (a cross-row rule, so not a CHECK).
 ONE_LINE = {OperationKind.MORTALITY: MovementKind.MORTALITY, OperationKind.CULL: MovementKind.CULL,
             OperationKind.WEIGHING: MovementKind.WEIGHING, OperationKind.ADJUSTMENT: MovementKind.ADJUSTMENT,
             OperationKind.DELIVERY: MovementKind.DELIVERY}
+
+# What an operation said of the fish that stay (fold.unsettled), broken by a record before it corrected since.
+UNSETTLED = {StockError.UNWEIGHED: 'a grading weighed every fish',
+             StockError.NOT_EMPTIED: 'a harvest emptied the unit of the batch'}
 
 
 def _operation_problems(operation, lines, batches, openings=frozenset()):
@@ -105,8 +109,12 @@ def problems():
     shares = {}
     broken = False
     for batch_id in batches:
+        lines = read.ledger([batch_id])
         try:
-            shares.update(fold(read.ledger([batch_id])))
+            shares.update(fold(lines))
+            for op, problem in unsettled_of(lines):
+                found.append(f'Batch {batches[batch_id].code}: {UNSETTLED[problem.reason]} ({op.kind} {op.id} of {op.date}), '
+                             f'and {problem.available} fish are there after it (in unit {problem.line.unit_id}).')
         except StockError as error:
             broken = True
             line = error.line
@@ -123,7 +131,8 @@ def problems():
         for kind, record, unit_id, day in health:
             if not health_read.has_fish_for(kind, walked.days[(unit_id, day)]):
                 found.append(f'{kind.replace("_", " ").capitalize()} {record.pk} of {day} in unit {codes[unit_id]}: '
-                             f'no fish in the unit at the start or the end of that day.')
+                             + ('no fish in the unit at any moment of that day.' if kind == 'treatment' else
+                                'no fish in the unit at the start or the end of that day.'))
     sums = (StockMovement.objects.filter(operation__is_deleted=False).values('unit_id', 'batch_id')
             .annotate(fish=Sum('count_delta')))
     for row in sums:

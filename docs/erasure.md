@@ -131,7 +131,7 @@ has put the account's address right:
 | Where | What is kept |
 |---|---|
 | `account_mails` (the platform admin reads it in the database viewer and on the users tab) | one row per invitation that went, or was tried, to that address: `address`, and `error` when a mail server's reply repeated it |
-| the activity log, on that user's rows (read by every role with Activity log) | Created and Changed: the account's `Email` then and after (main's decision, F-050); Invited: `Sent to` (the admin's row, and the platform's own "Not sent" row when the mail did not go out); Password set: `Link sent to`, when the stranger used the link |
+| the activity log, on that user's rows (read by the platform admin, `audit.restrict`) | Created and Changed: the account's `Email` then and after (main's decision, F-050); Invited: `Sent to` (the admin's row, and the platform's own "Not sent" row when the mail did not go out); Password set: `Link sent to`, when the stranger used the link |
 
 It is kept on purpose: it is the evidence of where a link to an account went, and the only trace when a stranger used
 that link before the address was put right. Correcting the account does not remove it, and no page does.
@@ -283,17 +283,20 @@ Decided with the conversion (the owner, 2026-11-10), so that the log still says 
 |---|---|
 | Who did what, when (`user_name`, the record's label, the action) | The log's purpose. A user account is deactivated, never deleted, so its name stays on its history. |
 | A contact's name, role and primary flag | The row says whose contact details changed and who the contact was. A remaining item for the DPO: if a name must leave the log, that is a new decision; nothing here removes it. |
-| A site's Site manager, a report's Contact person | Names: who ran the site when; the filed copy of a report keeps its contact by law. |
+| A site's Site manager, a report's Contact person | Names: who ran the site when; the filed copy of a report is evidence of what was told and keeps its contact (the farm's choice: no rule that asks for the contact was found, LAW-22). |
 | A supplier's name, organisation number and address | A company's data, public register data also for a sole trader; the name is the record's label. |
 | A user account's e-mail address | Kept, with the reason (this closes F-050): a changed account address is how an account is taken over by a password link, and the new address is the evidence. The account is never deleted, so `auth_user` keeps the address in any case; hiding it in the log would erase nothing. |
 | A user account's name, username and roles | `user_name` is the log. |
 | The address an invitation or a password link went to: the log's "Invited" rows (`Sent to`) and "Password set" rows (`Link sent to`), and the table `account_mails` (`address`, one row per mail the platform sent or tried to) | The same decision as the account's address, which it is at that moment: a link used before a mistyped address was put right is found by exactly this value, in the log and on the users row. `account_mails` is no log of the person's words: who the mail was for, the address, who asked, when it went out or why not (a mail server's reply can repeat the address). It holds no link and no token, so no column of it is masked in the database viewer, which the platform admin alone opens; the activity log, which a role can be given, never gets the mail server's words. A mistyped address of a stranger stays in both until it is asked for: correcting the account does not erase it, and **on the stranger's request it is erased from both** (the owner, 2026-11-11; step 8, `manage.py erase_stranger_address`, on the DPO's instruction). The command erases any address no account has now; that it is a stranger's and not a person's own former address is the DPO's judgement. |
+| When a person signed in, was refused or signed out (`core_sign_ins`) | Not in the log: a table of its own, read by the platform admin on the person's page, whose rows are deleted every day once older than Platform settings › Sign-in says (365 days unless the owner sets another). It holds the time, the account, what happened and whether the browser was one of theirs; never an address of the device, and never what was typed for a name no account has. |
 | A task's title and checklist items | The title is the record's label in every row of the task; checklist items are short work steps. |
 | Every version of the rows a production plan reads as they were (`core_row_versions`: the feeding protocols, their tables and assignments, the temperature profiles, their points and assignments, the planned harvests and transports, the handling rules) | What a row was is what a plan from a past start reads (README, Row versions), so a version is never changed or deleted, and the app may not write the table. These tables hold no person's own words: a test refuses keeping a table whose tab declares private fields (`core/tests_versions.py`). Their free text (a protocol's or a plan's notes, a cancellation's reason, a vessel's name) is the farm's working text and stays in every version; erasing one from them would be a new decision, taken by the owner with the DPO, and done as the platform admin's command, not here. |
 
 Also outside this procedure: **a filed report** (`regulatory_report_snapshots`), a copy of what was told to the
-authority with the contact as filed, append-only by a trigger and kept as the law on the report requires (the DPO
-decides for how long); and the **database viewer**, which shows the tables as they are until they are erased as above.
+authority with the contact as filed, append-only by a trigger. That it keeps the contact is this product's choice, as evidence
+of what was told: no rule that asks for it was found (law check LAW-22). The operating journal is kept four years
+(akvakulturdriftsforskriften § 10) and the medicine record five (regulation (EU) 2019/6 art. 108); how long a filing is kept is
+the DPO's to decide; and the **database viewer**, which shows the tables as they are until they are erased as above.
 
 ## Checks
 

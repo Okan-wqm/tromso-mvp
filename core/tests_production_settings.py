@@ -4,13 +4,16 @@ Content-Security-Policy, and refuses to start on an unsafe value: the deploy che
 production server itself run before anything is served (deploy/web/release.sh, deploy/web/gunicorn.conf.py)."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
+
+from .checks import production_settings
 
 # A safe production configuration, as deploy/farm.env.example and the secret files give it (values made up here).
 PRODUCTION = {
@@ -19,7 +22,8 @@ PRODUCTION = {
     'EMAIL_HOST': 'smtp.farm.invalid', 'DEFAULT_FROM_EMAIL': 'console@farm.invalid', 'PUBLIC_BASE_URL': 'https://farm.invalid',
 }
 OWN = ('DJANGO_', 'EMAIL_', 'GUNICORN_')
-NAMED = ('PUBLIC_BASE_URL', 'DEFAULT_FROM_EMAIL', 'ACCOUNT_LINK_HOURS', 'PASSWORD_RESET_MAILS_PER_HOUR', 'DB_PASSWORD_FILE')
+NAMED = ('PUBLIC_BASE_URL', 'DEFAULT_FROM_EMAIL', 'ACCOUNT_LINK_HOURS', 'PASSWORD_RESET_MAILS_PER_HOUR', 'DB_PASSWORD_FILE',
+         'HTTPS_BIND', 'HTTP_BIND', 'PUBLIC_ACCESS_ACCEPTED')
 
 
 def run(arguments, **env):
@@ -128,7 +132,7 @@ class RefusalTests(SimpleTestCase):
                 ({'DJANGO_SECRET_KEY': ''}, 'security.W009'),              # the development key of the repository
                 ({'DJANGO_SECRET_KEY': 'short-key'}, 'security.W009'),
                 ({'DJANGO_ALLOWED_HOSTS': ''}, 'security.W020'),
-                ({'DJANGO_ALLOWED_HOSTS': '*'}, 'core.E007'),
+                ({'DJANGO_ALLOWED_HOSTS': '*'}, 'core.E012'),
                 ({'DJANGO_CSRF_TRUSTED_ORIGINS': 'http://farm.invalid'}, 'core.E008'),
                 ({'DJANGO_CSRF_TRUSTED_ORIGINS': 'https://*.farm.invalid'}, 'core.E008'),
                 ({'EMAIL_TLS': 'off', 'EMAIL_HOST_USER': 'farm', 'EMAIL_HOST_PASSWORD': 's3cret'}, 'core.E005'),
@@ -137,18 +141,45 @@ class RefusalTests(SimpleTestCase):
                 ({'DJANGO_AUDIT_DIGEST_KEY': 'too-short'}, 'core.E009'),
                 ({'DJANGO_HSTS_SECONDS': '0'}, 'security.W004'),
                 ({'PUBLIC_BASE_URL': 'http://farm.invalid'}, 'core.E004'),
+                ({'HTTPS_BIND': '0.0.0.0', 'HTTP_BIND': '127.0.0.1'}, 'core.E011'),
                 ({'EMAIL_HOST': ''}, 'core.E002')):
             with self.subTest(change=change):
                 code, output = deploy_check(**{**PRODUCTION, **change})
                 self.assertNotEqual(code, 0, output)
                 self.assertIn(f'({issue})', output)
 
+    def test_a_console_anyone_may_reach_is_refused_unless_the_farm_accepts_it_by_name(self):
+        def refused(accepted=False, **binds):
+            with override_settings(DEBUG=False, ALLOWED_HOSTS=['farm.invalid'], CSRF_TRUSTED_ORIGINS=[],
+                                   AUDIT_DIGEST_KEY='klmnopqrst' * 4, PROXY_BINDS=binds, PUBLIC_ACCESS_ACCEPTED=accepted):
+                return [str(error.msg) for error in production_settings(None)]
+
+        for bind in ('0.0.0.0', '::', '[::]', '::ffff:0.0.0.0', '8.8.8.8', '2a01:4f8::1', '[2a01:4f8::1]', 'eth0', '0'):
+            for name in ('HTTPS_BIND', 'HTTP_BIND'):
+                with self.subTest(bind=bind, name=name):
+                    said = refused(**{'HTTPS_BIND': '127.0.0.1', 'HTTP_BIND': '127.0.0.1', name: bind})
+                    self.assertEqual(len(said), 1)
+                    self.assertIn(f'may reach it: {name}={bind}.', said[0])
+                    self.assertEqual(refused(accepted=True, **{name: bind}), [])
+        for bind in ('127.0.0.1', '10.8.0.1', '192.168.1.20', '100.64.0.7', '::1', 'fd00::1', '[fd00::1]'):
+            with self.subTest(bind=bind):
+                self.assertEqual(refused(HTTPS_BIND=bind, HTTP_BIND=bind), [])
+
+    def test_the_release_is_told_where_the_proxy_is_published(self):
+        """The same names with the same defaults: a bind the check does not see is a bind it does not refuse."""
+        compose = (settings.BASE_DIR / 'deploy' / 'compose.yml').read_text(encoding='utf-8')
+        release = re.search(r'^  release:\n((?:    .*\n|\s*\n)*)', compose, re.M).group(1)
+        published = re.findall(r'"\$\{(HTTPS?_BIND):-([^}]*)\}:', compose)
+        self.assertEqual([name for name, _default in published], ['HTTPS_BIND', 'HTTP_BIND'])
+        for name, default in [*published, ('PUBLIC_ACCESS_ACCEPTED', '0')]:
+            self.assertIn(f'      {name}: ${{{name}:-{default}}}\n', release)
+
     def test_the_production_server_runs_the_check_before_its_first_worker(self):
         start = ['-c', "import runpy; runpy.run_path('deploy/web/gunicorn.conf.py')['on_starting'](None)"]
         unsafe = run(start, DB_NAME='postgres', **{**PRODUCTION, 'DJANGO_ALLOWED_HOSTS': '*'})
         self.assertNotEqual(unsafe.returncode, 0)
         self.assertIn('The deploy check refused to start the server', unsafe.stderr)
-        self.assertIn('core.E007', unsafe.stderr)
+        self.assertIn('core.E012', unsafe.stderr)
         safe = run(start, DB_NAME='postgres', **PRODUCTION)
         self.assertEqual(safe.returncode, 0, safe.stdout + safe.stderr)
 

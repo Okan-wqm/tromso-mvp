@@ -22,8 +22,8 @@ from farm.stock.dates import shown_date, site_today
 from . import services
 from .templatetags.inventory import shown_quantity
 from .models import (
-    MEDICINE_UNITS, QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel, StorageLocation,
-    WriteOffReason,
+    DELIVERY_ACKS, MEDICINE_ACK, MEDICINE_UNITS, QUANTITY, CountSide, InventoryLot, InventoryOperation, IssueReason, ReorderLevel,
+    StorageLocation, WriteOffReason,
 )
 
 QUANTITY_FIELD = {**QUANTITY, 'min_value': Decimal('0.001'), 'localize': True, 'widget': forms.TextInput(attrs=DECIMAL)}
@@ -82,11 +82,6 @@ class ProductRows(forms.BaseFormSet):
         return {**super().get_form_kwargs(index), 'products': self._products}
 
 
-def stocked_medicines():
-    """The medicines the store holds an item of (their unit is known): what a reorder level may name."""
-    return Medicine.objects.filter(inventory_items__is_deleted=False).distinct().order_by('name')
-
-
 # ---- Company › Facility › Storage locations ------------------------------------------------------
 LOCATION_TABS = [
     ('general', _('General'), ['site', 'name', 'code', 'kind', 'status', 'feeder']),
@@ -140,10 +135,14 @@ class StorageLocationForm(CodedFormMixin, TabbedForm):
                                                for item in feeders})
 
 
+NO_MEDICINE_LEVEL = _('A medicine has no reorder level: it is ordered on prescription for one treatment, and none is kept for '
+                      'later use. Remove this row.')
+
+
 class ReorderLevelForm(BoundedModelForm):
-    """A row of a location's reorder levels: a product (a feed, or a medicine the store holds, whose unit is known) and
-    the quantity below which it is low there, in the product's unit. The row stores the product's item of the store
-    (RowList.values)."""
+    """A row of a location's reorder levels: a feed and the quantity below which it is low there. The row stores the
+    feed's item of the store (RowList.values). A medicine has none (LAW-2): one kept from before is shown, warns of
+    nothing (inventory.read.overview) and is removed at the list's next save."""
 
     product = ProductChoice(label=_('Product'))
 
@@ -153,13 +152,19 @@ class ReorderLevelForm(BoundedModelForm):
         localized_fields = ['level']
         widgets = {'level': forms.TextInput(attrs={**DECIMAL, 'placeholder': _('e.g. 2000')})}
         labels = {'level': _('Reorder level')}
-        help_texts = {'level': _('In the product’s unit: kg for feed; kg or L for a medicine, as the store counts it.')}
+        help_texts = {'level': _('In kg.')}
 
     def __init__(self, *args, products=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['product'].set_products(products)
         if self.instance.pk:
             self.initial['product'] = product_key(self.instance.item.product)
+
+    def clean_product(self):
+        product = self.cleaned_data['product']
+        if isinstance(product, Medicine):
+            raise ValidationError(NO_MEDICINE_LEVEL)
+        return product
 
     def validate_constraints(self):
         # One row per item spans the whole list, saved as a full replace: the formset checks it.
@@ -174,7 +179,8 @@ class BaseReorderLevelFormSet(RowFormSet):
 
     def get_form_kwargs(self, index):
         if not hasattr(self, '_products'):
-            self._products = [*Feed.objects.order_by('name'), *stocked_medicines()]
+            kept = Medicine.objects.filter(inventory_items__reorder_levels__location=self.instance.pk).order_by('name')
+            self._products = [*Feed.objects.order_by('name'), *(kept if self.instance.pk else ())]
         return {**super().get_form_kwargs(index), 'products': self._products}
 
     def clean(self):
@@ -257,6 +263,20 @@ class ReceiptForm(Dialog):
     supplier = SupplierChoice(label=_('Supplier'), queryset=Supplier.objects.none())
     reference = forms.CharField(label=_('Supplier’s document number'), max_length=100, required=False,
                                 help_text=_('Optional: the number of the delivery note or invoice.'))
+    # Asked by the service, each shown once it applies (`shown_acks`): it warns, it never refuses.
+    supplier_ack = forms.BooleanField(
+        label=_('Record it from this supplier all the same'), required=False,
+        help_text=_('A supplier on hold or blocked is not bought from. Tick it when the goods were taken in all the same '
+                    '(the activity log marks it critical).'))
+    expired_ack = forms.BooleanField(
+        label=_('The expired lot was taken in'), required=False,
+        help_text=_('Check the date on the bag or box first. Tick it when the goods were taken in all the same (the '
+                    'activity log marks it critical), and write off what is not to be used.'))
+    no_lot_ack = forms.BooleanField(
+        label=_('The medicated feed came without its lot number or expiry'), required=False,
+        help_text=_('Fill them in above when the bag or the delivery note has them. Tick it only when neither does (the '
+                    'activity log marks it critical).'))
+    ack_fields = ('side', *DELIVERY_ACKS)
 
     field_order = ['supplier', 'date', 'at', 'reference', 'notes']
 
@@ -270,8 +290,9 @@ class ReceiptForm(Dialog):
         return services.receive(
             user, supplier=data['supplier'], day=data['date'], reference=data['reference'], notes=data['notes'],
             lines=[(row['product'], row['lot_number'], row['expiry_date'], row['location'], row['quantity'],
-                    row['unit_cost'], row['currency']) for row in lines],
-            token=data['token'], units=units_of(lines), **self.placed())
+                    row['unit_cost'], row['currency'], row['prescription_ref'], row['ordered_for']) for row in lines],
+            token=data['token'], units=units_of(lines), acks=[name for name in DELIVERY_ACKS if data[name]],
+            **self.placed())
 
 
 def units_of(rows):
@@ -286,14 +307,20 @@ def units_of(rows):
     return units
 
 
+# A lot's expiry is a day (SPEC 2.3): a label with a month only is that month's last day, never its first, which would
+# read the lot expired a month early (REVIEW-slice1 L5).
+MONTH_ONLY = _('A label with a month only (EXP 03/2027): its last day, 31.03.2027.')
+
+
 class ReceiptLineForm(forms.Form):
     """A line of a delivery: the product (a feed or a medicine), its lot (the number and expiry printed on the bag or
     box; both optional for feed, required for a medicine), the location it goes into, the quantity in the product's
-    unit (kg for feed; kg or L for a medicine, said once, "Counted in"), and what one unit cost."""
+    unit (kg for feed; kg or L for a medicine, said once, "Counted in"), what one unit cost, and what a medicine was
+    ordered for: its prescription and its site (inventory/ordered.py; LAW-2)."""
 
     product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
-    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     location = LocationChoice(label=_('Location'), queryset=StorageLocation.objects.none())
     quantity = forms.DecimalField(label=_('Quantity'), **QUANTITY_FIELD)
     unit = unit_choice()
@@ -302,11 +329,18 @@ class ReceiptLineForm(forms.Form):
     currency = forms.CharField(label=_('Currency'), max_length=3, required=False,
                                widget=forms.TextInput(attrs={'placeholder': 'NOK', 'data-uppercase': '',
                                                              'maxlength': 3}))
+    prescription_ref = forms.CharField(
+        label=_('Prescription number'), max_length=100, required=False,
+        help_text=_('A medicine only: the prescription it was ordered on.'))
+    ordered_for = forms.ModelChoiceField(
+        label=_('Ordered for'), queryset=Site.objects.none(), required=False, empty_label=_('The location’s own site'),
+        help_text=_('A medicine only: the site whose fish it was ordered for.'))
 
     def __init__(self, *args, products=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['product'].set_products(products)
         self.fields['location'].queryset = active_locations()
+        self.fields['ordered_for'].queryset = Site.objects.order_by('name')
 
     def clean(self):
         cleaned = super().clean()
@@ -369,6 +403,13 @@ def bucket_label(row):
     return _('%(location)s · %(item)s · lot %(lot)s — %(quantity)s %(unit)s') % params
 
 
+def medicine_acknowledgement():
+    return forms.BooleanField(
+        label=_('Use this medicine all the same'), required=False,
+        help_text=_('Mattilsynet: medicine left over from a treatment is not stored at the site for later use, nor used at '
+                    'another site. Going on is stored with the movement and logged as critical.'))
+
+
 class DepartureForm(Dialog):
     """A lot leaving a location: which (a lot in a location with stock), when, how much."""
 
@@ -389,12 +430,40 @@ class DepartureForm(Dialog):
                 'notes': data['notes'], 'token': data['token'], **self.placed()}
 
 
+# "Treatment" is the reason of takings only, made from the treatment (SPEC 5.17, M6).
+ISSUE_REASONS = [choice for choice in IssueReason.choices if choice[0] != IssueReason.TREATMENT]
+
+
 class IssueForm(DepartureForm):
-    reason = forms.ChoiceField(label=_('Reason'), choices=IssueReason.choices)
+    reason = forms.ChoiceField(label=_('Reason'), choices=ISSUE_REASONS)
     field_order = ['source', 'date', 'at', 'quantity', 'reason', 'notes']
 
     def save(self, user):
         return services.issue(user, reason=self.cleaned_data['reason'], **self.common(user))
+
+
+class TakeForm(DepartureForm):
+    """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2): a lot of the treatment's medicine out of a location, on
+    a day of its course, dated by default on today within the course. No notes: a taking says nothing of its own. A lot
+    ordered for other fish, or left over from an earlier treatment, is asked about (`medicine_ack`; LAW-2)."""
+
+    medicine_ack = medicine_acknowledgement()
+    ack_fields = ('side', MEDICINE_ACK)
+    field_order = ['source', 'date', 'at', 'quantity']
+
+    def __init__(self, *args, treatment, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.treatment = treatment
+        del self.fields['notes']
+        today = self.fields['date'].initial
+        self.fields['date'].initial = min(max(today, treatment.start_date), treatment.end_date)
+
+    def save(self, user):
+        data = self.cleaned_data
+        location, lot = data['source']
+        return services.draw_for_treatment(user, treatment=self.treatment, location=location, lot=lot,
+                                           day=data['date'], quantity=data['quantity'], token=data['token'],
+                                           acks=[MEDICINE_ACK] if data[MEDICINE_ACK] else [], **self.placed())
 
 
 class WriteOffForm(DepartureForm):
@@ -426,6 +495,8 @@ class ReturnForm(DepartureForm):
 class TransferForm(DepartureForm):
     destination = LocationChoice(label=_('To location'), queryset=StorageLocation.objects.none(),
                                  help_text=_('Any active location, on this site or another.'))
+    medicine_ack = medicine_acknowledgement()
+    ack_fields = ('side', MEDICINE_ACK)
     field_order = ['source', 'destination', 'date', 'at', 'quantity', 'notes']
     service_fields = {**DepartureForm.service_fields, 'location': 'source'}
 
@@ -437,7 +508,7 @@ class TransferForm(DepartureForm):
     def save(self, user):
         common = self.common(user)
         return services.transfer(user, source=common.pop('location'), destination=self.cleaned_data['destination'],
-                                 **common)
+                                 acks=[MEDICINE_ACK] if self.cleaned_data[MEDICINE_ACK] else [], **common)
 
 
 class CountForm(Dialog):
@@ -456,6 +527,17 @@ class CountForm(Dialog):
         self.fields['location'].empty_label = _('Select a location')
         for name in ('location', 'date', 'at'):          # the time decides the book shown too
             self.fields[name].widget.attrs['data-refresh'] = '_draft'
+
+    def clean(self):
+        """The figures typed are those of the location their lots were listed for (`listed`, which inventory/count.html
+        writes with the lots), never those of a location chosen since whose lots were not drawn (INV-V1: a slow or lost
+        redraw recorded one location's figures as another's)."""
+        cleaned = super().clean()
+        location = cleaned.get('location')
+        if location is not None and self.data.get('listed', str(location.pk)) != str(location.pk):
+            self.add_error('location', _('The dialog did not show the lots of %(location)s yet, so nothing was recorded. '
+                                         'It does now: fill it in.') % {'location': location.code})
+        return cleaned
 
 
 class CountLineForm(forms.Form):
@@ -476,7 +558,7 @@ class FoundLotForm(forms.Form):
 
     product = ProductChoice(label=_('Product'))
     lot_number = forms.CharField(label=_('Lot number'), max_length=100, required=False)
-    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE)
+    expiry_date = forms.DateField(label=_('Expiry date'), required=False, widget=DATE, help_text=MONTH_ONLY)
     unit = unit_choice()
     quantity = forms.DecimalField(label=_('Counted'), **QUANTITY_FIELD)
 

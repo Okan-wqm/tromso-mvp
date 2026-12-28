@@ -4,7 +4,10 @@
    the value per currency, never added across currencies.{% endcomment %}
 {% with summary as s %}
 {% for row in s.undelivered %}
-<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} <a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a></p>
+<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} {% if feeding_url %}<a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a>{% endif %}</p>
+{% endfor %}
+{% for row in s.stranded %}
+<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with held=row.quantity|quantity:row.item.get_unit_display item=row.item lot=row.lot location=row.location.code site=row.site.name %}By the book {{ location }} ({{ site }}) holds {{ held }} of {{ item }}, lot {{ lot }}, and {{ location }} is deleted. Ask the platform admin to restore it, then count, move or write off what is there.{% endblocktrans %}</p>
 {% endfor %}
 {% if not s.site_items and not s.low %}
 <div class="empty">
@@ -31,13 +34,13 @@
           <td><a href="{% url 'inventory:item' record.item.pk %}?site={{ record.site.pk }}">{{ record.item }}</a></td>
           <td class="num">{{ record.on_hand|quantity:record.item.get_unit_display }}</td>
           <td class="num">{% if record.fed_week %}{{ record.fed_week|quantity }}{% else %}—{% endif %}</td>
-          <td class="num">{{ record.cover_days|days }}</td>
+          <td class="num">{{ record.cover_days|days }}{% with base=record|cover_base %}{% if base %}<span class="row-sub">{{ base }}</span>{% endif %}{% endwith %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="panel-help">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days." %}</p>
+  <p class="panel-help">{% trans "Days of cover: what is on hand at the site divided by the kilos fed a day there over the last 7 days, or since the feed was first given there when that is later." %}</p>
   <p class="panel-help">{% trans "Which feed every batch will eat, when it runs out and when to order it:" %} <a href="{% url 'inventory:feed_plan' %}">{% trans "Feed plan" %}</a></p>
 </section>
 
@@ -45,6 +48,12 @@
 <section class="overview-block">
   <h2>{% trans "Low stock" %}</h2>
   <ul class="warning-list">{% for location, item, held, level in s.low %}<li>{% blocktrans trimmed with location=location.code site=location.site.name held=held|quantity:item.get_unit_display level=level|quantity:item.get_unit_display %}{{ item }} in {{ location }} ({{ site }}): {{ held }}, below the reorder level of {{ level }}.{% endblocktrans %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if leftover %}
+<section class="overview-block">
+  <h2>{% trans "Medicine left over" %}</h2>
+  <ul class="warning-list">{% for each in leftover %}<li>{% blocktrans trimmed with held=each.row.quantity|quantity:each.row.item.get_unit_display item=each.row.item lot=each.row.lot location=each.row.location.code site=each.row.site.name %}{{ held }} of {{ item }}, lot {{ lot }}, is left in {{ location }} ({{ site }}) after its treatment: return it to the pharmacy or hand it in for destruction.{% endblocktrans %}{% if each.url %} <a href="{{ each.url }}" data-modal>{% trans "Write off" %}</a>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% if s.over %}
@@ -74,3 +83,9 @@
 {% endif %}
 {% endif %}
 {% endwith %}
+{% if waiting %}
+<section class="overview-block">
+  <h2>{% trans "Waiting for their medicine from the store" %}</h2>
+  <ul role="list">{% for row in waiting %}<li>{% blocktrans trimmed with medicine=row.treatment.medicine units=row.units first=row.treatment.start_date|date:"DATE_FORMAT" last=row.treatment.end_date|date:"DATE_FORMAT" %}{{ medicine }} for {{ units }}, {{ first }} to {{ last }}{% endblocktrans %}{% if row.take_url %} · <a href="{{ row.take_url }}" data-modal>{% trans "Take from the store" %}</a>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}

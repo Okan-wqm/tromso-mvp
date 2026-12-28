@@ -13,6 +13,7 @@ from alarms import read as alarms_read
 from alarms.models import Alarm
 from alarms.tests import D, AlarmsCase
 from core import ui
+from core.models import PlatformSettings
 from farm.models import WaterLimit
 from farm.tests.helpers import point_of, role, stock_fish
 from farm.tests.test_stock import make_unit
@@ -343,6 +344,17 @@ class StripAlarmsTests(AlarmsCase):
         listing = self.client.get(reverse('alarms:alarm_list')).content.decode()
         self.assertIn('1 unit with critical or warning water has no open alarm.', listing)
 
+    def test_a_unit_read_at_its_system_has_its_alarm_and_a_warning_never_hides_a_missing_critical(self):
+        """ALM-6: the alarm of a unit read at its system has no point, only its unit; and a unit with critical water and
+        a mere warning open about it has no alarm of that level."""
+        self.limits()
+        self.water(ph='5.5', temperature_c=9, oxygen_mg_l=10)
+        unit = {'source': 'system', 'parameter': 'looks_salted', 'opened_at': self.now, 'unit': self.t1}
+        Alarm.objects.create(severity='warning', summary='T-01 looks salted', **unit)
+        self.assertEqual(alarms_read.attention().unalarmed, 1)
+        Alarm.objects.create(**{**unit, 'source': 'water_limit', 'parameter': 'ph'}, severity='critical', summary='T-01 pH')
+        self.assertEqual(alarms_read.attention().unalarmed, 0)
+
     def test_the_alarms_page_with_an_open_alarm_does_not_say_none_is_open(self):
         self.limits()
         self.water(ph='5.5', temperature_c=9, oxygen_mg_l=10)
@@ -491,9 +503,10 @@ class StripAlarmsTests(AlarmsCase):
         self.assertEqual(self.agree(), {self.t1.pk: 'warning'})
         self.assertIn('1 unit with a warning', self.fragment())
 
-    @override_settings(WEIGH_SOON_DAYS=3, WEIGH_NOW_DAYS=5)
     def test_weigh_now_is_a_warning_on_the_strip_as_on_the_card(self):
-        """The fish were weighed when stocked, 10 days ago: past WEIGH_NOW_DAYS the card says Weigh now, a warning."""
+        """The fish were weighed when stocked, 10 days ago: past the platform's days (Platform settings) the card says Weigh now, a
+        warning."""
+        PlatformSettings.objects.update(weigh_soon_days=3, weigh_now_days=5)
         from farm.models import Tank
         from monitoring import read as monitoring_read
         from monitoring.cards import resolve

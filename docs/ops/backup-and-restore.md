@@ -51,6 +51,8 @@ broker's queue (devices resend), the static files (in the image), the secrets (`
   (`agent.sh health`).
 - `dc exec backup sh /usr/local/lib/balik-backup/agent.sh snapshots`: the newest snapshot is minutes old.
 - `dc logs backup`: one line per job; `ERROR:` lines say what failed. A failed job is tried again after 15 minutes.
+  On a full disk too: a failed dump or base backup removes what it had written of itself, so nothing half-written takes
+  the room, and once there is room again the next try succeeds by itself.
 - The database's own side: `SELECT * FROM pg_stat_archiver` (`failed_count` stays 0, `last_archived_time` is recent).
 - **A ship refused** ("archived WAL segment(s) not 16 MiB, nothing shipped: <name>"): a file in `/wal-archive` that is
   not a whole WAL segment (a short copy, or any stray file or folder, e.g. `lost+found` if the archive is ever put on a
@@ -144,6 +146,13 @@ a farm's user (a `restic forget` with that user must be refused) and write the r
 
 Onto a new or rebuilt server, or into a throwaway server to test (do this at installation and then on schedule).
 
+**On the farm's own server, in place of its database** (nothing newer than a dump is left; else "Restore to a moment"
+keeps more): a new database numbers its WAL from the start again and cannot archive over the old one's, so nothing
+would be backed up (`pg_stat_archiver`: `failed_count` grows, the backup turns unhealthy). Ship first
+(`agent.sh ship`), then `dc down` and remove BOTH volumes, `docker volume rm <project>_pgdata <project>_wal-archive`;
+the snapshots keep the old WAL. After step 6, at once, `agent.sh now`: the new database's first base backup, which the
+loop would otherwise take only when the old one's 7 days are over.
+
 1. Install the server as in [install.md](install.md) steps 1 to 5, with the **same** `restic_password` and
    `backup.env` (from the owner's safe) and the same `COMPOSE_PROJECT_NAME`, or set `RESTORE_FROM_HOST_TAG` to the
    original's name.
@@ -157,8 +166,9 @@ Onto a new or rebuilt server, or into a throwaway server to test (do this at ins
    dc --profile ops run --rm restore fetch latest /backups/restore
    dc --profile ops run --rm --entrypoint sh restore -c 'ls -l /backups/restore/backups/dumps/'
    ```
-4. Restore it (as the superuser: `timescaledb_pre_restore()`, `pg_restore --exit-on-error`, `timescaledb_post_restore()`,
-   `ANALYZE`; refused unless the database is empty), then compare every table's row count with the backup's:
+4. Restore it (as the superuser: `timescaledb_pre_restore()`, `pg_restore`, `timescaledb_post_restore()`, `ANALYZE`; refused
+   unless the database is empty; any error of `pg_restore` stops it, but the one row of TimescaleDB's own that the
+   database's first start had already written), then compare every table's row count with the backup's:
    ```
    dc --profile ops run --rm restore restore-dump /backups/restore/backups/dumps/balik-<time>.dump
    dc --profile ops run --rm restore verify-counts /backups/restore/backups/dumps/balik-<time>.dump.counts

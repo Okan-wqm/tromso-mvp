@@ -144,6 +144,7 @@ class Point:
     fasting: bool = False
     temperature_from: object = None
     feed: object = None               # the feed of the day's band; None on a fasting day (nothing is given)
+    left_kg: object = 0               # the fish planned to leave at the day's end, as they weigh then
 
     @property
     def biomass_kg(self):
@@ -162,6 +163,7 @@ class Curve:
     reached: date = None
     why: str = ''
     horizon: bool = False         # the plan ran its whole horizon (`why` says so when a target was not reached)
+    emptied: date = None          # the day the last of the fish are planned to leave, where the plan ends
 
     def _sum(self, name):
         return sum((getattr(point, name) for point in self.points), 0)
@@ -191,10 +193,10 @@ class Curve:
 
     @property
     def economic_fcr(self):
-        """The economic FCR as the industry says it: feed given ÷ the biomass gained (the biomass at the end less the
-        biomass at the start), so the weight of the fish that died is not gained; above `fcr_on_feed_given` whenever
-        fish die. None when no biomass was gained."""
-        gained = self.end_g * self.end_fish / 1000 - self.start_g * self.start_fish / 1000
+        """The economic FCR as the industry says it: feed given ÷ the biomass gained (the biomass at the end and that of the
+        fish planned to leave, less the biomass at the start), so the weight of the fish that died is not gained; above
+        `fcr_on_feed_given` whenever fish die. None when no biomass was gained."""
+        gained = self.end_g * self.end_fish / 1000 + self._sum('left_kg') - self.start_g * self.start_fish / 1000
         return self.feed_kg / gained if gained > 0 else None
 
     @property
@@ -211,13 +213,15 @@ class Curve:
         return next((point.temperature_c for point in reversed(self.points) if not point.fasting), None)
 
 
-def curve(start, weight_g, fish, target_g, horizon_days, terms_of, beyond_days=0):
+def curve(start, weight_g, fish, target_g, horizon_days, terms_of, beyond_days=0, leaving=None):
     """The plan ahead from `start`, where the fish weigh `weight_g` on average and number `fish`: each day ahead the
     fish alive are given the day's ration (weight × SFR ÷ 100 each), grow by `step`, and the expected mortality takes
     its share of the count at the day's end. `terms_of(day, weight_g)` gives the day's Terms at the weight reached, or
     a Stop. It ends `beyond_days` days after the day the weight reaches `target_g` (None: no target; 0, the production
     plan's: on that day; the feed plan's safety margin: the fish are fed on until they are harvested), at a Stop
-    (`why`), or after `horizon_days` days (`horizon`), whichever comes first; `reached` is that day in every case."""
+    (`why`), or after `horizon_days` days (`horizon`), whichever comes first; `reached` is that day in every case.
+    `leaving(day, weight_g, fish)` gives how many of the `fish` alive at a day's end are planned to leave then (11-G6): they
+    eat that day's ration and none after it; the plan ends the day less than one fish is left (`emptied`)."""
     start_g, start_fish = weight_g, fish
     day, points, to_date, reached = start, [], 0, None
 
@@ -243,15 +247,19 @@ def curve(start, weight_g, fish, target_g, horizon_days, terms_of, beyond_days=0
         to_date += fed.given * fish / 1000                                     # kg of all the fish alive
         weight_g += fed.growth
         alive = fish * survival_a_day(terms.mortality_pct_month)
+        gone = min(leaving(day, weight_g, alive), alive) if leaving is not None else 0
+        alive -= gone
         points.append(Point(day, weight_g, alive, fed.given * fish / 1000, fed.eaten * fish / 1000,
                             fed.uneaten * fish / 1000, fed.growth * fish / 1000, to_date, fcr, uneaten_pct,
                             terms.temperature_c, terms.fasting, terms.temperature_from,
-                            None if terms.fasting else terms.feed))
+                            None if terms.fasting else terms.feed, weight_g * gone / 1000))
+        if gone and alive < 1:
+            return ended(emptied=day)
         fish = alive
     return ended(horizon=True)
 
 
-def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, today_kg, beyond_days=0):
+def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, today_kg, beyond_days=0, leaving=None):
     """`curve` with `start` (today) planned too, its first day (the owner, 2026-11-30): `today_kg`, what is left of
     today's ration (projection.ShareDay.left_kg: the meal board's calculated ration less the feed recorded today, which
     grew `weight_g` already), is exactly today's feed; the days after it as
@@ -272,7 +280,9 @@ def curve_from_today(start, weight_g, fish, target_g, horizon_days, terms_of, to
 
     yesterday = start - timedelta(days=1)
     if target_g is not None and weight_g >= target_g:
-        fed_on = curve(yesterday, weight_g, fish, None, min(beyond_days + 1, horizon_days), terms_today)
+        fed_on = curve(yesterday, weight_g, fish, None, min(beyond_days + 1, horizon_days), terms_today,
+                       leaving=leaving)
         return replace(fed_on, start=start, target_g=target_g, reached=start,
                        horizon=fed_on.horizon and beyond_days + 1 > horizon_days)
-    return replace(curve(yesterday, weight_g, fish, target_g, horizon_days, terms_today, beyond_days), start=start)
+    return replace(curve(yesterday, weight_g, fish, target_g, horizon_days, terms_today, beyond_days, leaving),
+                   start=start)

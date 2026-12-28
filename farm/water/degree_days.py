@@ -30,10 +30,13 @@ of the first round, REVIEW-1: never an earlier end without a question).
   text says so); a projection at the assumed temperature is capped the same way (N-9). **0 °C when the species has no
   assumed temperature.**
 - A batch in several units that day takes the lowest unit's (a unit not closed yet makes the batch's day not closed).
+  **A unit with nothing measured that day is one of them**: it counts as a day with nothing measured does, at the
+  assumed temperature under the batch's cap and under its own (its own water, before the gap of ITS days without a
+  measurement and on the first day after it), or at 0 °C; a unit is never left out because nobody measured it.
 - **A daily mean of 0 °C or below adds nothing**: degree-days never go down.
-- **A projection** is the mean of the batch's last PROJECTION_DAYS (7) measured days within LOOKBACK_DAYS (30) of
-  today; with none measured, the species' assumed temperature; with neither, nothing (`unknown`). A projection of 0 °C
-  or below adds nothing a day, so a sum still to reach is never reached (`unreachable`).
+- **A projection** is the mean of what the batch's last PROJECTION_DAYS (7) measured days within LOOKBACK_DAYS (30) of
+  today counted; with none measured, the species' assumed temperature; with neither, nothing (`unknown`). A projection
+  of 0 °C or below adds nothing a day, so a sum still to reach is never reached (`unreachable`).
 - **Every sum says its sources**: how many days came from the sensors, the samples, an assumption (capped or not, or
   0 °C), how many are not closed yet and how many are projected (`Accrual.days`, `accrual_text`).
 
@@ -43,9 +46,10 @@ the units, the units, their species, the samples, the closed probe days): its qu
 page reads the sensors' readings. `BatchWater.walk` is the one accrual: forward from a day (the withdrawal, the fast's
 degree-days, the day a purge is complete) or backward (when a fast must start)."""
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
+from functools import partial
 
 from django.db.models import Max, Q
 from django.utils import formats
@@ -126,6 +130,7 @@ class Temperatures:
                         self.clocks[target] = zone_key(tier.owner.site)
         self.samples, self.probes, self.rowed, self.closed = {}, defaultdict(list), set(), {}
         self._empty = []                     # [(low, high)]: sorted, disjoint: days found empty (`last_measured`)
+        self._newest = None                  # (low, high, {place: its newest day from low to before high})
         last_closed = {}
         if self.clocks and first <= last:
             last_closed = dict(ProbeDayClosing.objects.values('timezone').annotate(last=Max('day'))
@@ -171,6 +176,22 @@ class Temperatures:
         return (ProbeDay.objects.filter(voided_at__isnull=True)
                 .filter(Q(point_id__in=point_ids) | Q(system_id__in=system_ids)))
 
+    def last_measured_in(self, unit_id, floor, before):
+        """`last_measured` of one unit's own places and its system's: the newest day of every place is asked at once and
+        kept, so a page of batches in many units without a measurement asks no more than one of them. What is kept
+        answers a later question as long as it covers it: from its lowest day, and for a place whose newest day lies
+        before `before` (an older one may be behind a newer)."""
+        places = [place for tier in self.tiers.get(unit_id, ()) for place in (
+            *((sources.POINT, point.pk) for point in tier.points), *(target for target, _origin in tier.targets))]
+        if self._newest is None or not self._covers(places, floor, before):
+            self._newest = floor, before, self._newest_of_places(floor, before)
+        newest = self._newest[2]
+        return max((newest[place] for place in places if place in newest and newest[place] >= floor), default=None)
+
+    def _covers(self, places, floor, before):
+        low, high, newest = self._newest
+        return low <= floor and before <= high and all(newest[place] < before for place in places if place in newest)
+
     def last_measured(self, floor, before):
         """The latest day from `floor` to the day before `before` on which one of the units' places has a sample or a
         probe day that counts, each place's day on its own clock; None when none has (two indexed queries). A place's
@@ -214,9 +235,13 @@ class Temperatures:
         self._empty = merged
 
     def _latest(self, floor, before):
-        """The latest day from `floor` to the day before `before` measured at one of the places, or None (two queries:
-        the samples, each place's days on its own clock; the probe days that count)."""
-        found = []
+        """The latest day from `floor` to the day before `before` measured at one of the places, or None."""
+        return max(self._newest_of_places(floor, before).values(), default=None)
+
+    def _newest_of_places(self, floor, before):
+        """{place: the latest day from `floor` to the day before `before` measured there}, of the places that have one
+        (two queries: the samples, each place's days on its own clock; the probe days that count)."""
+        found = {}
         if self.points:
             by_clock = defaultdict(list)
             for point in self.points.values():
@@ -228,13 +253,15 @@ class Temperatures:
             for point_id, moment in (WaterMeasurement.objects.filter(condition, temperature_c__isnull=False)
                                      .values('point_id').annotate(newest=Max('measured_at'))
                                      .values_list('point_id', 'newest').order_by('point_id')):
-                found.append(local_time(moment, self.points[point_id]).date())
+                found[(sources.POINT, point_id)] = local_time(moment, self.points[point_id]).date()
         if self.clocks:
-            day = (self._probe_days().filter(counts=True, day__gte=floor, day__lt=before)
-                   .aggregate(newest=Max('day'))['newest'])
-            if day is not None:
-                found.append(day)
-        return max(found, default=None)
+            for point_id, system_id, day in (self._probe_days().filter(counts=True, day__gte=floor, day__lt=before)
+                                             .values('point_id', 'system_id').annotate(newest=Max('day'))
+                                             .values_list('point_id', 'system_id', 'newest')
+                                             .order_by('point_id', 'system_id')):
+                place = (sources.POINT, point_id) if point_id else (sources.SYSTEM, system_id)
+                found[place] = max(day, found.get(place, day))
+        return found
 
     def extend(self, first):
         """Reads the days from `first` up to the first day read, when it is earlier."""
@@ -291,6 +318,7 @@ class Counted:
     value: Decimal | None
     how: str
     differs: Decimal | None = None
+    partly: bool = False              # nothing was measured in the unit it is counted for, and something in another
     uncapped: bool = False            # an assumed day with nothing measured within CAP_HORIZON_DAYS to cap it
 
 
@@ -315,6 +343,7 @@ class Accrual:
     differed: list = field(default_factory=list)
     values: dict = field(default_factory=dict)      # {day: what it added}, of the days counted (not projected)
     uncapped: int = 0                 # assumed days nothing within CAP_HORIZON_DAYS caps
+    partly: int = 0                   # days counted for a unit without a measurement while another unit had one
     hows: dict = field(default_factory=dict)        # {day: where it came from}, of the days counted
     horizon: date | None = None       # the walk's floor: how far back a gap's cap was looked for
     cap_days: int = 0
@@ -356,7 +385,7 @@ class BatchWater:
                 first = min((self.began(batch_id) for batch_id in self.batch_ids), default=today)
             read_from = self.first_day(today, first, self.cap_days)
         self.temperatures = Temperatures(list(self.units.values()), read_from, today, self.tolerance)
-        self._projections, self._days, self._caps = {}, {}, {}
+        self._projections, self._days, self._caps = {}, {}, defaultdict(dict)
 
     @staticmethod
     def first_day(today, first, cap_days):
@@ -407,22 +436,23 @@ class BatchWater:
         """The batch species' assumed water temperature; None when it has none."""
         return self.batches[batch_id].species.withdrawal_temperature_c
 
-    def measured(self, batch_id, day):
-        """The batch's day: the Measured that is the lowest of its units', NOT_CLOSED when a unit's probe day is still
-        expected (it may be the lowest), None when nothing was measured (or the day is still to come)."""
+    def in_units(self, batch_id, day):
+        """{unit id: its day}: what each unit the batch was in on `day` answers (Temperatures.of): a Measured,
+        NOT_CLOSED, or None: nothing measured there. {} for a day still to come."""
         key = (batch_id, day)
         if key not in self._days:
-            self._days[key] = self._measured(batch_id, day)
+            self._days[key] = {} if day > self.today else {
+                unit_id: self.temperatures.of(unit_id, day) for unit_id in self.presence.units_of(batch_id, day)}
         return self._days[key]
 
-    def _measured(self, batch_id, day):
-        if day > self.today:
-            return None
-        found = [self.temperatures.of(unit_id, day) for unit_id in self.presence.units_of(batch_id, day)]
+    def measured(self, batch_id, day):
+        """What was measured of the batch's day: the lowest Measured of its units', NOT_CLOSED when a unit's probe day
+        is still expected (it may be the lowest), None when nothing was measured in any (or the day is still to come).
+        What the day COUNTS for is `day`: a unit without a measurement may count lower than this."""
+        found = self.in_units(batch_id, day).values()
         if any(each is NOT_CLOSED for each in found):
             return NOT_CLOSED
-        found = [each for each in found if each is not None]
-        return min(found, key=lambda each: each.value) if found else None
+        return min((each for each in found if each is not None), key=lambda each: each.value, default=None)
 
     def _value(self, batch_id, day, floor):
         """The batch's measured mean of `day`, or None (not measured, not closed, or before `floor`: what a walk may not
@@ -433,82 +463,114 @@ class BatchWater:
         return found.value if isinstance(found, Measured) else None
 
     def cap(self, batch_id, day, floor):
-        """What caps the assumed temperature of the unmeasured `day`: the coldest daily mean measured in the cap's days
-        (calendar days) before the gap of unmeasured days it lies in began, and the first day measured after the gap,
-        the lower of them; None when neither is there. The gap is followed back as far as it goes, however long before
-        the walk it began (the water is read further back when it reaches the first day read: `last_measured`,
-        `extend`), but no further than `floor`, CAP_HORIZON_DAYS before the walk's first day: a bound of the walk,
-        never of today, so a cap never runs out as the days go by (REVIEW-2, N-1). Worked out once a gap: every day of
-        it has the same cap (N-4)."""
-        key = (batch_id, floor, day)
-        if key not in self._caps:
+        """What caps the assumed temperature of `day` for the batch, a day without a measurement in at least one of its
+        units: the coldest daily mean measured of the batch around the gap of days with nothing measured in any of
+        them (`_cap`)."""
+        return self._cap(('batch', batch_id, floor), day, floor, lambda each: self._value(batch_id, each, floor),
+                         self.temperatures.last_measured)
+
+    def unit_cap(self, unit_id, day, floor):
+        """What caps the assumed temperature of `day` in a unit nothing was measured in: the coldest daily mean of the
+        unit's own water around the gap of ITS days without a measurement (`_cap`), whether the batch was in it then or
+        not. So a unit measured once and never again keeps the cap of that measurement, whatever is measured in the
+        batch's other units meanwhile."""
+        def value(each):
+            found = self.temperatures.of(unit_id, each) if each >= floor else None
+            return found.value if isinstance(found, Measured) else None
+        return self._cap(('unit', unit_id, floor), day, floor, value,
+                         partial(self.temperatures.last_measured_in, unit_id))
+
+    def _cap(self, whose, day, floor, value, last_measured):
+        """The cap of `day` in the series of days `value` answers (None: nothing measured): the coldest daily mean
+        measured in the cap's days (calendar days) before the gap of unmeasured days it lies in began, and the first day
+        measured after the gap, the lower of them; None when neither is there. The gap is followed back as far as it
+        goes, however long before the walk it began (the water is read further back when it reaches the first day read:
+        `last_measured`, `extend`), but no further than `floor`, CAP_HORIZON_DAYS before the walk's first day: a bound
+        of the walk, never of today, so a cap never runs out as the days go by (REVIEW-2, N-1). Worked out once a gap:
+        every day of it has the same cap (N-4). A `day` that is measured itself (another unit of the batch was) joins
+        the gaps beside it for its own cap, which is kept for that day alone: they are two gaps, and it ends one."""
+        caps = self._caps[whose]
+        if day not in caps:
             first = day
             while True:
-                while (first - DAY >= max(floor, self.temperatures.first)
-                       and self._value(batch_id, first - DAY, floor) is None):
+                while first - DAY >= max(floor, self.temperatures.first) and value(first - DAY) is None:
                     first -= DAY
                 if first - DAY < floor or first - DAY >= self.temperatures.first:
                     break                        # the horizon, or a measured day
-                found = self.temperatures.last_measured(floor, self.temperatures.first)
+                found = last_measured(floor, self.temperatures.first)
                 if found is None:                # nothing measured within the horizon: the gap is as long as it
                     first = floor
                     break
                 self.temperatures.extend(found - self.cap_days * DAY)
             last = day
-            while last + DAY <= self.today and self._value(batch_id, last + DAY, floor) is None:
+            while last + DAY <= self.today and value(last + DAY) is None:
                 last += DAY
             before = first - DAY
             if before >= floor:
                 self.temperatures.extend(before - (self.cap_days - 1) * DAY)
-            found = [value for value in (self._value(batch_id, before - back * DAY, floor)
-                                         for back in range(self.cap_days)) if value is not None]
+            found = [each for each in (value(before - back * DAY) for back in range(self.cap_days)) if each is not None]
             if last + DAY <= self.today:
-                found.append(self._value(batch_id, last + DAY, floor))
+                found.append(value(last + DAY))
             cap = min(found, default=None)
-            gap = first
+            gap, last = (first, last) if value(day) is None else (day, day)
             while gap <= last:
-                self._caps[(batch_id, floor, gap)] = cap
+                caps[gap] = cap
                 gap += DAY
-        return self._caps[key]
+        return caps[day]
 
     def day(self, batch_id, day, floor):
-        """What `day` counts for the batch (the module's rules); `floor`: how far back a gap's cap may look, a bound of
-        the walk the day is counted in (`walk`), never of the days read or of today."""
-        found = self.measured(batch_id, day)
-        if isinstance(found, Measured):
-            return Counted(found.value, found.source, found.differs)
-        if day >= self.today:
-            return Counted(None, PENDING)
-        if found is NOT_CLOSED:
-            return Counted(None, UNCLOSED)
+        """What `day` counts for the batch (the module's rules): the lowest of every unit it was in, one with nothing
+        measured included; `floor`: how far back a gap's cap may look, a bound of the walk the day is counted in
+        (`walk`), never of the days read or of today. Today counts as soon as something was measured of it, as the
+        withdrawal has always done, and changes with the day's other measurements until it is over."""
+        measured = self.measured(batch_id, day)
+        if not isinstance(measured, Measured):
+            if day >= self.today:
+                return Counted(None, PENDING)
+            if measured is NOT_CLOSED:
+                return Counted(None, UNCLOSED)
+        unmeasured = [unit_id for unit_id, found in self.in_units(batch_id, day).items() if found is None]
+        if measured is None:
+            return self._assumed_day(batch_id, day, floor, unmeasured)
+        counted = Counted(measured.value, measured.source, measured.differs)
+        if not unmeasured:
+            return counted
+        assumed = self._assumed_day(batch_id, day, floor, unmeasured, measured)
+        return replace(assumed, differs=counted.differs, partly=True) if assumed.value < counted.value else counted
+
+    def _assumed_day(self, batch_id, day, floor, unit_ids, measured=None):
+        """What the fish in `unit_ids`, the batch's units nothing was measured in on `day`, count at: the species'
+        assumed temperature under the batch's cap, each of the units' own and what was `measured` in the others that
+        day; 0 °C when the species has none."""
         assumed = self.assumed(batch_id)
         if assumed is None:
             return Counted(ZERO, NOTHING)
-        cap = self.cap(batch_id, day, floor)
+        caps = [self.cap(batch_id, day, floor), *(self.unit_cap(unit_id, day, floor) for unit_id in unit_ids),
+                measured.value if measured is not None else None]
+        cap = min((each for each in caps if each is not None), default=None)
         if cap is not None and cap < assumed:
             return Counted(cap, CAPPED)
         return Counted(assumed, ASSUMED, uncapped=cap is None)
 
     def projection(self, batch_id, floor):
         """(the temperature a day is projected at, whether it is the species' assumed one): the mean of the batch's
-        last PROJECTION_DAYS measured days within LOOKBACK_DAYS of today; with none measured the assumed temperature,
-        capped as a past day of the gap today lies in is (REVIEW-2, N-9; `floor` as for `cap`); (None, False) with
-        neither."""
+        last PROJECTION_DAYS measured days within LOOKBACK_DAYS of today, each at what it counts for (`day`: a unit not
+        measured that day may count lower than the measured one); with none measured the assumed temperature, capped as
+        a past day of the gaps today lies in is, the batch's and its units' (REVIEW-2, N-9; `floor` as for `cap`);
+        (None, False) with neither."""
         if (batch_id, floor) not in self._projections:
             found, day = [], self.today
             while day > self.today - LOOKBACK_DAYS * DAY and len(found) < PROJECTION_DAYS:
-                value = self._value(batch_id, day, self.temperatures.first)
-                if value is not None:
-                    found.append(value)
+                if self._value(batch_id, day, self.temperatures.first) is not None:
+                    found.append(self.day(batch_id, day, floor).value)
                 day -= DAY
             if found:
                 self._projections[(batch_id, floor)] = (sum(found, ZERO) / len(found), False)
             else:
-                assumed = self.assumed(batch_id)
-                if assumed is not None:
-                    cap = self.cap(batch_id, self.today, floor)
-                    assumed = cap if cap is not None and cap < assumed else assumed
-                self._projections[(batch_id, floor)] = (assumed, assumed is not None)
+                known = self.assumed(batch_id) is not None
+                units = self.in_units(batch_id, self.today)
+                at = self._assumed_day(batch_id, self.today, floor, units).value if known else None
+                self._projections[(batch_id, floor)] = (at, known)
         return self._projections[(batch_id, floor)]
 
     def walk(self, batch_id, start, backward=False, needed=None, days=None):
@@ -547,6 +609,7 @@ class BatchWater:
                 accrual.values[day] = value
                 accrual.hows[day] = counted.how
                 accrual.uncapped += counted.uncapped
+                accrual.partly += counted.partly
                 if counted.differs is not None:
                     accrual.differed.append(day)
             accrual.total += value
@@ -657,6 +720,13 @@ def accrual_text(accrual):
         sentences.append(missing_sentence(days[ASSUMED] + days[NOTHING], accrual.assumed))
     if days[CAPPED]:
         sentences.append(capped_sentence(days[CAPPED], accrual.cap_days))
+    if accrual.partly:
+        sentences.append(ngettext(
+            'On %(count)d day not every unit of these fish was measured: the lowest counts, and that was a unit '
+            'without a measurement. Record the water temperature in every unit they are in.',
+            'On %(count)d days not every unit of these fish was measured: the lowest counts, and that was a unit '
+            'without a measurement. Record the water temperature in every unit they are in.', accrual.partly)
+            % {'count': accrual.partly})
     if accrual.uncapped:
         sentences.append(ngettext(
             'Nothing measured for these fish caps %(count)d day counted at the assumed temperature: nothing was '

@@ -143,9 +143,10 @@ class Command(DevCommand):
             pending = self.pending_migrations()
             if options['dry_run']:
                 # Reads only: the database itself refuses a write in this transaction, which is rolled back at the end.
-                # On a database without the opening balances' table (farm 0036) there are none: the stock is read
-                # without them (farm.stock.read.OPENING_BALANCES).
-                opening = read.OPENING_BALANCES.set('farm.0036_opening_balances' not in pending)
+                # A column of the ledger the database does not have yet (the opening balances of farm 0036, say) has no
+                # value: the stock is read without it (farm.stock.read.PENDING).
+                lacking = read.PENDING.set(frozenset(name.partition('_')[2] for name in pending
+                                                     if name.startswith('farm.')))
                 try:
                     with transaction.atomic():
                         with connection.cursor() as cursor:
@@ -154,7 +155,7 @@ class Command(DevCommand):
                         self.show(plan, pending, user)
                         transaction.set_rollback(True)
                 finally:
-                    read.OPENING_BALANCES.reset(opening)
+                    read.PENDING.reset(lacking)
                 return
             if pending:
                 raise CommandError(f'Migrate first: {", ".join(pending)} not applied.')
@@ -312,7 +313,7 @@ class Command(DevCommand):
                                                                f'(fix_seed_size_mix).')
         data = QueryDict(mutable=True)
         for key, value in values.items():
-            if value in (None, '', False):
+            if value is None or value is False or value == '':       # not `in`: 0 == False
                 continue
             data[key] = 'on' if value is True else str(value)
         form = TankResource.form(request, data)

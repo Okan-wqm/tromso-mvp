@@ -103,6 +103,13 @@ class CleanerFishTestCase(FeedingTestCase):
         self.salmon_batch = self.stock(self.cage, count=2000, weight='125', days_ago=10)
         self.lump_batch = self.stock(self.cage, count=10000, weight='50', days_ago=10, species=self.lump)
 
+    def test_the_overviews_batches_are_those_of_the_fish_it_counts(self):
+        """Audit STK-10: the production overview said "in 36 batches" of fish without the cleaner fish, and 37 once 500
+        lumpfish were put beside them."""
+        from ..stock.views import overview_tiles
+        fish = next(tile for tile in overview_tiles(self.user) if tile['key'] == 'fish')
+        self.assertEqual((fish['count'], fish['batches']), ('12,000', 2))        # T-01's 10,000 and the cage's 2,000
+
     def cage_stock(self, unit=None):
         unit = unit or self.cage
         return stock_read.stock_of([unit])[unit.pk]
@@ -189,8 +196,8 @@ class CullAndHarvestTests(CleanerFishTestCase):
     def test_the_other_batchs_reasons_are_refused_with_the_batch_named(self):
         errors = self.refused(self.cull, self.lump_batch, CullReason.SMALL_SIZE)
         self.assertEqual(errors['reason'], [f'Small size is not a reason to cull {self.lump_batch.code}.'])
-        errors = self.refused(self.cull, self.salmon_batch, CullReason.INJURED)
-        self.assertEqual(errors['reason'], [f'Injured is not a reason to cull {self.salmon_batch.code}.'])
+        errors = self.refused(self.cull, self.salmon_batch, CullReason.EMACIATED)
+        self.assertEqual(errors['reason'], [f'Emaciated is not a reason to cull {self.salmon_batch.code}.'])
         self.assertFalse(StockMovement.objects.filter(kind='cull').exists())
 
     def test_the_cull_dialog_offers_each_batch_its_own_reasons_and_the_service_holds_them(self):
@@ -201,7 +208,9 @@ class CullAndHarvestTests(CleanerFishTestCase):
                                   'Cleaner fish': [reason.value for reason in CLEANER_CULL_REASONS]})
         alone = self.stock(self.cage2, species=self.lump, days_ago=5)
         field = self.client.get(reverse('farm:stock_cull', args=[self.cage2.pk])).context['form'].fields['reason']
-        self.assertEqual([value for value, _label in field.choices], [reason.value for reason in CLEANER_CULL_REASONS])
+        self.assertEqual([value for value, _label in field.choices],
+                         ['', *(reason.value for reason in CLEANER_CULL_REASONS)])
+        self.assertIsNone(field.initial)             # nothing is chosen for the person: the cause goes to the authority
         data = {'token': str(uuid.uuid4()), 'batch': str(alone.pk), 'date': self.day(2).isoformat(), 'count': '10',
                 'reason': 'emaciated', 'notes': ''}
         self.assertEqual(self.client.post(reverse('farm:stock_cull', args=[self.cage2.pk]), data,
@@ -347,13 +356,37 @@ class FeedingTargetTests(CleanerFishTestCase):
         last = read.last_fed_at(self.cage, self.today)
         self.assertEqual(last.record.date, self.day(3))
 
+    def test_lumpfish_put_in_beside_salmon_are_fed_the_same_day(self):
+        """FED-1: a day's feed is given to the fish of its own kind: those there that morning, else those that came that
+        day. The 10 % question divided by the kilos of the morning's lumpfish, 0, and the feeding could not be recorded."""
+        for unit, days_ago in ((self.cage2, 0), (make_unit('C-03', self.cage.production_department), 3)):
+            self.stock(unit, count=2000, weight='125', days_ago=10)
+            self.stock(unit, count=10000, weight='50', days_ago=days_ago, species=self.lump)                  # 500 kg
+            given = {'days_ago': days_ago, 'unit': unit, 'feed': self.block, 'target': FeedTarget.CLEANER_FISH}
+            errors = self.refused(self.record, kilos='60', **given)
+            self.assertIn(f'is 12.0 % of the 500.0 kg estimated in {unit.code}', errors['high_rate_ack'][0])
+            self.assertFalse(self.record(kilos='2', **given).high_rate_ack)
+            self.record(kilos='5', days_ago=days_ago, unit=unit)              # the salmon's own are not disturbed
+        self.assertEqual(FeedingRecord.objects.count(), 4)
+
+    def test_salmon_put_in_beside_lumpfish_are_fed_the_same_day(self):
+        self.stock(self.cage2, count=10000, weight='50', days_ago=10, species=self.lump)
+        self.stock(self.cage2, count=2000, weight='125', days_ago=0)                                          # 250 kg
+        errors = self.refused(self.record, kilos='30', days_ago=0, unit=self.cage2)
+        self.assertIn('is 12.0 % of the 250.0 kg estimated in C-02', errors['high_rate_ack'][0])
+        self.record(kilos='5', days_ago=0, unit=self.cage2)
+        self.record(kilos='2', days_ago=0, unit=self.cage2, feed=self.block, target=FeedTarget.CLEANER_FISH)
+        self.assertEqual(FeedingRecord.objects.count(), 2)
+
     def test_the_split_preview_names_the_batches_of_the_target(self):
         from ..feeding.views import _split
+        from ..forms.feeding import DaysFish
         self.stock(self.cage, count=1000, weight='100', days_ago=9, species=self.lump)
-        parts = _split(self.cage, self.day(1), FeedTarget.CLEANER_FISH)
+        fish = DaysFish(self.cage, self.day(1))
+        parts = _split(fish, FeedTarget.CLEANER_FISH)
         self.assertEqual(sorted(code for code, _share in parts['parts']),
                          sorted(batch.code for batch in Batch.objects.filter(species=self.lump)))
-        self.assertIsNone(_split(self.cage, self.day(1)))           # one batch of salmon: no split to show
+        self.assertIsNone(_split(fish, FeedTarget.PRODUCTION))   # one batch of salmon: no split to show
 
 
 class FeedingDialogTests(CleanerFishTestCase):

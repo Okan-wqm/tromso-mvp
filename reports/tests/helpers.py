@@ -32,7 +32,7 @@ def previewed(report):
 
 # The records are dated in October 2026: far enough back for the platform owner's correction window to need widening.
 # And the clock is held (README, Tests: a test dated on fixed days does not read the day it runs on): the pages and the
-# deadlines read today, and a plan's "day it was agreed" is the day its row was made. On the real clock
+# deadlines read today, and whether a slaughter was planned after its deadline is read from the day its row was made. On the real clock
 # PlannedSlaughterTests' deadline of week 47 (Thursday 12.11.2026, a fast from Wednesday 11) failed from 12.11.2026 on,
 # and the overdue driftsplan of 2026 from the day 2027's is owed (found with TEST_CLOCK=2027-12-31T23:30:00+00:00).
 # The moment is the day these tests last ran on the real clock; from there the clock runs on, as the reports and their
@@ -49,9 +49,9 @@ class ReportTestCase(StartedClock, TestCase):
         may_record(self.user, *RECORDER, 'add_licecount', 'delete_licecount', 'add_treatment', 'delete_treatment')
         self.client.force_login(self.user)
         self.hatchery = Site.objects.create(name='Hatchery', code='HA', type='hatchery', lokalitetsnummer=12345,
-                                            organisation_number='987654321')
+                                            organisation_number='987654325')
         self.sea = Site.objects.create(name='Fjord', code='FJ', type='sea_cage', latitude=60, longitude=5,
-                                       lokalitetsnummer=23456, organisation_number='987654321')
+                                       lokalitetsnummer=23456, organisation_number='987654325')
         self.hall = ProductionDepartment.objects.create(site=self.hatchery, name='Hall', code='HL')
         self.bay = ProductionDepartment.objects.create(site=self.sea, name='Bay', code='BY')
         self.k1, self.k2, self.k3 = (make_unit(code, self.hall) for code in ('K-01', 'K-02', 'K-03'))

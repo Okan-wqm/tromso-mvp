@@ -18,6 +18,12 @@
   </div>
   {% endif %}
 
+  {% for group in losing %}
+  <section class="affected">
+    <h3>{% blocktrans trimmed with label=group.label link=group.link %}{{ label }} that lose their {{ link }}{% endblocktrans %} <span class="count">{{ group.records|length }}</span></h3>
+    <ul>{% for record in group.records %}<li>{{ record }}</li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
   {% if plan %}
     {% for group in plan.deleted_groups %}
     <section class="affected">

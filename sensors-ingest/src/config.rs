@@ -226,10 +226,8 @@ fn valid_topic(t: &str) -> bool {
     !t.is_empty() && !t.contains('#') && !t.starts_with('$') && t.split('/').all(|l| l == "+" || !l.contains('+'))
 }
 
-type Checked = (Format, Policy, Option<(f64, f64)>, bool, u16, u16);
-
-/// Checks one view row; Err names what is wrong.
-fn check(r: &ViewRow) -> Result<Checked, String> {
+/// Checks what a view row says of its device's place: the connection and the topic. Err names what is wrong.
+fn check_place(r: &ViewRow) -> Result<(u16, u16), String> {
     let port = u16::try_from(r.port).ok().filter(|p| *p >= 1).ok_or_else(|| format!("port {}", r.port))?;
     let keepalive = u16::try_from(r.keepalive_s)
         .ok()
@@ -244,6 +242,13 @@ fn check(r: &ViewRow) -> Result<Checked, String> {
     if !valid_topic(&r.topic) {
         return Err(format!("topic {:?}", r.topic));
     }
+    Ok((port, keepalive))
+}
+
+type Checked = (Format, Policy, Option<(f64, f64)>, bool);
+
+/// Checks what a view row says of its channel and how it is read; Err names what is wrong.
+fn check(r: &ViewRow) -> Result<Checked, String> {
     if r.encoding != "json" {
         return Err(format!("encoding {:?}", r.encoding));
     }
@@ -295,12 +300,13 @@ fn check(r: &ViewRow) -> Result<Checked, String> {
         name_key: r.name_key.clone(),
         value_key: r.value_key.clone(),
     };
-    Ok((format, Policy { reduction, heartbeat_s: i64::from(r.heartbeat_s) }, range, maintenance, port, keepalive))
+    Ok((format, Policy { reduction, heartbeat_s: i64::from(r.heartbeat_s) }, range, maintenance))
 }
 
 /// Builds the configuration from the contract row and the view rows. A row with a value this build does not know
 /// (shape, time unit, reduction, state, encoding) or out of the contract's ranges is left out and named in
-/// `rejected`, never guessed.
+/// `rejected`, never guessed. Its device stays with its topic, also without a channel left: what it sends is then a dead
+/// letter `no_channel_match` (ING-3); only a connection or a topic that cannot be used leaves nothing to listen to.
 pub fn build(contract: Contract, rows: Vec<ViewRow>) -> Result<Config, ConfigError> {
     if contract.schema_version != SCHEMA_VERSION {
         return Err(ConfigError::Version { found: contract.schema_version, expected: SCHEMA_VERSION });
@@ -308,10 +314,11 @@ pub fn build(contract: Contract, rows: Vec<ViewRow>) -> Result<Config, ConfigErr
     let mut connections: BTreeMap<Uuid, ConnCfg> = BTreeMap::new();
     let mut rejected = Vec::new();
     for r in rows {
-        let (format, policy, range, maintenance, port, keepalive_s) = match check(&r) {
+        let reject = |why: String| format!("channel {} of device {}: {why}", r.channel_no, r.device_code);
+        let (port, keepalive_s) = match check_place(&r) {
             Ok(v) => v,
             Err(why) => {
-                rejected.push(format!("channel {} of device {}: {why}", r.channel_no, r.device_code));
+                rejected.push(reject(why));
                 continue;
             }
         };
@@ -332,13 +339,21 @@ pub fn build(contract: Contract, rows: Vec<ViewRow>) -> Result<Config, ConfigErr
                 code: r.device_code.clone(),
                 topic: r.topic.clone(),
                 expected_interval_s: r.expected_interval_s,
-                format,
+                format: Format::default(), // its first readable channel's row says it
                 channels: Vec::new(),
                 maps: Vec::new(),
                 simulated: r.is_simulated,
             });
         }
         let Some(dev) = conn.devices.iter_mut().find(|d| d.device_id == r.device_id) else { continue };
+        let (format, policy, range, maintenance) = match check(&r) {
+            Ok(v) => v,
+            Err(why) => {
+                rejected.push(reject(why));
+                continue;
+            }
+        };
+        dev.format = format;
         let epoch = Epoch { valid_from: r.valid_from, a: r.a, b: r.b };
         match dev.channels.iter_mut().find(|c| c.channel_no == r.channel_no) {
             Some(ch) => ch.epochs.push(epoch),
@@ -582,6 +597,12 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(cfg.channel_nos(), vec![9]);
         assert_eq!(cfg.rejected.len(), 8, "{:?}", cfg.rejected);
+        // ING-3: a device keeps its topic without a channel to read (what it sends is kept as a dead letter); a topic or
+        // a connection that cannot be used is still left out
+        let conns: Vec<Uuid> = cfg.connections.keys().copied().collect();
+        assert_eq!(conns, vec![Uuid::from_u128(1)]);
+        let topics = cfg.connections[&conns[0]].topics();
+        assert_eq!(topics, ["a", "b", "c", "d", "g", "h", "ok"]);
     }
 
     #[test]

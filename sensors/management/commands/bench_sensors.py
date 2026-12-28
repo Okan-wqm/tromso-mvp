@@ -143,7 +143,7 @@ class Command(DevCommand):
         width = width or read.width_for(start, end)
         segment = read.Segment(channel_no, start, end, 'primary', read.SENSOR, interval * 3, False, False)
         began = time.monotonic()
-        found = read.chart_rows(segment, width, read.tier_of(width), zone)
+        found, _beside = read.place_rows([segment], width, read.tier_of(width), zone)
         return (time.monotonic() - began) * 1000, len(found), width
 
     @staticmethod

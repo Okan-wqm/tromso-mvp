@@ -50,6 +50,10 @@ def _harvest_row(row):
     if harvest.acknowledged:
         chips.append(L.chip('critical', str(words.HANDLING_WARNING_ACKNOWLEDGED)))
         notes.append(' '.join(str(ack.get_warning_display()) for ack in harvest.acknowledged))
+    if operation.listed_disease_ack:                    # LAW-3
+        chips.append(L.chip('critical', str(words.MOVED_LISTED_DISEASE)))
+        notes.append(_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
+                     if operation.mattilsynet_permission else str(words.NO_PERMISSION_GIVEN))
     if operation.is_deleted:
         notes.append(_('voided by %(name)s: %(reason)s') % {
             'reason': operation.void_reason,
@@ -70,9 +74,10 @@ def _harvest_row(row):
         if book else L.cell(DASH),
         'loss': L.cell(_('%(fish)s fish') % {'fish': signed(harvest.loss.count_delta)},
                        sub=[kilos(harvest.loss_book.kg)]) if harvest.loss else L.cell(DASH),
-        # a harvest not for food (destroyed, ensilage: 11-G4) says so beside its facility
+        # a harvest not for food (destroyed, ensilage: 11-G4) says so beside its facility, and why (LAW-1)
         'facility': L.cell(record.facility.name, sub=[record.facility.approval_number, *(
-            [str(record.get_purpose_display())] if record.purpose != HarvestPurpose.FOOD else [])])
+            [str(record.get_purpose_display()), str(record.get_loss_reason_display())]
+            if record.purpose != HarvestPurpose.FOOD else [])])
         if record else L.cell(DASH),
         'transport': L.cell(transport, sub=[record.vessel if record and record.vessel else '']),
         'by': L.cell(operation.created_by.get_username() if operation.created_by else 'system',
@@ -82,8 +87,8 @@ def _harvest_row(row):
 
 
 def _total_row(total):
-    return L.row(f'total-{total.label}', {
-        'label': L.cell(total.label, strong=True),
+    return L.row(f'total-{total.label}' + ('' if total.for_food else '-not-food'), {
+        'label': L.cell(total.label, strong=True, sub=() if total.for_food else [str(words.NOT_FOR_FOOD)]),
         'harvests': L.cell(total.harvests), 'fish': L.cell(fish(total.fish)),
         'round': L.cell(kilos(total.weighed_kg)), 'average': L.cell(grams(total.avg_weight_g)),
         'book': L.cell(kilos(total.book_kg)),
@@ -100,6 +105,8 @@ def harvests_props(request, context):
     grand = context['grand']
     said = context['count_line'] + (' · ' + _('%(weighed)s round weight, %(book)s in the book') % {
         'weighed': tonnes(grand.weighed_kg), 'book': tonnes(grand.book_kg)} if grand else '')
+    if context['grand_not_food']:
+        said += ' · ' + _('%(weighed)s not for food') % {'weighed': tonnes(context['grand_not_food'].weighed_kg)}
     totals = [L.column('harvests', str(words.HARVESTS), numeric=True), L.column('fish', str(words.FISH), numeric=True),
               L.column('round', str(words.ROUND_WEIGHT), numeric=True), L.column('average', str(words.AVG_WEIGHT), numeric=True),
               L.column('book', str(words.BOOK), numeric=True), L.column('difference', str(words.DIFFERENCE), numeric=True)]

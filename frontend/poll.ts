@@ -22,7 +22,8 @@
 //   data-poll-state="live|stale|gone"
 //                              set by this script: live after an answer, stale after two failures in a row (the
 //                              server cannot be reached), gone when the person may no longer read it (401, 403,
-//                              404 or a redirect to sign-in); the page's CSS says so in its own words. A
+//                              404 or a redirect to sign-in); the page's CSS says so in its own words, or, on a part
+//                              without any (data-stale-text, data-unread-text), stale.ts does: "Not updated since". A
 //                              `poll:gone` event (detail.status) bubbles from the element when it is gone.
 //   data-poll-state="loading"  set by the SERVER on an element whose content is only a placeholder (a page drawn
 //                              before its data: the shell of Operations › Monitoring). It is asked for at once, not
@@ -57,10 +58,18 @@
 //                              the same view. The fields are never replaced: focus and caret stay where they are.
 //                              A field with data-autosubmit sends the form instead (the page is drawn anew);
 //                              without the script the form is sent by its <noscript> button.
+//                              With no answer (offline, a server error, more than 20 s) the results on the page are
+//                              not of the form's values: it is asked again after `watch`'s waits (from 2 s, doubling, up
+//                              to a minute; none while the page is hidden), and until an answer is in place the form
+//                              carries data-live-state="late", as it does once an answer takes longer than 2 s. The
+//                              page's CSS then dims the parts and hides what must not be acted on (the doses)
+//   data-live-late             the server's words for that, inside the form, shown while it is late
 //   data-live-delay="<ms>"     the pause after typing before asking (default 300)
 // Nothing is asked before every module script of the page has run (DOMContentLoaded; see `begin`): an element watched
 // earlier waits at the gate in `watch`, keeping a `poll:now` sent to it meanwhile.
 // An element that leaves the page stops being asked for; a request takes at most 20 seconds (35 for a placeholder's).
+
+import { mark, signedOut } from './stale.js';
 
 // How close to the end (px) a list must be to follow new rows.
 const NEAR_END = 48;
@@ -78,6 +87,9 @@ const FIRST_TIMEOUT = 35000;
 const FIRST_SLOWEST = 10000;
 // A wait is its interval times 1 ± JITTER.
 const JITTER = 0.1;
+/** The wait (ms) before asking again after `failures` in a row: `interval`, doubled by each, `slowest` at most. */
+const backoff = (interval: number, failures: number, slowest: number): number =>
+  Math.min(interval * 2 ** failures, slowest) * (1 + JITTER * (Math.random() * 2 - 1));
 // Failures in a row after which the element says it is stale.
 const STALE_AFTER = 2;
 
@@ -158,14 +170,24 @@ function merge(container: HTMLElement, html: string, key: string): Merged | null
 interface Watched { element: HTMLElement; refresh: () => Promise<void>; }
 const watching = new Set<Watched>();
 const stoppers = new WeakMap<HTMLElement, () => void>();
+// The live forms' second try, asked when the page is shown again (`live`).
+const retrying = new Set<() => void>();
 let listening = false;
 
 function shown(): void {
   if (document.visibilityState !== 'visible') return;
+  retrying.forEach((again) => again());
   watching.forEach((each) => {
     if (each.element.isConnected) void each.refresh();
     else watching.delete(each);
   });
+}
+
+/** The page's one listener for being shown again, for the polls and the live forms. */
+function listen(): void {
+  if (listening) return;
+  document.addEventListener('visibilitychange', shown);
+  listening = true;
 }
 
 // The start-up gate (`begin` below): an element watched before every module script of the page has run is held, with
@@ -223,7 +245,12 @@ function start(element: HTMLElement): () => void {
   // Whether the element holds an answer yet: not while the server's placeholder stands in it.
   let filled = element.dataset.pollState !== LOADING;
 
-  const state = (value: PollState): void => { element.dataset.pollState = value; };
+  let answered = new Date();     // when what it shows was last the server's: the page itself, then each answer
+  const state = (value: PollState): void => {
+    if (value === 'live') answered = new Date();
+    element.dataset.pollState = value;
+    mark(element, value, answered);
+  };
   const failed = (): void => {
     failures += 1;   // the next wait is longer
     if (!filled) state('unread');
@@ -232,8 +259,8 @@ function start(element: HTMLElement): () => void {
   const schedule = (): void => {
     window.clearTimeout(timer);
     if (stopped) return;
-    const interval = Math.min(seconds * 1000 * 2 ** failures, filled ? Math.max(SLOWEST, seconds * 1000) : FIRST_SLOWEST);
-    timer = window.setTimeout(() => { void refresh(); }, interval * (1 + JITTER * (Math.random() * 2 - 1)));
+    const wait = backoff(seconds * 1000, failures, filled ? Math.max(SLOWEST, seconds * 1000) : FIRST_SLOWEST);
+    timer = window.setTimeout(() => { void refresh(); }, wait);
   };
   const stop = (): void => {
     stopped = true;
@@ -242,9 +269,10 @@ function start(element: HTMLElement): () => void {
     watching.delete(entry);
     stoppers.delete(element);
   };
-  const gone = (status: number): void => {
+  const gone = (status: number, signedIn: boolean): void => {
     stop();
     state('gone');
+    if (!signedIn) signedOut();
     element.dispatchEvent(new CustomEvent('poll:gone', { bubbles: true, detail: { status } }));
   };
   /** Whether an answer holds something to show in the placeholder's place: for a merged element an element with the
@@ -291,7 +319,7 @@ function start(element: HTMLElement): () => void {
         credentials: 'same-origin', signal: request.signal, headers: asked ? {} : { [POLL_HEADER]: '1' },
       });
       if (response.redirected || GONE.has(response.status)) {
-        gone(response.status);
+        gone(response.status, !response.redirected && response.status !== 401);
         return;
       }
       if (!response.ok || (!filled && response.status === 204)) {   // a server error: asked again, after a longer wait
@@ -313,12 +341,13 @@ function start(element: HTMLElement): () => void {
         reach(element);
         return;
       }
+      // the rows are read whole before the address moves past them: an answer cut off on the way is asked for again (UI-4)
+      const html = response.status === 204 ? null : await response.text();
+      if (dropped.has(request)) return;   // asked meanwhile for another address (`poll:now`), which stays
       url = response.headers.get('X-Poll-Next') ?? url;
       failures = 0;
       state('live');
-      if (response.status === 204) return;
-      const html = await response.text();
-      if (!dropped.has(request)) apply(html);
+      if (html !== null) apply(html);
     } catch {
       if (!dropped.has(request)) failed();   // offline, or too slow
     } finally {
@@ -345,10 +374,7 @@ function start(element: HTMLElement): () => void {
   });
   watching.add(entry);
   stoppers.set(element, stop);
-  if (!listening) {
-    document.addEventListener('visibilitychange', shown);
-    listening = true;
-  }
+  listen();
   if (filled) {
     state('live');
     schedule();
@@ -368,6 +394,9 @@ function sendOnEnter(area: HTMLTextAreaElement): void {
 
 // ---- live forms --------------------------------------------------------------------------------------------
 const TYPING_PAUSE = 300;
+// How long (ms) a changed form waits for its results before the page says the ones it shows are of the values before;
+// also the first wait before asking again after a failure.
+const LATE_AFTER = 2000;
 
 /** The form's values as an address's query: what the form would send (empty fields and all). */
 function queryOf(form: HTMLFormElement): string {
@@ -416,15 +445,36 @@ function live(form: HTMLFormElement): void {
   const url = form.dataset.live ?? '';
   if (!url) return;
   const pause = Number(form.dataset.liveDelay) || TYPING_PAUSE;
-  const page = new URL(form.action, window.location.href);
+  const page = new URL(form.getAttribute('action') ?? '', window.location.href);
   let timer = 0;
   let pending: AbortController | null = null;
+  let failures = 0;
+  // Runs from the first change without an answer, whatever is typed meanwhile; 0 while the results are the form's.
+  let lateTimer = 0;
+
+  /** Whether the results shown are of other values than the form's: said, dimmed, and the doses gone (the page's CSS). */
+  const late = (is: boolean): void => {
+    window.clearTimeout(lateTimer);
+    if (!is) lateTimer = 0;
+    if (is) form.dataset.liveState = 'late';
+    else delete form.dataset.liveState;
+    form.querySelectorAll<HTMLElement>('[data-live-late]').forEach((words) => { words.hidden = !is; });
+  };
+  const failed = (): void => {
+    late(true);
+    failures += 1;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => { void refresh(); }, backoff(LATE_AFTER, failures - 1, SLOWEST));
+  };
 
   const refresh = async (): Promise<void> => {
     window.clearTimeout(timer);
+    if (document.visibilityState !== 'visible' && failures) return;   // asked when the page is shown again
     pending?.abort();
     const request = new AbortController();
     pending = request;
+    if (!lateTimer) lateTimer = window.setTimeout(() => { late(true); }, LATE_AFTER);
+    const timeout = window.setTimeout(() => request.abort(), TIMEOUT);
     const query = queryOf(form);
     form.setAttribute('aria-busy', 'true');
     try {
@@ -433,16 +483,22 @@ function live(form: HTMLFormElement): void {
         window.location.assign(`${page.pathname}?${query}`);   // signed out or no longer allowed: the page says so
         return;
       }
-      if (!response.ok) return;   // a passing server error: the next change asks again
+      if (!response.ok) {
+        if (pending === request) failed();
+        return;
+      }
       const template = document.createElement('template');
       template.innerHTML = await response.text();
-      if (request.signal.aborted) return;
+      if (pending !== request) return;   // a newer request took over
       swapParts(template.content);
       showErrors(form, template.content);
       window.history.replaceState(window.history.state, '', `${page.pathname}?${query}`);
+      failures = 0;
+      late(false);
     } catch {
-      // dropped for a newer request, or offline for a moment: the next change asks again
+      if (pending === request) failed();   // offline or too slow; not one dropped for a newer request
     } finally {
+      window.clearTimeout(timeout);
       if (pending === request) {
         pending = null;
         form.removeAttribute('aria-busy');
@@ -464,6 +520,11 @@ function live(form: HTMLFormElement): void {
     if (field instanceof Element && field.matches('[data-autosubmit]')) return;   // it sends the form itself
     void refresh();
   });
+  // back on the page, or back on the network: at once, not after the wait
+  const again = (): void => { if (failures && document.visibilityState === 'visible') void refresh(); };
+  retrying.add(again);
+  listen();
+  window.addEventListener('online', again);
 }
 
 document.addEventListener('click', (event) => {

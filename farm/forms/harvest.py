@@ -10,11 +10,13 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import TabbedForm, tab_fields
 from core.widgets import DependentSelect
 
+from ..handling import check
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
 from ..models.stock import on_a_closed_site, on_an_open_site
 from ..stock import read as stock_read
 from ..stock.dates import local_today, shown_date
+from ..stock.services import refuse_withheld
 from .stock import DATE, DECIMAL, TransportChoice, transport_suppliers
 
 
@@ -51,7 +53,7 @@ class SlaughterFacilityForm(TabbedForm):
                           'Suppliers).'),
             'status': _('Active: harvests can go to it. Inactive: kept for the harvests that went there.'),
             'species': _('The species it takes. None ticked: it takes every species.'),
-            'capacity_tonnes_per_day': _('Round weight it can take a day, in tonnes.'),
+            'capacity_tonnes_per_day': _('Round weight it can take a day, in tonnes. A harvest plan of a day with more is warned, never refused.'),
         }
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Fjord Slakteri')}),
@@ -124,7 +126,7 @@ class ProductionPlanForm(TabbedForm):
 # ---- planned harvests and transports ------------------------------------------------------------------
 PLAN_ITEM_TABS = [
     ('plan', _('Plan'), ['kind', 'date', 'time', 'unit', 'batch', 'planned_count', 'planned_kg', 'facility',
-                         'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
+                         'slaughter_on', 'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
 ]
 FROM_ADDRESS = ('kind', 'unit', 'batch', 'date', 'planned_count', 'planned_kg')
 
@@ -141,7 +143,7 @@ class HandlingPlanItemForm(TabbedForm):
 
     tabs = PLAN_ITEM_TABS
     fixed_after_creation = ('kind',)
-    refresh_on = ('kind',)
+    refresh_on = ('kind', 'unit', 'batch', 'date')     # the day's note reads them (`_day`)
 
     class Meta:
         model = HandlingPlanItem
@@ -153,24 +155,28 @@ class HandlingPlanItemForm(TabbedForm):
             'planned_count': _('Optional: how many fish.'),
             'planned_kg': _('Optional: their round (live) weight, in kg.'),
             'transport': _('Optional: the wellboat or haulage company.'),
+            'slaughter_on': _('Optional: when the fish wait in the wellboat or the slaughterhouse’s pens before they are '
+                              'slaughtered. The planned-slaughter notice reports this day; without it, the day they leave '
+                              'the unit.'),
             'cancelled_reason': _('Fill it in to cancel the plan; clear it to plan it again.'),
             'time': _('Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without '
                       'it, to the start of the day, and the fish fast longer by the hours before the handling.'),
         }
-        widgets = {'date': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+        widgets = {'date': DATE, 'slaughter_on': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
                    'planned_kg': forms.TextInput(attrs=DECIMAL),
                    'vessel': forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}),
                    'notes': forms.Textarea(attrs={'rows': 3})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.editor = editor                  # who writes it (HandlingPlanItemResource.form): the guard asks as them
         item = self.instance
         kind = self.current('kind') or item.kind or PlanKind.HARVEST
         self.fields['kind'].choices = list(PlanKind.choices)
         if kind == PlanKind.HARVEST:
             del self.fields['destination_unit']
         else:
-            del self.fields['facility']
+            del self.fields['facility'], self.fields['slaughter_on']
         stock = stock_read.stock_of(list(Tank.objects.all()))
         units = Tank.objects.filter(pk__in=list(stock)) | Tank.objects.filter(pk=item.unit_id)
         self.fields['unit'].queryset = units.order_by('code')
@@ -214,8 +220,29 @@ class HandlingPlanItemForm(TabbedForm):
             self.fields['destination_unit'].empty_label = _('Not chosen yet')
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
-        if not self.is_bound and item._state.adding and item.date is None:
-            self.initial.setdefault('date', local_today())
+        self._day(kind)
+
+    def _day(self, kind):
+        """The plan's day: a new one starts on the first day from today a harvest of these fish is suitable (11-G5), on none
+        when the end of their withdrawal is not known; beside it, what the medicine withdrawal says of the day it has."""
+        item = self.instance
+        unit, batch = self.current('unit'), self.current('batch')
+        harvest = kind == PlanKind.HARVEST and unit is not None
+        said = []
+        if not self.is_bound and item._state.adding and item.date is None and 'date' not in self.initial:
+            today = local_today(unit) if unit is not None else local_today()
+            earliest = check.earliest(unit, batch) if harvest and batch is not None else None
+            if earliest is None or not earliest.decides:
+                self.initial['date'] = today
+            else:
+                said.append(earliest.text())
+                if earliest.day is not None:
+                    self.initial['date'] = max(earliest.day, today)
+        day = self.current('date')
+        if harvest and day is not None:
+            said.append(check.plan_text(unit, day))
+        # on the field and on its drawn copy: `current` has drawn it already
+        self.fields['date'].help_text = self['date'].help_text = ' '.join(str(text) for text in said if text)
 
     def clean_cancelled_reason(self):
         return self.cleaned_data['cancelled_reason'].strip()
@@ -224,6 +251,19 @@ class HandlingPlanItemForm(TabbedForm):
         """A destination chosen, or a day changed, onto a site closed on the plan's day is refused (H2-11): the list was
         drawn for the day the form opened with."""
         data = super().clean()
+        edited = not self.instance._state.adding
+        units = {data['unit'].pk} if data.get('unit') is not None else set()
+        if edited and self.instance.unit_id:
+            units.add(self.instance.unit_id)              # the unit it has, as stored (the choices are the person's)
+        if units and data.get('date') is not None:
+            # first, before anything else is said: a plan of this unit on that day must be one its writer may read
+            # (core-fixes-6a-2 B3; REVIEW-1 of core-fixes-6a, M6: a plan dated inside a past cell's days, written through
+            # crud past every guard, vanished for its writer into the trial's records). Its batch and destination are
+            # chosen among what the writer may see (the choices are read through the sealed managers): `own`.
+            if self.editor is None:
+                raise TypeError('A plan is checked against who writes it: HandlingPlanItemForm(editor=...).')
+            refuse_withheld(self.editor, units, [(HandlingPlanItem, [self.instance.pk])] if edited else (),
+                            dated=(HandlingPlanItem, data['date']), own=True)
         unit, day = data.get('destination_unit'), data.get('date')
         if (unit is not None and day is not None and on_a_closed_site(unit, day)
                 and (unit.pk != self.instance.destination_unit_id or day != self.instance.date)):

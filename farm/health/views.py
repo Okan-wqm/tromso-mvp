@@ -25,14 +25,14 @@ from core.dates import read_day
 from core.ui import is_next
 from core.platform import unknown_withdrawal_days
 
-from ..forms.health import LastDayForm, LiceCountForm, TreatmentForm
+from ..forms.health import LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
 from ..forms.stock import VoidForm
 from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment
-from ..models.health import MedicineKind
+from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import notices, pages, read, services, withdrawal
+from . import lice, notices, pages, read, services, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -96,7 +96,7 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 
 def _filtered_treatments(params, request):
-    treatments = Treatment.all_objects.select_related('medicine', 'vet', 'health_event', 'created_by', 'deleted_by')\
+    treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by')\
         .prefetch_related('units__production_department__site', 'acknowledgements')
     if params['voided'] != '1':
         params['voided'] = ''
@@ -141,6 +141,34 @@ def _filtered_treatments(params, request):
     return treatments, choices
 
 
+def source_said(treatment, takings=None):
+    """Where a treatment's medicine came from, as the Treatments list says it (plan/medicine-stock/SPEC.md 4.5): what a
+    store treatment took (`takings`: its farm.health.store.Taking list, None when the store's records are not
+    available) or that it took nothing yet; who supplied a medicine brought for it, with its lots and document; in
+    medicated feed; not recorded; '' for a treatment without a medicine."""
+    if treatment.medicine_id is None or treatment.before_batch_id is not None:
+        return ''
+    source = treatment.medicine_source
+    if source == MedicineSource.OUTSIDE:
+        parts = [_('Brought by %(supplier)s') % {'supplier': treatment.outside_supplier.name}
+                 if treatment.outside_supplier_id else _('Brought; supplier not recorded')]
+        if treatment.outside_lots:
+            parts.append(_('lots: %(lots)s') % {'lots': treatment.outside_lots})
+        if treatment.outside_reference:
+            parts.append(_('document %(reference)s') % {'reference': treatment.outside_reference})
+        return '; '.join(parts)
+    if source == MedicineSource.MEDICATED_FEED:
+        return _('In medicated feed')
+    if source == MedicineSource.STORE:
+        if takings is None:
+            return _('The store’s records are not available.')
+        if not takings:
+            return _('Not taken from the store yet')
+        shown, unit, said = services.taken_said(takings, _('lot %(lot)s (%(location)s, %(date)s)'))
+        return _('%(amount)s %(unit)s from the store: %(takings)s') % {'amount': shown, 'unit': unit, 'takings': said}
+    return _('Where the medicine came from was not recorded')
+
+
 @permission_required(TREATMENTS['view'], raise_exception=True)
 def treatments(request):
     """Operations › Treatments: every treatment, newest first, with the batches it reached and the withdrawal
@@ -155,12 +183,37 @@ def treatments(request):
     here = request.get_full_path()
     can_void, can_change = request.user.has_perm(TREATMENTS['delete']), request.user.has_perm(TREATMENTS['change'])
     kept = {key: value for key, value in params.items() if value}
+
+    try:
+        taken = store.provider().draws_of([treatment.pk for treatment in rows
+                                           if treatment.medicine_source == MedicineSource.STORE])
+    except store.StoreUnavailable:
+        taken = None
+    can_take = store.provider().may_take(request.user)          # the store's one rule (SPEC 8.1)
+
+    def take_url(treatment):
+        """Take from the store, on a live treatment whose medicine comes from the store, for a person who records in the
+        store (SPEC 4.1)."""
+        if not can_take or treatment.is_deleted or treatment.medicine_source != MedicineSource.STORE:
+            return ''
+        return dialog_url('inventory:take', here, args=[treatment.pk])
+
+    def paperwork_url(treatment):
+        """Complete the paperwork, on a live treatment with details missing, for a person with Treatments: Edit."""
+        if not can_change or treatment.is_deleted or not read.missing_paperwork(treatment):
+            return ''
+        return dialog_url('farm:treatment_paperwork', here, args=[treatment.pk])
     return _page(request, 'farm/treatment_list.html', _context(
         TREATMENTS['view'],
-        rows=[{'treatment': treatment, 'batches': batches[treatment.pk],
+        rows=[{'treatment': treatment, 'batches': batches[treatment.pk], 'running': read.running(treatment),
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
-               if can_change and not treatment.is_deleted else ''}
+               if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',
+               'source': source_said(treatment, None if taken is None else taken.get(treatment.pk, [])),
+               'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
+                             and not taken.get(treatment.pk)),
+               'paperwork_missing': bool(read.missing_paperwork(treatment)),
+               'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment)}
               for treatment in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {
@@ -199,6 +252,11 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):
+                    # its medicine is taken from the store next (SPEC 4.1), by whoever may (the store's one rule, SPEC
+                    # 8.1): the store's dialog, by its address (the farm never imports the store)
+                    take = f"{reverse('inventory:take', args=[treatment.pk])}?{urlencode({'next': back})}"
+                    return done(request, take, stay=True)
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_form.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_form.html', {**context, 'form': TreatmentForm(units=units, unit=unit)})
@@ -223,6 +281,28 @@ def change_last_day(request, pk):
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': LastDayForm(treatment=treatment)})
+
+
+@permission_required(TREATMENTS['change'], raise_exception=True)
+def complete_paperwork(request, pk):
+    """Complete the paperwork (SPEC 4.7): the details of where the medicine came from that are still missing."""
+    treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
+    back = _back(request, reverse('farm:treatments'))
+    context = _context(TREATMENTS['view'], heading=_('Complete the paperwork'), back_url=back, treatment=treatment)
+    if request.method == 'POST':
+        form = PaperworkForm(request.POST, treatment=treatment)
+        if form.is_valid():
+            try:
+                form.save(request.user)
+            except ValidationError as error:
+                form.add_service_error(error)
+            else:
+                messages.success(request, _('The paperwork of the treatment of %(date)s is completed.') % {
+                    'date': shown_date(treatment.start_date)})
+                return done(request, back)
+        return dialogs.page(request, 'farm/treatment_paperwork.html', {**context, 'form': form}, refused=True)
+    return dialogs.page(request, 'farm/treatment_paperwork.html',
+                        {**context, 'form': PaperworkForm(treatment=treatment)})
 
 
 @permission_required(TREATMENTS['delete'], raise_exception=True)
@@ -279,7 +359,9 @@ def _filtered_counts(params, request):
 def _site_weeks(params):
     """The weekly table: each site's average over every cage counted that week (Vedlegg 1 point 6) and its badge. The
     filters choose which sites and weeks are shown (a unit filter: its site; a date range: the weeks it touches), never
-    which counts make an average: one cage's average is not the site's (audit F-082)."""
+    which counts make an average: one cage's average is not the site's (audit F-082). The average and its limit are of the
+    salmonids at sea (farm.health.lice.at_sea), so a site on land is no row of it (10-G5): returned beside, by name, so
+    that it is said and never just missing. The latest LICE_WEEKS weeks of counts of each site."""
     counts = LiceCount.objects.all()
     if params['unit']:
         unit = Tank.all_objects.select_related('production_department').get(pk=params['unit'])
@@ -292,7 +374,11 @@ def _site_weeks(params):
         counts = counts.filter(date__gte=first - timedelta(days=first.weekday()))          # its week's Monday
     if last:
         counts = counts.filter(date__lte=last + timedelta(days=6 - last.weekday()))      # its week's Sunday
-    return read.lice_weeks(counts)
+    on_land = Site.objects.filter(pk__in=counts.values('unit__production_department__site')).exclude(
+        type=Site.Type.SEA_CAGE).order_by('name')
+    weeks = read.lice_weeks(counts.exclude(unit__production_department__site__in=on_land), last=LICE_WEEKS)
+    read.count_stocked(weeks)
+    return weeks, [site.name for site in on_land]
 
 
 @permission_required(COUNTS['view'], raise_exception=True)
@@ -300,16 +386,13 @@ def lice_counts(request):
     """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, then every count."""
     params = {key: request.GET.get(key, '').strip() for key in COUNT_FILTERS}
     counts, choices = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
-    weeks = _site_weeks(params)[:LICE_WEEKS]
-    stocked = read.stocked_by_site(_units_with_fish(production=True))
-    for week in weeks:
-        week.stocked = stocked.get(week.site.pk if week.site else None, 0)
+    weeks, on_land = _site_weeks(params)
     page = Paginator(counts, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
     can_void = request.user.has_perm(COUNTS['delete'])
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/lice_list.html', _context(
-        COUNTS['view'], weeks=weeks, weeks_shown=LICE_WEEKS,
+        COUNTS['view'], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
         rows=[{'count': count, 'void_url': dialog_url('farm:lice_void', here, args=[count.pk]) if can_void else ''}
               for count in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
@@ -341,6 +424,8 @@ def record_lice_count(request):
             else:
                 messages.success(request, _('Sea-lice count recorded: %(unit)s on %(date)s.') % {
                     'unit': count.unit.code, 'date': shown_date(count.date)})
+                if not lice.at_sea(count.unit.production_department.site):
+                    messages.warning(request, services.not_at_sea(count.unit.production_department.site))
                 return done(request, back)
         return dialogs.page(request, 'farm/lice_form.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/lice_form.html', {**context, 'form': LiceCountForm(units=units, unit=unit)})

@@ -11,8 +11,9 @@ The platform admin is a Django superuser: it opens everything and is the only on
 dc run --rm manage python manage.py createsuperuser
 ```
 
-**No second factor and no lockout:** the console's sign-in (and Django's admin at `/admin/`) asks for a password
-only. What slows a guesser is the proxy (submitted sign-in forms limited per client address, `PROXY_SIGNIN_PER_MINUTE`;
+**No second factor:** the console's sign-in (and Django's admin at `/admin/`) asks for a password
+only. What slows a guesser is the wait after wrong passwords (30 seconds growing to 15 minutes for one username, never a
+lock; Platform settings › Sign-in), the proxy (submitted sign-in forms limited per client address, `PROXY_SIGNIN_PER_MINUTE`;
 `/admin/` refused outside `PROXY_ADMIN_ALLOW`) and the network in front: the VPN, or Cloudflare Access with its own
 second factor ([access.md](access.md)). Use long generated passwords.
 

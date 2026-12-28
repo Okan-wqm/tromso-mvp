@@ -4,17 +4,19 @@
    keeps it from being ready, the figures (as filed once it is, else as the records give them now), how the records
    differ from what was filed, the exports, and recording the filing or starting a correction. Its parts are plates and
    its notices ui-notices in the new look (core/templatetags/readpage.py).{% endcomment %}
+{% block title %}{{ object.title }}{% endblock %}
+{% block heading %}{{ object.title }}{% endblock %}
 {% block details %}
 {% plate span=12 %}
   <dl class="facts">
     <div><dt>{% trans "Report" %}</dt><dd>{{ object.get_kind_display }} · {{ object.info.authority }} ({{ object.info.basis }})</dd></div>
     <div><dt>{% if object.facility %}{% trans "Slaughter facility" %}{% else %}{% trans "Site" %}{% endif %}</dt><dd>{{ object.site|default:object.facility }}</dd></div>
     <div><dt>{% trans "For" %}</dt><dd>{% if object.period %}{{ object.period.label }}{% else %}{{ object.occurred_on|date:"DATE_FORMAT" }}{% endif %}</dd></div>
-    <div><dt>{% trans "Deadline" %}</dt><dd>{% if deadline %}{{ deadline|date:"DATE_FORMAT" }}{% else %}{{ object.info.deadline_text }}{% endif %}{% if overdue %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}</dd></div>
+    <div><dt>{% trans "Deadline" %}</dt><dd>{% if deadline %}{% if not object.period %}{{ object.info.deadline_text }} · {% endif %}{{ deadline|date:"DATE_FORMAT" }}{% elif object.corrects %}{% blocktrans trimmed with day=object.corrects.submitted_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" %}Correction of a report filed on {{ day }}{% endblocktrans %}{% else %}{{ object.info.deadline_text }}{% endif %}{% if overdue %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}</dd></div>
     <div><dt>{% trans "Where to file it" %}</dt><dd>{{ object.info.channel }}</dd></div>
-    <div><dt>{% trans "Status" %}</dt><dd><span class="badge badge-{% if object.submitted_at %}active{% else %}draft{% endif %}">{{ object.status_display }}</span>{% if object.submitted_at %} {% blocktrans trimmed with when=object.submitted_at|site_clock:"Europe/Oslo"|date:"DATETIME_FORMAT" how=object.get_channel_display who=object.submitted_by %}{{ when }} through {{ how }}, recorded by {{ who }}{% endblocktrans %}{% if object.reference %} · {{ object.reference }}{% endif %}{% if object.authority_id %} · {% trans "API id" %} {{ object.authority_id }}{% endif %}{% endif %}{% if object.filed_late %} <span class="badge badge-closed">{% blocktrans trimmed with deadline=object.deadline_on|date:"DATE_FORMAT" count days=object.days_late %}Filed {{ days }} day after its deadline, {{ deadline }}{% plural %}Filed {{ days }} days after its deadline, {{ deadline }}{% endblocktrans %}</span>{% elif object.submitted_at and object.deadline_on %} <span class="badge badge-active">{% trans "In time" %}</span>{% endif %}</dd></div>
-    {% if object.corrects %}<div><dt>{% trans "Corrects" %}</dt><dd><a href="{% url 'reports:report_detail' object.corrects.pk %}">{{ object.corrects }}</a></dd></div>{% endif %}
-    {% for correction in corrections %}<div><dt>{% trans "Correction" %}</dt><dd><a href="{% url 'reports:report_detail' correction.pk %}">{{ correction }}</a> · {{ correction.status_display }}</dd></div>{% endfor %}
+    <div><dt>{% trans "Status" %}</dt><dd><span class="badge badge-{% if object.submitted_at %}active{% else %}draft{% endif %}">{{ object.status_display }}</span>{% if object.submitted_at %} {% blocktrans trimmed with when=object.submitted_at|site_clock:"Europe/Oslo"|date:"DATETIME_FORMAT" how=object.get_channel_display who=object.submitted_by %}{{ when }} through {{ how }}, recorded by {{ who }}{% endblocktrans %}{% if object.reference %} · {{ object.reference }}{% endif %}{% if object.authority_id %} · {% trans "API id" %} {{ object.authority_id }}{% endif %}{% endif %}{% if object.filed_late or filed_early %} <span class="badge badge-closed">{% if filed_early %}{% trans "Filed before the period ended" %}{% else %}{% blocktrans trimmed with deadline=object.deadline_on|date:"DATE_FORMAT" count days=object.days_late %}Filed {{ days }} day after its deadline, {{ deadline }}{% plural %}Filed {{ days }} days after its deadline, {{ deadline }}{% endblocktrans %}{% endif %}</span>{% elif object.submitted_at and object.deadline_on %} <span class="badge badge-active">{% trans "In time" %}</span>{% endif %}</dd></div>
+    {% if object.corrects %}<div><dt>{% trans "Corrects" %}</dt><dd><a href="{% url 'reports:report_detail' object.corrects.pk %}">{{ object.corrects.title }}</a></dd></div>{% endif %}
+    {% for correction in corrections %}<div><dt>{% trans "Correction" %}</dt><dd><a href="{% url 'reports:report_detail' correction.pk %}">{{ correction.title }}</a> · {{ correction.status_display }}</dd></div>{% endfor %}
   </dl>
 {% endplate %}
 
@@ -31,8 +33,8 @@
 {% notice "warning" role="alert" %}
   {% if differences.rule_changed %}{% trans "None of the records this report read has changed since it was filed: the figures differ because a setting or a rule they are computed by changed. Check the figures below before filing a correction." %}{% elif differences.figures %}{% trans "The records no longer give what was filed: a correction is needed." %}{% else %}{% trans "What the report is filed under has changed since it was filed." %}{% endif %}
   <ul>
-    {% for path, before, after in differences.figures %}<li>{{ differences.labels|named:path }}: {{ before|default_if_none:"–" }} → {{ after|default_if_none:"–" }}</li>{% endfor %}
-    {% for path, before, after in differences.identity %}<li>{% trans "Identity" %} · {{ differences.labels|named:path }}: {{ before|default_if_none:"–" }} → {{ after|default_if_none:"–" }}</li>{% endfor %}
+    {% for path, before, after in differences.figures %}<li>{{ differences.labels|named:path }}: {% said path before figure_zone %} → {% said path after figure_zone %}</li>{% endfor %}
+    {% for path, before, after in differences.identity %}<li>{% trans "Identity" %} · {{ differences.labels|named:path }}: {% said path before figure_zone %} → {% said path after figure_zone %}</li>{% endfor %}
     {% if differences.format_changed %}<li>{% trans "The report is computed in a newer way than when it was filed." %}</li>{% endif %}
   </ul>
 {% endnotice %}
@@ -46,7 +48,7 @@
 {% if filed %}{% trans "As filed" as part %}{% else %}{% trans "As the records give it now" as part %}{% endif %}{% plate part span=12 %}
   {% include "reports/_figures.html" %}
   <p class="panel-help">
-    <a href="{{ print_url }}">{% trans "Print" %}</a> · <a href="{{ export_urls.csv }}">{% trans "CSV" %}</a>
+    <a href="{{ print_url }}">{% trans "Print" %}</a> · <a href="{{ export_urls.csv }}">{% trans "CSV" %}</a> · <a href="{{ export_urls.excel }}">{% trans "For Excel" %}</a>
     {% if has_api %} · <a href="{{ export_urls.json }}">{% trans "JSON for Mattilsynet’s reporting API" %}</a>{% endif %}
   </p>
 {% endplate %}
@@ -57,7 +59,7 @@
   {% notice "info" role="note" %}
     <strong>{% trans "What you are about to record as filed" %}</strong>
     <p>{% trans "The values above, field by field in the authority’s names, are on the print page: type them from there. What is recorded is exactly this content; if the records change before you record it, you are asked to look again." %}</p>
-    <p>{% trans "Content hash" %}: <code>{{ preview_hash }}</code> · <a href="{{ print_url }}">{% trans "The values to type" %}</a></p>
+    <p>{% trans "Content hash" %}: <code class="digest">{{ preview_hash }}</code> · <a href="{{ print_url }}">{% trans "The values to type" %}</a></p>
   {% endnotice %}
   <form method="post" action="{{ submit_url }}" class="record-form" novalidate>
     {% csrf_token %}
@@ -66,13 +68,14 @@
     {% notice "warning" role="alert" %}
       <strong>{% trans "Not confirmed by the authority" %}</strong>
       {% for question in open_questions %}
-      <label class="check-row"><input type="checkbox" name="acknowledged" value="{{ question.code }}"> <span><strong>{{ question.code }}</strong> · {{ question.question }} {% trans "I checked this by hand." %}</span></label>
+      <label class="check-row"><input type="checkbox" name="acknowledged" value="{{ question.code }}"> <span><strong>{{ question.code }}</strong> · {{ question.asked }} {% trans "I checked this by hand." %}</span></label>
       {% endfor %}
       <p class="panel-help">{% trans "The question is in the register of questions for the authority. Recording the filing is refused until you confirm it, and your confirmation is logged." %}</p>
     {% endnotice %}
     {% endif %}
     <div class="form-grid">{% for field in submit_form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}</div>
-    <div class="form-actions"><button type="submit" class="button button-inline"{% if problems %} disabled{% endif %}>{% trans "Record as filed" %}</button></div>
+    {% if problems and object.kind in event_kinds %}<p class="panel-help">{% trans "It is not ready: only a notice given by telephone can be recorded now. What is missing is kept with the filing." %}</p>{% endif %}
+    <div class="form-actions"><button type="submit" class="button button-inline"{% if problems and object.kind not in event_kinds %} disabled{% endif %}>{% trans "Record as filed" %}</button></div>
   </form>
 {% endplate %}
 {% endif %}
@@ -81,5 +84,8 @@
   {% csrf_token %}
   <button type="submit" class="button button-ghost">{% trans "Start a correction" %}</button>
 </form>
+{% endif %}
+{% if object.notes %}
+{% trans "Notes (kept here, not sent to the authority)" as part %}{% plate part span=12 %}<p>{{ object.notes|linebreaksbr }}</p>{% endplate %}
 {% endif %}
 {% endblock %}

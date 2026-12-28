@@ -1,14 +1,14 @@
 import uuid
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Prefetch
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops as L
 from core.crud import Resource, RowList, filter_by
-from core.dates import company_zone
+from core.dates import company_zone, read_day
 from farm.health.read import with_deaths
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
@@ -16,11 +16,13 @@ from farm.models.site import zone_of
 from . import compute, due, exports, labels, periods, services
 from .compute.common import OutsideWarning
 from .forms import (
-    OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
+    LossCategoryForm, LossPlacementForm, OpenQuestionForm, ReportForm, ResistanceSuspicionFormSet, SensitivityTestFormSet, SubmitForm, TreatmentAnswerFormSet,
     UnitAnswerFormSet,
 )
 from .kinds import EVENTS, SCHEDULED, URGENT, ReportKind
-from .models import OpenQuestion, QuestionStatus, Report
+from .models import (
+    ASKED_AT_FILING, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
+)
 
 STATUSES = [('draft', _('Draft')), ('filed', _('Filed'))]
 
@@ -131,7 +133,7 @@ class OpenQuestionResource(Resource):
     # The new look (core/listprops.py): the classic list's words (reports/open_question_list.html), its rows as the island's.
     search_placeholder = _('Search by number, question or answer')
     empty_text = _('No question for the authority is recorded.')
-    STATUS_CHIPS = {QuestionStatus.OPEN: 'accent', QuestionStatus.ANSWERED: 'ok'}
+    STATUS_CHIPS = {QuestionStatus.OPEN: 'accent', QuestionStatus.ANSWERED: 'ok', QuestionStatus.DIFFERS: 'warning'}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -159,6 +161,88 @@ class OpenQuestionResource(Resource):
                 'answer': L.cell(question.answer or '—',
                                  sub=[day(question.answered_on)] if question.answered_on else []),
             }, L.edit_delete(view, context, question, question.code)) for question in objects]}
+
+
+LOSS_HOW = _('From January 2027 every loss is reported to Fiskeridirektoratet per day, under one of its categories '
+             '(Mattilsynet, “Nye krav til rapportering av tap i oppdrett fra januar 2027”).')
+
+
+class LossCategoryResource(Resource):
+    """Production › Reports › Loss categories: the authority's categories a loss is reported under, with its codes."""
+
+    model = LossCategory
+    form_class = LossCategoryForm
+    name, plural = _('loss category'), _('loss categories')
+    url_prefix = 'loss-categories'
+    search_fields = ['name', 'words', 'official_code']
+    list_template = 'reports/loss_category_list.html'
+    icon = 'list-checks'
+    search_placeholder = _('Search by name, words or code')
+    empty_text = _('The categories the authority takes a loss under.')
+
+    @classmethod
+    def filter_list(cls, request, objects):
+        return objects.prefetch_related(Prefetch('causes', LossPlacement.objects.all())), {'how': LOSS_HOW}
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {
+            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'columns': [L.column('name', _('Category')), L.column('kind', _('Kind of loss')),
+                        L.column('words', _('What belongs to it')), L.column('causes', _('Causes reported under it')),
+                        L.column('code', _('The authority’s code'))],
+            'rows': [L.row(category.pk, {
+                'name': L.title(view, context, category, str(category)),
+                'kind': L.cell(category.get_kind_display()),
+                'words': L.cell(category.words or '—'),
+                'causes': L.cell(', '.join(str(cause) for cause in category.causes.all()) or '—'),
+                'code': L.cell(category.official_code) if category.official_code
+                else L.cell(chip=L.chip('warning', _('No code yet'))),
+            }, L.edit_delete(view, context, category, str(category))) for category in objects]}
+
+
+class LossPlacementResource(Resource):
+    """Production › Reports › Causes of loss: per cause recorded here, the authority's category it is reported under; one
+    row per cause, seeded, changed only."""
+
+    model = LossPlacement
+    form_class = LossPlacementForm
+    name, plural = _('cause of loss'), _('causes of loss')
+    url_prefix = 'loss-causes'
+    actions = ('change',)
+    search_fields = ['cause', 'category__name', 'basis']
+    list_template = 'reports/loss_placement_list.html'
+    icon = 'list-checks'
+    page_size = 100
+    search_placeholder = _('Search by category or reason')
+    empty_text = _('One row per cause is made by the platform; it is changed, never added or deleted.')
+    PLACED = [('no', _('Not placed')), ('yes', _('Placed'))]
+
+    @classmethod
+    def filter_list(cls, request, objects):
+        chosen = request.GET.get('placed', '')
+        if chosen in dict(cls.PLACED):
+            objects = objects.filter(category__isnull=chosen == 'no')
+        else:
+            chosen = ''
+        return objects.select_related('category'), {'how': LOSS_HOW, 'placed': cls.PLACED, 'chosen_placed': chosen}
+
+    @classmethod
+    def list_filters(cls, view, context):
+        return [L.choice('placed', _('Placed'), context['chosen_placed'], [('', _('All causes')), *context['placed']])]
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {
+            'notices': [L.notice('how', 'info', LOSS_HOW)],
+            'columns': [L.column('cause', _('Cause')), L.column('kind', _('Recorded as')),
+                        L.column('category', _('The authority’s category')), L.column('basis', _('Why this category'))],
+            'rows': [L.row(row.pk, {
+                'cause': L.title(view, context, row, str(row.cause_label)),
+                'kind': L.cell(row.get_kind_display()),
+                'category': L.cell(str(row.category)) if row.category_id else L.cell(chip=L.chip('warning', _('Not placed'))),
+                'basis': L.cell(row.basis or '—'),
+            }, L.edit_delete(view, context, row, str(row))) for row in objects]}
 
 
 class ReportResource(Resource):
@@ -209,6 +293,9 @@ class ReportResource(Resource):
                     initial['period_start'] = periods.Period.from_key(request.GET.get('period', '')).start
                 except ValueError:
                     pass
+                day = read_day(request.GET.get('occurred_on', ''), request)
+                if day:
+                    initial['occurred_on'] = day
             event = HealthEvent.objects.select_related('site').prefetch_related('units').filter(
                 pk=request.GET.get('health_event', '')).first() if _is_uuid(request.GET.get('health_event', '')) \
                 else None
@@ -259,20 +346,21 @@ class ReportResource(Resource):
         ready, how it differs from the records now, its deadline, and the filing form."""
         filed = getattr(report, 'snapshot', None) if report.submitted_at else None
         result = None if filed else compute.compute(report)
-        deadline = compute.deadline(report)
         extras = {
-            'content': filed.content if filed else result.content,
+            # a draft as the person may read it (compute.said_to, B7); what is filed is the system's (preview_hash)
+            'content': filed.content if filed else compute.said_to(result, request.user),
             'problems': [] if filed else result.problems,
             'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
                                           else warning for warning in result.warnings],
             'filed': filed,
-            'deadline': deadline,
-            'overdue': deadline is not None and report.submitted_at is None and periods.oslo_today() > deadline,
+            'deadline': report.deadline,
+            'overdue': report.overdue,
+            'filed_early': bool(filed) and compute.before_its_end(report.kind, report.period, report.submitted_at),
             'differences': services.differences(report) if filed else None,
             'corrections': report.corrections.filter(is_deleted=False).order_by('created_at'),
             'can_submit': report.submitted_at is None and request.user.has_perm(cls.perm('change')),
             'can_correct': report.submitted_at is not None and request.user.has_perm(cls.perm('add')),
-            'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'json')},
+            'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'excel', 'json')},
             'print_url': reverse('reports:report_print', args=[report.pk]),
             'has_api': report.kind in exports.API_KINDS,
         }
@@ -282,10 +370,10 @@ class ReportResource(Resource):
         if extras['can_submit']:
             extras['preview_hash'] = compute.content_hash(result.content)
             extras['open_questions'] = list(OpenQuestion.objects.filter(code__in=result.questions,
-                                                                       status=QuestionStatus.OPEN))
+                                                                       status__in=ASKED_AT_FILING))
             extras['submit_form'] = SubmitForm(initial={
                 'submitted_at': timezone.localtime(timezone.now(), periods.OSLO).replace(
-                    tzinfo=None, second=0, microsecond=0), 'version': report.version,
+                    tzinfo=None, second=0, microsecond=0), 'version': report.version, 'channel': report.info.way or None,
                 'content_sha256': extras['preview_hash']})
             extras['submit_url'] = reverse('reports:report_submit', args=[report.pk])
         if extras['can_correct']:

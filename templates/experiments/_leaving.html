@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %} What tanks that leave an experiment leave behind (experiments.read.leaving), said before Release, Replace and
+   End (experiments/_amend_intro.html, _end_intro.html; the new look's dialogs read it): the fish that stay in them, and,
+   of a confidential experiment, what is dated today or later on them. {% endcomment %}{% if leaving.fish %}
+  <p>{% trans "Fish that stay in the tank when it leaves the experiment, until somebody moves or harvests them:" %}</p>
+  <ul>{% for tank, count, batch in leaving.fish %}<li>{% blocktrans trimmed count fish=count with tank=tank batch=batch %}{{ tank }}: {{ fish }} fish of {{ batch }}{% plural %}{{ tank }}: {{ fish }} fish of {{ batch }}{% endblocktrans %}</li>{% endfor %}</ul>
+  {% if leaving.confidential %}<p class="notice notice-warning">{% trans "Until something of these fish is recorded after that day (a weighing, a count, a death), people outside the experiment who do not hold Oversee read the tank as being in confidential work and cannot record a death in it. Record a weighing or a count of them once the tank has left." %}</p>{% endif %}{% endif %}{% if leaving.confidential %}
+  <p>{% trans "What is dated after the last day is no longer the experiment's: everyone who may read the tank reads it, also what was planned or written for the experiment." %}{% if not leaving.records %} {% trans "Nothing on it is dated today or later." %}{% else %} {% trans "Dated today or later now:" %}{% endif %}</p>
+  {% if leaving.records %}<ul>{% for kind, count, titles in leaving.records %}<li>{{ kind }}: {{ count }}{% if titles %} ({{ titles|join:", " }}){% endif %}</li>{% endfor %}</ul>{% endif %}{% endif %}

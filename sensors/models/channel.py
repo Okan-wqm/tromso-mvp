@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import ExpressionWrapper, F, Func, Q, Value
@@ -6,6 +7,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, SealedManager
 from farm.models.water import NBS, PH_SCALE_CHOICES
 from farm.water.parameters import PH
@@ -59,6 +61,32 @@ def finite(name):
     return Q(**{f'{name}__lt': INF, f'{name}__gt': -INF})
 
 
+# How large the numbers of a conversion are, and how small a factor is. The ingest reads their products (a channel's
+# factor × its calibration's gain, sensors_ingest_config): two that were each a number once made one that is none, or 0,
+# and the whole configuration could not be read, so no device had readings. Far past any unit there is: not a farm's rule.
+SIZE_MAX, SIZE_MIN = 1e12, 1e-12
+FACTOR_SIZE = _('A number other than 0, from 0.000000000001 to 1,000,000,000,000 in size.')
+OFFSET_SIZE = _('A number of at most 1,000,000,000,000 in size.')
+
+
+def sized(name, factor=False):
+    """The value is a number (`finite`) of a size the ingest can multiply; a factor is not 0 nor next to it either."""
+    size = Q(**{f'{name}__gte': -SIZE_MAX, f'{name}__lte': SIZE_MAX})
+    return size & (Q(**{f'{name}__gte': SIZE_MIN}) | Q(**{f'{name}__lte': -SIZE_MIN})) if factor else size
+
+
+def factor_size(value):
+    """`sized` for a factor, said at its field."""
+    if not SIZE_MIN <= abs(value) <= SIZE_MAX:
+        raise ValidationError(FACTOR_SIZE)
+
+
+def offset_size(value):
+    """`sized` for an offset, said at its field."""
+    if not abs(value) <= SIZE_MAX:
+        raise ValidationError(OFFSET_SIZE)
+
+
 def _address_rule():
     condition = ~Q(address_protocol__in=list(ADDRESS_KEYS))
     for protocol, keys in ADDRESS_KEYS.items():
@@ -87,8 +115,8 @@ class Channel(CodedMixin, AuditedModel):
         expression=ExpressionWrapper(Q(quantity__in=quantities.WATER_CODES), output_field=models.BooleanField()),
         output_field=models.BooleanField(), db_persist=True, verbose_name=_('Water quantity'))
     unit = models.CharField(_('Instrument unit'), max_length=20, blank=True)
-    unit_factor = models.FloatField(_('Unit factor'), default=1.0)
-    unit_offset = models.FloatField(_('Unit offset'), default=0.0)
+    unit_factor = models.FloatField(_('Unit factor'), default=1.0, validators=[factor_size])
+    unit_offset = models.FloatField(_('Unit offset'), default=0.0, validators=[offset_size])
     value_path = models.CharField(_('Value path'), max_length=200, blank=True)
     item_name = models.CharField(_('Item name'), max_length=200, blank=True)
     address_protocol = models.CharField(_('Protocol'), max_length=20, choices=Protocol.choices, default=Protocol.MQTT)
@@ -128,9 +156,10 @@ class Channel(CodedMixin, AuditedModel):
             models.CheckConstraint(condition=~Q(name=''), name='chk_sensors_channel_name',
                                    violation_error_message=_('Give the channel a name.')),
             models.CheckConstraint(condition=Q(quantity__in=quantities.CODES), name='chk_sensors_channel_quantity'),
-            models.CheckConstraint(condition=~Q(unit_factor=0) & finite('unit_factor'), name='chk_sensors_channel_unit_factor',
-                                   violation_error_message=_('The unit factor is a number other than 0.')),
-            models.CheckConstraint(condition=finite('unit_offset'), name='chk_sensors_channel_unit_offset'),
+            models.CheckConstraint(condition=sized('unit_factor', factor=True), name='chk_sensors_channel_unit_factor',
+                                   violation_error_message=FACTOR_SIZE),
+            models.CheckConstraint(condition=sized('unit_offset'), name='chk_sensors_channel_unit_offset',
+                                   violation_error_message=OFFSET_SIZE),
             models.CheckConstraint(condition=Q(fresh_heartbeats__gte=FRESH_HEARTBEATS_BOUNDS[0],
                                                fresh_heartbeats__lte=FRESH_HEARTBEATS_BOUNDS[1]),
                                    name='chk_sensors_channel_fresh_heartbeats'),
@@ -197,8 +226,8 @@ class Calibration(models.Model):
     channel = models.ForeignKey(Channel, on_delete=models.CASCADE, related_name='calibrations',
                                 verbose_name=_('Channel'))
     valid_from = models.DateTimeField(_('From'))
-    gain = models.FloatField(_('Gain'), default=1.0)
-    offset = models.FloatField(_('Offset'), default=0.0)
+    gain = models.FloatField(_('Gain'), default=1.0, validators=[factor_size])
+    offset = models.FloatField(_('Offset'), default=0.0, validators=[offset_size])
     performed_by = models.CharField(_('Calibrated by'), max_length=100, blank=True)
     note = models.CharField(_('Note'), max_length=300, blank=True)
     created_at = models.DateTimeField(_('Created at'), auto_now_add=True)
@@ -215,10 +244,11 @@ class Calibration(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['channel', 'valid_from'], name='uq_sensors_calibration_from',
                                     violation_error_message=_('The channel already has a calibration from this moment.')),
-            models.CheckConstraint(condition=~Q(gain=0) & finite('gain'), name='chk_sensors_calibration_gain',
-                                   violation_error_message=_('The gain is a number other than 0.')),
-            models.CheckConstraint(condition=finite('offset'), name='chk_sensors_calibration_offset'),
+            models.CheckConstraint(condition=sized('gain', factor=True), name='chk_sensors_calibration_gain',
+                                   violation_error_message=FACTOR_SIZE),
+            models.CheckConstraint(condition=sized('offset'), name='chk_sensors_calibration_offset',
+                                   violation_error_message=OFFSET_SIZE),
         ]
 
     def __str__(self):
-        return f'{self.valid_from:%Y-%m-%d %H:%M}: × {self.gain} + {self.offset}'
+        return f'{moment_name(self.valid_from)}: × {self.gain} + {self.offset}'

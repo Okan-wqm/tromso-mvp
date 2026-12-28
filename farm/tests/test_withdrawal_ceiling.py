@@ -27,16 +27,19 @@ from ..handling import check
 from ..health import withdrawal
 from ..models import Feed, HandlingAcknowledgement, WithdrawalAcknowledgement
 from ..stock import services as stock_services
-from .helpers import correction_window, going_on, may_record, role
+from .helpers import correction_window, going_on, logged, may_record, minimum_withdrawal, role
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 from .test_stock import make_unit
 
 
 class CeilingTestCase(HarvestInsideTestCase):
-    """T-01: batch A (the fixture's, 10 days). OLD: batch O, stocked 720 days ago in T-02."""
+    """T-01: batch A (the fixture's, 10 days). OLD: batch O, stocked 720 days ago in T-02. The platform has no minimum in
+    degree-days here: these are the tests of the days of rule 8, and no temperature is measured for most of them, which
+    the minimum (LAW-4) holds on for (farm/tests/test_withdrawal_minimum.py)."""
 
     def setUp(self):
         super().setUp()
+        self.enterContext(minimum_withdrawal(0))
         self.a = self.batch
         self.t3 = make_unit('T-03', self.hall)
         with correction_window(3650):
@@ -294,7 +297,7 @@ class CeilingMadeLongerTests(SettingTestCase):
             [('harvested', self.o.pk, harvest.pk, 'platform settings', f'treatment:{self.course.pk}'),
              ('held', self.o.pk, None, 'platform settings', f'treatment:{self.course.pk}')])
         entry = AuditLog.objects.get(entity_type='platform settings', severity='critical')
-        said = entry.changes['Withdrawal warnings acknowledged'][1]
+        said = logged(entry, 'Withdrawal warnings acknowledged')
         self.assertIn('lies inside this withdrawal (end unknown)', said)
         self.assertIn(self.again(self.o, 'T-02'), said)
         out = self.command()

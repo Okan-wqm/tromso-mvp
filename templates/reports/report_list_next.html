@@ -40,9 +40,9 @@
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="due-title">{% trans "Reports and notices due" %}</h2></div>
   <ul class="ui-list" role="list">
     {% for row in due %}<li class="ui-list-item"{% if row.overdue %} data-status="critical"{% endif %}>
-      <span class="ui-list-main"><span>{{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.event }}{% endif %}
+      <span class="ui-list-main"><span>{{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.about }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}
       · {% if row.deadline %}{{ row.deadline|date:"DATE_FORMAT" }}{% else %}{% trans "at once" %}{% endif %}</span>
-      <span class="ui-cell-sub">{% if row.report %}<a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif start_url %}<a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
+      <span class="ui-cell-sub">{% if row.report %}<a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif row.corrects and start_url %}<form method="post" action="{% url 'reports:report_correct' row.corrects.pk %}">{% csrf_token %}<button type="submit" class="ui-btn">{% trans "Start a correction" %}</button></form>{% elif start_url %}<a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
       {% if can_change and row.period %}· <a href="{% url 'reports:due_close' %}?{{ row.start_query|urlencode_query }}">{% trans "Close without filing" %}</a>{% endif %}</span></span>
       {% if row.overdue %}<span class="ui-list-meta">{% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="critical" text=overdue %}</span>{% endif %}
     </li>{% endfor %}
@@ -59,7 +59,7 @@
       <tbody>
         {% for line in lines %}
         <tr{% if line.status == "due" %} data-status="warning"{% endif %}>
-          <th scope="row">{% if line.place.pk and line.kind != "slaughter_planned" %}<a href="{% url 'farm:site_edit' line.place.pk %}">{{ line.place.name }}</a>{% else %}{{ line.place }}{% endif %}</th>
+          <th scope="row">{% if perms.farm.change_site and line.place.pk and line.kind != "slaughter_planned" %}<a href="{% url 'farm:site_edit' line.place.pk %}">{{ line.place.name }}</a>{% else %}{{ line.place }}{% endif %}</th>
           <td class="nowrap">{% if line.status == "due" %}{% blocktrans trimmed count count=line.count asvar said %}{{ count }} due{% plural %}{{ count }} due{% endblocktrans %}{% include "ui/_chip.html" with kind="warning" text=said %}{% elif line.status == "up_to_date" %}{% trans "Up to date" as said %}{% include "ui/_chip.html" with kind="ok" text=said %}{% else %}{% trans "Not due" as said %}{% include "ui/_chip.html" with kind="neutral" text=said %}{% endif %}</td>
           <td>{{ line.reason }}</td>
         </tr>
@@ -93,7 +93,7 @@
 {% if not_set_up %}
 <section class="ui-plate" data-span="12" aria-labelledby="setup-title">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="setup-title">{% trans "Not set up for reports" %}</h2></div>
-  <ul class="ui-list" role="list">{% for item in not_set_up %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span><a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a> · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</span></span></li>{% endfor %}</ul>
+  <ul class="ui-list" role="list">{% for item in not_set_up %}<li class="ui-list-item" data-status="warning"><span class="ui-list-main"><span>{% if perms.farm.change_site %}<a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a>{% else %}{{ item.site }}{% endif %} · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</span></span></li>{% endfor %}</ul>
 </section>
 {% endif %}
 
@@ -106,10 +106,10 @@
       </thead>
       <tbody>
         {% for report in objects %}
-        <tr{% if not report.submitted_at and report.deadline and today > report.deadline %} data-status="critical"{% endif %}>
+        <tr{% if report.overdue %} data-status="critical"{% endif %}>
           <th scope="row"><span class="ui-cell-strong"><a href="{% url 'reports:report_detail' report.pk %}">{{ report.get_kind_display }}</a></span><span class="ui-cell-sub">{{ report.site|default:report.facility }}{% if report.corrects_id %} · {% trans "a correction" %}{% endif %}</span></th>
           <td>{% if report.period %}{{ report.period.label }}{% else %}{{ report.occurred_on|date:"DATE_FORMAT" }}{% endif %}</td>
-          <td class="nowrap">{% if report.deadline %}{{ report.deadline|date:"DATE_FORMAT" }}{% if not report.submitted_at and today > report.deadline %} {% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="critical" text=overdue %}{% endif %}{% else %}{{ report.info.deadline_text }}{% endif %}</td>
+          <td class="nowrap">{% if report.deadline %}{% if not report.period %}{{ report.info.deadline_text }} · {% endif %}{{ report.deadline|date:"DATE_FORMAT" }}{% elif report.corrects_id %}{% blocktrans trimmed with day=report.corrects.submitted_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" %}Correction of a report filed on {{ day }}{% endblocktrans %}{% else %}{{ report.info.deadline_text }}{% endif %}{% if report.overdue %} {% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="critical" text=overdue %}{% endif %}</td>
           <td class="nowrap">{% if report.submitted_at %}{% include "ui/_chip.html" with kind="ok" text=report.status_display %}{% else %}{% include "ui/_chip.html" with kind="note" text=report.status_display %}{% endif %}{% if report.filed_late %} {% blocktrans trimmed count days=report.days_late asvar late_text %}{{ days }} day late{% plural %}{{ days }} days late{% endblocktrans %}{% include "ui/_chip.html" with kind="warning" text=late_text %}{% endif %}{% if report.submitted_at %}<span class="ui-cell-sub">{{ report.submitted_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" }}{% if report.reference %} · {{ report.reference }}{% endif %}</span>{% endif %}</td>
           <td class="ui-actions"><div class="ui-row-actions">
             {% if can_change and not report.submitted_at %}<a class="icon-button" href="{% url 'reports:report_edit' report.pk %}" aria-label="{% trans "Edit the report" %}" title="{% trans "Edit the report" %}">{% include "icons/_icon.html" with name="pencil" %}</a>{% endif %}

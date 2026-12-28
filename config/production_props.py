@@ -40,7 +40,7 @@ def _today(context, clock):
         units = ngettext('of %(total)s unit', 'of %(total)s units', stock['stocked']['of']) % {'total': stock['stocked']['of']}
         tiles += [_tile('stock-stocked', stock['stocked'], sub=units, source_=said),
                   _tile('stock-fish', fish, sub=batches, source_=said),
-                  _tile('stock-biomass', stock['biomass'], source_=said)]
+                  _tile('stock-biomass', stock['biomass'], sub=stock['biomass'].get('sub'), source_=said)]
     if feeding:
         said = _('Feeding records at %(clock)s') % {'clock': clock}
         tiles += [_tile('feed-today', feeding['today'], sub=feeding['today'].get('sub'), source_=said),
@@ -144,7 +144,8 @@ def _attention(context, clock):
     reports = {'href': upcoming['url'], 'label': _('Regulatory reports')} if upcoming else None
     for index, row in enumerate((upcoming or {}).get('late', ())):
         rows.append(_row(f'late-{index}', 'report', {'kind': 'warning', 'text': _('Overdue')}, _report(row),
-                         _('Due %(date)s') % {'date': formats.date_format(row.deadline, 'DATE_FORMAT')}, reports))
+                         _('Due %(date)s') % {'date': formats.date_format(row.deadline, 'DATE_FORMAT')} if row.deadline
+                         else _('Due at once'), reports))
     for index, row in enumerate((upcoming or {}).get('at_once', ())):
         rows.append(_row(f'once-{index}', 'notice', {'kind': 'warning', 'text': _('Due at once')},
                          f'{_kind(row)}, {row.place}', _('A notice is filed at once: it has no later deadline.'),
@@ -172,7 +173,6 @@ def _attention(context, clock):
                                                         water['more']) % {'count': water['more']}}
     return {
         'title': _('Needs attention'),
-        'safety': _('Nobody is alerted: critical values are shown here, not sent.') if water else None,
         'failed': _('The live sensor values could not be read: the values below come from the water samples only.')
         if water and water.get('sensors_failed') else None,
         'rows': rows, 'more': more,

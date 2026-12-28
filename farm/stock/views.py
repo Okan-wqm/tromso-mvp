@@ -22,29 +22,33 @@ from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils import formats
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
 from core import already, dialogs, navigation, sealing
+from core.find import matches
 from core.ui import is_next
+from core.confirmed import ChangedMeanwhile
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
+from core.templatetags.dates import company_clock
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
-from ..health import read as health_read, views as health_views
+from ..health import arrival, read as health_read, views as health_views
 from ..forms.stock import (
-    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
+    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
-from .. import placements
+from .. import placements, words
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, StockMovement, StockOperation, Tank
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
-from . import read, services
+from . import again, read, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -59,16 +63,18 @@ def _params(request):
     return {key: request.GET.get(key, '').strip() for key in (*FILTERS, 'unit')}
 
 
-def page_url(params, **changes):
-    """The page with these filters (and drawer), one or more of them changed; empty ones left out."""
-    merged = {**params, **changes}
-    query = urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'unit')})
-    return reverse('farm:production_units') + (f'?{query}' if query else '')
+def _kept(params, **changes):
+    return {key: value for key, value in {**params, **changes}.items() if value and key in (*FILTERS, 'unit')}
 
 
 def _query(params, **changes):
-    merged = {**params, **changes}
-    return urlencode({key: value for key, value in merged.items() if value and key in (*FILTERS, 'unit')})
+    return urlencode(_kept(params, **changes))
+
+
+def page_url(params, **changes):
+    """The page with these filters (and drawer), one or more of them changed; empty ones left out."""
+    query = _query(params, **changes)
+    return reverse('farm:production_units') + (f'?{query}' if query else '')
 
 
 def _place():
@@ -106,7 +112,7 @@ def _matches(unit, stock, params, sealed=False):
             for batch in (share.batch for share in stock.shares):
                 words += [batch.code, batch.name, batch.species.common_name, batch.species.local_name,
                           batch.species.scientific_name]
-        return any(query.lower() in word.lower() for word in words if word)
+        return matches(query, *words)
     return True
 
 
@@ -145,12 +151,12 @@ def production_units(request):
     if NO_SITE in sites:
         site_options.append((NO_SITE, sites[NO_SITE]))
     kinds_present = {unit.kind for unit in units}
-    biomass = sum((stock[unit.pk].biomass_kg for unit in shown if unit.pk in stock), start=0)
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
     feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
     # density and capacity at the estimate (REVIEW-06-08 M2), the one reader for the list and the drawer, computed as the
     # system for everyone who may see the stock (H1 of REVIEW-1 of core-fixes-5)
     feeding_read.with_estimates(stock, user=request.user)
+    biomass, estimated = read.held_together(stock[unit.pk] for unit in shown if unit.pk in stock)
     water = water_views.unit_water(request.user, shown)
     withdrawals = check.in_force_now([unit for unit in shown if unit.pk in stock])
     chips = placements.of(shown, request.user)
@@ -162,7 +168,7 @@ def production_units(request):
                'selected': unit is drawer_unit, 'sealed': unit.pk in sealed,
                'href': page_url(params, unit=str(unit.pk)), 'takes_fish': takes_fish(unit) and unit.pk not in sealed}
               for unit in shown],
-        biomass=biomass,
+        biomass=biomass, biomass_estimated=estimated,
         count_line=ngettext('%(count)d unit', '%(count)d units', len(shown)) % {'count': len(shown)},
         show_feeding=request.user.has_perm(feeding_views.VIEW),
         show_water=request.user.has_perm(water_views.VIEW), water_critical=water_views.critical_count(water),
@@ -227,9 +233,14 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
                    if feeding else {})
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
     history = []
+    # a voided one is entered again in its place (farm/stock/again.py), while its day may still be dated
+    entered_again = again.links([operation for operation in operations if operation.date >= earliest],
+                                _kept(params, unit=str(unit.pk)),
+                                request.user.has_perm(services.OPENING_PERM)) if can_record and not sealed else {}
     for operation in operations:
         lines = list(operation.movements.all())
         history.append({
+            'again_url': entered_again.get(operation.pk, ''),
             'operation': operation, 'lines': lines, 'record': getattr(operation, 'harvest_record', None),
             'escape': getattr(operation, 'escape_record', None),
             'delivery': getattr(operation, 'delivery_record', None),
@@ -322,6 +333,8 @@ def stock_input(request):
     kwargs = {'form_kwargs': _unit_choices(stockable_units()), 'prefix': 'units'}
     heading = (_('Stock unit %(unit)s') % {'unit': preselected.code} if preselected and
                takes_fish(preselected) else _('New batch'))
+    stopped = health_read.movement_warnings([preselected] if preselected else stockable_units(), request.user)
+    replaced = again.asked(request, 'input')
     if request.method == 'POST':
         form = BatchInputForm(request.POST)
         rows = InputLineFormSet(request.POST, **kwargs)
@@ -341,13 +354,16 @@ def stock_input(request):
                     'batch': batch.code, 'count': number(form.cleaned_data['count']),
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, _back(request, lines[0][0]))
-        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
-                                                                       back_url=_back(request)), refused=True)
+        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
+                                                                       replaced=replaced, back_url=_back(request)), refused=True)
     form = BatchInputForm(unit=preselected)
     initial = [{'unit': preselected.pk}] if preselected and takes_fish(preselected) else []
+    if replaced is not None:
+        said, initial = again.initial(replaced)
+        form.initial.update(said)
     rows = InputLineFormSet(initial=initial, **kwargs)
-    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
-                                                                   back_url=_back(request)))
+    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
+                                                                   replaced=replaced, back_url=_back(request)))
 
 
 def _is_uuid(value):
@@ -494,7 +510,8 @@ def _plan(request, unit, form_class):
 def record_operation(request, pk, kind):
     """An operation on the fish of one unit: mortality, a weighing, a transfer or split, a grading, a cull,
     a harvest. A transfer and a grading list the units the fish go into as rows (any unit that takes
-    fish but this one). A harvest or a transfer recorded from a plan (`?plan=`) starts from it and fulfils it."""
+    fish but this one). A harvest or a transfer recorded from a plan (`?plan=`) starts from it and fulfils it. One that
+    enters a voided operation again (`?replaces=`, farm/stock/again.py) starts from what that one said."""
     if kind not in OPERATIONS:
         raise Http404
     unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=pk)
@@ -507,11 +524,15 @@ def record_operation(request, pk, kind):
     if form_class is HarvestForm:
         present = [share for share in present if not share.cleaner]      # cleaner fish are culled, not harvested
     plan = _plan(request, unit, form_class)
+    withheld = bool(read.withheld([unit]))
+    replaced = again.asked(request, kind, unit)
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       window_days=correction_window_days())
-    if not present:
-        # No fish now and none on a day that may still be dated: said, on a GET and on a POST alike (a POST saves
-        # nothing, and says so with a refusal's status).
+                       replaced=replaced, window_days=correction_window_days(), withheld=withheld,
+                       stopped=health_read.movement_warnings([unit], request.user) if issubclass(form_class, DiseaseAsked)
+                       else ())
+    if not present or (withheld and request.method == 'GET'):
+        # No fish now and none on a day that may still be dated, or fish whose data the person may not read: said, on a
+        # GET and on a POST alike (a POST saves nothing, and says so with a refusal's status).
         response = dialogs.page(request, 'farm/stock_operation.html', context)
         if request.method == 'POST':
             response.status_code = 422
@@ -549,6 +570,9 @@ def record_operation(request, pk, kind):
         form.initial['batch'] = request.GET['batch']
     planned_leg = plan is not None and plan.destination_unit_id
     initial = [{'unit': plan.destination_unit_id, 'count': plan.planned_count}] if planned_leg else []
+    if replaced is not None:
+        said, initial = again.initial(replaced)         # what the voided one said, to be put right
+        form.initial.update(said)
     rows = form_class.rows(initial=initial, **row_kwargs) if form_class.rows else None
     return dialogs.page(request, 'farm/stock_operation.html', {**context, 'form': form, 'rows': rows,
                                                               'estimate': _estimate(unit, form, request.user)})
@@ -584,7 +608,7 @@ def _estimate(unit, form, user):
     [counted] = (feeding_read.counts_shown(user, share.counted_feedings) if share.blind_days or share.outside_days
                  else [True])
     return {'day': day, 'estimated_g': share.start_g, 'since': share.measured_on,
-            'blind_said': blind_said(share.blind_days, counted),
+            'blind_said': blind_said(share.blind_days, counted, share.blind_on),
             # 8-G1, as every page that shows it (REVIEW-1 of core-fixes-4, L3)
             'outside_said': outside_said(share.outside_days, counted),
             'days': (day - share.measured_on).days if share.measured_on else None, 'entered_g': entered,
@@ -594,18 +618,24 @@ def _estimate(unit, form, user):
 
 @permission_required(RECORD, raise_exception=True)
 def batch_details(request, pk):
-    """A batch's year class and whether its fish are farmed or wild-caught, for fish stocked before the reports asked
-    for them (who may record stock may give them; logged on the batch)."""
+    """A batch's year class, whether its fish are farmed or wild-caught and whether they were given medicine before they
+    came, for fish stocked before these were asked for (who may record stock may give them; logged on the batch)."""
     batch = get_object_or_404(Batch.objects.select_related('species'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     context = _context(batch=batch, heading=_('Batch details: %(batch)s') % {'batch': batch.code},
+                       came=arrival.came(batch)[0], given=arrival.rows(batch),
                        back_url=_back(request, unit))
     if request.method == 'POST':
         form = BatchDetailsForm(request.POST, instance=batch)
         if form.is_valid():
             try:
                 form.save(request.user)
+            except ChangedMeanwhile as crossed:
+                # corrected by someone else since the dialog opened: the dialog again with their version (STK-8), as an
+                # edit of any record is (core.crud)
+                messages.error(request, crossed.message)
+                return done(request, request.get_full_path())
             except ValidationError as error:
                 form.add_service_error(error)
             else:
@@ -617,13 +647,17 @@ def batch_details(request, pk):
 
 @permission_required(VOID, raise_exception=True)
 def void_operation(request, pk):
-    """Voids an operation, with the reason."""
-    operation = get_object_or_404(StockOperation, pk=pk)
+    """Voids an operation, with the reason. One voided already, by someone else at the same moment or by the person's own
+    void whose answer was lost, says who voided it, when and why, on the page it goes back to (STK-V1)."""
+    operation = get_object_or_404(StockOperation.all_objects.select_related('deleted_by', 'escape_record',
+                                                                            'opening_balance'), pk=pk)
     lines = list(operation.movements.select_related('unit', 'batch'))
     chosen = _params(request)['unit']
     unit = Tank.all_objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     context = _context(operation=operation, lines=lines, heading=_('Void operation'),
                        back_url=_back(request, unit))
+    if operation.is_deleted:
+        return _voided_already(request, operation, _back(request, unit))
     if request.method == 'POST':
         form = StockVoidForm(request.POST)
         if form.is_valid():
@@ -632,31 +666,45 @@ def void_operation(request, pk):
                               withdrawal_ack=form.cleaned_data['withdrawal_ack'],
                               ack=form.cleaned_data['over_capacity_ack'], size_mix_ack=form.cleaned_data['size_mix_ack'])
             except ValidationError as error:
+                operation.refresh_from_db()
+                if operation.is_deleted:                    # someone else's void was the first of the two
+                    return _voided_already(request, operation, _back(request, unit))
                 form.add_service_error(error)
             else:
                 messages.success(request, _('%(operation)s of %(date)s voided.') % {
-                    'operation': operation.get_kind_display(), 'date': services.shown_date(operation.date)})
+                    'operation': operation.kind_label(), 'date': services.shown_date(operation.date)})
                 return done(request, _back(request, unit))
         return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/stock_void.html', {**context, 'form': StockVoidForm()})
 
 
+def _voided_already(request, operation, back):
+    messages.warning(request, _('%(operation)s of %(date)s was voided already by %(name)s, %(moment)s: “%(reason)s”. '
+                                'Nothing more was changed.') % {
+        'operation': operation.kind_label(), 'date': services.shown_date(operation.date),
+        'name': operation.deleted_by.get_username() if operation.deleted_by else _('system'),
+        'moment': formats.date_format(company_clock(operation.deleted_at), 'DATETIME_FORMAT'),
+        'reason': operation.void_reason})
+    return done(request, back)
+
+
 def overview_tiles(user, units=None, stock=None):
     """The production overview's stock figures: units with fish, fish (with the number of batches they are in), biomass
-    (for people who may read the stock). `units` and `stock`: the read already made (`overview`)."""
+    (for people who may read the stock), at the estimate as Production units shows it, and said so (STK-5). `units` and
+    `stock`: the read already made (`overview`)."""
     if not user.has_perm(VIEW):
         return []
     units = list(Tank.objects.all()) if units is None else units
     stock = read.stock_of(units) if stock is None else stock
+    biomass, estimated = read.held_together(feeding_read.with_estimates(stock).values())
     url = reverse('farm:production_units')
     return [
         {'key': 'stocked', 'label': _('Stocked units'), 'count': len(stock), 'of': len(units),
          'url': f'{url}?occupancy={STOCKED}'},
         {'key': 'fish', 'label': _('Fish'), 'count': fish(sum(item.count for item in stock.values())), 'url': url,
-         'batches': len({share.batch.pk for item in stock.values() for share in item.shares})},
-        {'key': 'biomass', 'label': _('Biomass'),
-         'count': tonnes(sum((item.biomass_kg for item in stock.values()), start=0)),
-         'url': url},
+         'batches': len({batch.pk for item in stock.values() for batch in item.batches})},     # those fish's alone
+        {'key': 'biomass', 'label': _('Biomass'), 'count': tonnes(biomass), 'url': url,
+         'sub': words.ESTIMATED_SINCE if estimated else None},
     ]
 
 

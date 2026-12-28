@@ -22,7 +22,7 @@ from ..models import HandlingAcknowledgement, HandlingPlanItem
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
 from ..templatetags import health as health_tags
-from .helpers import role
+from .helpers import logged, role
 from .test_harvest import HARVEST_KEEPER
 from .test_harvest_inside_withdrawal import HarvestInsideTestCase
 
@@ -110,14 +110,14 @@ class EveryPageTests(HarvestInsideTestCase):
         fingerprint = self.client.get(url).context['form'].handling.fingerprint
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(), 'count': '100',
                 'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '', 'handling_ack': fingerprint,
-                'purpose': 'destruction'}                    # not for food (11-G4)
+                'purpose': 'destruction', 'loss_reason': 'sick'}         # not for food (11-G4)
         self.assertEqual(self.client.post(url, data).status_code, 302)
         row = HandlingAcknowledgement.objects.get()
         self.assertEqual((row.warning, row.withdrawal_until), ('withdrawal', self.first_free))   # the first free day
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(row.operation_id))
-        logged = entry.changes['Handling warnings acknowledged'][1]
-        self.assertIn(f'medicine withdrawal of {self.batch.code}: {self.words}.', logged)
-        self.assertNotIn('until', logged.split('Salmosan')[0])
+        kept = logged(entry, 'Handling warnings acknowledged')
+        self.assertIn(f'medicine withdrawal of {self.batch.code}: {self.words}.', kept)
+        self.assertNotIn('until', kept.split('Salmosan')[0])
         out = io.StringIO()
         call_command('check_withdrawal', stdout=out)
         iso = f'harvest from {self.first_free.isoformat()}'

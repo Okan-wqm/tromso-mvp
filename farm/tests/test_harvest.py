@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from core import access, database, elapsed, navigation, softdelete
+from core.island_props import props_of
 from core.models import AuditLog, Profile
 
 from ..feeding.read import LastFed, fed_moment, last_fed_at
@@ -26,7 +27,7 @@ from ..models import (
 )
 from ..models.site import zone_of
 from ..stock import integrity, services
-from .helpers import WINDOW_WAY_OUT, correction_window, make_facility, point_of, role
+from .helpers import WINDOW_WAY_OUT, correction_window, logged, make_facility, point_of, role
 from .test_feeding import FeedingTestCase
 from .test_protocols import ProtocolTestCase
 from farm import withdrawal_gate
@@ -51,14 +52,16 @@ def provider(*blocks):
 
 
 class HarvestTestCase(FeedingTestCase):
-    """10,000 salmon of 50 g in T-01 (500 kg), stocked 20 days ago; the starting rules of migration 0017."""
+    """10,000 salmon of 50 g in T-01 (500 kg), stocked 20 days ago; the starting rules of migration 0017. A health provider
+    that holds nothing (`provider()`): with none registered a harvest for food is refused, the withdrawal not checked
+    (core-fixes-6a-2 B5); the tests of that case say `no_provider()` themselves."""
 
     def setUp(self):
         super().setUp()
         self.user.groups.add(role('Harvest keeper', *HARVEST_KEEPER))
         self.facility = make_facility()
         self.boat = Supplier.objects.create(name='Brønnbåt AS', code='BB', supplies=['transport'])
-        patcher = no_provider()
+        patcher = provider()
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -83,7 +86,9 @@ class HarvestTestCase(FeedingTestCase):
 
 
 # ---- the handling check ---------------------------------------------------------------------------------
-class FastingTests(HarvestTestCase):
+class FastingTests(FrozenClock, HarvestTestCase):
+    NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+
     def test_the_starting_rules_are_written_with_their_sources(self):
         self.assertEqual(sorted(HandlingRule.objects.filter(species__isnull=True).values_list('kind', 'min_fasting_hours')),
                          [('grading', 24), ('harvest', 72), ('transport', 24), ('treatment', 24)])
@@ -164,8 +169,9 @@ class FastingTests(HarvestTestCase):
 
 class WithdrawalTests(HarvestTestCase):
     def test_with_no_provider_it_is_not_checked_and_said(self):
-        result = self.assess()
-        self.assertIsNone(withdrawal.blocks(self.t1, self.today))
+        with no_provider():
+            result = self.assess()
+            self.assertIsNone(withdrawal.blocks(self.t1, self.today))
         self.assertIn('Medicine withdrawal not checked: the health records are not in yet.', result.notes)
         self.assertEqual(result.warnings, [])
 
@@ -248,8 +254,8 @@ class AcknowledgementTests(HarvestTestCase):
         self.assertEqual((rows[0].kind, rows[0].operation.created_by), ('harvest', self.user))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn('Not suitable for harvest — medicine withdrawal of', entry.changes['Handling warnings acknowledged'][1])
-        self.assertIn('the harvest rule asks for 72 h.', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn('Not suitable for harvest — medicine withdrawal of', logged(entry, 'Handling warnings acknowledged'))
+        self.assertIn('the harvest rule asks for 72 h.', logged(entry, 'Handling warnings acknowledged'))
         stocked = AuditLog.objects.get(entity_type='stock operation', action='create', changes__Operation=[
             None, {'msgid': 'Stocking'}])
         self.assertEqual(stocked.severity, 'normal')
@@ -370,7 +376,7 @@ class HarvestRecordTests(HarvestTestCase):
         form = self.client.get(url)
         self.assertContains(form, 'Round weight (kg)')
         self.assertEqual(list(form.context['form'].fields['facility'].queryset), [self.facility])
-        self.assertContains(form, 'Medicine withdrawal not checked: the health records are not in yet.')
+        self.assertContains(form, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(),
                 'count': '10000', 'measured_weight_kg': '520', 'facility': str(self.facility.pk),
                 'transport': str(self.boat.pk), 'vessel': 'MS Ronja', 'notes': ''}
@@ -472,7 +478,7 @@ class PlanItemTests(HarvestTestCase):
         form = self.client.get(reverse('farm:handlingplanitem_create'), {'kind': 'harvest', 'unit': self.t1.pk,
                                                                          'planned_count': '9000'})
         self.assertEqual((form.context['form']['unit'].value(), form.context['form']['planned_count'].value()),
-                         (str(self.t1.pk), '9000'))
+                         (str(self.t1.pk), 9000))
         self.assertNotIn('destination_unit', form.context['form'].fields)
         response = self.client.post(reverse('farm:handlingplanitem_create'), self.data())
         item = HandlingPlanItem.objects.get()
@@ -747,8 +753,8 @@ class PurgingTests(PurgingBase):
                          ('fasting', Decimal('78.0'), None, Decimal('33.0'), Decimal('60.0'), 'harvest'))
         entry = AuditLog.objects.get(entity_type='stock operation', action='create', entity_id=str(operation.pk))
         self.assertEqual(entry.severity, 'critical')
-        self.assertIn('33 degree-days before', entry.changes['Handling warnings acknowledged'][1])
-        self.assertIn('the harvest rule asks for 60 degree-days.', entry.changes['Handling warnings acknowledged'][1])
+        self.assertIn('33 degree-days before', logged(entry, 'Handling warnings acknowledged'))
+        self.assertIn('the harvest rule asks for 60 degree-days.', logged(entry, 'Handling warnings acknowledged'))
 
     def test_the_shape_of_a_fasting_row_with_degree_days_is_a_database_check(self):
         operation = self.harvest()
@@ -977,7 +983,7 @@ class EarliestTests(PurgingBase):
 
     def test_the_texts_are_in_turkish_and_norwegian(self):
         self.addCleanup(translation.activate, 'en')
-        words = {'tr': ('En erken uygun hasat tarihi: ', 'İlaç bekleme süresi belirler: ',
+        words = {'tr': ('En erken uygun hasat tarihi: ', 'İlaç arınma süresi belirler: ',
                         'Arındırma belirler: yemleme en geç '),
                  'nb': ('Tidligste egnede høstedato: ', 'Tilbakeholdelsestiden avgjør: høsting fra ',
                         'Rensingen avgjør: fôringen må stoppe senest ')}
@@ -1130,6 +1136,24 @@ class ForecastTests(HarvestTestCase):
         self.assertContains(self.client.get(reverse('farm:productionplan_list')), 'at 10.0 °C held')
         HandlingPlanItem.objects.create(kind='transport', date=self.day(-5), unit=self.t1, batch=self.batch)
         self.assertEqual(self.row()["forecast"].day, self.day(-11))          # its fast: the day before and the day
+
+    def test_a_target_reached_today_names_todays_temperature_and_its_age(self):
+        """HRP-8: the plan ends today, so no temperature is held; it printed "at  °C held". 50 g grow to 50.5 g today."""
+        ProtocolTestCase.assign(self, self.protocol, unit=self.t1)
+        ProtocolTestCase.water(self, '10')
+        ProductionPlan.objects.filter(pk=self.plan.pk).update(target_weight_g=Decimal('50.3'))
+        growth = reverse('farm:production_plan', args=[self.t1.pk, self.batch.pk])
+        row = self.row()
+        self.assertEqual((row['forecast'].day, row['forecast'].held), (self.today, None))
+        self.assertEqual(row['forecast_said']['lines'][0],
+                         f'target on {services.shown_date(self.today)}, at today’s measured 10.0 °C')
+        self.assertContains(self.client.get(growth), 'Today at the unit’s measured 10.0 °C, as the meal board feeds it.')
+        page = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'}).content.decode()
+        self.assertIn('10.0 °C, measured', props_of(page, 'list-page')['table']['rows'][0]['cells']['feed']['sub'])
+        with withdrawal_gate.opened('test fixture: the sample grows old'):
+            WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
+        said = self.row()['forecast_said']['lines']
+        self.assertTrue(any('(9 days old)' in line for line in said), said)
 
     def test_it_stops_where_the_ration_stops_and_says_why(self):
         self.assertEqual(self.row()['forecast'].why, 'No protocol is assigned to these fish.')

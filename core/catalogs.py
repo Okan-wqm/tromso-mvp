@@ -20,7 +20,7 @@ from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po, write_po
 from django.conf import settings
 from django.template.base import Origin
-from django.utils.translation import templatize, to_locale
+from django.utils.translation import gettext_noop, templatize, to_locale
 
 # What Django's makemessages looks for, in Babel's keyword notation (the argument positions).
 KEYWORDS = {
@@ -30,6 +30,8 @@ KEYWORDS = {
     'npgettext': ((1, 'c'), 2, 3), 'npgettext_lazy': ((1, 'c'), 2, 3),
 }
 TRANSLATOR_COMMENT = 'Translators:'
+# Django's own texts its Norwegian catalog lacks: translated in ours, which Django asks before its own.
+DJANGOS_OWN = (gettext_noop('- Select an option -'),)          # a plain choice field's empty choice
 # Code that never shows text to people: build output, dependencies, migrations, the catalogs themselves.
 SKIPPED_DIRECTORIES = {'node_modules', 'static', 'locale', 'migrations'}
 PROJECT = 'balik-ciftligi'

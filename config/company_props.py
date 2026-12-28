@@ -7,9 +7,11 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, ngettext
 
+from core import ui
 from core.dates import company_zone
 from core.formprops import by, when
 from farm.templatetags.stock import fish as whole, kilos, tonnes
+from farm.words import ESTIMATED_SINCE
 
 from .company import overview
 
@@ -33,8 +35,8 @@ def upcoming_props(upcoming):
                       'link': {'href': upcoming['duties_url'], 'label': _('Outside this system')}})
     for index, row in enumerate(upcoming['rows']):
         parts = [str(ReportKind(row.kind).label), str(row.place), *([str(row.period.label())] if row.period else [])]
-        sub = ([formats.date_format(row.deadline, 'DATE_FORMAT'), *([_('Overdue')] if row.overdue else [])]
-               if row.deadline else [_('at once')])
+        sub = [formats.date_format(row.deadline, 'DATE_FORMAT') if row.deadline else _('at once'),
+               *([_('Overdue')] if row.overdue else [])]
         items.append({'key': f'row-{index}', 'status': 'critical' if row.overdue else None, 'text': ' · '.join(parts),
                       'sub': sub, 'link': None})
     if upcoming['rows']:
@@ -83,7 +85,7 @@ def _water_chip(water, now):
     return {'kind': 'ok', 'text': _('OK')}
 
 
-def _tiles(found, now):
+def _tiles(user, found, now):
     tiles = []
     sites, alarms, people, reports, messages = (found[key] for key in ('sites', 'alarms', 'people', 'reports', 'messages'))
     if sites is not None:
@@ -94,7 +96,9 @@ def _tiles(found, now):
             units = sum(row['units_stocked'] for row in stocked)
             tiles.append({'key': 'biomass', 'label': _('Biomass'),
                           'figure': tonnes(sum(row['biomass_kg'] for row in stocked)),
-                          'sub': count_of(ngettext('%(count)s unit stocked', '%(count)s units stocked', units), units),
+                          'sub': ' · '.join([
+                              count_of(ngettext('%(count)s unit stocked', '%(count)s units stocked', units), units),
+                              *([str(ESTIMATED_SINCE)] if any(row['estimated'] for row in stocked) else [])]),
                           'source': _('Stock ledger · %(time)s') % {
                               'time': formats.time_format(timezone.localtime(now, company_zone()), 'TIME_FORMAT')},
                           'href': reverse('farm:production_units')})
@@ -109,8 +113,8 @@ def _tiles(found, now):
                       'sub2': ' · '.join(units_said(found)) or None})
     if people is not None:
         tiles.append({'key': 'on_site', 'label': _('On site now'), 'figure': whole(people['on_site']),
-                      'href': reverse('hr:today'), 'sub': _('Everyone clocked in, all teams'),
-                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['on_site_by_site'].items()) or None})
+                      'href': ui.url_open(user, *ui.TODAY) or None, 'sub': _('Everyone clocked in, all teams'),
+                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['board'].split_sites) or None})
     if reports is not None:
         late = len(reports['late']) + len(reports['late_duties'])
         tiles.append({'key': 'reports', 'label': _('Reports due'), 'figure': whole(reports['count']),
@@ -233,16 +237,17 @@ def _people(people):
 
 
 def _feed(feed):
+    from inventory.templatetags.inventory import cover_base
     rows = []
     for row in feed['rows']:
-        short = next(((location, level) for location, item, _quantity, level in feed['low']
-                      if location.site_id == row.site.pk and item.pk == row.item.pk), None)
+        short = [_('%(location)s, below the reorder level of %(level)s') % {'location': location.code, 'level': kilos(level)}
+                 for location, item, _quantity, level in feed['low']
+                 if location.site_id == row.site.pk and item.pk == row.item.pk]
         rows.append({'key': f'{row.site.pk}-{row.item.pk}', 'item': str(row.item), 'site': row.site.name,
                      'onHand': kilos(row.on_hand),
                      'cover': formats.number_format(row.cover_days, 1, use_l10n=True) if row.cover_days is not None else None,
                      'status': 'warning' if short else None,
-                     'note': _('%(location)s, below the reorder level of %(level)s') % {
-                         'location': short[0].code, 'level': kilos(short[1])} if short else None})
+                     'note': ' · '.join(text for text in (cover_base(row), *short) if text) or None})
     return {'title': _('Feed on hand'), 'link': {'href': reverse('inventory:storage'), 'label': _('Storage')},
             'columns': {'item': _('Site · item'), 'onHand': _('On hand'), 'cover': _('Days of cover')},
             'rows': rows, 'none': '—', 'empty': _('Nothing on hand') if not rows else None}
@@ -266,7 +271,7 @@ def _activity(entries):
             'critical': _('Critical'),
             'entries': [{'key': str(entry.pk), 'action': str(entry.get_action_display()),
                          'critical': entry.severity == 'critical',
-                         'record': f'{str(entry.shown_type())[:1].upper()}{str(entry.shown_type())[1:]} · {entry.entity_label}',
+                         'record': f'{str(entry.shown_type())[:1].upper()}{str(entry.shown_type())[1:]} · {entry.shown_label()}',
                          'by': by(entry.user_name), 'when': when(entry.created_at)}
                         for entry in entries],
             'empty': _('Nothing recorded yet.') if not entries else None}
@@ -290,10 +295,12 @@ def overview_props(user, moment=None):
     return {
         'today': {'title': _('Company today'),
                   'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(now), 'zone': found['zone']},
-                  'tiles': _tiles(found, now)},
+                  'tiles': _tiles(user, found, now)},
         'sites': _sites(user, found['sites'], now) if found['sites'] is not None else None,
         'alarms': _alarms(found['alarms']) if found['alarms'] is not None else None,
-        'people': _people(found['people']) if found['people'] is not None else None,
+        # the office's people, for who may open their page: a person whose HR is all in Production sees none of them, and
+        # the plate said 0 planned and led to a page that refused them (COR-7); the on-site tile above counts everyone
+        'people': _people(found['people']) if found['people'] is not None and ui.may_open(user, 'hr:today') else None,
         'upcoming': upcoming_props(found['reports']),
         'feed': _feed(found['feed']) if found['feed'] is not None else None,
         'messages': _messages(found['messages']) if found['messages'] is not None else None,

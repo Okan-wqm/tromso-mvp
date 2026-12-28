@@ -5,7 +5,8 @@ treatment; one handed back to the pharmacy is written off, who received it said)
 by the platform setting's days. The feed-only readers (the feed plan, days of cover) never see it.
 
 The medicine is received through the delivery dialog where a rule is the page's, so that without the code the tests fail
-on what they assert (the dialog refuses an unknown product), not on a missing argument."""
+on what they assert (the dialog refuses an unknown product), not on a missing argument. (test_medicine_midnight.py calls
+the service itself: without the code it errors on the keyword; REVIEW-slice1 N2.)"""
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -132,8 +133,65 @@ class ItemTests(MedicineFixtures):
         item = services.item_for(self.feed, self.user)
         self.assertEqual((item.feed, item.medicine, item.unit, item.category), (self.feed, None, 'kg', 'feed'))
 
+    def retired(self):
+        """The medicine stocked in kg by mistake, voided, then delivered in L: the kg item retired (L4); its lot."""
+        wrong = self.stock(unit='kg')
+        first, lot = self.item(), self.medicine_lot()
+        services.void(self.user, wrong, 'Typed in kg, it is a liquid')
+        self.stock()
+        first.refresh_from_db()
+        self.assertTrue(first.is_deleted)
+        return first, lot
+
+    def test_nothing_is_written_on_a_retired_item(self):
+        # REVIEW-slice1 L2: a writer that found the item before it was retired (a race) is refused once it holds the
+        # item's lock, with plain text, before anything of the lot is read
+        _first, lot = self.retired()
+        with self.assertRaises(ValidationError) as caught:
+            services.write_off(self.user, location=self.cabinet, lot=lot, day=self.day(1), quantity=D('0.1'),
+                               reason='damaged')
+        self.assertEqual(caught.exception.message_dict, {'__all__': [
+            'The store’s record of Test Florfenicol changed meanwhile: send it again.']})
+
+    def test_a_refused_delivery_leaves_the_item_as_it_was(self):
+        # REVIEW-slice1 L3: the retire and the new item belong to the delivery, and go with its refusal
+        delivered = self.stock()
+        services.void(self.user, delivered, 'Wrong supplier')
+        item = self.item()
+        response = self.post_delivery([self.row(unit='kg')], supplier=self.mill)       # the mill supplies no medicine
+        self.assertContains(response, 'Feed mill AS (FM) is not a supplier of medicines and vaccines', status_code=422)
+        item.refresh_from_db()
+        self.assertEqual((item.is_deleted, item.unit, self.item().pk), (False, 'l', item.pk))
+        self.assertEqual(InventoryItem.all_objects.filter(medicine=self.medicine).count(), 1)
+        self.assertFalse(AuditLog.objects.filter(entity_type='inventory item', action=AuditLog.Action.DELETE).exists())
+
+    def test_a_retired_item_says_so_and_only_its_service_writes_it(self):
+        # REVIEW-slice1 N3 and N4: the Movements filter lists both items of the medicine, the retired one said so; the
+        # admin's restore would bring back an item whose lines are all voided, beside the live one
+        from core import softdelete
+        first, _lot = self.retired()
+        self.assertEqual((str(first), str(self.item())), ('Test Florfenicol (retired, kg)', 'Test Florfenicol'))
+        with self.assertRaises(ValidationError):
+            softdelete.restore(first, self.user)
+        first.refresh_from_db()
+        self.assertTrue(first.is_deleted)
+
+    def test_a_stocked_medicine_is_not_deleted(self):
+        # REVIEW-slice1 L8: the item's link to its medicine holds it (PROTECT), said by the delete plan
+        from core.softdelete import plan_delete
+        self.stock()
+        self.assertEqual(plan_delete(self.medicine).blockers, ['1 inventory item still belongs to it.'])
+
 
 class LotTests(MedicineFixtures):
+    def test_a_month_only_expiry_label_means_its_last_day(self):
+        # REVIEW-slice1 L5 (SPEC 2.3): "EXP 03/2027" is typed as 31.03.2027, never 01.03.2027 (a month early)
+        from ..forms import FoundLotForm, ReceiptLineForm
+        said = 'A label with a month only (EXP 03/2027): its last day, 31.03.2027.'
+        for form in (ReceiptLineForm, FoundLotForm):
+            with self.subTest(form=form.__name__):
+                self.assertEqual(str(form.base_fields['expiry_date'].help_text), said)
+
     def test_a_medicine_lot_needs_its_number_and_its_expiry(self):
         for fields in ({'expiry_date': ''}, {'lot_number': ''}):
             with self.subTest(fields=fields):
@@ -239,6 +297,16 @@ class SupplierTests(MedicineFixtures):
         self.assertEqual(self.post_delivery([self.row(), feed_row], supplier=both).status_code, 204)
         self.assertEqual(sorted(InventoryItem.objects.values_list('category', flat=True)), ['feed', 'medicines'])
 
+    def test_a_pharmacy_with_a_live_delivery_keeps_medicines(self):
+        # REVIEW-slice1 L8: the supplier keeps the category its live deliveries name, read through the item's generated
+        # category (SupplierLink.needed: lines__lot__item__category)
+        self.stock()
+        self.vet.supplies = ['laboratory']
+        with self.assertRaises(ValidationError) as caught:
+            self.vet.full_clean()
+        self.assertIn('1 delivery or return of the store names it for “Medicines and vaccines”: keep it ticked.',
+                      caught.exception.message_dict['supplies'])
+
 
 class FeedOnlyReaderTests(MedicineFixtures):
     def test_the_feed_plan_and_the_feed_readers_never_see_a_medicine(self):
@@ -286,11 +354,11 @@ class PageTests(MedicineFixtures):
         self.assertContains(page, '1,250 kg · 2.5 L')
         self.assertContains(page, '2 lots')
 
-    def test_the_company_overview_shows_feed_low_stock_only(self):
+    def test_low_stock_is_of_feed_only_on_the_store_and_the_company_overview(self):
         from config.company import _feed
         self.stock()
         ReorderLevel.objects.create(location=self.cabinet, item=self.item(), level=D(5))
-        self.assertEqual([item for _location, item, _held, _level in read.overview().low], [self.item()])
+        self.assertEqual(read.overview().low, [])                       # LAW-2: a level kept from before warns of nothing
         self.assertEqual(_feed(self.user)['low'], [])
 
     def test_a_medicine_reads_on_the_stock_tab_its_book_and_its_lot(self):
@@ -302,19 +370,22 @@ class PageTests(MedicineFixtures):
         self.assertNotContains(book, 'Fed from the book')                    # a medicine is never fed
         self.assertContains(self.client.get(reverse('inventory:lot', args=[lot.pk])), 'S1')
 
-    def test_a_reorder_level_names_a_stocked_medicine_in_its_unit(self):
+    def test_a_medicine_has_no_reorder_level_and_one_kept_from_before_is_shown_and_removed(self):
+        """LAW-2: a level asks to buy a medicine back into the store, which no prescription is for."""
         url = reverse('inventory:storagelocation_reorder', args=[self.cabinet.pk])
-        unstocked = self.client.get(reverse('inventory:storagelocation_edit', args=[self.cabinet.pk]))
-        self.assertNotIn(f'medicine:{self.medicine.pk}', dict(unstocked.context['reorder'].empty_form.fields['product']
-                                                              .choices))
+        edit = reverse('inventory:storagelocation_edit', args=[self.cabinet.pk])
         self.stock()
-        response = self.client.post(url, rows_data('reorder', [{'product': f'medicine:{self.medicine.pk}',
-                                                                 'level': '1.5'}], record=self.cabinet), headers=MODAL)
-        self.assertEqual(response.status_code, 204)
-        self.assertEqual(ReorderLevel.objects.get().item, self.item())
-        changes = [entry.changes for entry in AuditLog.objects.filter(entity_type='storage location',
-                                                                      entity_id=str(self.cabinet.pk))]
-        self.assertIn({'Reorder levels': [None, 'Test Florfenicol: 1.5 L']}, changes)
+        offered = dict(self.client.get(edit).context['reorder'].empty_form.fields['product'].choices)
+        self.assertNotIn(f'medicine:{self.medicine.pk}', offered)
+        level = ReorderLevel.objects.create(location=self.cabinet, item=self.item(), level=D('1.5'))
+        [row] = self.client.get(edit).context['reorder'].initial_forms
+        self.assertEqual(row.initial['product'], f'medicine:{self.medicine.pk}')
+        kept = {'id': str(level.pk), 'product': f'medicine:{self.medicine.pk}', 'level': '1.5'}
+        refused = self.client.post(url, rows_data('reorder', [kept], initial=1, record=self.cabinet), headers=MODAL)
+        self.assertContains(refused, 'A medicine has no reorder level', status_code=422)
+        gone = self.client.post(url, rows_data('reorder', [{**kept, 'DELETE': 'on'}], initial=1, record=self.cabinet),
+                                headers=MODAL)
+        self.assertEqual((gone.status_code, ReorderLevel.objects.exists()), (204, False))
 
     def test_the_platform_settings_hold_the_expiry_days_with_their_bounds(self):
         from core.forms import PlatformSettingsForm
@@ -342,3 +413,14 @@ class IntegrityTests(MedicineFixtures):
         self.assertTrue(any('of medicines has no number or no expiry' in problem for problem in found), found)
         self.assertTrue(any('returns something other than a medicine to the pharmacy' in problem for problem in found),
                         found)
+
+    def test_the_store_check_names_a_live_line_on_a_retired_item(self):
+        # REVIEW-slice1 L2: what the write path refuses (a line on a retired item), written behind it
+        wrong = self.stock(unit='kg')
+        first, lot = self.item(), self.medicine_lot()
+        services.void(self.user, wrong, 'Typed in kg, it is a liquid')
+        self.stock()
+        operation = InventoryOperation.objects.create(kind='write_off', date=self.day(1), reason='damaged')
+        InventoryLine.objects.create(operation=operation, lot=lot, location=self.cabinet, kind='out', quantity=D('-0.1'))
+        found = integrity.problems()
+        self.assertIn(f'Item {first.pk} (Test Florfenicol, kg) is retired but has live lines.', found)

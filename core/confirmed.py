@@ -4,6 +4,7 @@ the views: crud (core.crud) and the services that lock in their own order (hr.se
 `as_confirmed` last, after the scope, the record's own rule and the reach, so a record the person may not delete is
 refused for that (a 404 or a 403), never as unconfirmed or changed."""
 from django.core.exceptions import ValidationError
+from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
 from .models import AuditedModel
@@ -22,6 +23,21 @@ def unchanged(seen, record):
     carried (`seen`, posted as text or cleaned as a number). A record without a version (not an AuditedModel) has
     nothing to compare. The one comparison of an edit, a row list and a delete."""
     return not isinstance(record, AuditedModel) or str(seen) == str(record.version)
+
+
+def confirmation(record, plan=None):
+    """What the confirmation of a delete posts back (its `version` field): the record's version, and with it, when the
+    delete takes other records along or clears their link, a digest of which those are (`plan`: core.softdelete.
+    plan_delete's). A department made under a site after its confirmation was opened was deleted with it, never named
+    (COR-4). What the delete leaves as it is (a unit's samples) changes all day and is no part of it. None for a record
+    without a version. A record its service alone writes is compared by its version, under the service's own lock."""
+    if not isinstance(record, AuditedModel):
+        return None
+    if plan is None or record.service_written or not (plan.cascade or plan.detach):
+        return record.version
+    along = sorted([f'{item._meta.label_lower} {item.pk}' for item in plan.cascade]
+                   + [f'{item._meta.label_lower} {item.pk} {link}' for item, link in plan.detach])
+    return f'{record.version}.{salted_hmac("core.confirmed", " ".join(along), algorithm="sha256").hexdigest()[:32]}'
 
 
 def changed_meanwhile(name, deleting=False):
@@ -45,15 +61,16 @@ def own_save_crossed(name):
              'this one was not. The form now shows what is saved; make your changes again.') % {'name': name}
 
 
-def as_confirmed(current, seen, name):
-    """A delete goes on only for the record its confirmation showed: `seen` is the version the confirmation posted ('' or
-    None: none), `current` the record as read now (under the lock of whoever deletes; None when it is gone meanwhile),
-    `name` its kind for the sentence. A versioned record (an AuditedModel) posted without a version raises
-    NotConfirmed; one gone or changed since raises ChangedMeanwhile. A record without a version has nothing to
+def as_confirmed(current, seen, name, plan=None):
+    """A delete goes on only for the record its confirmation showed, with what it said goes along: `seen` is what the
+    confirmation posted (`confirmation`; '' or None: none), `current` the record as read now (under the lock of whoever
+    deletes; None when it is gone meanwhile), `plan` what deleting it takes along as read now, `name` its kind for the
+    sentence. A versioned record (an AuditedModel) posted without a version raises NotConfirmed; one gone or changed
+    since, or taking other records along now, raises ChangedMeanwhile. A record without a version has nothing to
     confirm. Asked last, after every other refusal of the delete."""
     if current is not None and not isinstance(current, AuditedModel):
         return
     if seen is None or str(seen) == '':
         raise NotConfirmed(name)
-    if current is None or not unchanged(seen, current):
+    if current is None or str(seen) != str(confirmation(current, plan)):
         raise ChangedMeanwhile(changed_meanwhile(name, deleting=True))

@@ -155,6 +155,9 @@ class TrailTests(HistoryCase):
         self.sample(self.mid1, start - timedelta(hours=12), alkalinity_mg_l='100')
         found = trail.trail(self.t1, start, self.now)
         self.assertEqual([point.salinity_ppt for point in found.points], [10.0])
+        # and as salt-added water, as the unit's reading is (the audit's WAT-4)
+        said = chemistry.water_equilibria(10.0, 10.0, 100.0, conductivity_25_us_cm=17000.0, water_origin='salt_added')
+        self.assertAlmostEqual(found.points[0].dic, said.dic(100 / chemistry.MG_CACO3_PER_MEQ, 7.2), places=9)
         # (the rule is the hour's own: a conductivity typed earlier is never carried: review 9, R9-1)
 
     def test_a_typed_bath_conductivity_is_never_carried_to_the_trail(self):

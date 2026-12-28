@@ -15,6 +15,7 @@ from core import listprops as L
 from core.templatetags.dates import site_clock
 
 from .. import words
+from . import notices as registry
 from ..templatetags.health import event_voidable, told_of
 from ..templatetags.stock import fish
 
@@ -52,7 +53,8 @@ def _told(context, event):
         return L.cell(_('Notified %(moment)s') % {
             'moment': formats.date_format(site_clock(notified.at, event.site), 'DATETIME_FORMAT')}), None
     if context['told'] is not None and not event.is_deleted:
-        return L.cell(chip=L.chip('critical', str(words.NOTIFY_AT_ONCE))), 'critical'
+        return L.cell(chip=L.chip('critical', str(words.NOTIFY_AT_ONCE)),
+                      sub=[registry.told_otherwise(context['told'], event)]), 'critical'
     return L.cell(DASH), None
 
 
@@ -100,7 +102,9 @@ def events(view, objects, context):
             # each event as the classic list names it, and the way to file its notice (or its form, to record the filing)
             href = url or (view.url('edit', event.pk) if context.get('can_change') else None)
             notices.append(L.notice(f'notify-{event.pk}', 'critical',
-                                    f'{event} · {event.site.name} · {event.get_confirmation_display()}',
+                                    ' · '.join(part for part in (
+                                        str(event), event.site.name, str(event.get_confirmation_display()),
+                                        registry.told_otherwise(context['told'], event)) if part),
                                     link=(href, str(words.NOTIFY_MATTILSYNET)) if href else None))
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('event', str(words.EVENT)), L.column('where', str(words.WHERE)),

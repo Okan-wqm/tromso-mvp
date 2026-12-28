@@ -61,7 +61,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   fresh at the sample's time: the sample's own, else the latest at the point. A salinity is fresh water's 0 where every
   unit of the water is fresh water and no salt was added; else none is assumed. When the form is sent without what it
   needs, the field is asked for ("Needed with the oxygen: …"), and the basis found is stored with the sample
-  (farm/water/services.py:190-213; farm/water/read.py:274-283, 2850-2890).
+  (farm/water/services.py:190-213; farm/water/read.py:274-283, 2850-2890). When the sample a basis came from is voided,
+  the oxygen is worked out again with what is fresh there at its own time and says so; with nothing found it is never OK
+  (WAT-1, 27.12.2026; before, the voided value went on judging it). The void page names the oxygens it touches.
 - **A pH on another scale** is stored on the NBS scale with what was measured beside it; **a phosphate typed as PO₄** is
   stored as P with what was typed (farm/water/services.py:135-196; farm/water/parameters.py:164-203). Not walked.
 - **A form sent twice** records once (its token) (farm/water/services.py:295-298).
@@ -97,7 +99,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
   farm/water/messages.py:526-534).
 - **Which worked-out value stands for a point and a place** (NH₃-N, NH₄-N: the newest fresh evidence, values of the
   same minute, a late result, a stale value held) is one pure judge (farm/water/judge.py:1-37); a measured value is
-  chosen by the water's one rule (`read.choose`, owner rule A9). Not walked.
+  chosen by the water's one rule (`read.choose`, owner rule A9). Not walked. Of two samples of one minute at
+  one point the newest entered is shown and the worst of them decides the status, in any order of entry (UI-V1,
+  27.12.2026: `read.worst_of_minute`; before, the later entry hid a critical one).
 - **Worked out on read, never stored**: the un-ionised ammonia NH₃-N (which takes limits) and NH₄-N, from the TAN, pH,
   temperature and salinity of the same sample (farm/water/parameters.py:129-150). Not walked.
 - The page counts the critical and the warning **points** (farm/water/views.py:223-227).
@@ -121,6 +125,9 @@ The buttons a person cannot use are not shown, and the views refuse them too (fa
 - A past day with nothing measured counts at **the species' assumed water temperature**, never above the coldest
   daily mean of the 7 days before the gap (and the first day measured after it); 0 °C when the species has none
   (farm/water/degree_days.py:24-31).
+- A batch in several units takes the lowest unit's, and a unit nothing was measured in that day is one of them: it counts
+  at the assumed temperature under its own cap too, or at 0 °C, and the text says so (WAT-3, 27.12.2026: before, it was
+  left out, and an end could come too early).
 - A daily mean of 0 °C or below adds nothing; every sum says its sources (farm/water/degree_days.py:33-38). Walked
   in chapter 10: past days at the assumed temperature, under the cap, and days ahead projected.
 
@@ -179,7 +186,7 @@ System › Water exist in the new look only (farm/water/views.py:710-716; farm/w
 |---|---|---|---|
 | 9-G1 | low | **A sample's void is not the shared void of the daily records.** It repeats the reason, the window and the "already voided" refusals in its own words ("This sample is already voided.") rather than going through `farm.stock.services.voided`, which says it is "one rule for all". Two places to keep in step. | farm/water/services.py:382-408; farm/stock/services.py:924-948 |
 | 9-G2 | info | **The form and the service word a range refusal differently**: the form's field gives Django's own words for its bounds and precision, the service "Between -3 and 40: check the value." and "At most 2 decimals.". Only the form's are seen on the page (the walk asserts only that the field is refused). | farm/forms/water.py:113-117; farm/water/services.py:89-99 |
-| 9-G3 | **medium** (chapter 4's 4-G8, judged here; review 09-10, M1) | **One edit of a freshness row turns off the critical "no fresh oxygen" for up to 30 days, unasked, logged as normal.** Any freshness from one hour to a year is accepted, the oxygen's included, and that freshness decides whether a unit with fish has a fresh oxygen (owner decision of 2026-11-23). Raised from 12 to 720 hours, or 2400 typed for 24, the last oxygen typed by hand stays "fresh" for as long as the pages and the alarms read back, 30 days (the read window: an older sample is never read, and the unit is critical again): a hall whose rounds stop shows its last oxygen as current, and no page or alarm says "no recent data". Either oxygen row is enough (9-G5). A probe keeps its channel's own freshness, so this reaches manual samples only. The edit is a plain change: nothing asks, and the log entry is normal, though the shared edit's own rule says an edit that turns off something protecting fish says critical. Owner question: a ceiling for the oxygen and the temperature (e.g. 48 h), or a raise above the seeded value that asks first and logs critical. | farm/water/freshness.py:25-26, 81-84; farm/models/water.py:302-305; farm/resources/water_freshness.py:9-34; core/crud.py:651-655; farm/water/read.py:98, 2303-2308, 2842-2845 |
+| 9-G3 | closed 27.12.2026 (was medium; chapter 4's 4-G8, judged here; review 09-10, M1) | **One edit of a freshness row turns off the critical "no fresh oxygen" for up to 30 days, unasked, logged as normal.** Any freshness from one hour to a year is accepted, the oxygen's included, and that freshness decides whether a unit with fish has a fresh oxygen (owner decision of 2026-11-23). Raised from 12 to 720 hours, or 2400 typed for 24, the last oxygen typed by hand stays "fresh" for as long as the pages and the alarms read back, 30 days (the read window: an older sample is never read, and the unit is critical again): a hall whose rounds stop shows its last oxygen as current, and no page or alarm says "no recent data". Either oxygen row is enough (9-G5). A probe keeps its channel's own freshness, so this reaches manual samples only. The edit is a plain change: nothing asks, and the log entry is normal, though the shared edit's own rule says an edit that turns off something protecting fish says critical. Owner question: a ceiling for the oxygen and the temperature (e.g. 48 h), or a raise above the seeded value that asks first and logs critical. **Decided: a raise asks (one box) and is logged critical, never refused, no ceiling** (farm/forms/freshness.py; a probe's channel the same, above its quantity's default). | farm/water/freshness.py:25-26, 81-84; farm/models/water.py:302-305; farm/resources/water_freshness.py:9-34; core/crud.py:651-655; farm/water/read.py:98, 2303-2308, 2842-2845 |
 | 9-G4 | info | **The water chapter of the plan is wider than this one**: sensors, alarms and the monitoring cards still need a chapter (9b), and the calculator its own walk. | BEHAVIOUR-CATALOGUE.md |
 | 9-G5 | low-medium (review 09-10, M4) | **The oxygen worked out in its other unit keeps its own row's freshness.** A sample with mg/L only gets its % worked out on read, and the % is fresh for the % row's hours, not the mg/L's: the farm's 12 hours for mg/L (chapter 4) act as the %'s 24, since one fresh unit is enough against the silence, and the % is judged through the mg/L limits. In the walk, TT-01's 6.50 at 08:00 goes stale at 20:00, its % not until 08:00 next morning. The default seeds (24 h both) hide it. One freshness for the oxygen's two units, or the other unit's value taking its inputs' freshness. | farm/water/read.py:993-1002, 2035-2058, 2842-2845; farm/migrations/0037_water_freshness.py |
 

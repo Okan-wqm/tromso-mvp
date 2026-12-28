@@ -1,7 +1,8 @@
 {% load i18n experiments_words %}{% experiment_words as ew %}{% comment %} The Places tab of an experiment (experiments.resources.ExperimentPlacesView): how the tanks were given to the
    replicates (the banner), a pool and a seed for the seeded deal (Randomise), and a row a replicate to place tanks by hand
-   (with the reason), optionally on days of their own. A tank booked to another experiment on these days is shown with its
-   number and cannot be chosen: a draft reserves its tanks. Once the experiment has started its places are shown as they
+   (with the reason), optionally on days of their own. A tank booked to another experiment on these days is shown with
+   those days and cannot be chosen: a draft reserves its tanks. A tank placed here and not shown to the person now is listed
+   under the rows (`kept`): saving keeps it. Once the experiment has started its places are shown as they
    are. What is stored is the tanks; a system is only a shortcut that adds its tanks. {% endcomment %}
 <section class="tab-panel experiment-places" data-panel="places" aria-labelledby="places-title"{% if places_form.errors or places.errors or places.non_form_errors %} data-has-errors{% endif %}>
   <h3 class="panel-title" id="places-title">{{ ew.places }}</h3>
@@ -45,6 +46,7 @@
         </tbody>
       </table>
     </div>
+    {% for said in kept %}<p class="notice">{{ said }}</p>{% endfor %}
     <div class="form-grid">{% with field=places_form.note %}{% include "registration/_field.html" %}{% endwith %}</div>
     <div class="form-actions">
       <button type="submit" name="action" value="save" class="button button-inline">{{ ew.save_places }}</button>

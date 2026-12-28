@@ -71,8 +71,7 @@ class PastCellWorld(TestCase):
         HandlingRule.objects.filter(kind='transport', species__isnull=True).update(min_fasting_hours=36)
         HandlingPlanItem.objects.create(kind='transport', date=cls.today + timedelta(days=1), unit=cls.tank,
                                         batch=cls.open_batch, destination_unit=cls.open_tank)
-        # a line of today, so the person outside X finds the tank's fish in its dialogs (asked alone, a tank all of
-        # whose lines are hidden from them reads as empty: plan item S2)
+        # a line of today, so the person outside X reads the tank's fish in its dialogs (else they are withheld: EXP-17)
         stock_services.record_weighing(cls.boss, unit=cls.tank, batch=cls.open_batch, day=cls.today,
                                        avg_weight_g=D('55'))
 
@@ -100,10 +99,15 @@ class PastCellWritesTests(PastCellWorld):
         self.assertEqual(set(self.harvested_by(self.member, 1)), {'handling_ack'})
 
     def test_a_grading_is_refused_before_it_counts_the_fish_that_stay(self):
-        found = refused(self.writer, lambda: stock_services.record_grading(
-            self.writer, source=self.tank, batch=self.open_batch, day=self.yesterday,
-            outputs=[(self.open_tank, 10, D('60'), 'large')]))
-        self.assertEqual(found, {NON_FIELD_ERRORS: [GUARD]})
+        def graded(user):
+            try:
+                return refused(user, lambda: stock_services.record_grading(
+                    user, source=self.tank, batch=self.open_batch, day=self.yesterday,
+                    outputs=[(self.open_tank, 10, D('60'), 'large')]))
+            except AssertionError:
+                return {}                                       # recorded
+        self.assertEqual(graded(self.writer), {NON_FIELD_ERRORS: [GUARD]})
+        self.assertNotEqual(graded(self.member), {NON_FIELD_ERRORS: [GUARD]})      # X's team is answered as before
 
     def test_a_feeding_of_a_day_before_the_fish_came_is_refused_without_holds_no_fish(self):
         found = refused(self.writer, lambda: feeding_services.record_feeding(self.writer, unit=self.tank, day=self.before,
@@ -158,14 +162,20 @@ class PastCellWritesTests(PastCellWorld):
         ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=ahead,
                                      until_on=ahead + timedelta(days=7))
         span = (today, today + timedelta(days=5))
-        stock_services.refuse_withheld(self.writer, [self.open_tank], dated=(Treatment, span))       # not refused
+        stock_services.refuse_withheld(self.writer, [self.open_tank.pk], dated=(Treatment, span),
+                                       own=True)                                                    # not refused
         with sealing.as_viewer(self.writer):
-            self.assertEqual(sealing.hidden_places(Treatment, [(self.open_tank.pk, span)]), {(self.open_tank.pk, span)})
+            self.assertEqual(sealing.hidden_places(Treatment, [(self.open_tank.pk, span)], own=True),
+                             {(self.open_tank.pk, span)})
 
 
 class PastCellDialogsTests(PastCellWorld):
     """The dialogs read nothing of a day the person may not read: the date is refused with the guard's sentence, and the
-    panel, the estimate and the split are not drawn for it."""
+    panel, the estimate and the split are not drawn for it. Each test asks first that nothing of the day is drawn, then
+    the guard's sentence, then that X's team is shown it (core-fixes-6a-2 B4, REVIEW-1 of core-fixes-6a L3: the negatives
+    were asked after the guard's sentence, so a red run without the guard never reached them). The harvest's is asked of
+    the withdrawal of that day, worked out as the system (HiddenCourseHarvestTests): the fast of the treatment's dialog is
+    read as the person (plan S7), so its negative is the person's own reading and cannot be shown red."""
 
     def post(self, user, route, data, look=''):
         client = in_look(Client(), look)
@@ -176,37 +186,37 @@ class PastCellDialogsTests(PastCellWorld):
         return {'token': str(uuid.uuid4()), 'batch': str(self.open_batch.pk), 'date': self.yesterday.isoformat(),
                 'notes': '', **fields}
 
-    def test_the_harvest_dialog_draws_no_fast_of_the_day(self):
-        route = reverse('farm:stock_harvest', args=[self.tank.pk])
-        data = self.operation('harvest', count='1', measured_weight_kg='1', facility=str(self.facility.pk))
-        sent = self.post(self.writer, route, data)
-        self.assertEqual(sent.status_code, 422)
-        self.assertContains(sent, GUARD, status_code=422)
-        self.assertNotContains(sent, 'Fed on the day of the handling itself', status_code=422)
-        self.assertContains(self.post(self.member, route, data), 'Fed on the day of the handling itself',
-                            status_code=422)
-
     def test_the_weighing_dialog_draws_no_estimate_of_the_day(self):
         route = reverse('farm:stock_weighing', args=[self.tank.pk])
         data = self.operation('weighing', sample_count='', sample_weight_kg='', avg_weight_g='')
         sent = self.post(self.writer, route, data)
+        self.assertNotContains(sent, 'Estimated', status_code=sent.status_code)
         self.assertContains(sent, GUARD, status_code=422)
-        self.assertNotContains(sent, 'Estimated', status_code=422)
+        self.assertContains(self.post(self.member, route, data), 'Estimated', status_code=422)
 
     def test_the_feeding_dialog_is_refused_on_the_date_with_nothing_of_the_day(self):
         data = {'token': str(uuid.uuid4()), 'date': self.before.isoformat(), 'feed': str(self.feed.pk),
                 'amount_kg': '1', 'meals': '1', 'time': '', 'feeder': '', 'notes': ''}
-        sent = self.post(self.writer, reverse('farm:feeding_record', args=[self.tank.pk]), data)
+        route = reverse('farm:feeding_record', args=[self.tank.pk])
+        sent = self.post(self.writer, route, data)
+        self.assertNotContains(sent, 'holds no fish', status_code=sent.status_code)
         self.assertContains(sent, GUARD, status_code=422)
-        self.assertNotContains(sent, 'holds no fish', status_code=422)
+        self.assertContains(self.post(self.member, route, {**data, 'token': str(uuid.uuid4())}), 'holds no fish',
+                            status_code=422)
 
     def test_the_treatment_dialog_draws_no_fast_of_the_day(self):
+        """Dated the day before the fish came into the tank, inside the cell: nothing of that day ("… holds no fish on
+        …"), the guard's sentence; X's member is told it. (Its fast reads as the person, plan S7: a negative about the
+        fast would be the person's own reading, never red.)"""
         from farm.tests.test_health import treatment_data
         data = treatment_data([self.tank], method='bath', medicine=str(self.medicine.pk),
-                              start_date=self.yesterday.isoformat(), end_date=self.yesterday.isoformat())
-        sent = self.post(self.writer, f"{reverse('farm:treatment_record')}?unit={self.tank.pk}", data)
+                              start_date=self.before.isoformat(), end_date=self.before.isoformat())
+        route = f"{reverse('farm:treatment_record')}?unit={self.tank.pk}"
+        sent = self.post(self.writer, route, data)
+        self.assertNotContains(sent, 'holds no fish', status_code=sent.status_code)
         self.assertContains(sent, HEALTH, status_code=422)
-        self.assertNotContains(sent, 'Fed on the day of the handling itself', status_code=422)
+        self.assertContains(self.post(self.member, route, {**data, 'token': str(uuid.uuid4())}), 'holds no fish',
+                            status_code=422)
 
 
 class HiddenCourseHarvestTests(PastCellWorld):
@@ -244,12 +254,28 @@ class HiddenCourseHarvestTests(PastCellWorld):
         self.assertIn(f'medicine withdrawal of {self.open_batch.code}', errors['purpose'][0])
         for hidden in (self.medicine.name, 'XQZ course'):
             self.assertNotContains(refused, hidden, status_code=422)
-        asked = self.harvested_as(self.writer, purpose='destruction', handling_ack='')
+        asked = self.harvested_as(self.writer, purpose='destruction', loss_reason='sick', handling_ack='')
         self.assertEqual(asked.status_code, 422)
         self.assertIn('handling_ack', asked.context['form'].errors)
         drawer = page(self, self.writer, 'farm:production_units', unit=self.tank.pk, ui='classic')
         self.assertIn(f'medicine withdrawal of {self.open_batch.code}', drawer)
         self.assertNotIn(self.medicine.name, drawer)
+
+    def test_the_harvest_dialog_of_a_day_inside_the_cell_draws_no_withdrawal_of_it(self):
+        """The dialog's panel of yesterday (inside the cell) would say the withdrawal of that day, worked out as the
+        system: refused, it draws nothing of it; X's member is shown it (core-fixes-6a-2 B4)."""
+        def sent(user):
+            client = Client()
+            client.force_login(user)
+            data = {'token': str(uuid.uuid4()), 'batch': str(self.open_batch.pk), 'date': self.yesterday.isoformat(),
+                    'count': '1', 'measured_weight_kg': '1', 'facility': str(self.facility.pk), 'transport': '',
+                    'vessel': '', 'notes': '', 'handling_ack': '', 'purpose': 'destruction',
+                    'loss_reason': 'sick'}
+            return client.post(reverse('farm:stock_harvest', args=[self.tank.pk]), data, headers={'X-Modal': '1'})
+        outside = sent(self.writer)
+        self.assertNotContains(outside, f'medicine withdrawal of {self.open_batch.code}', status_code=outside.status_code)
+        self.assertContains(outside, GUARD, status_code=422)
+        self.assertContains(sent(self.member), f'medicine withdrawal of {self.open_batch.code}', status_code=422)
 
     def test_xs_lead_reads_the_courses_reason(self):
         drawer = page(self, self.lead, 'farm:production_units', unit=self.tank.pk, ui='classic')
@@ -284,7 +310,9 @@ class HiddenPlacesTests(PastCellWorld):
             for model, found in rows.items():
                 with self.subTest(person=name, model=model.__name__), sealing.as_viewer(person):
                     seal = sealing.hidden_among(model, [pk for pk, _places in found])
-                    places = sealing.hidden_places(model, [place for _pk, each in found for place in each])
+                    # the treatments' seal has a second parent, the batch a medicine came with (HLT-2): none here has one
+                    places = sealing.hidden_places(model, [place for _pk, each in found for place in each],
+                                                   own=model is Treatment)
                     asked = {pk for pk, each in found if any(place in places for place in each)}
                     self.assertEqual(asked, seal)
                     hidden_somewhere |= bool(seal)
@@ -296,7 +324,7 @@ class HiddenPlacesTests(PastCellWorld):
             with self.subTest(model=model.__name__), sealing.as_viewer(self.writer), self.assertRaises(ValueError):
                 sealing.hidden_places(model, [(self.tank.pk, self.yesterday)])
         with sealing.as_viewer(self.writer), self.assertRaises(ValueError):
-            sealing.hidden_places(Treatment, [(self.tank.pk, self.yesterday)])          # a span is asked as one
+            sealing.hidden_places(Treatment, [(self.tank.pk, self.yesterday)], own=True)          # a span is asked as one
 
 
 def build_pre_cell(cls):

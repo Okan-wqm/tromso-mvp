@@ -133,6 +133,27 @@ class TransferTests(DeviationCase):
         self.move(self.tanks[1], self.batches[1], self.tanks[6], 50, days_ago=7)                  # after its last day
         self.assertEqual(self.found('transfer'), [])
 
+    def test_a_tank_that_had_left_is_named_as_one_not_in_the_experiment_that_day(self):
+        """EXP-15: T-03 left yesterday and fish go into it today: it was said they moved "between two replicates"."""
+        services.release_unit(self.user, ReplicateUnit.objects.get(unit=self.tanks[2]), self.day(1), 'Done',
+                              Experiment.objects.get(pk=self.trial.pk).version)
+        self.move(self.tanks[0], self.batches[0], self.tanks[2], 100, days_ago=0)
+        self.assertEqual([(item.cell.unit.code, item.text) for item in self.found('transfer')], [
+            ('T-01', f'100 fish were moved from T-01 to T-03 on {self.today.isoformat()}, and T-03 was not in the experiment '
+                     'that day.')])
+
+    def test_a_move_back_to_the_tank_the_replicate_left_long_ago_is_read(self):
+        """The two tanks are of one replicate, but the old one was no longer in it: only a replacement's own move, on the day
+        the old tank left or the new one came in, is none."""
+        left = ReplicateUnit.objects.get(unit=self.tanks[0])
+        ReplicateUnit.objects.filter(pk=left.pk).update(until_on=self.day(9))
+        ReplicateUnit.objects.create(replicate=left.replicate, unit=self.tanks[4], from_on=self.day(8), until_on=self.end)
+        self.stock(self.tanks[4], count=800, weight='60', days_ago=8)
+        self.move(self.tanks[4], read_batch(self.tanks[4]), self.tanks[0], 50, days_ago=2)
+        self.assertEqual([item.text for item in self.found('transfer')], [
+            f'50 fish were moved from T-05 to T-01 on {self.day(2).isoformat()}, and T-01 was not in the experiment that '
+            'day.'])
+
     def test_a_voided_transfer_is_not_read(self):
         operation = self.move(self.tanks[0], self.batches[0], self.tanks[2], 100, days_ago=8)
         self.assertEqual(len(self.found('transfer')), 1)

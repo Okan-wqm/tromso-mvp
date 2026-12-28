@@ -18,27 +18,35 @@ farm/feeding/read.py) over the days a placement gives, never copied, and the que
 - `deviations(experiment)`: what happened on the days of the placements that the design did not say (a batch that came in,
   fish moved between replicates or out of the trial, a feed on no band of the diet, a ration that does not follow the diet):
   derived from the farm's own records, never stored, never blocking."""
+import itertools
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
+from django.db.models import DateTimeField, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format, number_format
-from django.utils.translation import gettext as _
+from django.utils.text import capfirst
+from django.utils.translation import gettext as _, ngettext
 
 from core import sealing
 from core.people import person_name
 from farm import placements as farm_placements
 from farm.feeding import read as feeding_read
 from farm.feeding.fold import LOST
-from farm.models import Batch, Feed, FeedingRecord, ProtocolBand, StockMovement, Tank
+from farm.models import Batch, Feed, FeedingRecord, ProtocolBand, StockMovement, System, Tank
 from farm.models.feeding import FeedTarget
-from farm.models.stock import MovementKind
+from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import read as stock_read
+from farm.stock.dates import start_of
+from farm.templatetags.feeding import amount
 
 from . import sealing as experiments_sealing
-from .models import ExperimentGroup, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status
+from .models import Audience, ExperimentGroup, FactorKind, GroupLevel, Member, Replicate, ReplicateSystem, ReplicateUnit, Status
+
+ONE_DAY = timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -388,6 +396,12 @@ def _foreign_batches(placed, presence, batches, mine, today):
     return found
 
 
+def _at_a_move(cell, day):
+    """Whether `day` is one on which a tank's fish go to its replacement or come from the tank it replaces: a day of the
+    placement, the day after its last (the new tank's first day) or the day before its first (the old tank's last)."""
+    return cell.first - ONE_DAY <= day <= cell.last + ONE_DAY
+
+
 def _transfers(placed, today):
     by_unit = {}
     for cell in placed:
@@ -416,14 +430,17 @@ def _transfers(placed, today):
                  for unit_id in ends}
         if not any(cover.values()):
             continue                                              # neither tank was in the experiment that day
-        if {cell.replicate.pk for cell in by_unit.get(ends[0], ())} & {cell.replicate.pk for cell in by_unit.get(ends[1], ())}:
+        left, entered = ({cell.replicate.pk for cell in by_unit.get(unit_id, ()) if _at_a_move(cell, day)} for unit_id in ends)
+        if left & entered:
             continue                                              # inside one replicate: a replacement's move
         values = {'fish': move['fish'], 'out': codes[ends[0]], 'into': codes[ends[1]], 'day': day.isoformat()}
-        outsider = next((unit_id for unit_id in ends if unit_id not in by_unit), None)
+        outsider = next((unit_id for unit_id in ends if cover[unit_id] is None), None)
         if outsider is not None:
             values['tank'] = codes[outsider]
-            text = _('%(fish)s fish were moved from %(out)s to %(into)s on %(day)s, and %(tank)s is not a tank of the '
-                     'experiment.') % values
+            text = (_('%(fish)s fish were moved from %(out)s to %(into)s on %(day)s, and %(tank)s was not in the experiment '
+                      'that day.') if outsider in by_unit else
+                    _('%(fish)s fish were moved from %(out)s to %(into)s on %(day)s, and %(tank)s is not a tank of the '
+                      'experiment.')) % values
         else:
             text = _('%(fish)s fish were moved from %(out)s to %(into)s on %(day)s, between two replicates.') % values
         found.append(Deviation(TRANSFER, cover[ends[0]] or cover[ends[1]], day, day, text, f'{operation_id}/{pair}'))

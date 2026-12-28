@@ -24,7 +24,7 @@
   {% endfor %}
   <div class="form-actions">
     <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
-    <button type="submit" class="button button-inline">{{ heading }}</button>
+    <button type="submit" class="button button-inline">{{ submit|default:heading }}</button>
   </div>
 </form>
 {% endblock %}

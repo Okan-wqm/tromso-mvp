@@ -475,7 +475,10 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
     last day. Logged with the old and new day; refused for a voided treatment, and outside the backdating
     window (neither the old nor the new last day may be older than it). Through the withdrawal guard: a longer
     withdrawal that reaches over a harvest already recorded, or a shorter one that frees fish held today, is asked
-    about. The units and their batches are locked first, as a harvest locks them."""
+    about. The units and their batches are locked first, as a harvest locks them.
+    The day said while it is asked whether the course was given as planned (the suggestions, A8; read.last_day_open) is the
+    answer, kept with who and when: the planned day itself, however old by then (it moves nothing), or the day it was really
+    last given. A day still to come takes an answer back: it is asked again on that day."""
     access.require(user, TREATMENTS['change'])
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
@@ -489,21 +492,29 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         _not_before_they_came(treatment)
         _takings_hold(treatment, end_date)
         _check_last_day(treatment.start_date, end_date, units)
+        as_planned = end_date == treatment.end_date
+        if as_planned and not health_read.last_day_open(treatment):
+            return treatment
         first = max(earliest(unit) for unit in units)
-        if min(end_date, treatment.end_date) < first:
+        if not as_planned and min(end_date, treatment.end_date) < first:
             raise ValidationError({'end_date': _('A last day older than %(date)s cannot be changed.') % {
                 'date': shown_date(first)}})
-        if end_date == treatment.end_date:
-            return treatment
 
         def write():
             with audit.source_language():
-                before = audit.snapshot(treatment, ['end_date'])
+                given = end_date <= earliest_today(units)
+                # the planned day confirmed is logged as that, and an answer taken back; another day said is that change
+                said = (['end_date', 'end_confirmed_at'] if as_planned or (treatment.end_confirmed_at and not given)
+                        else ['end_date'])
+                before = audit.snapshot(treatment, said)
                 treatment.end_date = end_date
+                treatment.end_confirmed_at = timezone.now() if given else None
+                treatment.end_confirmed_by = user if given else None
                 treatment.updated_by = user
                 treatment.version += 1
-                treatment.save(update_fields=['end_date', 'updated_by', 'version', 'updated_at'])
-                audit.record_update(user, treatment, before, audit.snapshot(treatment, ['end_date']),
+                treatment.save(update_fields=['end_date', 'end_confirmed_at', 'end_confirmed_by', 'updated_by', 'version',
+                                              'updated_at'])
+                audit.record_update(user, treatment, before, audit.snapshot(treatment, said),
                                     label=treatment_label(treatment, units))
             return treatment
 

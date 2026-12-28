@@ -38,7 +38,7 @@ from . import dose, lice, lice_due, notices, pages, read, services, sign, store,
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
 LICE_WEEKS = 12        # the weeks of site averages the lice page shows
-UNDER_WITHDRAWAL, VACCINATIONS = 'withdrawal', 'vaccinations'
+UNDER_WITHDRAWAL, VACCINATIONS, LAST_DAY = 'withdrawal', 'vaccinations', 'last-day'
 
 
 def _context(perm, **extra):
@@ -97,7 +97,7 @@ TREATMENT_FILTERS = ('site', 'unit', 'batch', 'method', 'medicine', 'from', 'to'
 
 
 def _filtered_treatments(params, request):
-    treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by')\
+    treatments = Treatment.all_objects.select_related('medicine', 'before_batch', 'vet', 'health_event', 'created_by', 'deleted_by', 'end_confirmed_by')\
         .prefetch_related('units__production_department__site', 'acknowledgements')
     if params['voided'] != '1':
         params['voided'] = ''
@@ -127,6 +127,8 @@ def _filtered_treatments(params, request):
             treatments = treatments.filter(**{lookup: day})
     if params['show'] == VACCINATIONS:
         treatments = treatments.filter(medicine__kind=MedicineKind.VACCINE)
+    elif params['show'] == LAST_DAY:
+        treatments = treatments.filter(pk__in=[treatment.pk for treatment in read.last_days_open()])
     elif params['show'] != UNDER_WITHDRAWAL:
         params['show'] = ''
     batch = choices['batch'].filter(pk=params['batch']).first() if stock_views._is_uuid(params['batch']) else None
@@ -213,6 +215,7 @@ def treatments(request):
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',
+               'last_day_open': read.last_day_open(treatment), 'confirmed': pages.confirmed(treatment),
                'source': source_said(treatment, None if taken is None else taken.get(treatment.pk, [])),
                'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
                              and not taken.get(treatment.pk)),
@@ -226,7 +229,7 @@ def treatments(request):
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:treatments'),
         record_url=dialog_url('farm:treatment_record', here) if request.user.has_perm(TREATMENTS['add']) else '',
-        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS,
+        under_withdrawal=UNDER_WITHDRAWAL, vaccinations=VACCINATIONS, last_day=LAST_DAY,
         # The courses whose unknown end has stopped holding fish (withdrawal rule 8), with what gives each an end.
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),
@@ -286,10 +289,13 @@ def record_treatment(request):
 
 @permission_required(TREATMENTS['change'], raise_exception=True)
 def change_last_day(request, pk):
-    """The last day of a course, changed: it ended earlier, or goes on longer."""
+    """The last day of a course, changed: it ended earlier, or goes on longer; and, once the last day of a course planned ahead
+    has come, whether it was given as planned (the suggestions, A8)."""
     treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
     back = _back(request, reverse('farm:treatments'))
-    context = _context(TREATMENTS['view'], heading=_('Change the last day'), back_url=back, treatment=treatment)
+    waits, planned = read.last_day_open(treatment), treatment.end_date
+    context = _context(TREATMENTS['view'], heading=_('Was it given as planned?') if waits else _('Change the last day'),
+                       back_url=back, treatment=treatment, waits=waits, **({'submit': _('Save the last day')} if waits else {}))
     if request.method == 'POST':
         form = LastDayForm(request.POST, treatment=treatment)
         if form.is_valid():
@@ -298,8 +304,9 @@ def change_last_day(request, pk):
             except ValidationError as error:
                 form.add_service_error(error)
             else:
-                messages.success(request, _('The last day of the treatment is now %(date)s.') % {
-                    'date': shown_date(form.cleaned_data['end_date'])})
+                day = form.cleaned_data['end_date']
+                messages.success(request, (_('The treatment was given as planned, until %(date)s.') if waits and day == planned
+                                           else _('The last day of the treatment is now %(date)s.')) % {'date': shown_date(day)})
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': form}, refused=True)
     return dialogs.page(request, 'farm/treatment_last_day.html', {**context, 'form': LastDayForm(treatment=treatment)})

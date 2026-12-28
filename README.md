@@ -4579,10 +4579,17 @@ they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last
-day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today" and
+day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
 "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
 farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record.
+**Was it given as planned?** (the owner's suggestions, A8). The last day may be planned 28 days ahead, and a course stopped early
+kept its planned day when nobody thought of it. From the last day on (the site's clock), a course that was planned ahead when it was
+recorded waits: the list marks it "Given as planned?" and its Last day dialog asks. The planned day kept is the answer, however old
+the course is by then; another day is the change of the last day as always, the withdrawal guard with it. Who said so and when is
+kept (`treatments.end_confirmed_at`, `end_confirmed_by`), shown and logged; a day still to come takes the answer back. Until it is
+answered nothing is blocked and the withdrawal counts from the planned day. One reader, `farm.health.read.last_days_open`, only the
+treatments the person looking may see; `?show=last-day` lists them.
 **The list reads the fish on the day of the site they are on now** (the owner's decision of 12.11.2026: everything
 is read on the site's own day, by the site's own clock; the company's day plays no part in whether fish are held).
 `farm.health.withdrawal.of_treatments` reads each batch a treatment reached or holds on today of the site its held fish are on now,

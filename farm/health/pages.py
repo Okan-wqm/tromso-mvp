@@ -31,12 +31,26 @@ def _voided(record):
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
-def _days(treatment, running):
+def _days(treatment, running, unconfirmed=False):
+    """The first and the last day, whether it still runs, and, from the last day of a course planned ahead on, that nobody has
+    said yet that it was given as planned (read.last_day_open), or who did."""
     sub = []
     if treatment.end_date != treatment.start_date:
         sub.append(_('to %(date)s') % {'date': _day(treatment.end_date)})
+    sub.append(confirmed(treatment))
     chips = [L.chip('accent', str(words.RUNNING))] if running else []
+    if unconfirmed:
+        chips.append(L.chip('warning', str(words.GIVEN_AS_PLANNED)))
     return L.cell(_day(treatment.start_date), sub=sub, chips=chips)
+
+
+def confirmed(treatment):
+    """Who said, and when, that the course was given until its last day; '' when nobody was asked or has answered."""
+    if treatment.end_confirmed_at is None:
+        return ''
+    return _('last day confirmed by %(name)s, %(date)s') % {
+        'name': treatment.end_confirmed_by.get_username(),
+        'date': formats.date_format(company_clock(treatment.end_confirmed_at), 'DATETIME_FORMAT')}
 
 
 def _units(treatment):
@@ -128,11 +142,12 @@ def treatments_props(request, context):
                 actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
                                       labelled=True))
             if row['last_day_url']:
-                actions.append(L.link(row['last_day_url'], str(words.LAST_DAY), 'calendar', labelled=True))
+                actions.append(L.link(row['last_day_url'], str(words.GIVEN_AS_PLANNED if row['last_day_open'] else words.LAST_DAY),
+                                      'calendar', labelled=True))
             if row['void_url'] and unit_voidable(treatment):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         held = any(part.held for part in row['batches'])
-        days = _days(treatment, row['running'])
+        days = _days(treatment, row['running'], row['last_day_open'])
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
@@ -151,6 +166,7 @@ def treatments_props(request, context):
                  [('', str(words.ALL_MEDICINES)), *((m.pk, m.name) for m in choices['medicine'])]),
         L.choice('show', str(words.SHOW), params['show'], [('', str(words.ALL_TREATMENTS)),
                                                      (context['under_withdrawal'], str(words.UNDER_WITHDRAWAL_TODAY)),
+                                                     (context['last_day'], str(words.LAST_DAY_TO_CONFIRM)),
                                                      (context['vaccinations'], str(words.VACCINATIONS))]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),

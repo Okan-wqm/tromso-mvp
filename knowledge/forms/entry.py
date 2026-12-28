@@ -4,10 +4,10 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import TabbedForm, tab_fields
 from core.widgets import DayInput
 from farm.clocks import clocks
+from farm.forms.species import say_deleted_species
 
 from ..models import Document, KnowledgeEntry, SourceKind
 from ..models.entry import ALL_SOURCE_FIELDS, SOURCE_FIELDS, TOPICS_MESSAGE
-from .document import say_deleted_species
 
 ENTRY_FORM_TABS = [
     ('statement', _('Statement'), ['statement', 'topics', 'species']),

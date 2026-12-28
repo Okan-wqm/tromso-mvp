@@ -33,7 +33,7 @@
         </td>
         <td>{% if facility.operator %}{{ facility.operator.name }}{% if facility.operator.status != "active" %}<span class="row-sub">{{ facility.operator.get_status_display }}</span>{% endif %}{% else %}–{% endif %}</td>
         <td>{% if facility.municipality or facility.address %}{{ facility.municipality }}{% if facility.address %}<span class="row-sub">{{ facility.address }}</span>{% endif %}{% else %}–{% endif %}</td>
-        <td>{% for species in facility.species.all %}{% if not forloop.first %}, {% endif %}{{ species.common_name }}{% empty %}{% trans "Every species" %}{% endfor %}</td>
+        <td>{% firstof facility.species_names _("Every species") %}</td>
         <td class="num">{{ facility.capacity_tonnes_per_day|floatformat:"-1g"|default:"–" }}</td>
         <td><span class="badge badge-{{ facility.status }}">{{ facility.get_status_display }}</span></td>
         <td class="row-actions">

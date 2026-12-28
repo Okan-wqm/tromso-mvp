@@ -1247,6 +1247,33 @@ class SlaughterFacilityTests(HarvestTestCase):
         self.assertIn('capacity_tonnes_per_day', self.client.post(create, self.data(capacity_tonnes_per_day='0'))
                       .context['form'].errors)
 
+    def test_a_facility_of_a_deleted_species_alone_is_never_one_of_every_species(self):
+        """FAC-5: its only species deleted, the list said "Every species" and a plan offered it for each batch, while the
+        harvest refused it for all. The list, the read page, the plan's form and the rule read the same species;
+        the link stays for a restore, and the form names it."""
+        trout_only = make_facility('Trout Slakteri', 'T1')
+        trout_only.species.set([self.trout])
+        name, edit = self.trout.common_name, reverse('farm:slaughterfacility_edit', args=[trout_only.pk])
+        self.trout.soft_delete(self.user)
+        for look in ({}, {'ui': 'next'}):
+            with self.subTest(look=look):
+                self.assertContains(self.client.get(self.list_url, look), f'{name} (deleted)')
+                self.assertContains(self.client.get(reverse('farm:slaughterfacility_detail', args=[trout_only.pk]), look),
+                                    f'{self.trout} (deleted)')
+                self.assertContains(self.client.get(reverse('farm:slaughterfacility_detail', args=[self.facility.pk]), look),
+                                    'Every species')
+                self.assertContains(self.client.get(edit, look), f'Also set for a deleted species: {name}.')
+        self.assertIn('facility', self.refused(self.harvest, facility=trout_only))
+        plan = self.client.get(reverse('farm:handlingplanitem_create')).context['form']
+        offered = plan.fields['facility'].widget.belongs_to
+        self.assertEqual((offered[str(trout_only.pk)], offered[str(self.facility.pk)]), ([], [str(self.batch.pk)]))
+
+        form = self.client.get(edit).context['form']                            # an edit keeps the link
+        self.client.post(edit, {'name': 'Trout Slakteri', 'approval_number': 'T1', 'status': 'active', 'notes': 'Small',
+                                'version': form['version'].value()})
+        kept = SlaughterFacility.objects.get(pk=trout_only.pk)
+        self.assertEqual((kept.notes, kept.species_names()), ('Small', f'{name} (deleted)'))
+
     def test_a_facility_harvests_went_to_is_set_inactive_not_deleted_and_its_suppliers_stay(self):
         operator = Supplier.objects.create(name='Fjord AS', code='FJ', supplies=['slaughter'])
         self.facility.operator = operator

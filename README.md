@@ -3961,7 +3961,8 @@ before the rule (their facility is unknown).
 **The harvest dialog** (a unit's drawer, or "Record harvest" on a plan) asks the fish, the **round weight
 (kg)**, the live weight as weighed before bleeding and gutting (the old label "Weighed (kg)" did not say which
 weight it was), "this empties the unit", the facility (active ones that take the batch's species, or that
-list no species), the transport and the vessel, and shows the handling check (below). After saving, the drawer
+list no species; a deleted species is still one it lists, said as "(deleted)", never "every species"), the transport and
+the vessel, and shows the handling check (below). After saving, the drawer
 shows the harvest as "520 kg weighed · book 500 kg · +20 kg (+4.0 %)" and "To Fjord Slakteri (M123) ·
 Brønnbåt AS · MS Ronja".
 

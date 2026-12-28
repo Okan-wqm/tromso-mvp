@@ -390,6 +390,27 @@ class SiteEditTests(SiteTestCase):
         site.refresh_from_db()
         self.assertEqual(site.name, 'Changed elsewhere')
 
+    def test_a_closing_day_is_never_dropped_without_a_word(self):
+        """FAC-2: "Closed from" on an active site was saved as nothing, and one emptied on a closed site stayed, both with
+        "saved". Each is refused with what to do; a site reopened posts its old day, and is saved without one."""
+        site = self.make_site()
+        url = reverse('farm:site_edit', args=[site.pk])
+
+        def edit(**changes):
+            site.refresh_from_db()
+            answer = self.client.post(url, site_data(name='Site A', code='SA', version=str(site.version), **changes))
+            site.refresh_from_db()
+            errors = answer.context['form'].errors.get('closed_on') if answer.status_code == 200 else None
+            return errors, site.status, site.closed_on and site.closed_on.isoformat()
+        self.assertEqual(edit(closed_on='2027-03-31'),
+                         (['Set the status to Closed; the site stays open until that day.'], 'active', None))
+        self.assertEqual(edit(status='closed', closed_on='2027-03-31'), (None, 'closed', '2027-03-31'))
+        self.assertEqual(edit(status='closed', closed_on=''),
+                         (['A closed site keeps its day: change it, or reopen the site.'], 'closed', '2027-03-31'))
+        self.assertEqual(edit(status='closed', closed_on='2027-04-30'), (None, 'closed', '2027-04-30'))
+        self.assertEqual(edit(status='active', closed_on='2027-04-30'), (None, 'active', None))
+        self.assertEqual(edit(status='active', closed_on=''), (None, 'active', None))
+
     def test_deleted_site_cannot_be_opened(self):
         site = self.make_site()
         site.soft_delete(self.user)

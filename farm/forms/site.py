@@ -51,6 +51,9 @@ class SiteForm(CodedFormMixin, TabbedForm):
         help_texts = {
             'lokalitetsnummer': _('Akvakulturregisteret locality number (5 digits). '
                                   'Norwegian regulatory reports cannot be filed without it.'),
+            'closed_on': _('With the status Closed: the first day the site takes no fish; until that day it is open. If fish '
+                           'came in on the day it closes, close it from the next day. Left empty, it is closed from today. '
+                           'Reopened, it has none.'),
             'timezone': _('The site’s day and clock: feeding days, shifts, punches and plans are read in it. The '
                           'company’s is offered first.'),
             'organisation_number': _('The permit holder’s, which owns the fish: the reports to Mattilsynet and '
@@ -108,7 +111,20 @@ class SiteForm(CodedFormMixin, TabbedForm):
         elif (latitude is None) != (longitude is None):
             field = 'longitude' if longitude is None else 'latitude'
             self.add_error(field, _('Latitude and longitude must be provided together.'))
+        self._closes(cleaned)
         return cleaned
+
+    def _closes(self, cleaned):
+        """A "Closed from" the person typed or emptied is never dropped without a word (FAC-2): a day belongs to the status
+        Closed, and a site that stays closed keeps one. The day left as it was says nothing: a site reopened posts its old
+        one, which the save clears (Site.save)."""
+        if 'closed_on' not in self.changed_data or {'closed_on', 'status'} & self.errors.keys():
+            return
+        closed = cleaned.get('status') == Site.Status.CLOSED
+        if cleaned.get('closed_on') is not None and not closed:
+            self.add_error('closed_on', _('Set the status to Closed; the site stays open until that day.'))
+        elif cleaned.get('closed_on') is None and closed and self.initial.get('status') == Site.Status.CLOSED:
+            self.add_error('closed_on', _('A closed site keeps its day: change it, or reopen the site.'))
 
 
 SiteContactFormSet = contact_formset(Site, SiteContact)

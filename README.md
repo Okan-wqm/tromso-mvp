@@ -7938,6 +7938,11 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   carried out once if the form still shows what was pressed for, else the form says to look and press again; after a
   lost draft Save asks for the draft first;
 - `auth.ts` the show/hide password button;
+- `stale.ts` what a page says when what it shows is old: "Not updated since 14:32" or "Signed out, or no longer available"
+  above every polled part without words of its own (a question mark on a menu entry's number), a notice with the way back
+  in over the page once the person is signed out, and, on a page left open over midnight, when it was opened with a link
+  that loads it again (not on a wall and not on the monitoring grid, which draw themselves again). The texts stand on
+  `#page-old` (`app_base.html`; `frontend/test/stale.browser.test.ts`);
 - `poll.ts` the parts of a page the server renders again while it is in view (`data-poll`: the open
   conversation, the list of conversations, a menu entry's number), a GET form whose results the server
   draws again as it is filled in (`data-live`: its `data-live-part`s are swapped, its fields' errors put

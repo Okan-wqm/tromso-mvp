@@ -22,7 +22,8 @@
 //   data-poll-state="live|stale|gone"
 //                              set by this script: live after an answer, stale after two failures in a row (the
 //                              server cannot be reached), gone when the person may no longer read it (401, 403,
-//                              404 or a redirect to sign-in); the page's CSS says so in its own words. A
+//                              404 or a redirect to sign-in); the page's CSS says so in its own words, or, on a part
+//                              without any (data-stale-text, data-unread-text), stale.ts does: "Not updated since". A
 //                              `poll:gone` event (detail.status) bubbles from the element when it is gone.
 //   data-poll-state="loading"  set by the SERVER on an element whose content is only a placeholder (a page drawn
 //                              before its data: the shell of Operations › Monitoring). It is asked for at once, not
@@ -61,6 +62,8 @@
 // Nothing is asked before every module script of the page has run (DOMContentLoaded; see `begin`): an element watched
 // earlier waits at the gate in `watch`, keeping a `poll:now` sent to it meanwhile.
 // An element that leaves the page stops being asked for; a request takes at most 20 seconds (35 for a placeholder's).
+
+import { mark, signedOut } from './stale.js';
 
 // How close to the end (px) a list must be to follow new rows.
 const NEAR_END = 48;
@@ -223,7 +226,12 @@ function start(element: HTMLElement): () => void {
   // Whether the element holds an answer yet: not while the server's placeholder stands in it.
   let filled = element.dataset.pollState !== LOADING;
 
-  const state = (value: PollState): void => { element.dataset.pollState = value; };
+  let answered = new Date();     // when what it shows was last the server's: the page itself, then each answer
+  const state = (value: PollState): void => {
+    if (value === 'live') answered = new Date();
+    element.dataset.pollState = value;
+    mark(element, value, answered);
+  };
   const failed = (): void => {
     failures += 1;   // the next wait is longer
     if (!filled) state('unread');
@@ -242,9 +250,10 @@ function start(element: HTMLElement): () => void {
     watching.delete(entry);
     stoppers.delete(element);
   };
-  const gone = (status: number): void => {
+  const gone = (status: number, signedIn: boolean): void => {
     stop();
     state('gone');
+    if (!signedIn) signedOut();
     element.dispatchEvent(new CustomEvent('poll:gone', { bubbles: true, detail: { status } }));
   };
   /** Whether an answer holds something to show in the placeholder's place: for a merged element an element with the
@@ -291,7 +300,7 @@ function start(element: HTMLElement): () => void {
         credentials: 'same-origin', signal: request.signal, headers: asked ? {} : { [POLL_HEADER]: '1' },
       });
       if (response.redirected || GONE.has(response.status)) {
-        gone(response.status);
+        gone(response.status, !response.redirected && response.status !== 401);
         return;
       }
       if (!response.ok || (!filled && response.status === 204)) {   // a server error: asked again, after a longer wait

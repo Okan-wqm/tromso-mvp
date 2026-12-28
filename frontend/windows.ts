@@ -182,6 +182,7 @@ function openWindows(host: HTMLElement): void {
     const body = required<HTMLElement>(element, '[data-window-body]');
     body.dataset.poll = url;
     body.dataset.pollEvery = host.dataset.every ?? EVERY;
+    body.dataset.pollState = 'loading';     // asked for at once; a failed first answer is said at once
     body.setAttribute('data-poll-skip-same', '');
     body.dataset.staleText = host.dataset.staleText ?? '';
     body.dataset.goneText = host.dataset.goneText ?? '';

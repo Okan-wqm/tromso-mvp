@@ -1321,3 +1321,13 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 .data-table.water-drawer tbody th { white-space: normal; overflow-wrap: anywhere; }
 /* (in a list's number cell the "worst" line wraps in the column the figure makes, never widens it: F4-1) */
 :is(.ui-table, .data-table) .num .wq-decided { white-space: normal; }
+
+/* ---- A polled part that is not updated, or may no longer be read (frontend/stale.ts writes the words) ---- */
+[data-poll-note]:not(.rail-badge)::before {
+  content: attr(data-poll-note); display: block; margin: 0 0 .5rem; padding: .375rem .75rem;
+  border-left: 4px solid var(--warn); background: var(--warn-tint); color: var(--warn-text); font-size: var(--fs-small); font-weight: 600;
+}
+:is(.chat-messages, .chat-list)[data-poll-note]::before { position: sticky; top: 0; z-index: 1; }
+/* the menu's count has no room for words: a question mark, the words as its title */
+.rail-badge[data-poll-note] { display: inline-flex; }
+.rail-badge[data-poll-note]::after { content: "?"; margin-left: 2px; }

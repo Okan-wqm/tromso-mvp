@@ -19,8 +19,10 @@ from decimal import Decimal
 
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, atomic, audit, softdelete
 from core.codes import next_code
@@ -859,13 +861,21 @@ def _the_placement(experiment, placement, reason):
 
 
 def _end_diet(user, row, protocol, last_day):
-    """The assignment rows the start wrote for this placement (unit scope, its protocol, its first day: found by those, there
-    is no link column) end on `last_day`."""
+    """The diet of this placement stops with it on `last_day`. Its assignment rows are found by the tank, the diet's protocol
+    and the days given up (no link column; not by the first day, which a person may move on the Assignments page before it
+    comes: such a row ran on in a tank that had left). A row that began by `last_day` ends on it, one that began since on
+    its own first day, and one that has not begun is removed; a row that ended by `last_day` needs nothing done (the
+    farm only ever shortens one, so ending it again was refused, and the tank could not leave)."""
     if protocol is None:
         return
-    for assignment in ProtocolAssignment.objects.filter(unit=row.unit, batch__isnull=True, protocol=protocol,
-                                                        valid_from=row.from_on):
-        assignments.end(user, assignment, last_day)
+    given_up = ProtocolAssignment.objects.filter(
+        Q(valid_until__isnull=True) | Q(valid_until__gt=last_day), unit=row.unit, batch__isnull=True, protocol=protocol,
+        valid_from__lte=row.until_on)
+    for assignment in given_up.order_by('valid_from'):
+        if assignment.valid_from > last_day and not assignment.started():
+            _remove(user, assignment)
+        else:
+            assignments.end(user, assignment, max(last_day, assignment.valid_from))
 
 
 def _log_amendment(user, experiment, before, reason, unit):

@@ -84,6 +84,20 @@ class ReleaseTests(AmendTestCase):
         self.assertEqual([cell.last for cell in row.cells], [self.day(1)])
         self.assertEqual((row.conversion.feed_kg, row.conversion.gain_kg), (26, 30))      # to the weighing of its last day
 
+    def test_a_diet_row_that_ended_before_needs_nothing_done_and_the_tank_leaves(self):
+        """EXP-3: someone ended the tank's assignment on Assignments when the pump failed; the release and the replacement
+        were then refused ("The row ends on ... already"), and the tank stayed booked to the end."""
+        for tank, leave in ((self.tanks[1], lambda: self.release(self.tanks[1], last_day=self.today)),
+                            (self.tanks[0], lambda: self.replace(self.tanks[0], self.tanks[4],
+                                                                 from_day=self.today + timedelta(days=1)))):
+            with self.subTest(tank=tank.code):
+                assignments.end(self.user, self.assignment(tank), self.day(1))
+                version = self.assignment(tank).version
+                leave()
+                self.assertEqual(self.placed(tank).until_on, self.today)
+                self.assertEqual((self.assignment(tank).valid_until, self.assignment(tank).version), (self.day(1), version))
+        self.assertEqual(self.assignment(self.tanks[4]).valid_from, self.today + timedelta(days=1))
+
     def test_what_may_not_be_released_and_nothing_is_written(self):
         cases = [
             (dict(reason=' '), ['Say why: a tank that leaves, or is replaced, is registered with its reason.']),
@@ -250,6 +264,36 @@ class ReplaceTests(AmendTestCase):
         found = self.refused(self.replace, self.tanks[0], self.tanks[4])
         self.assertEqual(found, ['T-05: Only an active protocol can be assigned; this one is retired.'])
         self.assertEqual(self.placed(self.tanks[0]).until_on, self.end)
+
+
+class DietMovedBeforeItBeganTests(StartTestCase):
+    """EXP-V2: a trial started ahead of its day 0, whose diet's first day was moved on the Assignments page (allowed before
+    it begins): the row was looked for by its first day, not found, and ran on in the tank that had left."""
+
+    days_ago = -6
+
+    def stock(self, unit=None, days_ago=10, **fields):
+        return super().stock(unit, days_ago=max(days_ago, 0), **fields)            # stocked today, day 0 to come
+
+    def setUp(self):
+        super().setUp()
+        may_record(self.user)
+        self.start()
+        self.trial.refresh_from_db()
+
+    def test_the_rows_of_the_days_given_up_end_or_go(self):
+        begun, ahead = self.tanks[0], self.tanks[1]
+        # one row begins inside the days the tank keeps, the other only in the days it gives up
+        ProtocolAssignment.objects.filter(unit=begun).update(valid_from=self.first + timedelta(days=1))
+        ProtocolAssignment.objects.filter(unit=ahead).update(valid_from=self.first + timedelta(days=9))
+        last = self.first + timedelta(days=3)
+        for tank in (begun, ahead):
+            services.release_unit(self.user, ReplicateUnit.objects.get(unit=tank), last, 'The pump failed',
+                                  Experiment.objects.get(pk=self.trial.pk).version)
+        self.assertEqual(ProtocolAssignment.objects.get(unit=begun).valid_until, last)
+        self.assertFalse(ProtocolAssignment.objects.filter(unit=ahead).exists())
+        self.assertEqual(ProtocolAssignment.objects.filter(unit=self.tanks[2]).get().valid_until, self.end)
+
 
 
 class EndAssignmentTests(ProtocolTestCase):

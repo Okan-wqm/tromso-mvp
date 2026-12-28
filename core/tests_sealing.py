@@ -195,6 +195,8 @@ SYSTEM_CALLS = {
                                   'never named',
     'experiments/read.py:booked': 'the booking check: a booking holds its tank whoever may read it, and is said with '
                                   'its days only',
+    'experiments/services.py:sealed_with_source': 'what a copy took from its source, compared to seal it in the copy’s log '
+                                                  'with the source; nothing of it is shown',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',

@@ -234,6 +234,11 @@ class ExperimentResource(Resource):
             'rows': rows}
 
     @classmethod
+    def recorded(cls, obj):
+        """As every record's, with a copy's words that are still its source's sealed with the source."""
+        return services.sealed_with_source(obj, super().recorded(obj))
+
+    @classmethod
     def detail_extras(cls, request, experiment):
         """The read page: the details, and one of its three parts (`?tab=`): the Overview (where the experiment is in its
         days, what is wrong with a draft or what a started one deviated from, and a replicate a row with its figures read from
@@ -260,6 +265,9 @@ class ExperimentResource(Resource):
             'can_start': request.user.has_perm(cls.perm('change')) and experiment.status == Status.DRAFT
             and not experiment.is_template and sealing.in_team(experiment),
             'phase': read.progress(experiment, today), 'today': today,
+            # through the seal, never `experiment.copied_from`: a copy may be open while its source is not
+            'source': Experiment.all_objects.filter(pk=experiment.copied_from_id).first()
+            if experiment.copied_from_id else None}
         if tab == 'overview':
             extras['rows'] = read.overview(experiment, today)
             if experiment.status == Status.DRAFT and not experiment.is_template:

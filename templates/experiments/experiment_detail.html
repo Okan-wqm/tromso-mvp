@@ -14,7 +14,7 @@
     <div><dt>{% trans "Starts on" %}</dt><dd>{% if object.starts_on %}{{ object.starts_on|date:"DATE_FORMAT" }}{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Duration (days)" %}</dt><dd>{{ object.duration_days }}</dd></div>
     <div><dt>{% trans "Primary endpoint" %}</dt><dd>{{ object.get_primary_endpoint_display|default:"–" }}</dd></div>
-    {% if object.copied_from_id %}<div><dt>{% trans "Copied from" %}</dt><dd>{{ object.copied_from }}</dd></div>{% endif %}
+    {% if source %}<div><dt>{% trans "Copied from" %}</dt><dd>{{ source }}</dd></div>{% endif %}
   </dl>
   {% if "design" in parts %}
   {% if object.hypothesis %}<h2 class="section-title">{% trans "Hypothesis" %}</h2><p>{{ object.hypothesis|linebreaksbr }}</p>{% endif %}

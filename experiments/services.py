@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, atomic, audit, softdelete
+from core import access, atomic, audit, sealing as core_sealing, softdelete
 from core.codes import next_code
 from core.models import AuditLog, EntryKey
 from farm.feeding import assignments
@@ -45,6 +45,7 @@ from .models import (
 # Who may (asked by each act itself, whoever calls: the data-layering audit, L-6): the experiment pages' rights.
 CHANGE, ADD = 'experiments.change_experiment', 'experiments.add_experiment'
 DESIGN = gettext_lazy('Design')
+COPIED_FROM = 'Copied from'                 # the label of `Experiment.copied_from` in the log (English, as every label)
 
 
 # ---- what the grid gives ------------------------------------------------------------------------
@@ -228,7 +229,8 @@ def save_design(user, experiment, factors, groups, version):
                 locked.version += 1
                 locked.updated_by = user
                 locked.save(update_fields=['version', 'updated_by', 'updated_at'])
-                audit.record(user, AuditLog.Action.UPDATE, locked, {str(DESIGN): [before, after]})
+                first, then = (sealed_with_source(locked, {str(DESIGN): words})[str(DESIGN)] for words in (before, after))
+                audit.record(user, AuditLog.Action.UPDATE, locked, {str(DESIGN): [first, then]})
         return locked
 
 
@@ -808,6 +810,33 @@ def start(user, experiment, seen, version):
 
 
 # ---- copying ------------------------------------------------------------------------------------
+NOT_SHARED = gettext_lazy('It was copied from an experiment that is not shared with you.')
+
+
+def sealed_with_source(experiment, values):
+    """`values` ({label: words}) of a copy as the activity log keeps them: the source's name and the words that are still the
+    source's own (its hypothesis, its notes, its design) are sealed with the source (core.audit.sealed). The log is opened
+    with the copy: a lead who rewrote a text and then opened their copy to everyone opened the source's first version of
+    it too (EXP-5). Words changed since are the copy's."""
+    if experiment.copied_from_id is None:
+        return values
+    with core_sealing.system('what a copy took from its source, to seal it in the copy’s log'), audit.source_language():
+        source = Experiment.all_objects.get(pk=experiment.copied_from_id)
+        own = audit.snapshot(source, ['hypothesis', 'notes'])
+        own[COPIED_FROM] = str(source)
+        if str(DESIGN) in values:
+            own[str(DESIGN)] = describe(source)
+
+    def sealed(words):
+        def say():
+            core_sealing.name(Experiment, [source.pk])
+            reader = core_sealing.who()
+            return words if reader is None or reader.user_id is not None else audit.message(NOT_SHARED)
+        return audit.sealed(say)
+    return {label: sealed(words) if words is not None and words == own.get(label) else words
+            for label, words in values.items()}
+
+
 def copy(user, source, name, starts_on=None, as_template=False, token=None):
     """A new draft with the design of `source` (an experiment of any status, or a template): the factors, the levels (the
     same feeding-protocol rows, so a repeat of a started experiment feeds identically: an assigned protocol is frozen),
@@ -815,7 +844,7 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
     seed, or the team, but the copier, who leads it. `as_template` makes a design to copy (no day 0); else `starts_on` is
     the new day 0, which may be left for later. `copied_from` says where it came from. The number comes from
     core.codes.next_code inside the transaction; a form sent twice (`token`) makes one copy. Logged as created, with
-    its design, and the copier's team row as any other."""
+    its design and what came from the source sealed with it (`sealed_with_source`), and the copier's team row as any other."""
     access.require(user, ADD)
     with transaction.atomic():
         # The source first, as every write path takes its locks before it looks the form's key up: the same form sent
@@ -863,7 +892,7 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
         with audit.source_language():
             values = audit.snapshot(new, [*DETAIL_FIELDS, 'copied_from'])
             values[str(DESIGN)] = describe(new)
-            audit.record_create(user, new, values)
+            audit.record_create(user, new, sealed_with_source(new, values))
         return new
 
 

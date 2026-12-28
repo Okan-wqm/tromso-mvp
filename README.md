@@ -7550,6 +7550,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Append-only**: alarms, clearances, notifications, delivery attempts, escalations, acknowledgements and their notes are never changed
   or deleted (a database trigger, as for the activity log), and each is written with its activity-log entry (critical for
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
+  An open alarm nobody has acknowledged has its Acknowledge button on its row too, for who may: one alarm a press, back to
+  the same page of the list, and never several at once (an alarm acknowledged unread stops its escalation).
   The list does not follow new alarms by itself: it says as of when it is and offers to load it again, and like an
   alarm's page it keeps asking whether the alarms are checked (`{% alarm_watch live=True %}`).
   Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading

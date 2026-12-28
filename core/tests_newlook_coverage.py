@@ -70,7 +70,6 @@ FILE = 'a file or CSV download'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
 UNREACHED = {
-    'alarms:alarm_acknowledge': POST,
     'alarms:alarm_snooze_end': POST,
     'alarms:alarm_snooze': POST,
     'alarms:alarm_note': POST,

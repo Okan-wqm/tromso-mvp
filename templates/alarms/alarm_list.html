@@ -1,7 +1,8 @@
 {% extends base_template %}
 {% load alarm_watch dates i18n %}
 {% comment %} Company › Alarms › Alarms (alarms.views.alarm_list): every alarm of the water limits and the sensor rules, open
-   ones first, with whether anyone could be notified, its level and whether it was acknowledged. {% endcomment %}
+   ones first, with whether anyone could be notified, its level and whether it was acknowledged (Acknowledge on an open
+   alarm's row, one a press). {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -47,7 +48,7 @@
         <td>{{ alarm.opened_at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}</td>
         <td>{% if alarm.is_cleared %}{{ alarm.clearance.cleared_at|site_clock:alarm.site|date:"DATETIME_FORMAT" }}<span class="row-sub">{{ alarm.clearance.get_cause_display }}</span>{% else %}<span class="badge badge-open">{% trans "Open" %}</span>{% endif %}</td>
         <td>{% if alarm.notifications_count %}{% blocktrans trimmed count people=alarm.notifications_count %}{{ people }} notification{% plural %}{{ people }} notifications{% endblocktrans %}{% if alarm.top_level %} · {% blocktrans trimmed with level=alarm.top_level %}level {{ level }}{% endblocktrans %}{% endif %}{% else %}<span class="badge badge-overdue">{% trans "Nobody to notify" %}</span>{% endif %}</td>
-        <td>{% if alarm.acknowledgements_count %}{% trans "Yes" %}{% else %}—{% endif %}</td>
+        <td>{% if alarm.acknowledgements_count %}{% trans "Yes" %}{% elif alarm.pk in can_acknowledge %}<form method="post" action="{% url 'alarms:alarm_acknowledge' alarm.pk %}">{% csrf_token %}<input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="page" value="{{ page.number }}"><button type="submit" class="ui-btn">{% trans "Acknowledge" %}</button></form>{% else %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

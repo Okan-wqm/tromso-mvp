@@ -25,9 +25,10 @@ def severity(alarm):
     return L.chip('critical' if alarm.severity == 'critical' else 'warning', alarm.get_severity_display())
 
 
-def alarm_list_props(request, page, state, label):
+def alarm_list_props(request, page, state, label, can_acknowledge):
     """Alarms: open ones first, each with its severity, what and where, when it opened, when and why it cleared, whether anyone could be
-    notified and at which level, and whether it was acknowledged. An open alarm's row carries its severity's edge."""
+    notified and at which level, and whether it was acknowledged; Acknowledge
+    on the rows in `can_acknowledge` (alarm ids). An open alarm's row carries its severity's edge."""
     def what(alarm):
         snoozed = (_('Snoozed until %(until)s') % {'until': moment(alarm.snoozed_until, alarm.site)}
                    if alarm.snoozed_until else '')
@@ -46,6 +47,12 @@ def alarm_list_props(request, page, state, label):
             'people': alarm.notifications_count}
         return L.cell(said, sub=[_('level %(level)s') % {'level': alarm.top_level} if alarm.top_level else ''])
 
+    def actions(alarm):
+        if alarm.pk not in can_acknowledge:
+            return []
+        return [L.post(reverse('alarms:alarm_acknowledge', args=[alarm.pk]), _('Acknowledge'), 'check-circle',
+                       fields=[('state', state), ('page', page.number)], labelled=True)]
+
     columns = [L.column('severity', _('Severity')), L.column('what', _('What')), L.column('where', _('Where')),
                L.column('opened', _('Opened')), L.column('cleared', _('Cleared')), L.column('notified', _('Notified')),
                L.column('acknowledged', _('Acknowledged'))]
@@ -57,7 +64,7 @@ def alarm_list_props(request, page, state, label):
         'cleared': cleared(alarm),
         'notified': notified(alarm),
         'acknowledged': L.cell(_('Yes') if alarm.acknowledgements_count else DASH),
-    }, status=None if alarm.is_cleared else ('critical' if alarm.severity == 'critical' else 'warning'))
+    }, actions(alarm), status=None if alarm.is_cleared else ('critical' if alarm.severity == 'critical' else 'warning'))
         for alarm in page.object_list]
     return L.page_props(
         request, label=label, columns=columns, rows=rows,

@@ -65,7 +65,11 @@ def alarm_list(request):
     state = request.GET.get('state', 'open')
     state = state if state in STATES else 'open'
     page = Paginator(read.listing(state), PAGE_SIZE).get_page(request.GET.get('page'))
+    # Acknowledge on the row of an open alarm nobody has acknowledged yet, for who may (the one rule): one alarm a press.
+    can_acknowledge = read.acknowledgeable(request.user, [alarm for alarm in page.object_list if not (
+        alarm.is_cleared or alarm.acknowledgements_count)])
     context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
+                       can_acknowledge=can_acknowledge,
                        units_note=units_note(request.user), floods=floods.open_floods(current_rules()),
                        worker=watch.state(), timings=settings.ALARM_WORKER, as_of=timezone.now())
     from core import ui
@@ -73,7 +77,7 @@ def alarm_list(request):
         # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_above_next.html)
         return render_page(request, 'crud/list_next.html', {
             **context, 'group': context['eyebrow'], 'list_above': 'alarms/_list_above_next.html',
-            'props': pages.alarm_list_props(request, page, state, context['title'])})
+            'props': pages.alarm_list_props(request, page, state, context['title'], can_acknowledge)})
     return render_page(request, 'alarms/alarm_list.html', context)
 
 
@@ -152,6 +156,9 @@ def alarm_acknowledge(request, pk):
         messages.error(request, ' '.join(error.messages))
     else:
         messages.success(request, _('Alarm acknowledged.'))
+    if request.POST.get('state') in STATES:                       # pressed on its row: back to that page of the list
+        where = {name: request.POST[name] for name in ('state', 'page') if request.POST.get(name)}
+        return redirect(f"{reverse('alarms:alarm_list')}?{urlencode(where)}")
     return redirect(reverse('alarms:alarm_detail', args=[alarm.pk]))
 
 

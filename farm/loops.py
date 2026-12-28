@@ -111,7 +111,12 @@ CHANGED = """SELECT EXISTS (SELECT FROM unit_system_periods WHERE unit_id = ANY(
 def changed_since(unit_ids, since=None, nested=False):
     """Whether what the units' water is read from changed after `since` (None: ever): a unit's system, a sampling point
     made inactive, or, when `nested`, a system's parent. One query: while nothing has, a read of the past is the read of
-    now (farm/water/read.py `tiers_over`)."""
+    now (farm/water/read.py `tiers_over`), and the three queries of the stays, the systems' parents and the points they had
+    are not sent.
+
+    Each reader asks it after it has read the units, and the answer is not kept for the page's next reader: a unit moved in
+    between would then have its days gone by read from the loop it came into, the very fault the periods close (FAC-1).
+    It is three index look-ups, whatever the number of units."""
     with connection.cursor() as cursor:
         cursor.execute(CHANGED, {'units': [str(pk) for pk in unit_ids], 'nested': nested,
                                  'since': since if since is not None else '-infinity'})

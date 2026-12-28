@@ -5884,7 +5884,8 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
 **Unread** for a participant: the messages of the conversation after their read pointer, written by someone
 else, not deleted. Opening a conversation (and each poll of it) moves the pointer to the last message it
 shows; the pointer only moves forward (one `UPDATE … WHERE last_read < n`). A new member starts with the
-conversation's latest message as read, so joining a channel brings no history in as unread. The pointer is a
+conversation's latest message as read, so joining a channel brings no history in as unread; a member who left and is
+added again reads all of it, what was written while they were away too (it is the same membership again). The pointer is a
 message number, not a time: posting locks the conversation, so its messages are numbered in the order they
 are committed and a reader's pointer never passes a message that was still being written (the source's
 time-based pointer could, MSG-21).

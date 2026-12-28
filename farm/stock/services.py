@@ -71,6 +71,7 @@ from functools import partial
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
 from django.db.models import Q
+from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext as _, gettext_lazy, gettext_noop
 
 from core import access, atomic, audit, platform, sealing
@@ -369,6 +370,12 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 kind=kind, date=day, notes=notes, health_event=health_event, listed_disease_ack=bool(stopped),
                 mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', replaces=replaces,
                 place=place, created_by=user, updated_by=user)
+            if opening is not None:             # before the questions: they read its fish from the day they were stocked
+                if kind != OperationKind.INPUT:
+                    raise ValueError('An opening balance is a stocking.')
+                record = OpeningBalance(operation=operation, **opening)
+                record.full_clean()
+                record.save()
             if token is not None:
                 EntryKey.note(token, operation)
             # every weighing line says how it was measured: by hand unless the entry names another source
@@ -432,12 +439,6 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                     record = model(operation=operation, **given)
                     record.full_clean()
                     record.save()
-            if opening is not None:
-                if kind != OperationKind.INPUT:
-                    raise ValueError('An opening balance is a stocking.')
-                record = OpeningBalance(operation=operation, **opening)
-                record.full_clean()
-                record.save()
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,
@@ -815,6 +816,7 @@ class Entering:
     moment: tuple = None                  # (date, AFTER, the operation's order) of the change
     units: frozenset = frozenset()        # the units fish come into
     production: frozenset = frozenset()   # ... those production fish come into (the capacity is theirs, D-2)
+    brought: dict = field(default_factory=dict)      # {unit id: how many production fish more (or fewer) it holds for it}
 
 
 def entering(lines, voided=False):
@@ -829,8 +831,12 @@ def entering(lines, voided=False):
     sign = -1 if voided else 1
     coming = [line for line in lines if sign * line.count_delta > 0]
     op = lines[0].op
+    brought = Counter()
+    for line in lines:
+        if not line.cleaner:
+            brought[line.unit_id] += sign * line.count_delta
     return Entering((op.date, AFTER, op.seq), frozenset(line.unit_id for line in coming),
-                    frozenset(line.unit_id for line in coming if not line.cleaner))
+                    frozenset(line.unit_id for line in coming if not line.cleaner), dict(brought))
 
 
 def _states(lines, unit_ids, day, cleaner):
@@ -895,7 +901,8 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
          for batch_id in state[2]})
     held, outside, anchors, feedings = _held_estimates(with_states, units, batches)
     most = at_sea.most_fish({unit_id: units[unit_id] for unit_id in unit_ids})
-    over, crowded, mixed = {}, {}, {}
+    lawful = at_sea.cage_kilos({unit_id: units[unit_id] for unit_id in unit_ids})
+    over, dense, crowded, mixed = {}, {}, {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], moment[2] or ())):     # START has no order
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
             unit = units[unit_id]
@@ -910,6 +917,10 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
                 estimated = grams_with != sum(production_with.values(), Decimal(0))
                 over[unit_id] = (key[0], grams_with / 1000, anchors.get((unit_id, key[0]), '') if estimated else '',
                                  outside.get((unit_id, key[0]), 0))
+            if unit_id in lawful and unit_id not in dense and grams_with / 1000 > lawful[unit_id] and any(
+                    at_sea.held_to_it(batches[batch_id].species) for batch_id in production_with) and (
+                    (at_own and unit_id in arriving_production) or (not at_own and grams_base / 1000 <= lawful[unit_id])):
+                dense[unit_id] = (key[0], grams_with / 1000 / lawful[unit_id], grams_with != sum(production_with.values(), Decimal(0)))
             if unit_id in most and unit_id not in crowded and fish_with > most[unit_id] and (
                     (at_own and unit_id in arriving_production) or (not at_own and fish_base <= most[unit_id])):
                 crowded[unit_id] = (key[0], fish_with)
@@ -926,6 +937,9 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
     # core-fixes-4, L3), counted only where the person may read the count (REVIEW-2 M1 and M2)
     capacity = [(partial(_capacity_message, units[unit_id], when, kilos, anchor), days, (unit_id, when))
                 for unit_id, (when, kilos, anchor, days) in sorted(over.items(), key=lambda item: units[item[0]].code)]
+    densities = [Question(partial(_density_message, units[unit_id], when, times_over, estimated), HIDDEN_DENSITY,
+                          partial(_place_shut, (unit_id, when)))
+                 for unit_id, (when, times_over, estimated) in sorted(dense.items(), key=lambda item: units[item[0]].code)]
     crowds = [Question(partial(_crowd_message, units[unit_id], when, fish, most[unit_id]), HIDDEN_CROWD,
                        partial(_place_shut, (unit_id, when)))
               for unit_id, (when, fish) in sorted(crowded.items(), key=lambda item: units[item[0]].code)]
@@ -935,7 +949,7 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
     counting = sorted({key for _say, days, key in (*capacity, *sizes) if days}, key=str)
     counted = dict(zip(counting, feeding_read.counts_shown(user, *(feedings.get(key, ()) for key in counting))))
     return ([*(Question(say, HIDDEN_CAPACITY, partial(_place_shut, key), partial(outside_said, days, counted.get(key, True)))
-               for say, days, key in capacity), *crowds],
+               for say, days, key in capacity), *densities, *crowds],
             [Question(say, HIDDEN_SIZES, partial(_place_shut, key), partial(outside_said, days, counted.get(key, True)))
              for say, days, key in sizes])
 
@@ -1055,6 +1069,21 @@ def _capacity_message(unit, day, kilos, anchor=None):
         'density': number(unit.max_density_kg_m3, 2)}
 
 
+def _density_message(unit, day, share, estimated):
+    """The question of an open cage denser with salmon or rainbow trout than § 25 lets it (at_sea.cage_kilos; LAW-7), `share`
+    times that density, on the capacity's tick: the unit's own max density can be set higher."""
+    most = platform.cage_max_density()
+    text = (_('%(unit)s would hold an estimated %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow trout may '
+              'stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). Tick the box '
+              'below to go on anyway.') if estimated else
+            _('%(unit)s would hold %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow trout may stand at in '
+              'an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). Tick the box below to go on '
+              'anyway.'))
+    density = share * most
+    shown = number(density, 1) if round(density, 1) > most else _above(density, most)          # as the drawer says it
+    return text % {'unit': unit.code, 'density': shown, 'date': shown_date(day), 'max': floatformat(most, '-2g')}
+
+
 def _crowd_message(unit, day, fish, most):
     """The question of a unit at sea with more production fish than one may hold (at_sea.most_fish; LAW-9), on the
     capacity's tick: both say that the unit would hold too many fish, and the person answers for the unit once."""
@@ -1064,26 +1093,35 @@ def _crowd_message(unit, day, fish, most):
 
 
 def _loop_questions(over):
-    """What is asked of the systems a write leaves over their max biomass (loops.over; XCK-2), on the capacity's tick. A
-    system, or a unit with fish of it, that the person may not read is asked about without its name, day and figures."""
-    return [Question(partial(_loop_message, found), HIDDEN_LOOP, partial(_loop_shut, found)) for found in over]
+    """What is asked of the systems a write leaves over their max biomass (loops.over; XCK-2) and of the sites it leaves over
+    what their permits allow (LAW-8), on the capacity's tick. One that the person may not read, or with a unit with fish of it
+    that they may not, is asked about without its name, day and figures."""
+    return [Question(partial(_loop_message, found), HIDDEN_SITE if isinstance(found.holder, Site) else HIDDEN_LOOP,
+                     partial(_loop_shut, found)) for found in over]
 
 
 def _loop_shut(found):
-    """Whether the person looking may not read the system, or a unit with fish of it that day."""
+    """Whether the person looking may not read the system or the site, or a unit with fish of it that day."""
     units = list(Tank.all_objects.filter(pk__in=found.units))
-    return (not System.objects.filter(pk=found.system.pk).exists() or len(units) < len(found.units)
+    return (not type(found.holder).objects.filter(pk=found.holder.pk).exists() or len(units) < len(found.units)
             or bool(read.withheld(units))
             or bool(sealing.hidden_places(StockMovement, [(unit_id, found.day) for unit_id in found.units])))
 
 
 def _loop_message(found):
-    text = (_('System %(system)s would hold an estimated %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick '
-              'the box below to go on anyway.') if found.estimated else
-            _('System %(system)s would hold %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick the box below '
-              'to go on anyway.'))
-    return text % {'system': found.system.name, 'kilos': _above(found.kilos, found.system.max_biomass_kg),
-                   'date': shown_date(found.day), 'max': number(found.system.max_biomass_kg)}
+    if isinstance(found.holder, Site):
+        text = (_('%(name)s would hold an estimated %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow at any time '
+                  '(MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway.') if found.estimated else
+                _('%(name)s would hold %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow at any time (MTB, '
+                  'akvakulturdriftsforskriften § 47). Tick the box below to go on anyway.'))
+    else:
+        text = (_('System %(system)s would hold an estimated %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick '
+                  'the box below to go on anyway.') if found.estimated else
+                _('System %(system)s would hold %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick the box below '
+                  'to go on anyway.'))
+    return text % {'system': found.holder.name, 'name': found.holder.name,
+                   'kilos': _above(found.kilos, found.holder.max_biomass_kg), 'date': shown_date(found.day),
+                   'max': number(found.holder.max_biomass_kg)}
 
 
 def _names(unit_id=None, batch_id=None, species_ids=()):
@@ -1126,12 +1164,16 @@ HIDDEN_MIX = gettext_lazy('A unit would hold two species at once on a day in con
                           'this cannot be recorded as it is.')
 HIDDEN_CAPACITY = gettext_lazy('A unit would be over its max biomass on a day in confidential work that is not shared with you. '
                                'Tick the box below to go on anyway.')
+HIDDEN_DENSITY = gettext_lazy('A cage would hold more salmon or rainbow trout per m³ than the law allows, on a day in confidential '
+                              'work that is not shared with you. Tick the box below to go on anyway.')
 HIDDEN_CROWD = gettext_lazy('A unit at sea would hold more fish than one unit may, on a day in confidential work that is not '
                             'shared with you. Tick the box below to go on anyway.')
 HIDDEN_FALLOW = gettext_lazy('The site has not stood fallow long enough since its last production fish left. The days are not '
                              'shown: you may not see the fish of all its units. Tick the box below to put fish there anyway.')
 HIDDEN_LOOP = gettext_lazy('A system would be over its max biomass, with fish in confidential work that is not shared with you. '
                            'Tick the box below to go on anyway.')
+HIDDEN_SITE = gettext_lazy('A site would hold more than its permits allow at any time (MTB), with fish in confidential work that '
+                           'is not shared with you. Tick the box below to go on anyway.')
 HIDDEN_SIZES = gettext_lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
                             'with you. Tick the box below to put them together anyway.')
 # The health records a stock write must leave with fish (health.read.dated_records' kinds), by the model they are of.
@@ -1418,7 +1460,9 @@ LEGACY_LABELS = (gettext_noop('Count correction above a tenth of the book acknow
                  # before the same tick answered for a system's max biomass too (XCK-2)
                  gettext_noop('Above the max density, accepted'),
                  # ... and for the fish one unit at sea may hold (LAW-9)
-                 gettext_noop('Above the max density or the system’s max biomass, accepted'))
+                 gettext_noop('Above the max density or the system’s max biomass, accepted'),
+                 # ... and for the law's density in an open cage and the site's permits (LAW-7, LAW-8)
+                 gettext_noop('More fish than the unit or its system may hold, accepted'))
 # The platform owner's right: the opening balance is theirs (it is the one record dated beyond the correction window).
 OPENING_PERM = 'core.change_platformsettings'
 

@@ -53815,6 +53815,7 @@
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_languages.py",
+        "knowledge/tests/test_reading_limits.py",
         "knowledge/tests/test_search.py",
         "knowledge/tests/test_source_changes.py",
         "inventory/tests/test_words.py"
@@ -69834,6 +69835,7 @@
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_water_crossed.py",
         "knowledge/tests/test_extraction.py",
+        "knowledge/tests/test_reading_limits.py",
         "experiments/tests/test_overview.py",
         "monitoring/tests/test_bound_text.py",
         "monitoring/tests/test_next_pages.py",
@@ -71894,10 +71896,12 @@
           "why": "moved by start, complete, cancel and reopen",
           "read_by": [
             "config",
+            "experiments",
             "tasks"
           ],
           "shown_at": [
             "config",
+            "experiments",
             "tasks"
           ],
           "unread": "",
@@ -71965,12 +71969,14 @@
           "why": "",
           "read_by": [
             "config",
+            "experiments",
             "monitoring",
             "tasks"
           ],
           "shown_at": [
             "the read page of tasks",
             "config",
+            "experiments",
             "monitoring",
             "tasks"
           ],
@@ -71995,11 +72001,13 @@
           "why": "",
           "read_by": [
             "config",
+            "experiments",
             "monitoring",
             "tasks"
           ],
           "shown_at": [
             "config",
+            "experiments",
             "monitoring",
             "tasks"
           ],
@@ -72023,10 +72031,12 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "experiments",
             "monitoring",
             "tasks"
           ],
           "shown_at": [
+            "experiments",
             "monitoring",
             "tasks"
           ],
@@ -72050,10 +72060,12 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "experiments",
             "monitoring",
             "tasks"
           ],
           "shown_at": [
+            "experiments",
             "monitoring",
             "tasks"
           ],

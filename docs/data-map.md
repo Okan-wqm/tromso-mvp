@@ -3574,7 +3574,7 @@ An article, report, book, guideline or regulation in the library: its reference 
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Knowledge › documents
 - **forms**: `DocumentForm`
 - **constraints**: uq_documents_doi_live (unique: doi); chk_documents_title (check); chk_documents_authors (check); chk_documents_year (check); chk_documents_doi (check); chk_documents_url (check); chk_documents_language (check); chk_documents_topics (check); chk_documents_text_status (check); chk_documents_file (check); chk_documents_text_error (check); chk_documents_page_count (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 11 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_escaping.py`, `core/tests_newlook_reads.py` and 12 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4791,7 +4791,7 @@ One stored value of a channel at the device's time: the hypertable `sensors_read
 - **how it works**: A TimescaleDB hypertable; left out of the database viewer (billions of rows).
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: left out on purpose (config/database.py)
 - **constraints**: chk_sensors_reading_value (check); chk_sensors_reading_quality (check); chk_sensors_reading_run (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 17 more
+- **tests that mention it**: `core/test_datamap.py`, `core/test_text.py`, `core/tests_data_access.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4985,13 +4985,13 @@ A job at one place for one or more people, due on a day on the clock of the plac
 | description | text |  |  | TaskForm › General | tasks | the read page of tasks, tasks |
 | category | varchar(20) |  |  | TaskForm › General | tasks | the read page of tasks, tasks |
 | priority | varchar(10) |  |  | TaskForm › General | tasks | the read page of tasks, tasks |
-| status | varchar(12) |  |  | system: moved by start, complete, cancel and reopen | config, tasks | config, tasks |
+| status | varchar(12) |  |  | system: moved by start, complete, cancel and reopen | config, experiments, tasks | config, experiments, tasks |
 | due_date | date |  |  | TaskForm › When and who | tasks | the read page of tasks, tasks |
 | due_time | time | yes |  | TaskForm › When and who | tasks | the read page of tasks, tasks |
-| site_id | uuid | yes | sites (DO_NOTHING) | TaskForm › Where | config, monitoring, tasks | the read page of tasks, config, monitoring, tasks |
-| production_department_id | uuid | yes | production_departments (DO_NOTHING) | TaskForm.location | config, monitoring, tasks | config, monitoring, tasks |
-| system_id | uuid | yes | systems (DO_NOTHING) | TaskForm.location | monitoring, tasks | monitoring, tasks |
-| unit_id | uuid | yes | tanks (DO_NOTHING) | TaskForm.location | monitoring, tasks | monitoring, tasks |
+| site_id | uuid | yes | sites (DO_NOTHING) | TaskForm › Where | config, experiments, monitoring, tasks | the read page of tasks, config, experiments, monitoring, tasks |
+| production_department_id | uuid | yes | production_departments (DO_NOTHING) | TaskForm.location | config, experiments, monitoring, tasks | config, experiments, monitoring, tasks |
+| system_id | uuid | yes | systems (DO_NOTHING) | TaskForm.location | experiments, monitoring, tasks | experiments, monitoring, tasks |
+| unit_id | uuid | yes | tanks (DO_NOTHING) | TaskForm.location | experiments, monitoring, tasks | experiments, monitoring, tasks |
 | equipment_id | uuid | yes | equipment (DO_NOTHING) | TaskForm.location | tasks | tasks |
 | batch_id | uuid | yes | batches (DO_NOTHING) | TaskForm › Where | config, monitoring, tasks | the read page of tasks, config, monitoring, tasks |
 | series_id | uuid | yes | task_series (DO_NOTHING) | system: the recurring task that planned it; none for a task made by hand | tasks | tasks |

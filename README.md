@@ -5651,12 +5651,13 @@ inside an unsealed and a sealed query, for such a reader.
 **The seal is asked of the rows a read finds, never as a list of every hidden row** (the ten-year speed work): on a farm
 with ten years of records one confidential trial made the database judge 151,062 water samples to show 288, and a page of
 the activity log list the hidden rows of every sealed model first, over a minute each. A manager's condition is `EXISTS
-(this row, hidden)`, asked of the found row's own columns (`core.sealing.FoundRow`): the table is not read again for it, so
-no plan can judge it whole; a hidden parent or child is looked for, not the lack of a shown one; the places the hidden cells
-lie on are read once a statement and compared before the row's day; and an entry of the activity log has its own record looked up by its key
-(`core.audit.Named`), among the record types the log has entries of. What is hidden is the same as before. Two orders of the
-conditions matter, and the comments beside them say why. `experiments/tests/test_seal_budget.py` (`OldRecordsTests`) counts the
-rows the database looks at: years of old samples and entries add none to a read of the newest.
+(this row, hidden)`, asked of the found row's own columns (`core.sealing.FoundRow`): the table is not read again for it,
+so no plan can judge it whole; a hidden parent or child is looked for, not the lack of a shown one; the places the hidden
+cells lie on are read once a statement and compared before the row's day; and an entry of the activity log has its own
+record looked up by its key (`core.audit.Named`), among the record types the log has entries of. What is hidden is the
+same as before. Two orders of the conditions matter, and the comments beside them say why.
+`experiments/tests/test_seal_budget.py` (`OldRecordsTests`) counts the rows the database looks at: years of old samples
+and entries add none to a read of the newest.
 
 **A viewer with no id** (an anonymous visitor, `as_viewer(AnonymousUser())`: the alarm router reads as one to know which
 alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from

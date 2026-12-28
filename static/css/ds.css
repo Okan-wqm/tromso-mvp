@@ -351,6 +351,9 @@
     linear-gradient(var(--mark), var(--mark)) right 5px bottom 0 / 1px 11px no-repeat,
     linear-gradient(var(--mark), var(--mark)) right 0 bottom 5px / 11px 1px no-repeat;
 }
+/* Not on paper: with a positioned box on it, Chrome prints whole sheets of a page over several sheets empty (the activity
+   log: five of six). */
+@media print { [data-ui="next"] :is(.ui-plate, .ui-marks, .ui-btn, .button)::before { display: none; } }
 
 /* Buttons: Barlow 600 at the control's height, square; the primary is the theme's primary with the marks; ghost is the
    action colour without a border; danger is the only red fill (a destructive confirm, never beside Edit); danger-text
@@ -874,7 +877,6 @@ a.ui-chart-mark { cursor: pointer; }
   body:has(.ui-roster) { page: ui-roster; }
   body:has(.ui-roster) :is(.shell, .console, .content, .ui-roster) { display: block; padding-bottom: 0; }   /* no empty last sheet */
   body:has(.ui-roster) .ui-roster ~ .ui-plate { display: block; position: static; margin-top: var(--space-4); }
-  body:has(.ui-roster) .ui-roster ~ .ui-plate::before { display: none; }   /* its corner marks: with them page 1 prints empty */
   body:has(.ui-roster) :is(.ui-roster-paint, .ui-roster-add, .ui-head-actions .ui-btn, .ui-toolbar) { display: none; }
   .ui-roster-table { min-width: 0; font-size: var(--fs-caption); }
   .ui-roster-table :is(th, td) { padding: var(--space-1); }

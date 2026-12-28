@@ -10106,7 +10106,10 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - a slow or unfinished connection holds no thread of the web server, which has twelve (`deploy/proxy`, held by
   `core/tests_deploy.py` and the stack's smoke test): the proxy takes every form and upload in whole before gunicorn sees
   any of it, and takes an answer off gunicorn whole however slowly its reader takes it. One address may have 20 forms and 4
-  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
+  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A request that
+  only reads (GET, HEAD) is not counted and none is expected to bring a body: one that does is refused (413). Every location
+  that asks the web server is held to this (`deploy/ci/proxy_bodies.py`: on the templates in every test run, on nginx's own
+  configuration in the stack's smoke test), so a new one includes `farm-proxy.inc`. A connection
   silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
   waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
   Bodies and pages wait in spaces of their own in the proxy's memory (160 and 64 MB). A library file waits nowhere: the

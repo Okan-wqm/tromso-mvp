@@ -420,6 +420,8 @@ catchup() {
 }
 
 smoke() {
+  say "the proxy as nginx has it: in every location a body is counted, or refused where none is expected"
+  "${DC[@]}" exec -T proxy nginx -T 2> /dev/null | python3 deploy/ci/proxy_bodies.py
   python3 deploy/ci/smoke.py --host "$HOST" --ca "$SECRETS_DIR/proxy-ca/ca.crt" --user ci-admin \
     --password-file "$ADMIN_PASSWORD_FILE"
   say "the proxy's log: what was asked for, without the words that were searched for"

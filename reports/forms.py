@@ -56,6 +56,7 @@ class ReportForm(TabbedForm):
             'occurred_on': _('The day it happened (for a site taken into use or emptied: the day its first fish came '
                              'in or its last fish left).'),
             'contact_name': _('The person the authority can ask about the report. Needed before it is filed.'),
+            'notes': _('Kept here with the report, not sent to the authority.'),
         }
         widgets = {
             'period_start': DayInput(),

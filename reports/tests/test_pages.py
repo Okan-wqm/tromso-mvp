@@ -149,6 +149,27 @@ class DraftTests(ReportPagesTestCase):
             **values, 'occurred_on': soon.date().isoformat()})
         self.assertEqual(response.context['form'].errors['found_at'], ['The time cannot be in the future.'])
 
+    def test_a_reports_notes_are_shown_on_its_page_and_never_in_what_is_sent(self):
+        """XCK-9: a note was seen in the edit form alone, which a filed report no longer offers."""
+        self.october()
+        _response, report = self.start(notes='Counted twice, <b>ask Ola</b>\nbefore January.')
+        form = self.client.get(reverse('reports:report_edit', args=[report.pk]))
+        self.assertContains(form, 'Kept here with the report, not sent to the authority.')
+        shown = 'Counted twice, &lt;b&gt;ask Ola&lt;/b&gt;<br>before January.'
+        for filed in (False, True):
+            if filed:
+                self.file(report)
+                self.assertIsNotNone(Report.objects.get(pk=report.pk).submitted_at)
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('reports:report_detail', args=[report.pk]), {'ui': look})
+                self.assertContains(page, 'Notes (kept here, not sent to the authority)', msg_prefix=look)
+                self.assertContains(page, shown, msg_prefix=look)
+            self.assertNotContains(self.client.get(reverse('reports:report_print', args=[report.pk])), 'Counted twice')
+            for kind in ('csv', 'excel', 'json'):
+                self.assertNotContains(self.client.get(reverse('reports:report_export', args=[report.pk, kind])), 'Counted twice')
+        _response, bare = self.start(period_start='2026-09-17')
+        self.assertNotContains(self.client.get(reverse('reports:report_detail', args=[bare.pk])), 'Notes (kept here')
+
     def test_the_answers_of_a_biomass_report_are_a_list_of_their_own(self):
         _response, report = self.start(kind='biomass', site=str(self.sea.pk))
         url = reverse('reports:report_units', args=[report.pk])

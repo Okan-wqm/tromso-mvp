@@ -5584,6 +5584,8 @@ and the page says to have the system or the service provider that has the access
 or on none while it is not known (a land site's yearly stock, a site taken into use or emptied), and a biomass report cannot be
 recorded as filed through a form from July 2026 on.
 
+**Notes** are kept with the report and shown last on its page, filed or not; no print, export or authority gets them (XCK-9).
+
 **Recording the filing** (Edit): when, through what (Altinn, the authority's own web form, the reporting API from another system, e-mail, telephone, other)
 and the receipt or reference (none for a call). In one transaction the report is locked, its version checked, its content computed
 and stored with its hashes, and the filing logged with the hash. A report that is not ready is refused, except a **notice given

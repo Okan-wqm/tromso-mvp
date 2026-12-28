@@ -221,7 +221,7 @@ class ThePageTests(CopyCase):
         self.copy(self.person, self.kari)
         page = self.client.get(self.url())
         self.assertContains(page, 'There is nothing to copy to this week.')
-        self.assertContains(page, 'button-inline" disabled')
+        self.assertContains(page, 'data-variant="primary" disabled')
         self.assertEqual(self.client.post(self.url(), {'to': NEXT.isoformat(), 'people': [str(self.person.pk)]}).status_code, 422)
 
     def test_what_the_rules_mark_is_told_after_the_save(self):

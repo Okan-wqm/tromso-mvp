@@ -107,7 +107,7 @@ class ServiceTests(ListedDiseaseTestCase):
         self.event('vnn')
         self.event('ipn')
         self.event('isa', site=self.tromso)
-        self.event('isa', days_ago=5, closed_on=self.today)
+        self.event('isa', days_ago=5, closed_on=self.day(1))
         self.event('pd', days_ago=0)
         gone = self.event('bkd')
         void_event(self.user, gone, 'Entered twice')

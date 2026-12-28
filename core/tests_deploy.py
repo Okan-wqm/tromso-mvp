@@ -240,6 +240,18 @@ class ProxyBodiesTests(SimpleTestCase):
                 self.assertIn(words, str(self.problems(*changes, file=file)))
 
 
+class StackLogChecksTests(SimpleTestCase):
+    """What the stack's steps read out of a log is read to its end: grep -q stops at the first match, the log's reader dies of
+    the closed pipe, and with pipefail the pipe has failed though the words were there. A check that a password is NOT in the
+    database's log passed that way whatever the log held."""
+
+    def test_a_log_is_read_to_its_end(self):
+        stack = (BASE / 'deploy' / 'ci' / 'stack.sh').read_text(encoding='utf-8')
+        self.assertIn('set -euo pipefail', stack)
+        self.assertGreater(len(re.findall(r'\blogs\b[^|\n]*\| grep ', stack)), 3)
+        self.assertEqual(re.findall(r'(?m)^.*\blogs\b[^|\n]*\| grep -\w*q.*$', stack), [])
+
+
 class UploadedFileTests(SimpleTestCase):
     """An uploaded file is sent by the proxy from the uploads' volume, once the application has checked who asks and names
     it (core/sendfile.py): the three places that must agree do. The same with a real nginx: the stack's smoke test."""

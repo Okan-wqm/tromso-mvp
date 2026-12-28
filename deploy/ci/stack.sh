@@ -148,7 +148,7 @@ roles() {
   psql_as balik_app db_app_password "INSERT INTO django_session (session_key, session_data) VALUES ('stack-canary', 'stack-canary')" \
     > /dev/null 2>&1 && { echo "FAIL: a session without its date was taken"; exit 1; }
   psql_as balik_app db_app_password "SELECT pg_sleep(2.5) FROM (SELECT 'stack-canary') AS said" > /dev/null
-  "${DC[@]}" logs db 2>&1 | grep -qF 'null value in column "expire_date"' || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
+  "${DC[@]}" logs db 2>&1 | grep -F 'null value in column "expire_date"' > /dev/null || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
   if "${DC[@]}" logs db 2>&1 | grep -F stack-canary; then echo "FAIL: a value is in the database's log"; exit 1; fi
   local slow
   slow=$(COMPOSE="${DC[*]}" sh deploy/scripts/slow-queries.sh)
@@ -948,7 +948,7 @@ restore() {
   echo "the worker container: status, exit code, restarts: $state"
   [ "$state" = "exited 1 0" ] || { echo "FAIL: expected it exited with 1 and never restarted"; exit 1; }
   docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" | sed 's/^/expected: /'
-  docker logs farm-restore-alarms-1 2>&1 | grep -q "runs no alarm worker" || { echo "FAIL: it did not say why"; exit 1; }
+  docker logs farm-restore-alarms-1 2>&1 | grep "runs no alarm worker" > /dev/null || { echo "FAIL: it did not say why"; exit 1; }
   docker rm -f farm-restore-alarms-1 > /dev/null
   say "a second, empty installation: its database made by the image's first start"
   "${RC[@]}" up -d --wait db
@@ -1036,7 +1036,7 @@ rotate() {
   [ "$(signin "$new")" = 1 ] || { echo "FAIL: the new password does not sign in"; exit 1; }
   if [ "$(signin "$old")" = 1 ]; then echo "FAIL: the old password still signs in"; exit 1; fi
   echo "the new password signs in, the old one is refused"
-  if "${DC[@]}" logs db 2>&1 | grep -qF "$new"; then echo "FAIL: the new password is in the database's log"; exit 1; fi
+  if "${DC[@]}" logs db 2>&1 | grep -F "$new" > /dev/null; then echo "FAIL: the new password is in the database's log"; exit 1; fi
   for _ in $(seq 1 40); do
     [ "$(health farm-ci-web-1)" = healthy ] && [ "$(health farm-ci-jobs-1)" = healthy ] \
       && [ "$(health farm-ci-alarms-1)" = healthy ] && break
@@ -1164,7 +1164,7 @@ ts_manage() {  # ts_manage HOST: manage.py of the project's image against the da
 }
 ts_wait() {  # ts_wait NAME [first]: the server answers (a first start makes the database on a server of its own first)
   if [ "${2:-}" = first ]; then
-    for _ in $(seq 1 120); do docker logs "$1" 2>&1 | grep -q 'init process complete' && break; sleep 2; done
+    for _ in $(seq 1 120); do docker logs "$1" 2>&1 | grep 'init process complete' > /dev/null && break; sleep 2; done
   fi
   for _ in $(seq 1 60); do docker exec "$1" pg_isready -q -U balik && return 0; sleep 2; done
   echo "FAIL: $1 did not start"; docker logs --tail 30 "$1"; exit 1

@@ -168,6 +168,10 @@ Differences from the source:
   the units in each system instead (linked to the units list). The second status flag `isActive` is not
   carried over either.
 - A system cannot be moved to another production department while units of another are in it.
+- **Max biomass** is what the system's water treatment carries: the list says what the fish in its units weigh now against
+  it ("160 kg of max 150 kg", a gauge, "Above its max"), or "No limit set"; so do the drawer of each of its units and its
+  water page. An arrival that takes it over is asked about, never refused (Operations › Production units). The fish are
+  shown to people who may read the stock.
 - Code is unique within a site among live systems.
 - **The water flow** (`water_flow`, migration farm 0058; the owner's answer of 2026-11-30): a hatchery, a nursery or an
   "other" system may be recirculating (a RAS) or flow-through (the water comes in, may pass the oxygenator, goes
@@ -828,7 +832,12 @@ several batches of it; on a sea site cleaner fish may join the production specie
 writes and folds every batch involved from its first line, so a backdated
 operation is accepted only if every later day stays right (no share ever below 0 fish, and every feeding
 recorded in the unit still finds fish there on its day: "The feeding of 2 Nov in T-01 would have no fish:
-void it first."); above a unit's max biomass it asks for an acknowledgement, stored on the operation. The same way, a
+void it first."); above a unit's max biomass it asks for an acknowledgement, stored on the operation. **A system's max
+biomass** (Facility › Systems) is asked about with it, on the same tick (XCK-2, `farm/stock/loops.py`; it was typed and
+read by nothing): "System RAS 1 would hold 160 kg on 4 Nov 2026, above its max biomass of 150 kg", the fish of every unit of
+the system and of the systems nested in it, at the estimates of the day, for the operation's day and every later one; fish
+moved between two units of one system bring it none and are not asked about. A system with a unit in
+confidential work the person may not read says that it would be over, without a figure. No max set: no question. The same, a
 stocking, a transfer or split and a grading that would leave a unit holding lots of one species further apart in
 weight than the species' size limit (Setup › Species; none set: no check) ask for an acknowledgement of their own ("T-01
 would hold Atlantic salmon (SAL) of very different sizes on 4 Nov 2026: B-2026-004 at 4,217 g as stocked 10 Oct 2026

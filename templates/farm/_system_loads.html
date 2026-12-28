@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} What the systems a unit is in hold of their max biomass now (`loads`: farm.stock.loops.Load, each; XCK-2). The drawer of Production units and System › Water. {% endcomment %}
+{% for load in loads %}<p class="capacity-note">{% blocktrans trimmed with system=load.system.name said=load.said %}System {{ system }}: {{ said }}{% endblocktrans %}{% if load.is_over %} · <strong class="over-text">{% trans "Above its max" %}</strong>{% endif %}</p>
+{% endfor %}

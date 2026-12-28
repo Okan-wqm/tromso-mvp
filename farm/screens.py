@@ -73,7 +73,7 @@ SCREENS = {
         note='Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.',
         extra_fields={'token': TOKEN, 'count': 'the fish stocked: a line of the stocking operation',
                       'avg_weight_g': 'the average weight stocked: a line of the stocking operation',
-                      'over_capacity_ack': "the person's acknowledgement of a unit over capacity: stored on the "
+                      'over_capacity_ack': "the person's acknowledgement of a unit or a system over capacity: stored on the "
                                            'stocking operation',
                       'size_mix_ack': "the person's acknowledgement of batches of very different sizes in a unit: "
                                       'stored on the stocking operation',

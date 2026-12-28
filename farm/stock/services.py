@@ -60,6 +60,7 @@ transfer whose fish are weighed per size class, the fish that stay weighed too),
 fish out of the company (with who received them, DeliveryRecord), an escape (a count adjustment with its cause,
 EscapeRecord) and a count correction (a count adjustment of the reason count_correction, fewer or more fish than the
 book with the reason the person gives: REVIEW-06-08 M3); each is voidable."""
+import contextlib
 from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
@@ -83,7 +84,7 @@ from farm.handling import check, fasting
 from farm.health import read as health_read, withdrawal
 from farm.models import (
     Batch, DeliveryRecord, EscapeRecord, FeedingRecord, HandlingPlanItem, HarvestRecord, HealthEvent, LiceCount,
-    OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, Tank, Treatment,
+    OpeningBalance, ProductionDepartment, Site, Species, StockMovement, StockOperation, System, Tank, Treatment,
 )
 from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
 from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
@@ -94,7 +95,7 @@ from farm.models.stock import (
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
 
-from . import read, unusual
+from . import loops, read, unusual
 # The farm's dates are one rule for every daily record; services.local_today and the others stay here.
 from .dates import (  # noqa: F401
     check_date, earliest, earliest_today, local_today, opening_way_out, shown_date, site_earliest, sites_of, too_old,
@@ -213,7 +214,8 @@ def _locked_for(kind, day, batch_ids, unit_ids):
 
 
 def _places_locked(units):
-    """Step 1, last: the production departments, then the sites, of every unit the operation touches, locked in
+    """Step 1, last: the systems with a max biomass over the units the operation touches (two arrivals in two units of one
+    loop are asked one after the other: XCK-2), their production departments, then the sites, locked in
     primary-key order (the LOCK ORDER of core.softdelete: the fish, then the place going up); returns {site id: site}
     as it stands now. A site's close waits for an arrival being recorded, and the arrival reads the site's status after
     any close that came first (review 1 of core-fixes-1, L5: read before the lock, a site closed meanwhile took the
@@ -222,6 +224,7 @@ def _places_locked(units):
     emptied its source locked that source's department after the destination's site, and two opposite moves could
     cross). FOR NO KEY UPDATE (H2-6, REVIEW-2 of core-fixes-3): a close, an edit or a delete of the place (an UPDATE of
     its columns) still waits, and a row that only names it (an alarm, a health event, a device) is written meanwhile."""
+    locked(System, {system.pk for system in loops.limited(unit.pk for unit in units)}, no_key=True)
     departments = locked(ProductionDepartment, {unit.production_department_id for unit in units
                                                 if unit.production_department_id}, no_key=True)
     return locked(Site, {department.site_id for department in departments.values() if department.site_id},
@@ -724,7 +727,8 @@ def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None
         change = entering([line for line in baseline if line.op.id == removed_op_id], voided=True)
     else:
         change = entering([line for line in lines if line.op.id == new_op_id])
-    return _questions(user, lines, baseline, set(unit_ids), day, cleaner, change)
+    capacity, sizes = _questions(user, lines, baseline, set(unit_ids), day, cleaner, change)
+    return capacity + _loop_questions(user, loops.over(batch_ids, day, change, new_op_id, removed_op_id)), sizes
 
 
 START = 0                    # a timeline's state at the start of the day checked from, before its first operation
@@ -945,6 +949,30 @@ def _capacity_message(unit, day, kilos, anchor=''):
         'density': number(unit.max_density_kg_m3, 2)}
 
 
+def _loop_questions(user, over):
+    """What is asked of the systems a write leaves over their max biomass (loops.over; XCK-2), on the capacity's tick. A
+    system, or a unit with fish of it, that the person may not read is asked about without its name, day and figures."""
+    if not over:
+        return []
+    hidden = _hidden_places_from(user, StockMovement, {(unit_id, found.day) for found in over for unit_id in found.units})
+    with sealing.as_viewer(user) if user is not None else contextlib.nullcontext():
+        named = set(System.objects.filter(pk__in=[found.system.pk for found in over]).values_list('pk', flat=True))
+        withheld = read.withheld(Tank.all_objects.filter(pk__in={unit_id for found in over for unit_id in found.units}))
+    said = []
+    for found in over:
+        closed = found.system.pk not in named or found.units & withheld or any(
+            (unit_id, found.day) in hidden for unit_id in found.units)
+        text = HIDDEN_LOOP if closed else (
+            _('System %(system)s would hold an estimated %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick '
+              'the box below to go on anyway.') if found.estimated else
+            _('System %(system)s would hold %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick the box below '
+              'to go on anyway.'))
+        said.append(str(text) if closed else text % {
+            'system': found.system.name, 'kilos': _above(found.kilos, found.system.max_biomass_kg),
+            'date': shown_date(found.day), 'max': number(found.system.max_biomass_kg)})
+    return list(dict.fromkeys(said))
+
+
 def _names(unit_id=None, batch_id=None, species_ids=()):
     unit = Tank.all_objects.filter(pk=unit_id).values_list('code', flat=True).first() if unit_id else ''
     batch = Batch.all_objects.filter(pk=batch_id).values_list('code', flat=True).first() if batch_id else ''
@@ -998,6 +1026,8 @@ HIDDEN_MIX = gettext_lazy('A unit would hold two species at once on a day in con
                           'this cannot be recorded as it is.')
 HIDDEN_CAPACITY = gettext_lazy('A unit would be over its max biomass on a day in confidential work that is not shared with you. '
                                'Tick the box below to go on anyway.')
+HIDDEN_LOOP = gettext_lazy('A system would be over its max biomass, with fish in confidential work that is not shared with you. '
+                           'Tick the box below to go on anyway.')
 HIDDEN_SIZES = gettext_lazy('A unit would hold fish of very different sizes on a day in confidential work that is not shared '
                             'with you. Tick the box below to put them together anyway.')
 # The health records a stock write must leave with fish (health.read.dated_records' kinds), by the model they are of.
@@ -1181,7 +1211,7 @@ def _log(user, action, operation, assessment=None, large_count=False, looks_wron
         if looks_wrong:
             changes[str(_('Unusual figures confirmed'))] = [None, ' '.join(say() for say in looks_wrong)]
         critical = ((assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
-                    or bool(looks_wrong))
+                    or bool(looks_wrong) or operation.over_capacity_ack or operation.size_mix_ack)
         if assessment is not None and assessment.warnings:
             # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
             changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
@@ -1259,8 +1289,11 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
 # Who may read stock operations, record them and void them (the pages and the readers ask the same). Every public writer below
 # asks itself (core.access.require), so a caller that is not a page cannot skip it (the data-layering audit, L-6).
 VIEW, RECORD, VOID = 'farm.view_stockoperation', 'farm.add_stockoperation', 'farm.delete_stockoperation'
-# What the log's rows said of a large recount while its limit was a tenth for every farm: in the catalogs for those rows.
-LEGACY_LABELS = (gettext_noop('Count correction above a tenth of the book acknowledged'),)
+# What the log's rows said before: of a large recount while its limit was a tenth for every farm; in the catalogs for those
+# rows.
+LEGACY_LABELS = (gettext_noop('Count correction above a tenth of the book acknowledged'),
+                 # before the same tick answered for a system's max biomass too (XCK-2)
+                 gettext_noop('Above the max density, accepted'))
 # The platform owner's right: the opening balance is theirs (it is the one record dated beyond the correction window).
 OPENING_PERM = 'core.change_platformsettings'
 

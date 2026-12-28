@@ -250,6 +250,12 @@ SYSTEM_CALLS = {
                                     'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
+    'farm/stock/loops.py:limited': 'which units share a system\'s max biomass: the max is the loop\'s, whoever asks; no name or '
+                                   'figure leaves it (what is said is asked of the person\'s managers: loops.loads, '
+                                   'services._loop_questions)',
+    'farm/stock/loops.py:over': 'every batch in a system\'s units: a loop\'s kilos without some of its fish are a wrong '
+                                'figure; the question names none of them to a person who may not read one '
+                                '(services._loop_questions)',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '

@@ -32,6 +32,7 @@
     {% include "farm/_unit_metrics.html" with conversion=feeding.conversion %}
 
     {% include "farm/_unit_capacity.html" %}
+    {% include "farm/_system_loads.html" with loads=drawer_loads %}
 
     <section class="drawer-section">
       <h3>{% trans "Batches" %}</h3>
@@ -108,6 +109,7 @@
       <div><dt>{% trans "Max density" %}</dt><dd>{% blocktrans trimmed with density=unit.max_density_kg_m3|floatformat:"-2g" %}{{ density }} kg/m³{% endblocktrans %}</dd></div>
       <div><dt>{% trans "Max biomass" %}</dt><dd>{{ unit.max_biomass_kg|kilos }}</dd></div>
     </dl>
+    {% include "farm/_system_loads.html" with loads=drawer_loads %}
     {% if stock_url %}
     <a class="button button-inline" href="{{ stock_url }}" data-modal>{% trans "Stock this unit" %}</a>
     {% elif not takes_fish and not drawer_sealed %}

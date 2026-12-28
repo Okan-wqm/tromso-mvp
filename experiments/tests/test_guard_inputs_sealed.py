@@ -119,6 +119,28 @@ class GuardInputsTests(TestCase):
         self.assertNotIn(death.pk, pages[self.outsider][0])
         self.assertNotIn(str(death.pk), pages[self.outsider][1])
 
+    def test_a_system_over_its_max_with_a_trials_fish_in_it_says_no_figure_to_an_outsider(self):
+        """XCK-2: the fish of X's tank count toward the loop's max, and the question to a person outside X names neither the
+        system, nor the day, nor the kilos, which would give the trial's biomass away; X's member reads them."""
+        from farm.models import System, Tank
+        from farm.stock import loops
+        own = self.open_tank
+        loop = System.objects.create(site=self.site, name='Loop X', code='LX', type='ras', max_biomass_kg=1)
+        Tank.objects.filter(pk__in=[own.pk, self.cell_tank.pk]).update(system=loop)
+        batch = stock_read.stock_of([own])[own.pk].shares[0].batch
+        said = {}
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user):
+                with self.assertRaises(ValidationError) as asked:
+                    stock_services.record_count_correction(user, unit=own, batch=batch, day=self.today, count_delta=1,
+                                                           reason='counted again')
+                said[user] = ' '.join(asked.exception.message_dict['over_capacity_ack']), loops.loads()[loop.pk]
+        self.assertEqual(said[self.outsider][0], 'A system would be over its max biomass, with fish in confidential work that '
+                                                 'is not shared with you. Tick the box below to go on anyway.')
+        self.assertIsNone(said[self.outsider][1].kg)
+        self.assertIn('System Loop X would hold', said[self.member][0])
+        self.assertGreater(said[self.member][1].kg, 1)
+
     def test_a_course_from_before_the_cell_is_not_voided_by_an_outsider(self):
         self.refused_with(self.post(self.outsider, 'farm:treatment_void', self.course.pk,
                                     {'reason': 'Recorded by mistake', 'withdrawal_ack': ''}), HEALTH)

@@ -47,7 +47,7 @@ from ..models import Batch, HandlingPlanItem, StockOperation, Tank
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
-from . import again, read, records, services
+from . import again, loops, read, records, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -265,6 +265,8 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
         if stock is not None else [],
         # Today's ration of each batch, at its estimated weight (farm/feeding/projection.py).
         'ration_rows': _ration_rows(stock, feeding),
+        # the systems it is in, against their max biomass (XCK-2)
+        'drawer_loads': loops.loads([unit.pk]).values(),
         'drawer': unit, 'drawer_stock': stock, 'drawer_sealed': sealed, 'history': history, 'actions': actions,
         'records_url': f"{reverse('farm:stock_records')}?{urlencode({'unit': unit.pk, 'voided': '1'})}",
         'left': left,

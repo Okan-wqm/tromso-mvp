@@ -1,5 +1,7 @@
 """What the rules of a plan say, and to whom: across the week's border, for the plan just made and not for an old one beside
 it, without the days on leave, and when a shift's own times are changed."""
+from datetime import time
+
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
@@ -150,7 +152,7 @@ class DaysOnLeaveTests(PlanCase):
 
     def test_an_overlap_with_it_is_still_refused(self):
         """The leave may be cancelled, and then both shifts stand."""
-        small_hours = Shift.objects.create(name='Small hours', code='SMALL', starts_at='02:00', ends_at='10:00')
+        small_hours = Shift.objects.create(name='Small hours', code='SMALL', starts_at=time(2), ends_at=time(10))
         self.plan(TUE, self.night)
         self.leave(TUE, TUE)
         with self.assertRaisesMessage(ValidationError, 'overlaps'):
@@ -209,7 +211,7 @@ class AShiftsOwnTimesTests(PlanCase):
 
     def test_the_check_costs_the_same_for_few_and_many_people(self):
         def cost(number, code):
-            shift = Shift.objects.create(name=code, code=code, starts_at='07:00', ends_at='15:00')
+            shift = Shift.objects.create(name=code, code=code, starts_at=time(7), ends_at=time(15))
             for n in range(number):
                 person = employee(f'E-{code}{n}', f'{code}{n}')
                 place(person, self.dept_a)
@@ -219,4 +221,5 @@ class AShiftsOwnTimesTests(PlanCase):
             with CaptureQueriesContext(connection) as queries:
                 services.shift_changed(before, shift)
             return len(queries)
+        cost(1, 'ONE')                                  # what a first reading of the process looks up once
         self.assertEqual(cost(2, 'FEW'), cost(25, 'MANY'))

@@ -36,6 +36,7 @@ NOT_A_WRITER = {
     'tasks.services.withdraw': "replan's step, inside replan's checked call",
     'hr.services.can_plan': 'a question (may this person plan shifts), no write',
     'hr.services.own_record': "a question (is it this person's own record), no write",
+    'hr.services.may_read_note': "a question (may this person read an attendance record's or a plan's note), no write",
     'hr.services.can_decide': 'a question (may this person decide the request), no write',
     'hr.services.check_decidable': 'a question (can the request be decided now, or was it decided already), no write',
     'hr.services.can_correct': 'a question (may this person correct the request), no write',

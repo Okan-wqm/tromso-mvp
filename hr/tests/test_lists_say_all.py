@@ -47,7 +47,7 @@ class NewestLeaveTests(PlanCase):
         self.addCleanup(setattr, LeaveRequestResource, 'page_size', LeaveRequestResource.page_size)
         LeaveRequestResource.page_size = 3
         for n in range(5):
-            services.file_leave(self.lead, self.person, self.annual, d(10 + n), d(10 + n))
+            services.file_leave(self.lead, self.person, self.annual, d(9 + n), d(9 + n))       # Monday to Friday
         self.client.force_login(self.lead)
 
     def days(self, **params):
@@ -55,14 +55,14 @@ class NewestLeaveTests(PlanCase):
         return [row['request'].first_day.day for row in page.context['objects']]
 
     def test_pending_the_first_to_start_first(self):
-        self.assertEqual([self.days(), self.days(page='2')], [[10, 11, 12], [13, 14]])
+        self.assertEqual([self.days(), self.days(page='2')], [[9, 10, 11], [12, 13]])
 
     def test_the_other_tabs_the_newest_first(self):
         for request in LeaveRequest.objects.all():
             services.decide_leave(self.lead, request, True)
         for tab in ('approved', 'all'):
             with self.subTest(tab=tab):
-                self.assertEqual([self.days(tab=tab), self.days(tab=tab, page='2')], [[14, 13, 12], [11, 10]])
+                self.assertEqual([self.days(tab=tab), self.days(tab=tab, page='2')], [[13, 12, 11], [10, 9]])
 
     def test_the_pages_are_offered_in_both_looks_and_keep_the_tab_and_the_search(self):
         for ui in LOOKS:
@@ -169,7 +169,7 @@ class ClearingTests(PlanCase):
 class NotStartedYetTests(PlanCase):
     def test_a_person_who_starts_in_june_is_not_working_here_in_march(self):
         """HR-18."""
-        coming = employee('E-JUN', 'June', joined_on=d(1, 6))
+        coming = employee('E-JUN', 'June', on=d(1, 6))
         gone = employee('E-GON', 'Gone')
         Employee.objects.filter(pk=gone.pk).update(left_on=TUE)
         self.client.force_login(self.boss)
@@ -189,7 +189,7 @@ class NotOnTheChartTests(PlanCase):
         super().setUp()
         self.boss.groups.add(self._chart_role())
         self.loose = [employee('E-L1', 'Loose1'), employee('E-L2', 'Loose2')]
-        employee('E-JUN', 'June', joined_on=d(1, 6))                      # not here yet
+        employee('E-JUN', 'June', on=d(1, 6))                      # not here yet
         Employee.objects.filter(pk=employee('E-GON', 'Gone').pk).update(left_on=TUE)
 
     def _chart_role(self):

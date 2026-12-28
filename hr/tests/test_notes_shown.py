@@ -51,6 +51,7 @@ class NotesShownTests(PlanCase):
             with CaptureQueriesContext(connection) as queries:
                 self.client.get(reverse('hr:production_shiftassignment_list'), {'week': MON.isoformat()})
             return len(queries)
+        cost()                                          # what a first page of the process looks up once
         few = cost()
         for day in (MON, TUE):
             for person in (self.person, self.in_a):

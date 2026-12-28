@@ -66,9 +66,11 @@ class NightCase(FrozenClock, AlarmsCase):
         hr.plan_day(self.boss, self.person, TUE, self.night, '')
         self.rule(on_shift_only=True)
         self.sample(5.5)
-        for minute in range(0, 300, 10):
+        self.loop()
+        self.assertEqual(self.told(), [('operator', 0)])            # in the first pass, not at the end of the night
+        for minute in range(10, 300, 10):
             self.loop(minutes=minute)
-        self.assertEqual(self.told(), [('operator', 0)], 'five hours of passes told nobody on the unit')
+        self.assertEqual(set(self.told()), {('operator', 0)})      # told again while nobody acknowledges, and nobody else
 
     def test_a_next_level_is_not_told_in_place_of_the_worker(self):
         self.leave(WED, date(2026, 3, 13))

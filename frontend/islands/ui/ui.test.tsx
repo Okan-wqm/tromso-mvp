@@ -442,11 +442,11 @@ test('a roster: a week of people, a cell its plan as a link, an empty day "+", f
 test('a plan\'s note stands in its cell, and nothing where the server sent none', async () => {
   const { RosterGrid } = await import('./index.js');
   const cell = { key: '1:2026-11-24', chip: { kind: 'shift' as const, text: 'TD' } };
-  const draw = (note?: string | null) => html(<RosterGrid label="Week" employeeHead="Employee" hoursHead="Planned (h)"
+  const draw = (sent: { note?: string | null }) => html(<RosterGrid label="Week" employeeHead="Employee" hoursHead="Planned (h)"
     days={[{ key: '2026-11-24', head: 'Tue 24.11.2026', sub: '' }]}
-    rows={[{ key: '1', name: 'Test person', sub: 'Test hall', hours: '8', cells: [{ ...cell, note }] }]} />);
-  assert.match(draw('Meet the well boat at 07:30'), /TD<\/span><\/span><span class="ui-cell-sub">Meet the well boat at 07:30<\/span><\/td>/);
-  for (const none of [null, undefined]) assert.match(draw(none), /TD<\/span><\/span><\/td>/);
+    rows={[{ key: '1', name: 'Test person', sub: 'Test hall', hours: '8', cells: [{ ...cell, ...sent }] }]} />);
+  assert.match(draw({ note: 'Meet the well boat at 07:30' }), /TD<\/span><\/span><span class="ui-cell-sub">Meet the well boat at 07:30<\/span><\/td>/);
+  for (const none of [{ note: null }, {}]) assert.match(draw(none), /TD<\/span><\/span><\/td>/);
 });
 
 test('a server form posts the CSRF token, says the form\'s errors in an alert, and its submit is ready until it posts', () => {

@@ -98,4 +98,5 @@ class WhatTheListCostsTests(PlanCase):
             with CaptureQueriesContext(connection) as queries:
                 self.client.get(reverse('hr:production_leaverequest_list'), {'tab': 'approved'})
             return len(queries)
+        cost(1)                                         # what a first page of the process looks up once
         self.assertEqual(cost(2), cost(20))

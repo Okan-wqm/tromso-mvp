@@ -118,6 +118,7 @@ class TheReadsStayFewTests(PlanCase):
             with CaptureQueriesContext(connection) as board:
                 self.assertGreaterEqual(len(read.board(self.lead, at(WED, 2), PRODUCTION).rows), number)
             return len(shift), len(board)
+        cost(1)                                         # what a first reading of the process looks up once
         self.assertEqual(cost(2), cost(20))
 
     def test_a_mover_between_clocks_works_the_night_on_the_clock_it_began_on(self):
@@ -204,6 +205,7 @@ class TheDayOfAClockInTests(PlanCase):
             with CaptureQueriesContext(connection) as queries:
                 services.leave_company(self.lead, person, WED)
             return len(queries)
+        cost(499, 1)                                    # what a first save of the process looks up once
         self.assertEqual(cost(500, 5), cost(501, 200))
 
     def test_a_stretch_past_either_end_is_still_found(self):

@@ -50,7 +50,7 @@
 <section class="ui-plate" data-span="12" aria-labelledby="each-day">
   <div class="ui-plate-head"><h2 class="ui-plate-title" id="each-day">{% if week.pages > 1 %}{% trans "Each day: the people on this page" %}{% else %}{% trans "Each day" %}{% endif %}</h2></div>
   <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="each-day">
-    <table class="ui-table">
+    <table class="ui-table" data-across>
       <thead><tr><th scope="col">{% trans "Day" %}</th>{% for day in week.days %}<th scope="col" class="num">{{ day|weekday_day }}</th>{% endfor %}</tr></thead>
       <tbody>
         <tr><th scope="row">{% trans "Working" %}</th>{% for item in overview.footer %}<td class="num">{{ item.working }}</td>{% endfor %}</tr>

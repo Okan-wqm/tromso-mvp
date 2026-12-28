@@ -495,6 +495,10 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
    plan, Plan harvest, Delete) covered most of every row at 390 px and hid its name (COVERAGE.md backlog;
    frontend/test/listactions.browser.test.ts). From 640 px they stay at the edge while a wide table scrolls. */
 @media (max-width: 639px) { .ui-table :is(th, td).ui-actions { position: static; box-shadow: none; } }
+/* the older tables' actions, the same from 640 px (a tablet hid Edit, Record and Delete of some 25 lists past the frame's edge) */
+@media screen and (min-width: 640px) {
+  .data-table > tbody > tr > .row-actions { position: sticky; right: 0; background: var(--surface-sheet); box-shadow: -1px 0 0 var(--line-hair); }
+}
 .ui-table-foot { padding: 6px var(--cell-px, var(--space-3)); border-top: 1px solid var(--line-hair); color: var(--text-3); font-size: var(--fs-caption); }
 /* A list of rows in a form (the design's drawer rows: a record's row list, a feeding table, a design's groups): one size for
    every such list. The table's head, a cell a space-1 round, every field --control-h-row high, a box --icon-inline, the add
@@ -514,17 +518,29 @@ tr[data-status="warning"] .ui-row-status { color: var(--warn); }
 .ui-form-grid-rows .ui-btn { min-height: var(--control-h-row); }
 .ui-form-grid-rows .ui-row-remove { width: var(--control-h-row); height: var(--control-h-row); cursor: pointer; }
 .ui-form-grid-rows .ui-row-remove:has(input:focus-visible) { box-shadow: var(--ring-focus); }
-/* A table over four columns is cards under 640 px (the brief, "Below 640px, tables over four columns become cards"): a
-   table that says so (data-cards: RowGrid's lists over four columns, Duties outside this system's annual duties) draws
-   each row as a card, each cell under its column's name (data-label), so no field or link waits past a sideways scroll
-   on a phone; its head stays for a screen reader. From 640 px it is the table it always was. */
-@media (max-width: 639px) {
-  [data-ui="next"] table[data-cards], [data-ui="next"] table[data-cards] > tbody, [data-ui="next"] table[data-cards] > tbody > tr,
-  [data-ui="next"] table[data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; }
-  [data-ui="next"] table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  [data-ui="next"] table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
-  [data-ui="next"] table[data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; text-align: start; white-space: normal; }
-  [data-ui="next"] table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
+/* On a phone a list's row is a card (the brief, "Below 640px, tables over four columns become cards"), in both looks: a table
+   that says so (data-cards: every list, frontend/cards.ts and ui/Table.tsx; RowGrid's rows of a form over four columns) shows
+   each value under its column's name (data-label). So a row's warning, the word behind its colour and its actions, which stand
+   in its last columns, are in sight without a sideways scroll. The head stays for a screen reader. From 640 px, and on paper,
+   it is the table it always was. The name is said three times to outrank the columns' own widths and places. */
+@media screen and (max-width: 639px) {
+  table[data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr,
+  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { display: block; width: 100%; min-width: 0; max-width: none; }
+  table[data-cards] > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) { position: static; padding: var(--space-1) var(--space-3); border: 0; box-shadow: none; background: none; text-align: start; white-space: normal; overflow-wrap: break-word; }
+  table[data-cards][data-cards][data-cards] > tbody > tr > :is(th, td) :is(.ui-chip, .badge) { max-width: 100%; margin-left: 0; white-space: normal; }
+  table[data-cards] > tbody > tr > :is(th, td).num .ui-value { align-items: flex-start; text-align: start; }
+  table[data-cards][data-cards] > tbody > tr > :is(th, td) .ui-btn { max-width: 100%; }
+  table[data-cards] .ui-row-actions { flex-wrap: wrap; }
+  table[data-cards] > tbody > tr > [data-label]:not([data-label=""])::before { content: attr(data-label); content: attr(data-label) / ""; display: block; margin-bottom: 2px; color: var(--text-2); font-size: var(--fs-caption); font-weight: 400; }
+  /* the rows of a form: a card each, a field on each line */
+  table.grid-table[data-cards] > tbody > tr { margin-bottom: var(--space-3); padding: var(--space-2) 0; border: 1px solid var(--line-hair); border-radius: var(--radius-object); background: var(--plate, var(--surface-sheet)); }
+  /* the rows of a list: its name over the whole width, its values two on a line, its actions at the foot, a line between two rows */
+  table[data-cards]:not(.grid-table) > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; padding: var(--space-2) 0; border-bottom: 1px solid var(--line-control); }
+  table[data-cards]:not(.grid-table) > tbody:last-child > tr:last-child { border-bottom: 0; }
+  table[data-cards]:not(.grid-table) > tbody > tr > :is([data-label=""], [data-wide], [colspan]:not([colspan="1"])) { grid-column: 1 / -1; }
+  table[data-cards]:not(.grid-table) > tbody > tr[data-status="critical"] { box-shadow: var(--edge-crit); }
+  table[data-cards]:not(.grid-table) > tbody > tr[data-status="warning"] { box-shadow: var(--edge-warn); }
 }
 .ui-form-grid-rows .ui-row-remove:has(input:checked) { background: var(--crit-tint); }
 

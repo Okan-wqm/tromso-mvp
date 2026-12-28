@@ -46,6 +46,20 @@ class LeaveTypeResource(Resource):
                 }, L.edit_delete(view, context, kind, kind.name)) for kind in objects]}
 
 
+class OnePage:
+    """The rows of a list that is paged before they are worked out: `rows_of` is asked for the records of the page shown, not
+    for every record of the list."""
+
+    def __init__(self, records, rows_of):
+        self.records, self.rows_of = records, rows_of
+
+    def __len__(self):
+        return self.records.count()
+
+    def __getitem__(self, piece):
+        return self.rows_of(list(self.records[piece]))
+
+
 class LeaveRequestResource(services.PersonFirst, Resource):
     """Leave requests. Everyone with Read sees their own team's requests (`scoped`); a request's person and dates are the
     team lead's to see, its type only the person's, a decider's (Edit) and Everyone's, its reason only the person's and the
@@ -115,7 +129,7 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         return objects.filter(person_match(query, 'employee__')
                               | (matching(query, 'leave_type__name') & Q(type_shown=True)))
 
-    LIMIT = 200       # the requests of a tab shown at once; the page says how many there are
+    page_size = 50
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -125,12 +139,12 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         everything = objects
         if tab != 'all':
             objects = objects.filter(status=tab)
-        total = objects.count()
-        shown = list(objects.order_by('first_day', 'employee__last_name')[:cls.LIMIT])
+        # what waits for a decision: the one that starts first; what is decided: the newest first, page by page
+        objects = objects.order_by('first_day' if tab == 'pending' else '-first_day', *by_name('employee__'), 'pk')
         counts = {name: everything.filter(status=name).count() for name in ('pending', 'approved', 'rejected')}
-        return cls.shown(request, shown), {'tabs': TABS, 'tab': tab, 'counts': counts, 'total': total,
-                                           'limit': cls.LIMIT, 'all_count': sum(counts.values()) +
-                                           everything.filter(status='cancelled').count()}
+        return OnePage(objects, lambda requests: cls.shown(request, requests)), {
+            'tabs': TABS, 'tab': tab, 'counts': counts,
+            'all_count': sum(counts.values()) + everything.filter(status='cancelled').count()}
 
     @classmethod
     def shown(cls, request, requests):
@@ -148,17 +162,16 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         rows = []
         for item in requests:
             own = item.employee.user_id == request.user.pk
+            today = site_today(site_of_day(placed[item.employee_id], item.first_day))      # asked once, not by each question
             rows.append({
                 'request': item,
                 'days': leave.leave_days(item.first_day, item.last_day, placed[item.employee_id], weekdays, holidays),
                 'show_reason': scope.sees_reason(request.user, item.employee),
                 'show_type': own or sees_types,
                 'can_decide': services.can_decide(request.user, item, decider=item.pk in decided_here),
-                'can_cancel': services.can_cancel(
-                    request.user, item, decider=item.pk in decided_here,
-                    today=site_today(site_of_day(placed[item.employee_id], item.first_day))),
+                'can_cancel': services.can_cancel(request.user, item, decider=item.pk in decided_here, today=today),
                 'can_shorten': item.first_day < item.last_day and services.can_correct(
-                    request.user, item, decider=item.pk in decided_here),
+                    request.user, item, decider=item.pk in decided_here, today=today),
                 'shorten_to': item.last_day - timedelta(days=1),          # the latest new last day the service takes
             })
         return rows
@@ -206,8 +219,6 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         return {
             'tabs': L.tabs(_('Status'), [(f'?tab={key}', label, counts[key], context['tab'] == key)
                                          for key, label in context['tabs']]),
-            'lines': [_('Showing %(limit)s of %(total)s requests.') % {'limit': context['limit'], 'total': context['total']}]
-            if context['total'] > context['limit'] else [],
             'columns': [L.column('employee', _('Employee')), L.column('type', _('Leave type')), L.column('days', _('Days')),
                         L.column('charged', _('Charged'), numeric=True), L.column('status', _('Status')),
                         L.column('decided', _('Decided by'))],

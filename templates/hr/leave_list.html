@@ -12,7 +12,6 @@
 {% block search_placeholder %}{% trans "Search by name or type" %}{% endblock %}
 {% block empty_text %}{% trans "Requests for leave of your team appear here, with who may approve them." %}{% endblock %}
 {% block items %}
-{% if total > limit %}<p class="muted">{% blocktrans trimmed %}Showing {{ limit }} of {{ total }} requests.{% endblocktrans %}</p>{% endif %}
 <div class="table-wrap">
   <table class="data-table">
     <thead>

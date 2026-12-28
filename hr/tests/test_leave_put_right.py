@@ -84,3 +84,18 @@ class ChangedBehindTheDialogTests(PlanCase):
     def test_one_decided_meanwhile_is_said_as_decided(self):
         said = self.decide('approve', lambda: services.decide_leave(self.boss, self.request, True))
         self.assertIn('already approved', ' '.join(said))
+
+
+class WhatTheListCostsTests(PlanCase):
+    def test_the_approved_tab_reads_the_same_for_few_and_many(self):
+        """HR-C5: each approved request asked its person's placement again."""
+        def cost(number):
+            for n in range(number):
+                person = employee(f'E-{8000 + 100 * number + n}', f'Many{number}x{n}')
+                place(person, self.dept_a)
+                services.decide_leave(self.lead, services.file_leave(self.lead, person, self.annual, d(2), d(5)), True)
+            self.client.force_login(self.lead)
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get(reverse('hr:production_leaverequest_list'), {'tab': 'approved'})
+            return len(queries)
+        self.assertEqual(cost(2), cost(20))

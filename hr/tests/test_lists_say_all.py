@@ -39,6 +39,40 @@ class YesterdaysWorkTests(PlanCase):
         self.assertEqual(self.state(at(WED, 8)), 'done')
 
 
+class NewestLeaveTests(PlanCase):
+    """HR-13: the requests of a tab are paged; what is decided shows the newest first, what waits the first to start."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(setattr, LeaveRequestResource, 'page_size', LeaveRequestResource.page_size)
+        LeaveRequestResource.page_size = 3
+        for n in range(5):
+            services.file_leave(self.lead, self.person, self.annual, d(10 + n), d(10 + n))
+        self.client.force_login(self.lead)
+
+    def days(self, **params):
+        page = self.client.get(reverse('hr:production_leaverequest_list'), params)
+        return [row['request'].first_day.day for row in page.context['objects']]
+
+    def test_pending_the_first_to_start_first(self):
+        self.assertEqual([self.days(), self.days(page='2')], [[10, 11, 12], [13, 14]])
+
+    def test_the_other_tabs_the_newest_first(self):
+        for request in LeaveRequest.objects.all():
+            services.decide_leave(self.lead, request, True)
+        for tab in ('approved', 'all'):
+            with self.subTest(tab=tab):
+                self.assertEqual([self.days(tab=tab), self.days(tab=tab, page='2')], [[14, 13, 12], [11, 10]])
+
+    def test_the_pages_are_offered_in_both_looks_and_keep_the_tab_and_the_search(self):
+        for ui in LOOKS:
+            page = self.client.get(reverse('hr:production_leaverequest_list'), {'tab': 'all', 'q': 'ola', 'ui': ui})
+            self.assertEqual(page.context['page'].paginator.num_pages, 2)
+            self.assertIn('tab=all', page.context['pager_query'])
+            self.assertIn('q=ola', page.context['pager_query'])
+            self.assertContains(page, 'page=2')
+
+
 class NotOnTheChartTests(PlanCase):
     """HR-19: the chart draws departments, so it says who is in none, and where they are."""
 

@@ -124,7 +124,7 @@ The jobs' line comes at once, the service's after its health check has looked th
 ## When a job fails
 
 `dc logs --tail 100 jobs` shows the job's own error after its `jobs: ERROR: <job> failed` line. A failing job is
-tried again at its next turn (the broker's files every minute, the tasks and probe days every hour, the housekeeping
+tried again at its next turn (the broker's files every minute, the sea's history every five minutes, the tasks and probe days every hour, the housekeeping
 once a day) and its line goes once a run passes; the other jobs go on meanwhile. Each run has `JOBS_TIMEOUT_SECONDS`
 (300 s, `deploy/web/jobs.sh` says why) and counts as failed past it ("timed out after 300 s"). After fixing the cause,
 `dc restart jobs` runs every job at once instead of waiting for its turn. The probe days' closing needs the limit

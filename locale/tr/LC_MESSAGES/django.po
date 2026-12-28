@@ -1315,6 +1315,10 @@ msgid "%(km)s km to the %(direction)s"
 msgstr "%(km)s km %(direction)s yönünde"
 
 #, python-format
+msgid "%(known)s of %(asked)s days"
+msgstr "%(asked)s günün %(known)s günü"
+
+#, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
 msgstr "%(label)s %(value)s, %(status)s; sınırlar: %(limits)s"
 
@@ -1425,6 +1429,10 @@ msgstr "%(low_t)s sıcaklıkta %(low)s, %(high_t)s sıcaklıkta %(high)s"
 #, python-format
 msgid "%(low)s–%(high)s g"
 msgstr "%(low)s–%(high)s g"
+
+#, python-format
+msgid "%(lowest)s to %(highest)s"
+msgstr "%(lowest)s – %(highest)s"
 
 #, python-format
 msgid "%(meals)s meal"
@@ -1869,6 +1877,10 @@ msgid "%(source)s reads %(value)s (%(time)s): the worst fresh value decides the 
 msgstr "%(source)s %(value)s gösteriyor (%(time)s): durumu en kötü güncel değer belirler."
 
 #, python-format
+msgid "%(source)s, %(first)s–%(last)s"
+msgstr "%(source)s, %(first)s–%(last)s"
+
+#, python-format
 msgid "%(species)s has no official code (Setup › Reference data › Species)."
 msgstr "%(species)s için resmî kod yok (Kurulum › Referans verileri › Balık türleri)."
 
@@ -2000,6 +2012,10 @@ msgstr "%(temperature)s °C bu tablonun dışında (%(low)s–%(high)s °C)."
 #, python-format
 msgid "%(temperature)s °C, %(salinity)s ‰"
 msgstr "%(temperature)s °C, %(salinity)s ‰"
+
+#, python-format
+msgid "%(temperature)s °C, %(source)s, is outside this table (%(low)s–%(high)s °C)."
+msgstr "%(temperature)s °C (%(source)s) bu tablonun dışında (%(low)s–%(high)s °C)."
 
 #, python-format
 msgid ""
@@ -2427,14 +2443,23 @@ msgstr "1 ile 31 arası; daha kısa bir ayda 29, 30 ve 31 o ayın son gününe d
 msgid "1 to 6 letters or digits, as Mattilsynet gives it."
 msgstr "Mattilsynet’in verdiği gibi 1 ila 6 harf veya rakam."
 
+msgid "1 year"
+msgstr "1 yıl"
+
 msgid "15 July each year, for 1 June to 31 May, by year class"
 msgstr "Her yıl 15 Temmuz, 1 Haziran–31 Mayıs dönemi için, yıl sınıfına göre"
+
+msgid "2 years"
+msgstr "2 yıl"
 
 msgid "24″ monitor, 1920 × 1080"
 msgstr "24″ monitör, 1920 × 1080"
 
 msgid "27″ monitor, 2560 × 1440"
 msgstr "27″ monitör, 2560 × 1440"
+
+msgid "3 months"
+msgstr "3 ay"
 
 msgid "32″ monitor, 3840 × 2160"
 msgstr "32″ monitör, 3840 × 2160"
@@ -3264,14 +3289,15 @@ msgid ""
 "A protocol gives, per weight band of the fish, the feed, the meals a day and the specific feeding"
 " rate (SFR, %% of the body weight a day) at each temperature column, with the FCR it expects. A "
 "ration is worked out from it on read: the fish, their estimated weight and the day’s water "
-"temperature, the unit’s measured one, else the temperature profile in force, else the species’ "
-"optimum or the default temperature for rations (Meal board)."
+"temperature, the unit’s measured one (or the open sea’s, where the site reads Copernicus Marine),"
+" else the temperature profile in force, else the species’ optimum or the default temperature for "
+"rations (Meal board)."
 msgstr ""
 "Bir protokol, balığın her ağırlık bandı için yemi, günlük öğün sayısını ve her sıcaklık sütununda"
 " özgül yemleme oranını (SFR, günlük vücut ağırlığının %%’si) beklediği FCR ile verir. Rasyon "
 "okunurken bundan hesaplanır: balıklar, tahmini ağırlıkları ve günün su sıcaklığı; birimin ölçülen"
-" sıcaklığı, yoksa geçerli sıcaklık profili, o da yoksa türün optimumu ya da rasyonlar için "
-"varsayılan sıcaklık (Öğün panosu)."
+" sıcaklığı (saha Copernicus Marine’i okuyorsa açık denizin sıcaklığı), yoksa geçerli sıcaklık "
+"profili, o da yoksa türün optimumu ya da rasyonlar için varsayılan sıcaklık (Öğün panosu)."
 
 msgid ""
 "A protocol is assigned to units (it feeds whatever is in them), to a whole batch (it follows the "
@@ -5804,6 +5830,9 @@ msgstr "Ölüm nedeni"
 msgid "Centrifugal pump"
 msgstr "Santrifüj pompa"
 
+msgid "Change"
+msgstr "Değiştir"
+
 msgid "Change password"
 msgstr "Parolayı değiştir"
 
@@ -6368,6 +6397,9 @@ msgstr "Karşılaştır"
 msgid "Complete"
 msgstr "Tamamla"
 
+msgid "Complete on"
+msgstr "Tamamlandığı gün"
+
 msgid "Complete task"
 msgstr "Görevi tamamla"
 
@@ -6518,6 +6550,12 @@ msgstr "Soğutma kapasitesi"
 msgid "Copepodids and chalimus, in total."
 msgstr "Kopepoditler ve chalimuslar, toplam."
 
+msgid "Copernicus Marine"
+msgstr "Copernicus Marine"
+
+msgid "Copernicus Marine (sea model)"
+msgstr "Copernicus Marine (deniz modeli)"
+
 msgid "Copernicus Marine changed this product’s unit. Its values are not shown until it is checked."
 msgstr "Copernicus Marine bu ürünün birimini değiştirdi. Değerleri, denetlenene kadar gösterilmez."
 
@@ -6526,6 +6564,20 @@ msgstr "Copernicus Marine zamanında yanıt vermedi."
 
 msgid "Copernicus Marine does not answer at the moment."
 msgstr "Copernicus Marine şu anda yanıt vermiyor."
+
+msgid "Copernicus Marine has no temperature for this day"
+msgstr "Copernicus Marine’de bu günün sıcaklığı yok"
+
+msgid "Copernicus Marine, held"
+msgstr "Copernicus Marine, sabit tutuldu"
+
+#, python-format
+msgid "Copernicus Marine’s model at %(depth)s m"
+msgstr "Copernicus Marine modeli, %(depth)s m derinlik"
+
+#, python-format
+msgid "Copernicus’ dataset begins on %(day)s."
+msgstr "Copernicus’un veri kümesi %(day)s günü başlıyor."
 
 #, python-format
 msgid "Copied as “%(copy)s”: a draft, to change and start."
@@ -6833,6 +6885,9 @@ msgstr "Veri"
 
 msgid "Database"
 msgstr "Veritabanı"
+
+msgid "Dataset"
+msgstr "Veri kümesi"
 
 msgid "Date"
 msgstr "Tarih"
@@ -7175,6 +7230,12 @@ msgstr "Derinlik"
 
 msgid "Depth (m)"
 msgstr "Derinlik (m)"
+
+msgid "Depth level"
+msgstr "Derinlik katmanı"
+
+msgid "Depth of the sea data (m)"
+msgstr "Deniz verisinin derinliği (m)"
 
 msgid "Depth point"
 msgstr "Derinlik noktası"
@@ -7530,11 +7591,13 @@ msgstr "Her gün"
 msgid ""
 "Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
 " the unit’s latest measured temperature, held; without either, the species’ optimum temperature, "
-"else the default temperature for rations."
+"else the default temperature for rations. Where the site reads Copernicus Marine, the days it has"
+" come first."
 msgstr ""
 "İlerideki her gün, o günkü balık ağırlığında geçerli sıcaklık profilini okur; profil yoksa "
 "birimin en son ölçülen sıcaklığını sabit tutar; ikisi de yoksa türün optimum sıcaklığını, o da "
-"yoksa rasyonlar için varsayılan sıcaklığı."
+"yoksa rasyonlar için varsayılan sıcaklığı. Saha Copernicus Marine’i okuyorsa, onun verdiği günler"
+" önce gelir."
 
 msgid ""
 "Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
@@ -8620,6 +8683,13 @@ msgstr "Cam elyaf (CTP)"
 msgid "Figures"
 msgstr "Rakamlar"
 
+msgid ""
+"Figures of Copernicus’ models for the open sea at the site’s own depth, kept day by day; not "
+"measured in the pens. The table gives the mean of the days that have a figure."
+msgstr ""
+"Copernicus modellerinin, sahanın kendi derinliğindeki açık deniz için verdiği, gün gün saklanan "
+"sayılar; kafeslerde ölçülmedi. Tablo, değeri olan günlerin ortalamasını verir."
+
 msgid "Figures, scrolls sideways"
 msgstr "Rakamlar, yana kayar"
 
@@ -8703,6 +8773,9 @@ msgstr "İlk görülme"
 
 msgid "First day"
 msgstr "İlk gün"
+
+msgid "First day of the dataset"
+msgstr "Veri kümesinin ilk günü"
 
 msgid "First day of the new tank"
 msgstr "Yeni tankın ilk günü"
@@ -10820,6 +10893,9 @@ msgstr "Denemedeki son gün"
 msgid "Last day of the catch-up"
 msgstr "Telafinin son günü"
 
+msgid "Last day of the dataset"
+msgstr "Veri kümesinin son günü"
+
 msgid "Last error"
 msgstr "Son hata"
 
@@ -10870,6 +10946,10 @@ msgstr "Başarısız adımsız son tur zamanı"
 
 msgid "Last read"
 msgstr "Son okunan"
+
+#, python-format
+msgid "Last read on %(day)s: Copernicus Marine has not answered since."
+msgstr "Son okuma %(day)s: Copernicus Marine o günden beri yanıt vermedi."
 
 msgid "Last seen at"
 msgstr "Son görülme zamanı"
@@ -10938,6 +11018,9 @@ msgstr "Enlem ve boylam birlikte girilmelidir."
 
 msgid "Latitude is required for a sea cage."
 msgstr "Deniz kafesi için enlem zorunludur."
+
+msgid "Latitude of the site"
+msgstr "Sahanın enlemi"
 
 msgid "Layout"
 msgstr "Yerleşim"
@@ -11179,6 +11262,12 @@ msgstr "Boylam"
 
 msgid "Longitude is required for a sea cage."
 msgstr "Deniz kafesi için boylam zorunludur."
+
+msgid "Longitude of the site"
+msgstr "Sahanın boylamı"
+
+msgid "Looked for on"
+msgstr "Arandığı gün"
 
 msgid "Losses"
 msgstr "Kayıplar"
@@ -13497,6 +13586,9 @@ msgstr "NBS dışında bir pH ölçeği yalnızca bir pH kanalında olabilir."
 msgid "Only a pending request can be changed."
 msgstr "Yalnızca bekleyen bir talep değiştirilebilir."
 
+msgid "Only a sea cage site can be fed by the open sea’s temperature."
+msgstr "Yalnızca bir deniz kafesi sahası açık denizin sıcaklığına göre yemlenebilir."
+
 msgid "Only a sea-lice medicine has a substance in the lice report."
 msgstr "Bit raporunda etken maddesi yalnızca deniz biti ilacının olur."
 
@@ -14014,6 +14106,9 @@ msgstr "Genel bakış"
 
 msgid "Own hatchery"
 msgstr "Kendi kuluçkahanemiz"
+
+msgid "Own sensors and water samples"
+msgstr "Kendi sensörleri ve su numuneleri"
 
 msgid "Owner"
 msgstr "Sahip"
@@ -14878,6 +14973,9 @@ msgstr ""
 "Veritabanının kendisinden okundu ve <code>%(app)s</code> uygulamasının <code>%(model)s</code> "
 "Django modeliyle eşleştirildi."
 
+msgid "Read on"
+msgstr "Okunduğu gün"
+
 msgid "Read the text, page by page"
 msgstr "Metni sayfa sayfa oku"
 
@@ -14889,6 +14987,10 @@ msgstr "Okuma sırası"
 
 msgid "Reading the alarms…"
 msgstr "Alarmlar okunuyor…"
+
+#, python-format
+msgid "Reading the history from Copernicus Marine: %(days)s days left."
+msgstr "Geçmiş Copernicus Marine’den okunuyor: %(days)s gün kaldı."
 
 msgid "Reagents"
 msgstr "Kimyasallar"
@@ -15822,6 +15924,9 @@ msgstr "Deniz kafesi"
 
 msgid "Sea chemistry map"
 msgstr "Deniz kimyası haritası"
+
+msgid "Sea data"
+msgstr "Deniz verisi"
 
 msgid "Sea lice"
 msgstr "Deniz biti"
@@ -17296,11 +17401,17 @@ msgstr "Sıcaklık (°C)"
 msgid "Temperature and oxygen"
 msgstr "Sıcaklık ve oksijen"
 
+msgid "Temperature and oxygen for the feeding plan"
+msgstr "Yemleme planı için sıcaklık ve oksijen"
+
 msgid "Temperature between points"
 msgstr "Noktalar arası sıcaklık"
 
 msgid "Temperature columns (°C)"
 msgstr "Sıcaklık sütunları (°C)"
+
+msgid "Temperature for feeding"
+msgstr "Yemleme için sıcaklık"
 
 msgid "Temperature over the fish’s weight"
 msgstr "Balık ağırlığına göre sıcaklık"
@@ -17844,6 +17955,13 @@ msgstr ""
 "rakamlarda kalır. Tekrar numarasını korur. Besleme ataması onunla birlikte biter ve yeni tank, "
 "günleri için grubun yemini alır."
 
+msgid ""
+"The days of temperature and oxygen read from Copernicus Marine for the sites’ cells of the sea: "
+"public figures kept so that a long history is asked for once."
+msgstr ""
+"Sahaların deniz hücreleri için Copernicus Marine’den okunan sıcaklık ve oksijen günleri: uzun bir"
+" geçmiş bir kez sorulsun diye saklanan herkese açık sayılar."
+
 msgid "The days of the week it is due."
 msgstr "Haftanın son tarih olan günleri."
 
@@ -18095,6 +18213,10 @@ msgstr ""
 "saatiyle yeniden girin."
 
 #, python-format
+msgid "The feeding of this site reads its temperature from: %(source)s."
+msgstr "Bu sahanın yemlemesi sıcaklığı şuradan okuyor: %(source)s."
+
+#, python-format
 msgid "The feeding protocol %(protocol)s is for %(species)s, not for %(trial)s."
 msgstr "%(protocol)s yemleme protokolü %(species)s içindir, %(trial)s için değil."
 
@@ -18342,6 +18464,9 @@ msgid ""
 "browser."
 msgstr "Konsolun ve bu kişinin aldığı e-postaların dili. Boş bırakılırsa tarayıcısının dilini izler."
 
+msgid "The last 7 days"
+msgstr "Son 7 gün"
+
 msgid "The last day away; the days charged are counted without weekends and holidays."
 msgstr "Yok olunan son gün; sayılan günlerden hafta sonları ve tatiller çıkarılır."
 
@@ -18569,6 +18694,9 @@ msgstr "Yeni tank, ayrılan tankın kendisidir."
 
 msgid "The new tank was deleted meanwhile."
 msgstr "Yeni tank bu sırada silindi."
+
+msgid "The next 7 days"
+msgstr "Gelecek 7 gün"
 
 #, python-format
 msgid "The next meal on the Meal board: %(kilos)s, filled in below."
@@ -18897,26 +19025,28 @@ msgstr ""
 
 msgid ""
 "The ration is the estimated biomass times the SFR of the protocol’s band at the day’s water "
-"temperature, read between the table’s columns: the unit’s measured one; without one, the "
-"temperature profile in force; without either, the species’ optimum or the default temperature for"
-" rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
-"estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
-" feed above a day’s ration is not counted as growth where the temperature is measured or a "
-"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. "
-"Outside the table, feed counts as growth up to the ration of the table’s nearest column, and the "
-"estimate says it was fed outside the table. After each meal the next one is worked out again. "
-"Over- and underfeeding are not flagged yet: compare the fed and remaining amounts."
+"temperature, read between the table’s columns: the unit’s measured one (or the open sea’s, where "
+"the site reads Copernicus Marine); without one, the temperature profile in force; without either,"
+" the species’ optimum or the default temperature for rations (each said in the Protocol column, "
+"and a stand-in beside the next meal too). The estimated weight is the last measured one plus the "
+"feed given since, divided by the expected FCR; feed above a day’s ration is not counted as growth"
+" where the temperature is measured or a profile’s or the open sea’s, and at the species’ optimum "
+"or the default it is, so the next ration follows it. Outside the table, feed counts as growth up "
+"to the ration of the table’s nearest column, and the estimate says it was fed outside the table. "
+"After each meal the next one is worked out again. Over- and underfeeding are not flagged yet: "
+"compare the fed and remaining amounts."
 msgstr ""
 "Rasyon, tahmini biyokütlenin protokol bandının günün su sıcaklığındaki SFR’si ile çarpımıdır; "
-"tablonun sütunları arasında okunur: birimin ölçülen sıcaklığı; yoksa geçerli sıcaklık profili; "
-"ikisi de yoksa türün optimumu ya da rasyonlar için varsayılan sıcaklık (her biri Protokol "
-"sütununda, yedek sıcaklık ayrıca sonraki öğünün yanında belirtilir). Tahmini ağırlık, son ölçülen"
-" ağırlık artı o zamandan beri verilen yemin beklenen FCR’ye bölümüdür; günlük rasyonun üzerindeki"
-" yem, sıcaklık ölçülmüş ya da bir profilin ise büyüme sayılmaz; türün optimumunda ya da "
-"varsayılanda sayılır, böylece sonraki rasyon onu izler. Tablonun dışında yem, tablonun en yakın "
-"sütunundaki rasyona kadar büyüme sayılır ve tahmin, tablonun dışında beslendiğini söyler. Her "
-"öğünden sonra bir sonraki yeniden hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: "
-"verilen ve kalan miktarları karşılaştırın."
+"tablonun sütunları arasında okunur: birimin ölçülen sıcaklığı (saha Copernicus Marine’i okuyorsa "
+"açık denizin sıcaklığı); yoksa geçerli sıcaklık profili; ikisi de yoksa türün optimumu ya da "
+"rasyonlar için varsayılan sıcaklık (her biri Protokol sütununda, yedek sıcaklık ayrıca sonraki "
+"öğünün yanında belirtilir). Tahmini ağırlık, son ölçülen ağırlık artı o zamandan beri verilen "
+"yemin beklenen FCR’ye bölümüdür; günlük rasyonun üzerindeki yem, sıcaklık ölçülmüş, bir profilin "
+"ya da açık denizin ise büyüme sayılmaz; türün optimumunda ya da varsayılanda sayılır, böylece "
+"sonraki rasyon onu izler. Tablonun dışında yem, tablonun en yakın sütunundaki rasyona kadar "
+"büyüme sayılır ve tahmin, tablonun dışında beslendiğini söyler. Her öğünden sonra bir sonraki "
+"yeniden hesaplanır. Fazla ve eksik yemleme henüz işaretlenmiyor: verilen ve kalan miktarları "
+"karşılaştırın."
 
 #, python-format
 msgid ""
@@ -18978,6 +19108,9 @@ msgstr "Talep iptal edildi."
 
 msgid "The request was rejected."
 msgstr "Talep reddedildi."
+
+msgid "The rest of the history could not be read now"
+msgstr "Geçmişin kalanı şu anda okunamadı"
 
 msgid "The rest since the last shift is shorter than the minimum."
 msgstr "Son vardiyadan bu yana dinlenme, en azdan daha kısa."
@@ -19049,6 +19182,9 @@ msgstr "Tuzluluk tatlı suyunkidir."
 #, python-format
 msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
 msgstr "Tuzluluk, %(salinity)s ‰, iletkenlikten hesaplandı (PSS-78)."
+
+msgid "The same 7 days a year ago"
+msgstr "Bir yıl önceki aynı 7 gün"
 
 msgid "The same quantity"
 msgstr "Aynı miktar"
@@ -19394,17 +19530,18 @@ msgid ""
 "protocols’ estimate from the feedings recorded; the plan walks it forward a day at a time, every "
 "day’s ration counted as given: the feed less the protocol’s uneaten share, divided by its FCR, at"
 " the temperature its temperature profile gives the fish’s weight or, without one, the unit’s "
-"latest measured temperature held, with no growth on a fasting day. Growth plan opens the curve, "
-"the feed to the target and the measured weights beside it. The expected harvest is the date given"
-" when the batch was stocked."
+"latest measured temperature held (where the site reads Copernicus Marine, the open sea’s on the "
+"days it has), with no growth on a fasting day. Growth plan opens the curve, the feed to the "
+"target and the measured weights beside it. The expected harvest is the date given when the batch "
+"was stocked."
 msgstr ""
 "Her partinin hasat için büyütüldüğü hedef ağırlık. Şimdiki tahmini ağırlık, yemleme "
 "protokollerinin kaydedilen yemlemelerden çıkardığı tahmindir; plan bunu gün gün ileriye yürütür "
 "ve her günün rasyonunu verilmiş sayar: yemden protokolün yenmeyen payı düşülür, FCR’sine bölünür;"
 " sıcaklık profili balığın ağırlığına hangi sıcaklığı veriyorsa o, profil yoksa birimin sabit "
-"tutulan son ölçülen sıcaklığı kullanılır; aç bırakma gününde büyüme olmaz. Büyüme planı eğriyi, "
-"hedefe kadarki yemi ve yanında ölçülen ağırlıkları açar. Beklenen hasat, parti stoklanırken "
-"girilen tarihtir."
+"tutulan son ölçülen sıcaklığı kullanılır (saha Copernicus Marine’i okuyorsa, değeri olan günlerde"
+" açık denizin sıcaklığı); aç bırakma gününde büyüme olmaz. Büyüme planı eğriyi, hedefe kadarki "
+"yemi ve yanında ölçülen ağırlıkları açar. Beklenen hasat, parti stoklanırken girilen tarihtir."
 
 #, python-format
 msgid "The task is %(status)s: its checklist can no longer be ticked."
@@ -19419,6 +19556,13 @@ msgstr "Ekibin yürütücüsü yok."
 msgid "The team needs a lead."
 msgstr "Ekibin bir yürütücüsü olmalı."
 
+msgid ""
+"The temperature and the oxygen of the sea are kept at this depth, two years back: the depth the "
+"fish stand at. Copernicus’ nearest level is taken."
+msgstr ""
+"Denizin sıcaklığı ve oksijeni bu derinlikte, iki yıl geriye saklanır: balıkların durduğu "
+"derinlik. Copernicus’un en yakın katmanı alınır."
+
 #, python-format
 msgid "The temperature is %(source)s."
 msgstr "Sıcaklık: %(source)s."
@@ -19426,6 +19570,10 @@ msgstr "Sıcaklık: %(source)s."
 #, python-format
 msgid "The temperature of a day is the temperature profile %(profile)s at the fish’s weight that day."
 msgstr "Bir günün sıcaklığı, o gün balığın ağırlığında %(profile)s sıcaklık profilinin verdiğidir."
+
+#, python-format
+msgid "The temperature of the open sea at the site: %(said)s."
+msgstr "Sahadaki açık denizin sıcaklığı: %(said)s."
 
 #, python-format
 msgid ""
@@ -19906,10 +20054,10 @@ msgstr "Termal bitten arındırma"
 
 msgid ""
 "These are Copernicus’ figures for the open sea round the place, not measurements at the cages. "
-"Nothing here raises an alarm or is stored."
+"Nothing here raises an alarm."
 msgstr ""
-"Bunlar Copernicus’un yerin çevresindeki açık deniz için verdiği sayılardır, kafeslerde yapılan "
-"ölçümler değildir. Buradaki hiçbir şey alarm vermez ya da kaydedilmez."
+"Bunlar Copernicus’un, yerin çevresindeki açık deniz için verdiği sayılardır; kafeslerde yapılmış "
+"ölçümler değildir. Buradaki hiçbir şey alarm vermez."
 
 msgid ""
 "These are defaults the company can change, not the law: confirm them with your agreements. A "
@@ -20558,6 +20706,9 @@ msgstr "Bugünkü tahmin"
 
 msgid "Today’s ration"
 msgstr "Bugünkü rasyon"
+
+msgid "Tomorrow"
+msgstr "Yarın"
 
 msgid "Tone"
 msgstr "Ton"
@@ -21484,6 +21635,17 @@ msgstr ""
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Denemenin başlamadan önce neyi sınadığı. Başlatmak için gereklidir."
 
+msgid ""
+"What this site’s rations, growth estimate and plans read the temperature from. Copernicus (sea "
+"cage sites only) is a model’s figure for each day, about a week ahead, not a measurement in the "
+"pens. A change works the estimate since the last weighing out again. Medicine withdrawals never "
+"read it."
+msgstr ""
+"Bu sahanın rasyonları, büyüme tahmini ve planları sıcaklığı buradan okur. Copernicus (yalnızca "
+"deniz kafesi sahaları) her gün için bir model değeridir, yaklaşık bir hafta ilerisi de vardır; "
+"kafeslerde ölçüm değildir. Değiştirilirse son tartımdan bu yana olan tahmin yeniden hesaplanır. "
+"İlaç arınma süreleri bunu hiç okumaz."
+
 msgid "What time was it counted?"
 msgstr "Saat kaçta sayıldı?"
 
@@ -21632,6 +21794,13 @@ msgstr ""
 "Sudaki tuzun nereden geldiği. Tuz (NaCl) eklenmiş tatlı su (smolt için veya hastalığa karşı) "
 "deniz suyunun iyonları olmadan hesaplanır; deniz suyu veya deniz tuzu karışımı eklenmiş tatlı su "
 "seyreltilmiş deniz suyudur. Belirtilmezse 1–5 ‰ tuzluluk seyreltilmiş deniz suyu sayılır."
+
+msgid ""
+"Where the temperature and the oxygen of the open sea are read for each site: Copernicus Marine’s "
+"dataset and its cell, or why there is none."
+msgstr ""
+"Her saha için açık denizin sıcaklığının ve oksijeninin okunduğu yer: Copernicus Marine’in veri "
+"kümesi ve hücresi ya da neden olmadığı."
 
 msgid "Where the value comes from, e.g. “the vet, November 2026”."
 msgstr "Değerin kaynağı, örn. “veteriner, Kasım 2026”."
@@ -21802,6 +21971,9 @@ msgid ""
 msgstr ""
 "Birimin neden bu durumda olduğu, örn. “ağ değişimi”. Durum değiştiğinde, olduğu gibi bırakılan "
 "neden silinir."
+
+msgid "Why there is none"
+msgstr "Neden yok"
 
 msgid "Why you export it"
 msgstr "Neden dışa aktarıyorsunuz"
@@ -22579,6 +22751,10 @@ msgid "catch-ups of probe days"
 msgstr "sensör günlerinin telafileri"
 
 #, python-format
+msgid "cell %(km)s km from the site"
+msgstr "hücre sahadan %(km)s km uzakta"
+
+#, python-format
 msgid "changed %(moment)s"
 msgstr "%(moment)s değiştirildi"
 
@@ -22683,8 +22859,14 @@ msgstr "kritik sınır %(bound)s"
 msgid "criticality %(level)d"
 msgstr "kritiklik %(level)d"
 
+msgid "day of the sea"
+msgstr "denizin günü"
+
 msgid "days"
 msgstr "gün"
+
+msgid "days of the sea"
+msgstr "denizin günleri"
 
 msgid "days on the site’s clock"
 msgstr "sahanın saatine göre gün"
@@ -23980,11 +24162,17 @@ msgstr "mesaj biçimi"
 msgid "payload formats"
 msgstr "mesaj biçimleri"
 
+msgid "place of the sea"
+msgstr "denizdeki yer"
+
 msgid "placement"
 msgstr "yerleştirme"
 
 msgid "placements"
 msgstr "yerleştirmeler"
+
+msgid "places of the sea"
+msgstr "denizdeki yerler"
 
 msgid "plan"
 msgstr "plan"
@@ -24065,6 +24253,10 @@ msgstr "oku"
 
 msgid "read of a confidential record"
 msgstr "gizli bir kaydın okunması"
+
+#, python-format
+msgid "read on %(day)s"
+msgstr "%(day)s günü okundu"
 
 msgid "reads of confidential records"
 msgstr "gizli kayıtların okunmaları"
@@ -24333,6 +24525,10 @@ msgid "t"
 msgstr "t"
 
 #, python-format
+msgid "target on %(date)s"
+msgstr "hedef %(date)s"
+
+#, python-format
 msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "hedefe %(date)s tarihinde, %(temperature)s °C sabit"
 
@@ -24394,6 +24590,10 @@ msgid ""
 msgstr ""
 "burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
 " hesaplanmıyor; tuzluluğu ölçün"
+
+#, python-format
+msgid "the figure of %(day)s, held"
+msgstr "%(day)s gününün değeri, sabit tutuldu"
 
 msgid "the first 4096 shown"
 msgstr "ilk 4096 gösteriliyor"

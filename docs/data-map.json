@@ -19242,6 +19242,35 @@
           "why": ""
         },
         {
+          "name": "temperature_source",
+          "field": "temperature_source",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "measured",
+            "copernicus"
+          ],
+          "link": null,
+          "on_form": [
+            "SiteForm › Sea data"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "sea_depth_m",
+          "field": "sea_depth_m",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SiteForm › Sea data"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "timezone",
           "field": "timezone",
           "type": "varchar(50)",
@@ -19465,6 +19494,18 @@
           "conditional": false
         },
         {
+          "name": "chk_sites_temperature_source",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_sites_sea_depth",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_sites_timezone_given",
           "kind": "check",
           "fields": [],
@@ -19568,6 +19609,8 @@
             "latitude": "Location",
             "longitude": "Location",
             "altitude": "Location",
+            "temperature_source": "Sea data",
+            "sea_depth_m": "Sea data",
             "site_manager": "Contact",
             "contact_email": "Contact",
             "contact_phone": "Contact",
@@ -19650,6 +19693,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
         "farm/tests/test_row_list_refused.py",
+        "farm/tests/test_sea_temperature.py",
         "farm/tests/test_setup_lists_next.py",
         "farm/tests/test_site_structure.py",
         "farm/tests/test_sites.py",
@@ -19714,6 +19758,7 @@
         "alarms/tests/test_migration_reverse.py",
         "alarms/tests/test_migration_subjects.py",
         "alarms/tests/test_reaction.py",
+        "seamap/tests/test_history.py",
         "seamap/tests/test_views.py"
       ]
     },
@@ -42075,6 +42120,472 @@
         "reports/tests/test_slaughter_duty.py",
         "reports/tests/test_tabs.py",
         "tasks/tests/test_pages.py"
+      ]
+    },
+    {
+      "app": "seamap",
+      "model": "SeaDay",
+      "table": "sea_days",
+      "description": "The days of temperature and oxygen read from Copernicus Marine for the sites’ cells of the sea: public figures kept so that a long history is asked for once.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "dataset",
+          "field": "dataset",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        },
+        {
+          "name": "level",
+          "field": "level",
+          "type": "varchar(40)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        },
+        {
+          "name": "latitude",
+          "field": "latitude",
+          "type": "numeric(7, 4)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        },
+        {
+          "name": "longitude",
+          "field": "longitude",
+          "type": "numeric(7, 4)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        },
+        {
+          "name": "day",
+          "field": "day",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        },
+        {
+          "name": "value",
+          "field": "value",
+          "type": "double precision",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        },
+        {
+          "name": "read_on",
+          "field": "read_on",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "Copernicus Marine’s dataset, cell, depth level, day and value, and the day it was read"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_sea_days_cell_day",
+          "kind": "unique",
+          "fields": [
+            "dataset",
+            "level",
+            "latitude",
+            "longitude",
+            "day"
+          ],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history_fill"
+              ],
+              "routes": [
+                "/operations/sea/history/fill/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history_fill"
+              ],
+              "routes": [
+                "/operations/sea/history/fill/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "a copy of a public figure: it holds a cell of the sea, not a site, and is read over, never deleted"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history"
+              ],
+              "routes": [
+                "/operations/sea/history/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history_csv"
+              ],
+              "routes": [
+                "/operations/sea/history/csv/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "Filled by the page and by `manage.py sea_history` (the server’s jobs).",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Sea chemistry map",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "seamap/tests/test_history.py"
+      ]
+    },
+    {
+      "app": "seamap",
+      "model": "SeaPlace",
+      "table": "sea_places",
+      "description": "Where the temperature and the oxygen of the open sea are read for each site: Copernicus Marine’s dataset and its cell, or why there is none.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "bigint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "site_id",
+          "field": "site",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "sites",
+            "model": "farm.Site",
+            "on_delete": "DO_NOTHING"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "quantity",
+          "field": "quantity",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "site_latitude",
+          "field": "site_latitude",
+          "type": "numeric(9, 6)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "site_longitude",
+          "field": "site_longitude",
+          "type": "numeric(9, 6)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "depth_m",
+          "field": "depth_m",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "looked_on",
+          "field": "looked_on",
+          "type": "date",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "dataset",
+          "field": "dataset",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "level",
+          "field": "level",
+          "type": "varchar(40)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "latitude",
+          "field": "latitude",
+          "type": "numeric(7, 4)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "longitude",
+          "field": "longitude",
+          "type": "numeric(7, 4)",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "begins",
+          "field": "begins",
+          "type": "date",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "ends",
+          "field": "ends",
+          "type": "date",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "reason",
+          "field": "reason",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        },
+        {
+          "name": "complete_on",
+          "field": "complete_on",
+          "type": "date",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "where the site’s sea is read, as found for its coordinates and depth"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_sea_places_site_quantity",
+          "kind": "unique",
+          "fields": [
+            "site",
+            "quantity"
+          ],
+          "conditional": false
+        },
+        {
+          "name": "chk_sea_places_found_or_why",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history_fill"
+              ],
+              "routes": [
+                "/operations/sea/history/fill/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history_fill"
+              ],
+              "routes": [
+                "/operations/sea/history/fill/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "one row a site and quantity, looked for again when the site moves; a deleted site keeps it"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history"
+              ],
+              "routes": [
+                "/operations/sea/history/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "seamap.views.answers.<locals>.wrapped",
+              "url_names": [
+                "seamap:history_csv"
+              ],
+              "routes": [
+                "/operations/sea/history/csv/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "Written by the page and by `manage.py sea_history` (the server’s jobs).",
+      "forms": [],
+      "delete_kind": "no soft-delete column: a row goes, or stays, with what owns it",
+      "soft_delete": false,
+      "restore": {
+        "status": "n/a",
+        "why": ""
+      },
+      "viewer": {
+        "section": "Sea chemistry map",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "seamap/tests/test_history.py"
       ]
     },
     {

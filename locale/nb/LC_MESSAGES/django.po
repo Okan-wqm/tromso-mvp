@@ -1304,6 +1304,10 @@ msgid "%(km)s km to the %(direction)s"
 msgstr "%(km)s km mot %(direction)s"
 
 #, python-format
+msgid "%(known)s of %(asked)s days"
+msgstr "%(known)s av %(asked)s dager"
+
+#, python-format
 msgid "%(label)s %(value)s, %(status)s; limits: %(limits)s"
 msgstr "%(label)s %(value)s, %(status)s; grenser: %(limits)s"
 
@@ -1414,6 +1418,10 @@ msgstr "%(low)s ved %(low_t)s, %(high)s ved %(high_t)s"
 #, python-format
 msgid "%(low)s–%(high)s g"
 msgstr "%(low)s–%(high)s g"
+
+#, python-format
+msgid "%(lowest)s to %(highest)s"
+msgstr "%(lowest)s til %(highest)s"
 
 #, python-format
 msgid "%(meals)s meal"
@@ -1855,6 +1863,10 @@ msgid "%(source)s reads %(value)s (%(time)s): the worst fresh value decides the 
 msgstr "%(source)s viser %(value)s (%(time)s): den verste ferske verdien avgjør statusen."
 
 #, python-format
+msgid "%(source)s, %(first)s–%(last)s"
+msgstr "%(source)s, %(first)s–%(last)s"
+
+#, python-format
 msgid "%(species)s has no official code (Setup › Reference data › Species)."
 msgstr "%(species)s har ingen offisiell kode (Oppsett › Referansedata › Arter)."
 
@@ -1983,6 +1995,10 @@ msgstr "%(temperature)s °C er utenfor denne tabellen (%(low)s–%(high)s °C)."
 #, python-format
 msgid "%(temperature)s °C, %(salinity)s ‰"
 msgstr "%(temperature)s °C, %(salinity)s ‰"
+
+#, python-format
+msgid "%(temperature)s °C, %(source)s, is outside this table (%(low)s–%(high)s °C)."
+msgstr "%(temperature)s °C, %(source)s, er utenfor denne tabellen (%(low)s–%(high)s °C)."
 
 #, python-format
 msgid ""
@@ -2407,14 +2423,23 @@ msgstr "1 til 31; i en kortere måned faller den 29., 30. og 31. på månedens s
 msgid "1 to 6 letters or digits, as Mattilsynet gives it."
 msgstr "1 til 6 bokstaver eller sifre, slik Mattilsynet gir det."
 
+msgid "1 year"
+msgstr "1 år"
+
 msgid "15 July each year, for 1 June to 31 May, by year class"
 msgstr "15. juli hvert år, for 1. juni til 31. mai, per årsklasse"
+
+msgid "2 years"
+msgstr "2 år"
 
 msgid "24″ monitor, 1920 × 1080"
 msgstr "24″ skjerm, 1920 × 1080"
 
 msgid "27″ monitor, 2560 × 1440"
 msgstr "27″ skjerm, 2560 × 1440"
+
+msgid "3 months"
+msgstr "3 måneder"
 
 msgid "32″ monitor, 3840 × 2160"
 msgstr "32″ skjerm, 3840 × 2160"
@@ -3242,14 +3267,15 @@ msgid ""
 "A protocol gives, per weight band of the fish, the feed, the meals a day and the specific feeding"
 " rate (SFR, %% of the body weight a day) at each temperature column, with the FCR it expects. A "
 "ration is worked out from it on read: the fish, their estimated weight and the day’s water "
-"temperature, the unit’s measured one, else the temperature profile in force, else the species’ "
-"optimum or the default temperature for rations (Meal board)."
+"temperature, the unit’s measured one (or the open sea’s, where the site reads Copernicus Marine),"
+" else the temperature profile in force, else the species’ optimum or the default temperature for "
+"rations (Meal board)."
 msgstr ""
 "En protokoll gir, per vektklasse av fisken, fôret, måltidene per dag og spesifikk fôringsrate "
 "(SFR, %% av kroppsvekten per dag) ved hver temperaturkolonne, med FCR-en den forventer. En rasjon"
 " regnes ut fra den ved lesing: fisken, deres estimerte vekt og dagens vanntemperatur, enhetens "
-"målte, ellers temperaturprofilen som gjelder, ellers artens optimum eller standardtemperaturen "
-"for rasjoner (Måltidstavle)."
+"målte (eller åpent havs, der lokaliteten leser Copernicus Marine), ellers temperaturprofilen som "
+"gjelder, ellers artens optimum eller standardtemperaturen for rasjoner (Måltidstavle)."
 
 msgid ""
 "A protocol is assigned to units (it feeds whatever is in them), to a whole batch (it follows the "
@@ -5784,6 +5810,9 @@ msgstr "Dødsårsak"
 msgid "Centrifugal pump"
 msgstr "Sentrifugalpumpe"
 
+msgid "Change"
+msgstr "Endre"
+
 msgid "Change password"
 msgstr "Endre passord"
 
@@ -6340,6 +6369,9 @@ msgstr "Sammenlign med"
 msgid "Complete"
 msgstr "Fullfør"
 
+msgid "Complete on"
+msgstr "Fullført den"
+
 msgid "Complete task"
 msgstr "Fullfør oppgaven"
 
@@ -6490,6 +6522,12 @@ msgstr "Kjølekapasitet"
 msgid "Copepodids and chalimus, in total."
 msgstr "Kopepoditter og chalimus, totalt."
 
+msgid "Copernicus Marine"
+msgstr "Copernicus Marine"
+
+msgid "Copernicus Marine (sea model)"
+msgstr "Copernicus Marine (havmodell)"
+
 msgid "Copernicus Marine changed this product’s unit. Its values are not shown until it is checked."
 msgstr ""
 "Copernicus Marine har endret enheten til dette produktet. Verdiene vises ikke før det er "
@@ -6500,6 +6538,20 @@ msgstr "Copernicus Marine svarte ikke i tide."
 
 msgid "Copernicus Marine does not answer at the moment."
 msgstr "Copernicus Marine svarer ikke for øyeblikket."
+
+msgid "Copernicus Marine has no temperature for this day"
+msgstr "Copernicus Marine har ingen temperatur for denne dagen"
+
+msgid "Copernicus Marine, held"
+msgstr "Copernicus Marine, holdt"
+
+#, python-format
+msgid "Copernicus Marine’s model at %(depth)s m"
+msgstr "Copernicus Marines modell på %(depth)s m"
+
+#, python-format
+msgid "Copernicus’ dataset begins on %(day)s."
+msgstr "Copernicus’ datasett begynner %(day)s."
 
 #, python-format
 msgid "Copied as “%(copy)s”: a draft, to change and start."
@@ -6806,6 +6858,9 @@ msgstr "Data"
 
 msgid "Database"
 msgstr "Database"
+
+msgid "Dataset"
+msgstr "Datasett"
 
 msgid "Date"
 msgstr "Dato"
@@ -7148,6 +7203,12 @@ msgstr "Dybde"
 
 msgid "Depth (m)"
 msgstr "Dybde (m)"
+
+msgid "Depth level"
+msgstr "Dybdenivå"
+
+msgid "Depth of the sea data (m)"
+msgstr "Dybde for havdataene (m)"
 
 msgid "Depth point"
 msgstr "Dybdepunkt"
@@ -7509,11 +7570,13 @@ msgstr "Hver dag"
 msgid ""
 "Each day ahead reads the temperature profile in force at the fish’s weight that day; without one,"
 " the unit’s latest measured temperature, held; without either, the species’ optimum temperature, "
-"else the default temperature for rations."
+"else the default temperature for rations. Where the site reads Copernicus Marine, the days it has"
+" come first."
 msgstr ""
 "Hver dag framover leser temperaturprofilen som gjelder ved fiskens vekt den dagen; uten en, "
 "enhetens siste målte temperatur, holdt; uten noen av dem, artens optimale temperatur, ellers "
-"standardtemperaturen for rasjoner."
+"standardtemperaturen for rasjoner. Der lokaliteten leser Copernicus Marine, kommer dagene det har"
+" først."
 
 msgid ""
 "Each day ahead, the feed of the protocol’s band at the fish’s weight in every unit, added up per "
@@ -8588,6 +8651,13 @@ msgstr "Glassfiber (GRP)"
 msgid "Figures"
 msgstr "Tall"
 
+msgid ""
+"Figures of Copernicus’ models for the open sea at the site’s own depth, kept day by day; not "
+"measured in the pens. The table gives the mean of the days that have a figure."
+msgstr ""
+"Tall fra Copernicus’ modeller for åpent hav på lokalitetens egen dybde, lagret dag for dag; ikke "
+"målt i merdene. Tabellen gir gjennomsnittet av dagene som har et tall."
+
 msgid "Figures, scrolls sideways"
 msgstr "Tall, rulles sidelengs"
 
@@ -8671,6 +8741,9 @@ msgstr "Først sett"
 
 msgid "First day"
 msgstr "Første dag"
+
+msgid "First day of the dataset"
+msgstr "Datasettets første dag"
 
 msgid "First day of the new tank"
 msgstr "Det nye karets første dag"
@@ -10775,6 +10848,9 @@ msgstr "Siste dag i forsøket"
 msgid "Last day of the catch-up"
 msgstr "Siste dag i innhentingen"
 
+msgid "Last day of the dataset"
+msgstr "Datasettets siste dag"
+
 msgid "Last error"
 msgstr "Siste feil"
 
@@ -10825,6 +10901,10 @@ msgstr "Siste gjennomgang uten mislykket trinn"
 
 msgid "Last read"
 msgstr "Sist lest"
+
+#, python-format
+msgid "Last read on %(day)s: Copernicus Marine has not answered since."
+msgstr "Sist lest %(day)s: Copernicus Marine har ikke svart siden."
 
 msgid "Last seen at"
 msgstr "Sist sett tidspunkt"
@@ -10891,6 +10971,9 @@ msgstr "Breddegrad og lengdegrad må oppgis sammen."
 
 msgid "Latitude is required for a sea cage."
 msgstr "Breddegrad er påkrevd for en merd."
+
+msgid "Latitude of the site"
+msgstr "Lokalitetens breddegrad"
 
 msgid "Layout"
 msgstr "Oppsett"
@@ -11132,6 +11215,12 @@ msgstr "Lengdegrad"
 
 msgid "Longitude is required for a sea cage."
 msgstr "Lengdegrad er påkrevd for en merd."
+
+msgid "Longitude of the site"
+msgstr "Lokalitetens lengdegrad"
+
+msgid "Looked for on"
+msgstr "Søkt den"
 
 msgid "Losses"
 msgstr "Tap"
@@ -13456,6 +13545,9 @@ msgstr "Bare en pH-kanal har en annen pH-skala enn NBS."
 msgid "Only a pending request can be changed."
 msgstr "Bare en ventende søknad kan endres."
 
+msgid "Only a sea cage site can be fed by the open sea’s temperature."
+msgstr "Bare en lokalitet med sjømerder kan fôres etter temperaturen i åpent hav."
+
 msgid "Only a sea-lice medicine has a substance in the lice report."
 msgstr "Bare et lakselusmiddel har et virkestoff i luserapporten."
 
@@ -13974,6 +14066,9 @@ msgstr "Oversikt"
 
 msgid "Own hatchery"
 msgstr "Eget klekkeri"
+
+msgid "Own sensors and water samples"
+msgstr "Egne sensorer og vannprøver"
 
 msgid "Owner"
 msgstr "Eier"
@@ -14837,6 +14932,9 @@ msgstr ""
 "Lest fra selve databasen og koblet til Django-modellen <code>%(model)s</code> i appen "
 "<code>%(app)s</code>."
 
+msgid "Read on"
+msgstr "Lest den"
+
 msgid "Read the text, page by page"
 msgstr "Les teksten side for side"
 
@@ -14848,6 +14946,10 @@ msgstr "Lesestrekkefølge"
 
 msgid "Reading the alarms…"
 msgstr "Leser alarmene …"
+
+#, python-format
+msgid "Reading the history from Copernicus Marine: %(days)s days left."
+msgstr "Leser historikken fra Copernicus Marine: %(days)s dager igjen."
 
 msgid "Reagents"
 msgstr "Kjemikalier"
@@ -15780,6 +15882,9 @@ msgstr "Merd"
 
 msgid "Sea chemistry map"
 msgstr "Havkjemikart"
+
+msgid "Sea data"
+msgstr "Havdata"
 
 msgid "Sea lice"
 msgstr "Lakselus"
@@ -17248,11 +17353,17 @@ msgstr "Temperatur (°C)"
 msgid "Temperature and oxygen"
 msgstr "Temperatur og oksygen"
 
+msgid "Temperature and oxygen for the feeding plan"
+msgstr "Temperatur og oksygen for fôringsplanen"
+
 msgid "Temperature between points"
 msgstr "Temperatur mellom punktene"
 
 msgid "Temperature columns (°C)"
 msgstr "Temperaturkolonner (°C)"
+
+msgid "Temperature for feeding"
+msgstr "Temperatur for fôring"
 
 msgid "Temperature over the fish’s weight"
 msgstr "Temperatur over fiskens vekt"
@@ -17793,6 +17904,13 @@ msgstr ""
 "stående i tallene. Replikatet beholder nummeret sitt. Fôringstildelingen avsluttes med det, og "
 "det nye karet får gruppens fôr for sine dager."
 
+msgid ""
+"The days of temperature and oxygen read from Copernicus Marine for the sites’ cells of the sea: "
+"public figures kept so that a long history is asked for once."
+msgstr ""
+"Dagene med temperatur og oksygen lest fra Copernicus Marine for lokalitetenes ruter i havet: åpne"
+" tall, lagret så en lang historikk bare spørres om én gang."
+
 msgid "The days of the week it is due."
 msgstr "Ukedagene den har frist."
 
@@ -18040,6 +18158,10 @@ msgstr ""
 "Fôringen %(day)s har ikke klokkeslett: den regnes fra slutten av dagen, så fisken sulter "
 "%(hours)s før %(date)s, og regelen krever %(asks)s. Annuller den og registrer den på nytt med "
 "klokkeslettet for siste måltid."
+
+#, python-format
+msgid "The feeding of this site reads its temperature from: %(source)s."
+msgstr "Fôringen på denne lokaliteten leser temperaturen fra: %(source)s."
 
 #, python-format
 msgid "The feeding protocol %(protocol)s is for %(species)s, not for %(trial)s."
@@ -18294,6 +18416,9 @@ msgstr ""
 "Språket i konsollen og i e-postene denne personen får. Hvis feltet er tomt, følges nettleserens "
 "språk."
 
+msgid "The last 7 days"
+msgstr "De siste 7 dagene"
+
 msgid "The last day away; the days charged are counted without weekends and holidays."
 msgstr "Siste dag borte; dagene som belastes telles uten helger og helligdager."
 
@@ -18519,6 +18644,9 @@ msgstr "Det nye karet er det som går ut."
 
 msgid "The new tank was deleted meanwhile."
 msgstr "Det nye karet ble slettet i mellomtiden."
+
+msgid "The next 7 days"
+msgstr "De neste 7 dagene"
 
 #, python-format
 msgid "The next meal on the Meal board: %(kilos)s, filled in below."
@@ -18841,26 +18969,28 @@ msgstr "Området %(low)s til %(high)s er utenfor det %(quantity)s kan være: %(m
 
 msgid ""
 "The ration is the estimated biomass times the SFR of the protocol’s band at the day’s water "
-"temperature, read between the table’s columns: the unit’s measured one; without one, the "
-"temperature profile in force; without either, the species’ optimum or the default temperature for"
-" rations (each said in the Protocol column, and a stand-in beside the next meal too). The "
-"estimated weight is the last measured one plus the feed given since, divided by the expected FCR;"
-" feed above a day’s ration is not counted as growth where the temperature is measured or a "
-"profile’s, and at the species’ optimum or the default it is, so the next ration follows it. "
-"Outside the table, feed counts as growth up to the ration of the table’s nearest column, and the "
-"estimate says it was fed outside the table. After each meal the next one is worked out again. "
-"Over- and underfeeding are not flagged yet: compare the fed and remaining amounts."
+"temperature, read between the table’s columns: the unit’s measured one (or the open sea’s, where "
+"the site reads Copernicus Marine); without one, the temperature profile in force; without either,"
+" the species’ optimum or the default temperature for rations (each said in the Protocol column, "
+"and a stand-in beside the next meal too). The estimated weight is the last measured one plus the "
+"feed given since, divided by the expected FCR; feed above a day’s ration is not counted as growth"
+" where the temperature is measured or a profile’s or the open sea’s, and at the species’ optimum "
+"or the default it is, so the next ration follows it. Outside the table, feed counts as growth up "
+"to the ration of the table’s nearest column, and the estimate says it was fed outside the table. "
+"After each meal the next one is worked out again. Over- and underfeeding are not flagged yet: "
+"compare the fed and remaining amounts."
 msgstr ""
 "Rasjonen er den estimerte biomassen ganger SFR-en til protokollens vektklasse ved dagens "
-"vanntemperatur, lest mellom tabellens kolonner: enhetens målte; uten den, temperaturprofilen som "
-"gjelder; uten noen av dem, artens optimum eller standardtemperaturen for rasjoner (hver oppgitt i"
-" Protokoll-kolonnen, og en stedfortreder også ved neste måltid). Den estimerte vekten er den sist"
-" målte pluss fôret gitt siden, delt på forventet FCR; fôr over en dags rasjon telles ikke som "
-"vekst der temperaturen er målt eller en profils, og ved artens optimum eller standarden gjør den "
-"det, så neste rasjon følger med. Utenfor tabellen regnes fôr som vekst opp til rasjonen i "
-"tabellens nærmeste kolonne, og estimatet sier at det ble fôret utenfor tabellen. Etter hvert "
-"måltid regnes det neste ut på nytt. Over- og underfôring flagges ikke ennå: sammenlign fôret og "
-"gjenstående mengder."
+"vanntemperatur, lest mellom tabellens kolonner: enhetens målte (eller åpent havs, der lokaliteten"
+" leser Copernicus Marine); uten den, temperaturprofilen som gjelder; uten noen av dem, artens "
+"optimum eller standardtemperaturen for rasjoner (hver oppgitt i Protokoll-kolonnen, og en "
+"stedfortreder også ved neste måltid). Den estimerte vekten er den sist målte pluss fôret gitt "
+"siden, delt på forventet FCR; fôr over en dags rasjon telles ikke som vekst der temperaturen er "
+"målt eller en profils eller åpent havs, og ved artens optimum eller standarden gjør den det, så "
+"neste rasjon følger med. Utenfor tabellen regnes fôr som vekst opp til rasjonen i tabellens "
+"nærmeste kolonne, og estimatet sier at det ble fôret utenfor tabellen. Etter hvert måltid regnes "
+"det neste ut på nytt. Over- og underfôring flagges ikke ennå: sammenlign fôret og gjenstående "
+"mengder."
 
 #, python-format
 msgid ""
@@ -18924,6 +19054,9 @@ msgstr "Søknaden ble kansellert."
 
 msgid "The request was rejected."
 msgstr "Søknaden ble avslått."
+
+msgid "The rest of the history could not be read now"
+msgstr "Resten av historikken kunne ikke leses nå"
 
 msgid "The rest since the last shift is shorter than the minimum."
 msgstr "Hvilen siden forrige skift er kortere enn minimum."
@@ -18997,6 +19130,9 @@ msgstr "Saliniteten er ferskvannets."
 #, python-format
 msgid "The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78)."
 msgstr "Saliniteten, %(salinity)s ‰, er regnet ut fra konduktiviteten (PSS-78)."
+
+msgid "The same 7 days a year ago"
+msgstr "De samme 7 dagene for et år siden"
 
 msgid "The same quantity"
 msgstr "Samme mengde"
@@ -19343,16 +19479,18 @@ msgid ""
 "protocols’ estimate from the feedings recorded; the plan walks it forward a day at a time, every "
 "day’s ration counted as given: the feed less the protocol’s uneaten share, divided by its FCR, at"
 " the temperature its temperature profile gives the fish’s weight or, without one, the unit’s "
-"latest measured temperature held, with no growth on a fasting day. Growth plan opens the curve, "
-"the feed to the target and the measured weights beside it. The expected harvest is the date given"
-" when the batch was stocked."
+"latest measured temperature held (where the site reads Copernicus Marine, the open sea’s on the "
+"days it has), with no growth on a fasting day. Growth plan opens the curve, the feed to the "
+"target and the measured weights beside it. The expected harvest is the date given when the batch "
+"was stocked."
 msgstr ""
 "Målvekten hver fiskegruppe vokses til før høsting. Estimert vekt nå er fôringsprotokollenes "
 "estimat fra de registrerte fôringene; planen regner den framover én dag om gangen, med hver dags "
 "rasjon regnet som gitt: fôret minus protokollens uspiste andel, delt på dens FCR, ved "
 "temperaturen temperaturprofilen gir fiskens vekt eller, uten en, enhetens siste målte temperatur "
-"holdt fast, uten vekst på en fastedag. Vekstplan åpner kurven, fôret til målet og de målte "
-"vektene ved siden av. Forventet høsting er datoen som ble oppgitt da fiskegruppen ble satt ut."
+"holdt fast (der lokaliteten leser Copernicus Marine, åpent havs på dagene det har), uten vekst på"
+" en fastedag. Vekstplan åpner kurven, fôret til målet og de målte vektene ved siden av. Forventet"
+" høsting er datoen som ble oppgitt da fiskegruppen ble satt ut."
 
 #, python-format
 msgid "The task is %(status)s: its checklist can no longer be ticked."
@@ -19367,6 +19505,13 @@ msgstr "Teamet har ingen leder."
 msgid "The team needs a lead."
 msgstr "Teamet trenger en leder."
 
+msgid ""
+"The temperature and the oxygen of the sea are kept at this depth, two years back: the depth the "
+"fish stand at. Copernicus’ nearest level is taken."
+msgstr ""
+"Havets temperatur og oksygen lagres på denne dybden, to år bakover: dybden fisken står på. "
+"Copernicus’ nærmeste nivå brukes."
+
 #, python-format
 msgid "The temperature is %(source)s."
 msgstr "Temperaturen er fra %(source)s."
@@ -19374,6 +19519,10 @@ msgstr "Temperaturen er fra %(source)s."
 #, python-format
 msgid "The temperature of a day is the temperature profile %(profile)s at the fish’s weight that day."
 msgstr "Temperaturen en dag er temperaturprofilen %(profile)s ved fiskens vekt den dagen."
+
+#, python-format
+msgid "The temperature of the open sea at the site: %(said)s."
+msgstr "Temperaturen i åpent hav ved lokaliteten: %(said)s."
 
 #, python-format
 msgid ""
@@ -19844,10 +19993,10 @@ msgstr "Termisk avlusing"
 
 msgid ""
 "These are Copernicus’ figures for the open sea round the place, not measurements at the cages. "
-"Nothing here raises an alarm or is stored."
+"Nothing here raises an alarm."
 msgstr ""
-"Dette er Copernicus’ tall for det åpne havet rundt stedet, ikke målinger ved merdene. Ingenting "
-"her utløser alarm eller lagres."
+"Dette er Copernicus’ tall for åpent hav rundt stedet, ikke målinger ved merdene. Ingenting her "
+"utløser en alarm."
 
 msgid ""
 "These are defaults the company can change, not the law: confirm them with your agreements. A "
@@ -20498,6 +20647,9 @@ msgstr "Dagens estimat"
 
 msgid "Today’s ration"
 msgstr "Dagens rasjon"
+
+msgid "Tomorrow"
+msgstr "I morgen"
 
 msgid "Tone"
 msgstr "Farge"
@@ -21420,6 +21572,17 @@ msgstr ""
 msgid "What the trial tests, before it starts. Needed to start it."
 msgstr "Hva forsøket tester, før det starter. Trengs for å starte det."
 
+msgid ""
+"What this site’s rations, growth estimate and plans read the temperature from. Copernicus (sea "
+"cage sites only) is a model’s figure for each day, about a week ahead, not a measurement in the "
+"pens. A change works the estimate since the last weighing out again. Medicine withdrawals never "
+"read it."
+msgstr ""
+"Det lokalitetens rasjoner, tilvekstestimat og planer leser temperaturen fra. Copernicus (bare "
+"lokaliteter med sjømerder) er en modells tall for hver dag, omtrent en uke fram, ikke en måling i"
+" merdene. En endring regner ut estimatet siden siste veiing på nytt. Tilbakeholdelsestider for "
+"medisin leser det aldri."
+
 msgid "What time was it counted?"
 msgstr "Hva var klokken da det ble telt?"
 
@@ -21570,6 +21733,13 @@ msgstr ""
 "Hvor saltet i vannet kommer fra. Ferskvann tilsatt salt (NaCl, for smolt eller mot sykdom) "
 "beregnes uten sjøvannets ioner; ferskvann tilsatt sjøvann eller en sjøsaltblanding er fortynnet "
 "sjøvann. Ikke oppgitt regnes en salinitet på 1 til 5 ‰ som fortynnet sjøvann."
+
+msgid ""
+"Where the temperature and the oxygen of the open sea are read for each site: Copernicus Marine’s "
+"dataset and its cell, or why there is none."
+msgstr ""
+"Hvor temperaturen og oksygenet i åpent hav leses for hver lokalitet: Copernicus Marines datasett "
+"og rute, eller hvorfor det ikke finnes noen."
 
 msgid "Where the value comes from, e.g. “the vet, November 2026”."
 msgstr "Hvor verdien kommer fra, f.eks. «veterinæren, november 2026»."
@@ -21742,6 +21912,9 @@ msgid ""
 msgstr ""
 "Hvorfor enheten har nåværende status, f.eks. «notskifte». Når statusen endres, slettes en årsak "
 "som står uendret."
+
+msgid "Why there is none"
+msgstr "Hvorfor det ikke finnes noen"
 
 msgid "Why you export it"
 msgstr "Hvorfor du eksporterer"
@@ -22516,6 +22689,10 @@ msgid "catch-ups of probe days"
 msgstr "innhentinger av sondedager"
 
 #, python-format
+msgid "cell %(km)s km from the site"
+msgstr "rute %(km)s km fra lokaliteten"
+
+#, python-format
 msgid "changed %(moment)s"
 msgstr "endret %(moment)s"
 
@@ -22620,8 +22797,14 @@ msgstr "kritisk grense %(bound)s"
 msgid "criticality %(level)d"
 msgstr "kritikalitet %(level)d"
 
+msgid "day of the sea"
+msgstr "dag i havet"
+
 msgid "days"
 msgstr "dager"
+
+msgid "days of the sea"
+msgstr "dager i havet"
 
 msgid "days on the site’s clock"
 msgstr "dager etter lokalitetens klokke"
@@ -23914,11 +24097,17 @@ msgstr "meldingsformat"
 msgid "payload formats"
 msgstr "meldingsformater"
 
+msgid "place of the sea"
+msgstr "sted i havet"
+
 msgid "placement"
 msgstr "plassering"
 
 msgid "placements"
 msgstr "plasseringer"
+
+msgid "places of the sea"
+msgstr "steder i havet"
 
 msgid "plan"
 msgstr "plan"
@@ -23999,6 +24188,10 @@ msgstr "les den"
 
 msgid "read of a confidential record"
 msgstr "lesing av en konfidensiell post"
+
+#, python-format
+msgid "read on %(day)s"
+msgstr "lest %(day)s"
 
 msgid "reads of confidential records"
 msgstr "lesinger av konfidensielle poster"
@@ -24267,6 +24460,10 @@ msgid "t"
 msgstr "t"
 
 #, python-format
+msgid "target on %(date)s"
+msgstr "mål den %(date)s"
+
+#, python-format
 msgid "target on %(date)s, at %(temperature)s °C held"
 msgstr "målet nås %(date)s, ved %(temperature)s °C holdt fast"
 
@@ -24328,6 +24525,10 @@ msgid ""
 msgstr ""
 "konduktiviteten målt her er utenfor området til PSS-78 (mer enn 42 ‰), så ingen salinitet regnes "
 "ut fra den; mål saliniteten"
+
+#, python-format
+msgid "the figure of %(day)s, held"
+msgstr "tallet for %(day)s, holdt"
 
 msgid "the first 4096 shown"
 msgstr "de første 4096 vises"

@@ -23,7 +23,8 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   ([access.md](access.md), C). Rules that must hold whatever Docker does go in the `DOCKER-USER` chain.
 - **No way out for the proxy and the broker.** Their networks (`front`, `mqtt-edge`) are not masqueraded
   (`deploy/compose.yml`), so a packet from them to the internet has no return path; the web server's mail, the
-  backup and the alarm worker's dead man and notifications leave by `egress`. **No masquerade alone stops only the
+  backup, the alarm worker's dead man and notifications and the sea chemistry map's questions to Copernicus Marine
+  (the web server's and the jobs') leave by `egress`. **No masquerade alone stops only the
   return path, not the sending:** their packets still leave the server with their private source address (seen in
   the go-live stack: DNS questions from both reached the uplink), so one-way exfiltration is stopped only by the provider's filtering. Two `DOCKER-USER` rules are what stops
   their egress; they are not optional. `deploy/scripts/docker-user-rules.sh` puts them in, with the subnets of

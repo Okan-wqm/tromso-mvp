@@ -48,8 +48,11 @@ and delete through the pages and check what is stored in the database.
 ### Facility › Sites (`/sites/`)
 
 Tables `sites` and `site_contacts`. Cards with search by name, code or region; a form with four
-inner tabs (Basic info, Location, Contact, Reports); contacts saved as a whole list on the Contact tab;
-delete is a soft delete. Differences from the source:
+inner tabs (Basic info, Location, Sea data, Contact, Reports); contacts saved as a whole list on the Contact tab;
+delete is a soft delete. **Sea data** says what the site's feeding reads its temperature from (`temperature_source`: its own
+sensors and water samples, the default, or Copernicus Marine, for a sea cage site only, held by a database check) and the
+depth the open sea's temperature and oxygen are kept at (`sea_depth_m`, 5 m until changed, 0 to 200): see Sea chemistry map.
+Differences from the source:
 
 - Single company: no `tenantId`, no row-level security.
 - Satellite monitoring is not ported (monitoring radius, monitoring area, its revision trigger).
@@ -1895,7 +1898,8 @@ the meal board, "Based on the temperature from 03.11.2026 07:40 (5 days old)". *
 force for the fish at their weight, which caps growth as a profile's does, and the pages say why where they say the
 source ("at 12.0 °C, temperature profile Hall A; the measured 10.0 °C of 09.12.2026 08:00 is older than 48 h"); the
 Water column keeps the measured value, stale. Without a profile the measured one stays, however old: never a stand-in,
-which would let feed above the ration grow the fish. 48 hours: a farm that measures by hand once a day, at varying hours,
+which would let feed above the ration grow the fish. A sea cage site may choose the open sea's temperature instead
+(Copernicus Marine: Sea chemistry map, "What the feeding reads its temperature from"). 48 hours: a farm that measures by hand once a day, at varying hours,
 misses a whole day before the profile takes over, so a late sample never switches the board's source each morning, and
 a probe that stopped is read past within two days (sensors send every few minutes; their own freshness, a few
 heartbeats, is the water page's, not this). **Where no temperature was ever recorded** (the owner,
@@ -3255,13 +3259,45 @@ round it (it stays on the site, + and − bring it closer or wider), every quant
 (30 or 90 days back from the chosen day, the model's days ahead dashed, CSV). For people who may read the water
 (`farm.view_watermeasurement`).
 
+**The kept history: temperature and oxygen for the feeding plan** (the owner, 28.12.2026: "the plan of tomorrow or of the week is
+made from the past"). For every sea cage site that is not closed, the days of both are kept in the database, two years back
+and the week or so ahead the model has, at the site's own depth (Copernicus' nearest level).
+
+- **It comes by itself**: the server's jobs run `manage.py sea_history` every five minutes (`JOBS_SEA_SECONDS`, 300, with
+  `JOBS_SEA_BUDGET`, 45 seconds of reading a turn; `deploy/web/jobs.sh`), and the page reads what is missing itself, part by
+  part, with how much is left. A new site's two years take one to two minutes; a turn with nothing to read asks nobody.
+- **The plate**: a table of the days that count for a plan (the last 7 days, today, tomorrow, the next 7, the same 7 a year ago:
+  the mean of the days that have a figure, the lowest and the highest, and how many of the days had one), a chart of each
+  over 3 months, 1 year or 2 years, and a CSV with every day's cell, product, DOI and the day it was read.
+- **Tables** `sea_places` (a site's quantity: the place and depth looked for, the dataset, its level and cell, or why there
+  is none) and `sea_days` (a dataset, level, cell and day, its value, and when it was read; two sites in one cell share it).
+  `seamap/services.py` is their one write path. They are public figures, not the farm's records, so no activity is logged.
+- **A figure is read again** once a day while it may still change: the days ahead and the last 30 (`history.SETTLED`, this
+  project's own margin: a model replaces its forecasts by analyses). An older one stays as it was read.
+- **Never joined**: another place, another depth or a new version of the dataset is read whole anew, and the old days are
+  not shown for it. A day Copernicus left out is kept as empty, said, never filled in; a day that did not arrive is asked for
+  again. When Copernicus does not answer, what is kept is shown with the day it was read.
+
+**What the feeding reads its temperature from** is each site's own choice (Facility › Sites, Sea data). *Own sensors and water
+samples* is the default and changes nothing. With *Copernicus Marine* (`farm/feeding/sea.py`, which the `seamap` app gives its
+reader; `ration.Policy.basis` holds the rule) the rations, the growth estimate and the plans of the site's units read:
+
+1. the day's own kept figure, for a past day, today and every day ahead that the model has;
+2. past the forecast the temperature profile in force, else the last figure held;
+3. on a day without a figure, what they would read without the choice, and they say that Copernicus Marine has none.
+
+Every page names it ("at 11.0 °C, Copernicus Marine’s model at 5 m", with "read on" when it is not today's reading). It caps the
+growth as a measured temperature does. Changing the choice works the estimate since the last weighing out again. **Never from
+it**: a medicine withdrawal's and a fast's degree-days, the water page, the alarms: those read only what was measured. The
+oxygen is shown, not calculated with: a feeding table has no column for it.
+
 - **Drawn smoothly.** A model gives one figure for a cell of kilometres, which near by is a square. The map runs the colours
   from cell to cell (`frontend/islands/lib/seatiles.ts`: drawn from the tiles of the zoom where a pixel is about a cell);
   "In cells" shows them as they are. A figure is always its own cell's, never one between two.
 - **Satellite or model, said on every figure.** A satellite sees chlorophyll, turbidity and the surface's temperature, and
   only the surface. No satellite measures oxygen, pH, nutrients or salinity: those are the values of Copernicus's sea models,
-  in cells of 0.5 to 7 km. They are the open sea round the place, never a measurement at the cages. Nothing here is stored,
-  raises an alarm or enters a calculation of the farm's.
+  in cells of 0.5 to 7 km. They are the open sea round the place, never a measurement at the cages. Nothing here raises an
+  alarm; only the kept temperature enters the feeding, and only of a site that chose it.
 - **What is missing is said** (`seamap/read.py`): no product for the place, no value that day, cloud or too little light (a
   satellite's newest view is taken up to 10 days back and carries its own day), a service that does not answer. On land for
   the model, the nearest sea within 30 km is read and its distance and direction said. In the dark months the satellites give
@@ -3774,7 +3810,7 @@ it with the reason, never a default rate, and so does the platform owner's horiz
 unit that day at the fish's projected weight (below), else the unit's latest measured temperature held, else the
 species' optimum, else the default temperature for rations (as the ration reads it, above); each day says which (the
 plan's Temperature column, the file's `temperature_source`: a profile's name, `measured, held`, `species optimum`,
-`default setting`; the chart a line per source), and a temperature held that is not fresh says how
+`default setting`, `Copernicus Marine`, `Copernicus Marine, last day held`; the chart a line per source), and a temperature held that is not fresh says how
 old it is. The SFR is then read both ways, between two bands over the weight and between two columns over that
 temperature. The row says the day the target is reached, the feed to it and the economic
 FCR on feed given and the economic FCR of those days. Past days are never planned from today: the estimate grows on
@@ -9091,7 +9127,7 @@ runs the server:
 | `/operations/water/record/` | Record a water sample (`?unit=<id>`, `?system=<id>` or `?equipment=<id>` offers that owner's points with its middle one chosen; `?point=<id>` names one) |
 | `/operations/water/round/` | A water round: the middle points of the units and loops of a site, production department or system (`include=` adds other kinds of point, or the equipment's) |
 | `/operations/water/void/<id>/` | Voids a water sample |
-| `/operations/sea/` | Operations › Sea chemistry map; what it asks: `layers/` (the products drawn), `water/` (every quantity at a site), `days/` and `days/csv/` (one day by day), `tile/…` and `base/…` (the map's pictures, through this server) |
+| `/operations/sea/` | Operations › Sea chemistry map; what it asks: `layers/` (the products drawn), `water/` (every quantity at a site), `days/` and `days/csv/` (one day by day), `history/`, `history/fill/` and `history/csv/` (the kept temperature and oxygen, and reading what is missing of it), `tile/…` and `base/…` (the map's pictures, through this server) |
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
 | `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
@@ -9189,7 +9225,7 @@ runs the server:
 | `experiments/` | Experiments (its own app, reading the farm): the design, the placements and the team (`models.py`), the endpoints (`variables.py`), the tab, its design view and its team list (`resources.py`, `forms.py`), what is wrong with a design (`design.py`), the seeded deal (`allocation.py`), the reads that every figure goes through and the deviations (`read.py`), the check of every started experiment (`integrity.py`, `manage.py check_experiments`), the write path of the design and the places (`services.py`), the constraints and composite keys (`migrations/0001_initial.py`), the triggers that freeze a started design (`migrations/0002_design_frozen.py`), `templates/experiments/`, tests, `docs/experiments.md` |
 | `hr/` | Human resources (Company › HR, its own app): people, departments, placements, shifts, leave and attendance (`models/`), the rules and the scope (`rules.py`, `scope.py`, `roles.py`), the write path (`services.py`), the reads (`read.py`), what the database cannot hold (`checks.py`, `manage.py check_hr`), the tabs (`resources/`, `forms/`), `templates/hr/`, tests (README, Human resources) |
 | `monitoring/` | Operations › Monitoring: the one card read and its state ladder with its words (`read.py`), the copy of a card template (`services.py`), the band above the cards (`read.band`), the card templates' catalogue, validator, resolution, drawing and the wall's slot rule (`cards/`, `cards/slots.py`), boards and templates (`models.py`, `resources.py`, `forms.py`), the page, the fragment and the designer's preview (`views.py`), `templates/monitoring/`, `static/css/monitor.css`, `frontend/poll.ts`, `frontend/announce.ts`, `frontend/designer.ts`, `frontend/windows.ts`, `frontend/wall.ts`, tests (README, Monitoring) |
-| `seamap/` | Operations › Sea chemistry map: Copernicus Marine's quantities and products (`catalogue.py`), the one way out (`client.py`), its map service (`wmts.py`), what is known of a place (`read.py`); no tables. The page is `frontend/islands/sea-map.tsx` with `lib/seamap.ts` and `lib/seatiles.ts` |
+| `seamap/` | Operations › Sea chemistry map: Copernicus Marine's quantities and products (`catalogue.py`), the one way out (`client.py`), its map service (`wmts.py`), what is known of a place (`read.py`), the kept temperature and oxygen of the sites (`models.py`, `history.py`, `services.py`, the job `sea_history`). The page is `frontend/islands/sea-map.tsx` with `lib/seamap.ts`, `lib/seahistory.tsx` and `lib/seatiles.ts` |
 | `sensors/` | The Sensors panel: devices, channels and their bindings (`models/`, `bindings.py`), the live water source the farm reads through `farm/water/sources.py` (`provider.py`, `read.py`), alarms and quality (`alarms.py`, `quality.py`), a credential's rotation (`credentials.py`) and a dead letter's resolution (`services.py`), the charts and the trail (`chart.py`, `trail.py`), `sensors/CONTRACT.md`, tests (README, Sensors) |
 | `sensors-ingest/` | The ingest service (Rust): reads the broker's sensor messages and writes the readings (`CONTRACT-REQUESTS.md`, `BENCH.md`) |
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
@@ -9261,6 +9297,7 @@ under the wrong kind, fails.
 | `run_alarms` | alarms | product | One pass of the alarms and one round through the outbox, now: opens, clears, notifies, escalates, sends | An operator; the worker runs the same for as long as it runs |
 | `check_sensors` | sensors | product | The sensor alarm rules once, or every `--loop` seconds | An operator; the alarm worker checks these on every pass |
 | `generate_tasks` | tasks | product | Makes the planned tasks of every active recurring task | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every hour (the pages only read and say when it is behind) |
+| `sea_history` | seamap | product | Reads the open sea's temperature and oxygen at every sea cage site from Copernicus Marine, two years back and the days ahead (`--budget`: seconds of reading) | The server's jobs (`deploy/web/jobs.sh`, the compose service `jobs`), every five minutes |
 | `sensors_housekeeping` | sensors | product | Deletes the dead letters last seen more than 90 days ago, except those refused as too old (a real reading each, kept like the readings) | The server's jobs, once a day |
 | `clear_kept_sendings` | core | product | Clears what create forms held (`entry_keys.sent`, core.already) for sendings older than `ENTRY_KEY_SENT_DAYS` (30); the keys stay | The server's jobs, once a day |
 | `ack_kept_loss` | sensors | product | Acknowledges the messages lost while only the ingest held them, up to its total now, by a named person with Connections: Edit (logged): the heartbeat's kept-loss check (or, without one, the heartbeat) fails and the Sensors overview's tile is critical until a loss is acknowledged; refused when nothing new was lost | An operator, once the gap in the readings is looked at (or the page the Sensors overview's tile leads to) |

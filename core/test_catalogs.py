@@ -324,7 +324,7 @@ class TypeScriptTests(SimpleTestCase):
 
     ROOT = Path(settings.BASE_DIR)
     # Key names the browser reports, not text.
-    KEY_NAMES = {'Escape', 'Enter', 'Delete', 'Backspace', 'Home'}
+    KEY_NAMES = {'Escape', 'Enter', 'Delete', 'Backspace', 'Home', 'Tab'}
 
     @classmethod
     def shipped(cls, root):

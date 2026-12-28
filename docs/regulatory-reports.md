@@ -862,7 +862,7 @@ What was built follows 5.1 to 5.12. Where it does not, or where a choice the des
   saved) and what is not known (marked unverified, with the question of the register it rests on). The **driftsplan** (1 October each
   year, for the two next calendar years: "alle akvakulturanlegg i sjø som produserer matfisk eller stamfisk", idle sites too; the
   official page of 2026-09-18) and the **lice coordination plan** (lakselusforskriften § 4: sent each year before 1 October) are due
-  lines (`DueList.duties`, one per site and year from 2026: overdue, due within 60 days, upcoming, done) with a person's record that
+  lines (`DueList.duties`, one per site and year from 2026: overdue, due within 60 days (Platform settings › Reports), upcoming, done) with a person's record that
   they were done (`OutsideDutyDone`: the day and the reference, undone by deleting it, both logged); nothing is sent and no form is
   built. They are reminded on the Reports page and the company overview. The page *Duties outside this system* adds § 45 (land
   broodstock, 15 July), § 39 (recapture), the executed slaughter, the county governor's yearly report and the cleaner-fish

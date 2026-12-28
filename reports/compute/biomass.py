@@ -8,17 +8,17 @@ From January 2027 the losses are reported per day, unit and cohort in new catego
 (DAILY_LOSSES_FROM, reports/compute/daily.py); a period before it keeps the form it had, and a filed one stays as filed.
 
 The biomass at the month's end (D-7): the book (the last measured average) when the unit was weighed in the
-REPORT_RECENT_WEIGHING_DAYS before the month's end; else the feeding projection when it has no blind day since its
+last days before the month's end the platform owner sets (core.platform.report_weighing_days); else the feeding projection when it has no blind day since its
 last measured point; else the book, marked stale. Each batch's basis is filed with its figure."""
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
-from django.conf import settings
 from django.db.models import Q
 from django.utils import formats
 from django.utils.translation import gettext as _
 
+from core import platform
 from farm.feeding import read as feeding_read
 from farm.harvest.read import not_for_food
 from farm.models import (
@@ -244,7 +244,7 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
 def _biomass(units, closing, period, warnings, counted=None, projection=None):
     """{(unit id, batch id): {'grams', 'basis'}} at the month's end by the D-7 rule (or, with a day as `period.end` and the
     `projection` of many days, at that day's)."""
-    recent = settings.REPORT_RECENT_WEIGHING_DAYS
+    recent = platform.report_weighing_days()
     shares = [(unit.pk, share) for unit in units for share in (closing[unit.pk].shares if unit.pk in closing else [])
               if is_production(share.batch)]
     if not shares:

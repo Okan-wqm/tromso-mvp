@@ -80,9 +80,10 @@ from django.db.models import Count, F, Func, Q, UUIDField, Window
 from django.db.models.functions import RowNumber
 from django.utils import timezone
 from django.utils.formats import number_format
+from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import elapsed
+from core import elapsed, platform
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
 from farm.models.water import BASIS, BASIS_SAMPLE, BASIS_VALUE, LIVE_POINT, BasisSource
 from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_key, owner_type_of, site_of
@@ -124,8 +125,6 @@ OXYGEN = 'oxygen'
 # A reading per parameter, except oxygen: one reading of mg/L and % together.
 SLOTS = {code: Q(**{f'{code}__isnull': False}) for code in parameters.COLUMNS if code not in (OXYGEN_MG_L, OXYGEN_PCT)}
 SLOTS[OXYGEN] = Q(oxygen_mg_l__isnull=False) | Q(oxygen_saturation_pct__isnull=False)
-# Entered oxygen in mg/L and in % may differ by this share before the page says so.
-OXYGEN_TOLERANCE = Decimal('0.10')
 LIMITED = {parameter.code for parameter in parameters.LIMITED}
 # Every limited quantity, a measured column or a derived one (NH3-N), goes through the worst fresh value (owner, A10.1;
 # third cross review): `latest` judges every fresh candidate of each of them.
@@ -1370,6 +1369,11 @@ class Context:
         # code -> Series, read once, when an ammonia needs it (the conductivity read with the salinity)
         self._ionic = {CONDUCTIVITY_25: together[CONDUCTIVITY_25]}
 
+    @cached_property
+    def oxygen_tolerance(self):
+        """The share an oxygen typed in mg/L and in % may differ by (the platform owner's): read once, when one is."""
+        return platform.oxygen_tolerance()
+
     @staticmethod
     def _served(points):
         """{point id: [unit]}: the units a point's water is judged for (`units_served`)."""
@@ -2179,9 +2183,9 @@ class Context:
             return {OXYGEN_MG_L: Reading(parameters.get(OXYGEN_MG_L), exact.quantize(parameters.get(OXYGEN_MG_L).step),
                                          observation, True, note, provenance=said, exact=exact)}
         expected = percent * solubility / 100
-        if expected and abs(mg_l - expected) / expected > OXYGEN_TOLERANCE:
-            note = _('The mg/L and the % disagree by more than 10 % at this temperature and salinity: check the '
-                     'meter’s settings.')
+        if expected and abs(mg_l - expected) / expected > self.oxygen_tolerance:
+            note = _('The mg/L and the %% disagree by more than %(limit)s %% at this temperature and salinity: check the '
+                     'meter’s settings.') % {'limit': number_format(self.oxygen_tolerance * 100, 0)}
             return {code: Reading(parameters.get(code), observation.get(code), observation, False, note)
                     for code in (OXYGEN_MG_L, OXYGEN_PCT)}
         return {}

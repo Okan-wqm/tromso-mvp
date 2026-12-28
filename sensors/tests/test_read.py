@@ -21,6 +21,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from core.models import PlatformSettings
 from farm.models import Site, System
 from farm.tests.helpers import point_of, role
 from farm.tests.test_stock import make_unit
@@ -532,3 +533,7 @@ class DeviceStatusTests(ReadCase):
         self.assertTrue(status.online)
         Device.objects.filter(pk=self.device.pk).update(expected_interval_s=1)
         self.assertFalse(read.device_status([self.device], now + timedelta(seconds=5))[self.device.pk].online)
+        # how many it may miss is the platform owner's (XCK-10)
+        PlatformSettings.objects.update(device_offline_intervals=7)
+        self.assertTrue(read.device_status([self.device], now + timedelta(seconds=5))[self.device.pk].online)
+        self.assertFalse(read.device_status([self.device], now + timedelta(seconds=6))[self.device.pk].online)

@@ -20,7 +20,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, atomic, audit
+from core import access, atomic, audit, platform
 from core.models import AuditLog
 from farm.clocks import clocks
 from farm.stock.dates import site_today
@@ -236,7 +236,8 @@ def _locked_series(series):
 
 def materialise(series):
     """Makes the tasks of an active recurring task from the day after the last one made (from its first day,
-    the first time) up to TASK_HORIZON_DAYS after its site's today, but never more than TASK_BACKFILL_DAYS
+    the first time) up to the platform owner's days (core.platform.task_ahead_days) after its site's today, but never
+    more than TASK_BACKFILL_DAYS
     back: missed days after a gap are made and are overdue, which is the truth about them (owner decision 3).
     A day that has a task already, live or deleted, is skipped: a task deleted by a person stays deleted. Each
     task gets the recurring task's title, place, people who can still read tasks, due time and checklist; it is
@@ -248,7 +249,7 @@ def materialise(series):
         if series is None or not series.is_active:
             return []
         today = site_today(series.place_site)
-        last = today + timedelta(days=settings.TASK_HORIZON_DAYS)
+        last = today + timedelta(days=platform.task_ahead_days())
         first = series.generated_until + timedelta(days=1) if series.generated_until else series.starts_on
         first = max(first, today - timedelta(days=settings.TASK_BACKFILL_DAYS))
         if first > last:
@@ -281,7 +282,7 @@ def materialise_due():
     """Makes the planned tasks of every active recurring task that is behind: the task job's work (`manage.py
     generate_tasks`, scheduled on the server). Never called by a page: a page reads (read.unplanned says when the job
     is behind)."""
-    latest = max(clock.today for clock in clocks()) + timedelta(days=settings.TASK_HORIZON_DAYS)
+    latest = max(clock.today for clock in clocks()) + timedelta(days=platform.task_ahead_days())
     behind = TaskSeries.objects.filter(is_active=True).exclude(generated_until__gte=latest)
     return [task for series in behind for task in materialise(series)]
 

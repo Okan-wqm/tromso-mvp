@@ -10,7 +10,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from core import softdelete
-from core.models import AuditLog
+from core.models import AuditLog, PlatformSettings
 from farm.stock.dates import site_today
 from farm.tests.helpers import rows_data
 
@@ -21,7 +21,8 @@ from core.testing import delete_confirmed
 
 LIST = reverse('tasks:taskseries_list')
 NEW = reverse('tasks:taskseries_create')
-HORIZON, BACKFILL = settings.TASK_HORIZON_DAYS, settings.TASK_BACKFILL_DAYS
+# the platform settings' default (core.platform.task_ahead_days)
+HORIZON, BACKFILL = 14, settings.TASK_BACKFILL_DAYS
 
 
 def series_data(place, **fields):
@@ -205,6 +206,21 @@ class MaterialiseTests(TasksTestCase):
         self.assertEqual(len(self.days(series)), HORIZON + 1)
         with self.assertRaises(IntegrityError), transaction.atomic():
             self.make_task(place=self.ras, series=series, occurrence_date=self.today)
+
+    def test_how_far_ahead_is_the_platform_owners_and_a_shorter_plan_removes_nothing(self):
+        """XCK-10: the days were a constant of the code, and three pages said "two weeks"."""
+        series = self.series()
+        PlatformSettings.objects.update(task_ahead_days=3)
+        services.materialise(series)
+        self.assertEqual(self.days(series)[-1], self.day(3))
+        PlatformSettings.objects.update(task_ahead_days=5)
+        self.assertEqual([task.occurrence_date for task in services.materialise_due()], [self.day(4), self.day(5)])
+        PlatformSettings.objects.update(task_ahead_days=2)
+        self.assertEqual(services.materialise_due(), [])
+        self.assertEqual(self.days(series)[-1], self.day(5))
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(LIST, {'ui': look}), 'plans its tasks up to 2 days ahead')
+        self.assertContains(self.client.get(NEW), 'up to 2 days ahead')
 
     def test_a_first_run_makes_missed_days_back_to_the_backfill_window_and_they_are_overdue(self):
         series = self.series(starts_on=self.day(-30))

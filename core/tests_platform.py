@@ -1,6 +1,8 @@
 """The platform owner's settings (Company › Administration › Platform settings): one row, bounded by database checks,
 read through core.platform only, changed on its page by who holds Platform settings: Edit, every change logged."""
 import ast
+from datetime import timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -133,6 +135,18 @@ class PageTests(TestCase):
         page = self.client.get(reverse('core:platformsettings_list'))
         self.assertContains(page, '31')
         self.assertNotContains(page, reverse('core:platformsettings_edit', args=[self.row.pk]))
+
+    def test_the_limits_the_code_held_keep_their_values_and_the_salted_hours_fit_their_window(self):
+        """XCK-10: each limit starts at the value it had; hours that no window holds would turn the warning off."""
+        self.assertEqual((platform.report_weighing_days(), platform.duty_soon_days(), platform.task_ahead_days(),
+                          platform.oxygen_tolerance(), platform.salted_rules(), platform.device_offline_intervals()),
+                         (30, 60, 14, Decimal('0.10'), (timedelta(days=7), timedelta(hours=24)), 3))
+        self.client.force_login(self.owner)
+        page = self.edit(salted_window_days=2, salted_spread_hours=48)
+        self.assertContains(page, 'must fit in the window')
+        self.edit(salted_window_days=2, salted_spread_hours=47, task_ahead_days=21)
+        self.row.refresh_from_db()
+        self.assertEqual((self.row.salted_window_days, self.row.salted_spread_hours, self.row.task_ahead_days), (2, 47, 21))
 
     def test_only_the_owner_changes_it_and_the_change_is_logged(self):
         self.client.force_login(self.reader)

@@ -13,6 +13,10 @@ read, so a rule that depends on one cannot read it its own way.
   species' optimum; `ration_temperature_max_age_hours()`: how long a measured one gives the ration before a profile
   does;
 - `clock_tolerance_seconds()`: how far ahead a water value may be stamped and still count as fresh;
+- `report_weighing_days()`, `duty_soon_days()`: the reports' (reports/compute/biomass.py, reports/duties.py);
+  `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
+  share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
+  salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
@@ -21,6 +25,8 @@ Inside a request the row is read once (PlatformSettingsMiddleware opens the memo
 for the window once per row it lists, and its queries must not grow with its rows. Outside a request (a command, the
 alarm loop) every call reads the row."""
 from contextvars import ContextVar
+from datetime import timedelta
+from decimal import Decimal
 
 # The acknowledgements a second person may be asked to approve: {kind: the setting's column}.
 APPROVALS = {'withdrawal': 'second_approval_withdrawal'}
@@ -63,6 +69,41 @@ def correction_window_days():
 def clock_tolerance_seconds():
     """How far ahead of the server's clock a water value may be stamped and still count as fresh (farm/water/freshness.py)."""
     return current().clock_tolerance_seconds
+
+
+def report_weighing_days():
+    """How many days before a month's end a weighing still counts as the month's biomass (reports/compute/biomass.py)."""
+    return current().report_weighing_days
+
+
+def duty_soon_days():
+    """How many days before its deadline a yearly duty is due soon (reports/duties.py)."""
+    return current().duty_soon_days
+
+
+def task_ahead_days():
+    """How many days ahead a repeating task's tasks are made (tasks/services.py)."""
+    return current().task_ahead_days
+
+
+def oxygen_tolerance():
+    """The share (0.10 for 10 %) an oxygen typed in mg/L and in % may differ by before neither is trusted
+    (farm/water/read.py)."""
+    return Decimal(current().oxygen_tolerance_pct) / 100
+
+
+def salted_rules():
+    """(the window, the least time between its first and last proof) of a unit marked fresh water that looks salted
+    (alarms/sources.py; the owner's decision of 2026-12-02), as timedeltas."""
+    row = current()
+    return timedelta(days=row.salted_window_days), timedelta(hours=row.salted_spread_hours)
+
+
+def device_offline_intervals():
+    """How many of its expected intervals a device may miss before it is offline (sensors/read.py)."""
+    return current().device_offline_intervals
+
+
 def plan_batch_cells():
     """How many days of the shift schedule may be planned in one go (one request's bound)."""
     return current().plan_batch_cells

@@ -23,7 +23,8 @@
 - `now_of(target, quantity, now)`: the State of the probe that speaks for a place now, by the same order, only a value
   taken while the probe was bound there (`Binding.took`);
 - `gaps(buckets, start, end, now)`: those gaps;
-- `device_status(devices, now)`: online while a message came within three times the device's interval.
+- `device_status(devices, now)`: online while a message came within as many of the device's intervals as the platform
+  owner allows (core.platform.device_offline_intervals).
 
 A unit's chart reads its middle point's channels, then its system's; a system's, the system's and its loop's; a point's,
 its own (and the system's when it is a system's middle point); a piece of equipment's, its own. A place has exactly the
@@ -39,6 +40,7 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from core import platform
 from farm.models import Equipment, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import OWNER_FIELDS, PointKind, site_of
@@ -70,7 +72,6 @@ PROBE = 7 * DAY
 SENSOR, SYSTEM_SENSOR, EQUIPMENT_SENSOR = 'sensor', 'system_sensor', 'equipment_sensor'
 ORIGIN_RANK = {SENSOR: 0, SYSTEM_SENSOR: 1, EQUIPMENT_SENSOR: 0}
 ROLE_RANK = {'primary': 0, 'backup': 1}
-DEVICE_OFFLINE_INTERVALS = 3
 
 
 # ---- latest and a moment -------------------------------------------------------------------------------------
@@ -705,8 +706,9 @@ class DeviceStatus:
 
 
 def device_status(devices, now=None):
-    """{device id: DeviceStatus}: online while its last message is at most three expected intervals old."""
-    now = now or timezone.now()
+    """{device id: DeviceStatus}: online while its last message is at most as many expected intervals old as
+    the platform owner allows (core.platform.device_offline_intervals)."""
+    now, missed = now or timezone.now(), platform.device_offline_intervals()
     devices = list(devices)
     states = DeviceState.objects.in_bulk([device.pk for device in devices])
     intervals = dict(type(devices[0]).all_objects.filter(pk__in=[d.pk for d in devices])
@@ -715,7 +717,7 @@ def device_status(devices, now=None):
     for device in devices:
         state = states.get(device.pk)
         last = state.last_message_at if state else None
-        limit = timedelta(seconds=DEVICE_OFFLINE_INTERVALS * intervals.get(device.pk, device.expected_interval_s))
+        limit = timedelta(seconds=missed * intervals.get(device.pk, device.expected_interval_s))
         found[device.pk] = DeviceStatus(last is not None and now - last <= limit, last, state.last_seq if state else None)
     return found
 

@@ -108,13 +108,13 @@
    ],
    "rows": [
     {
-     "key": "073ddcfc-479b-497e-a557-d592248f6900",
+     "key": "4ee492c9-7454-4d20-a7fe-2fbb77f1d643",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/073ddcfc-479b-497e-a557-d592248f6900/",
+       "href": "/operations/tasks/recurring/4ee492c9-7454-4d20-a7fe-2fbb77f1d643/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -177,7 +177,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/073ddcfc-479b-497e-a557-d592248f6900/delete/",
+       "href": "/operations/tasks/recurring/4ee492c9-7454-4d20-a7fe-2fbb77f1d643/delete/",
        "label": "Sil: Test filter wash",
        "icon": "trash",
        "danger": true
@@ -185,13 +185,13 @@
      ]
     },
     {
-     "key": "51ac224d-a2d3-4125-b73b-3eb1bdc2ee96",
+     "key": "3db1c6ee-4904-4680-9088-1d4e783ce79f",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/51ac224d-a2d3-4125-b73b-3eb1bdc2ee96/",
+       "href": "/operations/tasks/recurring/3db1c6ee-4904-4680-9088-1d4e783ce79f/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -255,7 +255,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/51ac224d-a2d3-4125-b73b-3eb1bdc2ee96/delete/",
+       "href": "/operations/tasks/recurring/3db1c6ee-4904-4680-9088-1d4e783ce79f/delete/",
        "label": "Sil: Test oxygen round",
        "icon": "trash",
        "danger": true
@@ -263,13 +263,13 @@
      ]
     },
     {
-     "key": "3c61097f-4a09-47ff-bd25-c6834c0ed641",
+     "key": "5e41fe10-8fa4-444f-bd8b-48d4ca5959ca",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/3c61097f-4a09-47ff-bd25-c6834c0ed641/",
+       "href": "/operations/tasks/recurring/5e41fe10-8fa4-444f-bd8b-48d4ca5959ca/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -332,7 +332,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/3c61097f-4a09-47ff-bd25-c6834c0ed641/delete/",
+       "href": "/operations/tasks/recurring/5e41fe10-8fa4-444f-bd8b-48d4ca5959ca/delete/",
        "label": "Sil: Test round",
        "icon": "trash",
        "danger": true
@@ -1428,13 +1428,13 @@
      ]
     },
     {
-     "key": "fd7b9e58-812a-4295-a1d1-c105fa65cd1c",
+     "key": "0e5ae446-6bee-4e84-81fd-4e2b8aada89d",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T1",
-       "href": "/authority-questions/fd7b9e58-812a-4295-a1d1-c105fa65cd1c/",
+       "href": "/authority-questions/0e5ae446-6bee-4e84-81fd-4e2b8aada89d/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1495,14 +1495,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/fd7b9e58-812a-4295-a1d1-c105fa65cd1c/",
+       "href": "/authority-questions/0e5ae446-6bee-4e84-81fd-4e2b8aada89d/",
        "label": "Düzenle: T1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/fd7b9e58-812a-4295-a1d1-c105fa65cd1c/delete/",
+       "href": "/authority-questions/0e5ae446-6bee-4e84-81fd-4e2b8aada89d/delete/",
        "label": "Sil: T1",
        "icon": "trash",
        "danger": true
@@ -1510,13 +1510,13 @@
      ]
     },
     {
-     "key": "eec847f9-e3f8-48d9-9e36-0ebfc360f78f",
+     "key": "2c944686-4adc-4d51-8a66-a8e3c5ea6af2",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T2",
-       "href": "/authority-questions/eec847f9-e3f8-48d9-9e36-0ebfc360f78f/",
+       "href": "/authority-questions/2c944686-4adc-4d51-8a66-a8e3c5ea6af2/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1577,14 +1577,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/eec847f9-e3f8-48d9-9e36-0ebfc360f78f/",
+       "href": "/authority-questions/2c944686-4adc-4d51-8a66-a8e3c5ea6af2/",
        "label": "Düzenle: T2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/eec847f9-e3f8-48d9-9e36-0ebfc360f78f/delete/",
+       "href": "/authority-questions/2c944686-4adc-4d51-8a66-a8e3c5ea6af2/delete/",
        "label": "Sil: T2",
        "icon": "trash",
        "danger": true
@@ -1592,13 +1592,13 @@
      ]
     },
     {
-     "key": "faae6195-64e2-4ab0-be41-5c3716ede5b3",
+     "key": "8fd7dd1f-d57e-431a-bd0f-ccaad8b7b1d3",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T3",
-       "href": "/authority-questions/faae6195-64e2-4ab0-be41-5c3716ede5b3/",
+       "href": "/authority-questions/8fd7dd1f-d57e-431a-bd0f-ccaad8b7b1d3/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1659,14 +1659,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/faae6195-64e2-4ab0-be41-5c3716ede5b3/",
+       "href": "/authority-questions/8fd7dd1f-d57e-431a-bd0f-ccaad8b7b1d3/",
        "label": "Düzenle: T3",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/faae6195-64e2-4ab0-be41-5c3716ede5b3/delete/",
+       "href": "/authority-questions/8fd7dd1f-d57e-431a-bd0f-ccaad8b7b1d3/delete/",
        "label": "Sil: T3",
        "icon": "trash",
        "danger": true
@@ -1674,13 +1674,13 @@
      ]
     },
     {
-     "key": "a150e288-9e90-4985-a146-12dc800c8da7",
+     "key": "441dc27d-2083-4c95-b780-ce89706b96bd",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T4",
-       "href": "/authority-questions/a150e288-9e90-4985-a146-12dc800c8da7/",
+       "href": "/authority-questions/441dc27d-2083-4c95-b780-ce89706b96bd/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1741,14 +1741,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/a150e288-9e90-4985-a146-12dc800c8da7/",
+       "href": "/authority-questions/441dc27d-2083-4c95-b780-ce89706b96bd/",
        "label": "Düzenle: T4",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/a150e288-9e90-4985-a146-12dc800c8da7/delete/",
+       "href": "/authority-questions/441dc27d-2083-4c95-b780-ce89706b96bd/delete/",
        "label": "Sil: T4",
        "icon": "trash",
        "danger": true
@@ -1756,13 +1756,13 @@
      ]
     },
     {
-     "key": "07d8f2d4-8918-4ea7-bc39-3d570d37cf29",
+     "key": "830106ae-53f0-4fe6-8975-aace42400076",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T5",
-       "href": "/authority-questions/07d8f2d4-8918-4ea7-bc39-3d570d37cf29/",
+       "href": "/authority-questions/830106ae-53f0-4fe6-8975-aace42400076/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1823,14 +1823,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/07d8f2d4-8918-4ea7-bc39-3d570d37cf29/",
+       "href": "/authority-questions/830106ae-53f0-4fe6-8975-aace42400076/",
        "label": "Düzenle: T5",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/07d8f2d4-8918-4ea7-bc39-3d570d37cf29/delete/",
+       "href": "/authority-questions/830106ae-53f0-4fe6-8975-aace42400076/delete/",
        "label": "Sil: T5",
        "icon": "trash",
        "danger": true
@@ -1838,13 +1838,13 @@
      ]
     },
     {
-     "key": "58374856-7cbc-4b28-99b8-11923ab956c8",
+     "key": "5f60b70b-5697-4e7f-8c71-bd30978148be",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "T6",
-       "href": "/authority-questions/58374856-7cbc-4b28-99b8-11923ab956c8/",
+       "href": "/authority-questions/5f60b70b-5697-4e7f-8c71-bd30978148be/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1905,14 +1905,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/58374856-7cbc-4b28-99b8-11923ab956c8/",
+       "href": "/authority-questions/5f60b70b-5697-4e7f-8c71-bd30978148be/",
        "label": "Düzenle: T6",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/58374856-7cbc-4b28-99b8-11923ab956c8/delete/",
+       "href": "/authority-questions/5f60b70b-5697-4e7f-8c71-bd30978148be/delete/",
        "label": "Sil: T6",
        "icon": "trash",
        "danger": true
@@ -1920,13 +1920,13 @@
      ]
     },
     {
-     "key": "5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3",
+     "key": "eef05ac5-c758-4103-a7c1-340be11db7b8",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3/",
+       "href": "/authority-questions/eef05ac5-c758-4103-a7c1-340be11db7b8/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1987,14 +1987,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3/",
+       "href": "/authority-questions/eef05ac5-c758-4103-a7c1-340be11db7b8/",
        "label": "Düzenle: TQ1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/5db0ae2e-a8ff-4a82-97fe-14e30ed67ab3/delete/",
+       "href": "/authority-questions/eef05ac5-c758-4103-a7c1-340be11db7b8/delete/",
        "label": "Sil: TQ1",
        "icon": "trash",
        "danger": true
@@ -2002,13 +2002,13 @@
      ]
     },
     {
-     "key": "08477326-9b70-43a8-bc75-c9d58d024331",
+     "key": "32c469e7-7c9b-4394-a1bf-7eba4116b85e",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/08477326-9b70-43a8-bc75-c9d58d024331/",
+       "href": "/authority-questions/32c469e7-7c9b-4394-a1bf-7eba4116b85e/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2073,14 +2073,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/08477326-9b70-43a8-bc75-c9d58d024331/",
+       "href": "/authority-questions/32c469e7-7c9b-4394-a1bf-7eba4116b85e/",
        "label": "Düzenle: TQ2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/08477326-9b70-43a8-bc75-c9d58d024331/delete/",
+       "href": "/authority-questions/32c469e7-7c9b-4394-a1bf-7eba4116b85e/delete/",
        "label": "Sil: TQ2",
        "icon": "trash",
        "danger": true
@@ -2170,7 +2170,7 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "6ca97022-521f-4fc1-a179-479794cddc73",
+       "value": "66b089ec-9406-4195-a0ba-e533c5848d0f",
        "label": "Test Site North"
       }
      ],
@@ -2187,11 +2187,11 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "fbb89b41-2402-42c4-af8e-a70374a5bf51",
+       "value": "b2078d07-a210-430f-968b-f3a6fd30b381",
        "label": "Atlantic salmon"
       },
       {
-       "value": "be986607-1809-4275-8991-b6cb774a7a16",
+       "value": "0a435e0f-5c1d-43d5-8a6c-29c732dfc522",
        "label": "Test rainbow trout"
       }
      ],
@@ -2258,13 +2258,13 @@
    ],
    "rows": [
     {
-     "key": "c2750874-81fb-4155-8904-54e6ebd43653",
+     "key": "c8a340dc-af4b-4ea7-b471-b99ddd9b00fb",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/c2750874-81fb-4155-8904-54e6ebd43653/view/",
+       "href": "/research/experiments/c8a340dc-af4b-4ea7-b471-b99ddd9b00fb/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2335,7 +2335,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/c2750874-81fb-4155-8904-54e6ebd43653/",
+       "href": "/research/experiments/c8a340dc-af4b-4ea7-b471-b99ddd9b00fb/",
        "label": "Düzenle: Test started trial",
        "icon": "pencil",
        "danger": false
@@ -2343,13 +2343,13 @@
      ]
     },
     {
-     "key": "afd12a54-9f9c-48c3-9bdb-230cdc7984af",
+     "key": "6b7c72a2-0a45-4d47-9161-11ae2b07d0dc",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/view/",
+       "href": "/research/experiments/6b7c72a2-0a45-4d47-9161-11ae2b07d0dc/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2420,14 +2420,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/",
+       "href": "/research/experiments/6b7c72a2-0a45-4d47-9161-11ae2b07d0dc/",
        "label": "Düzenle: Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/delete/",
+       "href": "/research/experiments/6b7c72a2-0a45-4d47-9161-11ae2b07d0dc/delete/",
        "label": "Sil: Test trial",
        "icon": "trash",
        "danger": true
@@ -2435,13 +2435,13 @@
      ]
     },
     {
-     "key": "5a2e264a-9b7a-410d-857a-b31bbb2bdd58",
+     "key": "f4541e15-f216-4d65-bd36-39b295760ab4",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/5a2e264a-9b7a-410d-857a-b31bbb2bdd58/view/",
+       "href": "/research/experiments/f4541e15-f216-4d65-bd36-39b295760ab4/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2512,14 +2512,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/5a2e264a-9b7a-410d-857a-b31bbb2bdd58/",
+       "href": "/research/experiments/f4541e15-f216-4d65-bd36-39b295760ab4/",
        "label": "Düzenle: Test light trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/5a2e264a-9b7a-410d-857a-b31bbb2bdd58/delete/",
+       "href": "/research/experiments/f4541e15-f216-4d65-bd36-39b295760ab4/delete/",
        "label": "Sil: Test light trial",
        "icon": "trash",
        "danger": true
@@ -2527,13 +2527,13 @@
      ]
     },
     {
-     "key": "5420a1d2-d3f5-4b6e-a784-4a381844401f",
+     "key": "6dee26f5-c0a3-49ca-ac21-b6d16828c19c",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/view/",
+       "href": "/research/experiments/6dee26f5-c0a3-49ca-ac21-b6d16828c19c/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2604,14 +2604,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/",
+       "href": "/research/experiments/6dee26f5-c0a3-49ca-ac21-b6d16828c19c/",
        "label": "Düzenle: Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/delete/",
+       "href": "/research/experiments/6dee26f5-c0a3-49ca-ac21-b6d16828c19c/delete/",
        "label": "Sil: Test diet trial",
        "icon": "trash",
        "danger": true
@@ -2706,7 +2706,7 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "6ca97022-521f-4fc1-a179-479794cddc73",
+       "value": "66b089ec-9406-4195-a0ba-e533c5848d0f",
        "label": "Test Site North"
       }
      ],
@@ -2723,11 +2723,11 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "fbb89b41-2402-42c4-af8e-a70374a5bf51",
+       "value": "b2078d07-a210-430f-968b-f3a6fd30b381",
        "label": "Atlantic salmon"
       },
       {
-       "value": "be986607-1809-4275-8991-b6cb774a7a16",
+       "value": "0a435e0f-5c1d-43d5-8a6c-29c732dfc522",
        "label": "Test rainbow trout"
       }
      ],
@@ -2794,13 +2794,13 @@
    ],
    "rows": [
     {
-     "key": "afd12a54-9f9c-48c3-9bdb-230cdc7984af",
+     "key": "6b7c72a2-0a45-4d47-9161-11ae2b07d0dc",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/view/",
+       "href": "/research/experiments/6b7c72a2-0a45-4d47-9161-11ae2b07d0dc/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2871,14 +2871,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/",
+       "href": "/research/experiments/6b7c72a2-0a45-4d47-9161-11ae2b07d0dc/",
        "label": "Düzenle: Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/afd12a54-9f9c-48c3-9bdb-230cdc7984af/delete/",
+       "href": "/research/experiments/6b7c72a2-0a45-4d47-9161-11ae2b07d0dc/delete/",
        "label": "Sil: Test trial",
        "icon": "trash",
        "danger": true
@@ -2886,13 +2886,13 @@
      ]
     },
     {
-     "key": "5420a1d2-d3f5-4b6e-a784-4a381844401f",
+     "key": "6dee26f5-c0a3-49ca-ac21-b6d16828c19c",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/view/",
+       "href": "/research/experiments/6dee26f5-c0a3-49ca-ac21-b6d16828c19c/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2963,14 +2963,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/",
+       "href": "/research/experiments/6dee26f5-c0a3-49ca-ac21-b6d16828c19c/",
        "label": "Düzenle: Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/5420a1d2-d3f5-4b6e-a784-4a381844401f/delete/",
+       "href": "/research/experiments/6dee26f5-c0a3-49ca-ac21-b6d16828c19c/delete/",
        "label": "Sil: Test diet trial",
        "icon": "trash",
        "danger": true
@@ -3065,7 +3065,7 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "6ca97022-521f-4fc1-a179-479794cddc73",
+       "value": "66b089ec-9406-4195-a0ba-e533c5848d0f",
        "label": "Test Site North"
       }
      ],
@@ -3082,11 +3082,11 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "fbb89b41-2402-42c4-af8e-a70374a5bf51",
+       "value": "b2078d07-a210-430f-968b-f3a6fd30b381",
        "label": "Atlantic salmon"
       },
       {
-       "value": "be986607-1809-4275-8991-b6cb774a7a16",
+       "value": "0a435e0f-5c1d-43d5-8a6c-29c732dfc522",
        "label": "Test rainbow trout"
       }
      ],
@@ -3153,13 +3153,13 @@
    ],
    "rows": [
     {
-     "key": "63b7c7b5-13ec-4d98-9d39-d00b235c45a8",
+     "key": "414e42fe-6303-4e19-87eb-0662e19986e4",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/63b7c7b5-13ec-4d98-9d39-d00b235c45a8/view/",
+       "href": "/research/experiments/414e42fe-6303-4e19-87eb-0662e19986e4/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -3235,14 +3235,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/63b7c7b5-13ec-4d98-9d39-d00b235c45a8/",
+       "href": "/research/experiments/414e42fe-6303-4e19-87eb-0662e19986e4/",
        "label": "Düzenle: Test design kept",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/63b7c7b5-13ec-4d98-9d39-d00b235c45a8/delete/",
+       "href": "/research/experiments/414e42fe-6303-4e19-87eb-0662e19986e4/delete/",
        "label": "Sil: Test design kept",
        "icon": "trash",
        "danger": true

@@ -7,9 +7,9 @@
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block head_actions %}{% with week=overview.week %}<nav class="ui-head-actions" aria-label="{% trans 'Week' %}">
-    <a class="ui-btn" href="{% querystring week=week.previous|date:'Y-m-d' page=None %}">{% trans "Previous week" %}</a>
+    <a class="ui-btn" href="{% querystring week=week.previous|date:'Y-m-d' page=None ui=None %}">{% trans "Previous week" %}</a>
     <strong class="ui-head-range">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
-    <a class="ui-btn" href="{% querystring week=week.next|date:'Y-m-d' page=None %}">{% trans "Next week" %}</a>
+    <a class="ui-btn" href="{% querystring week=week.next|date:'Y-m-d' page=None ui=None %}">{% trans "Next week" %}</a>
     <button type="button" class="ui-btn" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </nav>{% endwith %}{% endblock %}
 {% block content %}

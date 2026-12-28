@@ -153,9 +153,11 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         chosen = context['chosen_department']
 
         def link(**changes):
-            """This page with `changes`; its search and its department stay (the classic page's {% querystring %})."""
+            """This page with `changes`; its search and its department stay (the classic page's {% querystring %}), its
+            look is the cookie's."""
             here = request.GET.copy()
-            here.pop('page', None)
+            for name in ('page', 'ui'):
+                here.pop(name, None)
             for name, value in changes.items():
                 here[name] = value
             return f'?{here.urlencode()}'

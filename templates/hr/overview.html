@@ -8,9 +8,9 @@
 {% block content %}
 {% with week=overview.week %}
 <nav class="week-nav" aria-label="{% trans 'Week' %}">
-  <a class="button button-ghost" href="{% querystring week=week.previous|date:'Y-m-d' page=None %}">{% trans "Previous week" %}</a>
+  <a class="button button-ghost" href="{% querystring week=week.previous|date:'Y-m-d' page=None ui=None %}">{% trans "Previous week" %}</a>
   <strong class="week-title">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
-  <a class="button button-ghost" href="{% querystring week=week.next|date:'Y-m-d' page=None %}">{% trans "Next week" %}</a>
+  <a class="button button-ghost" href="{% querystring week=week.next|date:'Y-m-d' page=None ui=None %}">{% trans "Next week" %}</a>
   <button type="button" class="button button-ghost" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </nav>
 <div class="toolbar">

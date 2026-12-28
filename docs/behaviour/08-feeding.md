@@ -142,7 +142,8 @@ Computed on read (farm/feeding/read.py:1-26).
 - **Within the window:**
   - F = the feed of days i ≤ d < j (j included for a harvest);
   - G = B_j − B_i + removed − added;
-  - economic gain = G − the lost fish (dead or culled, at their weighed kilos when weighed, else at the book's grams).
+  - economic gain = G − the lost fish (dead or culled, at their weighed kilos when weighed, else at the book's grams;
+    escaped or unaccounted; and those of a harvest that was destroyed or sent to ensilage, at its weighed kilos).
 - **The two FCRs:** bFCR = ΣF / ΣG and eFCR = ΣF / Σ economic gain. They are shown only when F > 0 and the gain > 0.
 - **Feed rate** (SFR) = 100 × the feed of the last 7 days with fish ÷ the sum of B on those days. B does not grow
   between weighings, so it reads high as the last weighing ages, and the page says so.

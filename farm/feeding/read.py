@@ -11,7 +11,8 @@ fold's book biomass (measured weights only), in kg:
 - a window runs from the first measured point i of a stay (its stocking, fish graded in) to its last
   weighing j (or the harvest that emptied it): F = the share's feed of the days i ≤ d < j (j included for
   a harvest: the fish are weighed before the day's feeding, a harvest after it);
-  biological gain G = B_j − B_i + removed − added between them; economic gain = G − lost fish;
+  biological gain G = B_j − B_i + removed − added between them; economic gain = G − lost fish (dead, culled, escaped,
+  unaccounted, and those of a harvest that was destroyed or sent to ensilage: `wasted_of`);
 - bFCR = ΣF / ΣG and eFCR = ΣF / Σ economic gain over the windows (of a unit: of its shares that have
   one), shown only when F > 0 and the gain > 0; eFCR ≥ bFCR, deaths are credited only in bFCR;
 - SFR (specific feeding rate, % of the body weight a day) = 100 × the feed of the days / the sum of B on
@@ -40,6 +41,7 @@ from django.utils.translation import gettext_lazy as _, ngettext
 from core import platform, sealing, versions
 from core.dates import on_clock_or_later
 from farm.handling import fasting
+from farm.harvest.read import not_for_food
 from farm.models import (
     Batch, Feed, FeedingProtocol, FeedingRecord, ProtocolAssignment, ProtocolBand, ProtocolRate, StockMovement, Tank,
     TemperatureProfile, TemperatureProfileAssignment, TemperatureProfilePoint,
@@ -52,6 +54,7 @@ from farm.stock.fold import operations
 from farm.stock.read import Measured as stock_measured, batches_ever_in, how_measured, ledger
 
 from .fold import ZERO, Feeding, PointKind, Window, ratio, walk
+from .order import LEAVES
 from .projection import Projector, blind_said, capped_said, outside_said
 from .ration import DEFAULT_SETTING, SPECIES_OPTIMUM, Band, Cell, Policy, Profile, StandIn, Table
 from .temperature import TemperatureBook
@@ -108,7 +111,19 @@ def feedings(unit_ids=None, since=None):
 
 def _walk(unit_ids, records, days=()):
     """The walk of these units: the ledger of every batch ever in them, with `records` (fold.Feeding)."""
-    return walk(ledger(batches_ever_in(unit_ids)), records, days)
+    lines = ledger(batches_ever_in(unit_ids))
+    return walk(lines, records, days, wasted=wasted_of(lines))
+
+
+def wasted_of(lines):
+    """The ids of the harvests among these ledger lines whose fish were destroyed or sent to ensilage: lost fish, as the
+    culled are, in the economic gain (the reports to the authorities say the same of them: farm.harvest.read.not_for_food).
+    One query, and none without a harvest."""
+    harvests = {line.op.id for line in lines if line.kind == MovementKind.HARVEST}
+    if not harvests:
+        return frozenset()
+    with sealing.system('the stock fold: whether a harvest among its lines was sold, a line the fold reads for everyone'):
+        return frozenset(not_for_food(harvests))
 
 
 # ---- the projected weight and the rations ------------------------------------------------------------------
@@ -343,8 +358,10 @@ def project(unit_ids, days=(), now=None, ahead_days=0, measured_from=False):
     first = min([record.date for record in records] + [day for _unit, day in days],
                 default=timezone.localdate(now, zone_of(None)))
     read = {(record.unit_id, record.date) for record in records} | set(days)
-    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days, now)
-    return Projection(walk(lines, records, days, projector=projector), projector)
+    names = {pk: (unit if pk in seen else _restricted(unit)).code for pk, unit in units.items()}
+    projector = Projector(policy(units, batch_ids, first, now, read, ahead_days), days, now, names)
+    return Projection(walk(lines, records, days, projector=projector, wasted=() if measured_from else wasted_of(lines)),
+                      projector)
 
 
 class _MeasuredPoints(Projector):
@@ -355,12 +372,41 @@ class _MeasuredPoints(Projector):
     def __init__(self, asked):
         super().__init__(None, asked)
         self.points = []
+        self.reach = {}          # batch id -> the oldest point its fish that changed unit on the day being folded run from
 
     def day(self, unit_id, day, shares, feedings, split, fed_fish=None):
         for (unit, batch_id), share in shares.items():
             if unit == unit_id and share.count:
                 track = self.tracks.get((unit_id, batch_id))
                 self.points.append(track.measured_on if track is not None else None)
+
+    def end_day(self, day, shares):
+        """Nothing is fed in this walk."""
+
+    def line(self, line, share, grams):
+        if line.op.date != self.moves.on:
+            self.reach = {}
+        # the fish that leave by a line without a weight of its own weigh what the estimate says there
+        left = (self.tracks.get((line.unit_id, line.batch_id))
+                if line.kind in LEAVES and line.avg_weight_g is None else None)
+        super().line(line, share, grams)
+        if left is not None:
+            self._reach(line.batch_id, left)
+
+    def end_op(self, op):
+        """Whose a day's feed was, where fish changed unit that day, is read at the estimates of the batch in all the units
+        it moved between (farm/feeding/order.py), a unit weighed later that day too: their points reach back to the oldest
+        point those estimates run from."""
+        super().end_op(op)
+        moved = [key for key, groups in self.moves.paths.items() if groups] if self.moves.on == op.date else []
+        for key in moved:
+            self._reach(key[1], self.tracks[key])
+        for key in moved:
+            self.tracks[key].measured_on = self.reach[key[1]]
+
+    def _reach(self, batch_id, track):
+        days = [day for day in (self.reach.get(batch_id), track.measured_on) if day is not None]
+        self.reach[batch_id] = min(days, default=None)
 
 
 def _measured_from(lines, days):

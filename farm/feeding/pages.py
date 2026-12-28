@@ -75,6 +75,8 @@ def _today(line):
         sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.left_kg)})
         if share.over_kg > 0:
             sub.append(_('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)})
+        if share.elsewhere_said:               # fed before they were moved in: nothing of it is recorded here (FED-2)
+            sub.append(share.elsewhere_said)
     pips = L.pips(meals.pips, meals.words) if meals.pips else None
     return L.cell(sub[0] if sub else None, sub=sub[1:], pips=pips)
 
@@ -325,6 +327,8 @@ def _shares(row):
             if share.over_kg > 0:
                 said += ' · ' + _('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)}
         lines += [head, said]
+        if share.elsewhere_said:
+            lines.append(share.elsewhere_said)               # eaten that day in the unit they came from (FED-2)
         if share.outside_kg:
             lines.append(share.outside_said)                 # fed outside the table, counted at its nearest column (8-G1)
         if item['fast']:

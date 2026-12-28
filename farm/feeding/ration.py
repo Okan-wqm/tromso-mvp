@@ -37,6 +37,7 @@ between two bands (when the rule is smooth) for the same reason at a band's edge
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
+from fractions import Fraction
 from functools import cached_property
 
 from django.utils.translation import gettext as _
@@ -403,6 +404,11 @@ class Basis:
         if self.sfr is None:
             return None
         return self.sfr.value * self.share if self.share is not None else self.sfr.value
+
+    def of_the_day(self, eaten):
+        """A share of the whole day's ration (`eaten`, a Fraction) as a share of what this day asks: a fast that starts inside
+        the day leaves only the part before it (`share`), so half a day eaten is all of a half day's."""
+        return min(Fraction(1), eaten / Fraction(self.share)) if self.share else eaten
 
     def ration_kg(self, biomass_kg):
         """The day's ration of fish weighing `biomass_kg` together (`day_sfr_pct`)."""

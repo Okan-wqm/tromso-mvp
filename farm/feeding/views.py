@@ -213,7 +213,7 @@ def _by_day(request):
                                key=lambda key: (-key[1].toordinal(), by_id[key[0]].code)):
         unit_day = unit_days.get((unit_id, day))
         shares = unit_day.shares if unit_day else []
-        if batch is not None and batch.pk not in {share.batch_id for share in shares}:
+        if batch is not None and batch.pk not in {share.batch_id for share in shares} | set(unit_day.gone if unit_day else ()):
             continue
         rows.append({
             'unit': by_id[unit_id], 'day': day, 'unit_day': unit_day, 'given_kg': given.get((unit_id, day), 0),
@@ -321,7 +321,8 @@ def next_meal(unit):
             'stand_in': [f"{line['batch'].code}: {line['share'].end.stand_in_note}" for line in lines
                          if line['share'].end.stand_in_note],
             'said': [f"{line['batch'].code}: {line['share'].end.temperature_said}" for line in lines
-                     if not line['share'].end.stand_in_note]}
+                     if not line['share'].end.stand_in_note]
+            + [f"{line['batch'].code}: {line['share'].elsewhere_said}" for line in lines if line['share'].elsewhere_said]}
 
 
 # ---- the dialogs ---------------------------------------------------------------------------------

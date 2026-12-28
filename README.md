@@ -2129,7 +2129,7 @@ notes, and **Void** while allowed.
   before the day's feeding); biological gain = biomass at the weighing − biomass at the start + biomass
   removed meanwhile (dead fish at their weighed kilos when weighed, a harvest at its weighed kilos, the
   rest at the book's average) − biomass added; economic gain leaves out the fish lost (dead, culled,
-  escaped, unaccounted). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
+  escaped, unaccounted, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
   dash when the fish were not weighed since they came in, no feed was recorded or there was no growth
   (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
   window only at their first weighing. Known bias, said in the drawer: dead fish leave at the last

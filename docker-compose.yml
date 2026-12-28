@@ -18,7 +18,8 @@ services:
     # No usage reports to Timescale, and no telemetry job running in every database (each test
     # database included). A server setting, so it also holds for an existing data volume.
     command: ["postgres", "-c", "timescaledb.telemetry_level=off"]
-    ports: ["${DB_PORT:-5433}:5432"]
+    # On this machine only: its password is the development one, the same for everybody.
+    ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
 
   mosquitto:

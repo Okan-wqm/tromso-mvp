@@ -8211,7 +8211,7 @@ profiles with their points, the planned harvests and transports, and the handlin
 ```
 npm install && npm run build                 # compiles frontend/*.ts into static/js (use `npm run watch` while editing),
                                              # then builds static/css/tw.css (Tailwind; commit it when it changed)
-docker compose up -d                         # TimescaleDB on localhost:5433 (5432 is often a local PostgreSQL)
+docker compose up -d                         # TimescaleDB on localhost:5433, this machine only (5432 is often a local PostgreSQL)
 C:\Python312\python.exe -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python.exe manage.py migrate   # also enables the timescaledb extension (core/migrations)

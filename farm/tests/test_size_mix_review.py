@@ -180,7 +180,7 @@ class LumpfishOfTheirOwnTests(CleanerFishTestCase):
     """F4: lumpfish alone in a hatchery tank are that tank's production fish: a missing feeding table is a real gap."""
 
     def test_lumpfish_alone_keep_the_warnings_and_beside_salmon_lose_them(self):
-        hatch = make_unit('H-01', self.hall)
+        hatch = make_unit('H-01', self.hall, water_type='saltwater')          # lumpfish live in sea water
         batch = self.stock(hatch, count=5000, weight='2', days_ago=5, species=self.lump)
         self.record(kilos='0.5', days_ago=1, unit=hatch, target='cleaner_fish')
         response = self.client.get(reverse('farm:meal_board'), {'site': self.bergen.pk})

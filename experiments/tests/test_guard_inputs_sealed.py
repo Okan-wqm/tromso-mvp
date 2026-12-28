@@ -120,13 +120,13 @@ class GuardInputsTests(TestCase):
         self.assertNotIn(str(death.pk), pages[self.outsider][1])
 
     def test_a_system_over_its_max_with_a_trials_fish_in_it_says_no_figure_to_an_outsider(self):
-        """XCK-2: the fish of X's tank count toward the loop's max, and the question to a person outside X names neither the
+        """XCK-2: the fish of X's third tank count toward the loop's max, and the question to a person outside X names neither the
         system, nor the day, nor the kilos, which would give the trial's biomass away; X's member reads them."""
         from farm.models import System, Tank
         from farm.stock import loops
         own = self.open_tank
         loop = System.objects.create(site=self.site, name='Loop X', code='LX', type='ras', max_biomass_kg=1)
-        Tank.objects.filter(pk__in=[own.pk, self.cell_tank.pk]).update(system=loop)
+        Tank.objects.filter(pk__in=[own.pk, self.mixed_tank.pk]).update(system=loop)
         batch = stock_read.stock_of([own])[own.pk].shares[0].batch
         said = {}
         for user in (self.outsider, self.member):

@@ -74,13 +74,13 @@ class StockRecordsTests(StockTestCase):
                                          reason='counted again')
         services.record_transfer(self.user, source=self.t1, batch=self.batch, day=self.day(3), legs=[(self.t2, 300)],
                                  reason='density')
-        trout = self.stock(unit=self.t2, count=50, days_ago=2, species=self.trout)
+        other = self.stock(unit=self.t2, count=50, weight='100', days_ago=2)
         self.assertEqual(self.kinds(), ['Stocking', 'Transfer', 'Count correction', 'Escape', 'Stocking'])
         self.assertEqual(self.kinds(kind='escape'), ['Escape'])
         self.assertEqual(self.kinds(kind='adjustment'), ['Count correction'])
         self.assertEqual(self.kinds(kind='opening'), [])
         self.assertEqual(self.kinds(unit=str(self.t2.pk)), ['Stocking', 'Transfer'])
-        self.assertEqual(self.kinds(batch=str(trout.pk)), ['Stocking'])
+        self.assertEqual(self.kinds(batch=str(other.pk)), ['Stocking'])
         self.assertEqual(len(self.kinds(supplier=str(self.supplier.pk))), 4)
         self.assertEqual(len(self.kinds(strain='Mowi', kind='input')), 1)
         self.assertEqual(self.kinds(**{'from': self.day(4).isoformat(), 'to': self.day(3).isoformat()}),
@@ -94,7 +94,7 @@ class StockRecordsTests(StockTestCase):
         row = self.rows()[0]
         self.assertEqual((row['fish'], row['average']), (-500, None))
         code = self.batch.code
-        self.assertEqual(row['more'][:1], [f'T-01 · {code}: −500 fish · 160 g · Large'])
+        self.assertEqual(row['more'][:1], [f'T-01 · {code}: −500 fish · 160 g · Large · Grading'])
         self.assertIn(f'T-01 · {code}: average 80.0 g', row['more'])
         self.assertIn(f'T-02 · {code}: +500 fish', ' '.join(row['more']))
 

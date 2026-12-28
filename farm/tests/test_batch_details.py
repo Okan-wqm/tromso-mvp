@@ -150,7 +150,7 @@ class BatchDetailsTests(StockTestCase):
                          (self.bought.species, self.bought.origin, self.bought.input_date, self.bought.input_stage))
         changes = AuditLog.objects.get(entity_type='batch', action='update').changes
         self.assertEqual(changes['Supplier’s batch number'], [None, '2026-118'])
-        self.assertEqual([str(value) for value in changes['Supplier']], ['Smolt Sales AS', 'Settefisk Nord'])
+        self.assertEqual([str(value) for value in changes['Supplier']], ['Smolt Sales AS (SMS)', 'Settefisk Nord (SFN)'])
 
     def test_what_the_page_does_not_send_stays(self):
         """A dialog opened before these fields were on it, saved after: it empties nothing."""

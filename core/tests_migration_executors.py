@@ -37,6 +37,7 @@ EXECUTED = {
     ('experiments', '0016_copied_words_sealed'): 'experiments/tests/test_migration_copied_words.py',
     ('reports', '0015_loss_categories'): 'reports/tests/test_migration_losses.py',
     ('reports', '0017_form_on_the_authoritys_site'): 'reports/tests/test_migration_own_form.py',
+    ('hr', '0016_working_time_groups'): 'hr/tests/test_migration_working_time.py',
     ('inventory', '0004_place_existing'): 'inventory/tests/test_migration_place.py',
     ('alarms', '0007_subjects_by_unit'): 'alarms/tests/test_migration_subjects.py',
     ('alarms', '0023_alarm_place'): 'alarms/tests/test_migration_place.py',

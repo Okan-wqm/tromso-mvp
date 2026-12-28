@@ -1,6 +1,8 @@
 """What a page or a save reads is bounded by the fish of the days it is about (the ten-year speed work, cause 1): a batch that
 left a unit before the days asked is neither found nor folded, nor is what was fed there before. Held here:
 - `there_since`, the one answer to "which batches were in these units from a day on", at its edges;
+- the figures of the days asked are those the whole history gives, on a farm whose fish moved, met and left;
+- when the fish were last fed, asked of the newest day of each stay instead of every feeding of it;
 - a page's GET reads a batch's lines once, a write reads them anew."""
 from decimal import Decimal
 from unittest import mock
@@ -10,9 +12,12 @@ from django.db import transaction
 from django.urls import reverse
 
 from .. import withdrawal_gate
+from ..feeding import read as feeding_read
 from ..handling import check
 from ..models import FeedingRecord
+from ..models.feeding import FeedTarget
 from ..stock import read, services as stock_services
+from .test_estimate_walk import figures_of
 from .test_protocols import ProtocolTestCase
 from .test_stock import StockTestCase, make_unit
 
@@ -93,6 +98,117 @@ class MixedFarm(ProtocolTestCase):
         return stock_services.record_transfer(
             self.user, source=source, batch=batch, day=day, legs=[(into, count)], reason='split',
             handling_ack=check.assess('transport', source, day, batch).fingerprint)
+
+
+class TheSameFiguresTests(MixedFarm):
+    def ever(self):
+        """The readers as they would be over the farm's whole history: every batch ever in a unit, wherever it went since."""
+        def everything(unit_ids, day=None):
+            units = set(unit_ids)
+            while True:
+                batches = read.batches_ever_in(units)
+                more = units | set(read.live_lines().filter(batch_id__in=batches).values_list('unit_id', flat=True))
+                if more == units:
+                    return batches
+                units = more
+        return mock.patch.multiple(feeding_read, batches_since=everything, _measured_from=lambda lines, days: None)
+
+    def test_the_days_asked_are_projected_as_from_the_whole_history(self):
+        for unit in self.units:
+            for first, last in ((0, 0), (3, 0), (8, 5), (19, 0)):
+                days = [(unit.pk, self.day(n)) for n in range(first, last - 1, -1)]
+                with self.ever():
+                    whole = feeding_read.project([unit.pk], days)
+                for measured_from in (False, True):
+                    with self.subTest(unit=unit.code, first=first, last=last, measured_from=measured_from):
+                        found = feeding_read.project([unit.pk], days, measured_from=measured_from)
+                        self.assertEqual({day: figures_of(each) for day, each in found.days.items()},
+                                         {day: figures_of(each) for day, each in whole.days.items()})
+                        if not measured_from:
+                            there = {share.batch_id for each in found.days.values() for share in each.shares}
+                            for batch_id in there:
+                                self.assertEqual(found.corrections(unit.pk, batch_id), whole.corrections(unit.pk, batch_id))
+
+    def test_a_batch_that_is_only_beside_the_fish_asked_about_says_no_correction(self):
+        """B was in T-02 with A and weighed in T-03 since: T-02 today is A's, and what B's weighing corrected is said by
+        whoever asks of B."""
+        stock_services.record_weighing(self.user, unit=self.t2, batch=self.batch, day=self.day(1), avg_weight_g=D(56))
+        found = feeding_read.project([self.t2.pk], [(self.t2.pk, self.today)])
+        self.assertEqual({each.batch_id for each in found.corrections(self.t2.pk)}, {self.batch.pk})
+        self.assertEqual({each.batch_id for each in feeding_read.project([self.t3.pk], [(self.t3.pk, self.today)])
+                         .corrections(self.t3.pk)}, {self.b.pk})
+
+    def test_the_books_the_windows_and_the_stock_of_a_day_are_those_of_the_whole_history(self):
+        ids = [unit.pk for unit in self.units]
+        for n in (19, 13, 9, 6, 1, 0):
+            day = self.day(n)
+            with self.subTest(days_ago=n):
+                found = (feeding_read.books_on(ids, day), feeding_read.measured_on(ids, day),
+                         feeding_read.windows_in(ids, first=day))
+                stock = {pk: [(share.batch.pk, share.count, share.grams) for share in item.shares]
+                         for pk, item in read.stock_on(self.units, day).items()}
+                moved = read.movements(self.units, day, self.today)
+                with self.ever(), mock.patch.object(read, 'batches_since', lambda units, day: read.batches_ever_in(units)):
+                    self.assertEqual(found, (feeding_read.books_on(ids, day), feeding_read.measured_on(ids, day),
+                                             feeding_read.windows_in(ids, first=day)))
+                    self.assertEqual(stock, {pk: [(share.batch.pk, share.count, share.grams) for share in item.shares]
+                                             for pk, item in read.stock_on(self.units, day).items()})
+                    self.assertEqual(moved, read.movements(self.units, day, self.today))
+
+    def test_the_units_lists_conversion_is_that_of_the_feedings_one_by_one(self):
+        """The one figure read from a day's feed in one sum (the owner's 21st digit): to nine digits the same."""
+        stock_services.record_weighing(self.user, unit=self.t3, batch=self.b, day=self.day(1), avg_weight_g=D('70.7'))
+        stock = read.stock_of(self.units)
+        found = feeding_read.figures(stock)
+        with mock.patch.object(feeding_read, '_fed_by_day', feeding_read.feedings):
+            one_by_one = feeding_read.figures(stock)
+        for unit_id, figures in found.items():
+            for share, whole in zip(figures.shares, one_by_one[unit_id].shares, strict=True):
+                self.assertAlmostEqual(share.fed_kg, whole.fed_kg, 9)
+                for name in ('biological', 'economic'):
+                    self.assertAlmostEqual(getattr(share.conversion, name) or 0, getattr(whole.conversion, name) or 0, 9)
+        self.assertTrue(any(share.window for figures in found.values() for share in figures.shares))
+
+
+class LastFedTests(MixedFarm):
+    def fed(self, unit, day=None, batch=None):
+        found = feeding_read.last_fed_of([(unit, day or self.today, [(batch or self.batch).pk], None)])[unit.pk]
+        return found and (found.record.unit_id, found.record.date)
+
+    def test_two_units_whose_fish_left_a_third_on_different_days_have_each_their_own_last_meal_there(self):
+        """The fish of T-02 left T-01 thirteen days ago, those of T-04 six: the newest meal in T-01 is not the newest of
+        each."""
+        with withdrawal_gate.opened('test fixture'):
+            FeedingRecord.objects.filter(unit__in=(self.t2, self.t4)).update(is_deleted=True, void_reason='test')
+        asked = [(unit, self.today, [self.batch.pk], None) for unit in (self.t2, self.t4)]
+        found = feeding_read.last_fed_of(asked)
+        self.assertEqual({unit.code: (found[unit.pk].record.unit_id, found[unit.pk].record.date)
+                          for unit in (self.t2, self.t4)},
+                         {'T-02': (self.t1.pk, self.day(13)), 'T-04': (self.t1.pk, self.day(6))})
+
+    def test_a_meal_without_a_time_counts_to_the_end_of_its_day_and_a_voided_one_never(self):
+        self.assertEqual(self.fed(self.t4), (self.t4.pk, self.today))
+        with withdrawal_gate.opened('test fixture'):
+            FeedingRecord.objects.filter(unit=self.t4, date=self.today).update(is_deleted=True, void_reason='test')
+        self.assertEqual(self.fed(self.t4), (self.t4.pk, self.day(1)))
+        self.assertEqual(self.fed(self.t4, self.day(3)), (self.t4.pk, self.day(3)))
+        self.assertIsNone(feeding_read.last_fed_of([(self.t4, self.today, [self.batch.pk], None)],
+                                                   target=FeedTarget.CLEANER_FISH)[self.t4.pk])
+
+    def test_a_meal_voided_between_the_two_reads_is_asked_again(self):
+        """The newest day is one read and its meals another: between them the day's only meal is voided."""
+        newest_days, voided = feeding_read._newest_days, []
+
+        def then_void(places, target):
+            found = newest_days(places, target)
+            if not voided:
+                with withdrawal_gate.opened('test fixture'):
+                    voided.append(FeedingRecord.objects.filter(unit=self.t4, date=self.today)
+                                  .update(is_deleted=True, void_reason='test'))
+            return found
+        with mock.patch.object(feeding_read, '_newest_days', then_void):
+            self.assertEqual(self.fed(self.t4), (self.t4.pk, self.day(1)))
+        self.assertEqual(voided, [1])
 
 
 class ReadOnceTests(MixedFarm):

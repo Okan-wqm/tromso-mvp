@@ -151,7 +151,10 @@ def production_units(request):
         site_options.append((NO_SITE, sites[NO_SITE]))
     kinds_present = {unit.kind for unit in units}
     drawer_unit = next((unit for unit in units if str(unit.pk) == params['unit']), None)
-    feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else ())
+    recent = list(records.with_related(records.of_lines(unit=drawer_unit))[:HISTORY]) if drawer_unit else []
+    # the drawer says beside each weighing it lists what it corrected
+    feeding = feeding_views.unit_figures(request.user, stock, details=[drawer_unit] if drawer_unit else (),
+                                         corrected_from=min((operation.date for operation in recent), default=None))
     # density and capacity at the estimate (REVIEW-06-08 M2), the one reader for the list and the drawer, computed as the
     # system for everyone who may see the stock (H1 of REVIEW-1 of core-fixes-5)
     feeding_read.with_estimates(stock, user=request.user)
@@ -187,7 +190,7 @@ def production_units(request):
     )
     if drawer_unit is not None:
         context.update(_drawer(request, drawer_unit, stock.get(drawer_unit.pk), feeding.get(drawer_unit.pk),
-                               params, sealed=drawer_unit.pk in sealed))
+                               params, recent, sealed=drawer_unit.pk in sealed))
     if is_next(request):
         # the new look: the table on the shared list page, the drawer as the server draws it (farm/stock/units_next.py)
         from .units_next import units_props
@@ -213,12 +216,11 @@ def _without_voids(part, sealed):
     return part
 
 
-def _drawer(request, unit, stock, feeding, params, sealed=False):
+def _drawer(request, unit, stock, feeding, params, operations, sealed=False):
     """The drawer of one unit: its fish, its feeding, the handling check of a harvest today, its health, the
-    operations that make sense for it (feeding first, the daily one), its recent history."""
+    operations that make sense for it (feeding first, the daily one), its recent history (`operations`, the last HISTORY)."""
     query = _with_query(_query(params, unit=str(unit.pk)))
     can_record = request.user.has_perm(RECORD)
-    operations = list(records.with_related(records.of_lines(unit=unit))[:HISTORY])
     earliest = services.earliest(unit)
     # A weighing's line compares the estimate it replaced with what was weighed (farm/feeding/projection.py).
     corrections = ({(correction.batch_id, correction.day): correction for correction in feeding.corrections}

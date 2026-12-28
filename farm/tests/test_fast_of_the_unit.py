@@ -399,17 +399,17 @@ class OnePassTests(TestCase):
 
 
 class OneLedgerReadTests(FastTestCase):
-    def test_the_figures_read_the_ledger_once_for_the_walk_and_for_the_last_feeding(self):
-        """The units list, the drawer, the plans and a wall of cards: the last feeding is read along the lines the
-        feeding walk has just folded, not from a second read of the ledger (review F-01: one query more on every card
-        read broke monitoring's recorded counts)."""
+    def test_the_figures_read_the_lines_once_for_the_walks_and_for_the_last_feeding(self):
+        """The units list, the drawer, the plans and a wall of cards: the stock, the feeding walks and the last feeding fold the
+        same lines, read from the database once (farm.stock.read.read_once, as a page's GET; review F-01: one query more on
+        every card read broke monitoring's recorded counts)."""
         self.fed(4, at=clock(9, 0))
         self.move(4000, 3)
-        stock = stock_read.stock_of([self.t1, self.t2])
         for details in ((), (self.t1,)):
-            with self.subTest(details=details),                     mock.patch.object(feeding_read, 'ledger', wraps=feeding_read.ledger) as ledger:
-                figures = feeding_read.figures(stock, details=details)
-                self.assertEqual(ledger.call_count, 1)
+            with self.subTest(details=details), stock_read.read_once(), \
+                    mock.patch.object(stock_read, '_read_lines', wraps=stock_read._read_lines) as lines:
+                figures = feeding_read.figures(stock_read.stock_of([self.t1, self.t2]), details=details, ration=True)
+                self.assertEqual(lines.call_count, 1)
                 self.assertEqual((figures[self.t2.pk].last_fed, figures[self.t2.pk].last_fed_in),
                                  (self.day(4), self.t1))
 
@@ -453,7 +453,7 @@ def write(statement, params):
 
 
 class LastFedOneReadTests(FastTestCase):
-    """`last_fed_of` builds each answer from ONE read of the feedings: a feeding voided, deleted or changed by another
+    """`last_fed_of` builds each answer from ONE read of the feedings (of the newest day fed, asked first): a feeding voided, deleted or changed by another
     request while the answer is built can neither crash it (it read the winners again by id, and a voided one was no
     longer there: KeyError, found in review 2026-11-22) nor leave a moment that disagrees with its record, and the
     answer is the one main gave (one query of whole records)."""
@@ -533,7 +533,7 @@ class LastFedOneReadTests(FastTestCase):
         self.assertEqual((each.record.pk, each.record.time), (latest.pk, clock(18, 0)))     # the row as it was read
         self.assertEqual(each.moment, feeding_read.fed_moment(each.record))                 # never a moment of another time
 
-    def test_the_feedings_are_read_in_one_query_and_the_answer_holds_whole_records(self):
+    def test_the_newest_days_and_their_feedings_are_one_query_each_and_the_answer_holds_whole_records(self):
         self.fed(3, at=clock(9, 0))
         self.fed(1, at=clock(18, 0))
         self.move(4000, 5)
@@ -541,7 +541,7 @@ class LastFedOneReadTests(FastTestCase):
         asked = self.asked()
         with CaptureQueriesContext(connection) as log:
             found = feeding_read.last_fed_of(asked)
-        self.assertEqual(sum('FROM "feeding_records"' in query['sql'] for query in log.captured_queries), 1)
+        self.assertEqual(sum('FROM "feeding_records"' in query['sql'] for query in log.captured_queries), 2)
         fields = ('id', 'unit_id', 'feed_id', 'target', 'date', 'time', 'amount_kg', 'meals', 'notes', 'version',
                   'created_at', 'is_deleted', 'created_by_id')
         for unit in (self.t1, self.t2):

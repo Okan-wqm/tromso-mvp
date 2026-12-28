@@ -955,11 +955,17 @@ class BulkFiguresTests(WorkedExampleTestCase):
         self.assertIsNotNone(found[self.t2.pk].ration.ration_kg)        # the fixture does compute a ration
         self.assertEqual(found[self.t1.pk].ration.fed_kg, 3)
 
-    def test_one_walk_serves_the_page_the_drawer_and_the_cards(self):
-        with mock.patch.object(read, 'project', wraps=read.project) as project, \
-                mock.patch('farm.feeding.read.walk', wraps=read.walk) as walking:
-            read.figures(self.stock_now, details=[self.t1, self.s1], ration=True)
-        self.assertEqual((project.call_count, walking.call_count), (1, 1))
+    def test_the_walks_of_the_page_the_drawer_and_the_cards_are_as_many_for_one_unit_as_for_all(self):
+        """The feed of every stay for its FCR, the last measured points and the rations from them: a walk each, for the page, the
+        drawer and the cards at once. The lives of the fish of the drawer's unit are walked for the corrections it prints."""
+        def walks(units, **fields):
+            with mock.patch.object(read, 'project', wraps=read.project) as project, \
+                    mock.patch('farm.feeding.read.walk', wraps=read.walk) as walking:
+                read.figures({unit.pk: self.stock_now[unit.pk] for unit in units}, ration=True, **fields)
+            return project.call_count, walking.call_count
+        self.assertEqual(walks(self.units, details=[self.t1, self.s1]), (1, 3))
+        self.assertEqual(walks([self.t1], details=[self.t1]), (1, 3))
+        self.assertEqual(walks(self.units, details=[self.t1], corrected_from=self.today), (2, 4))
 
     def test_the_queries_do_not_grow_with_the_units(self):
         def count(units, **kwargs):

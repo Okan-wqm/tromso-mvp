@@ -16,9 +16,9 @@ comes from the read that owns it (README, Monitoring).
 
 The sources, each read once for every card and only for a person who may read it:
 - the fish: `stock_of` (farm/stock/read.py), then the occupancy filter, so the heavy reads cover the kept units;
-- the feeding: `feeding.read.figures(details, ration=True)`, one walk of the projected weight (today's ration of every
-  unit, the week and corrections of the cards whose feeding widget shows the week), and `meal_lines` for why a unit
-  has no ration and its drift;
+- the feeding: `feeding.read.figures(details, ration=True)`, one walk of the projected weight for every card (today's
+  ration of every unit) and one of the feed of their stays (the week of the cards whose feeding widget shows it), and
+  `meal_lines` for why a unit has no ration and its drift;
 - the water: `water.read.points_water`, one `latest()` (the middle point, and every active point of a card whose
   widgets show another point);
 - the medicine withdrawal: the registry's one bulk answer (`farm.handling.check.in_force_now`), with the stock right, as on

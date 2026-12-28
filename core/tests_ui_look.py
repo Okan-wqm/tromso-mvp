@@ -552,14 +552,14 @@ class StripAlarmsTests(AlarmsCase):
         stock_fish(self.keeper, t2, 500, '50', 10, species=self.salmon)
         self.water(ph='5.5', temperature_c=9, oxygen_mg_l=10)          # T-01 critical
         self.water(point=point_of(t2), ph='7.2', temperature_c=9, oxygen_mg_l=10)     # T-02 fine
-        real = feeding_read.figures
+        real = feeding_read.rations_today
 
         def failing(stock, *args, **kwargs):
             if t2.pk in stock or self.t1.pk in stock:
                 raise RuntimeError('broken feeding')
             return real(stock, *args, **kwargs)
 
-        with mock.patch.object(feeding_read, 'figures', side_effect=failing):
+        with mock.patch.object(feeding_read, 'rations_today', side_effect=failing):
             found = alarms_read.attention()
         self.assertEqual(dict(found.units), {self.t1.pk: 'critical', t2.pk: alarms_read.UNREADABLE})
 

@@ -1180,6 +1180,7 @@
         "alarms/tests/test_defects.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_looks_salted.py",
+        "alarms/tests/test_night_worker.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_reached_nobody.py",
         "alarms/tests/test_review_final.py",
@@ -3471,6 +3472,7 @@
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_looks_salted.py",
+        "alarms/tests/test_night_worker.py",
         "alarms/tests/test_open_alarms.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_oxygen_subject_keys.py",
@@ -4044,11 +4046,14 @@
         "hr/tests/test_attendance.py",
         "hr/tests/test_departments.py",
         "hr/tests/test_employment_bounds.py",
+        "hr/tests/test_first_and_last_day.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_hardening.py",
+        "hr/tests/test_hours_worked.py",
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_correction.py",
         "hr/tests/test_manager_rights.py",
+        "hr/tests/test_marks_and_own_row.py",
         "hr/tests/test_own_record.py",
         "hr/tests/test_production_team.py",
         "hr/tests/test_realm.py",
@@ -4059,6 +4064,7 @@
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_scope.py",
         "hr/tests/test_services.py",
+        "hr/tests/test_working_time.py",
         "experiments/tests/test_access.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_booked_system.py",
@@ -14295,6 +14301,7 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lice_reason.py",
+        "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_withdrawal_ceiling.py",
@@ -18364,9 +18371,11 @@
             "inactive"
           ],
           "link": null,
-          "on_form": [],
-          "how": "gap",
-          "why": "no field on the Production department form"
+          "on_form": [
+            "ProductionDepartmentForm › Details"
+          ],
+          "how": "form",
+          "why": ""
         },
         {
           "name": "description",
@@ -18377,7 +18386,7 @@
           "link": null,
           "on_form": [],
           "how": "gap",
-          "why": "no field on the Production department form"
+          "why": "no field on the Production department form (its Notes hold what there is to say)"
         },
         {
           "name": "capacity",
@@ -18531,6 +18540,7 @@
             "type": "Details",
             "site": "Details",
             "manager": "Details",
+            "status": "Details",
             "capacity": "Details",
             "notes": "Details",
             "version": ""
@@ -18604,6 +18614,7 @@
         "reports/tests/helpers.py",
         "tasks/tests/__init__.py",
         "hr/tests/helpers_people.py",
+        "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_departments.py",
         "hr/tests/test_employees.py",
@@ -18613,6 +18624,7 @@
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_impact.py",
         "hr/tests/test_leave_type_privacy.py",
+        "hr/tests/test_marks_and_own_row.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_org_tree.py",
         "hr/tests/test_overview_chart.py",
@@ -20441,11 +20453,14 @@
         "tasks/tests/test_read.py",
         "hr/tests/helpers_people.py",
         "hr/tests/test_attendance.py",
+        "hr/tests/test_clocks_change.py",
         "hr/tests/test_departments.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_governing.py",
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
+        "hr/tests/test_marks_and_own_row.py",
+        "hr/tests/test_night_shift.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
@@ -24337,6 +24352,7 @@
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale_salt_added.py",
         "farm/tests/test_probe_day_command.py",
+        "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
@@ -25461,9 +25477,11 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_oxygen_bounds.py",
+        "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_ph_scale_salt_added.py",
         "farm/tests/test_probe_day_command.py",
+        "farm/tests/test_production_departments.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_production_units_next.py",
@@ -30604,14 +30622,20 @@
         "core/tests_workspaces.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
+        "hr/tests/test_clocks_change.py",
         "hr/tests/test_crew.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_governing.py",
         "hr/tests/test_hardening.py",
+        "hr/tests/test_hours_worked.py",
         "hr/tests/test_list_next.py",
+        "hr/tests/test_lists_say_all.py",
+        "hr/tests/test_marks_and_own_row.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_night_shift.py",
         "hr/tests/test_one_path.py",
+        "hr/tests/test_person_names.py",
         "hr/tests/test_production_team.py",
         "hr/tests/test_realm.py",
         "hr/tests/test_review.py",
@@ -30815,6 +30839,23 @@
           "why": ""
         },
         {
+          "name": "working_time_group_id",
+          "field": "working_time_group",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "working_time_groups",
+            "model": "hr.WorkingTimeGroup",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "EmployeeForm › Employment"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "joined_on",
           "field": "joined_on",
           "type": "date",
@@ -30953,6 +30994,7 @@
             "employment_type": "Person",
             "joined_on": "Employment",
             "left_on": "Employment",
+            "working_time_group": "Employment",
             "version": "",
             "department": "Placement",
             "title": "Placement",
@@ -30987,6 +31029,7 @@
         "hr/tests/test_crew.py",
         "hr/tests/test_employees.py",
         "hr/tests/test_employment_bounds.py",
+        "hr/tests/test_first_and_last_day.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_governing.py",
         "hr/tests/test_hardening.py",
@@ -30995,6 +31038,7 @@
         "hr/tests/test_leave_impact.py",
         "hr/tests/test_leave_type_privacy.py",
         "hr/tests/test_list_next.py",
+        "hr/tests/test_lists_say_all.py",
         "hr/tests/test_menu_access.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_own_record.py",
@@ -31008,7 +31052,8 @@
         "hr/tests/test_roster.py",
         "hr/tests/test_scope.py",
         "hr/tests/test_services.py",
-        "hr/tests/test_today_next.py"
+        "hr/tests/test_today_next.py",
+        "alarms/tests/test_night_worker.py"
       ]
     },
     {
@@ -31278,10 +31323,336 @@
         "core/tests_e2e_story.py",
         "core/tests_workspaces.py",
         "hr/tests/test_boundary.py",
+        "hr/tests/test_hours_worked.py",
         "hr/tests/test_leave.py",
+        "hr/tests/test_leave_left.py",
+        "hr/tests/test_lists_say_all.py",
         "hr/tests/test_review_two.py",
         "hr/tests/test_roster.py",
-        "hr/tests/test_scheduling_settings.py"
+        "hr/tests/test_scheduling_settings.py",
+        "hr/tests/test_scope.py",
+        "hr/tests/test_working_time.py"
+      ]
+    },
+    {
+      "app": "hr",
+      "model": "LeaveAllowance",
+      "table": "leave_allowances",
+      "description": "Extra days of leave for one person, type and year (carried over, or given on top), with why.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "employee_id",
+          "field": "employee",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "employees",
+            "model": "hr.Employee",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "LeaveAllowanceForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "leave_type_id",
+          "field": "leave_type",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": {
+            "table": "leave_types",
+            "model": "hr.LeaveType",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "LeaveAllowanceForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "year",
+          "field": "year",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LeaveAllowanceForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "days",
+          "field": "days",
+          "type": "numeric(5, 2)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LeaveAllowanceForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "note",
+          "field": "note",
+          "type": "varchar(300)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LeaveAllowanceForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_leave_allowances_person_type_year",
+          "kind": "unique",
+          "fields": [
+            "employee",
+            "leave_type",
+            "year"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_leave_allowances_days",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_leave_allowances_year",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_leave_allowances_note",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "extra leave tab",
+              "url_names": [
+                "hr:leaveallowance_create"
+              ],
+              "routes": [
+                "/hr/settings/extra-leave/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "extra leave tab",
+              "url_names": [
+                "hr:leaveallowance_edit"
+              ],
+              "routes": [
+                "/hr/settings/extra-leave/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "extra leave tab",
+              "url_names": [
+                "hr:leaveallowance_delete"
+              ],
+              "routes": [
+                "/hr/settings/extra-leave/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "extra leave tab",
+              "url_names": [
+                "hr:leaveallowance_list"
+              ],
+              "routes": [
+                "/hr/settings/extra-leave/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "LeaveAllowanceForm",
+          "module": "hr.forms.leave",
+          "fields": {
+            "employee": "Details",
+            "leave_type": "Details",
+            "year": "Details",
+            "days": "Details",
+            "note": "Details",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "People",
+        "masked": [
+          "note"
+        ],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_workspaces.py",
+        "hr/tests/test_hours_worked.py",
+        "hr/tests/test_scope.py"
       ]
     },
     {
@@ -31703,7 +32074,11 @@
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_correction.py",
         "hr/tests/test_leave_impact.py",
+        "hr/tests/test_leave_left.py",
+        "hr/tests/test_leave_put_right.py",
         "hr/tests/test_leave_type_privacy.py",
+        "hr/tests/test_lists_say_all.py",
+        "hr/tests/test_marks_and_own_row.py",
         "hr/tests/test_menu_access.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_overview_chart.py",
@@ -32027,13 +32402,16 @@
         "core/tests_newlook_coverage.py",
         "core/tests_newlook_reads.py",
         "core/tests_workspaces.py",
+        "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_crew.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_hardening.py",
+        "hr/tests/test_hours_worked.py",
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_impact.py",
+        "hr/tests/test_leave_left.py",
         "hr/tests/test_leave_type_privacy.py",
         "hr/tests/test_leave_types_linked.py",
         "hr/tests/test_menu_access.py",
@@ -32045,7 +32423,9 @@
         "hr/tests/test_realm_reads.py",
         "hr/tests/test_review.py",
         "hr/tests/test_review_two.py",
-        "hr/tests/test_roles.py"
+        "hr/tests/test_roles.py",
+        "hr/tests/test_scope.py",
+        "alarms/tests/test_night_worker.py"
       ]
     },
     {
@@ -32717,6 +33097,7 @@
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_employees.py",
+        "hr/tests/test_first_and_last_day.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_governing.py",
         "hr/tests/test_hardening.py",
@@ -32725,14 +33106,15 @@
         "hr/tests/test_realm.py",
         "hr/tests/test_review_two.py",
         "hr/tests/test_scope.py",
-        "hr/tests/test_services.py"
+        "hr/tests/test_services.py",
+        "alarms/tests/test_night_worker.py"
       ]
     },
     {
       "app": "hr",
       "model": "SchedulingSettings",
       "table": "scheduling_settings",
-      "description": "The one row of scheduling limits and defaults (rest, weekly hours, days in a row, working weekdays, punch window).",
+      "description": "The one row of scheduling limits and defaults (rest, breaks, daily and weekly hours, days in a row, working weekdays, punch window).",
       "columns": [
         {
           "name": "id",
@@ -32962,6 +33344,84 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "max_day_minutes",
+          "field": "max_day_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SchedulingSettingsForm › Limits"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "min_weekly_rest_minutes",
+          "field": "min_weekly_rest_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SchedulingSettingsForm › Limits"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "break_after_minutes",
+          "field": "break_after_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SchedulingSettingsForm › Breaks"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "long_day_minutes",
+          "field": "long_day_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SchedulingSettingsForm › Breaks"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "long_break_minutes",
+          "field": "long_break_minutes",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SchedulingSettingsForm › Breaks"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "holiday_eve_from",
+          "field": "holiday_eve_from",
+          "type": "time",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SchedulingSettingsForm › Limits"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -33028,6 +33488,24 @@
           "conditional": false
         },
         {
+          "name": "chk_scheduling_day",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_scheduling_weekly_rest",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_scheduling_breaks",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_scheduling_settings_kept",
           "kind": "check",
           "fields": [],
@@ -33085,9 +33563,15 @@
           "module": "hr.forms.scheduling",
           "fields": {
             "standard_week_minutes": "Limits",
+            "max_day_minutes": "Limits",
             "min_rest_minutes": "Limits",
-            "max_consecutive_days": "Limits",
             "rest_rule": "Limits",
+            "min_weekly_rest_minutes": "Limits",
+            "max_consecutive_days": "Limits",
+            "holiday_eve_from": "Limits",
+            "break_after_minutes": "Breaks",
+            "long_day_minutes": "Breaks",
+            "long_break_minutes": "Breaks",
             "working_weekdays": "Days and punches",
             "punch_window_minutes": "Days and punches",
             "absent_after_minutes": "Days and punches",
@@ -33110,6 +33594,7 @@
       "tests": [
         "core/tests_kept_rows.py",
         "core/tests_workspaces.py",
+        "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_hardening.py",
@@ -33119,7 +33604,9 @@
         "hr/tests/test_roster.py",
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_team_today.py",
-        "hr/tests/test_today_next.py"
+        "hr/tests/test_today_next.py",
+        "hr/tests/test_working_time.py",
+        "alarms/tests/test_night_worker.py"
       ]
     },
     {
@@ -33447,6 +33934,7 @@
         "core/tests_newlook_coverage.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
+        "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_crew.py",
@@ -33456,10 +33944,13 @@
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
         "hr/tests/test_leave_impact.py",
+        "hr/tests/test_lists_say_all.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_notes_shown.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_overview_chart.py",
+        "hr/tests/test_plan_rules.py",
         "hr/tests/test_production_permissions.py",
         "hr/tests/test_production_team.py",
         "hr/tests/test_realm_reads.py",
@@ -33470,6 +33961,7 @@
         "hr/tests/test_roster.py",
         "hr/tests/test_team_today.py",
         "hr/tests/test_today_next.py",
+        "alarms/tests/test_night_worker.py",
         "alarms/tests/test_reached_nobody.py"
       ]
     },
@@ -33846,9 +34338,11 @@
         "core/tests_private_log.py",
         "core/tests_workspaces.py",
         "farm/tests/test_restore.py",
+        "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_crew.py",
+        "hr/tests/test_employees.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_forgotten.py",
         "hr/tests/test_governing.py",
@@ -33860,6 +34354,7 @@
         "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_overview_chart.py",
+        "hr/tests/test_plan_rules.py",
         "hr/tests/test_preset_restore.py",
         "hr/tests/test_production_permissions.py",
         "hr/tests/test_production_team.py",
@@ -33872,8 +34367,377 @@
         "hr/tests/test_scheduling_settings.py",
         "hr/tests/test_team_today.py",
         "hr/tests/test_today_next.py",
+        "hr/tests/test_working_time.py",
         "experiments/tests/test_oversee.py",
+        "alarms/tests/test_night_worker.py",
         "alarms/tests/test_reached_nobody.py"
+      ]
+    },
+    {
+      "app": "hr",
+      "model": "WorkingTimeGroup",
+      "table": "working_time_groups",
+      "description": "The ordinary working time of a kind of work (its week, over how many weeks it is averaged, its longest day), for the people who do not have the standard week.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "name",
+          "field": "name",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "code",
+          "field": "code",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "week_minutes",
+          "field": "week_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "averaging_weeks",
+          "field": "averaging_weeks",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "max_day_minutes",
+          "field": "max_day_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "max_week_minutes",
+          "field": "max_week_minutes",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "basis",
+          "field": "basis",
+          "type": "varchar(300)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "status",
+          "field": "status",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "active",
+            "inactive"
+          ],
+          "link": null,
+          "on_form": [
+            "WorkingTimeGroupForm › Details"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_working_time_groups_code_live",
+          "kind": "unique",
+          "fields": [
+            "code"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_working_time_groups_code",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_working_time_groups_week",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_working_time_groups_averaging",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_working_time_groups_day",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_working_time_groups_status",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "working time groups tab",
+              "url_names": [
+                "hr:workingtimegroup_create"
+              ],
+              "routes": [
+                "/hr/settings/working-time/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "working time groups tab",
+              "url_names": [
+                "hr:workingtimegroup_edit"
+              ],
+              "routes": [
+                "/hr/settings/working-time/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "working time groups tab",
+              "url_names": [
+                "hr:workingtimegroup_delete"
+              ],
+              "routes": [
+                "/hr/settings/working-time/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "working time groups tab",
+              "url_names": [
+                "hr:workingtimegroup_list"
+              ],
+              "routes": [
+                "/hr/settings/working-time/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "WorkingTimeGroupForm",
+          "module": "hr.forms.scheduling",
+          "fields": {
+            "name": "Details",
+            "code": "Details",
+            "week_minutes": "Details",
+            "averaging_weeks": "Details",
+            "max_day_minutes": "Details",
+            "max_week_minutes": "Details",
+            "basis": "Details",
+            "status": "Details",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "People",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_workspaces.py",
+        "hr/tests/test_employees.py",
+        "hr/tests/test_scope.py",
+        "hr/tests/test_working_time.py"
       ]
     },
     {
@@ -51520,13 +52384,7 @@
     {
       "table": "farm.ProductionDepartment",
       "what": "column description",
-      "why": "no field on the Production department form",
-      "weight": 1
-    },
-    {
-      "table": "farm.ProductionDepartment",
-      "what": "column status",
-      "why": "no field on the Production department form",
+      "why": "no field on the Production department form (its Notes hold what there is to say)",
       "weight": 1
     },
     {

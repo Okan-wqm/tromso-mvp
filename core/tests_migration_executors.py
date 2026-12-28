@@ -48,6 +48,7 @@ EXECUTED = {
     ('alarms', '0031_tell_again'): 'alarms/tests/test_migration_tell_again.py',
     ('sensors', '0008_alarm_acknowledgements_moved'): 'alarms/tests/test_migration.py',
     ('sensors', '0024_broker_user_once'): 'sensors/tests/test_broker_user_once.py',
+    ('sensors', '0027_one_gateway_one_topic'): 'sensors/tests/test_topics_apart.py',
     ('tasks', '0004_touched_at'): 'tasks/tests/test_migration_touched.py',
 }
 

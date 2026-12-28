@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core.crud import NO_RULE, BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm
+from core.formsets import inlineformset_factory
 from core.links import LinkList
 from core.widgets import DayInput, DependentSelect
 
@@ -224,7 +225,7 @@ class BaseFeederCalibrationFormSet(RowFormSet):
         return gettext('Two rows have the same feed size.')
 
 
-FeederCalibrationFormSet = forms.inlineformset_factory(
+FeederCalibrationFormSet = inlineformset_factory(
     Equipment, FeederCalibration, form=FeederCalibrationForm, formset=BaseFeederCalibrationFormSet,
-    extra=0, can_delete=True, max_num=50, validate_max=True,
+    can_delete=True, max_num=50,
 )

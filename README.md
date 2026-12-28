@@ -6777,6 +6777,12 @@ the device.
   shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
   a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
   before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
+- A gateway sends its own devices' values only. A device's topic may hold one “+”, and the broker lets the device's credential
+  write whatever it stands for, so two devices of one broker (one host and port, over whichever connections) whose topics can
+  name the same message have one credential: the form says it on the topic and names the other device, a connection's on its
+  host, and the database refuses it (trigger `trg_sensors_gateways_apart`, also for a device brought back). A pair from
+  before is kept, named by the migration and by the check `sensors.W003`. A device without a credential has no gateway and
+  is not compared: to move such a pair to another credential, take it from one, change the other, then the first.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
@@ -6784,8 +6790,8 @@ the device.
   said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
-  a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
-  (`sensors.W002`, Storage); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
+  (`sensors.W002`, Storage) and of devices of two gateways whose topics can name the same message (`sensors.W003`); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
   one refused as too old (it holds a reading, kept for ever like the readings).
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
@@ -7789,6 +7795,13 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   with the same template (`templates/django/forms/`). Markup reaches a page only from the few places that build it with
   every piece of text escaped (a reference, a found passage, a sensor chart, the import map);
   `core/tests_escaping.py` names them and fails when a new one appears.
+- **A request never decides how much the server builds.** A list of rows (a delivery's lines, a board's units, a site's
+  contacts) builds its own limit and 50 rows more, whatever count was sent, and is refused over the limit with the rows
+  still shown (`core/formsets.py`; `core/tests_formsets.py` finds a list made any other way). A request may hold 2000
+  fields (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), which the same test holds to the longest list at its limit. A card's layout
+  over a limit of its own (40 widgets, 32 kB, 20 levels of nesting) is refused by that alone, its widgets not looked at
+  (`monitoring/cards/validate.py`); JSON typed into any form and nested deeper than 20 levels is refused in words
+  (`core/fields.py`, `StoredJSONField`).
 - **Every page asks for a right.** `core/tests_routes.py` walks every route of the project: someone not signed in is
   sent to sign in everywhere but the sign-in and password-reset pages and the language switch, and a signed-in person
   with no role is refused (403, a record page too: it asks for the right before it looks the record up) everywhere but a
@@ -9512,6 +9525,8 @@ along.
 
 What one tab needed and the next ones will too lives in `core/`:
 
+- `formset_factory` and `inlineformset_factory` (`core/formsets.py`): the only way a list of rows is made, with its limit
+  (`max_num`), what it says over it, and the ceiling of what a request may make the server build (Security in the pages);
 - `TabbedForm` (`core/crud.py`): inner tabs, fields grouped under a heading (`Fieldset`), a word per
   tab (`tab_help`), fields chosen once (`fixed_after_creation`; the department form opens its site again for a department a
   deleted site left without one) and fields that change the form itself

@@ -80,3 +80,19 @@ class Connection(AuditedModel):
             raise ValidationError({'username': _(
                 'A gateway signs in to the broker with this name (a sensor credential has it): the broker would refuse '
                 'one of the two. Choose another.')})
+        self._gateways_apart()
+
+    def _gateways_apart(self):
+        """At a new address its devices meet that broker's others: two gateways' topics stay apart there too
+        (sensors.models.device, `others_at`; the database: trg_sensors_gateways_apart)."""
+        from .device import others_at
+        stored = None if self._state.adding else type(self).objects.filter(pk=self.pk).values_list('host', 'port').first()
+        if stored is None or not self.host or (stored[0].lower(), stored[1]) == (self.host.lower(), self.port):
+            return
+        for code, topic, credential in self.devices.order_by('code').values_list('code', 'topic', 'credential_id'):
+            for other, second in others_at(self, credential, topic, Q(connection=self))[:1]:
+                raise ValidationError({'host': _(
+                    'At this broker the topics of %(code)s (%(topic)s) and %(other)s (%(second)s) can name the same message, '
+                    'and the two devices publish with different credentials: one gateway could send the other’s values. '
+                    'Change one of the topics first, or give both the same credential.') % {
+                        'code': code, 'topic': topic, 'other': other, 'second': second}})

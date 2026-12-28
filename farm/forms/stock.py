@@ -13,6 +13,7 @@ from django.utils import formats
 from django.utils.translation import gettext_lazy as _, ngettext, pgettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm
+from core.formsets import formset_factory
 from core.widgets import DayInput
 
 from ..handling import check, fasting
@@ -752,8 +753,7 @@ class InputLineForm(forms.Form):
         self.fields['unit'].labels = labels or {}
 
 
-InputLineFormSet = forms.formset_factory(InputLineForm, extra=0, min_num=1, validate_min=True, max_num=20,
-                                         validate_max=True)
+InputLineFormSet = formset_factory(InputLineForm, min_num=1, validate_min=True, max_num=20)
 
 
 def stockable_units():
@@ -784,9 +784,8 @@ class OutputForm(InputLineForm):
                                  widget=forms.TextInput(attrs={'placeholder': _('e.g. Large, > 250 g')}))
 
 
-LegFormSet = forms.formset_factory(LegForm, extra=0, min_num=1, validate_min=True, max_num=12, validate_max=True)
-OutputFormSet = forms.formset_factory(OutputForm, extra=0, min_num=1, validate_min=True, max_num=12,
-                                      validate_max=True)
+LegFormSet = formset_factory(LegForm, min_num=1, validate_min=True, max_num=12)
+OutputFormSet = formset_factory(OutputForm, min_num=1, validate_min=True, max_num=12)
 
 
 def kept_rows(formset):

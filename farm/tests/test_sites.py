@@ -246,6 +246,14 @@ class SiteCreateTests(SiteTestCase):
         self.assertEqual(form.errors['name'], ['Another site already uses this name.'])
         self.assertEqual(Site.objects.count(), 1)
 
+    def test_a_name_in_other_capitals_is_the_same_name(self):
+        """FAC-11: "Main production site" was saved beside "Main Production Site"."""
+        self.make_site(name='main production SITE', code='OTHER')
+        form = self.client.post(reverse('farm:site_create'), site_data()).context['form']
+        self.assertEqual(form.errors, {'name': ['Another site already uses this name.']})
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make_site(name='Main Production Site', code='MPS-001')
+
     def test_a_clash_only_the_database_catches_is_told_on_the_form(self):
         # Two people creating the same site at once both pass the form's checks; the second save is refused by
         # the database's constraint and comes back as the form's error, not a server error (OUR-23).

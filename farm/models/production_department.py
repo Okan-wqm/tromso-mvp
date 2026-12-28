@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditedModel, CodedMixin
@@ -83,7 +84,8 @@ class ProductionDepartment(CodedMixin, AuditedModel):
                 violation_error_message=_('Another production department already uses this code.'),
             ),
             models.UniqueConstraint(
-                fields=['site', 'name'], condition=Q(is_deleted=False), name='uq_production_departments_site_name_live',
+                models.F('site'), Lower('name'), condition=Q(is_deleted=False),
+                name='uq_production_departments_site_name_live',
                 violation_error_message=_('This site already has a production department with this name.'),
             ),
             models.CheckConstraint(

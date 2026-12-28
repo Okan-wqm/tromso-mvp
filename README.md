@@ -56,7 +56,7 @@ delete is a soft delete. Differences from the source:
 - Satellite monitoring is not ported (monitoring radius, monitoring area, its revision trigger).
 - The jsonb `location` and `address` are flat columns (latitude, longitude, altitude, street, city,
   state, postal code); the source kept city and country twice.
-- Code, name and lokalitetsnummer are unique among live sites and at most one contact is primary,
+- Code, name (whatever its case) and lokalitetsnummer are unique among live sites and at most one contact is primary,
   as database constraints; the source enforced most of this only in service code.
 - Column lengths win where the source's form allowed longer values (name 150, code 20, email 150).
 - Editing is guarded by the `version` column: a save based on an old version is refused.
@@ -143,7 +143,7 @@ the source:
   unit's save locks its site and department (the order a site's delete takes them), and `check_stock` names live units
   in deleted departments and live departments on deleted sites (cross review F1).
 - The source's `administration` type is not carried over: an administrative department is an organisational one.
-- Code is unique among live production departments and a name is unique within a site, as database
+- Code is unique among live production departments and a name (whatever its case) is unique within a site, as database
   constraints; capacity cannot be negative.
 - Not carried over: `settings` and `area` (accepted but never stored), the second status flag
   `isActive`, the load figure that was never filled in. Notes can be shown and cleared.

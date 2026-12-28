@@ -13,6 +13,8 @@ from core import softdelete
 from core.audit import message
 from core.models import AuditLog, Profile
 
+from inventory.models import StorageLocation
+
 from ..equipment_types import TYPES
 from ..models import (Equipment, EquipmentSystem, EquipmentType, FeederCalibration, ProductionDepartment, Site,
                       System)
@@ -328,6 +330,28 @@ class EquipmentParentTests(EquipmentTestCase):
                                             name='Filter unit', code='FU', version='1'), unit)
         self.assertEqual(errors['production_department'],
                          ['Its parts are on another site: Motor (MO). Move them first.'])
+
+
+class FeederOfASiloTests(EquipmentTestCase):
+    """FAC-6: a feeder left its silo behind. Moved to another site or made a pump it was saved, and every edit of the silo
+    was then refused for a feeder that is none."""
+
+    def test_a_feeder_a_silo_names_stays_a_feeder_on_the_silos_site(self):
+        feeder = self.make('Feeder', 'FD', self.feeder)
+        silo = StorageLocation.objects.create(site=self.bergen, name='Silo 1', code='S1', kind='silo', feeder=feeder)
+
+        def data(kind, department, systems, specifications=None):
+            return equipment_data(kind, department, [link(system) for system in systems], specifications or {}, name='Feeder',
+                                  code='FD', version='1')
+        self.assertEqual(self.errors(data(self.feeder, self.cages, [self.cage_line]), feeder)['production_department'],
+                         [f'It is the feeder of {silo}, on another site: choose another feeder there first.'])
+        self.assertEqual(self.errors(data(self.pump, self.hall, [self.ras], {'flowRate': '1'}), feeder)['equipment_type'],
+                         [f'It is the feeder of {silo}: choose another feeder there before making it another kind of '
+                          'equipment.'])
+        silo.soft_delete(self.user)                                             # a deleted silo holds nothing
+        self.post(data(self.pump, self.hall_b, [self.ras], {'flowRate': '1'}), feeder)
+        feeder.refresh_from_db()
+        self.assertEqual((feeder.equipment_type, feeder.production_department), (self.pump, self.hall_b))
 
 
 class SpecificationTests(EquipmentTestCase):

@@ -3518,7 +3518,8 @@ tabs (General: site, name, code, kind, status, feeder; Capacity and notes) and a
 saved as a list (one row per feed: the quantity below which the overview says the stock is low; a medicine has none, see
 **What a medicine was ordered for**). The site is
 chosen once, at creation. A silo is a location, not equipment, and may name the feeder it fills (a feeder of
-its site; only a silo has one). The capacity is optional, in kg or in units counted (owner decision Q-S2):
+its site; only a silo has one; that feeder is not moved to another site nor made another kind of equipment until the silo
+names another). The capacity is optional, in kg or in units counted (owner decision Q-S2):
 above it the overview warns and nothing is refused. An inactive location takes no new stock; what it holds
 still shows and can leave. Code unique among live locations, name unique within its site, capacity and its
 unit together, the feeder only on a silo: database checks, with the message on the field. Every optional

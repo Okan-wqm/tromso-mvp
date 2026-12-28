@@ -193,6 +193,7 @@ class Equipment(CodedMixin, TreeMixin, AuditedModel):
                 errors['production_department'] = ValidationError(
                     _('Its parts are on another site: %(parts)s. Move them first.'),
                     params={'parts': ', '.join(str(part) for part in elsewhere)})
+        self._check_silos(site_id, errors)
         if self.parent_id:
             if self.parent_id == self.pk:
                 errors['parent'] = _('Equipment cannot be a part of itself.')
@@ -208,6 +209,22 @@ class Equipment(CodedMixin, TreeMixin, AuditedModel):
                                          'Feed calibration tab before choosing another kind of type.')
         if errors:
             raise ValidationError(errors)
+
+    def _check_silos(self, site_id, errors):
+        """The silos that fill it name a feeder on their own site (inventory.models.StorageLocation.clean): moved to another
+        site or made another kind of equipment, it left them with one they refuse at their next edit (FAC-6)."""
+        if self._state.adding or not self.production_department_id or not self.equipment_type_id:
+            return
+        silos = list(self.silos.order_by('code'))
+        elsewhere = [silo for silo in silos if silo.site_id != site_id]
+        if elsewhere and 'production_department' not in errors:
+            errors['production_department'] = ValidationError(
+                _('It is the feeder of %(silos)s, on another site: choose another feeder there first.'),
+                params={'silos': ', '.join(map(str, elsewhere))})
+        if silos and self.equipment_type.category != EquipmentType.Category.FEEDING and 'equipment_type' not in errors:
+            errors['equipment_type'] = ValidationError(
+                _('It is the feeder of %(silos)s: choose another feeder there before making it another kind of equipment.'),
+                params={'silos': ', '.join(map(str, silos))})
 
 
 CRITICALITY = [(level, str(level)) for level in range(1, 6)]

@@ -487,7 +487,9 @@ class SharePart(models.TextChoices):
 
 
 # The longest a share lasts: a grant is renewed, never left open.
-MAX_SHARE_DAYS = 730
+# The longest two years are 731 days (one with a 29 February in it). The day itself is counted on the site's clock by
+# `services.share`; the database holds the length, with the rest of the last day and the hour a change of the clock adds.
+MAX_SHARE_DAYS = 731
 
 
 class ExperimentShare(models.Model):
@@ -530,7 +532,7 @@ class ExperimentShare(models.Model):
             models.CheckConstraint(condition=Q(valid_until__gt=F('valid_from')), name='chk_experiment_shares_period',
                                    violation_error_message=_('A share ends after it begins.')),
             models.CheckConstraint(
-                condition=Q(valid_until__lte=F('valid_from') + timedelta(days=MAX_SHARE_DAYS)),
+                condition=Q(valid_until__lte=F('valid_from') + timedelta(days=MAX_SHARE_DAYS + 1, hours=1)),
                 name='chk_experiment_shares_length',
                 violation_error_message=_('A share lasts at most two years: renew it when it ends.')),
             models.CheckConstraint(condition=~Q(reason=''), name='chk_experiment_shares_reason',

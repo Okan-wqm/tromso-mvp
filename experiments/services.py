@@ -31,6 +31,7 @@ from farm.feeding import assignments
 from farm.handling import check
 from farm.models import Batch, FeedingProtocol, ProtocolAssignment, Site, System, Tank
 from farm.models.feeding_protocol import ProtocolStatus
+from farm.models.site import zone_of
 from farm.models.stock import on_a_closed_site
 from farm.stock.read import batches_ever_in
 from farm.stock.services import locked as stock_locked
@@ -1120,9 +1121,19 @@ def _lead_only(user, experiment):
 
 
 def describe_share(share):
-    """A share as the activity log keeps it, in English: who, which part, until when, why."""
+    """A share as the activity log keeps it, in English: who, which part, its last day (on the site's clock, as it was
+    typed: read back from the database the moment is in UTC, another day on a site west of it), why."""
     grantee = share.user.get_username() if share.user_id else f'role {share.group.name}'
-    return f'{grantee}: {share.part} until {share.valid_until.date().isoformat()} ({share.reason})'
+    last = share.valid_until.astimezone(zone_of(share.experiment.site)).date()
+    return f'{grantee}: {share.part} until {last.isoformat()} ({share.reason})'
+
+
+def _two_years_on(day):
+    """The same date two years later (28 February for a 29th)."""
+    try:
+        return day.replace(year=day.year + 2)
+    except ValueError:
+        return day.replace(year=day.year + 2, day=28)
 
 
 def share(user, experiment, grantee, parts, until, reason, group=None):
@@ -1135,6 +1146,10 @@ def share(user, experiment, grantee, parts, until, reason, group=None):
     reason = (reason or '').strip()
     if not reason or not parts or until is None or (grantee is None) == (group is None):
         raise _refused(_('Say who, which parts, until when and why.'))
+    last, longest = until.astimezone(zone_of(experiment.site)).date(), _two_years_on(sealing.today(experiment.site))
+    if last > longest:                                                                   # days, on the site's clock
+        raise _refused(_('A share lasts at most two years: %(day)s is the last day it can have today.') % {
+            'day': date_format(longest, 'DATE_FORMAT')})
     now = timezone.now()
     made = []
     with transaction.atomic():

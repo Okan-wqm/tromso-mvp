@@ -32,7 +32,7 @@ def person(user):
 @register.filter
 def people(users):
     """The people a task is for, by name, in one line."""
-    return ', '.join(read.person(user) for user in users)
+    return read.names(users)
 
 
 @register.filter

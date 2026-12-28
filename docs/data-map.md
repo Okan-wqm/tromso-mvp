@@ -2965,8 +2965,8 @@ The people of the company for HR: number, name (or the account that names them),
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | employee_number | varchar(20) |  |  | EmployeeForm › Person | hr, hr/models, hr/resources | hr, hr/resources |
 | user_id | integer | yes | auth_user (PROTECT) | EmployeeForm › Person | hr, hr/models, hr/resources | hr, hr/resources |
-| first_name | varchar(100) |  |  | EmployeeForm › Person | core, experiments, hr, hr/models, messaging | core, experiments, hr |
-| last_name | varchar(100) |  |  | EmployeeForm › Person | core, experiments, hr, hr/models, messaging | core, experiments, hr |
+| first_name | varchar(100) |  |  | EmployeeForm › Person | core, experiments, hr, hr/models, messaging, tasks | core, experiments, hr, tasks |
+| last_name | varchar(100) |  |  | EmployeeForm › Person | core, experiments, hr, hr/models, messaging, tasks | core, experiments, hr, tasks |
 | employment_type | varchar(20) |  |  | EmployeeForm › Person | hr, hr/resources | hr, hr/resources |
 | working_time_group_id | uuid | yes | working_time_groups (PROTECT) | EmployeeForm › Employment | hr | hr |
 | joined_on | date |  |  | EmployeeForm › Employment | hr, hr/resources | hr, hr/resources |

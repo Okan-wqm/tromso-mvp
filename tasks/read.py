@@ -204,4 +204,5 @@ person = people.person_name
 
 
 def names(users):
-    return ', '.join(person(user) for user in users)
+    """The people in one line, in the order they are chosen in (core.people.who_can): the database gives them in none."""
+    return ', '.join(map(person, sorted(users, key=lambda user: (user.first_name, user.last_name, user.username))))

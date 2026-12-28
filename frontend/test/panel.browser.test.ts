@@ -16,6 +16,8 @@ import type { Page } from 'playwright-core';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
 import { policy } from './csp.js';
+import { lowContrast } from './island-page.js';
+import { mirrors } from './sheets.js';
 
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const LOOKS = ['classic', 'next'] as const;
@@ -302,6 +304,22 @@ test('a question of a save is read whole on a phone, above the box that answers 
     const clear = await tab.evaluate(() => (document.querySelector('form:has([data-question]) button')?.getBoundingClientRect().top ?? 0)
       - ([...document.querySelectorAll('[data-question]')].at(-1)?.getBoundingClientRect().bottom ?? 0));
     assert.ok(clear >= 12, `${look}: ${clear} px between the last question and the buttons`);
+    await tab.close();
+  });
+});
+
+test('the number on an entry of the phone\'s bar can be read, in both looks and every theme', { skip: skipWithout(BROWSERS) }, async () => {
+  const badge = '<span class="rail-badge';
+  assert.deepEqual(mirrors('app_base.html', `<span class="ui-bottombar-label">{{ entry.label }}</span>{% if entry.badge.text %}${badge}`), []);
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/?view=open`);
+    await tab.evaluate((html) => document.querySelector('.ui-bottombar a')?.insertAdjacentHTML('beforeend', html), `${badge}">1</span>`);
+    assert.equal(await tab.locator('.ui-bottombar .rail-badge:visible').count(), 1, look);
+    for (const theme of THEMES) {
+      await tab.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+      assert.deepEqual(await lowContrast(tab, '.ui-bottombar .rail-badge'), [], `${look} ${theme}`);
+    }
     await tab.close();
   });
 });

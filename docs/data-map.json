@@ -5325,6 +5325,7 @@
             "experiments",
             "farm/management/commands",
             "farm/models",
+            "hr",
             "sensors-ingest/src"
           ],
           "shown_at": [
@@ -5581,6 +5582,7 @@
         "tasks/tests/test_reopen_keeps.py",
         "tasks/tests/test_series.py",
         "hr/tests/test_attendance.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_departments.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_first_and_last_day.py",
@@ -8406,6 +8408,7 @@
         "reports/tests/test_duties.py",
         "reports/tests/test_filed_settings.py",
         "tasks/tests/test_series.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
         "experiments/tests/world.py",
@@ -48690,6 +48693,18 @@
                 "/production/team/schedule/plan/",
                 "/hr/schedule/plan/"
               ]
+            },
+            {
+              "how": "view",
+              "label": "hr.views.copy_week",
+              "url_names": [
+                "hr:production_roster_copy",
+                "hr:roster_copy"
+              ],
+              "routes": [
+                "/production/team/schedule/copy/",
+                "/hr/schedule/copy/"
+              ]
             }
           ],
           "why": ""
@@ -48769,7 +48784,7 @@
           "why": ""
         }
       },
-      "note": "A cell is planned on its own dialog (hr.services.plan_day) or in a batch (hr.services.plan_shifts): all cells or none, by the same rules.",
+      "note": "A cell is planned on its own dialog (hr.services.plan_day), in a batch (hr.services.plan_shifts) or by copying a week to empty days (hr.services.copy_week): all cells or none, by the same rules.",
       "forms": [
         {
           "form": "ShiftAssignmentForm",
@@ -48806,6 +48821,7 @@
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_crew.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_forgotten.py",
@@ -49363,6 +49379,7 @@
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_crew.py",
         "hr/tests/test_employees.py",
         "hr/tests/test_employment_bounds.py",

@@ -13,6 +13,8 @@ from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
+from .resources.system import SystemResource
+from .resources.tank import TankResource
 from .stock import opening, records, views as stock
 from .water import views as water
 
@@ -27,6 +29,12 @@ STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.We
                  stock_forms.DeliveryForm, stock_forms.EscapeForm, stock_forms.CountCorrectionForm,
                  stock_forms.InputLineForm)
 STOCK_WRITE = (stock.stock_input, stock.record_operation)
+
+# Columns that came with the source's tables and stay in the database, off the pages: nothing stored is dropped.
+KEPT_AS_IT_CAME = ('facilities', 'settings', 'metadata')
+NO_MEANING = 'has no meaning in this program: nothing writes or reads it. What came with the source is kept'
+SITE_STATUS = 'yes for every site: its Status says whether it is in use. What came with the source is kept'
+ITS_NOTES = 'its Notes hold what there is to say. What came with the source is kept'
 
 # How a changed system or parent was entered (farm/forms/loop.py): asked on the form, kept as the periods.
 MOVED = {'loop_moved_at': 'when a changed system or parent took effect: written to the periods (farm/loops.py)',
@@ -54,18 +62,25 @@ SCREENS = {
         extra_fields={'category': 'narrows the list of types; it is not stored'},
     ),
     'Site': Screen(
-        unread={name: information('where the site lies, for people and maps') for name in ('latitude', 'longitude')},
-        columns={name: gap('no field on the Site form') for name in (
-            'is_active', 'water_capacity_m3', 'established_date', 'facilities', 'settings', 'notes', 'metadata')}),
-    'ProductionDepartment': Screen(columns={'description': gap('no field on the Production department form (its Notes hold '
-                                                               'what there is to say)')}),
+        unread={**{name: information('where the site lies, for people and maps') for name in ('latitude', 'longitude')},
+                'water_capacity_m3': information('all the water the site can hold; what its units hold is worked out from them'),
+                'established_date': information('since when the farm uses the site'),
+                **{name: machine(NO_MEANING) for name in KEPT_AS_IT_CAME if name != 'settings'}},     # a word many files say
+        columns={'is_active': system(SITE_STATUS), **{name: system(NO_MEANING) for name in KEPT_AS_IT_CAME}}),
+    'ProductionDepartment': Screen(unread={'description': machine(ITS_NOTES)}, columns={'description': system(ITS_NOTES)}),
     'Tank': Screen(
-        unread={name: given('XCK-13: shown on the read page; the unit’s form will say that it is information only')
+        unread={name: information('what the unit is made of, for people: a mesh is not compared with the smallest fish')
                 for name in ('material', 'water_source', 'liner_type', 'liner_thickness_mm', 'frame_type',
                              'net_material', 'mesh_size_mm', 'installation_date')},
         extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions', **MOVED}),
-    'System': Screen(extra_fields=MOVED),
-    'SamplingPoint': Screen(extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
+    'System': Screen(
+        unread={'total_volume_m3': information('as typed: the units’ water is worked out from the units')},
+        extra_fields=MOVED),
+    'EquipmentSystem': Screen(unread={name: information('how a system depends on it, for people')
+                                      for name in ('role', 'criticality')}),
+    'SamplingPoint': Screen(
+        unread={'flow_m3_h': information('typed, not measured: for a mass balance that is not built')},
+        extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
     'HandlingRule': Screen(extra_fields={
         'fasting_amount': 'typed with its unit and stored as hours (min_fasting_hours)',
         'fasting_unit': 'typed with the amount and stored as hours (min_fasting_hours)'}),
@@ -105,6 +120,8 @@ SCREENS = {
                                       'stored on the stocking operation',
                       'water_type_ack': "the person's acknowledgement of water the species is not marked for: stored on the "
                                         'stocking operation',
+                      'fallow_ack': "the person's acknowledgement of a site at sea stocked before its fallow is over: stored on "
+                                    'the stocking operation',
                       'listed_disease_ack': "the person's going on although a listed disease is suspected or confirmed "
                                             'at the site: stored on the stocking operation',
                       'mattilsynet_permission': "Mattilsynet's permission for it: stored on the stocking operation",
@@ -230,7 +247,7 @@ SCREENS = {
                   'other write)'),
         edit=no('never edited on its own: "It was entered wrongly" on the unit\'s form corrects the last one'),
         delete=no('never deleted by hand: it is the unit\'s history'),
-        read=gap('no page lists them yet: the unit\'s History says each change of its system'),
+        read=(TankResource,),
         note='The system a unit was in from when until when: what its water of a past day is read by.',
         columns={'*': computed('kept with the unit\'s system: "Moved on" on the unit\'s form says from when')},
     ),
@@ -239,7 +256,7 @@ SCREENS = {
                   'any other write)'),
         edit=no('never edited on its own: "It was entered wrongly" on the system\'s form corrects the last one'),
         delete=no('never deleted by hand: it is the system\'s history'),
-        read=gap('no page lists them yet: the system\'s History says each change of its parent'),
+        read=(SystemResource,),
         note='The system a system was nested in from when until when: what the water of a past day is read by.',
         columns={'*': computed('kept with the system\'s parent: "Moved on" on the system\'s form says from when')},
     ),

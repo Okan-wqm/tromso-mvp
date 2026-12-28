@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
+from core.dates import company_zone
 from core.island_props import props_of
 from sensors import read
 from sensors.models import Connection, IngestStatus
@@ -102,7 +103,7 @@ class PagesTests(IngestCase):
         self.beat(off, connected=False, queue_depth=12)
 
         def when(moment):
-            return moment.strftime('%d.%m.%Y %H:%M')
+            return moment.astimezone(company_zone()).strftime('%d.%m.%Y %H:%M')
         beat = f'Last heartbeat {when(self.now - timedelta(seconds=3))} · version 0.7.1'
         self.assertEqual(self.states(), {
             'Hall broker': ['Active', 'Connected', beat, 'Messages waiting in the ingest: 12'],

@@ -7,6 +7,7 @@ from ..forms import TankForm
 from ..forms.loop import said
 from ..models import ProductionDepartment, Site, System, Tank
 from ..water import points
+from .stays import part as stays_part
 from .withdrawal_input import WithdrawalInput
 
 # The column the volume line shows: a shape of its own has its volume entered, and the volume the database works out is
@@ -58,6 +59,10 @@ class TankResource(WithdrawalInput, Resource):
         """The fields under their model labels. A shape of its own has its volume entered: the volume
         line shows it, so the entered one is not logged a second time. With another system, how it was entered (`said`)."""
         return {**audit.snapshot(unit, LOGGED_FIELDS), **said(unit, unit.production_department.site)}
+
+    @classmethod
+    def read_parts(cls, request, unit):
+        return [stays_part(unit, unit.production_department.site)]
 
     @classmethod
     def filter_list(cls, request, objects):

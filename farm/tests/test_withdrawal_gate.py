@@ -169,10 +169,11 @@ class DataLayerTests(HarvestInsideTestCase):
             'SamplingPoint': ('is_active', 'kind', 'unit', 'system', 'equipment'),
             # the closed days of the temperature probes, the days closed and the floors (the degree-days' facts)
             'ProbeDay': None, 'ProbeDayClosing': None, 'WithdrawalFloor': None,
-            # how long an unknown end holds fish (withdrawal rule 8, the owner's decision 10), and the degree-days'
-            # rules: the hours and the hold of a probe day, the days that cap an assumed temperature
-            'PlatformSettings': ('unknown_withdrawal_days', 'sensor_day_hours', 'sensor_hold_seconds',
-                                 'assumption_cap_days')})
+            # how long an unknown end holds fish (withdrawal rule 8, the owner's decision 10), the least a withdrawal
+            # without one in the product text holds (LAW-4), and the degree-days' rules: the hours and the hold of a probe
+            # day, the days that cap an assumed temperature
+            'PlatformSettings': ('unknown_withdrawal_days', 'minimum_withdrawal_degree_days', 'sensor_day_hours',
+                                 'sensor_hold_seconds', 'assumption_cap_days')})
         self.assertEqual({model.__name__: set(rules) for model, rules in gate.CONDITIONAL.items()}, {
             'System': {'is_deleted'}, 'Tank': {'is_deleted', 'system'}, 'Species': {'is_deleted'},
             'SamplingPoint': {'is_deleted'}})

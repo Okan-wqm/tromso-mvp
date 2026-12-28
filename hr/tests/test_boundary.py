@@ -82,6 +82,7 @@ class NoPayTests(SimpleTestCase):
             'Posting': {'title': 'job title'},
             'Shift': {'name': 'name', 'code': 'code'},
             'Holiday': {'name': 'name'},
+            'WorkingTimeGroup': {'name': 'name', 'code': 'code', 'basis': 'the paragraph or agreement the hours rest on'},
             'LeaveType': {'name': 'name', 'code': 'code'},
             'LeaveRequest': {'reason': 'words', 'decision_note': 'words'},
             'LeaveAllowance': {'note': 'words'},

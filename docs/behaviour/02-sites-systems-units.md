@@ -123,14 +123,15 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   - freeboard = depth − water depth (farm/models/tank.py:462-467).
 - **The status machine** (farm/models/tank.py:180-202, 534-573):
   - a new unit starts as preparing, fallow, maintenance or inactive;
-  - the allowed moves are in `TRANSITIONS`;
+  - the allowed moves are in `TRANSITIONS`; maintenance → active and harvesting → active are the ways back for a unit with
+    its fish still in it;
   - active and harvesting need fish; preparing, fallow, cleaning and inactive need none.
   Walked: preparing → inactive. A new unit posted as active is refused by the form's offered statuses (only those a new
   unit starts in, farm/forms/tank.py:152), before the model's own rule; that rule is the backstop, held by
   farm/tests/test_tanks.py.
 - **While fish are in it**, its measures cannot change (farm/forms/tank.py:223-226) and it cannot be deleted
   (farm/models/tank.py:522-525).
-- A unit with stock records stays on its site. Its regulatory unit ID is unique per site
+- A unit with stock or water records stays on its site, and equipment with water records at its points on its own. Its regulatory unit ID is unique per site
   (farm/models/tank.py:484-516, 432-438).
 - The system must be on the unit's site, and in its department when the system has one; a system with no department
   serves every department of its site (farm/models/tank.py:594-605; farm/forms/tank.py:177-184). Walked: a
@@ -265,7 +266,7 @@ test_tanks.py, test_water_points.py, test_clocks.py, test_setup_lists_next.py, t
 |---|---|---|---|
 | 2-G1 | low (FIXED with this chapter) | **Two sampling-point refusals printed their numbers unlocalised** (`format(x.normalize(), 'f')`): "100.5" in Norwegian and Turkish where the list writes "100,50", and the unit's depth unlocalised ("1.5"). Now written with `floatformat(-2)`, as the list's share notice does. This is the same class as 1-G3. Red first: CI run 47381380668 (ref `ci/behaviour-ch02-03-red`, head 09ec83bc: the story without the fix) failed at the share's English sentence ("100.5" against "100.50"); the old code printed 100.5 in every language. The Turkish and Norwegian assertions came after the fix and were not seen red; the depth sentence went with the same fix, its red not shown on its own. | farm/models/water_point.py:320-328 |
 | 2-G2 | low (for a Tromsø go-live: Europe/Oslo is offered) | **Six time zones only** (UTC, Oslo, Istanbul, London, New York, Tokyo), for the sites and for the company itself: the server does not start with another company zone (farm.E001), and the model's choices refuse another site zone. A farm elsewhere cannot be set up, though the tests run sites on ten zones. | farm/models/site.py:68-75, 128; farm/checks.py:8-27 |
-| 2-G3 | low | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:101, 130-144 |
+| 2-G3 | low (FIXED by the facility fixer: water capacity, in use since and notes are on the site's form, the first two marked "Information only"; `is_active`, `facilities`, `settings`, `metadata` stay in the database, off the pages, with their reason in the data map) | **The Site table has columns no page writes or shows**: `is_active` beside `status`, `water_capacity_m3`, `established_date`, `facilities`, `settings`, `metadata`, `notes`. Two flags can disagree (the source's fault, removed elsewhere). | farm/models/site.py:101, 130-144 |
 | 2-G4 | low | **A system's total volume and max biomass are typed, not summed from its units**, and nothing compares them. | farm/models/system.py:86-93 |
 | 2-G5 | low | **Sampling points' flows and shares are design values**: there are no measured flows and no outlet→inlet links (the mass balance is not built). | farm/models/water_point.py:10-13 |
 | 2-G6 | medium | **Departments: Edit opens the production departments' Manager field.** The guard lets in Everyone or Departments: Edit (the office departments' right). A person whose role holds Production departments: Edit and Departments: Edit can therefore make themselves manager of a production department and reach its people; with HR's rights besides (Shift schedule, Attendance, Leave requests: Edit) also their plans, attendance and leave types, sick leave included. This is the same gap as 1-G11 and belongs on the owner's list beside it. Not fixed here. | farm/forms/production_department.py:43-47 |

@@ -19,7 +19,9 @@ from core.models import AuditLog, Profile
 from core.softdelete import plan_delete, restore
 
 from ..feeding.temperature import temperature_for
-from ..models import Equipment, EquipmentSystem, EquipmentType, SamplingPoint, Site, System, Tank, WaterMeasurement
+from ..models import (Equipment, EquipmentSystem, EquipmentType, ProductionDepartment, SamplingPoint, Site, System, Tank,
+                      WaterMeasurement)
+from ..models.water import ProbeDay
 from ..models.water_point import (FLOW_ROLE, OUTLET_KINDS, STREAM_KINDS, FlowRole, PointKind, flow_role, kinds_for,
                                   kinds_with, owner_key, site_of)
 from ..resources.water_point import SamplingPointResource
@@ -174,6 +176,78 @@ class RuleTests(PointTestCase):
                          ['T-01 is 2 m deep: the point cannot be deeper.'])
         self.assertEqual(self.check(unit=self.t1, name='1 m', kind='depth', depth_m=D(1)), {})
         self.assertEqual(self.check(unit=self.cage, name='20 m', kind='depth', depth_m=D(20)), {})
+
+    def test_a_unit_is_not_made_shallower_than_an_active_depth_point(self):
+        """FAC-7: 3 m made 1.5 m under a point at 2.5 m was saved, and the point could then not even be renamed."""
+        self.pond.depth, self.pond.max_depth = D(1), D(3)
+        self.pond.save()
+        deep = SamplingPoint.objects.create(unit=self.pond, name='Deep', kind='depth', depth_m=D('2.5'))
+        SamplingPoint.objects.create(unit=self.pond, name='Mid', kind='depth', depth_m=D(1))
+
+        def refused(**measures):
+            pond = Tank.objects.get(pk=self.pond.pk)
+            for name, value in measures.items():
+                setattr(pond, name, value)
+            try:
+                pond.full_clean()
+            except ValidationError as error:
+                return error.message_dict
+            return {}
+        self.assertEqual(refused(max_depth=D('1.5')), {'depth': [
+            'Its sampling points are deeper: Deep (2.50 m). Change their depth, or make them inactive, first.']})
+        self.assertEqual((refused(max_depth=D('2.5')), refused(max_depth=D(4)), refused(name='Pond')), ({}, {}, {}))
+        deep.is_active = False
+        deep.full_clean()
+        with withdrawal_gate.opened('test fixture: a point made inactive straight in the database'):
+            deep.save()
+        self.assertEqual(refused(max_depth=D('1.5')), {})                       # its past holds nothing
+        Tank.objects.filter(pk=self.pond.pk).update(max_depth=D('1.5'))
+        deep = SamplingPoint.objects.get(pk=deep.pk)
+        deep.name = 'Deep, before the liner'
+        deep.full_clean()                                                       # and it can still be named
+        deep.is_active = True
+        with self.assertRaisesMessage(ValidationError, 'P-01 is 1.50 m deep: the point cannot be deeper.'):
+            deep.full_clean()
+        # one deeper already (from before this rule) does not stand in the way of the unit's other fields
+        with withdrawal_gate.opened('test fixture: a point made active straight in the database'):
+            SamplingPoint.objects.filter(pk=deep.pk).update(is_active=True)
+        self.assertEqual(refused(name='Pond'), {})
+
+    def test_a_place_with_water_records_stays_on_its_site(self):
+        """FAC-8: a unit never stocked took its samples to another site, and so did a piece of equipment; the reports are
+        per locality. A voided sample and a probe day count too: they are of the place as it was."""
+        away = ProductionDepartment.objects.create(site=Site.objects.create(name='Alta', code='AL'), name='Hall Z', code='HZ')
+        near = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
+        others = [make_unit(code, self.hall) for code in ('T-07', 'T-08')]
+        pump = Equipment.objects.create(name='Pump', code='PU1', production_department=self.hall,
+                                        equipment_type=EquipmentType.objects.filter(category='pump').first(),
+                                        specifications={'flowRate': 100})
+
+        def moved(place, department):
+            place = type(place).objects.get(pk=place.pk)
+            place.production_department = department
+            try:
+                place.full_clean(exclude=['specifications', 'system'])
+            except ValidationError as error:
+                return error.message_dict
+            return {}
+        self.assertEqual([moved(place, away) for place in (*others, pump)], [{}, {}, {}])       # nothing recorded yet
+        services.void(self.user, self.sample(others[0], temperature_c=9), 'Wrong tank')
+        with withdrawal_gate.opened('test fixture: a closed probe day straight in the database'):
+            ProbeDay.objects.create(point=point_of(others[1]), day=self.ago(days=2).date(), channel_no=1, mean_c=D(4),
+                                    covered_seconds=86400, hours=24, readings=24, ranged=True, hours_needed=20,
+                                    hold_seconds=3600, counts=True, how='closed')
+        self.sample(point_of(pump, 'inlet'), temperature_c=9)
+        unit_said = ['It has stock or water records on its site: it can only move to a production department of the same site.']
+        self.assertEqual([moved(unit, away) for unit in others], [{'production_department': unit_said}] * 2)
+        self.assertEqual(moved(pump, away), {'production_department': [
+            'It has water records on its site: it can only move to a production department of the same site.']})
+        self.assertEqual([moved(place, near) for place in (*others, pump)], [{}, {}, {}])
+        self.hall.site = away.site
+        with self.assertRaises(ValidationError) as caught:
+            self.hall.full_clean()
+        self.assertEqual(caught.exception.message_dict['site'],
+                         ['Its units have stock or water records on their site: the department stays on it.'])
 
     def test_what_the_kind_does_not_use_is_emptied_not_kept(self):
         point = SamplingPoint(unit=self.t1, name='Inlet 2', kind='inlet', depth_m=D(1), flow_m3_h=D(4),
@@ -351,7 +425,7 @@ class PointPageTests(PointTestCase):
         # new-record form's key (core.models.EntryKey); and every column a person fills in is on the form.
         self.assertEqual(sorted(every - columns), [ENTRY_KEY, 'owner_type'])
         self.assertEqual(columns - every, {'id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'is_deleted',
-                                           'deleted_at', 'deleted_by'})
+                                           'deleted_at', 'deleted_by', 'inactive_since'})      # stamped by the database
         self.assertEqual(list(SamplingPointResource.snapshot(self.named(self.t1)['Inlet'])),
                          ['Unit', 'System', 'Equipment', 'Name', 'Kind', 'Depth (m)', 'Flow (m³/h)',
                           'Share of the outflow (%)', 'Active', 'Description'])
@@ -692,14 +766,14 @@ class ReadTests(PointTestCase):
         self.assertEqual(set(bare), {'altitude_m'})
 
     def test_there_is_one_implementation_of_the_units_water(self):
-        """The feeding temperature and the withdrawal ask farm/water/read.py's `tiers` (the one resolver of a unit's
-        places, over `water_sources`), and no module outside the water module reads the samples: the places a unit's
+        """The feeding temperature and the withdrawal ask farm/water/read.py's `tiers_over` (the one resolver of a unit's
+        places over time, by `tiers` and `water_sources`), and no module outside the water module reads the samples: the places a unit's
         water is read from are defined once."""
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         for module in ('feeding/temperature.py', 'water/degree_days.py'):
             source = (root / module).read_text(encoding='utf-8')
-            self.assertIn('tiers(', source, module)
+            self.assertIn('tiers_over(', source, module)
             self.assertNotIn('water_sources(', source, module)          # no second resolver beside it
         readers = sorted(path.relative_to(root).as_posix() for path in root.rglob('*.py')
                          if not {'water', 'migrations'} & set(path.relative_to(root).parts)

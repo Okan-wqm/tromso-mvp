@@ -1,4 +1,7 @@
 """A document cited as APA 7 has it (knowledge.citation): organisations, two authors, several pages, initials."""
+import html
+import json
+
 from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import translation
@@ -55,7 +58,8 @@ class CitedOnThePagesTests(KnowledgeTestCase):
                                       pages='12-13')
         for look in ('classic', 'next'):
             listed = self.client.get(reverse('knowledge:knowledgeentry_list'), {'ui': look})
-            self.assertContains(listed, 'Olsen and Hansen (2019), pp. 12–13')
+            said = 'Olsen and Hansen (2019), pp. 12–13'
+            self.assertIn(said if look == 'classic' else json.dumps(said)[1:-1], html.unescape(listed.content.decode()), look)
             self.assertContains(self.client.get(reverse('knowledge:document_detail', args=[document.pk]), {'ui': look}),
                                 'pp. 12–13')
 

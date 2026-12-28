@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils.timezone import localdate
 from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
@@ -156,6 +157,9 @@ class Site(CodedMixin, AuditedModel):
             errors['organisation_number'] = organisation.wrong(number)
         if self.max_biomass_kg is not None and self.max_biomass_kg <= 0:
             errors['max_biomass_kg'] = _('Give the kilos the permits allow, or leave it empty.')
+        for name in ('area_m2', 'water_capacity_m3'):
+            if getattr(self, name) is not None and getattr(self, name) <= 0:
+                errors[name] = _('Give a number above 0, or leave it empty.')
         if errors:
             raise ValidationError(errors)
 
@@ -203,7 +207,7 @@ class Site(CodedMixin, AuditedModel):
                 violation_error_message=_('Another site already uses this code.'),
             ),
             models.UniqueConstraint(
-                fields=['name'], condition=Q(is_deleted=False), name='uq_sites_name_live',
+                Lower('name'), condition=Q(is_deleted=False), name='uq_sites_name_live',
                 violation_error_message=_('Another site already uses this name.'),
             ),
             models.UniqueConstraint(

@@ -5,7 +5,9 @@ from core.crud import Resource
 
 from ..forms import SiteContactFormSet, SiteForm
 from ..models import Site
-from ..stock import permitted
+from ..stock import at_sea, permitted
+from ..stock.dates import site_today
+from ..stock.services import VIEW
 from ..templatetags.stock import number
 from .contact import ContactList
 
@@ -46,11 +48,16 @@ class SiteResource(Resource):
     @classmethod
     def filter_list(cls, request, objects):
         """The sites, each with what it holds against its permitted biomass (LAW-8): `held` (farm/stock/permitted.py; None when
-        the person may not read the fish of all its units) and `held_known`, whether there is anything to say."""
+        the person may not read the fish of all its units) and `held_known`, whether there is anything to say; and what the
+        ledger says of its fallow (`fallow_said`, '' on land; LAW-10, farm/stock/at_sea.py) to who may read the stock."""
         sites = list(objects)
         held = permitted.held_now(sites, request.user)
+        fallows = at_sea.standing(sites) if request.user.has_perm(VIEW) else {}
         for site in sites:
             site.held, site.held_known = held.get(site.pk), site.pk in held
+            fallow = fallows.get(site.pk)
+            site.fallow_said = ('' if site.pk not in fallows else at_sea.WITHHELD if fallow is None
+                                else fallow.said(site_today(site)))
         return sites, {'withheld': permitted.WITHHELD}
 
     @classmethod
@@ -84,6 +91,7 @@ class SiteResource(Resource):
         return {
             'columns': [L.column('site', _('Site')), L.column('status', _('Status')), L.column('type', _('Type')),
                         L.column('location', _('Location')), L.column('area', _('Area')), L.column('biomass', _('Permitted biomass (MTB)')),
+                        L.column('fallow', _('Fallow period')),
                         L.column('contact', _('Contact')), L.column('created', _('Created'))],
             'cards': L.cards(chip='status', foot=['created']),
             'rows': [L.row(site.pk, {
@@ -93,6 +101,7 @@ class SiteResource(Resource):
                 'location': L.cell(location(site)),
                 'area': L.cell(f"{floatformat(site.area_m2, '-2g')} m²" if site.area_m2 is not None else None),
                 'biomass': biomass(site),
+                'fallow': L.cell(site.fallow_said or None),
                 'contact': L.cell(site.contact_email or None),
                 'created': L.cell(_('Created %(date)s') % {
                     'date': formats.date_format(site_clock(site.created_at, site), 'DATE_FORMAT')}),

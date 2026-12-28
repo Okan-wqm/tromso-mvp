@@ -4,6 +4,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, Round
+from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext, gettext_lazy as _
@@ -182,14 +183,15 @@ VOLUME_FIELDS = ('shape', 'diameter', 'length', 'width', 'stated_volume_m3', 'de
 
 # The status machine, as the source has it (tank-status.policy.ts): from each status, the ones a unit
 # can move to. Harvesting, cleaning and quarantine follow from an earlier status, so a new unit starts
-# in one of the others. One move is added (F-166): maintenance -> active, the way back for a unit serviced with its
-# fish in it, which otherwise could leave maintenance only once every fish was moved out (active needs fish, preparing
-# and inactive need none, so the fish in the unit decide which of the three it can take).
+# in one of the others. Two moves are added, each the way back for a unit with its fish still in it: maintenance -> active
+# (F-166), serviced with them (it could leave maintenance only once every fish was moved out: active needs fish, preparing
+# and inactive need none, so the fish in the unit decide which of the three it can take); and harvesting -> active, a
+# harvest that took some of them, or a wrong click (cleaning, its only way on, needs an empty unit).
 TRANSITIONS = {
     Status.INACTIVE: (Status.PREPARING,),
     Status.PREPARING: (Status.ACTIVE, Status.INACTIVE),
     Status.ACTIVE: (Status.HARVESTING, Status.MAINTENANCE, Status.QUARANTINE, Status.FALLOW),
-    Status.HARVESTING: (Status.CLEANING,),
+    Status.HARVESTING: (Status.ACTIVE, Status.CLEANING),
     Status.CLEANING: (Status.PREPARING, Status.MAINTENANCE, Status.FALLOW),
     Status.MAINTENANCE: (Status.ACTIVE, Status.PREPARING, Status.INACTIVE),
     Status.FALLOW: (Status.PREPARING,),
@@ -488,12 +490,14 @@ class Tank(CodedMixin, AuditedModel):
         return holds_fish(self.pk)
 
     def has_history(self):
-        """Whether the stock ledger has live lines in the unit, now or in the past: its figures belong to its site
-        (the reports to the authorities are per locality)."""
+        """Whether the stock ledger has live lines in the unit, now or in the past, or water was sampled or measured at a
+        point of it: its figures belong to its site (the reports to the authorities are per locality; FAC-8: a unit
+        never stocked took its samples along)."""
         if self._state.adding:
             return False
         from ..stock.read import has_lines
-        return has_lines(self.pk)
+        from ..water.read import has_records
+        return has_lines(self.pk) or has_records(self)
 
     def same_number_on_site(self):
         """Another live unit of the same site with this unit's regulatory unit ID (none when it has none)."""
@@ -506,15 +510,16 @@ class Tank(CodedMixin, AuditedModel):
         return others.first()
 
     def _check_site(self, errors):
-        """A unit with stock lines stays on its site: moved to a production department of another site, its past
-        stock, feedings and counts would be reported for the other locality."""
+        """A unit with a history stays on its site: moved to a production department of another site, its past stock,
+        feedings, counts and water would be reported for the other locality."""
         if self._state.adding or not self.production_department_id or 'production_department' in errors:
             return
         site_now = (type(self).all_objects.filter(pk=self.pk)
                     .values_list('production_department__site_id', flat=True).first())
         if site_now != self.production_department.site_id and self.has_history():
             errors['production_department'] = ValidationError(
-                _('It has stock records on its site: it can only move to a production department of the same site.'))
+                _('It has stock or water records on its site: it can only move to a production department of the same '
+                  'site.'))
 
     def _check_number(self, errors):
         if 'regulatory_unit_id' not in errors and self.same_number_on_site() is not None:
@@ -651,6 +656,26 @@ class Tank(CodedMixin, AuditedModel):
                 return gettext('In a system not shown to you')
         return self.system.name
 
+    def deepest(self):
+        """How far down its water can be sampled, in m: the greatest of the depths it has; None while it has none."""
+        return max((depth for depth in (self.depth, self.max_depth, self.max_submersion_depth) if depth is not None),
+                   default=None)
+
+    def _check_points(self, stored, errors):
+        """A unit is not made shallower than an active depth point of it (FAC-7: saved, and the point could then not be
+        edited any more). An inactive one is its past and holds nothing."""
+        deepest = self.deepest()
+        if stored is None or deepest is None or 'depth' in errors:
+            return
+        was = max(stored[name] for name in ('depth', 'max_depth', 'max_submersion_depth') if stored[name] is not None)
+        if deepest >= was:
+            return
+        points = list(self.sampling_points.filter(is_active=True, depth_m__gt=deepest).order_by('depth_m', 'name'))
+        if points:
+            errors['depth'] = ValidationError(
+                _('Its sampling points are deeper: %(points)s. Change their depth, or make them inactive, first.'),
+                params={'points': ', '.join(f"{point.name} ({floatformat(point.depth_m, '-2')} m)" for point in points)})
+
     def _check_measures(self, errors):
         if self.water_depth is not None and self.water_depth <= 0:
             errors['water_depth'] = _('Leave the water depth empty, or give one above 0.')
@@ -677,6 +702,7 @@ class Tank(CodedMixin, AuditedModel):
         self._check_system(errors)
         self._check_booked(stored, errors)
         self._check_measures(errors)
+        self._check_points(stored, errors)
         if stored and self.has_stock() and any(getattr(self, name) != stored[name] for name in VOLUME_FIELDS):
             errors[NON_FIELD_ERRORS] = _('Fish are in it, so its size cannot change: move or harvest them first.')
         self._check_site(errors)

@@ -4,11 +4,15 @@ all its rows at once (farm/resources/harvest_plan.py): `check.holding_of`, `chec
 are now their case of one, so they cannot be the oracle: a mistake in the set read would be in both. These tests
 compare the set reads with MAIN'S READS AS THEY WERE before them (56b7ea0, copied verbatim below; they stand on the
 reads the set reads did not change) and with fixed values, at five frozen moments: sites on UTC, Tokyo and Oslo clocks,
-two of them on different dates, Oslo's midnight on both sides. The farm has fish moved beside held fish (S-02), cleaner
+two of them on different dates, Oslo's midnight on both sides. Where a later rule changed what main said, the copy says the
+new rule for those fish alone, under its own name (`cleaner`: a cleaner fish's own feedings and its own withdrawal,
+FED-V1; `unfed`: fish without a feeding on record), and
+`test_nobodys_answer_has_changed_but_a_cleaner_fishs` holds every other answer to main's, word for word. The farm has fish moved beside held fish (S-02), cleaner
 fish held apart (F-05) and moved beside the stock, a species' rule beside the default rule, feedings exactly 30 and 31
 days old, a unit emptied on the day and one filled on it, and purges in degree-days; and the page's queries must not
 grow with its rows (verification of wip/plans-perf, finding 1)."""
 import uuid
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from unittest import mock
@@ -32,11 +36,12 @@ from ..models import (
     ProtocolAssignment, ProtocolBand, ProtocolRate, Site, StockOperation, System, Tank, TemperatureProfile,
     TemperatureProfileAssignment, TemperatureProfilePoint, WaterMeasurement,
 )
+from ..models.feeding import FeedTarget
 from ..models.site import zone_of
 from ..stock import read as stock_read, services as stock_services
 from ..stock.dates import local_today
 from ..water.degree_days import BatchWater
-from .helpers import brought, going_on, may_record, point_of, recorded_at, role
+from .helpers import always_in, brought, going_on, may_record, point_of, recorded_at, role
 from .test_feeding import FeedingTestCase
 from .test_harvest import HARVEST_KEEPER
 from .test_stock import make_unit
@@ -61,6 +66,13 @@ def main_handled(unit, day):
 
 def main_last_fed_at(unit, day, since=None):
     return feeding_read.last_fed_of([(unit, day, main_handled(unit, day), since)])[unit.pk]
+
+
+def cleaner_last_fed_at(unit, day, since=None):
+    """As `main_last_fed_at`, of the unit's cleaner fish: their own feedings (FED-V1)."""
+    book = feeding_read.book_on(unit, day).of(FeedTarget.CLEANER_FISH)
+    return feeding_read.last_fed_of([(unit, day, set(book.start) | set(book.end), since)],
+                                    target=FeedTarget.CLEANER_FISH)[unit.pk]
 
 
 def main_last_fed(stock):
@@ -91,17 +103,22 @@ def main_in_force(unit, day):
     return None if found is None else found[0]
 
 
-def main_earliest(unit, batch, today=None, kind=check.WITHDRAWAL_KIND):
+def main_earliest(unit, batch, today=None, kind=check.WITHDRAWAL_KIND, as_main=False):
+    """`as_main`: word for word, for every fish; else with the later rules (the module's docstring)."""
     today = local_today(unit) if today is None else today
-    blocks = main_in_force(unit, today) or []
+    cleaner = batch.species.is_cleaner_fish and not as_main
+    blocks = ((main__in_force(unit, today, named=batch) or ([], []))[0] if cleaner else main_in_force(unit, today)) or []
     dated = [block for block in blocks if block.until is not None]
     unknown = len(dated) < len(blocks)
     latest = max(dated, key=lambda block: block.until, default=None)
     requirement = fasting.requirement_of(kind, batch.species)
-    purge_day, degrees_unknown, water = None, False, None
+    purge_day, degrees_unknown, water, unfed = None, False, None, {}
     if requirement is not None and requirement.asks:
         # the unit's, not the batch's; as far back as the rule looks (any day for a rule in degree-days)
-        fed = main_last_fed_at(unit, today, since=fasting.fed_since(requirement, today))
+        last_fed_at, since = cleaner_last_fed_at if cleaner else main_last_fed_at, fasting.fed_since(requirement, today)
+        fed = last_fed_at(unit, today, since=since)
+        if fed is None and not as_main:
+            unfed = {'unfed': today, 'unfed_since': since}
         if fed is not None:
             if requirement.degree_days:
                 water = BatchWater({batch.pk}, today)
@@ -116,10 +133,10 @@ def main_earliest(unit, batch, today=None, kind=check.WITHDRAWAL_KIND):
                 degrees_unknown = True              # never complete within the days looked at: said as unknown
     if unknown:
         return check.Earliest(batch, None, check.WITHDRAWAL, latest.until if latest else None, unknown=True,
-                              degrees_unknown=degrees_unknown, kind=kind)
+                              degrees_unknown=degrees_unknown, kind=kind, **unfed)
     if latest is not None and (purge_day is None or latest.until >= purge_day):
         return check.Earliest(batch, latest.until, check.WITHDRAWAL, latest.until, latest.approximate,
-                              degrees_unknown=degrees_unknown, kind=kind)
+                              degrees_unknown=degrees_unknown, kind=kind, **unfed)
     if purge_day is not None:
         start = fasting.start_of_fast(unit, purge_day, requirement, water, batch.pk)
         stop_by, stop_at = check.stop_of(unit, start, fed)       # the one stop rule (review 2 of core-fixes-2, M1)
@@ -128,7 +145,7 @@ def main_earliest(unit, batch, today=None, kind=check.WITHDRAWAL_KIND):
                               degrees_unknown=degrees_unknown, kind=kind)
     if degrees_unknown:                         # the purge cannot be worked out: not known, and said
         return check.Earliest(batch, None, check.PURGING, degrees_unknown=True, kind=kind)
-    return check.Earliest(batch, today, '', kind=kind)
+    return check.Earliest(batch, today, '', kind=kind, **unfed)
 
 
 # ---- the farms -------------------------------------------------------------------------------------------------------
@@ -170,7 +187,7 @@ class Fixtures:
 
 class Scenario(Fixtures):
     """C-01: untreated salmon and lumpfish, with bathed salmon and bathed lumpfish moved in beside them 2 days ago (held
-    by S-02; the lumpfish held apart). C-02: what is left of the bathed fish. C-03 / C-04: lumpfish moved from C-03 into
+    by S-02; the lumpfish held apart), the lumpfish fed 4 days ago. C-02: what is left of the bathed fish. C-03 / C-04: lumpfish moved from C-03 into
     C-04 yesterday, C-03 fed yesterday, C-04's salmon 5 days ago (the cleaner fish's path is not the salmon's last
     meal). T-01: salmon in a degree-day withdrawal. T-02: salmon never treated, fed today. T-03 / T-04: bathed salmon
     moved out of T-03 into the empty T-04 today (one unit emptied on the day, one filled). T-05 and R-01: salmon and
@@ -220,6 +237,7 @@ class Scenario(Fixtures):
                                (self.r1, 2), (self.k1, 3), (self.k2, 2), (self.k3, 2), (self.o1, 2), (self.c3, 1),
                                (self.c4, 5)):
             self.fed_on(unit, days_ago)
+        self.record(kilos='0.2', unit=self.cage, days_ago=4, feed=self.block, target=FeedTarget.CLEANER_FISH, time=time(18))
         self.fed_on(self.t2, 0, at=None)          # today, no time: the day's last meal
         self.fed_on(self.t30, 30, at=None)
         self.fed_on(self.t31, 31, at=None)
@@ -235,8 +253,10 @@ class Scenario(Fixtures):
         self.units = list(Tank.objects.select_related('production_department__site').order_by('code'))
         self.stock_now = stock_read.stock_of(self.units)
         self.pairs = [(item.unit, share.batch) for item in self.stock_now.values() for share in item.counted]
-        # And pairs no row has: the fish of the unit emptied today (its dialog may still ask), cleaner fish.
-        self.asked = self.pairs + [(self.t3, self.moved), (self.cage, self.lump_batch), (self.c4, self.c3_lump)]
+        # And pairs no row has: the fish of the unit emptied today (its dialog may still ask), cleaner fish: fed, fed and
+        # held by their own withdrawal, never fed.
+        self.asked = self.pairs + [(self.t3, self.moved), (self.cage, self.lump_batch), (self.cage, self.bathed_lump),
+                                   (self.c4, self.c3_lump)]
 
 
 class SetReads:
@@ -309,6 +329,22 @@ class SetReads:
                                       for unit, batch in self.asked}, expected)
         self.assertEqual(check.earliest_of(self.asked, holding=check.holding_of(self.units)),
                          {(unit.pk, batch.pk): main_earliest(unit, batch) for unit, batch in self.asked})
+
+    def test_nobodys_answer_has_changed_but_a_cleaner_fishs(self):
+        """FED-V1 reads a cleaner fish's own feedings and its own withdrawal. Every production batch is answered word for
+        word as before, whatever the handling and the day: none may be harvested or moved a day earlier for it."""
+        changed = set()
+        for kind in (check.WITHDRAWAL_KIND, 'transport'):
+            for today in (None, self.day(2), self.day(-2)):
+                for (unit_id, batch_id), found in check.earliest_of(self.asked, today, kind).items():
+                    [(unit, batch)] = [pair for pair in self.asked if (pair[0].pk, pair[1].pk) == (unit_id, batch_id)]
+                    if replace(found, unfed=None, unfed_since=None) != main_earliest(unit, batch, today, kind, as_main=True):
+                        changed.add((unit.code, batch.pk))
+        self.assertEqual(changed, {('C-01', self.lump_batch.pk), ('C-01', self.bathed_lump.pk), ('C-04', self.c3_lump.pk)})
+        held = check.earliest(self.cage, self.bathed_lump)
+        self.assertEqual((held.decides, held.until), (check.WITHDRAWAL, self.until))
+        never = check.earliest(self.c4, self.c3_lump)
+        self.assertEqual((never.decides, never.unfed), ('', local_today(self.c4)))
 
     def test_the_page_shows_what_main_showed(self):
         rows = [row for row in self.client.get(reverse('farm:productionplan_list')).context['objects'] if row['share']]
@@ -541,7 +577,7 @@ class WaterOnAnotherClockTests(FrozenClock, FeedingTestCase):
         self.system = System.objects.create(site=tokyo, name='Tokyo loop', code='TL',
                                             production_department=ProductionDepartment.objects.create(
                                                 site=tokyo, name='Hall T', code='HT'))
-        Tank.objects.filter(pk=self.ua.pk).update(system=self.system)          # past Tank.clean's own-site check
+        always_in(self.system, self.ua)                                        # past Tank.clean's own-site check
         self.ua.refresh_from_db()
         HandlingRule.objects.filter(kind='harvest', species=None).delete()
         HandlingRule.objects.create(kind='harvest', species=None, min_fasting_hours=0,

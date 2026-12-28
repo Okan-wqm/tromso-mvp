@@ -9,6 +9,7 @@ from django.urls import reverse
 from core.audit import message
 from core.models import AuditLog
 
+from ..forms import SiteForm
 from ..models import Site, SiteContact
 from .helpers import SITE_MANAGER, contacts_data, role, site_data
 from core.testing import delete_confirmed
@@ -36,6 +37,7 @@ class SiteRoundTripTests(SiteTestCase):
             max_biomass_kg='3120000.00',
             description='Smolt production',
             type='hatchery', status='maintenance', area_m2='50000.50', timezone='Europe/Oslo',
+            water_capacity_m3='8000.00', established_date='2019-05-01', notes='The key is at the office.',
             country='Norway', region='Vestland', street='Kaien 1', city='Bergen', state='Vestland',
             postal_code='5003', latitude='60.391300', longitude='5.322100', altitude='12.50',
             site_manager='Kari Nordmann', contact_email='kari@example.com', contact_phone='+47 123 45 678',
@@ -52,12 +54,19 @@ class SiteRoundTripTests(SiteTestCase):
         form = self.client.get(reverse('farm:site_edit', args=[site.pk])).context['form']
         self.assertEqual(form['contact_email'].value(), 'kari@example.com')
         self.assertEqual(form['version'].value(), 1)
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('farm:site_detail', args=[site.pk]), {'ui': look})
+            for label, value in (('Water capacity (m³)', '8,000 <span class="muted">Information only</span>'),
+                                 ('In use since', '01.05.2019 <span class="muted">Information only</span>'),
+                                 ('Notes', 'The key is at the office.')):
+                with self.subTest(look=look, label=label):
+                    self.assertContains(page, f'<div><dt>{label}</dt><dd>{value}</dd></div>', html=True)
 
         # Edit: change values and clear optional ones
         self.client.post(reverse('farm:site_edit', args=[site.pk]), dict(
             full, name='Bergen Smolt', status='active', latitude='', longitude='', altitude='',
             lokalitetsnummer='', contact_email='', organisation_number='', production_form='', reports_from='',
-            max_biomass_kg='',
+            max_biomass_kg='', water_capacity_m3='', established_date='', notes='',
             version='1',
         ))
         site.refresh_from_db()
@@ -67,6 +76,7 @@ class SiteRoundTripTests(SiteTestCase):
         self.assertEqual(site.contact_email, '')
         self.assertEqual((site.organisation_number, site.production_form, site.reports_from, site.max_biomass_kg),
                          ('', '', None, None))
+        self.assertEqual((site.water_capacity_m3, site.established_date, site.notes), (None, None, ''))
 
         # Delete
         delete_confirmed(self.client, reverse('farm:site_delete', args=[site.pk]))
@@ -83,6 +93,21 @@ class SiteRoundTripTests(SiteTestCase):
             self.assertEqual(response.status_code, 200, typed)
             self.assertIn('organisation_number', response.context['form'].errors, typed)
         self.assertEqual(Site.objects.count(), 1)
+
+    def test_an_area_and_a_water_capacity_are_above_zero_or_left_empty(self):
+        for name in ('area_m2', 'water_capacity_m3'):
+            for typed in ('0', '-5'):
+                with self.subTest(field=name, typed=typed):
+                    form = self.client.post(reverse('farm:site_create'), site_data(**{name: typed})).context['form']
+                    self.assertEqual(form.errors, {name: ['Give a number above 0, or leave it empty.']})
+
+    def test_what_came_with_the_source_and_no_page_shows_is_kept(self):
+        kept = {'is_active': True, 'facilities': {'a': 1}, 'settings': {'b': 2}, 'metadata': {'c': 3}}
+        site = self.make_site(name='Bergen', code='BH', **kept)
+        self.assertFalse(set(SiteForm().fields) & set(kept))
+        self.client.post(reverse('farm:site_edit', args=[site.pk]), site_data(name='Bergen 2', code='bh', version='1'))
+        site.refresh_from_db()
+        self.assertEqual((site.name, {name: getattr(site, name) for name in kept}), ('Bergen 2', kept))
 
     def test_the_database_holds_the_organisation_number_and_the_production_form(self):
         for fields in ({'organisation_number': '12345'}, {'production_form': 'hatchery'}):
@@ -246,6 +271,14 @@ class SiteCreateTests(SiteTestCase):
         self.assertEqual(form.errors['name'], ['Another site already uses this name.'])
         self.assertEqual(Site.objects.count(), 1)
 
+    def test_a_name_in_other_capitals_is_the_same_name(self):
+        """FAC-11: "Main production site" was saved beside "Main Production Site"."""
+        self.make_site(name='main production SITE', code='OTHER')
+        form = self.client.post(reverse('farm:site_create'), site_data()).context['form']
+        self.assertEqual(form.errors, {'name': ['Another site already uses this name.']})
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make_site(name='Main Production Site', code='MPS-001')
+
     def test_a_clash_only_the_database_catches_is_told_on_the_form(self):
         # Two people creating the same site at once both pass the form's checks; the second save is refused by
         # the database's constraint and comes back as the form's error, not a server error (OUR-23).
@@ -381,6 +414,27 @@ class SiteEditTests(SiteTestCase):
         self.assertContains(response, 'Someone else changed this site')
         site.refresh_from_db()
         self.assertEqual(site.name, 'Changed elsewhere')
+
+    def test_a_closing_day_is_never_dropped_without_a_word(self):
+        """FAC-2: "Closed from" on an active site was saved as nothing, and one emptied on a closed site stayed, both with
+        "saved". Each is refused with what to do; a site reopened posts its old day, and is saved without one."""
+        site = self.make_site()
+        url = reverse('farm:site_edit', args=[site.pk])
+
+        def edit(**changes):
+            site.refresh_from_db()
+            answer = self.client.post(url, site_data(name='Site A', code='SA', version=str(site.version), **changes))
+            site.refresh_from_db()
+            errors = answer.context['form'].errors.get('closed_on') if answer.status_code == 200 else None
+            return errors, site.status, site.closed_on and site.closed_on.isoformat()
+        self.assertEqual(edit(closed_on='2027-03-31'),
+                         (['Set the status to Closed; the site stays open until that day.'], 'active', None))
+        self.assertEqual(edit(status='closed', closed_on='2027-03-31'), (None, 'closed', '2027-03-31'))
+        self.assertEqual(edit(status='closed', closed_on=''),
+                         (['A closed site keeps its day: change it, or reopen the site.'], 'closed', '2027-03-31'))
+        self.assertEqual(edit(status='closed', closed_on='2027-04-30'), (None, 'closed', '2027-04-30'))
+        self.assertEqual(edit(status='active', closed_on='2027-04-30'), (None, 'active', None))
+        self.assertEqual(edit(status='active', closed_on=''), (None, 'active', None))
 
     def test_deleted_site_cannot_be_opened(self):
         site = self.make_site()

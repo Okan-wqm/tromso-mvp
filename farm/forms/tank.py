@@ -263,7 +263,7 @@ class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
                            '%(concrete_high)s mm.') % {
                 'low': number(membrane[0]), 'high': number(membrane[1]),
                 'concrete_low': number(concrete[0]), 'concrete_high': number(concrete[1])}
-        field.help_text = text
+        field.help_text = self.informed(name, text)
 
     def _layout(self, kind):
         return [Fieldset(label, [name for name in names if name in self.fields])

@@ -264,6 +264,9 @@ SYSTEM_CALLS = {
                                     'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
+    'farm/stock/at_sea.py:too_early': 'the sites of the units a write puts fish into, to tell those at sea',
+    'farm/stock/at_sea.py:closed': 'every unit of a site at sea, asked whether one is hidden from the person before a day of '
+                                   'the site is said; none is named',
     'farm/stock/loops.py:limited': 'which units share a system\'s max biomass: the max is the loop\'s, whoever asks; no name or '
                                    'figure leaves it (what is said is asked of the person\'s managers: loops.loads, '
                                    'services._loop_questions)',
@@ -277,11 +280,16 @@ SYSTEM_CALLS = {
                                    '(read.withheld), never empty (EXP-17)',
     'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
     'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
+                                      'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
                                    'before: asked of a batch the caller holds, no unit is named',
+    'farm/stock/read.py:production_changes': 'when a site held production fish: a day worked out from some of its lines is a '
+                                             'wrong day; said only to who may read the fish of all its units '
+                                             '(at_sea.closed)',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
@@ -379,6 +387,7 @@ RAW_SQL = {
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
     'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
+    'farm/loops.py:changed_since': 'whether what a past day is read from changed since a moment: one yes or no, no row',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
@@ -551,6 +560,7 @@ SEALED_PAST_THE_SEAL = {
     'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
+    'farm/models/tank.py:Tank._put_back': 'a write alone: the unit whose system a restore puts back, the caller\'s own row',
     'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '
                                           'the place is taken; only that no link is offered shows',
     'farm/stock/services.py:_entered_again': 'whether the voided operation is entered again already, as stored (once, as the '
@@ -693,6 +703,8 @@ SEALED_JOINS = {
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
     **_joins('farm/stock/read.py:ledger', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
+    **_joins('farm/stock/read.py:production_changes', ('operation__opening_balance',),
+             'the days a site held production fish, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/records.py:with_related', ('delivery_record', 'escape_record', 'harvest_record__facility',
                                                      'harvest_record__transport', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),

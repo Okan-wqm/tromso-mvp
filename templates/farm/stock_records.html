@@ -49,7 +49,7 @@
   </form>
 </div>
 
-<p class="units-count">{{ count_line }}{% if rows %} · {% trans "Every line of these records is in the file." %} <a href="{{ files.csv }}">{% trans "Download the records (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a>{% endif %}</p>
+<p class="units-count"><span>{{ count_line }}</span>{% if rows %} · <span>{% trans "Every line of these records is in the file." %}</span> <a href="{{ files.csv }}">{% trans "Download the records (CSV)" %}</a> · <a href="{{ files.excel }}">{{ fw.for_excel }}</a>{% endif %}</p>
 
 {% if not rows %}
 <div class="empty">

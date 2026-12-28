@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
 
+from core.dates import company_zone
 from core.island_props import props_of
 from sensors.models import DeadLetter, DeviceState
 
@@ -47,7 +48,7 @@ class CountsSaidTests(SensorsCase):
                                       payload_sha256=str(number) * 64, payload_len=1, first_at=first, last_at=last, **fields)
 
         def when(moment):
-            return moment.strftime('%d.%m.%Y %H:%M')
+            return moment.astimezone(company_zone()).strftime('%d.%m.%Y %H:%M')
         came = f'First {when(first)}'
         self.assertEqual(self.lines('sensors:dead_letters', 'last', 'topic', show='all'), {
             'farm/open': [came], 'farm/resolved': [came, f'Resolved by Kari Nordmann, {when(resolved)}'],

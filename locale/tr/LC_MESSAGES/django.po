@@ -1326,6 +1326,10 @@ msgid "%(fish)s fish: %(females)s adult female, %(mobile)s mobile, %(attached)s 
 msgstr "%(fish)s balık: %(females)s ergin dişi, %(mobile)s hareketli, %(attached)s tutunmuş bit"
 
 #, python-format
+msgid "%(fish)s of at most %(most)s fish (%(percent)s)"
+msgstr "%(fish)s / en çok %(most)s balık (%(percent)s)"
+
+#, python-format
 msgid "%(fish)s recaptured"
 msgstr "%(fish)s adet yeniden yakalandı"
 
@@ -2241,6 +2245,24 @@ msgstr ""
 "ise Oslo’nundur."
 
 #, python-format
+msgid ""
+"%(site)s stands fallow until %(free)s: its last production fish left on %(left)s, and a site at "
+"sea stands without them for at least %(months)s month after each production cycle "
+"(akvakulturdriftsforskriften § 40). Tick the box below to put fish there anyway."
+msgid_plural ""
+"%(site)s stands fallow until %(free)s: its last production fish left on %(left)s, and a site at "
+"sea stands without them for at least %(months)s months after each production cycle "
+"(akvakulturdriftsforskriften § 40). Tick the box below to put fish there anyway."
+msgstr[0] ""
+"%(site)s %(free)s tarihine kadar dinlendirmede: son üretim balığı %(left)s tarihinde ayrıldı ve "
+"denizdeki saha her üretim döngüsünden sonra en az %(months)s ay üretim balığı olmadan bekler "
+"(akvakulturdriftsforskriften § 40). Yine de oraya balık koymak için aşağıdaki kutuyu işaretleyin."
+msgstr[1] ""
+"%(site)s %(free)s tarihine kadar dinlendirmede: son üretim balığı %(left)s tarihinde ayrıldı ve "
+"denizdeki saha her üretim döngüsünden sonra en az %(months)s ay üretim balığı olmadan bekler "
+"(akvakulturdriftsforskriften § 40). Yine de oraya balık koymak için aşağıdaki kutuyu işaretleyin."
+
+#, python-format
 msgid "%(size)s bytes"
 msgstr "%(size)s bayt"
 
@@ -2458,6 +2480,12 @@ msgstr ""
 "(%(low)s–%(high)s °C)."
 
 #, python-format
+msgid "%(text)s, before its fallow was over: the last ones left on %(left)s, free from %(free)s"
+msgstr ""
+"%(text)s, dinlendirme süresi bitmeden: sonuncular %(left)s tarihinde ayrıldı, %(free)s tarihinden"
+" itibaren serbest"
+
+#, python-format
 msgid "%(time)s came twice that night (the clocks went back): it was taken as the second, winter time."
 msgstr "O gece saat %(time)s iki kez yaşandı (saatler geri alındı): ikincisi, kış saati olarak alındı."
 
@@ -2624,6 +2652,15 @@ msgid ""
 msgstr ""
 "%(unit)s %(date)s tarihinde boşaltıldı: hemen öncesindeki balık sayısı ve ortalama ağırlık "
 "bildirilir (Mattilsynet’in bu sayıyı mı 0’ı mı istediği teyit edilecek)."
+
+#, python-format
+msgid ""
+"%(unit)s would hold %(fish)s fish on %(date)s, above the %(most)s fish one unit at sea may hold "
+"(akvakulturdriftsforskriften § 47a). Tick the box below to go on anyway."
+msgstr ""
+"%(unit)s biriminde %(date)s tarihinde %(fish)s balık olacak; denizdeki tek bir birimin "
+"tutabileceği %(most)s balığın üzerinde (akvakulturdriftsforskriften § 47a). Yine de devam etmek "
+"için aşağıdaki kutuyu işaretleyin."
 
 #, python-format
 msgid ""
@@ -3195,6 +3232,9 @@ msgstr ""
 "gerekçe ile kapatır. Varsayılan 16 saat; 1 ile 168 arası ve öncesindeki giriş penceresiyle "
 "birlikte en uzun etkin vardiyadan kısa olamaz."
 
+msgid "A closed site keeps its day: change it, or reopen the site."
+msgstr "Kapalı bir saha gününü korur: günü değiştirin veya sahayı yeniden açın."
+
 msgid "A combination is numbered 1 to 9."
 msgstr "Bir kombinasyon 1 ile 9 arasında numaralanır."
 
@@ -3389,6 +3429,11 @@ msgid "A feeder has at most %(num)d calibration."
 msgid_plural "A feeder has at most %(num)d calibrations."
 msgstr[0] "Bir yemleme makinesinin en fazla %(num)d kalibrasyonu olabilir."
 msgstr[1] "Bir yemleme makinesinin en fazla %(num)d kalibrasyonu olabilir."
+
+msgid "A feeder that is not operational is offered last, with its status, when a feeding is entered."
+msgstr ""
+"Çalışır durumda olmayan bir yemleme makinesi, yemleme girilirken durumuyla birlikte en sonda "
+"sunulur."
 
 msgid "A feeding can still be recorded."
 msgstr "Yemleme yine de kaydedilebilir."
@@ -4164,6 +4209,20 @@ msgstr ""
 "Bir simülatör veya test cihazı: değerleri simüle edilmiş olarak işaretlenip saklanır ve hiçbir "
 "yerde kullanılmaz."
 
+msgid "A site at sea stands fallow after a production cycle for (months)"
+msgstr "Denizdeki saha bir üretim döngüsünden sonra dinlendirilir (ay)"
+
+msgid ""
+"A site at sea stands without production fish for at least this many months after its last "
+"production fish left. Fish put there earlier are asked about before they are saved, never "
+"refused. Two months is the law’s least (akvakulturdriftsforskriften § 40); Mattilsynet can decide"
+" a longer or a shorter time for a site. 1 to 24."
+msgstr ""
+"Denizdeki saha, son üretim balığı ayrıldıktan sonra en az bu kadar ay üretim balığı olmadan "
+"bekler. Daha erken konan balıklar kaydedilmeden önce sorulur, hiçbir zaman reddedilmez. İki ay "
+"yasanın en az süresidir (akvakulturdriftsforskriften § 40); Mattilsynet bir saha için daha uzun "
+"veya daha kısa bir süre belirleyebilir. 1 ile 24 arası."
+
 msgid ""
 "A site averages the averages of its units counted that week, every unit weighing the same, and "
 "must stay below the limit: 0.5 adult female lice per fish, 0.2 in the spring weeks "
@@ -4370,6 +4429,13 @@ msgstr ""
 "Tek bir saha ve tek bir tür üzerinde deney: grupları, tekrarları ve her birinin ayrıldığı tanklar"
 " ve günler. Taslak tanklarını ayırır; başlatmak tasarımı sabitler ve rakamlar çiftliğin kendi "
 "kayıtlarından okunur."
+
+msgid ""
+"A unit at sea would hold more fish than one unit may, on a day in confidential work that is not "
+"shared with you. Tick the box below to go on anyway."
+msgstr ""
+"Denizdeki bir birim, sizinle paylaşılmayan gizli bir çalışmadaki bir günde, bir birimin "
+"tutabileceğinden fazla balık tutacak. Yine de devam etmek için aşağıdaki kutuyu işaretleyin."
 
 msgid "A unit becomes active when fish are stocked in it (Operations › Production units)."
 msgstr "Bir birim, içine balık stoklandığında aktif olur (Operasyonlar › Üretim birimleri)."
@@ -5127,6 +5193,9 @@ msgstr "Tüm yükümlülükler"
 
 msgid "All the energy in the feed, in MJ per kg as fed."
 msgstr "Yemdeki tüm enerji, verildiği hâliyle kg başına MJ."
+
+msgid "All the water the site can hold, as its permit or its drawings give it."
+msgstr "Sahanın alabileceği bütün su; izninde veya çizimlerinde verildiği gibi."
 
 msgid "All topics"
 msgstr "Tüm konular"
@@ -9451,6 +9520,13 @@ msgstr "Art arda hata"
 msgid "Fallow"
 msgstr "Dinlendirmede"
 
+#, python-format
+msgid "Fallow of the site: %(said)s"
+msgstr "Sahanın dinlendirilmesi: %(said)s"
+
+msgid "Fallow period"
+msgstr "Dinlendirme"
+
 msgid "Fallow since"
 msgstr "Şu tarihten beri boş"
 
@@ -9963,6 +10039,9 @@ msgstr "Balık sağlığı"
 msgid "Fish held again by a withdrawal"
 msgstr "Arınma süresiyle yeniden tutulan balık"
 
+msgid "Fish in one production unit at sea, at most"
+msgstr "Denizdeki bir üretim biriminde en çok balık"
+
 msgid "Fish injured"
 msgstr "Yaralı balık"
 
@@ -10018,6 +10097,17 @@ msgstr[1] ""
 
 msgid "Fish that stay in the tank when it leaves the experiment, until somebody moves or harvests them:"
 msgstr "Tank deneyden çıktığında, biri taşıyana ya da hasat edene kadar içinde kalan balıklar:"
+
+msgid ""
+"Fish that take a unit at sea above this number are asked about before they are saved: a stocking,"
+" a transfer, a grading, a recount. Never refused: the tick is kept with the operation. Cleaner "
+"fish are not counted. 200,000 is the law’s number (akvakulturdriftsforskriften § 47a); a "
+"dispensation can give another. 1 to 10,000,000."
+msgstr ""
+"Denizdeki bir birimi bu sayının üzerine çıkaran balıklar kaydedilmeden önce sorulur: stoklama, "
+"transfer, boylama, yeniden sayım. Hiçbir zaman reddedilmez: işaret operasyonla birlikte saklanır."
+" Temizleyici balıklar sayılmaz. 200.000 yasanın sayısıdır (akvakulturdriftsforskriften § 47a); "
+"bir muafiyet başka bir sayı verebilir. 1 ile 10.000.000 arası."
 
 msgid "Fish the book still holds beyond the count are then recorded as an unaccounted loss."
 msgstr "Kayıtta sayımın üstünde kalan balıklar o zaman açıklanamayan kayıp olarak kaydedilir."
@@ -10239,15 +10329,6 @@ msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "Kalsit ve aragonit doygunluğu için, 5 ile 44 ‰ arasındaki suda."
 
 msgid ""
-"For the mass balance later: the design or last-known flow of the stream here, and for an outlet "
-"the share of the owner’s outflow that leaves here (a side outlet 90, a bottom drain 10). Nothing "
-"here is measured."
-msgstr ""
-"Sonraki kütle dengesi için: buradaki akımın tasarım veya son bilinen debisi ve bir çıkış için "
-"sahibinin çıkış akımından buradan ayrılan pay (yan çıkış 90, alt tahliye 10). Burada hiçbir şey "
-"ölçülmez."
-
-msgid ""
 "For the oxygen saturation and the CO₂ the air leaves in the water: the pressure of the standard "
 "atmosphere there. Empty is sea level."
 msgstr ""
@@ -10465,6 +10546,9 @@ msgstr "Tabandan kenara kadar."
 msgid "From the plan of %(date)s: it is linked to the plan when it is recorded."
 msgstr "%(date)s planından: kaydedildiğinde plana bağlanır."
 
+msgid "From the start"
+msgstr "Baştan beri"
+
 msgid ""
 "From the store: its amount is what is taken from the store, after saving. Brought for this "
 "treatment: say who supplied it. Not said: the treatment is saved and marked until the paperwork "
@@ -10588,6 +10672,9 @@ msgstr "Bir istemci kimliği girin."
 
 msgid "Give a date from 01.01.1900 to 31.12.2100."
 msgstr "01.01.1900 ile 31.12.2100 arasında bir tarih girin."
+
+msgid "Give a number above 0, or leave it empty."
+msgstr "0’dan büyük bir sayı girin veya boş bırakın."
 
 msgid "Give a start before the end on the site’s clock, a step in seconds and a cursor inside the range."
 msgstr ""
@@ -10734,6 +10821,9 @@ msgstr "Balıklar gelmeden önce verildi"
 
 msgid "Given together with others, combination"
 msgstr "Başkalarıyla birlikte yapıldı, kombinasyon"
+
+msgid "Go above what the unit or its system may hold"
+msgstr "Birimin veya sisteminin tutabileceğinin üzerine çık"
 
 msgid "Go on"
 msgstr "Devam et"
@@ -11693,6 +11783,9 @@ msgstr "Güvenli bölgede · CO₂ sınırına %(margin)s pH"
 msgid "In time"
 msgstr "Zamanında"
 
+msgid "In use since"
+msgstr "Kullanıma başlandığı gün"
+
 msgid "Inactive"
 msgstr "Pasif"
 
@@ -11745,8 +11838,17 @@ msgstr "Enfeksiyöz pankreas nekrozu (IPN)"
 msgid "Infectious salmon anaemia (ISA)"
 msgstr "Enfeksiyöz somon anemisi (ISA)"
 
+msgid "Information only"
+msgstr "Yalnızca bilgi"
+
+msgid "Information only, for whoever sets up the gateway: messages are read over MQTT alone."
+msgstr "Yalnızca bilgi, ağ geçidini kuran kişi için: iletiler yalnızca MQTT üzerinden okunur."
+
 msgid "Information only: nothing is worked out from it."
 msgstr "Yalnızca bilgi: bundan hiçbir şey hesaplanmaz."
+
+msgid "Information only: nothing stops or warns by it."
+msgstr "Yalnızca bilgi: bununla hiçbir şey durdurulmaz veya uyarılmaz."
 
 msgid "Ingest"
 msgstr "Veri alımı"
@@ -11901,8 +12003,13 @@ msgstr "Başladı: bunun yerine son gününü belirleyin. Planladığı günler 
 msgid "It has stock operations: void them first."
 msgstr "Stok işlemleri var: önce onları iptal edin."
 
-msgid "It has stock records on its site: it can only move to a production department of the same site."
-msgstr "Sahasında stok kayıtları var: yalnızca aynı sahanın bir üretim departmanına taşınabilir."
+msgid ""
+"It has stock or water records on its site: it can only move to a production department of the "
+"same site."
+msgstr "Sahasında stok veya su kayıtları var: yalnızca aynı sahanın bir üretim departmanına taşınabilir."
+
+msgid "It has water records on its site: it can only move to a production department of the same site."
+msgstr "Sahasında su kayıtları var: yalnızca aynı sahanın bir üretim departmanına taşınabilir."
 
 #, python-format
 msgid ""
@@ -11966,6 +12073,20 @@ msgstr ""
 
 msgid "It is recorded already with that last day."
 msgstr "Bu son günle zaten kayıtlı."
+
+#, python-format
+msgid "It is the feeder of %(silos)s, on another site: choose another feeder there first."
+msgstr ""
+"Başka bir sahadaki %(silos)s için yemleme makinesidir: önce orada başka bir yemleme makinesi "
+"seçin."
+
+#, python-format
+msgid ""
+"It is the feeder of %(silos)s: choose another feeder there before making it another kind of "
+"equipment."
+msgstr ""
+"%(silos)s için yemleme makinesidir: onu başka tür bir ekipman yapmadan önce orada başka bir "
+"yemleme makinesi seçin."
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Kaynak belirtmeyen tartımın kaynağıdır: saklanır."
@@ -12122,6 +12243,10 @@ msgstr ""
 "Raporları bu günden itibaren zamanı gelmiş olarak listelenir; başka yerde sunuldukları sürece boş"
 " bırakın."
 
+#, python-format
+msgid "Its sampling points are deeper: %(points)s. Change their depth, or make them inactive, first."
+msgstr "Numune noktaları daha derinde: %(points)s. Önce derinliklerini değiştirin veya onları pasif yapın."
+
 msgid "Its site decides which systems and which parent equipment can be chosen."
 msgstr "Hangi sistemlerin ve üst ekipmanın seçilebileceğini bunun sahası belirler."
 
@@ -12139,16 +12264,18 @@ msgid "Its unit belongs to no site, so its feed is drawn from no store."
 msgstr "Birimi hiçbir sahaya ait değil; yemi hiçbir depodan düşülmez."
 
 #, python-format
-msgid "Its units have stock records on %(site)s: restore that site and choose it."
-msgstr "Birimlerinin %(site)s sahasında stok kayıtları var: o sahayı geri yükleyip onu seçin."
+msgid "Its units have stock or water records on %(site)s: restore that site and choose it."
+msgstr "Birimlerinin %(site)s sahasında stok veya su kayıtları var: o sahayı geri yükleyip onu seçin."
 
-msgid "Its units have stock records on their site: the department stays on it."
-msgstr "Birimlerinin sahalarında stok kayıtları var: departman o sahada kalır."
+msgid "Its units have stock or water records on their site: the department stays on it."
+msgstr "Birimlerinin sahalarında stok veya su kayıtları var: departman o sahada kalır."
 
 msgid ""
-"Its units have stock records, and the site they were recorded on is not known: it cannot be put "
-"on another one."
-msgstr "Birimlerinin stok kayıtları var ve kaydedildikleri saha bilinmiyor: başka bir sahaya konamaz."
+"Its units have stock or water records, and the site they were recorded on is not known: it cannot"
+" be put on another one."
+msgstr ""
+"Birimlerinin stok veya su kayıtları var ve bunların kaydedildiği saha bilinmiyor: başka bir "
+"sahaya konamaz."
 
 msgid "Its units have stock records: set its status to Closed instead."
 msgstr "Birimlerinin stok kayıtları var: bunun yerine durumunu Kapalı yapın."
@@ -12575,6 +12702,9 @@ msgstr "Sınır: %(limits)s."
 
 msgid "Limits"
 msgstr "Sınırlar"
+
+msgid "Limits gone past"
+msgstr "Aşılan sınırlar"
 
 msgid "Limits of the fish in the unit"
 msgstr "Birimdeki balıkların sınırları"
@@ -13296,6 +13426,9 @@ msgstr "Diğer"
 msgid "More fish than the book"
 msgstr "Kayıttakinden çok balık"
 
+msgid "More fish than the unit or its system may hold, accepted"
+msgstr "Birimin veya sisteminin tutabileceğinden fazla balık, kabul edildi"
+
 #, python-format
 msgid "More than %(count)d widgets: a card this full is hard to read from a distance."
 msgstr "%(count)d bileşenden fazla: bu kadar dolu bir kart uzaktan zor okunur."
@@ -13679,6 +13812,10 @@ msgstr "Azot"
 
 msgid "No"
 msgstr "Hayır"
+
+#, python-format
+msgid "No %(plural)s match these filters"
+msgstr "Bu filtrelerle eşleşen %(plural)s yok"
 
 #, python-format
 msgid "No %(plural)s match “%(query)s”"
@@ -14627,6 +14764,9 @@ msgstr "Burada bilinmiyor: bu değeri hesaplayan birim sensörleri okunamadı."
 msgid "Not known whether any medicine was given"
 msgstr "İlaç verilip verilmediği bilinmiyor"
 
+msgid "Not known: no production fish that left the site are in the stock records"
+msgstr "Bilinmiyor: stok kayıtlarında sahadan ayrılan üretim balığı yok"
+
 msgid "Not linked to any system"
 msgstr "Hiçbir sisteme bağlı değil"
 
@@ -14712,6 +14852,9 @@ msgstr "Gösterilmiyor: %(why)s."
 
 msgid "Not shown: a unit of it is in confidential work"
 msgstr "Gösterilmiyor: birimlerinden biri gizli çalışmada"
+
+msgid "Not shown: you may not see the fish of all its units."
+msgstr "Gösterilmiyor: tüm birimlerinin balıklarını görme yetkiniz yok."
 
 msgid "Not started yet"
 msgstr "Henüz başlamadı"
@@ -15819,6 +15962,10 @@ msgid "Over since"
 msgstr "Şu andan beri sona erdi"
 
 #, python-format
+msgid "Over since %(free)s: the last production fish left on %(left)s"
+msgstr "%(free)s tarihinden beri bitti: son üretim balığı %(left)s tarihinde ayrıldı"
+
+#, python-format
 msgid "Over the fish’s weight (a scale that spreads the small weights). Between the bands: %(rule)s."
 msgstr "Balık ağırlığına göre (küçük ağırlıkları açan bir ölçek). Bantlar arasında: %(rule)s."
 
@@ -15982,6 +16129,9 @@ msgstr "Üst ekipman"
 
 msgid "Parent system"
 msgstr "Üst sistem"
+
+msgid "Parent systems over time"
+msgstr "Zaman içindeki üst sistemler"
 
 msgid "Part"
 msgstr "Bölüm"
@@ -16500,6 +16650,10 @@ msgstr "Üretim departmanları bir sahayı düzenler; örneğin bir kuluçkahane
 msgid "Production fish"
 msgstr "Üretim balığı"
 
+#, python-format
+msgid "Production fish since %(came)s"
+msgstr "%(came)s tarihinden beri üretim balığı var"
+
 msgid "Production form"
 msgstr "Üretim biçimi"
 
@@ -16636,6 +16790,9 @@ msgstr "Anlık bildirim: mobil uygulama. Anlık bildirim aktarımı bağlanana k
 
 msgid "Put batches of different sizes together"
 msgstr "Farklı boydaki partileri bir araya koy"
+
+msgid "Put fish on the site before its fallow is over"
+msgstr "Dinlendirme süresi bitmeden sahaya balık koy"
 
 msgid "Put the fish in this water"
 msgstr "Balıkları bu suya koy"
@@ -18185,6 +18342,9 @@ msgstr "Hedef belirle"
 msgid "Set targets on Production plans"
 msgstr "Hedefleri Üretim planlarında belirleyin"
 
+msgid "Set the status to Closed; the site stays open until that day."
+msgstr "Durumu Kapalı yapın; saha o güne kadar açık kalır."
+
 msgid "Settings"
 msgstr "Ayarlar"
 
@@ -18433,6 +18593,9 @@ msgstr "Tesis · kalem"
 
 msgid "Sites"
 msgstr "Sahalar"
+
+msgid "Sites at sea"
+msgstr "Denizdeki sahalar"
 
 msgid "Sites served"
 msgstr "Hizmet verilen sahalar"
@@ -18872,9 +19035,6 @@ msgstr "Ertelemesinden sonra hâlâ açık (açılış %(opened)s): %(summary)s"
 msgid "Stock"
 msgstr "Stok"
 
-msgid "Stock above the max density or biomass"
-msgstr "Azami yoğunluğun veya biyokütlenin üstünde stokla"
-
 msgid "Stock another batch"
 msgstr "Başka bir parti stokla"
 
@@ -18920,6 +19080,9 @@ msgstr "Dolu"
 
 msgid "Stocked and empty"
 msgstr "Dolu ve boş"
+
+msgid "Stocked before the site’s fallow was over, accepted"
+msgstr "Sahanın dinlendirme süresi bitmeden balık kondu, kabul edildi"
 
 msgid "Stocked on"
 msgstr "Stoklama tarihi"
@@ -19175,6 +19338,9 @@ msgstr "Sistemler ve tanklar"
 
 msgid "Systems by status"
 msgstr "Duruma göre sistemler"
+
+msgid "Systems over time"
+msgstr "Zaman içindeki sistemler"
 
 msgid "TAN"
 msgstr "TAN"
@@ -20042,6 +20208,13 @@ msgstr "Tasarımda tank yerleştirilecek tekrar yok."
 msgid "The design has one group: there is nothing to compare it with."
 msgstr "Tasarımda tek grup var: onu karşılaştıracak bir şey yok."
 
+msgid ""
+"The design or last-known flow of the stream here, and for an outlet the share of the owner’s "
+"outflow that leaves here (a side outlet 90, a bottom drain 10): typed, not measured."
+msgstr ""
+"Buradaki akımın tasarım veya son bilinen debisi ve bir çıkış için sahibinin çıkış suyundan "
+"buradan çıkan payı (yan çıkış 90, dip gideri 10): elle girilir, ölçülmez."
+
 #, python-format
 msgid "The device clock is ahead by %(minutes)d min."
 msgstr "Cihaz saati %(minutes)d dk ileride."
@@ -20857,8 +21030,8 @@ msgid ""
 "The mg/L and the %% disagree by more than %(limit)s %% at this temperature and salinity: check "
 "the meter’s settings."
 msgstr ""
-"Bu sıcaklık ve tuzlulukta mg/L ile %% arasında %%%(limit)s’dan fazla fark var: ölçerin ayarlarını"
-" kontrol edin."
+"Bu sıcaklık ve tuzlulukta mg/L ile %% arasındaki fark izin verilenden (%%%(limit)s) fazla: "
+"ölçerin ayarlarını kontrol edin."
 
 msgid "The middle point"
 msgstr "Orta nokta"
@@ -21414,6 +21587,13 @@ msgstr ""
 "%(tank)s rasyonu %(first)s ile %(last)s arasında %(actual)s protokolünü izliyor, oysa grubunun "
 "yemi %(protocol)s."
 
+msgid ""
+"The rations of a day gone by read the temperature through the system it was nested in that day. A"
+" change made before the changes were kept here is not in the list."
+msgstr ""
+"Geçmiş bir günün rasyonu, sıcaklığı sistemin o gün altında olduğu sistemden okur. Değişiklikler "
+"burada tutulmaya başlamadan önce yapılan bir değişiklik listede yoktur."
+
 msgid "The reason is too long."
 msgstr "Gerekçe çok uzun."
 
@@ -21716,6 +21896,14 @@ msgstr ""
 msgid "The silo is filled automatically."
 msgstr "Silo otomatik olarak doldurulur."
 
+msgid ""
+"The site has not stood fallow long enough since its last production fish left. The days are not "
+"shown: you may not see the fish of all its units. Tick the box below to put fish there anyway."
+msgstr ""
+"Saha, son üretim balığı ayrıldığından beri yeterince uzun dinlendirilmedi. Günler gösterilmiyor: "
+"tüm birimlerinin balıklarını görme yetkiniz yok. Yine de oraya balık koymak için aşağıdaki kutuyu"
+" işaretleyin."
+
 #, python-format
 msgid "The site has units numbered %(numbers)s already."
 msgstr "Sahada zaten %(numbers)s numaralı birimler var."
@@ -21906,10 +22094,11 @@ msgstr "Sistem, üretim departmanından başka bir sahada."
 msgid ""
 "The systems it serves, on the site of its production department: at least one, and one of them "
 "its primary system. Criticality is how much the system depends on it, from 1 (little) to 5 "
-"(completely)."
+"(completely). Role and criticality are information only: nothing stops or warns by them."
 msgstr ""
 "Hizmet ettiği sistemler, üretim departmanının sahasında: en az biri ve bunlardan biri birincil "
-"sistemi. Kritiklik, sistemin ona ne kadar bağlı olduğudur: 1 (az) ile 5 (tamamen) arası."
+"sistemi. Kritiklik, sistemin ona ne kadar bağlı olduğudur: 1 (az) ile 5 (tamamen) arası. Rol ve "
+"kritiklik yalnızca bilgidir: bunlarla hiçbir şey durdurulmaz veya uyarılmaz."
 
 msgid "The table shows one day a week and the last day; the file has every day."
 msgstr "Tablo haftada bir günü ve son günü gösterir; dosyada her gün vardır."
@@ -22145,11 +22334,13 @@ msgstr ""
 "önceki günler için."
 
 msgid ""
-"The unit will hold more fish than its max density allows, or its system more than its max "
-"biomass. Tick it only when that is meant, e.g. for a few days before a split."
+"The unit will hold more fish than its max density allows or than one unit at sea may hold, or its"
+" system more than its max biomass. Tick it only when that is meant, e.g. for a few days before a "
+"split."
 msgstr ""
-"Birim azami yoğunluğunun izin verdiğinden, veya sistemi azami biyokütlesinden daha fazla balık "
-"tutacak. Yalnızca bu bilerek yapılıyorsa işaretleyin, örneğin bölmeden önceki birkaç gün için."
+"Birim, azami yoğunluğunun izin verdiğinden veya denizdeki tek bir birimin tutabileceğinden, ya da"
+" sistemi azami biyokütlesinden fazla balık tutacak. Yalnızca bu bilerek yapılıyorsa işaretleyin, "
+"örneğin bölmeden önceki birkaç gün için."
 
 #, python-format
 msgid "The units take %(placed)s fish, but %(count)s arrive: the split must add up."
@@ -22287,6 +22478,13 @@ msgid ""
 msgstr ""
 "%(unit)s biriminin suyu “%(water)s” ve %(species)s bunun için işaretli değil (Türler: "
 "%(marked)s). Birimi ve balığı kontrol edin veya devam etmek için aşağıdaki kutuyu işaretleyin."
+
+msgid ""
+"The water of a day gone by is read from the system the unit was in that day. A move made before "
+"the moves were kept here is not in the list."
+msgstr ""
+"Geçmiş bir günün suyu, birimin o gün içinde olduğu sistemden okunur. Taşınmalar burada tutulmaya "
+"başlamadan önce yapılan bir taşınma listede yoktur."
 
 msgid ""
 "The water of the units it applies to. A row for a unit’s water type wins over the row for any "
@@ -23219,6 +23417,13 @@ msgid "Tick at least one weekday."
 msgstr "En az bir hafta günü işaretleyin."
 
 msgid ""
+"Tick it only when Mattilsynet has allowed a shorter fallow for this site, or when these fish "
+"belong to the production cycle that was there. The tick is kept with the operation."
+msgstr ""
+"Yalnızca Mattilsynet bu saha için daha kısa bir dinlendirmeye izin verdiyse veya bu balıklar "
+"oradaki üretim döngüsüne aitse işaretleyin. İşaret operasyonla birlikte saklanır."
+
+msgid ""
 "Tick it only when Mattilsynet has allowed it. Going on is stored with the operation and logged as"
 " critical."
 msgstr ""
@@ -23698,6 +23903,10 @@ msgstr ""
 "%(unit)s birimi: %(species)s balıklarının başlangıçtaki sayısı ve ayın kayıtları sonundaki sayıya"
 " uymuyor: işlemlerine bakın."
 
+#, python-format
+msgid "Unit at sea: %(said)s"
+msgstr "Denizdeki birim: %(said)s"
+
 msgid "Unit cost"
 msgstr "Birim maliyet"
 
@@ -23785,6 +23994,10 @@ msgstr ""
 
 msgid "Until"
 msgstr "Bitiş"
+
+#, python-format
+msgid "Until %(free)s at the earliest: the last production fish left on %(left)s"
+msgstr "En erken %(free)s tarihine kadar: son üretim balığı %(left)s tarihinde ayrıldı"
 
 #, python-format
 msgid ""
@@ -24980,6 +25193,15 @@ msgstr "Doğadan yakalandı"
 
 msgid "Winter ulcer"
 msgstr "Kış ülseri"
+
+msgid ""
+"With the status Closed: the first day the site takes no fish; until that day it is open. If fish "
+"came in on the day it closes, close it from the next day. Left empty, it is closed from today. "
+"Reopened, it has none."
+msgstr ""
+"Durum Kapalı iken: sahanın balık almadığı ilk gün; o güne kadar açıktır. Kapandığı gün balık "
+"geldiyse ertesi günden kapatın. Boş bırakılırsa bugünden kapalıdır. Yeniden açılırsa böyle bir "
+"günü olmaz."
 
 msgid ""
 "With “Yes”: the last day it was given, as the supplier’s papers say. The withdrawal counts from "

@@ -24,6 +24,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from django.db.models import Count, F, IntegerField, Max, Min, Q, Sum, Value
+from django.db.models.functions import Coalesce
 
 from core import sealing
 from farm.models import Batch, Site, StockMovement, StockOperation, Tank
@@ -193,6 +194,22 @@ def arrivals(batch_ids):
             first, units = found.get(batch_id, (day, set()))
             found[batch_id] = (min(first, day), units | {unit_id})
     return found
+
+
+def production_changes(site_ids):
+    """{site id: [(day, order, operation id, production fish more or fewer)]} of the live operations that changed how many
+    production fish a site holds, in the ledger's order (the day, then the place in it, as `ledger` reads it): every line, as
+    stored, since a day worked out from some of them is a wrong day. Fish taken over with an opening balance are there from
+    the day they were stocked. What a site's fallow is worked out from (farm/stock/at_sea.py)."""
+    site, found = 'unit__production_department__site', {}
+    with sealing.system('the stock: when a site held production fish, as stored'):
+        rows = list(live_lines().filter(**{f'{site}__in': list(site_ids)}, batch__species__cleaner_fish_type='').order_by()
+                    .values_list(site, 'operation', 'operation__date', 'operation__opening_balance', 'batch__input_date')
+                    .annotate(fish=Sum('count_delta'),
+                              order=Coalesce('operation__place', Min('pk'), output_field=IntegerField())).exclude(fish=0))
+    for site_id, operation, day, opening, stocked_on, fish, order in rows:
+        found.setdefault(site_id, []).append((stocked_on if opening is not None else day, order, operation, fish))
+    return {site_id: sorted(events, key=lambda event: event[:2]) for site_id, events in found.items()}
 
 
 def naming_event(event):

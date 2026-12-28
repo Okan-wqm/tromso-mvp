@@ -70,9 +70,11 @@ class NoMaximumBelowTheMinimumTests(PlanTimeCase):
 
 
 class StartingMaximaTests(TestCase):
-    """0064's seeding, run again on the rules as a farm may have them (the maxima cleared first, as before 0064)."""
+    """0064's seeding, run again on the rules as a farm may have them (the maxima cleared first, as before 0064, and the
+    BIM guide's year as it was then, before 0085)."""
 
     def setUp(self):
+        import_module('farm.migrations.0085_bim_guide_of_2022').backwards(apps, None)
         HandlingRule.objects.update(max_fasting_hours=None)
 
     def seed(self):

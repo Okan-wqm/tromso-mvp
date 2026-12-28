@@ -20,7 +20,7 @@ from ..stock import services
 from .test_stock import StockTestCase, make_unit
 
 MODAL = {'X-Modal': '1'}
-LABEL = 'Above the max density or the system’s max biomass, accepted'
+LABEL = 'More fish than the unit or its system may hold, accepted'
 
 
 class LoopCase(StockTestCase):
@@ -52,7 +52,7 @@ class SystemOverTests(LoopCase):
         self.assertEqual(said, f'System Loop one would hold 160 kg on {services.shown_date(self.day(2))}, above its max '
                                'biomass of 150 kg. Tick the box below to go on anyway.')
         entry = AuditLog.objects.filter(entity_type='stock operation', action='create').latest('created_at')
-        self.assertEqual((entry.changes[LABEL], entry.severity), ([None, 'Yes'], 'critical'))
+        self.assertEqual((entry.changes[LABEL], entry.severity), ([None, {'msgid': 'Yes'}], 'critical'))
 
     def test_the_fish_of_a_system_nested_in_the_loop_count_too(self):
         said, _done = self.asks(self.stock, unit=self.t3, count=501, weight='100', days_ago=2)

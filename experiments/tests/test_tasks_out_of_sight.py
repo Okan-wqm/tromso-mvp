@@ -26,8 +26,9 @@ class SealedPlaceTestCase(TestCase):
     def setUpTestData(cls):
         world.build_open(cls)
         world.build_sealed(cls, mixed=False)
+        planner = role('task planner', *SUPERVISOR)
         for user in (cls.staff, cls.lead):
-            user.groups.add(role('task planner', *SUPERVISOR))
+            user.groups.add(planner)
         cls.sealed_tank = cls.sealed_tanks[2]
 
     def said(self, response):
@@ -36,7 +37,7 @@ class SealedPlaceTestCase(TestCase):
     def save(self, user, url, data):
         self.client.force_login(user)
         response = self.client.post(url, data, follow=True)
-        self.assertNotIn('form', response.context, 'the save was refused')
+        self.assertTrue(response.redirect_chain, 'the save was refused')
         return self.said(response)
 
     def add_series(self, user, place, people, title='Oxygen round'):

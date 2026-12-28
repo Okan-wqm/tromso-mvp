@@ -4,6 +4,7 @@ from django.template.defaultfilters import filesizeformat
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.crud import TabbedForm, tab_fields
+from farm.forms.species import say_deleted_species
 
 from .. import citation
 from ..models import Document, EntryStatus
@@ -14,14 +15,6 @@ DOCUMENT_FORM_TABS = [
     ('content', _('Content'), ['abstract', 'language', 'topics', 'species']),
     ('file', _('File'), ['file']),
 ]
-
-
-def say_deleted_species(form):
-    """Names, at the species field of a stored record's form, the deleted species the record is still linked to: the field
-    cannot offer them, and a save keeps them."""
-    note = form.instance.deleted_species_note()
-    if note:
-        form.fields['species'].help_text = f'{form.fields["species"].help_text} {note}'
 
 
 class DocumentFileInput(forms.ClearableFileInput):

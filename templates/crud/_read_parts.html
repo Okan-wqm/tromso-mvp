@@ -3,7 +3,7 @@
   {% for block in part.blocks %}
   {% if block.label %}<h3 class="drawer-subhead">{{ block.label }}</h3>{% endif %}
   {% if block.facts %}<dl class="facts">
-    {% for fact in block.facts %}<div><dt>{{ fact.label }}</dt><dd>{% include "crud/_read_value.html" with value=fact.value %}</dd></div>
+    {% for fact in block.facts %}<div><dt>{{ fact.label }}</dt><dd>{% include "crud/_read_value.html" with value=fact.value %}{% if fact.note %} <span class="muted">{{ fact.note }}</span>{% endif %}</dd></div>
     {% endfor %}</dl>{% endif %}
   {% if block.table %}{% if block.table.rows %}<div class="ui-table-wrap"><table class="ui-table">
     <thead><tr>{% for column in block.table.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>

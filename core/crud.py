@@ -55,7 +55,7 @@ from .find import matching
 from .models import AuditedModel, AuditLog, EntryKey, violated_constraint
 from .people import SAME_NAME
 from .softdelete import plan_delete
-from .ui import is_next
+from .ui import PARAM as LOOK, is_next
 from .widgets import NONE
 
 
@@ -177,6 +177,8 @@ class BoundedModelForm(forms.ModelForm):
 
 # What the form says of a column nothing works with (the data map's `information`, `information_columns`).
 INFORMATION = gettext_lazy('Information only: nothing is worked out from it.')
+# What a form says of a column a list shows or a check reads, and that no rule follows (`TabbedForm.words_only`).
+NO_RULE = gettext_lazy('Information only: nothing stops or warns by it.')
 
 
 def information_columns(model):
@@ -207,12 +209,17 @@ class TabbedForm(BoundedModelForm):
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
     (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
 
+    A box that looks like a rule and is only words says so: a column nothing works with (the data map's `information`), and
+    one its tab lists or checks and nothing stops or warns by, named here with its sentence (`words_only`). The read page
+    notes both (`is_words_only`).
+
     An edit form carries the record's version; a record that has none (Django's own accounts and roles) carries the
     `mark()` of what the form showed instead (SHOWN)."""
 
     tabs = []
     fixed_after_creation = ()
     refresh_on = ()
+    words_only = {}
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
     def __init__(self, *args, draft=None, **kwargs):
@@ -225,9 +232,8 @@ class TabbedForm(BoundedModelForm):
             for name in self.fixed_after_creation:
                 self.fields[name].disabled = True
                 self.fields[name].required = False
-        for name in information_columns(self._meta.model) & self.fields.keys():
-            field = self.fields[name]
-            field.help_text = format_lazy('{} {}', field.help_text, INFORMATION) if field.help_text else INFORMATION
+        for name, field in self.fields.items():
+            field.help_text = self.informed(name, field.help_text)
         if not any(f.name == 'version' for f in self._meta.model._meta.fields):
             del self.fields['version']
         elif not self.instance._state.adding and not self.is_bound:
@@ -263,6 +269,18 @@ class TabbedForm(BoundedModelForm):
             return self.fields[name].clean(self[name].value())
         except ValidationError:
             return None
+
+    def informed(self, name, text):
+        """A field's help, with "Information only" after it when it is only words; also for a form that words its help itself
+        (a unit's measures)."""
+        if not self.is_words_only(name):
+            return text
+        said = self.words_only.get(name, INFORMATION)
+        return format_lazy('{} {}', text, said) if text else said
+
+    @classmethod
+    def is_words_only(cls, name):
+        return name in cls.words_only or name in information_columns(cls._meta.model)
 
     def clean(self):
         cleaned = super().clean()
@@ -790,6 +808,15 @@ class Resource:
         return objects, {}
 
     @classmethod
+    def filtered_out(cls, request, everything):
+        """Whether a list without a row is empty by what its address chose (a filter, a tab) and not because there is nothing
+        of its kind yet (FAC-9: a filter nothing matched said "No units yet"). `everything`: the list before the search and
+        the filters, as the person may reach it."""
+        if not any(value for key, value in request.GET.items() if key not in ('q', 'page', LOOK)):
+            return False
+        return everything.exists() if isinstance(everything, models.QuerySet) else bool(everything)
+
+    @classmethod
     def list_filters(cls, view, context):
         """The list's filters in the new look (core.listprops.choice), from the values `filter_list` put in `context`."""
         return []
@@ -932,14 +959,16 @@ class ListView(ResourceView):
             # A tab whose list is not a queryset (a union of two kinds, a week) narrows it to the rows the person may
             # reach in its own read; it cannot be narrowed afterwards.
             objects = self.resource.scoped(request, objects)
+        everything = objects
         if query:
             objects = self.resource.search(objects, query)
         objects, filters = self.resource.filter_list(request, objects)
-        if isinstance(objects, models.QuerySet) and not objects.ordered:
-            # A filter that counts with a GROUP BY drops the model's ordering (Django leaves Meta.ordering
-            # out of such queries); the list is read and paged in it all the same, the key last. (A tab that
-            # returns a list, e.g. in tree order, has put it in its order itself.)
-            objects = objects.order_by(*self.resource.model._meta.ordering, 'pk')
+        if isinstance(objects, models.QuerySet):
+            # Always in its own order or the model's, the key last: rows that tie would else be put in any order, another
+            # one on each page (a row twice, another never), and a filter that counts with a GROUP BY drops the model's
+            # ordering (Django leaves Meta.ordering out of such queries). A tab that returns a list, e.g. in tree order,
+            # has put it in its order itself.
+            objects = objects.order_by(*(objects.query.order_by or self.resource.model._meta.ordering), 'pk')
         page = None
         if self.resource.page_size:
             # Paged on the server, after the search and the filters; the page links keep both.
@@ -949,6 +978,7 @@ class ListView(ResourceView):
         kept.pop('page', None)
         # What a new search keeps, as pairs: a template's `request.GET.items` is the parameter named items, if one is given.
         context = self.context(objects=objects, query=query, page=page, pager_query=kept.urlencode(),
+                               filtered_out=not objects and self.resource.filtered_out(request, everything),
                                kept=[(key, value) for key, values in kept.lists() if key != 'q' for value in values], **filters)
         if self.resource.list_rows is not None and is_next(request):
             # The new look's list page (core/listprops.py): the same rows, read by the same view, drawn by the island.

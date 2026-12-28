@@ -130,7 +130,8 @@ def make_unit(code, department, kind='tank', status=Status.PREPARING, **fields):
                  'max_density_kg_m3': 50},
         'pond': {'pond_type': 'earthen', 'surface_area_m2': 1000, 'depth': Decimal('1.5'), 'max_density_kg_m3': 2},
     }[kind]
-    water = 'saltwater' if department.site.type == 'sea_cage' else 'freshwater'          # the water a sea site's units hold
+    at_sea = department.site is not None and department.site.type == 'sea_cage'
+    water = 'saltwater' if at_sea else 'freshwater'                 # the water a sea site's units hold
     unit = Tank.objects.create(name=f'Unit {code}', code=code, kind=kind, production_department=department,
                                status=status, **{**measures, 'water_type': water, **fields})
     unit.refresh_from_db()
@@ -1144,7 +1145,7 @@ class SiteHistoryTests(StockTestCase):
         with self.assertRaises(ValidationError) as caught:
             unit.full_clean()
         self.assertEqual(caught.exception.message_dict['production_department'],
-                         ['It has stock records on its site: it can only move to a production department of the same '
+                         ['It has stock or water records on its site: it can only move to a production department of the same '
                           'site.'])
         unit.production_department = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
         unit.full_clean()                                         # another department of the same site is fine
@@ -1159,7 +1160,7 @@ class SiteHistoryTests(StockTestCase):
         with self.assertRaises(ValidationError) as caught:
             self.hall.full_clean()
         self.assertEqual(caught.exception.message_dict['site'],
-                         ['Its units have stock records on their site: the department stays on it.'])
+                         ['Its units have stock or water records on their site: the department stays on it.'])
         empty = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
         make_unit('T-09', empty)
         empty.site = self.tromso

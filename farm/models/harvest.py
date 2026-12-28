@@ -19,7 +19,7 @@ from core.models import ActiveManager, AuditedModel, SealedManager
 from core.sealing import SealedMixin
 from core.softdelete import held, protected
 
-from .species import Species
+from .species import Species, SpeciesLinked
 from .stock import PRODUCTION_CULL_REASONS, Batch, MovementKind, OperationKind, StockOperation
 from .supplier import Supplier, SupplierLink, SupplyCategory
 from .tank import Tank
@@ -70,7 +70,7 @@ def _coordinates(prefix):
     ]
 
 
-class SlaughterFacility(AuditedModel):
+class SlaughterFacility(SpeciesLinked, AuditedModel):
     """A slaughterhouse harvested fish go to: its name, Mattilsynet's approval number, where it is, the
     species it takes and its operator. Source table: regulatory.slaughter_facilities.
 
@@ -91,7 +91,9 @@ class SlaughterFacility(AuditedModel):
         kept=ngettext_lazy('It operates %(count)d slaughter facility: keep “%(category)s” ticked.',
                            'It operates %(count)d slaughter facilities: keep “%(category)s” ticked.', 'count'),
     )
-    # A deleted species keeps its link rows: the link comes back with the species (core.softdelete).
+    # A deleted species keeps its link rows: the link comes back with the species (core.softdelete). Until then the facility
+    # is still one of that species alone, never of every species: read by `linked_species`, not `species.all()`, which leaves
+    # the deleted ones out (FAC-5).
     species = models.ManyToManyField(Species, blank=True, related_name='slaughter_facilities',
                                      db_table='slaughter_facility_species', verbose_name=_('Species it takes'))
     address = models.CharField(_('Address'), max_length=255, blank=True)

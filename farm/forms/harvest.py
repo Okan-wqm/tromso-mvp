@@ -13,10 +13,12 @@ from core.widgets import DependentSelect
 from ..handling import check
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
+from ..models.species import with_linked_species
 from ..models.stock import on_a_closed_site, on_an_open_site
 from ..stock import read as stock_read
 from ..stock.dates import local_today, shown_date
 from ..stock.services import refuse_withheld
+from .species import say_deleted_species
 from .stock import DATE, DECIMAL, TransportChoice, transport_suppliers
 
 
@@ -70,6 +72,8 @@ class SlaughterFacilityForm(TabbedForm):
         super().__init__(*args, **kwargs)
         self.fields['operator'].empty_label = _('None')
         self.fields['species'].queryset = Species.objects.order_by('common_name')
+        if not self.instance._state.adding:
+            say_deleted_species(self)
 
     def clean_approval_number(self):
         return self.cleaned_data['approval_number'].strip().upper()
@@ -206,8 +210,8 @@ class HandlingPlanItemForm(TabbedForm):
             self.fields['facility'].required = True
             self.fields['facility'].empty_label = _('Select a slaughter facility')
             takes = {}
-            for facility in self.fields['facility'].queryset.prefetch_related('species'):
-                species = {each.pk for each in facility.species.all()}
+            for facility in with_linked_species(self.fields['facility'].queryset):
+                species = {each.pk for each in facility.linked_species}         # a deleted one still limits it (FAC-5)
                 takes[str(facility.pk)] = [str(batch.pk) for batch in batches
                                            if not species or batch.species_id in species]
             DependentSelect.apply(self.fields['facility'], 'batch', takes)
@@ -232,12 +236,12 @@ class HandlingPlanItemForm(TabbedForm):
         if not self.is_bound and item._state.adding and item.date is None and 'date' not in self.initial:
             today = local_today(unit) if unit is not None else local_today()
             earliest = check.earliest(unit, batch) if harvest and batch is not None else None
+            if earliest is not None:
+                said.append(earliest.text())            # '' when they were fed and nothing holds them
             if earliest is None or not earliest.decides:
                 self.initial['date'] = today
-            else:
-                said.append(earliest.text())
-                if earliest.day is not None:
-                    self.initial['date'] = max(earliest.day, today)
+            elif earliest.day is not None:
+                self.initial['date'] = max(earliest.day, today)
         day = self.current('date')
         if harvest and day is not None:
             said.append(check.plan_text(unit, day))

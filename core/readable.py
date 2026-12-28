@@ -10,7 +10,8 @@ said as "–", never left out: what nobody filled in is seen too. Records of a c
 page keeps them out, by the managers the form and the row lists read through (core.sealing).
 
 A tab whose field has no value to say in one line (a card template's layout) words it itself (Resource.read_words), and
-one that keeps more than its form shows (a feeding protocol's table) adds it as a part (Resource.read_parts)."""
+one that keeps more than its form shows (a feeding protocol's table) adds it as a part (Resource.read_parts). A figure
+nothing works with says "Information only" beside it, as its box on the form does (core.crud.TabbedForm.is_words_only)."""
 from decimal import Decimal
 
 from django import forms
@@ -143,7 +144,8 @@ def telephone(text):
 
 
 def facts(bounds, private=(), words=None):
-    """[{'label', 'value'}] of fields: a private one filled says "Private text", one the tab words itself its words."""
+    """[{'label', 'value', 'note'}] of fields: a private one filled says "Private text", one the tab words itself its
+    words; one nothing works with is noted so."""
     found = []
     for bound in bounds:
         if words and bound.name in words:
@@ -155,7 +157,8 @@ def facts(bounds, private=(), words=None):
             continue
         if bound.name in private and not said['empty']:
             said = value(_('Private text'))
-        found.append({'label': str(bound.label), 'value': said})
+        only = not said['empty'] and hasattr(bound.form, 'is_words_only') and bound.form.is_words_only(bound.name)
+        found.append({'label': str(bound.label), 'value': said, 'note': _('Information only') if only else ''})
     return found
 
 

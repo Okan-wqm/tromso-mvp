@@ -9,6 +9,14 @@ from .. import species_catalog
 from ..models import Species
 from ..models.species import normalise_scientific_name
 
+def say_deleted_species(form):
+    """Names, at the species field of a stored record's form, the deleted species the record is still linked to: the field
+    cannot offer them, and a save keeps them."""
+    note = form.instance.deleted_species_note()
+    if note:
+        form.fields['species'].help_text = f'{form.fields["species"].help_text} {note}'
+
+
 SPECIES_FORM_TABS = [
     ('basic', _('Basic info'), ['common_name', 'local_name', 'scientific_name', 'code', 'description']),
     ('classification', _('Classification'), [

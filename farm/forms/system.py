@@ -1,7 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from core.crud import CodedFormMixin, TabbedForm
+from core.crud import NO_RULE, CodedFormMixin, TabbedForm
 from core.widgets import DependentSelect
 
 from ..models import ProductionDepartment, Site, System
@@ -16,6 +16,7 @@ class SystemForm(MovesLoop, CodedFormMixin, TabbedForm):
     fixed_after_creation = ('site',)
     refresh_on = ('type',)
     loop_link = 'parent'
+    words_only = {'status': NO_RULE}
 
     loop_moved_at, loop_corrected = moved_at_field(), corrected_field()
 

@@ -19,9 +19,11 @@ from .. import withdrawal_gate
 from ..feeding import services as feeding_services
 from ..handling import check
 from ..health import withdrawal
-from ..models import Feed, MedicineWithdrawal, WithdrawalAcknowledgement
-from .helpers import correction_window, going_on, may_record, minimum_withdrawal, role, rows_data
+from ..models import Feed, MedicineWithdrawal, WaterMeasurement, WithdrawalAcknowledgement
+from ..stock import services as stock_services
+from .helpers import correction_window, going_on, may_record, minimum_withdrawal, point_of, role, rows_data
 from .test_health import HealthTestCase
+from .test_stock import make_unit
 
 
 class MinimumTestCase(HealthTestCase):
@@ -32,9 +34,9 @@ class MinimumTestCase(HealthTestCase):
         with correction_window(3650):
             self.o = self.stock(self.t2, count=3000, days_ago=400)
 
-    def water(self, value, first=399, last=1):
+    def water(self, value, first=399, last=1, unit=None):
         for days_ago in range(last, first + 1):
-            self.temperature(self.t2, days_ago, value)
+            self.temperature(unit or self.t2, days_ago, value)
 
     def course(self, days_ago, medicine=None):
         with correction_window(3650):
@@ -63,6 +65,24 @@ class UnknownEndTests(MinimumTestCase):
         self.assertIn('Until it is entered the fish are held for 180 days and for at least 500 degree-days, which they reach '
                       f'about {self.day(-51):%d.%m.%Y}.', text)
         self.assertIn('Days counted: 199 days from water samples', text)
+
+    def test_the_coldest_unit_the_fish_are_in_counts_so_that_unit_is_not_deleted_meanwhile(self):
+        # 300 of the batch were moved to T-03 before the course: never treated, held by nothing, and its water counts for
+        # the same batch (rule 3), as in every withdrawal in degree-days
+        t3 = make_unit('T-03', self.hall)
+        with correction_window(3650):
+            stock_services.record_transfer(self.user, source=self.t2, batch=self.o, day=self.day(300), legs=[(t3, 300)],
+                                           reason='density')
+        self.water('10')
+        self.water('10', unit=t3)
+        self.course(200)                                       # 199 days of 10 °C and the 180 days: both are over
+        self.assertEqual((self.held(self.t2), t3.withdrawal_blockers()), ([], []))
+        with withdrawal_gate.opened('test fixture: the unit was colder'):
+            WaterMeasurement.objects.filter(point=point_of(t3)).update(temperature_c=Decimal(2))
+        [held] = self.held(self.t2)
+        self.assertEqual((held.until, held.gives_up), (None, self.day(-51)))
+        self.assertEqual(self.held(t3), [])
+        self.assertIn(self.o.code, ' '.join(t3.withdrawal_blockers()))
 
     def test_in_warmer_water_the_days_decide_as_they_did(self):
         self.water('10')

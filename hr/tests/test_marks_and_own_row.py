@@ -60,9 +60,11 @@ class OnesOwnRowTests(PlanCase):
         mine = AttendanceRecord.objects.create(employee=self.me, clock_in=at(WED, 6), clock_out=at(WED, 11), via='self')
         theirs = AttendanceRecord.objects.create(employee=self.person, clock_in=at(WED, 6), clock_out=at(WED, 11), via='self')
         page = self.client.get(reverse('hr:production_attendancerecord_list')).content.decode()
+        link = lambda name, record: f'href="{reverse(f"hr:production_attendancerecord_{name}", args=[record.pk])}"'  # noqa: E731
         for name in ('edit', 'delete'):
-            self.assertNotIn(reverse(f'hr:production_attendancerecord_{name}', args=[mine.pk]), page)
-            self.assertIn(reverse(f'hr:production_attendancerecord_{name}', args=[theirs.pk]), page)
+            self.assertNotIn(link(name, mine), page)
+            self.assertIn(link(name, theirs), page)
+        self.assertIn(link('detail', mine), page)                 # it opens its read page, never the form
 
 
 class NamedByItsClockTests(PlanCase):

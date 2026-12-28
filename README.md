@@ -9938,7 +9938,9 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
   silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
   waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
   Bodies and pages wait in spaces of their own in the proxy's memory (160 and 64 MB). A library file waits nowhere: the
-  proxy reads it from the uploads' volume, which it cannot write;
+  proxy reads it from the uploads' volume, which it cannot write. How many connections one address may hold open at all is
+  the host's firewall's to say (500, `PROXY_CONNECTIONS_PER_ADDRESS`, `deploy/scripts/docker-user-rules.sh`,
+  docs/ops/install.md has the count);
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).

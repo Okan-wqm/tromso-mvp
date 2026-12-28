@@ -70,7 +70,7 @@ The sign-in page faces the internet with a password as its only factor. The rele
 `farm.env` says `PUBLIC_ACCESS_ACCEPTED=1`. It cannot see a provider that forwards a public address to the server's own
 private one: the `nmap` check below does. If ever chosen: `PUBLIC_ACCESS_ACCEPTED=1` with the reason in the farm's
 record, Let's Encrypt (DNS-01), the
-proxy's rate limits, `PROXY_ADMIN_ALLOW` left at 127.0.0.1/32, and an allowlist of the farm's fixed addresses in the
+proxy's rate limits and the firewall's of connections per address (`PROXY_CONNECTIONS_PER_ADDRESS`), `PROXY_ADMIN_ALLOW` left at 127.0.0.1/32, and an allowlist of the farm's fixed addresses in the
 `DOCKER-USER` chain (ufw does not see published ports: [install.md](install.md)).
 
 ## Sensors: MQTT over TLS inside the VPN

@@ -1,11 +1,12 @@
 """The go-live package's files hold together (deploy/, docker/testrunner.Dockerfile stage `web`, docs/ops/): the
 production image holds every application, every image a server runs is pinned by digest, and no secret is in the
 repository. What the files do is proved by the production stack's workflow (.github/workflows/go-live-stack.yml)."""
+import os
 import re
 import subprocess
 import sys
-import threading
 import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -187,7 +188,6 @@ class SlowConnectionTests(SimpleTestCase):
             self.assertIn('error_page 429 @busy;', self.locations[location])
 
 
-class ProxyAddressTests(SimpleTestCase):
 class UploadedFileTests(SimpleTestCase):
     """An uploaded file is sent by the proxy from the uploads' volume, once the application has checked who asks and names
     it (core/sendfile.py): the three places that must agree do. The same with a real nginx: the stack's smoke test."""
@@ -224,6 +224,7 @@ class UploadedFileTests(SimpleTestCase):
                 place, place / 'knowledge', place / 'knowledge' / 'a.pdf')], ['0o755', '0o755', '0o644'])
 
 
+class ProxyAddressTests(SimpleTestCase):
     """The proxy's rules by address (the admin's range, the sign-in's limit) hold for the page the application opens
     (SEC-12). The same with a real nginx: the stack's smoke test."""
 
@@ -243,6 +244,90 @@ class UploadedFileTests(SimpleTestCase):
                         '/reports/reports/1/export.csv', '/x/..a/', '/x/a../', '/x/.../', '/.well-known/x', '/x/1.5/'):
             with self.subTest(address=address):
                 self.assertFalse(self.refused(address))
+
+
+# Keeps DOCKER-USER in a file and prints it as iptables -S does.
+IPTABLES = r"""#!/bin/sh
+verb=$1 chain=$2; shift 2
+rule="-A $chain $(echo "$*" | sed 's/--syn/-m tcp --tcp-flags FIN,SYN,RST,ACK SYN/')"
+case "$verb" in
+  -S) cat "$RULES" ;;
+  -C) grep -Fqx -e "$rule" "$RULES" ;;
+  -I) { echo "$rule"; cat "$RULES"; } > "$RULES.new" && mv "$RULES.new" "$RULES" ;;
+  -D) grep -Fqx -e "$rule" "$RULES" && { grep -Fvx -e "$rule" "$RULES" > "$RULES.new"; mv "$RULES.new" "$RULES"; } ;;
+esac
+"""
+
+
+class FirewallRulesTests(SimpleTestCase):
+    """deploy/scripts/docker-user-rules.sh: what the host's firewall holds for the stack. That the rules do what they say
+    is the stack workflow's to show (the way out) and was tried by hand (the connections of one address)."""
+    FRONT, EDGE = '172.31.250.0/24', '172.31.252.0/24'
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = Path(folder.name)
+        self.rules, self.settings = self.dir / 'rules', self.dir / 'farm.env'
+        self.rules.write_text('-A DOCKER-USER -s 10.1.2.3/32 -j ACCEPT\n', encoding='utf-8')        # the farm's own
+        self.settings.write_text('', encoding='utf-8')
+        (self.dir / 'iptables').write_text(IPTABLES, encoding='utf-8')
+        (self.dir / 'iptables').chmod(0o755)
+
+    def run_script(self, *args):
+        return subprocess.run(['sh', str(BASE / 'deploy' / 'scripts' / 'docker-user-rules.sh'), *args, str(self.settings)],
+                              capture_output=True, text=True, timeout=60,
+                              env={**os.environ, 'RULES': str(self.rules), 'PATH': f'{self.dir}:{os.environ["PATH"]}'})
+
+    def limits(self):
+        """(network, number) of every rule on the connections of one address."""
+        return re.findall(r'(?m)^-A DOCKER-USER ! -s (\S+) -d \1 -p tcp -m tcp --tcp-flags FIN,SYN,RST,ACK SYN -m connlimit '
+                          r'--connlimit-above (\d+) --connlimit-mask 32 --connlimit-saddr -j DROP$',
+                          self.rules.read_text(encoding='utf-8'))
+
+    def test_one_address_has_a_limit_of_connections_to_the_proxy_put_in_once(self):
+        for _ in range(2):                                                                         # every start of Docker
+            done = self.run_script()
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.limits(), [(self.FRONT, '500')])
+        rules = self.rules.read_text(encoding='utf-8')
+        for net in (self.FRONT, self.EDGE):
+            self.assertEqual(rules.count(f'-A DOCKER-USER -s {net} ! -d {net} -m conntrack --ctstate NEW -j DROP\n'), 1)
+        self.assertEqual(len(rules.splitlines()), 4)
+
+    def test_the_farms_own_number_takes_the_place_of_the_one_before(self):
+        self.run_script()
+        self.settings.write_text('EDGE_SUBNET=172.31.250.0/24\nPROXY_CONNECTIONS_PER_ADDRESS=800\n', encoding='utf-8')
+        self.assertEqual(self.run_script('--check').returncode, 1)
+        self.assertEqual(self.limits(), [(self.FRONT, '500')])                                     # a check changes nothing
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual(self.limits(), [(self.FRONT, '800')])
+        self.assertIn('10.1.2.3/32 -j ACCEPT', self.rules.read_text(encoding='utf-8'))
+        self.assertEqual(self.run_script('--check').returncode, 0)
+
+    def test_the_check_names_every_rule_that_is_missing(self):
+        done = self.run_script('--check')
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual([line[:6] for line in done.stdout.splitlines()], ['FAIL  '] * 3)
+        self.assertIn(self.EDGE, done.stdout.splitlines()[1])
+        self.assertIn('500 connections', done.stdout.splitlines()[2])
+        self.run_script()
+        done = self.run_script('--check')
+        self.assertEqual((done.returncode, [line[:6] for line in done.stdout.splitlines()]), (0, ['ok    '] * 3))
+
+    def test_a_number_that_would_let_nobody_in_is_refused_and_the_other_rules_stay(self):
+        for number in ('0', 'many', '-1', '5 0', '19'):
+            with self.subTest(number=number):
+                self.settings.write_text(f'PROXY_CONNECTIONS_PER_ADDRESS={number}\n', encoding='utf-8')
+                done = self.run_script()
+                self.assertEqual(done.returncode, 1)
+                self.assertIn('PROXY_CONNECTIONS_PER_ADDRESS', done.stdout)
+                self.assertEqual(self.limits(), [])
+                self.assertEqual(self.rules.read_text(encoding='utf-8').count('--ctstate NEW -j DROP'), 2)
+
+    def test_the_settings_file_names_the_number_the_script_takes_without_it(self):
+        text = (BASE / 'deploy' / 'farm.env.example').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'(?m)^PROXY_CONNECTIONS_PER_ADDRESS=(\d+)$', text), ['500'])
 
 
 class ProxyLogTests(SimpleTestCase):

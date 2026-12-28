@@ -59,6 +59,10 @@ dc exec -u nginx proxy sh -c 'find /srv/media -type f -exec cat {} + > /dev/null
 and open one PDF of the library. The old images with the new `compose.yml`, or the other way round, still send the files:
 the web server sends them itself unless both know the way.
 
+**The first release whose firewall script limits the connections of one address** (`PROXY_CONNECTIONS_PER_ADDRESS`,
+[install.md](install.md)): once the code is on the server, `sh scripts/docker-user-rules.sh farm.env` as root puts the rule
+in (the unit does it at the next start of Docker). `farm.env` needs a line only for another number than 500.
+
 `check --database default` also compares the open alarms' queue (`alarm_open`, kept by database triggers) with the
 alarms that have no clearance, both ways (alarms.W001): an open alarm missing from it would never be notified,
 escalated or listed. It compares the queue of sensor events still to mirror (`alarm_unmirrored_events`) with the
@@ -337,8 +341,8 @@ together in one change.
 
 **The reboot test** (at installation, then after every kernel update): `reboot`, then without touching anything:
 WireGuard up (`wg show`), every service healthy (`dc ps`), the broker listening on the VPN address
-(`ss -ltn | grep 8883`), the heartbeat green, both DOCKER-USER rules back (`sh scripts/docker-user-rules.sh --check
-farm.env`: two "ok" lines; a reboot empties the chain and the `balik-docker-user` unit puts them in again, install.md).
+(`ss -ltn | grep 8883`), the heartbeat green, the DOCKER-USER rules back (`sh scripts/docker-user-rules.sh --check
+farm.env`: three "ok" lines; a reboot empties the chain and the `balik-docker-user` unit puts them in again, install.md).
 The broker publishes its port on the WireGuard address, which exists
 only once WireGuard is up: Docker must start after it. On the host:
 

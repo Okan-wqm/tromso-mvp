@@ -35,7 +35,8 @@ def declare_all():
     declare(m.FeedingRecord, unit='unit', day='date')
     declare(m.ProtocolAssignment, unit='unit', day=('valid_from', 'valid_until'), via=('batch',))
     declare(m.TemperatureProfileAssignment, unit='unit', day=('valid_from', 'valid_until'), via=('batch',))
-    declare(m.Treatment, unit='units', day=('start_date', 'end_date'))
+    # What fish were given before they came lies on days before any cell of theirs: hidden with the batch it came with.
+    declare(m.Treatment, unit='units', day=('start_date', 'end_date'), via=('before_batch',))
     declare(m.HealthEvent, unit='units', day='date')
     # Their units' rows (the many-to-many tables Django makes), hidden with their treatment or event (review L8).
     declare(m.Treatment.units.through, via=('treatment',))

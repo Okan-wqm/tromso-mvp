@@ -981,7 +981,7 @@ class EarliestTests(PurgingBase):
 
     def test_the_texts_are_in_turkish_and_norwegian(self):
         self.addCleanup(translation.activate, 'en')
-        words = {'tr': ('En erken uygun hasat tarihi: ', 'İlaç bekleme süresi belirler: ',
+        words = {'tr': ('En erken uygun hasat tarihi: ', 'İlaç arınma süresi belirler: ',
                         'Arındırma belirler: yemleme en geç '),
                  'nb': ('Tidligste egnede høstedato: ', 'Tilbakeholdelsestiden avgjør: høsting fra ',
                         'Rensingen avgjør: fôringen må stoppe senest ')}

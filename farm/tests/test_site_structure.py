@@ -223,6 +223,7 @@ class ClosedSiteTests(SiteStructureTestCase):
         def stocking(day):
             return {'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry',
                     'input_date': day.isoformat(), 'count': '500', 'avg_weight_g': '2.5', 'origin': 'purchased',
+                    'medicine_before': 'none',
                     'supplier': str(supplier.pk), 'supplier_batch_ref': 'S-9', 'strain': '', 'name': '',
                     'expected_harvest_date': '', 'notes': '', 'provenance': '', 'year_class': '',
                     'units-TOTAL_FORMS': '1', 'units-INITIAL_FORMS': '0', 'units-MIN_NUM_FORMS': '1',

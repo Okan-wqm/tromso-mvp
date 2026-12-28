@@ -216,7 +216,8 @@ class WaterHealthStory(FeedingStory):
         # 10.3 A bath with the salmon's lice medicine (chapter 4: prescription only, 150 degree-days + 12.5 % = 169 for
         # salmon) in TT-01 today, answering the event. Refused first: as medicated feed ("given as bath"). Then the fast
         # before a treatment (24 hours, the seeded rule): fed this morning, no fast at all: asked, and taken once the box
-        # carries what was shown. Nobody is asked for the prescription (4-G2).
+        # carries what was shown. The medicine is prescription only and nobody says who prescribed it, nor the number: asked
+        # beside the fast (4-G2), gone past with the same box, and the treatment is marked until it is completed.
         record = f"{reverse('farm:treatment_record')}?unit={tank.pk}"
         page = admin.get(record)
         bath = {**_sent(page, 'start_date'), 'units': [str(tank.pk)], 'method': 'bath', 'medicine': str(salmosan.pk),
@@ -229,6 +230,11 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(asked.context['form'].errors['handling_ack'], ['Tick the box to go on despite these warnings.'])
         warning = asked.context['form'].handling.messages()[0]
         t.assertTrue(warning.startswith('Fed on the day of the handling itself'), warning)
+        t.assertEqual(asked.context['form'].handling.messages()[1:], [
+            'Test Salmosan is prescription only, and who prescribed it is not said: the treatment is saved and marked until '
+            'it is completed.',
+            'Test Salmosan is prescription only, and the prescription’s number is not said: the treatment is saved and '
+            'marked until it is completed.'])
         _saved(t, admin.post(record, {**bath, 'handling_ack': asked.context['form'].handling.fingerprint}))
         treatment = Treatment.objects.get()
         t.assertEqual((treatment.medicine, treatment.prescribed_by, treatment.prescription_ref, treatment.vet,
@@ -236,6 +242,7 @@ class WaterHealthStory(FeedingStory):
         logged = self.entries('treatment', AuditLog.Action.CREATE, entity_id=str(treatment.pk)).get()
         t.assertEqual(logged.severity, 'critical')
         t.assertIn('Handling warnings acknowledged', logged.changes)
+        t.assertIn('Paperwork warnings acknowledged', logged.changes)
 
         # 10.3b Its medicine is from the farm's store (plan/medicine-stock/SPEC.md 4.2): the save went on to Take from the
         # store. Chapter 5's S-2599 expired on 10.12.2026 and is never given; 0.4 kg of S-2611 is taken from TMC-1 on the
@@ -275,7 +282,7 @@ class WaterHealthStory(FeedingStory):
             lice_report_code='')))
         florfenicol = Medicine.objects.get(name='Test Florfenicol')
         _saved(t, admin.post(reverse('farm:medicine_withdrawals', args=[florfenicol.pk]), rows_data('withdrawals', [
-            {'species': '', 'degree_days': '', 'days': '10', 'safety_margin_pct': '', 'note': ''}], record=florfenicol)))
+            {'species': '', 'degree_days': '', 'days': '10', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}], record=florfenicol)))
         _saved(t, admin.post(reverse('farm:feed_create'), feed_data(
             name='Test Medicated 3 mm', code='tm-3', manufacturer=str(f['mill'].pk), feed_type='medicated')))
         medicated = Feed.objects.get(code='TM-3')
@@ -292,7 +299,8 @@ class WaterHealthStory(FeedingStory):
         # feeding itself.
         record = f"{reverse('farm:treatment_record')}?unit={tt03.pk}"
         in_feed = {**_sent(admin.get(record), 'start_date'), 'units': [str(tt03.pk)], 'method': 'in_feed',
-                   'medicine': str(florfenicol.pk), 'reason': 'bacterial', 'medicine_source': 'medicated_feed'}
+                   'medicine': str(florfenicol.pk), 'reason': 'bacterial', 'medicine_source': 'medicated_feed',
+                   'amount_value': '0.05', 'amount_unit': 'KILO', 'prescribed_by': 'Test Vet', 'prescription_ref': 'RX-2'}
         asked = admin.post(record, in_feed)
         t.assertEqual(asked.status_code, 422)
         change = asked.context['form'].withdrawal_change
@@ -313,7 +321,7 @@ class WaterHealthStory(FeedingStory):
         # are refused until the box carries what was shown; saved, the change is logged as critical.
         rows = reverse('farm:medicine_withdrawals', args=[florfenicol.pk])
         row = {'id': str(MedicineWithdrawal.objects.get(medicine=florfenicol).pk), 'species': '', 'degree_days': '',
-               'days': '8', 'safety_margin_pct': '', 'note': ''}
+               'days': '8', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}
         asked = admin.post(rows, rows_data('withdrawals', [row], initial=1, record=florfenicol))
         t.assertEqual(asked.status_code, 422)
         (said,) = asked.context['withdrawal_change'].messages()
@@ -328,8 +336,8 @@ class WaterHealthStory(FeedingStory):
 
         # 10.7 A sea-lice count in TT-01: 20 fish, 3 adult females, 5 mobile, 8 attached. A second count of the same unit
         # and day is refused: a correction is a void and a new count. TT-01 is a freshwater tank on a land site, where
-        # sea lice do not live: the count (and 10.3's bath) stand in until salmon are at sea, and nothing refuses them
-        # (10-G5).
+        # sea lice do not live: the count (and 10.3's bath) stand in until salmon are at sea; nothing refuses them, and
+        # each says so (10-G5).
         lice = f"{reverse('farm:lice_record')}?unit={tank.pk}"
         count = {'unit': str(tank.pk), 'date': '2026-12-12', 'fish_counted': '20', 'adult_females': '3', 'mobile': '5',
                  'attached': '8'}
@@ -338,10 +346,13 @@ class WaterHealthStory(FeedingStory):
         t.assertEqual(admin.post(lice, {**_sent(admin.get(lice), 'date'), **count}).context['form'].errors['date'],
                       ['TT-01 already has a count on 12.12.2026: void it first to correct it.'])
         t.assertEqual(LiceCount.objects.get().adult_females, 3)
-        # North's week 50: one unit counted, so the site's averages are TT-01's: 3 ÷ 20 = 0.15 adult females, 5 ÷ 20 = 0.25
-        # mobile, 8 ÷ 20 = 0.4 attached per fish.
-        week = next(week for week in admin.get(reverse('farm:lice_counts')).context['weeks'] if week.site == f['north'])
-        t.assertEqual((week.week, week.adult_females, week.mobile, week.attached), (50, D('0.15'), D('0.25'), D('0.4')))
+        # TT-01's averages per fish: 3 ÷ 20 = 0.15 adult females, 5 ÷ 20 = 0.25 mobile, 8 ÷ 20 = 0.4 attached. North is on
+        # land, so they are no weekly average judged by the sea's limit; the page names it, and lists the count.
+        page = admin.get(reverse('farm:lice_counts'))
+        [row] = page.context['rows']
+        t.assertEqual([row['count'].per_fish(stage) for stage in ('adult_females', 'mobile', 'attached')],
+                      [D('0.15'), D('0.25'), D('0.4')])
+        t.assertEqual((page.context['weeks'], page.context['on_land']), ([], f['north'].name))
 
         # 10.8 Rights: the operator's role reaches neither the treatments nor the counts.
         for name in ('farm:treatments', 'farm:lice_counts'):

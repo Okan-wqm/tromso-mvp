@@ -8,18 +8,21 @@ average is the sum of the units' averages divided by the number of units counted
 same. The limit is § 8's for the site's area and that week (farm/health/lice.py)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import OuterRef, Q, Subquery, Sum
-from django.db.models.functions import Coalesce
+from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
+from django.db.models.functions import Coalesce, DenseRank, TruncWeek
+from django.utils.translation import gettext as _
 
+from core import sealing
 from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
-from farm.stock.dates import local_today
+from farm.stock import read as stock_read
+from farm.stock.dates import earliest_today, local_today, shown_date
 
-from . import lice
+from . import diseases, lice
 
 STAGES = ('adult_females', 'mobile', 'attached')
 ZERO = Decimal(0)
@@ -31,7 +34,9 @@ def dated_records(unit_ids, since=None):
     treatment on its first day in each of its units, a lice count on its day; `since` leaves out older ones.
     The stock service refuses an operation that would leave one without fish, as it does for a feeding."""
     found = []
-    treatments = Treatment.objects.filter(units__in=unit_ids).distinct().prefetch_related('units')
+    # What fish were given before they came needs no fish here on its day (`before_batch`).
+    treatments = (Treatment.objects.filter(units__in=unit_ids, before_batch__isnull=True).distinct()
+                  .prefetch_related('units'))
     counts = LiceCount.objects.filter(unit_id__in=unit_ids)
     if since is not None:
         treatments, counts = treatments.filter(start_date__gte=since), counts.filter(date__gte=since)
@@ -76,7 +81,7 @@ class LiceWeek:
     year: int
     week: int
     counts: list = field(default_factory=list)    # the latest live count of each unit counted that week
-    stocked: int = None                            # units of the site holding fish now (for "3 of 4 counted")
+    stocked: int = None                            # units of the site with fish that week (`count_stocked`: "3 of 4 counted")
 
     @property
     def area(self):
@@ -122,11 +127,16 @@ class LiceWeek:
         return [count for count in self.counts if count.fish_counted < self.minimum_fish]
 
 
-def lice_weeks(counts):
-    """[LiceWeek] of the live counts given (a queryset), newest week first, sites by name."""
+def lice_weeks(counts, last=None):
+    """[LiceWeek] of the live counts given (a queryset), newest week first, sites by name; with `last`, the latest that many
+    weeks of counts of each site (chosen in the database: the page never reads a farm's whole history of counts)."""
+    counts = counts.filter(is_deleted=False)
+    if last is not None:
+        counts = counts.annotate(week_from_newest=Window(
+            DenseRank(), partition_by=[F('unit__production_department__site')],
+            order_by=TruncWeek('date').desc())).filter(week_from_newest__lte=last)
     latest = {}
-    for count in counts.filter(is_deleted=False).select_related('unit__production_department__site').order_by(
-            'date', 'created_at'):
+    for count in counts.select_related('unit__production_department__site').order_by('date', 'created_at'):
         site = count.unit.production_department.site
         latest[(site.pk if site else None, iso_week(count.date), count.unit_id)] = count
     weeks = {}
@@ -138,6 +148,27 @@ def lice_weeks(counts):
     for item in weeks.values():
         item.counts.sort(key=lambda count: count.unit.code)
     return sorted(weeks.values(), key=lambda item: (-item.year, -item.week, item.site.name if item.site else ''))
+
+
+def count_stocked(weeks):
+    """Gives each of these LiceWeeks the units of its site that held production fish at any moment of that week, a cage that
+    was counted among them (it held fish that day): of these, `counts` were counted. Not the units with fish today, of
+    which a week a month ago could have counted "5 of 1" (HLT-5). Three queries whatever the number of weeks."""
+    sites = {week.site.pk for week in weeks if week.site is not None}
+    units = defaultdict(set)
+    for unit_id, site_id in Tank.objects.filter(production_department__site__in=sites).values_list(
+            'pk', 'production_department__site'):
+        units[site_id].add(unit_id)
+    presence = stock_read.Presence.of_units({unit_id for each in units.values() for unit_id in each})
+    cleaner = {pk for pk, batch in stock_read.batches_of(presence.units).items() if batch.species.is_cleaner_fish}
+    for week in weeks:
+        if week.site is None:
+            continue
+        monday = date.fromisocalendar(week.year, week.week, 1)
+        stocked = {unit_id for unit_id in units[week.site.pk]
+                   if any(presence.during_between(unit_id, batch_id, monday, monday + timedelta(days=6))
+                          for batch_id in presence.batches.get(unit_id, set()) - cleaner)}
+        week.stocked = len(stocked | {count.unit_id for count in week.counts})
 
 
 def latest_counts(unit_ids):
@@ -206,18 +237,64 @@ def open_events(units):
     return found
 
 
-def stocked_by_site(units_with_fish):
-    """{site id: units holding fish}, for "N of M units counted"."""
-    found = defaultdict(int)
-    for unit in units_with_fish:
-        found[unit.production_department.site_id] += 1
-    return found
+def stopping_movements(site_ids, day):
+    """[HealthEvent] of the sites whose fish stay where they are on `day` (LAW-3; dyrehelseforskriften § 9 and § 12): the
+    live events of a disease that stops movements (diseases.STOPS_MOVEMENTS), suspected or confirmed on that day or
+    before and not closed by it. THE one reader of it, for every write that takes fish into a site or out of one: read
+    as the system, since such a disease binds whoever moves the fish (`movement_warning` says it as they may read it).
+    The whole site, whichever units the event names (whether § 9 means the units alone is Mattilsynet's to say)."""
+    if not site_ids:
+        return []
+    with sealing.system('a listed disease at a site stops its fish, whoever moves them'):
+        return list(HealthEvent.objects.filter(site_id__in=site_ids, diagnosis__in=diseases.STOPS_MOVEMENTS, date__lte=day)
+                    .filter(Q(closed_on__isnull=True) | Q(closed_on__gt=day)).select_related('site')
+                    .order_by('site__name', 'date', 'pk'))
+
+
+def movement_warnings(units, user):
+    """[what `movement_warning` says] of the sites of `units` today, as `user` may read them: what a dialog that moves fish
+    says before anybody has moved them. Each site by its own day, so a query per day the sites are on (one, as a rule)."""
+    by_day = defaultdict(set)
+    for unit in units:
+        if unit.production_department.site_id is not None:
+            by_day[local_today(unit)].add(unit.production_department.site_id)
+    with sealing.as_viewer(user):
+        return [movement_warning(event) for day, sites in sorted(by_day.items()) for event in stopping_movements(sites, day)]
+
+
+def movement_warning(event):
+    """What such an event says to who moves the fish; of one they may not read, the site and the rule alone (the
+    sentences of a store of words: core.audit.sealed names the event)."""
+    sealing.name(HealthEvent, [event.pk])
+    params = {'site': event.site.name, 'date': shown_date(event.date)}
+    if event.pk in sealing.hidden_among(HealthEvent, [event.pk]):
+        what = _('A listed disease is suspected or confirmed at %(site)s.') % params
+    elif event.confirmation == HealthEvent.Confirmation.CONFIRMED:
+        what = _('%(disease)s is confirmed at %(site)s (health event of %(date)s).') % {
+            **params, 'disease': event.get_diagnosis_display()}
+    else:
+        what = _('%(disease)s is suspected at %(site)s (health event of %(date)s).') % {
+            **params, 'disease': event.get_diagnosis_display()}
+    return f'{what} ' + _('No fish may be taken out of the site or into it, nor slaughtered, until Mattilsynet has ruled the '
+                          'disease out or allowed it (dyrehelseforskriften § 9 and § 12).')
+
+
+def ever_given(medicine):
+    """Whether any treatment names this medicine, a voided one too, as stored whoever asks: a trial's treatment the person
+    may not read was given with it all the same (the rule that keeps a used medicine what it was: Medicine.FIXED)."""
+    with sealing.system('the rule that fixes a used medicine: the treatments that name it, wherever they are'):
+        return Treatment.all_objects.filter(medicine=medicine).exists()
+
+
+def running(treatment):
+    """Whether a live treatment has days still to come: its last day is after today on the clock of its units' site."""
+    return not treatment.is_deleted and treatment.end_date > earliest_today(treatment.units.all())
 
 
 def treatments_on(unit, first, last):
     """The live treatments of `unit` on any day from `first` to `last` (one with no last day still runs), first day
-    first: the treatments a unit's water history marks (Tank › Water)."""
-    return (Treatment.objects.filter(units=unit, start_date__lte=last)
+    first: the treatments a unit's water history marks (Tank › Water), never one given before the fish came."""
+    return (Treatment.objects.filter(units=unit, start_date__lte=last, before_batch__isnull=True)
             .filter(Q(end_date__isnull=True) | Q(end_date__gte=first)).order_by('start_date'))
 
 
@@ -250,22 +327,36 @@ def treatment_works(pks):
     return sealing.works_of(Treatment, list(pks))
 
 
-def missing_details(medicine, source, supplier):
-    """The details of where a treatment's medicine came from that are not said, by field name: the source, or who
-    supplied a medicine brought for it; none without a medicine. THE rule of the paperwork warning (H1: gone past, never
-    refused) and of the treatment's marker, which Complete the paperwork takes away."""
+def missing_details(medicine, source, supplier, amount=None, prescribed_by='', prescription_ref='', over=True):
+    """What the medicine record of a treatment lacks of what the law asks of it, by field name; none without a medicine:
+    where the medicine came from, or who supplied one brought for it; the amount used, once the course is `over` (nobody
+    knows it before; a store treatment's is what is taken from the store, marked by itself); who prescribed a
+    prescription-only medicine and the prescription's number (regulation (EU) 2019/6 Art. 108(2), akvakulturdriftsforskriften
+    § 41 f, restkontrollforskriften § 8: LAW-6). THE rule of the paperwork warning (H1: gone past, never refused) and of the
+    treatment's marker, which Complete the paperwork takes away."""
     if medicine is None:
         return []
+    missing = []
     if not source:
-        return ['medicine_source']
-    if source == MedicineSource.OUTSIDE and supplier is None:
-        return ['outside_supplier']
-    return []
+        missing.append('medicine_source')
+    elif source == MedicineSource.OUTSIDE and supplier is None:
+        missing.append('outside_supplier')
+    if over and amount is None and source != MedicineSource.STORE:
+        missing.append('amount_value')
+    if medicine.prescription_only:
+        missing += [name for name, value in (('prescribed_by', prescribed_by), ('prescription_ref', prescription_ref))
+                    if not (value or '').strip()]
+    return missing
 
 
 def missing_paperwork(treatment):
-    """missing_details of a stored treatment: what its marker says is missing."""
-    return missing_details(treatment.medicine_id, treatment.medicine_source, treatment.outside_supplier_id)
+    """missing_details of a stored treatment: what its marker says is missing today; nothing of one given before the
+    fish came (its record is the supplier's)."""
+    if treatment.before_batch_id is not None:
+        return []
+    return missing_details(treatment.medicine, treatment.medicine_source, treatment.outside_supplier_id,
+                           treatment.amount_value, treatment.prescribed_by, treatment.prescription_ref,
+                           over=not running(treatment))
 
 
 @dataclass(frozen=True)

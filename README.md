@@ -9627,7 +9627,7 @@ What one tab needed and the next ones will too lives in `core/`:
 - `RowList` (`core/crud.py`): rows a record owns, edited as one list on a tab and saved together,
   replacing the stored rows, logged on the record (a site's contacts, a feeder's calibrations, a feed's
   suitability). A list that grows for as long as the record is used is a `RowHistory` (a channel's calibrations): the
-  newest `recent` rows are shown and sent, to correct, with the new ones; only what changed is written and logged; the
+  newest `recent` rows and the last ones entered (one with a wrong, old day too) are shown and sent, to correct, with the new ones; only what changed is written and logged; the
   older rows are never sent, are read page by page on the record's read page, and are asked too whether two begin at the same
   moment. Its formset's `max_num` bounds one save, never the history: a plain `RowList` with rows that come with time would
   refuse the next record once it is full (`sensors/tests/test_calibration_history.py`). A refused list shows the record's edit page again from the list's address; the record's own form

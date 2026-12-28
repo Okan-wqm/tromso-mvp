@@ -221,8 +221,9 @@ def row_list_panel(view, obj, row_list, extra):
     words = list_words(row_list, obj)
     if formset is not None:
         older = getattr(formset, 'older', None)              # a history's: where all of its rows are read
-        blocks = [help_text(words['help']), rows(view, obj, row_list, formset, extra),
-                  *([help_text(older['text']), link(view.url('detail', obj.pk), older['label'])] if older else [])]
+        blocks = [help_text(words['help']), *([help_text(older['text'])] if older else []),
+                  rows(view, obj, row_list, formset, extra),
+                  *([link(view.url('detail', obj.pk), older['label'])] if older else [])]
         errors = bool(formset.non_form_errors()) or any(formset.errors)
     elif words['pending']:
         blocks, errors = [help_text(words['pending'])], False

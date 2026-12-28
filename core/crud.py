@@ -542,9 +542,8 @@ class RowList:
         return cls.editor(obj), None
 
     @classmethod
-    def summary(cls, obj, rows=None):
-        """The list as the activity log keeps it: every row of `obj`, or the `rows` given."""
-        rows = cls.rows(obj) if rows is None else rows
+    def summary(cls, obj, rows):
+        """These `rows` of `obj` as the activity log keeps them."""
         return '; '.join(audit.names(row, cls.describe(row)) for row in rows) or None
 
     @classmethod
@@ -568,16 +567,21 @@ class RowList:
     @classmethod
     def save(cls, user, obj, rows, entity_type, seen=None):
         """Replaces the stored rows with `rows` (cleaned data) and logs the change on `obj`."""
+        cls.replace(user, obj, cls.rows(obj), rows, entity_type)
+
+    @classmethod
+    def replace(cls, user, obj, stored, rows, entity_type):
+        """Replaces the `stored` rows with `rows` (cleaned data) and logs on `obj` what was and what came for it."""
         model, link = cls.formset.model, cls.formset.fk.name
         # The row's own fields; an inline formset adds the link to its parent to the form's fields.
         fields = [name for name in cls.formset.form._meta.fields if name != link]
         with transaction.atomic(), audit.source_language():
-            before = cls.summary(obj)
-            cls.rows(obj).delete()
-            model.objects.bulk_create([
+            before = cls.summary(obj, stored)
+            stored.delete()
+            made = model.objects.bulk_create([
                 model(**{link: obj, 'created_by': user}, **cls.values(user, row, fields)) for row in rows
             ])
-            after = cls.summary(obj)
+            after = cls.summary(obj, cls.rows(obj).filter(pk__in=[row.pk for row in made]))
             if before != after:
                 audit.record(user, AuditLog.Action.UPDATE, obj, {str(cls.label): [before, after]},
                              entity_type=entity_type, severity=cls.severity(obj))
@@ -585,12 +589,14 @@ class RowList:
 
 class RowHistory(RowList):
     """A RowList that grows for as long as the record is used (a channel's calibrations, one a week for years) and whose old
-    rows are evidence. A person sees and sends the newest `recent` rows, to correct, and new ones; every other row stays as
-    it is, is never sent, and is read page by page on the record's read page. So the list has no number of rows at which the
-    next one cannot be saved: the formset's `max_num` bounds one save. The formset is a HistoryFormSet, whose `moment` is the
-    column the rows are ordered by."""
+    rows are evidence. A person sees and sends the newest `recent` rows and the last ENTERED ones, to correct, and new ones:
+    a row entered with a wrong, old day can be put right by the next look at the list. Every other row stays as it is, is
+    never sent, and is read page by page on the record's read page. So the list has no number of rows at which the next one
+    cannot be saved: the formset's `max_num` bounds one save. The formset is a HistoryFormSet, whose `moment` is the column
+    the rows are ordered by; the rows have `created_at`."""
 
     recent = 10
+    ENTERED = 3
     PAGE = 50
 
     @classmethod
@@ -600,11 +606,12 @@ class RowHistory(RowList):
     @classmethod
     def editor(cls, obj, data=None):
         rows = cls.rows(obj)
-        total, shown = rows.count(), list(cls.newest(obj).values_list('pk', flat=True)[:cls.recent])
+        total, shown = rows.count(), {*cls.newest(obj).values_list('pk', flat=True)[:cls.recent],
+                                      *rows.order_by('-created_at', '-pk').values_list('pk', flat=True)[:cls.ENTERED]}
         formset = cls.formset(data, instance=obj, prefix=cls.key,
                               queryset=rows.filter(pk__in=shown).order_by(cls.formset.moment))
         # said with the rows by both looks (templates/crud/_row_list.html, core/formpanels.py)
-        formset.older = {'text': _('The newest %(shown)d are here; the older ones are kept.') % {'shown': cls.recent},
+        formset.older = {'text': _('The newest %(shown)d are here; the older ones are kept.') % {'shown': len(shown)},
                          'label': _('Read all %(count)d') % {'count': total}} if total > len(shown) else None
         return formset
 
@@ -617,20 +624,9 @@ class RowHistory(RowList):
     def write(cls, user, obj, formset, entity_type, **asked):
         """Writes the rows that were added, changed or marked for removal, and logs those alone, before and after. A changed
         row is made anew by whoever changed it; a row sent back as it was keeps who made it and when."""
-        model, link = cls.formset.model, cls.formset.fk.name
-        fields = [name for name in cls.formset.form._meta.fields if name != link]
         written = [form for form in formset.forms if form.has_changed() and not form.cleaned_data.get('DELETE')]
         gone = [form.instance.pk for form in (*written, *formset.deleted_forms) if form.instance.pk]
-        with transaction.atomic(), audit.source_language():
-            replaced = cls.rows(obj).filter(pk__in=gone)
-            before = cls.summary(obj, replaced)
-            replaced.delete()
-            made = model.objects.bulk_create([
-                model(**{link: obj, 'created_by': user}, **cls.values(user, form.cleaned_data, fields)) for form in written])
-            after = cls.summary(obj, cls.rows(obj).filter(pk__in=[row.pk for row in made]))
-            if before != after:
-                audit.record(user, AuditLog.Action.UPDATE, obj, {str(cls.label): [before, after]},
-                             entity_type=entity_type, severity=cls.severity(obj))
+        cls.replace(user, obj, cls.rows(obj).filter(pk__in=gone), [form.cleaned_data for form in written], entity_type)
 
 
 class Resource:

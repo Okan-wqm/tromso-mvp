@@ -74,6 +74,18 @@ class CalibrationHistoryTests(PagesCase):
         [was, now] = AuditLog.objects.filter(entity_id=str(self.channel.pk)).latest('created_at').changes['Calibrations']
         self.assertEqual((was.count('UTC'), now.count('UTC')), (2, 1))
 
+    def test_one_entered_with_a_wrong_old_day_is_there_to_correct(self):
+        before = self.years(RowHistory.recent + 5)
+        _rows, sent = self.shown()
+        self.assertIn(self.send([*sent, self.new(datetime(2022, 6, 1, 8))], len(sent)).status_code, (204, 302))
+        rows, sent = self.shown()
+        self.assertEqual(sent[0]['performed_by'], 'Kari')                   # the oldest of all, and the last one entered
+        self.assertIn(f'The newest {RowHistory.recent + 1} are here', rows.older['text'])
+        sent[0]['valid_from'] = '2028-06-01 08:00'
+        self.assertIn(self.send(sent, len(sent)).status_code, (204, 302))
+        self.assertEqual([row.pk for row in self.stored()][:-1], [row.pk for row in before])
+        self.assertEqual(self.stored().last().valid_from, datetime(2028, 6, 1, 8, tzinfo=UTC))
+
     def test_two_at_the_same_moment_are_refused_whether_the_other_is_shown_or_not(self):
         before = self.years(RowHistory.recent + 5)
         _rows, sent = self.shown()

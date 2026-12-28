@@ -5199,6 +5199,7 @@
         "farm/tests/story_ch11_12.py",
         "farm/tests/story_ch12b.py",
         "farm/tests/test_assignments.py",
+        "farm/tests/test_at_sea.py",
         "farm/tests/test_batch_details.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
@@ -5334,6 +5335,7 @@
         "experiments/tests/test_copy_sealed.py",
         "experiments/tests/test_design.py",
         "experiments/tests/test_end.py",
+        "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_places.py",
@@ -7590,6 +7592,54 @@
           ],
           "unread": "",
           "unseen": ""
+        },
+        {
+          "name": "sea_unit_max_fish",
+          "field": "sea_unit_max_fish",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sites at sea"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
+          "name": "fallow_months",
+          "field": "fallow_months",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sites at sea"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
         }
       ],
       "constraints": [
@@ -7806,6 +7856,18 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_sea_unit_max_fish",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_fallow_months",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_weigh_order",
           "kind": "check",
           "fields": [],
@@ -7904,6 +7966,8 @@
             "salted_window_days": "Water",
             "salted_spread_hours": "Water",
             "device_offline_intervals": "Sensors",
+            "sea_unit_max_fish": "Sites at sea",
+            "fallow_months": "Sites at sea",
             "signin_tries": "Sign-in",
             "signin_wait_seconds": "Sign-in",
             "signin_wait_max_minutes": "Sign-in",
@@ -7937,6 +8001,7 @@
         "core/tests_ui_look.py",
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
+        "farm/tests/test_at_sea.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_estimate_for_everyone.py",
         "farm/tests/test_estimated_density.py",
@@ -13230,7 +13295,8 @@
             "medicine_prescription": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
-            "water_type_ack": ""
+            "water_type_ack": "",
+            "fallow_ack": ""
           }
         },
         {
@@ -13259,6 +13325,7 @@
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "water_type_ack": "",
+            "fallow_ack": "",
             "day": "",
             "document": ""
           }
@@ -14238,6 +14305,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "core/test_languages.py",
         "core/test_world.py",
         "core/tests_noop_edits.py",
@@ -14377,7 +14445,7 @@
             "farm/resources",
             "farm/water"
           ],
-          "unread": "",
+          "unread": "information: how a system depends on it, for people",
           "unseen": ""
         },
         {
@@ -14406,7 +14474,7 @@
             "the read page of equipment",
             "farm/resources"
           ],
-          "unread": "",
+          "unread": "information: how a system depends on it, for people",
           "unseen": ""
         }
       ],
@@ -20575,6 +20643,7 @@
         "farm/tests/test_fast_of_cleaner_fish.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_migration_bim_year.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_purging.py",
@@ -23603,6 +23672,7 @@
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "water_type_ack": "",
+            "fallow_ack": "",
             "day": "",
             "document": ""
           }
@@ -24254,12 +24324,14 @@
             "core",
             "farm/management/commands",
             "farm/models",
+            "farm/stock",
             "farm/water",
             "inventory",
             "sensors"
           ],
           "shown_at": [
             "core",
+            "farm/stock",
             "farm/water",
             "inventory",
             "sensors"
@@ -24524,7 +24596,9 @@
           "read_by": [
             "farm/water"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "farm/water"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -24671,6 +24745,7 @@
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_probe_day_command.py",
+        "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "sensors/tests/test_closed_days_left.py"
@@ -25062,11 +25137,11 @@
           "choices": [],
           "link": null,
           "on_form": [],
-          "how": "gap",
-          "why": "no field on the Production department form (its Notes hold what there is to say)",
+          "how": "system",
+          "why": "its Notes hold what there is to say. What came with the source is kept",
           "read_by": [],
           "shown_at": [],
-          "unread": "",
+          "unread": "machine: its Notes hold what there is to say. What came with the source is kept",
           "unseen": ""
         },
         {
@@ -25290,6 +25365,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_assignment_site_day.py",
+        "farm/tests/test_at_sea.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_company_overview.py",
@@ -25305,6 +25381,7 @@
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_loop_periods.py",
+        "farm/tests/test_migration_names.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
@@ -25321,6 +25398,7 @@
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_clocks.py",
         "farm/tests/test_withdrawal_locks.py",
         "inventory/tests/helpers.py",
@@ -25359,6 +25437,7 @@
         "hr/tests/test_scope.py",
         "hr/tests/test_team_today.py",
         "experiments/tests/test_amend.py",
+        "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_placements.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_released_tank_sealed.py",
@@ -27075,10 +27154,25 @@
           "choices": [],
           "link": null,
           "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
-          "read_by": [],
-          "shown_at": [],
+          "how": "system",
+          "why": "yes for every site: its Status says whether it is in use. What came with the source is kept",
+          "read_by": [
+            "alarms",
+            "experiments",
+            "farm/management/commands",
+            "farm/resources",
+            "farm/water",
+            "hr",
+            "sensors"
+          ],
+          "shown_at": [
+            "alarms",
+            "experiments",
+            "farm/resources",
+            "farm/water",
+            "hr",
+            "sensors"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -27391,12 +27485,16 @@
           "null": true,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
+          "on_form": [
+            "SiteForm › Basic info"
+          ],
+          "how": "form",
+          "why": "",
           "read_by": [],
-          "shown_at": [],
-          "unread": "",
+          "shown_at": [
+            "the read page of sites"
+          ],
+          "unread": "information: all the water the site can hold; what its units hold is worked out from them",
           "unseen": ""
         },
         {
@@ -27435,12 +27533,16 @@
           "null": true,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
+          "on_form": [
+            "SiteForm › Basic info"
+          ],
+          "how": "form",
+          "why": "",
           "read_by": [],
-          "shown_at": [],
-          "unread": "",
+          "shown_at": [
+            "the read page of sites"
+          ],
+          "unread": "information: since when the farm uses the site",
           "unseen": ""
         },
         {
@@ -27513,11 +27615,11 @@
           "choices": [],
           "link": null,
           "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
+          "how": "system",
+          "why": "has no meaning in this program: nothing writes or reads it. What came with the source is kept",
           "read_by": [],
           "shown_at": [],
-          "unread": "",
+          "unread": "machine: has no meaning in this program: nothing writes or reads it. What came with the source is kept",
           "unseen": ""
         },
         {
@@ -27528,10 +27630,15 @@
           "choices": [],
           "link": null,
           "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
-          "read_by": [],
-          "shown_at": [],
+          "how": "system",
+          "why": "has no meaning in this program: nothing writes or reads it. What came with the source is kept",
+          "read_by": [
+            "hr",
+            "sensors-ingest/src"
+          ],
+          "shown_at": [
+            "hr"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -27542,11 +27649,30 @@
           "null": false,
           "choices": [],
           "link": null,
-          "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
-          "read_by": [],
-          "shown_at": [],
+          "on_form": [
+            "SiteForm › Basic info"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "experiments",
+            "farm/feeding",
+            "farm/harvest",
+            "farm/management/commands",
+            "farm/resources",
+            "farm/stock",
+            "inventory",
+            "reports/compute"
+          ],
+          "shown_at": [
+            "the read page of sites",
+            "farm/feeding",
+            "farm/harvest",
+            "farm/resources",
+            "farm/stock",
+            "inventory",
+            "reports/compute"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -27558,11 +27684,11 @@
           "choices": [],
           "link": null,
           "on_form": [],
-          "how": "gap",
-          "why": "no field on the Site form",
+          "how": "system",
+          "why": "has no meaning in this program: nothing writes or reads it. What came with the source is kept",
           "read_by": [],
           "shown_at": [],
-          "unread": "",
+          "unread": "machine: has no meaning in this program: nothing writes or reads it. What came with the source is kept",
           "unseen": ""
         }
       ],
@@ -27733,8 +27859,11 @@
             "type": "Basic info",
             "status": "Basic info",
             "closed_on": "Basic info",
+            "established_date": "Basic info",
             "area_m2": "Basic info",
+            "water_capacity_m3": "Basic info",
             "timezone": "Basic info",
+            "notes": "Basic info",
             "country": "Location",
             "region": "Location",
             "lice_area": "Location",
@@ -27802,6 +27931,7 @@
         "farm/tests/helpers.py",
         "farm/tests/story_ch02_03.py",
         "farm/tests/test_assignment_site_day.py",
+        "farm/tests/test_at_sea.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_clocks.py",
@@ -27826,6 +27956,7 @@
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_loop_periods.py",
+        "farm/tests/test_migration_names.py",
         "farm/tests/test_migration_points.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
@@ -27901,6 +28032,7 @@
         "hr/tests/test_scheduling_settings.py",
         "experiments/tests/test_amend.py",
         "experiments/tests/test_deviations.py",
+        "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_placements.py",
         "experiments/tests/test_places.py",
@@ -28511,7 +28643,8 @@
         "farm/tests/helpers.py",
         "farm/tests/story_ch11_12.py",
         "farm/tests/test_harvest.py",
-        "farm/tests/test_migration_fast_maximum.py"
+        "farm/tests/test_migration_fast_maximum.py",
+        "farm/tests/test_setup_lists_next.py"
       ]
     },
     {
@@ -30336,7 +30469,8 @@
             "reason": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
-            "water_type_ack": ""
+            "water_type_ack": "",
+            "fallow_ack": ""
           }
         },
         {
@@ -30360,7 +30494,8 @@
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
-            "water_type_ack": ""
+            "water_type_ack": "",
+            "fallow_ack": ""
           }
         },
         {
@@ -30836,6 +30971,28 @@
           "unseen": ""
         },
         {
+          "name": "fallow_ack",
+          "field": "fallow_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm",
+            "GradingForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "listed_disease_ack",
           "field": "listed_disease_ack",
           "type": "boolean",
@@ -31055,6 +31212,12 @@
           "conditional": false
         },
         {
+          "name": "chk_stock_operations_fallow_ack_on_placing",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_stock_operations_listed_disease_ack",
           "kind": "check",
           "fields": [],
@@ -31236,7 +31399,8 @@
             "reason": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
-            "water_type_ack": ""
+            "water_type_ack": "",
+            "fallow_ack": ""
           }
         },
         {
@@ -31260,7 +31424,8 @@
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
-            "water_type_ack": ""
+            "water_type_ack": "",
+            "fallow_ack": ""
           }
         },
         {
@@ -31378,6 +31543,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch11_12.py",
+        "farm/tests/test_at_sea.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_count_correction.py",
@@ -32769,9 +32935,24 @@
           "why": "never deleted by hand: it is the system's history"
         },
         "read": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page lists them yet: the system's History says each change of its parent"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "systems tab",
+              "url_names": [
+                "farm:system_list",
+                "farm:system_detail",
+                "farm:system_edit"
+              ],
+              "routes": [
+                "/systems/",
+                "/systems/<uuid:pk>/view/",
+                "/systems/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
         }
       },
       "note": "The system a system was nested in from when until when: what the water of a past day is read by.",
@@ -33306,7 +33487,7 @@
             "farm",
             "farm/resources"
           ],
-          "unread": "",
+          "unread": "information: as typed: the units’ water is worked out from the units",
           "unseen": ""
         },
         {
@@ -33474,6 +33655,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "core/test_languages.py",
         "core/test_world.py",
         "core/tests_deletepayload.py",
@@ -34231,7 +34413,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34461,7 +34643,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34529,7 +34711,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34548,7 +34730,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34616,7 +34798,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34640,7 +34822,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34659,7 +34841,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -34793,7 +34975,7 @@
           "shown_at": [
             "the read page of units"
           ],
-          "unread": "given: XCK-13: shown on the read page; the unit’s form will say that it is information only",
+          "unread": "information: what the unit is made of, for people: a mesh is not compared with the smallest fish",
           "unseen": ""
         },
         {
@@ -35218,6 +35400,7 @@
       },
       "tests": [
         "core/test_database.py",
+        "core/test_datamap.py",
         "core/test_languages.py",
         "core/test_lean_endpoints.py",
         "core/test_world.py",
@@ -35241,7 +35424,6 @@
         "farm/tests/test_core_refusal.py",
         "farm/tests/test_count_correction.py",
         "farm/tests/test_degree_days_round3.py",
-        "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_drawer_water_history.py",
         "farm/tests/test_escape_delivery.py",
@@ -35271,7 +35453,6 @@
         "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_ph_scale_salt_added.py",
-        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
@@ -37927,9 +38108,24 @@
           "why": "never deleted by hand: it is the unit's history"
         },
         "read": {
-          "status": "gap",
-          "paths": [],
-          "why": "no page lists them yet: the unit's History says each change of its system"
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "units tab",
+              "url_names": [
+                "farm:tank_list",
+                "farm:tank_detail",
+                "farm:tank_edit"
+              ],
+              "routes": [
+                "/tanks/",
+                "/tanks/<uuid:pk>/view/",
+                "/tanks/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
         }
       },
       "note": "The system a unit was in from when until when: what its water of a past day is read by.",
@@ -40103,6 +40299,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_guard.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "reports/tests/test_compute.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_estimate_past_cell.py",
@@ -40487,6 +40684,7 @@
           "why": "",
           "read_by": [
             "farm",
+            "farm/models",
             "farm/resources",
             "reports/compute"
           ],
@@ -40522,7 +40720,7 @@
             "farm/resources",
             "sensors"
           ],
-          "unread": "",
+          "unread": "information: typed, not measured: for a mass balance that is not built",
           "unseen": ""
         },
         {
@@ -40820,6 +41018,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
         "core/tests_workspaces.py",
@@ -42460,6 +42659,7 @@
         "hr/tests/test_lists_say_all.py",
         "hr/tests/test_marks_and_own_row.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_night_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_person_names.py",
@@ -42992,6 +43192,7 @@
         "hr/tests/test_list_next.py",
         "hr/tests/test_lists_say_all.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_own_record.py",
         "hr/tests/test_production_permissions.py",
@@ -43781,6 +43982,7 @@
         "core/tests_workspaces.py",
         "hr/tests/test_boundary.py",
         "hr/tests/test_hours_worked.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_scope.py"
       ]
     },
@@ -44353,6 +44555,7 @@
         "hr/tests/test_lists_say_all.py",
         "hr/tests/test_marks_and_own_row.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_overview_chart.py",
         "hr/tests/test_production_permissions.py",
@@ -44786,6 +44989,7 @@
         "hr/tests/test_leave_type_privacy.py",
         "hr/tests/test_leave_types_linked.py",
         "hr/tests/test_menu_access.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_overview_chart.py",
@@ -46374,6 +46578,7 @@
         "hr/tests/test_forgotten.py",
         "hr/tests/test_hardening.py",
         "hr/tests/test_leave.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_on_shift.py",
         "hr/tests/test_overview_chart.py",
         "hr/tests/test_roster.py",
@@ -47881,6 +48086,7 @@
       "tests": [
         "core/tests_workspaces.py",
         "hr/tests/test_employees.py",
+        "hr/tests/test_migration_working_time.py",
         "hr/tests/test_scope.py",
         "hr/tests/test_working_time.py"
       ]
@@ -51057,6 +51263,7 @@
         "core/tests_workspaces.py",
         "farm/tests/story_ch04_05.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_equipment.py",
         "farm/tests/test_midnight_edges.py",
         "inventory/tests/helpers.py",
         "inventory/tests/test_dialogs_next.py",
@@ -58094,6 +58301,7 @@
           "why": "",
           "read_by": [
             "core",
+            "farm/stock",
             "messaging",
             "reports",
             "tasks"
@@ -63991,6 +64199,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "core/test_world.py",
         "core/tests_rev.py",
         "core/tests_sealing.py",
@@ -71011,18 +71220,6 @@
       "weight": 3
     },
     {
-      "table": "farm.SystemParentPeriod",
-      "what": "read",
-      "why": "no page lists them yet: the system's History says each change of its parent",
-      "weight": 3
-    },
-    {
-      "table": "farm.UnitSystemPeriod",
-      "what": "read",
-      "why": "no page lists them yet: the unit's History says each change of its system",
-      "weight": 3
-    },
-    {
       "table": "farm.WithdrawalAcknowledgement",
       "what": "read",
       "why": "no page lists them yet: check_withdrawal reads them, and the write's critical log entry says what was acknowledged",
@@ -71075,54 +71272,6 @@
       "what": "delete",
       "why": "no page deletes a conversation or a channel; a person only leaves a channel",
       "weight": 2
-    },
-    {
-      "table": "farm.ProductionDepartment",
-      "what": "column description",
-      "why": "no field on the Production department form (its Notes hold what there is to say)",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column established_date",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column facilities",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column is_active",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column metadata",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column notes",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column settings",
-      "why": "no field on the Site form",
-      "weight": 1
-    },
-    {
-      "table": "farm.Site",
-      "what": "column water_capacity_m3",
-      "why": "no field on the Site form",
-      "weight": 1
     },
     {
       "table": "messaging.Participant",

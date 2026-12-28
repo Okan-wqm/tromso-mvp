@@ -1309,6 +1309,10 @@ msgid "%(fish)s fish: %(females)s adult female, %(mobile)s mobile, %(attached)s 
 msgstr "%(fish)s fisk: %(females)s voksne hunnlus, %(mobile)s bevegelige, %(attached)s fastsittende lus"
 
 #, python-format
+msgid "%(fish)s of at most %(most)s fish (%(percent)s)"
+msgstr "%(fish)s av høyst %(most)s fisk (%(percent)s)"
+
+#, python-format
 msgid "%(fish)s recaptured"
 msgstr "%(fish)s gjenfanget"
 
@@ -2224,6 +2228,24 @@ msgstr ""
 "Oslos."
 
 #, python-format
+msgid ""
+"%(site)s stands fallow until %(free)s: its last production fish left on %(left)s, and a site at "
+"sea stands without them for at least %(months)s month after each production cycle "
+"(akvakulturdriftsforskriften § 40). Tick the box below to put fish there anyway."
+msgid_plural ""
+"%(site)s stands fallow until %(free)s: its last production fish left on %(left)s, and a site at "
+"sea stands without them for at least %(months)s months after each production cycle "
+"(akvakulturdriftsforskriften § 40). Tick the box below to put fish there anyway."
+msgstr[0] ""
+"%(site)s ligger brakk til %(free)s: den siste produksjonsfisken forlot lokaliteten %(left)s, og "
+"en sjølokalitet står uten produksjonsfisk i minst %(months)s måned etter hver produksjonssyklus "
+"(akvakulturdriftsforskriften § 40). Kryss av i boksen under for å sette fisk der likevel."
+msgstr[1] ""
+"%(site)s ligger brakk til %(free)s: den siste produksjonsfisken forlot lokaliteten %(left)s, og "
+"en sjølokalitet står uten produksjonsfisk i minst %(months)s måneder etter hver produksjonssyklus"
+" (akvakulturdriftsforskriften § 40). Kryss av i boksen under for å sette fisk der likevel."
+
+#, python-format
 msgid "%(size)s bytes"
 msgstr "%(size)s byte"
 
@@ -2438,6 +2460,10 @@ msgstr ""
 "tabellen (%(low)s–%(high)s °C)."
 
 #, python-format
+msgid "%(text)s, before its fallow was over: the last ones left on %(left)s, free from %(free)s"
+msgstr "%(text)s, før brakkleggingen var over: de siste forlot lokaliteten %(left)s, fri fra %(free)s"
+
+#, python-format
 msgid "%(time)s came twice that night (the clocks went back): it was taken as the second, winter time."
 msgstr ""
 "%(time)s forekom to ganger den natten (klokken ble stilt tilbake): det ble tatt som den andre, "
@@ -2606,6 +2632,14 @@ msgid ""
 msgstr ""
 "%(unit)s ble tømt %(date)s: fisken og gjennomsnittsvekten rett før rapporteres (om Mattilsynet "
 "vil ha det antallet eller 0 skal bekreftes)."
+
+#, python-format
+msgid ""
+"%(unit)s would hold %(fish)s fish on %(date)s, above the %(most)s fish one unit at sea may hold "
+"(akvakulturdriftsforskriften § 47a). Tick the box below to go on anyway."
+msgstr ""
+"%(unit)s ville hatt %(fish)s fisk %(date)s, over de %(most)s fiskene én enhet i sjø kan ha "
+"(akvakulturdriftsforskriften § 47a). Kryss av i boksen under for å fortsette likevel."
 
 #, python-format
 msgid ""
@@ -3176,6 +3210,9 @@ msgstr ""
 "lukker den på Oppmøte-siden med det virkelige tidspunktet og en begrunnelse. Standard 16 timer; 1"
 " til 168, og ikke kortere enn det lengste aktive skiftet med stemplingsvinduet før det."
 
+msgid "A closed site keeps its day: change it, or reopen the site."
+msgstr "En stengt lokalitet beholder dagen sin: endre den, eller åpne lokaliteten igjen."
+
 msgid "A combination is numbered 1 to 9."
 msgstr "En kombinasjon nummereres fra 1 til 9."
 
@@ -3370,6 +3407,9 @@ msgid "A feeder has at most %(num)d calibration."
 msgid_plural "A feeder has at most %(num)d calibrations."
 msgstr[0] "En fôrautomat har høyst %(num)d kalibrering."
 msgstr[1] "En fôrautomat har høyst %(num)d kalibreringer."
+
+msgid "A feeder that is not operational is offered last, with its status, when a feeding is entered."
+msgstr "En fôrautomat som ikke er i drift, tilbys sist, med statusen sin, når en fôring registreres."
 
 msgid "A feeding can still be recorded."
 msgstr "En fôring kan likevel registreres."
@@ -4145,6 +4185,20 @@ msgstr "En simulert verdi, ikke det virkelige vannet."
 msgid "A simulator or test device: its values are stored marked simulated and used nowhere."
 msgstr "Et simulator- eller testapparat: verdiene lagres merket som simulerte og brukes ingen steder."
 
+msgid "A site at sea stands fallow after a production cycle for (months)"
+msgstr "En sjølokalitet ligger brakk etter en produksjonssyklus i (måneder)"
+
+msgid ""
+"A site at sea stands without production fish for at least this many months after its last "
+"production fish left. Fish put there earlier are asked about before they are saved, never "
+"refused. Two months is the law’s least (akvakulturdriftsforskriften § 40); Mattilsynet can decide"
+" a longer or a shorter time for a site. 1 to 24."
+msgstr ""
+"En sjølokalitet står uten produksjonsfisk i minst så mange måneder etter at den siste "
+"produksjonsfisken forlot den. Fisk som settes ut tidligere, blir det spurt om før de lagres, "
+"aldri avvist. To måneder er lovens minstekrav (akvakulturdriftsforskriften § 40); Mattilsynet kan"
+" bestemme lengre eller kortere tid for en lokalitet. 1 til 24."
+
 msgid ""
 "A site averages the averages of its units counted that week, every unit weighing the same, and "
 "must stay below the limit: 0.5 adult female lice per fish, 0.2 in the spring weeks "
@@ -4352,6 +4406,13 @@ msgstr ""
 "Et forsøk med én art på én lokalitet: gruppene, replikatene og karene og dagene hver av dem er "
 "booket til. Et utkast reserverer karene sine; å starte det låser designet, og tallene leses fra "
 "anleggets egne registre."
+
+msgid ""
+"A unit at sea would hold more fish than one unit may, on a day in confidential work that is not "
+"shared with you. Tick the box below to go on anyway."
+msgstr ""
+"En enhet i sjø ville hatt flere fisk enn én enhet kan ha, på en dag i fortrolig arbeid som ikke "
+"er delt med deg. Kryss av i boksen under for å fortsette likevel."
 
 msgid "A unit becomes active when fish are stocked in it (Operations › Production units)."
 msgstr "En enhet blir aktiv når det settes ut fisk i den (Drift › Produksjonsenheter)."
@@ -5110,6 +5171,9 @@ msgstr "Alle pliktene"
 
 msgid "All the energy in the feed, in MJ per kg as fed."
 msgstr "All energien i fôret, i MJ per kg slik det fôres."
+
+msgid "All the water the site can hold, as its permit or its drawings give it."
+msgstr "Alt vannet lokaliteten kan romme, slik tillatelsen eller tegningene oppgir det."
 
 msgid "All topics"
 msgstr "Alle emner"
@@ -9422,6 +9486,13 @@ msgstr "Feil på rad"
 msgid "Fallow"
 msgstr "Brakklagt"
 
+#, python-format
+msgid "Fallow of the site: %(said)s"
+msgstr "Brakklegging av lokaliteten: %(said)s"
+
+msgid "Fallow period"
+msgstr "Brakklegging"
+
 msgid "Fallow since"
 msgstr "Brakklagt siden"
 
@@ -9932,6 +10003,9 @@ msgstr "Fiskehelse"
 msgid "Fish held again by a withdrawal"
 msgstr "Fisk holdt tilbake igjen av en tilbakeholdelsestid"
 
+msgid "Fish in one production unit at sea, at most"
+msgstr "Fisk i én produksjonsenhet i sjø, høyst"
+
 msgid "Fish injured"
 msgstr "Skadde fisk"
 
@@ -9986,7 +10060,18 @@ msgstr[1] ""
 "og det sies hvilken."
 
 msgid "Fish that stay in the tank when it leaves the experiment, until somebody moves or harvests them:"
-msgstr "Fisk som blir igjen i karet når det går ut av forsøket, til noen flytter eller slakter den:"
+msgstr "Fisk som blir igjen i karet når det går ut av forsøket, til noen flytter eller høster den:"
+
+msgid ""
+"Fish that take a unit at sea above this number are asked about before they are saved: a stocking,"
+" a transfer, a grading, a recount. Never refused: the tick is kept with the operation. Cleaner "
+"fish are not counted. 200,000 is the law’s number (akvakulturdriftsforskriften § 47a); a "
+"dispensation can give another. 1 to 10,000,000."
+msgstr ""
+"Fisk som bringer en enhet i sjø over dette antallet, blir det spurt om før de lagres: et utsett, "
+"en flytting, en sortering, en ny telling. Aldri avvist: avkryssingen lagres med operasjonen. "
+"Rensefisk telles ikke med. 200 000 er lovens tall (akvakulturdriftsforskriften § 47a); en "
+"dispensasjon kan gi et annet. 1 til 10 000 000."
 
 msgid "Fish the book still holds beyond the count are then recorded as an unaccounted loss."
 msgstr "Fisk beholdningen fortsatt har utover tellingen, registreres da som uforklart svinn."
@@ -10205,15 +10290,6 @@ msgid "For the calcite and aragonite saturation, in water of 5 to 44 ‰."
 msgstr "For kalsitt- og aragonittmetningen, i vann på 5 til 44 ‰."
 
 msgid ""
-"For the mass balance later: the design or last-known flow of the stream here, and for an outlet "
-"the share of the owner’s outflow that leaves here (a side outlet 90, a bottom drain 10). Nothing "
-"here is measured."
-msgstr ""
-"Til massebalansen senere: den dimensjonerende eller sist kjente vannføringen i strømmen her, og "
-"for et utløp andelen av eierens utstrømning som forlater her (sideutløp 90, bunnavløp 10). "
-"Ingenting her er målt."
-
-msgid ""
 "For the oxygen saturation and the CO₂ the air leaves in the water: the pressure of the standard "
 "atmosphere there. Empty is sea level."
 msgstr ""
@@ -10429,6 +10505,9 @@ msgstr "Fra bunnen til kanten."
 msgid "From the plan of %(date)s: it is linked to the plan when it is recorded."
 msgstr "Fra planen for %(date)s: den knyttes til planen når den registreres."
 
+msgid "From the start"
+msgstr "Fra starten"
+
 msgid ""
 "From the store: its amount is what is taken from the store, after saving. Brought for this "
 "treatment: say who supplied it. Not said: the treatment is saved and marked until the paperwork "
@@ -10553,6 +10632,9 @@ msgstr "Oppgi en klient-ID."
 
 msgid "Give a date from 01.01.1900 to 31.12.2100."
 msgstr "Oppgi en dato fra 01.01.1900 til 31.12.2100."
+
+msgid "Give a number above 0, or leave it empty."
+msgstr "Oppgi et tall over 0, eller la feltet stå tomt."
 
 msgid "Give a start before the end on the site’s clock, a step in seconds and a cursor inside the range."
 msgstr ""
@@ -10701,6 +10783,9 @@ msgstr "Gitt før fisken kom"
 
 msgid "Given together with others, combination"
 msgstr "Gitt sammen med andre, kombinasjon"
+
+msgid "Go above what the unit or its system may hold"
+msgstr "Gå over det enheten eller systemet kan holde"
 
 msgid "Go on"
 msgstr "Fortsett"
@@ -11652,6 +11737,9 @@ msgstr "I den trygge sonen · %(margin)s pH til CO₂-grensen"
 msgid "In time"
 msgstr "I tide"
 
+msgid "In use since"
+msgstr "I bruk siden"
+
 msgid "Inactive"
 msgstr "Inaktiv"
 
@@ -11704,8 +11792,17 @@ msgstr "Infeksiøs pankreasnekrose (IPN)"
 msgid "Infectious salmon anaemia (ISA)"
 msgstr "Infeksiøs lakseanemi (ILA)"
 
+msgid "Information only"
+msgstr "Bare til opplysning"
+
+msgid "Information only, for whoever sets up the gateway: messages are read over MQTT alone."
+msgstr "Bare til opplysning, for den som setter opp gatewayen: meldinger leses bare over MQTT."
+
 msgid "Information only: nothing is worked out from it."
 msgstr "Bare til opplysning: ingenting regnes ut fra det."
+
+msgid "Information only: nothing stops or warns by it."
+msgstr "Bare til opplysning: ingenting stoppes eller varsles ut fra det."
 
 msgid "Ingest"
 msgstr "Innhenting"
@@ -11858,10 +11955,17 @@ msgstr "Den har startet: sett siste dag i stedet. Dagene den planla beholder pro
 msgid "It has stock operations: void them first."
 msgstr "Den har beholdningsoperasjoner: annuller dem først."
 
-msgid "It has stock records on its site: it can only move to a production department of the same site."
+msgid ""
+"It has stock or water records on its site: it can only move to a production department of the "
+"same site."
 msgstr ""
-"Den har lagerposter på lokaliteten sin: den kan bare flyttes til en produksjonsavdeling på samme "
-"lokalitet."
+"Den har beholdnings- eller vannregistreringer på lokaliteten sin: den kan bare flyttes til en "
+"produksjonsavdeling på samme lokalitet."
+
+msgid "It has water records on its site: it can only move to a production department of the same site."
+msgstr ""
+"Det har vannregistreringer på lokaliteten sin: det kan bare flyttes til en produksjonsavdeling på"
+" samme lokalitet."
 
 #, python-format
 msgid ""
@@ -11923,6 +12027,18 @@ msgstr ""
 
 msgid "It is recorded already with that last day."
 msgstr "Det er allerede registrert med den siste dagen."
+
+#, python-format
+msgid "It is the feeder of %(silos)s, on another site: choose another feeder there first."
+msgstr "Det er fôrautomaten til %(silos)s, på en annen lokalitet: velg en annen fôrautomat der først."
+
+#, python-format
+msgid ""
+"It is the feeder of %(silos)s: choose another feeder there before making it another kind of "
+"equipment."
+msgstr ""
+"Det er fôrautomaten til %(silos)s: velg en annen fôrautomat der før du gjør det til en annen type"
+" utstyr."
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Den er kilden til en veiing som ikke oppgir noen: den beholdes."
@@ -12075,6 +12191,10 @@ msgstr "Referanse og dato. Står det tomt, sier aktivitetsloggen at ingen ble gi
 msgid "Its reports are listed as due from this day; leave it empty while they are filed elsewhere."
 msgstr "Rapportene vises som forfalt fra denne dagen; la feltet stå tomt mens de sendes inn et annet sted."
 
+#, python-format
+msgid "Its sampling points are deeper: %(points)s. Change their depth, or make them inactive, first."
+msgstr "Prøvepunktene ligger dypere: %(points)s. Endre dybden deres, eller gjør dem inaktive, først."
+
 msgid "Its site decides which systems and which parent equipment can be chosen."
 msgstr "Lokaliteten avgjør hvilke systemer og hvilket overordnet utstyr som kan velges."
 
@@ -12092,18 +12212,20 @@ msgid "Its unit belongs to no site, so its feed is drawn from no store."
 msgstr "Enheten hører ikke til noen lokalitet, så fôret trekkes ikke fra noe lager."
 
 #, python-format
-msgid "Its units have stock records on %(site)s: restore that site and choose it."
-msgstr "Enhetene har lagerposter på %(site)s: gjenopprett den lokaliteten og velg den."
+msgid "Its units have stock or water records on %(site)s: restore that site and choose it."
+msgstr ""
+"Enhetene har beholdnings- eller vannregistreringer på %(site)s: gjenopprett den lokaliteten og "
+"velg den."
 
-msgid "Its units have stock records on their site: the department stays on it."
-msgstr "Enhetene har lagerposter på lokaliteten: avdelingen blir på den."
+msgid "Its units have stock or water records on their site: the department stays on it."
+msgstr "Enhetene har beholdnings- eller vannregistreringer på lokaliteten sin: avdelingen blir på den."
 
 msgid ""
-"Its units have stock records, and the site they were recorded on is not known: it cannot be put "
-"on another one."
+"Its units have stock or water records, and the site they were recorded on is not known: it cannot"
+" be put on another one."
 msgstr ""
-"Enhetene har lagerposter, og lokaliteten de ble ført på, er ukjent: den kan ikke settes på en "
-"annen."
+"Enhetene har beholdnings- eller vannregistreringer, og lokaliteten de ble registrert på, er ikke "
+"kjent: avdelingen kan ikke legges til en annen."
 
 msgid "Its units have stock records: set its status to Closed instead."
 msgstr "Enhetene har lagerposter: sett statusen til Stengt i stedet."
@@ -12528,6 +12650,9 @@ msgstr "Grense: %(limits)s."
 
 msgid "Limits"
 msgstr "Grenser"
+
+msgid "Limits gone past"
+msgstr "Grenser som er overskredet"
 
 msgid "Limits of the fish in the unit"
 msgstr "Grenser for fisken i enheten"
@@ -13248,6 +13373,9 @@ msgstr "Mer"
 msgid "More fish than the book"
 msgstr "Flere fisk enn i beholdningen"
 
+msgid "More fish than the unit or its system may hold, accepted"
+msgstr "Mer fisk enn enheten eller systemet kan holde, godtatt"
+
 #, python-format
 msgid "More than %(count)d widgets: a card this full is hard to read from a distance."
 msgstr "Mer enn %(count)d elementer: et så fullt kort er vanskelig å lese på avstand."
@@ -13632,6 +13760,10 @@ msgstr "Nitrogen"
 
 msgid "No"
 msgstr "Nei"
+
+#, python-format
+msgid "No %(plural)s match these filters"
+msgstr "Ingen %(plural)s samsvarer med disse filtrene"
 
 #, python-format
 msgid "No %(plural)s match “%(query)s”"
@@ -14592,6 +14724,9 @@ msgstr "Ikke kjent her: enhetens sensorer som beregner denne verdien, kunne ikke
 msgid "Not known whether any medicine was given"
 msgstr "Ikke kjent om det ble gitt legemidler"
 
+msgid "Not known: no production fish that left the site are in the stock records"
+msgstr "Ikke kjent: ingen produksjonsfisk som har forlatt lokaliteten, er i beholdningsloggen"
+
 msgid "Not linked to any system"
 msgstr "Ikke knyttet til noe system"
 
@@ -14679,6 +14814,9 @@ msgstr "Ikke vist: %(why)s."
 
 msgid "Not shown: a unit of it is in confidential work"
 msgstr "Vises ikke: en av enhetene er i konfidensielt arbeid"
+
+msgid "Not shown: you may not see the fish of all its units."
+msgstr "Vises ikke: du har ikke tilgang til fisken i alle enhetene."
 
 msgid "Not started yet"
 msgstr "Ikke begynt ennå"
@@ -15785,6 +15923,10 @@ msgid "Over since"
 msgstr "Over siden"
 
 #, python-format
+msgid "Over since %(free)s: the last production fish left on %(left)s"
+msgstr "Over siden %(free)s: den siste produksjonsfisken forlot lokaliteten %(left)s"
+
+#, python-format
 msgid "Over the fish’s weight (a scale that spreads the small weights). Between the bands: %(rule)s."
 msgstr "Over fiskens vekt (en skala som sprer de små vektene). Mellom intervallene: %(rule)s."
 
@@ -15948,6 +16090,9 @@ msgstr "Overordnet utstyr"
 
 msgid "Parent system"
 msgstr "Overordnet system"
+
+msgid "Parent systems over time"
+msgstr "Overordnede systemer over tid"
 
 msgid "Part"
 msgstr "Del"
@@ -16465,6 +16610,10 @@ msgstr ""
 msgid "Production fish"
 msgstr "Produksjonsfisk"
 
+#, python-format
+msgid "Production fish since %(came)s"
+msgstr "Produksjonsfisk siden %(came)s"
+
 msgid "Production form"
 msgstr "Produksjonsform"
 
@@ -16601,6 +16750,9 @@ msgstr "Push: mobilappen. Ingenting sendes før push-transporten er koblet til."
 
 msgid "Put batches of different sizes together"
 msgstr "Sett sammen grupper av ulik størrelse"
+
+msgid "Put fish on the site before its fallow is over"
+msgstr "Sett fisk på lokaliteten før brakkleggingen er over"
 
 msgid "Put the fish in this water"
 msgstr "Sett fisken i dette vannet"
@@ -18149,6 +18301,9 @@ msgstr "Sett mål"
 msgid "Set targets on Production plans"
 msgstr "Sett mål under Produksjonsplaner"
 
+msgid "Set the status to Closed; the site stays open until that day."
+msgstr "Sett statusen til Stengt; lokaliteten er åpen fram til den dagen."
+
 msgid "Settings"
 msgstr "Innstillinger"
 
@@ -18397,6 +18552,9 @@ msgstr "Lokalitet · vare"
 
 msgid "Sites"
 msgstr "Lokaliteter"
+
+msgid "Sites at sea"
+msgstr "Sjølokaliteter"
 
 msgid "Sites served"
 msgstr "Lokaliteter den betjener"
@@ -18833,9 +18991,6 @@ msgstr "Fortsatt åpen etter slumringen (åpnet %(opened)s): %(summary)s"
 msgid "Stock"
 msgstr "Beholdning"
 
-msgid "Stock above the max density or biomass"
-msgstr "Sett ut over maks. tetthet eller biomasse"
-
 msgid "Stock another batch"
 msgstr "Sett ut en fiskegruppe til"
 
@@ -18881,6 +19036,9 @@ msgstr "Med fisk"
 
 msgid "Stocked and empty"
 msgstr "Med fisk og tomme"
+
+msgid "Stocked before the site’s fallow was over, accepted"
+msgstr "Fisk satt ut før brakkleggingen av lokaliteten var over, godtatt"
 
 msgid "Stocked on"
 msgstr "Satt ut"
@@ -19133,6 +19291,9 @@ msgstr "Systemer og kar"
 
 msgid "Systems by status"
 msgstr "Systemer etter status"
+
+msgid "Systems over time"
+msgstr "Systemer over tid"
 
 msgid "TAN"
 msgstr "TAN"
@@ -19994,6 +20155,13 @@ msgstr "Designet har ingen replikater å plassere kar i."
 
 msgid "The design has one group: there is nothing to compare it with."
 msgstr "Designet har én gruppe: det er ingenting å sammenligne den med."
+
+msgid ""
+"The design or last-known flow of the stream here, and for an outlet the share of the owner’s "
+"outflow that leaves here (a side outlet 90, a bottom drain 10): typed, not measured."
+msgstr ""
+"Den dimensjonerende eller sist kjente vannføringen i strømmen her, og for et utløp andelen av "
+"eierens utstrømning som går ut her (et sideutløp 90, et bunnavløp 10): skrevet inn, ikke målt."
 
 #, python-format
 msgid "The device clock is ahead by %(minutes)d min."
@@ -21364,6 +21532,13 @@ msgstr ""
 "Rasjonen til %(tank)s følger %(actual)s fra %(first)s til %(last)s, selv om %(protocol)s er "
 "gruppens fôr."
 
+msgid ""
+"The rations of a day gone by read the temperature through the system it was nested in that day. A"
+" change made before the changes were kept here is not in the list."
+msgstr ""
+"Rasjonen en tidligere dag leser temperaturen gjennom systemet det lå under den dagen. En endring "
+"gjort før endringene ble lagret her, står ikke i listen."
+
 msgid "The reason is too long."
 msgstr "Begrunnelsen er for lang."
 
@@ -21670,6 +21845,14 @@ msgstr ""
 msgid "The silo is filled automatically."
 msgstr "Siloen fylles automatisk."
 
+msgid ""
+"The site has not stood fallow long enough since its last production fish left. The days are not "
+"shown: you may not see the fish of all its units. Tick the box below to put fish there anyway."
+msgstr ""
+"Lokaliteten har ikke ligget brakk lenge nok siden den siste produksjonsfisken forlot den. Dagene "
+"vises ikke: du har ikke tilgang til fisken i alle enhetene. Kryss av i boksen under for å sette "
+"fisk der likevel."
+
 #, python-format
 msgid "The site has units numbered %(numbers)s already."
 msgstr "Lokaliteten har allerede enheter med nummer %(numbers)s."
@@ -21861,10 +22044,11 @@ msgstr "Systemet er på en annen lokalitet enn produksjonsavdelingen."
 msgid ""
 "The systems it serves, on the site of its production department: at least one, and one of them "
 "its primary system. Criticality is how much the system depends on it, from 1 (little) to 5 "
-"(completely)."
+"(completely). Role and criticality are information only: nothing stops or warns by them."
 msgstr ""
 "Systemene det betjener, på produksjonsavdelingens lokalitet: minst ett, og ett av dem dets "
-"primære system. Kritikalitet er hvor mye systemet er avhengig av det, fra 1 (lite) til 5 (helt)."
+"primære system. Kritikalitet er hvor mye systemet er avhengig av det, fra 1 (lite) til 5 (helt). "
+"Rolle og kritikalitet er bare til opplysning: ingenting stoppes eller varsles ut fra dem."
 
 msgid "The table shows one day a week and the last day; the file has every day."
 msgstr "Tabellen viser én dag i uken og den siste dagen; filen har hver dag."
@@ -22096,11 +22280,13 @@ msgstr ""
 "sortering."
 
 msgid ""
-"The unit will hold more fish than its max density allows, or its system more than its max "
-"biomass. Tick it only when that is meant, e.g. for a few days before a split."
+"The unit will hold more fish than its max density allows or than one unit at sea may hold, or its"
+" system more than its max biomass. Tick it only when that is meant, e.g. for a few days before a "
+"split."
 msgstr ""
-"Enheten vil holde mer fisk enn maks. tetthet tillater, eller systemet mer enn sin maks. biomasse."
-" Kryss av bare når det er meningen, f.eks. noen dager før en deling."
+"Enheten vil ha mer fisk enn maks. tetthet tillater eller enn én enhet i sjø kan ha, eller "
+"systemet mer enn sin maks. biomasse. Kryss av bare når det er meningen, f.eks. noen dager før en "
+"deling."
 
 #, python-format
 msgid "The units take %(placed)s fish, but %(count)s arrive: the split must add up."
@@ -22234,6 +22420,13 @@ msgid ""
 msgstr ""
 "Vannet i %(unit)s er «%(water)s», og %(species)s er ikke merket for det (Arter: %(marked)s). "
 "Kontroller enheten og fisken, eller kryss av i boksen under for å gå videre."
+
+msgid ""
+"The water of a day gone by is read from the system the unit was in that day. A move made before "
+"the moves were kept here is not in the list."
+msgstr ""
+"Vannet en tidligere dag leses fra systemet enheten var i den dagen. En flytting gjort før "
+"flyttingene ble lagret her, står ikke i listen."
 
 msgid ""
 "The water of the units it applies to. A row for a unit’s water type wins over the row for any "
@@ -23167,6 +23360,13 @@ msgid "Tick at least one weekday."
 msgstr "Kryss av minst én ukedag."
 
 msgid ""
+"Tick it only when Mattilsynet has allowed a shorter fallow for this site, or when these fish "
+"belong to the production cycle that was there. The tick is kept with the operation."
+msgstr ""
+"Kryss av bare når Mattilsynet har tillatt kortere brakklegging for denne lokaliteten, eller når "
+"fisken hører til produksjonssyklusen som var der. Avkryssingen lagres med operasjonen."
+
+msgid ""
 "Tick it only when Mattilsynet has allowed it. Going on is stored with the operation and logged as"
 " critical."
 msgstr ""
@@ -23647,6 +23847,10 @@ msgstr ""
 "Enhet %(unit)s: fisken av %(species)s ved starten og månedens linjer går ikke opp til fisken ved "
 "slutten: se på operasjonene."
 
+#, python-format
+msgid "Unit at sea: %(said)s"
+msgstr "Enhet i sjø: %(said)s"
+
 msgid "Unit cost"
 msgstr "Enhetskostnad"
 
@@ -23732,6 +23936,10 @@ msgstr ""
 
 msgid "Until"
 msgstr "Til og med"
+
+#, python-format
+msgid "Until %(free)s at the earliest: the last production fish left on %(left)s"
+msgstr "Tidligst til %(free)s: den siste produksjonsfisken forlot lokaliteten %(left)s"
 
 #, python-format
 msgid ""
@@ -24926,6 +25134,15 @@ msgstr "Villfanget"
 
 msgid "Winter ulcer"
 msgstr "Vintersår"
+
+msgid ""
+"With the status Closed: the first day the site takes no fish; until that day it is open. If fish "
+"came in on the day it closes, close it from the next day. Left empty, it is closed from today. "
+"Reopened, it has none."
+msgstr ""
+"Med statusen Stengt: den første dagen lokaliteten ikke tar imot fisk; fram til den dagen er den "
+"åpen. Kom det inn fisk den dagen den stenges, steng den fra neste dag. Står feltet tomt, er den "
+"stengt fra i dag. Åpnes den igjen, har den ingen slik dag."
 
 msgid ""
 "With “Yes”: the last day it was given, as the supplier’s papers say. The withdrawal counts from "

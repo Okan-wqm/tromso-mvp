@@ -2,7 +2,8 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.db import models
 from django.db.models import F, Q, Value
-from django.utils.translation import gettext_lazy as _
+from django.utils.formats import date_format
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel
 from core.ranges import DateRange
@@ -72,4 +73,4 @@ class Posting(AuditedModel):
         return self.valid_until is None
 
     def __str__(self):
-        return f'{self.employee}: {self.department} from {self.valid_from}'
+        return f'{self.employee}: {self.department} from {date_format(self.valid_from)}'

@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditedModel
@@ -41,4 +42,4 @@ class ShiftAssignment(AuditedModel):
         indexes = [models.Index(fields=['day'])]
 
     def __str__(self):
-        return f'{self.employee}, {self.day}: {self.shift or _("off")}'
+        return f'{self.employee}, {date_format(self.day)}: {self.shift or _("off")}'

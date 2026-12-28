@@ -14,6 +14,20 @@ from .helpers_people import employee, place
 from .helpers_plan import MON, TUE, WED, PlanCase, at, d
 
 
+class NamedByItsClockTests(PlanCase):
+    def test_a_stretch_and_its_log_say_the_time_of_the_page(self):
+        Site.objects.filter(pk=self.dept_a.site_id).update(timezone='Europe/Oslo')
+        record = services.enter_presence(self.lead, self.person, datetime(2026, 3, 2, 23, 30, tzinfo=utc.utc),
+                                         datetime(2026, 3, 3, 7, 0, tzinfo=utc.utc), 'Forgot')
+        self.assertEqual(str(record), 'Ola Haugland: 03.03.2026 00:30')
+        self.assertEqual(AuditLog.objects.filter(entity_id=str(record.pk)).latest('pk').entity_label, str(record))
+
+    def test_days_are_written_as_everywhere_else(self):
+        self.leave(d(9), d(10))
+        self.assertEqual(str(LeaveRequest.objects.get()), 'Ola Haugland: 09.03.2026 – 10.03.2026')
+        self.assertEqual(str(self.plan(WED, self.early)[0]).split(':')[0], 'Ola Haugland, 04.03.2026')
+
+
 class AttendanceReadsTests(PlanCase):
     def test_the_stretches_are_read_once(self):
         """Every condition stands on the row; the list of every stretch ever reached is not made first."""

@@ -2,7 +2,11 @@
 // (seamap.test.ts): the questions to this server, asked again while it is busy; the tiles' queue; the colour ends a
 // person types; days. Nothing here knows Copernicus: every address is this server's.
 
-export interface MapSite { id: string; code: string; name: string; latitude: number; longitude: number; region: string }
+export interface MapSite {
+  id: string; code: string; name: string; latitude: number; longitude: number; region: string;
+  /** the depth its history is kept at, what its feeding reads the temperature from, and where that is changed ('' without the right) */
+  depth: number; temperatureSource: string; editUrl: string;
+}
 export interface Quantity {
   key: string; name: string; unit: string; decimals: number; kind: 'satellite' | 'model'; kindText: string; help: string;
   log: boolean; ranges: Record<string, [number, number]>;
@@ -21,6 +25,27 @@ export interface WaterRow {
   grid?: string; where?: string; link?: string;
 }
 export interface DaysOf { days: string[]; values: (number | null)[]; failed: number; empty: number; reason: string; of: WaterRow | null }
+
+/** The kept history of a site: `values` of each quantity go with `days` (null: no figure, or not read yet); `left` days are
+ *  still to be read; `spans` go with the page's rows (the last 7 days, today, …). */
+export interface HistoryRow {
+  key: string; name: string; unit: string; decimals: number; values: (number | null)[]; spans: { text: string; sub: string }[];
+  reason: string; source: string; notes: string[];
+}
+export interface HistoryOf { days: string[]; series: HistoryRow[]; left: number }
+
+/** A site's history as it is kept, then read further part by part until nothing is left; `told` hears of each part. Throws
+ *  what the server said when a part does not come; stops (with what is left) when a part brought nothing new. */
+export async function readHistory(kept: () => Promise<HistoryOf>, fill: () => Promise<HistoryOf>, told: (now: HistoryOf) => void): Promise<void> {
+  let now = await kept();
+  told(now);
+  while (now.left > 0) {
+    const next = await fill();
+    told(next);
+    if (next.left >= now.left) throw new NoAnswer('');
+    now = next;
+  }
+}
 
 /** The server said why it has no answer (its words), or none came. */
 export class NoAnswer extends Error {}
@@ -80,11 +105,14 @@ export function query(values: Record<string, string | number>): string {
 }
 
 /** The decimals a chart's axis needs so that two of its lines never read the same: more than the figure's own when the days
- *  lie close together, 4 at most. */
+ *  lie close together, 4 at most, and one more where the lines may stand a quarter apart (8.75 is not 8.8). */
 export function finer(values: readonly (number | null)[], decimals: number): number {
   const known = values.filter((value): value is number => value !== null);
   const range = Math.max(...known) - Math.min(...known);
-  return range > 0 ? Math.max(decimals, Math.min(4, Math.ceil(-Math.log10(range / 8)))) : decimals;
+  if (!(range > 0)) return decimals;
+  const apart = Math.ceil(-Math.log10(range / 8));
+  const quarters = range / (2.5 * 10 ** -apart);              // how many such lines the range would hold; the axis draws 3 to 5
+  return Math.max(decimals, Math.min(4, quarters > 3.2 && quarters < 5.5 ? apart + 1 : apart));
 }
 
 const SIDE = 256;

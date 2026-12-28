@@ -1,5 +1,6 @@
 // Operations › Sea chemistry map (seamap/views.py `page`): Copernicus Marine's oxygen, pH, chlorophyll and more at the
-// farm's sites. Three plates from one choice (a site, a quantity, a day, a depth), which is the address: a map of the
+// farm's sites, and the kept history of the temperature and the oxygen their feeding is planned from (lib/seahistory.tsx).
+// Three plates from one choice (a site, a quantity, a day, a depth), which is the address: a map of the
 // water round the site in the quantity's colours, the site's water (every quantity, each with its source, day and
 // distance; a row chooses what the map shows), and the quantity day by day with the forecast dashed. The place is always a
 // site's own, given on its page: the map stays on it, closer or wider, and is not moved about. Every word and figure of a
@@ -13,6 +14,7 @@ import { mount } from './ui/mount.js';
 import { SeriesChart } from './ui/SeriesChart.js';
 import { useDateInputs } from './lib/dates.js';
 import { formatNumber } from './lib/series.js';
+import { SeaHistory, type HistoryWords } from './lib/seahistory.js';
 import { ServerTiles } from './lib/seatiles.js';
 import { addDays, askJson, finer, meets, middle, query, Queue, readDay, readEnds, say, seconds, shown, type DaysOf, type Layers,
   type MapSite, type Quantity, type WaterRow } from './lib/seamap.js';
@@ -25,10 +27,8 @@ type Words = Record<'site' | 'quantity' | 'day' | 'depth' | 'today' | 'earlier' 
 export interface SeaMapProps {
   sites: MapSite[]; unplaced: number; sitesUrl: string; quantities: Quantity[]; depths: { value: number; label: string }[];
   back: number[]; today: string; locale: string; chosen: Record<'site' | 'quantity' | 'day' | 'depth', string>;
-  home: string; words: Words;
+  home: string; csrfToken: string; words: Words; history: HistoryWords;
 }
-
-
 
 const TILES_AT_ONCE = 4;              // the base map's and the layers' together: the server has few places (SEAMAP_TILE_SLOTS)
 const ZOOM = { site: 7, least: 3, most: 12 };
@@ -322,6 +322,7 @@ function SiteWater(props: SeaMapProps & { first: MapSite }) {
           <p className="help">{words.about}</p>
           {props.unplaced ? <p className="help">{say(words.unplaced, { count: props.unplaced })}{props.sitesUrl ? <> <a href={props.sitesUrl}>{words.sites}</a></> : null}</p> : null}
         </Plate>
+        <SeaHistory site={site} home={home} today={today} locale={props.locale} csrfToken={props.csrfToken} queue={data} history={props.history} words={words} />
         <Plate title={say(words.days, { quantity: quantity.name })} span={12} meta={site.name}>
           <div className="ui-toolbar">
             <span className="ui-segmented" role="group" aria-label={words.day}>

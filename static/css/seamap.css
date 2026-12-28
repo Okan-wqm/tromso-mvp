@@ -36,3 +36,6 @@
 .ui-plate > .sea-water ~ .help { padding: var(--space-2) var(--space-4); }
 .ui-plate > .ui-toolbar { margin: 0; padding: var(--space-3) var(--space-4); }
 .ui-plates + .help { margin-top: var(--space-4); }
+.sea-history { display: grid; gap: var(--space-3); padding: 0 var(--space-4) var(--space-3); }
+.sea-history > * { margin: 0; }
+.ui-plate > .sea-history-about { padding: var(--space-2) var(--space-4); }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addDays, ask, askJson, finer, meets, middle, NoAnswer, pause, Queue, readDay, readEnds, readNumber, say, seconds, shown, sourceOf } from './seamap.js';
+import { addDays, ask, askJson, finer, meets, middle, NoAnswer, pause, Queue, readDay, readEnds, readHistory, readNumber, say, seconds, shown, sourceOf, type HistoryOf } from './seamap.js';
 
 const never = new AbortController().signal;
 const answering = (...statuses: number[]) => {
@@ -102,9 +102,24 @@ test('an axis over days that lie close together has the decimals to tell its lin
   assert.equal(finer([8.7, null, 8.87], 1), 2);
   assert.equal(finer([8.06, 8.09], 2), 3);
   assert.equal(finer([2, 14], 1), 1);
+  assert.equal(finer([8.5, 9.6], 1), 2);                         // lines at 8.75 and 9.25
   assert.equal(finer([5, 5], 1), 1);
   assert.equal(finer([null], 1), 1);
   assert.equal(finer([1, 1.0000001], 1), 4);
+});
+
+test('a history is read part by part, each part told, until nothing is left', async () => {
+  const kept = (left: number): HistoryOf => ({ days: [], series: [], left });
+  const told: number[] = [];
+  const parts = [kept(90), kept(0)];
+  await readHistory(async () => kept(180), async () => parts.shift() ?? kept(-1), (now) => told.push(now.left));
+  assert.deepEqual(told, [180, 90, 0]);
+  // what is all kept is not asked for
+  await readHistory(async () => kept(0), async () => assert.fail('asked'), () => undefined);
+  // a part that brings nothing new ends it, it is not asked for ever; what was told stays
+  let asked = 0;
+  await assert.rejects(readHistory(async () => kept(5), async () => { asked += 1; return kept(5); }, () => undefined), NoAnswer);
+  assert.equal(asked, 1);
 });
 
 test('days', () => {

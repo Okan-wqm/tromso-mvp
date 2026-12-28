@@ -15,6 +15,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 from core import platform
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 from core.fields import LinesField
+from core.formsets import inlineformset_factory
 from core.widgets import DayInput, DependentSelect, NONE
 from farm.models import Batch, Site, Tank
 from farm.models.site import zone_of
@@ -243,8 +244,7 @@ class TaskChecklistFormSet(ChecklistFormSet):
 
 def checklist_formset(parent, model, formset):
     form = forms.modelform_factory(model, form=ChecklistLineForm, fields=['text'])
-    return forms.inlineformset_factory(parent, model, form=form, formset=formset, extra=0, can_delete=True,
-                                       max_num=MAX_CHECKLIST, validate_max=True)
+    return inlineformset_factory(parent, model, form=form, formset=formset, can_delete=True, max_num=MAX_CHECKLIST)
 
 
 TaskChecklistLines = checklist_formset(Task, TaskChecklistItem, TaskChecklistFormSet)

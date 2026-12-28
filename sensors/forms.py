@@ -16,6 +16,7 @@ from core import platform
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
 from core.fields import StoredJSONField
+from core.formsets import inlineformset_factory
 from farm.forms.freshness import AsksLongerFresh
 from farm.forms.stock import AcknowledgeInput
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
@@ -428,9 +429,9 @@ class BaseCalibrationFormSet(RowFormSet):
         return _('Two calibrations start at the same moment.')
 
 
-CalibrationFormSet = forms.inlineformset_factory(
+CalibrationFormSet = inlineformset_factory(
     Channel, Calibration, form=CalibrationForm, formset=BaseCalibrationFormSet,
-    extra=0, can_delete=True, max_num=200, validate_max=True,
+    can_delete=True, max_num=200,
 )
 
 CREDENTIAL_TABS = [('general', gettext_lazy('General'), ['username', 'is_enabled'])]

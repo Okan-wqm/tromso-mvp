@@ -7751,6 +7751,10 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   with the same template (`templates/django/forms/`). Markup reaches a page only from the few places that build it with
   every piece of text escaped (a reference, a found passage, a sensor chart, the import map);
   `core/tests_escaping.py` names them and fails when a new one appears.
+- **A request never decides how much the server builds.** A list of rows (a delivery's lines, a board's units, a site's
+  contacts) builds its own limit and 50 rows more, whatever count was sent, and is refused over the limit with the rows
+  still shown (`core/formsets.py`; `core/tests_formsets.py` finds a list made any other way). A request may hold 2000
+  fields (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), which the same test holds to the longest list at its limit.
 - **Every page asks for a right.** `core/tests_routes.py` walks every route of the project: someone not signed in is
   sent to sign in everywhere but the sign-in and password-reset pages and the language switch, and a signed-in person
   with no role is refused (403, a record page too: it asks for the right before it looks the record up) everywhere but a
@@ -9474,6 +9478,8 @@ along.
 
 What one tab needed and the next ones will too lives in `core/`:
 
+- `formset_factory` and `inlineformset_factory` (`core/formsets.py`): the only way a list of rows is made, with its limit
+  (`max_num`), what it says over it, and the ceiling of what a request may make the server build (Security in the pages);
 - `TabbedForm` (`core/crud.py`): inner tabs, fields grouped under a heading (`Fieldset`), a word per
   tab (`tab_help`), fields chosen once (`fixed_after_creation`; the department form opens its site again for a department a
   deleted site left without one) and fields that change the form itself

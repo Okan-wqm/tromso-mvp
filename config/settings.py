@@ -275,6 +275,10 @@ STORAGES = {
 }
 
 
+# How many fields a request may hold (Django's own default is 1000): the longest list of a form at its limit, with every row's
+# fields, fits (core/tests_formsets.py holds it to the lists); a probe's 142nd calibration did not, and was answered "bad request".
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000
+
 # Uploaded files (a library document's PDF), kept by Django's default storage under MEDIA_ROOT. There is
 # no MEDIA_URL route: a file is never a public static file, it is sent by the view that checks who asks
 # (knowledge.views.document_file). Set DJANGO_MEDIA_ROOT to a folder outside the checkout anywhere else.

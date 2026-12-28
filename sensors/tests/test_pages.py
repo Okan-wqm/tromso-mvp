@@ -7,6 +7,7 @@ or logged; the menu panel, the role matrix and the rights of each area."""
 import base64
 import hashlib
 import hmac
+from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError
@@ -22,6 +23,7 @@ from farm.models import Equipment, EquipmentType
 from farm.tests.helpers import role, rows_data
 
 from sensors import credentials, quantities
+from sensors.forms import CalibrationFormSet
 from sensors.management.commands.sensor_broker_sync import acl_text, plain
 from sensors.models import Calibration, Channel, Connection, Credential, Device, PayloadFormat
 
@@ -335,6 +337,18 @@ class ChannelPageTests(PagesCase):
         self.assertTrue(AuditLog.objects.filter(entity_id=str(self.channel.pk), action='update').exists())
         self.channel.refresh_from_db()
         self.assertEqual(self.channel.version, 2)
+
+    def test_a_channel_with_years_of_calibrations_still_saves_them(self):
+        """The list sends every row again, seven fields each: from the 142nd on it was a "bad request" (settings,
+        DATA_UPLOAD_MAX_NUMBER_FIELDS)."""
+        first = datetime(2023, 1, 2, 8, tzinfo=UTC)
+        rows = [{'valid_from': f'{first + timedelta(weeks=week):%Y-%m-%d %H:%M}', 'gain': '1.02', 'offset': '0',
+                 'performed_by': 'Kari', 'note': '', 'id': '', 'channel': str(self.channel.pk)}
+                for week in range(CalibrationFormSet.max_num)]
+        data = {**rows_data('calibrations', rows, record=self.channel), 'version': self.channel.version}
+        self.assertIn(self.client.post(reverse('sensors:channel_calibrations', args=[self.channel.pk]), data).status_code,
+                      (204, 302))
+        self.assertEqual(Calibration.objects.filter(channel=self.channel).count(), CalibrationFormSet.max_num)
 
 
     def test_a_number_too_large_or_too_small_to_convert_with_is_refused_at_its_field(self):

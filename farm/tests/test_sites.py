@@ -10,6 +10,7 @@ from core.audit import message
 from core.models import AuditLog
 
 from ..forms import SiteForm
+from ..forms.contact import MAX_CONTACTS
 from ..models import Site, SiteContact
 from .helpers import SITE_MANAGER, contacts_data, role, site_data
 from core.testing import delete_confirmed
@@ -113,6 +114,19 @@ class SiteRoundTripTests(SiteTestCase):
         for fields in ({'organisation_number': '12345'}, {'production_form': 'hatchery'}):
             with self.subTest(fields), self.assertRaises(IntegrityError), transaction.atomic():
                 self.make_site(**fields)
+
+    def test_a_site_keeps_as_many_contacts_as_the_list_takes(self):
+        """The list had no limit of its own, so a request decided how many rows were built (core.formsets)."""
+        site = self.make_site()
+        url = reverse('farm:site_contacts', args=[site.pk])
+        people = [{'name': f'Person {number}', 'role': 'Shift', 'is_primary': number == 0} for number in range(MAX_CONTACTS + 1)]
+        self.assertEqual(self.client.post(url, contacts_data(people[:-1], record=site)).status_code, 302)
+        self.assertEqual(site.contacts.count(), MAX_CONTACTS)
+        site.refresh_from_db()
+        refused = self.client.post(url, contacts_data(people, record=site))
+        self.assertContains(refused, f'This list has at most {MAX_CONTACTS} rows.')
+        self.assertContains(refused, f'Person {MAX_CONTACTS}')
+        self.assertEqual(site.contacts.count(), MAX_CONTACTS)
 
     def test_contact_create_read_edit_delete(self):
         site = self.make_site()

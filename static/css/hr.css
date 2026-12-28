@@ -18,6 +18,16 @@
 .roster th, .roster td { vertical-align: top; }
 .roster-day { text-align: center; }
 .roster-cell { min-width: 5.5rem; text-align: center; }
+.data-table.roster tr > th.roster-day { min-width: 5.5rem; }      /* its date is not a cell's second line (components.css: 10rem) */
+/* Whose row and which day: the person's column stays while the week scrolls beside it, and on a phone, where the head of
+   the table has left the screen, each day carries its weekday. */
+.roster tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-sheet); box-shadow: 1px 0 0 var(--line-hair); }
+.roster thead tr > th:first-child { z-index: 2; background: var(--surface-sunken); }
+.roster tbody tr:hover > th:first-child { background: var(--surface-sunken); }
+@media screen and (max-width: 639px) {
+  .data-table.roster tbody tr > th:first-child { min-width: 8rem; max-width: 8rem; white-space: normal; overflow-wrap: anywhere; }
+  .roster-cell[data-weekday]::before { content: attr(data-weekday); display: block; color: var(--text-3); font-size: var(--fs-caption); }
+}
 .roster-cell.is-holiday { background: var(--tone-3); }
 .roster-cell.has-warning { box-shadow: inset 0 -3px 0 var(--warn); }
 .roster-cell.has-block { box-shadow: inset 0 -3px 0 var(--crit); }
@@ -36,7 +46,7 @@
   .roster-add { display: none; }
 }
 .roster-notices { margin-top: 1.25rem; }
-.roster-paint { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .875rem; }
+.roster-paint:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .875rem; }
 .roster-paint .shift-chip { cursor: pointer; border: 1px solid transparent; }
 .roster-paint .shift-chip[aria-pressed="true"] { border-color: var(--action); box-shadow: 0 0 0 2px var(--action); }
 .roster-cell.is-selected { outline: 2px solid var(--action); outline-offset: -2px; }

@@ -13,7 +13,8 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './Button.js';
 import { Icon } from './Icon.js';
 
-export interface RosterDay { key: string; head: string; sub: string }
+/** `weekday`: the head's short weekday, which each of the day's cells carries on a phone (ds.css) */
+export interface RosterDay { key: string; head: string; sub: string; weekday?: string }
 
 export interface RosterCell {
   /** "<employee>:<yyyy-mm-dd>", what the batch route takes; null for a day the viewer does not reach the person on */
@@ -165,7 +166,7 @@ export function RosterGrid({ label, employeeHead, hoursHead, days, rows, paint, 
                 {row.cells.map((cell, index) => {
                   const day = days[index] as RosterDay;
                   return (
-                    <td key={day.key} data-roster-cell="" data-finding={cell.blocks ? 'block' : cell.finding ? 'warning' : undefined}
+                    <td key={day.key} data-roster-cell="" data-weekday={day.weekday || undefined} data-finding={cell.blocks ? 'block' : cell.finding ? 'warning' : undefined}
                       data-selected={cell.key && selected.includes(cell.key) ? '' : undefined}>
                       {cell.key ? content(row, cell, day) : null}
                       {cell.key && cell.note ? <span className="ui-cell-sub">{cell.note}</span> : null}

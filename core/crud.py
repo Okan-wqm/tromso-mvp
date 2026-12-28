@@ -935,7 +935,7 @@ class FormView(ResourceView):
             # (COR-6); offered to who may open the log.
             if self.request.user.has_perm('core.view_auditlog'):
                 history_url = f"{reverse('core:activity_log')}?{urlencode({'record': f'{r.entity_type()}:{obj.pk}'})}"
-            history = AuditLog.objects.filter(entity_type=r.entity_type(), entity_id=str(obj.pk))[:20]
+            history = audit.about(r.entity_type(), obj.pk)[:20]
             extra = {**r.edit_extras(self.request, obj), **extra}
         # A tab without the route (it cannot be edited, or created) never shows this form from another address.
         if obj is not None and obj.pk is not None and r.allows('change'):

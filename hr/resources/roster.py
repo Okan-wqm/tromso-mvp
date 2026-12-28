@@ -135,7 +135,6 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         from django.middleware.csrf import get_token
         from django.template.defaultfilters import date as date_format, floatformat
         from django.urls import reverse
-        from django.utils.http import urlencode
         from django.utils.translation import gettext as words
 
         from core.crud import mount_of, mounted_name
@@ -152,7 +151,14 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             return {'key': day.isoformat(), 'head': weekday_day(day), 'sub': ''}
 
         chosen = context['chosen_department']
-        tail = '&' + urlencode({'department': chosen}) if chosen else ''
+
+        def link(**changes):
+            """This page with `changes`; its search and its department stay (the classic page's {% querystring %})."""
+            here = request.GET.copy()
+            here.pop('page', None)
+            for name, value in changes.items():
+                here[name] = value
+            return f'?{here.urlencode()}'
 
         def cell(row, item):
             if not item.visible:
@@ -197,11 +203,10 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         links = []
         if week.pages > 1:
             text = f"{text} · {words('Page')} {week.page}/{week.pages}"
-            here = f'?week={week.start.isoformat()}'
             if week.page > 1:
-                links.append({'href': f'{here}&page={week.page - 1}{tail}', 'label': words('Previous')})
+                links.append({'href': link(week=week.start.isoformat(), page=week.page - 1), 'label': words('Previous')})
             if week.page < week.pages:
-                links.append({'href': f'{here}&page={week.page + 1}{tail}', 'label': words('Next')})
+                links.append({'href': link(week=week.start.isoformat(), page=week.page + 1), 'label': words('Next')})
         crew = context.get('crew')
         crew_props = None
         if crew is not None:
@@ -217,8 +222,8 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         return {
             'week': {'label': words('Week'),
                      'title': f"{date_format(week.start, 'DATE_FORMAT')} – {date_format(week.end, 'DATE_FORMAT')}",
-                     'previous': {'href': f'?week={week.previous.isoformat()}{tail}', 'label': words('Previous week')},
-                     'next': {'href': f'?week={week.next.isoformat()}{tail}', 'label': words('Next week')},
+                     'previous': {'href': link(week=week.previous.isoformat()), 'label': words('Previous week')},
+                     'next': {'href': link(week=week.next.isoformat()), 'label': words('Next week')},
                      'print': words('Print')},
             'toolbar': L.toolbar(view, context, [L.choice('department', words('Department'), chosen,
                                                           [('', words('All departments'))], groups=context['departments'])],

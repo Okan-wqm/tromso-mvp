@@ -7,9 +7,9 @@
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
 {% block head_actions %}{% with week=overview.week %}<nav class="ui-head-actions" aria-label="{% trans 'Week' %}">
-    <a class="ui-btn" href="?week={{ week.previous|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Previous week" %}</a>
+    <a class="ui-btn" href="{% querystring week=week.previous|date:'Y-m-d' page=None %}">{% trans "Previous week" %}</a>
     <strong class="ui-head-range">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
-    <a class="ui-btn" href="?week={{ week.next|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Next week" %}</a>
+    <a class="ui-btn" href="{% querystring week=week.next|date:'Y-m-d' page=None %}">{% trans "Next week" %}</a>
     <button type="button" class="ui-btn" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </nav>{% endwith %}{% endblock %}
 {% block content %}
@@ -25,7 +25,7 @@
     <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
   </form>
 </div>
-<p class="ui-cell-sub">{% blocktrans trimmed with shown=week.shown total=week.total hours=overview.standard_hours|floatformat:"-1" %}{{ shown }} of {{ total }} people · standard week {{ hours }} h{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="?week={{ week.start|date:'Y-m-d' }}&page={{ week.page|add:'-1' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="?week={{ week.start|date:'Y-m-d' }}&page={{ week.page|add:'1' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
+<p class="ui-cell-sub">{% blocktrans trimmed with shown=week.shown total=week.total hours=overview.standard_hours|floatformat:"-1" %}{{ shown }} of {{ total }} people · standard week {{ hours }} h{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'-1' %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'1' %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
 {% if overview.rows %}
 <div class="ui-plates">
 <section class="ui-plate" data-span="12" aria-label="{{ title }}">
@@ -48,7 +48,7 @@
   </div>
 </section>
 <section class="ui-plate" data-span="12" aria-labelledby="each-day">
-  <div class="ui-plate-head"><h2 class="ui-plate-title" id="each-day">{% trans "Each day" %}</h2></div>
+  <div class="ui-plate-head"><h2 class="ui-plate-title" id="each-day">{% if week.pages > 1 %}{% trans "Each day: the people on this page" %}{% else %}{% trans "Each day" %}{% endif %}</h2></div>
   <div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="each-day">
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Day" %}</th>{% for day in week.days %}<th scope="col" class="num">{{ day|weekday_day }}</th>{% endfor %}</tr></thead>

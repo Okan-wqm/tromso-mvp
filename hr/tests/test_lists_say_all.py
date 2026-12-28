@@ -73,6 +73,56 @@ class NewestLeaveTests(PlanCase):
             self.assertContains(page, 'page=2')
 
 
+class SearchKeptTests(PlanCase):
+    """HR-16: the week and page links of the schedule and the overview keep the search and the department."""
+
+    def test_every_link(self):
+        from .. import units
+        for n in range(60):
+            place(employee(f'E-{600 + n}', f'Many{n:02}'), self.dept_a)
+        self.client.force_login(self.lead)
+        chosen = units.token(self.dept_a)
+        for name in ('shiftassignment_list', 'overview'):
+            for ui in LOOKS:
+                with self.subTest(page=name, ui=ui):
+                    response = self.client.get(reverse(f'hr:production_{name}'), {
+                        'q': 'Many', 'department': chosen, 'week': MON.isoformat(), 'ui': ui})
+                    if name == 'shiftassignment_list' and ui == 'next':
+                        props = response.context['props']
+                        links = [props['week']['previous']['href'], props['week']['next']['href'],
+                                 *(link['href'] for link in props['line']['links'])]
+                    else:
+                        import re
+                        links = [link.replace('&amp;', '&') for link in
+                                 re.findall(r'href="(\?[^"]*week=[^"]*)"', response.content.decode())]
+                    self.assertEqual(len(links), 3)
+                    asked = [parse_qs(urlparse(link).query) for link in links]
+                    self.assertEqual({(tuple(one['q']), tuple(one['department'])) for one in asked}, {(('Many',), (chosen,))})
+                    self.assertEqual(sorted((one['week'][0], one.get('page', ['1'])[0]) for one in asked),
+                                     [('2026-02-23', '1'), ('2026-03-02', '2'), ('2026-03-09', '1')])
+
+    def test_the_overviews_two_forms_keep_each_others_choice(self):
+        from .. import units
+        self.client.force_login(self.lead)
+        page = self.client.get(reverse('hr:production_overview'), {
+            'q': 'Ola', 'department': units.token(self.dept_a), 'ui': 'classic'}).content.decode()
+        self.assertIn(f'<input type="hidden" name="department" value="{units.token(self.dept_a)}">', page)
+        self.assertIn('<input type="hidden" name="q" value="Ola">', page)
+
+
+class EachDayTests(PlanCase):
+    def test_the_figures_of_one_page_say_so(self):
+        """HR-14."""
+        self.client.force_login(self.lead)
+        for ui in LOOKS:
+            self.assertNotContains(self.client.get(reverse('hr:production_overview'), {'ui': ui}), 'the people on this page')
+        for n in range(60):
+            place(employee(f'E-{600 + n}', f'Many{n:02}'), self.dept_a)
+        for ui in LOOKS:
+            self.assertContains(self.client.get(reverse('hr:production_overview'), {'ui': ui}),
+                                'Each day: the people on this page')
+
+
 class NotOnTheChartTests(PlanCase):
     """HR-19: the chart draws departments, so it says who is in none, and where they are."""
 

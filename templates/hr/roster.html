@@ -6,9 +6,9 @@
 {% block search_placeholder %}{% trans "Search by name or number" %}{% endblock %}
 {% block above %}
 <nav class="week-nav" aria-label="{% trans 'Week' %}">
-  <a class="button button-ghost" href="?week={{ week.previous|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Previous week" %}</a>
+  <a class="button button-ghost" href="{% querystring week=week.previous|date:'Y-m-d' page=None %}">{% trans "Previous week" %}</a>
   <strong class="week-title">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
-  <a class="button button-ghost" href="?week={{ week.next|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Next week" %}</a>
+  <a class="button button-ghost" href="{% querystring week=week.next|date:'Y-m-d' page=None %}">{% trans "Next week" %}</a>
   <button type="button" class="button button-ghost" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </nav>
 {% if can_add or can_change or can_delete %}
@@ -40,7 +40,7 @@
 {% endblock %}
 {% block empty_text %}{% trans "The people of your team appear here with their plan for the week." %}{% endblock %}
 {% block items %}
-<p class="muted">{% blocktrans trimmed with shown=week.shown total=week.total %}{{ shown }} of {{ total }} people{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="?week={{ week.start|date:'Y-m-d' }}&page={{ week.page|add:'-1' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="?week={{ week.start|date:'Y-m-d' }}&page={{ week.page|add:'1' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
+<p class="muted">{% blocktrans trimmed with shown=week.shown total=week.total %}{{ shown }} of {{ total }} people{% endblocktrans %}{% if week.pages > 1 %} · {% trans "Page" %} {{ week.page }}/{{ week.pages }}{% if week.page > 1 %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'-1' %}">{% trans "Previous" %}</a>{% endif %}{% if week.page < week.pages %} <a href="{% querystring week=week.start|date:'Y-m-d' page=week.page|add:'1' %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
 <div class="table-wrap">
   <table class="data-table roster" data-roster>
     <thead>

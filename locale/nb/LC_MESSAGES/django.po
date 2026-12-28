@@ -957,6 +957,12 @@ msgstr[0] "%(count)s del"
 msgstr[1] "%(count)s deler"
 
 #, python-format
+msgid "%(count)s person on shift, named only to who may read their schedule"
+msgid_plural "%(count)s people on shift, named only to who may read their schedule"
+msgstr[0] "%(count)s person på vakt, navngis bare for den som kan se vaktplanen"
+msgstr[1] "%(count)s personer på vakt, navngis bare for den som kan se vaktplanen"
+
+#, python-format
 msgid "%(count)s piece of equipment is not linked to any system."
 msgid_plural "%(count)s pieces of equipment are not linked to any system."
 msgstr[0] "%(count)s utstyrsenhet er ikke knyttet til noe system."
@@ -5193,6 +5199,10 @@ msgstr ""
 "Etter %(formula)s er CO₂ under de %(air)s mg/L et vann holder i likevekt med luften: lufting kan "
 "ikke få det dit."
 
+#, python-format
+msgid "After %(time)s:"
+msgstr "Etter %(time)s:"
+
 msgid "After this count"
 msgstr "Etter denne tellingen"
 
@@ -5601,6 +5611,12 @@ msgid ""
 " as they should."
 msgstr "En alarm om alarmsystemets egen helse slumres aldri: den sier at alarmene ikke virker som de skal."
 
+msgid "An alarm then goes past this level at once, to the people of the others."
+msgstr "En alarm går da straks forbi dette nivået, til dem på de andre nivåene."
+
+msgid "An alarm then reaches nobody by these rules."
+msgstr "En alarm når da ingen etter disse reglene."
+
 msgid "An amount needs its unit, and a unit its amount."
 msgstr "En mengde trenger sin enhet, og en enhet sin mengde."
 
@@ -5760,6 +5776,12 @@ msgid "And %(count)d more late critical or warning result: see the history."
 msgid_plural "And %(count)d more late critical or warning results: see the history."
 msgstr[0] "Og %(count)d sent kritisk resultat eller varselresultat til: se historikken."
 msgstr[1] "Og %(count)d sene kritiske resultater eller varselresultater til: se historikken."
+
+#, python-format
+msgid "And %(count)s more time in the next %(days)s days."
+msgid_plural "And %(count)s more times in the next %(days)s days."
+msgstr[0] "Og %(count)s gang til de neste %(days)s dagene."
+msgstr[1] "Og %(count)s ganger til de neste %(days)s dagene."
 
 msgid ""
 "And only when the first and the last of those proofs are more than this many hours apart, so one "
@@ -6275,6 +6297,9 @@ msgstr "Høyst 720 timer (30 dager)."
 
 msgid "At most two years; renew it when it ends."
 msgstr "Høyst to år; forny den når den slutter."
+
+msgid "At once:"
+msgstr "Straks:"
 
 msgid "At sea-level pressure: the site has no altitude."
 msgstr "Ved trykket ved havnivå: lokaliteten har ingen høyde over havet."
@@ -12006,6 +12031,13 @@ msgstr ""
 "tilbakeholdelsestid, spør først."
 
 msgid ""
+"How many days ahead Alarm recipients and the Shift schedule say that nobody is on shift whom a "
+"rule that tells only the people on shift counts on. 0 (never) to 28."
+msgstr ""
+"Hvor mange dager i forveien Alarmmottakere og Vaktplanen sier at ingen er på vakt av dem en regel"
+" som bare varsler folk på vakt, regner med. 0 (aldri) til 28."
+
+msgid ""
 "How many days ahead a production plan walks a batch’s growth. A target weight not reached within "
 "them is said as not reached. 7 to 3650; 730 until you set another."
 msgstr ""
@@ -13267,6 +13299,10 @@ msgstr "Bare bokstaver, sifre og . _ @ -."
 
 msgid "Level"
 msgstr "Nivå"
+
+#, python-format
+msgid "Level %(level)s: nobody now"
+msgstr "Nivå %(level)s: ingen nå"
 
 msgid "Level (mm)"
 msgstr "Nivå (mm)"
@@ -15272,6 +15308,10 @@ msgstr ""
 msgid "Nobody is planned today."
 msgstr "Ingen er planlagt i dag."
 
+#, python-format
+msgid "Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s."
+msgstr "Ingen av dem reglene for alarmmottakere nevner, er på vakt fra %(start)s til %(end)s."
+
 msgid "Nobody to notify"
 msgstr "Ingen å varsle"
 
@@ -15872,6 +15912,14 @@ msgstr "Observert"
 
 msgid "Of a site with fish all year. With fish part of the year, the number is reduced in proportion."
 msgstr "For en lokalitet med fisk hele året. Med fisk deler av året reduseres antallet tilsvarende."
+
+#, python-format
+msgid ""
+"Of an alarm opened at %(at)s: whom the rules below name first, and whom after them while nobody "
+"acknowledges it. As it was when the page was loaded."
+msgstr ""
+"Ved en alarm som åpnes %(at)s: hvem reglene nedenfor varsler først, og hvem etter dem så lenge "
+"ingen kvitterer. Slik det var da siden ble lastet."
 
 msgid "Of the fish of the batch since it was stocked, in every unit: dead fish only"
 msgstr "Av fiskegruppens fisk siden utsett, i alle enheter: bare død fisk"
@@ -20535,6 +20583,13 @@ msgstr ""
 "gått uvarslet siden forrige kontroll: se på alarmene fra den tiden, og finn hva som skrev forbi "
 "databasens triggere (aktivitetsloggen har reparasjonen)."
 
+msgid ""
+"The alarm recipient rules tell only people on shift and name nobody who can be: no active person "
+"with an employee record."
+msgstr ""
+"Reglene for alarmmottakere varsler bare folk på vakt, og nevner ingen som kan være det: ingen "
+"aktiv person med ansattkort."
+
 #, python-format
 msgid ""
 "The alarm rules are incomplete (no rule row for: %(severities)s): the safest values are used "
@@ -22856,6 +22911,10 @@ msgid ""
 msgstr ""
 "Skiftmønstrene i vaktplanen: en start og en slutt etter lokalitetens veggklokke, en pause og en "
 "toleranse."
+
+#, python-format
+msgid "The shift schedule has no plan yet for the people they name from %(start)s to %(end)s."
+msgstr "Vaktplanen har ennå ingen plan for dem reglene nevner, fra %(start)s til %(end)s."
 
 msgid "The shift the person starts on this day; none means planned off."
 msgstr "Skiftet personen starter denne dagen; ingen betyr planlagt fri."
@@ -25294,6 +25353,9 @@ msgstr "Lagerbygning"
 msgid "Warn"
 msgstr "Advar"
 
+msgid "Warn of an empty shift ahead (days)"
+msgstr "Varsle om tom vakt (dager i forveien)"
+
 msgid ""
 "Warn: a plan with a rest shorter than the minimum is saved with a notice. Block: it is refused. "
 "Two shifts that overlap are always refused; the hours, the weekly rest, the days in a row and "
@@ -26112,6 +26174,9 @@ msgstr "Hvem solgte fisken?"
 
 msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
 msgstr "Hvem som leverte det er ikke oppgitt: behandlingen lagres og merkes til det er fullført."
+
+msgid "Who would be told now"
+msgstr "Hvem som ville fått varsel nå"
 
 msgid "Whole batch"
 msgstr "Hele fiskegruppen"

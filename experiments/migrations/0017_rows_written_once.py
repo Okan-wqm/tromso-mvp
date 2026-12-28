@@ -13,5 +13,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        WrittenOnce('experiment_shares', once=('revoked_at', 'revoked_by_id')),
+        WrittenOnce('experiment_shares', once=('revoked_at', 'revoked_by_id'), people=('created_by_id',)),
     ]

@@ -79,7 +79,7 @@ class ExperimentMigrationTests(MigrationTestCase):
                                                     "'^fk_experiment'")}, set(COMPOSITE_KEYS))
 
     def test_the_triggers_come_and_go_with_their_migration_and_the_tables_stay(self):
-        self.assertEqual((len(triggers()), functions()), (10, FUNCTIONS))       # 0002's seven, 0003's three
+        self.assertEqual((len(triggers()), functions()), (11, FUNCTIONS))       # 0002's seven, 0003's three, 0017's one
         self.migrate([FIRST])
         self.assertEqual((triggers(), functions()), (set(), set()))
         self.assertTrue(all(present(table) for table in TABLES))

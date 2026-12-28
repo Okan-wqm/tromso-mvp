@@ -35,13 +35,13 @@ What a person wrote about the alarm they acknowledged (what they found or did), 
 - **how it works**: A correction is a new row that replaces the last one and says why.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_acknowledgement_notes
 - **constraints**: uq_alarm_acknowledgement_notes_first (unique: acknowledgement); chk_alarm_acknowledgement_notes_note (check); chk_alarm_acknowledgement_notes_why (check)
-- **tests that mention it**: `experiments/tests/test_alarm_note_sealed.py`, `alarms/tests/test_acknowledge_note.py`
+- **tests that mention it**: `core/test_datamap.py`, `experiments/tests/test_alarm_note_sealed.py`, `alarms/tests/test_acknowledge_note.py`
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | acknowledgement_id | bigint |  | alarm_acknowledgements (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms, sensors-ingest/src | alarms |
-| note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms |  |
+| note | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | written_at | timestamp with time zone |  |  | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | replaces_id | bigint | yes | alarm_acknowledgement_notes (PROTECT) | system: the words of the person who acknowledged, and the moment | alarms | alarms |
 | why | varchar(300) |  |  | system: the words of the person who acknowledged, and the moment | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, sensors-ingest/src, templates | alarms, core, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, inventory, monitoring/cards, monitoring/widgets, monitoring/widgets/next, templates |
@@ -171,7 +171,7 @@ The outbox: one alarm for one person through one channel at one level, queued by
 - **read**: alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarm_notifications
 - **constraints**: uq_alarm_notifications_once (unique: alarm, recipient, channel, level); uq_alarm_notifications_snooze_once (unique: shelve, recipient, channel, kind); uq_alarm_notifications_round_once (unique: alarm, recipient, channel, round); chk_alarm_notifications_kind (check); chk_alarm_notifications_channel (check); chk_alarm_notifications_level (check)
-- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_review.py`, `experiments/tests/world.py` and 17 more
+- **tests that mention it**: `core/tests_data_access.py`, `experiments/tests/test_review.py`, `experiments/tests/world.py` and 18 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -250,7 +250,7 @@ Who is notified of which alarms: on a site (or every site) and a production depa
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_recipient_rules
 - **forms**: `RecipientRuleForm`
 - **constraints**: chk_alarm_recipient_rules_who (check); chk_alarm_recipient_rules_level (check); chk_alarm_recipient_rules_severity (check); chk_alarm_recipient_rules_channel (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py` and 9 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/tests_newlook_coverage.py`, `core/tests_newlook_lists.py` and 10 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -284,8 +284,8 @@ How an alarm of a severity behaves, one row per severity (a person with the righ
 - **read**: alarm severity rules tab (`/alarms/severity-rules/`, `/alarms/severity-rules/<uuid:pk>/view/`)
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Alarms › alarm_severity_policies
 - **forms**: `SeverityPolicyForm`
-- **constraints**: uq_alarm_severity_policies_severity (unique: severity); chk_alarm_severity_policies_severity (check); chk_alarm_severity_policies_delays (check); chk_alarm_severity_policies_on_delay (check); chk_alarm_severity_policies_escalation (check); chk_alarm_severity_policies_repeat (check); chk_alarm_severity_policies_attempts (check); chk_alarm_severity_policies_retry (check); chk_alarm_severity_policies_shelve (check); chk_alarm_severity_policies_flood (check); chk_alarm_severity_policies_flood_window (check); chk_alarm_severity_policies_follow_up (check); chk_alarm_severity_policies_clock (check); chk_alarm_severity_policies_clock_window (check); chk_alarm_severity_policies_kept (check)
-- **tests that mention it**: `core/tests_newlook_lists.py`, `core/tests_platform.py`, `core/tests_workspaces.py` and 15 more
+- **constraints**: uq_alarm_severity_policies_severity (unique: severity); chk_alarm_severity_policies_severity (check); chk_alarm_severity_policies_delays (check); chk_alarm_severity_policies_on_delay (check); chk_alarm_severity_policies_escalation (check); chk_alarm_severity_policies_repeat (check); chk_alarm_severity_policies_shift_ahead (check); chk_alarm_severity_policies_attempts (check); chk_alarm_severity_policies_retry (check); chk_alarm_severity_policies_shelve (check); chk_alarm_severity_policies_flood (check); chk_alarm_severity_policies_flood_window (check); chk_alarm_severity_policies_follow_up (check); chk_alarm_severity_policies_clock (check); chk_alarm_severity_policies_clock_window (check); chk_alarm_severity_policies_kept (check)
+- **tests that mention it**: `core/tests_newlook_lists.py`, `core/tests_platform.py`, `core/tests_workspaces.py` and 16 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -303,6 +303,7 @@ How an alarm of a severity behaves, one row per severity (a person with the righ
 | off_delay_seconds | integer |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
 | escalation_minutes | integer |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
 | repeat_minutes | integer |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
+| shift_ahead_days | smallint |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
 | delivery_attempts | integer |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
 | retry_seconds | integer |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
 | shelve_max_minutes | integer |  |  | SeverityPolicyForm › Rule | alarms | the read page of alarm severity rules, alarms |
@@ -437,7 +438,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 52 more
+- **tests that mention it**: `core/test_two_meanings.py`, `core/test_world.py`, `core/tests_data_access.py` and 54 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -852,7 +853,7 @@ A value of a factor.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Research › experiment_levels
 - **forms**: `GroupRowForm`
 - **constraints**: uq_experiment_levels_label_live (unique: label, factor); uq_experiment_levels_protocol_live (unique: factor, protocol); uq_experiment_levels_id_factor (unique: id, factor); chk_experiment_levels_kind (check); chk_experiment_levels_by_kind (check)
-- **tests that mention it**: `experiments/tests/__init__.py`, `experiments/tests/test_constraints.py`, `experiments/tests/test_copy.py` and 6 more
+- **tests that mention it**: `experiments/tests/__init__.py`, `experiments/tests/test_constraints.py`, `experiments/tests/test_copy.py` and 7 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1190,7 +1191,7 @@ A system a piece of equipment serves, and how: whether it is the equipment's pri
 | id | bigint |  |  | system: primary key |  | the read page of equipment |
 | equipment_id | uuid |  | equipment (CASCADE) | EquipmentForm.systems |  | the read page of equipment |
 | system_id | uuid |  | systems (CASCADE) | EquipmentForm.systems, EquipmentForm.systems |  | the read page of equipment |
-| is_primary | boolean |  |  | EquipmentForm.systems | farm/models, farm/resources | the read page of equipment, farm/resources |
+| is_primary | boolean |  |  | EquipmentForm.systems | farm, farm/models, farm/resources | the read page of equipment, farm, farm/resources |
 | role | varchar(50) |  |  | EquipmentSystemForm, EquipmentForm.systems | farm/resources, farm/water | the read page of equipment, farm/resources, farm/water |
 | criticality | smallint |  |  | EquipmentSystemForm, EquipmentForm.systems | farm/resources | the read page of equipment, farm/resources |
 
@@ -1972,14 +1973,14 @@ A production unit within a site: a hatchery hall, a nursery, a grow-out unit.
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | site_id | uuid | yes | sites (CASCADE) | ProductionDepartmentForm › Details | alarms, config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, hr, inventory, monitoring, monitoring/cards, reports, reports/compute, sensors, tasks, templates | the read page of production departments, alarms, config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, hr, inventory, monitoring, monitoring/cards, reports, reports/compute, sensors, tasks, templates |
-| name | varchar(100) |  |  | ProductionDepartmentForm › Details | alarms, crud, farm, farm/harvest, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, hr, hr/resources, monitoring, tasks, templates | the read page of production departments, crud, farm, farm/harvest, farm/resources, farm/stock, farm/water, hr, hr/resources, monitoring, tasks, templates |
+| name | varchar(100) |  |  | ProductionDepartmentForm › Details | alarms, crud, farm, farm/harvest, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, hr, hr/resources, monitoring, tasks, templates | the read page of production departments, alarms, crud, farm, farm/harvest, farm/resources, farm/stock, farm/water, hr, hr/resources, monitoring, tasks, templates |
 | code | varchar(20) |  |  | ProductionDepartmentForm › Details | core, farm, farm/harvest, farm/models, farm/resources, farm/stock, hr, monitoring, tasks | the read page of production departments, core, farm, farm/harvest, farm/resources, farm/stock, hr, monitoring, tasks |
 | type | varchar(20) |  |  | ProductionDepartmentForm › Details | farm, farm/models, farm/resources, monitoring | the read page of production departments, farm, farm/resources, monitoring |
-| status | varchar(10) |  |  | ProductionDepartmentForm › Details | config, farm, farm/models, farm/resources, farm/stock, hr, tasks | the read page of production departments, config, farm, farm/resources, farm/stock, hr |
+| status | varchar(10) |  |  | ProductionDepartmentForm › Details | alarms, config, farm, farm/models, farm/resources, farm/stock, hr, tasks | the read page of production departments, alarms, config, farm, farm/resources, farm/stock, hr |
 | description | text |  |  | system: its Notes hold what there is to say. What came with the source is kept | machine: its Notes hold what there is to say. What came with the source is kept |  |
 | capacity | numeric(12, 2) | yes |  | ProductionDepartmentForm › Details | farm, farm/resources | the read page of production departments, farm, farm/resources |
 | manager_id | integer | yes | auth_user (SET_NULL) | ProductionDepartmentForm › Details | farm, farm/resources, hr | the read page of production departments, farm, farm/resources, hr |
-| notes | text |  |  | ProductionDepartmentForm › Details | farm/resources | the read page of production departments, farm/resources |
+| notes | text |  |  | ProductionDepartmentForm › Details | alarms, farm/resources | the read page of production departments, alarms, farm/resources |
 
 <a id="farmproductionplan"></a>
 ### farm.ProductionPlan (`production_plans`)
@@ -2115,7 +2116,7 @@ A physical facility (locality).
 | country | varchar(100) |  |  | SiteForm › Location | farm, farm/models, farm/resources | the read page of sites, farm, farm/resources |
 | region | varchar(100) |  |  | SiteForm › Location | farm, farm/resources | the read page of sites, farm, farm/resources |
 | lice_area | varchar(10) |  |  | SiteForm › Location | farm/health, farm/models | the read page of sites, farm/health |
-| timezone | varchar(50) |  |  | SiteForm › Basic info | farm, farm/models, hr | the read page of sites, farm, hr |
+| timezone | varchar(50) |  |  | SiteForm › Basic info | alarms, farm, farm/models, hr | the read page of sites, alarms, farm, hr |
 | area_m2 | numeric(12, 2) | yes |  | SiteForm › Basic info | farm, farm/resources | the read page of sites, farm, farm/resources |
 | water_capacity_m3 | numeric(12, 2) | yes |  | SiteForm › Basic info | information: all the water the site can hold; what its units hold is worked out from them | the read page of sites |
 | max_biomass_kg | numeric(12, 2) | yes |  | SiteForm › Reports | farm, farm/management/commands, farm/resources, farm/stock, reports/compute | the read page of sites, farm, farm/resources, farm/stock, reports/compute |
@@ -2244,8 +2245,8 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 | id | bigint |  |  | system: primary key |  |  |
 | operation_id | uuid |  | stock_operations (CASCADE) | system: the operation the line belongs to | core, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | core, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | batch_id | uuid |  | batches (PROTECT) | MortalityForm, CullForm, WeighingForm, TransferForm, GradingForm, HarvestForm, DeliveryForm, EscapeForm, CountCorrectionForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock |
-| unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
-| kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
+| unit_id | uuid |  | tanks (PROTECT) | LegForm, OutputForm, InputLineForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
+| kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | count_delta | integer |  |  | MortalityForm.count, CullForm.count, LegForm.count, OutputForm.count, HarvestForm.count, DeliveryForm.count, EscapeForm.count, CountCorrectionForm.count, InputLineForm.count | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports, reports/compute |
 | avg_weight_g | numeric(12, 4) | yes |  | WeighingForm, OutputForm | experiments, farm, farm/feeding, farm/harvest, farm/management/commands, farm/models, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
 | measured_weight_kg | numeric(14, 3) | yes |  | MortalityForm, HarvestForm, DeliveryForm | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute |
@@ -2468,7 +2469,7 @@ A unit fish are held in: a tank, a pond or a cage.
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | production_department_id | uuid |  | production_departments (CASCADE) | TankForm › Location | alarms, config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, inventory, monitoring, monitoring/cards, reports, reports/compute, sensors, tasks | the read page of units, alarms, config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, inventory, monitoring, monitoring/cards, reports, reports/compute, sensors, tasks |
 | system_id | uuid | yes | systems (SET_NULL) | TankForm › Location | alarms, experiments, farm, farm/feeding, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, monitoring, monitoring/cards, sensors | the read page of units, alarms, experiments, farm, farm/feeding, farm/health, farm/resources, farm/stock, farm/water, monitoring, monitoring/cards, sensors |
-| name | varchar(100) |  |  | TankForm › General | alarms, config, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, reports/compute, sensors, tasks | the read page of units, config, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, reports/compute, sensors, tasks |
+| name | varchar(100) |  |  | TankForm › General | alarms, config, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, reports/compute, sensors, tasks | the read page of units, alarms, config, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, reports/compute, sensors, tasks |
 | code | varchar(20) |  |  | TankForm › General | alarms, config, core, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, inventory, monitoring, monitoring/cards, monitoring/widgets, reports, reports/compute, sensors, tasks, templates | the read page of units, config, core, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/templatetags, farm/water, inventory, monitoring, monitoring/cards, monitoring/widgets, reports, reports/compute, sensors, tasks, templates |
 | kind | varchar(10) |  |  | TankForm › General | alarms, config, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, monitoring, monitoring/cards, reports, reports/compute, sensors | the read page of units, alarms, config, crud, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, monitoring, monitoring/cards, reports, reports/compute, sensors |
 | status | varchar(20) |  |  | TankForm › General | alarms, config, experiments, farm, farm/feeding, farm/health, farm/models, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, sensors, tasks | the read page of units, alarms, config, experiments, farm, farm/feeding, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, sensors |
@@ -2480,7 +2481,7 @@ A unit fish are held in: a tank, a pond or a cage.
 | shape | varchar(20) |  |  | TankForm | farm/models | the read page of units |
 | material | varchar(20) |  |  | TankForm | information: what the unit is made of, for people: a mesh is not compared with the smallest fish | the read page of units |
 | diameter | numeric(7, 2) | yes |  | TankForm | farm/models | the read page of units |
-| length | numeric(7, 2) | yes |  | TankForm | core, core/database, core/widgets, crud, experiments, farm, farm/calculator, farm/models, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, sensors-ingest/src, templates | the read page of units, core, core/database, core/widgets, crud, experiments, farm, farm/calculator, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, templates |
+| length | numeric(7, 2) | yes |  | TankForm | alarms, core, core/database, core/widgets, crud, experiments, farm, farm/calculator, farm/models, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, sensors-ingest/src, templates | the read page of units, alarms, core, core/database, core/widgets, crud, experiments, farm, farm/calculator, hr, inventory, messaging, monitoring, monitoring/widgets, monitoring/widgets/next, reports, sensors, templates |
 | width | numeric(7, 2) | yes |  | TankForm | farm, farm/calculator, farm/models, monitoring/widgets, sensors, sensors-ingest/src | the read page of units, farm, farm/calculator, monitoring/widgets, sensors |
 | stated_volume_m3 | numeric(13, 3) | yes |  | TankForm | farm/models, farm/resources | the read page of units, farm/resources |
 | depth | numeric(7, 2) |  |  | TankForm | core, farm, farm/models, farm/resources, hr, sensors-ingest/src | the read page of units, core, farm, farm/resources, hr |
@@ -2991,7 +2992,7 @@ The people of the company for HR: number, name (or the account that names them),
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | employee_number | varchar(20) |  |  | EmployeeForm › Person | hr, hr/models, hr/resources | hr, hr/resources |
-| user_id | integer | yes | auth_user (PROTECT) | EmployeeForm › Person | hr, hr/models, hr/resources | hr, hr/resources |
+| user_id | integer | yes | auth_user (PROTECT) | EmployeeForm › Person | alarms, hr, hr/models, hr/resources | alarms, hr, hr/resources |
 | first_name | varchar(100) |  |  | EmployeeForm › Person | core, experiments, hr, hr/models, messaging, tasks | core, experiments, hr, tasks |
 | last_name | varchar(100) |  |  | EmployeeForm › Person | core, experiments, hr, hr/models, messaging, tasks | core, experiments, hr, tasks |
 | employment_type | varchar(20) |  |  | EmployeeForm › Person | hr, hr/resources | hr, hr/resources |
@@ -3245,7 +3246,7 @@ One person’s plan for one day: the shift they start that day, or none for plan
 - **delete kind**: soft delete through the delete plan; not restored: not restored in the admin: hr.services is its one writer, so a voided or removed one is entered again on its page, where the rules run; **database viewer**: People › shift_assignments (never shown: note)
 - **forms**: `ShiftAssignmentForm`
 - **constraints**: uq_shift_assignments_employee_day (unique: employee, day)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 34 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_e2e_story.py` and 36 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -3260,7 +3261,7 @@ One person’s plan for one day: the shift they start that day, or none for plan
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | employee_id | uuid |  | employees (PROTECT) | ShiftAssignmentForm › Details | hr, hr/models, hr/resources | the read page of plans, hr, hr/resources |
 | day | date |  |  | ShiftAssignmentForm › Details | hr, hr/models, hr/resources | the read page of plans, hr, hr/resources |
-| shift_id | uuid | yes | shifts (PROTECT) | ShiftAssignmentForm › Details | hr, hr/models, hr/resources | the read page of plans, hr, hr/resources |
+| shift_id | uuid | yes | shifts (PROTECT) | ShiftAssignmentForm › Details | alarms, hr, hr/models, hr/resources | the read page of plans, alarms, hr, hr/resources |
 | note | varchar(200) |  |  | ShiftAssignmentForm › Details | hr, hr/resources | hr, hr/resources |
 
 <a id="hrshift"></a>
@@ -3275,7 +3276,7 @@ The shift patterns of the roster: a start and an end on the wall clock of the si
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: People › shifts
 - **forms**: `ShiftForm`
 - **constraints**: uq_shifts_code_live (unique: code); chk_shifts_code (check); chk_shifts_span (check); chk_shifts_break (check); chk_shifts_grace (check); chk_shifts_tone (check); chk_shifts_status (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 38 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_e2e_story.py`, `core/tests_newlook_coverage.py` and 40 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -4115,7 +4116,7 @@ A question only the authority can answer, on which a rule of a report rests (doc
 | status | varchar(10) |  |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
 | asked_by | varchar(150) |  |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
 | asked_on | date | yes |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
-| answer | varchar(2000) |  |  | OpenQuestionForm › Question | experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports, sensors-ingest/src | the read page of open questions, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports |
+| answer | varchar(2000) |  |  | OpenQuestionForm › Question | alarms, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports, sensors-ingest/src | the read page of open questions, alarms, experiments, farm/feeding, farm/handling, farm/harvest, farm/health, farm/stock, farm/water, hr, inventory, reports |
 | answered_on | date | yes |  | OpenQuestionForm › Question | reports | the read page of open questions, reports |
 
 <a id="reportsresistancesuspicion"></a>
@@ -4469,7 +4470,7 @@ One value a device sends: what it measures (a quantity of sensors/quantities.py)
 | channel_no | integer |  |  | system: not editable: set by the code | alarms, monitoring, sensors, sensors/management/commands, sensors/models | monitoring, sensors |
 | device_id | uuid |  | sensors_device (CASCADE) | ChannelForm › Source | alarms, monitoring, sensors, sensors/models | the read page of channels, monitoring, sensors |
 | code | varchar(60) |  |  | ChannelForm › Source | alarms, core, monitoring, reports, sensors, sensors/management/commands, sensors/models | the read page of channels, core, monitoring, sensors |
-| name | varchar(100) |  |  | ChannelForm › Source | alarms, core, crud, messaging, monitoring, reports, sensors | the read page of channels, core, crud, messaging, monitoring, sensors |
+| name | varchar(100) |  |  | ChannelForm › Source | alarms, core, crud, messaging, monitoring, reports, sensors | the read page of channels, alarms, core, crud, messaging, monitoring, sensors |
 | quantity | varchar(30) |  |  | ChannelForm › Quantity and unit | alarms, sensors, sensors/management/commands, sensors/models | the read page of channels, sensors |
 | is_water | boolean |  |  | system: not editable: set by the code | sensors | sensors |
 | unit | varchar(20) |  |  | ChannelForm › Quantity and unit | monitoring, reports, sensors | the read page of channels, monitoring, sensors |
@@ -4888,15 +4889,15 @@ A note on a task by a person who can read it: part of the task's record, never e
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Tasks › task_notes
 - **forms**: `NoteForm`
 - **constraints**: chk_task_notes_body (check); chk_task_notes_kind (check)
-- **tests that mention it**: `farm/tests/story_ch12b.py`, `tasks/tests/test_erased_words.py`, `tasks/tests/test_models.py` and 5 more
+- **tests that mention it**: `core/test_datamap.py`, `farm/tests/story_ch12b.py`, `tasks/tests/test_erased_words.py` and 6 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | id | bigint |  |  | system: primary key |  |  |
 | task_id | uuid |  | tasks (CASCADE) | system: the task the note is added to | tasks | tasks |
-| author_id | integer |  | auth_user (PROTECT) | system: the person who adds it | tasks |  |
-| body | varchar(4000) |  |  | NoteForm | tasks |  |
-| kind | varchar(20) |  |  | system: note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen) |  |  |
+| author_id | integer |  | auth_user (PROTECT) | system: the person who adds it | tasks | tasks |
+| body | varchar(4000) |  |  | NoteForm | tasks | tasks |
+| kind | varchar(20) |  |  | system: note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen) | tasks | tasks |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |  |  |
 
 <a id="taskstaskseries"></a>

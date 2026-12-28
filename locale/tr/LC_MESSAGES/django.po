@@ -967,6 +967,12 @@ msgstr[0] "%(count)s parça"
 msgstr[1] "%(count)s parça"
 
 #, python-format
+msgid "%(count)s person on shift, named only to who may read their schedule"
+msgid_plural "%(count)s people on shift, named only to who may read their schedule"
+msgstr[0] "vardiyada %(count)s kişi; adı yalnızca vardiya çizelgesini görebilenlere gösterilir"
+msgstr[1] "vardiyada %(count)s kişi; adları yalnızca vardiya çizelgesini görebilenlere gösterilir"
+
+#, python-format
 msgid "%(count)s piece of equipment is not linked to any system."
 msgid_plural "%(count)s pieces of equipment are not linked to any system."
 msgstr[0] "%(count)s ekipman hiçbir sisteme bağlı değil."
@@ -5219,6 +5225,10 @@ msgstr ""
 "%(formula)s sonrasında CO₂, havayla dengedeki bir suyun tuttuğu %(air)s mg/L’nin altında: sıyırma"
 " onu oraya indiremez."
 
+#, python-format
+msgid "After %(time)s:"
+msgstr "%(time)s sonra:"
+
 msgid "After this count"
 msgstr "Bu sayımdan sonra"
 
@@ -5629,6 +5639,12 @@ msgstr ""
 "Alarm sisteminin kendi sağlığıyla ilgili bir alarm asla ertelenmez: alarmların olması gerektiği "
 "gibi çalışmadığını söyler."
 
+msgid "An alarm then goes past this level at once, to the people of the others."
+msgstr "Bu durumda bir alarm bu seviyeyi hemen geçer, öteki seviyelerdekilere gider."
+
+msgid "An alarm then reaches nobody by these rules."
+msgstr "Bu durumda bir alarm bu kurallara göre hiç kimseye ulaşmaz."
+
 msgid "An amount needs its unit, and a unit its amount."
 msgstr "Miktar birimiyle, birim de miktarıyla girilir."
 
@@ -5787,6 +5803,12 @@ msgid "And %(count)d more late critical or warning result: see the history."
 msgid_plural "And %(count)d more late critical or warning results: see the history."
 msgstr[0] "Ve %(count)d kritik veya uyarı düzeyinde geç sonuç daha: geçmişe bakın."
 msgstr[1] "Ve %(count)d kritik veya uyarı düzeyinde geç sonuç daha: geçmişe bakın."
+
+#, python-format
+msgid "And %(count)s more time in the next %(days)s days."
+msgid_plural "And %(count)s more times in the next %(days)s days."
+msgstr[0] "Önümüzdeki %(days)s gün içinde %(count)s kez daha."
+msgstr[1] "Önümüzdeki %(days)s gün içinde %(count)s kez daha."
 
 msgid ""
 "And only when the first and the last of those proofs are more than this many hours apart, so one "
@@ -6302,6 +6324,9 @@ msgstr "En fazla 720 saat (30 gün)."
 
 msgid "At most two years; renew it when it ends."
 msgstr "En çok iki yıl; bitince yenileyin."
+
+msgid "At once:"
+msgstr "Hemen:"
 
 msgid "At sea-level pressure: the site has no altitude."
 msgstr "Deniz seviyesi basıncında: sahanın rakımı yok."
@@ -12059,6 +12084,14 @@ msgstr ""
 "sorar."
 
 msgid ""
+"How many days ahead Alarm recipients and the Shift schedule say that nobody is on shift whom a "
+"rule that tells only the people on shift counts on. 0 (never) to 28."
+msgstr ""
+"Yalnızca vardiyadakilere haber veren bir kuralın güvendiği kişilerden hiçbirinin vardiyada "
+"olmayacağını Alarm alıcıları ve Vardiya çizelgesi kaç gün önceden söylesin. 0 (hiçbir zaman) ile "
+"28 arası."
+
+msgid ""
 "How many days ahead a production plan walks a batch’s growth. A target weight not reached within "
 "them is said as not reached. 7 to 3650; 730 until you set another."
 msgstr ""
@@ -13333,6 +13366,10 @@ msgstr "Yalnızca harf, rakam ve . _ @ -"
 
 msgid "Level"
 msgstr "Düzey"
+
+#, python-format
+msgid "Level %(level)s: nobody now"
+msgstr "Seviye %(level)s: şu an kimse yok"
 
 msgid "Level (mm)"
 msgstr "Seviye (mm)"
@@ -15330,6 +15367,12 @@ msgstr ""
 msgid "Nobody is planned today."
 msgstr "Bugün kimse planlanmadı."
 
+#, python-format
+msgid "Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s."
+msgstr ""
+"Alarm alıcı kurallarının belirttiği kişilerden hiçbiri %(start)s ile %(end)s arasında vardiyada "
+"değil."
+
 msgid "Nobody to notify"
 msgstr "Bildirilecek kimse yok"
 
@@ -15925,6 +15968,14 @@ msgid "Of a site with fish all year. With fish part of the year, the number is r
 msgstr ""
 "Yıl boyunca balık bulunan bir saha için. Yılın bir bölümünde balık varsa sayı orantılı olarak "
 "azaltılır."
+
+#, python-format
+msgid ""
+"Of an alarm opened at %(at)s: whom the rules below name first, and whom after them while nobody "
+"acknowledges it. As it was when the page was loaded."
+msgstr ""
+"%(at)s anında açılan bir alarm için: aşağıdaki kurallar önce kimi, kimse onaylamazsa ardından "
+"kimi belirtiyor. Sayfa yüklendiği andaki durum."
 
 msgid "Of the fish of the batch since it was stocked, in every unit: dead fish only"
 msgstr "Partinin stoklandığından beri tüm birimlerdeki balıkları: yalnızca ölü balıklar"
@@ -20602,6 +20653,13 @@ msgstr ""
 "veya bir sensör olayı bildirilmemiş olabilir: o zamanın alarmlarına bakın ve veritabanı "
 "tetikleyicilerini atlayarak yazanı bulun (onarım etkinlik günlüğünde)."
 
+msgid ""
+"The alarm recipient rules tell only people on shift and name nobody who can be: no active person "
+"with an employee record."
+msgstr ""
+"Alarm alıcı kuralları yalnızca vardiyadakilere haber veriyor ve vardiyada olabilecek kimseyi "
+"belirtmiyor: çalışan kaydı olan etkin kimse yok."
+
 #, python-format
 msgid ""
 "The alarm rules are incomplete (no rule row for: %(severities)s): the safest values are used "
@@ -22923,6 +22981,12 @@ msgid ""
 msgstr ""
 "Çizelgenin vardiya kalıpları: sahanın duvar saatine göre bir başlangıç ve bitiş, bir mola ve bir "
 "tolerans."
+
+#, python-format
+msgid "The shift schedule has no plan yet for the people they name from %(start)s to %(end)s."
+msgstr ""
+"Vardiya çizelgesinde kuralların belirttiği kişiler için %(start)s ile %(end)s arasında henüz plan"
+" yok."
 
 msgid "The shift the person starts on this day; none means planned off."
 msgstr "Kişinin bu gün başladığı vardiya; hiçbiri planlı izin demektir."
@@ -25370,6 +25434,9 @@ msgstr "Depo binası"
 msgid "Warn"
 msgstr "Uyar"
 
+msgid "Warn of an empty shift ahead (days)"
+msgstr "Boş vardiya için önceden uyar (gün)"
+
 msgid ""
 "Warn: a plan with a rest shorter than the minimum is saved with a notice. Block: it is refused. "
 "Two shifts that overlap are always refused; the hours, the weekly rest, the days in a row and "
@@ -26187,6 +26254,9 @@ msgstr "Balığı kim sattı?"
 
 msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
 msgstr "Kimin tedarik ettiği belirtilmedi: tedavi kaydedilir ve tamamlanana kadar işaretli kalır."
+
+msgid "Who would be told now"
+msgstr "Şimdi kime haber giderdi"
 
 msgid "Whole batch"
 msgstr "Tüm parti"

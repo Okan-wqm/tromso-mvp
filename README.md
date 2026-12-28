@@ -8346,9 +8346,11 @@ gets hold of the app's sign-in, rewrites what was harvested, given, measured or 
 
 - **Nothing changes** (`trg_<table>_append_only`): the stock ledger's lines, a harvest's, an escape's, a delivery's and an
   opening balance's record, the handling acknowledgements, a probe day's closing, the store's lines and takings for treatments,
-  a task's notes, who acknowledged a loss of messages. The app role has no UPDATE or DELETE on them either (grants.sql).
+  a task's notes. The app role has no UPDATE or DELETE on them either (grants.sql).
 - **Closed once** (`trg_<table>_written_once`, `once`): who voided a water sample or a probe day, lifted a withdrawal floor,
   revoked an experiment's share or deleted a message, when and why, is written on a row that has none, and then stays.
+- **An account removed** (`people`): a row's link to the account that recorded it goes to nothing, where the model says SET_NULL,
+  and to no other account; who it was stays in the activity log.
 - **May change** (`may_change`): a sample's pH on the NBS scale, which `rederive_ph` works out again from what was measured; a
   binding's end and note. **May go** (`removable`): a document's pages with its file, the demo's bindings, a catch-up's notes.
 - **What must rewrite one all the same** (a migration, the erasure of a person's words: docs/erasure.md) runs as the tables'
@@ -10044,7 +10046,11 @@ backup and restore with the disk budget, monitoring and the outside heartbeat, s
 at (`core/tests_go_live.py`: a point it cannot answer is left to a person, never passed over). The backup proves itself: the
 service `proof` restores the repository's newest dump once a week into a throwaway database of its own, counts every table's
 rows against the dump's and removes it; the heartbeat says what it showed and how long ago (docs/ops/backup-and-restore.md,
-`core/tests_backup_proof.py`). The web image is
+`core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
+back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
+and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
+after a migration is a restore, says from when everything is lost and wants that moment typed (docs/ops/upgrade.md,
+`core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the
 release step (`deploy/web/release.sh`, as the database's owner role) runs, stopping at the first failure:

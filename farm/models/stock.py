@@ -243,6 +243,9 @@ def takes_fish(unit):
 # Operations that bring fish into a unit: the ones the capacity acknowledgement can belong to.
 ARRIVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING,
                        OperationKind.ADJUSTMENT)
+# Operations that can take living fish into a site or out of one: what a listed disease at the site stops (LAW-3).
+MOVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING, OperationKind.HARVEST,
+                     OperationKind.DELIVERY)
 REMOVALS = (MovementKind.MORTALITY, MovementKind.CULL, MovementKind.TRANSFER_OUT, MovementKind.HARVEST,
             MovementKind.DELIVERY)
 ARRIVALS = (MovementKind.INPUT, MovementKind.TRANSFER_IN)
@@ -254,6 +257,14 @@ REASONS = {
     MovementKind.TRANSFER_OUT: TransferReason,
     MovementKind.ADJUSTMENT: AdjustmentReason,
 }
+
+
+class MedicineBefore(models.TextChoices):
+    """Whether the fish were given medicine before they came, with a withdrawal not over yet: what the supplier or the
+    transport papers say. Blank (no choice of its own): it was not asked."""
+    NONE = 'none', _('No')
+    GIVEN = 'given', _('Yes')
+    UNKNOWN = 'unknown', _('Not known')
 
 
 class Batch(AuditedModel):
@@ -298,6 +309,10 @@ class Batch(AuditedModel):
         _('Year class'), null=True, blank=True,
         validators=[MinValueValidator(1980, YEAR_CLASS_MESSAGE), MaxValueValidator(2100, YEAR_CLASS_MESSAGE)])
     strain = models.CharField(_('Strain'), max_length=100, blank=True)
+    # Asked when the fish are stocked or taken over (HLT-2): blank is "not asked", which holds nobody and is said. What
+    # was given is a Treatment of its own (`Treatment.before_batch`), and so is "not known" (one without a medicine).
+    medicine_before = models.CharField(_('Medicine before they came, withdrawal not over?'), max_length=10, blank=True,
+                                       choices=MedicineBefore.choices)
     input_date = models.DateField(_('Stocking date'))
     expected_harvest_date = models.DateField(_('Expected harvest'), null=True, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
@@ -330,6 +345,8 @@ class Batch(AuditedModel):
                 | Q(origin=Origin.WILD, provenance=Provenance.WILD_CAUGHT),
                 name='chk_batches_origin_provenance',
                 violation_error_message=_('Fish of the own hatchery are farmed, fish caught in the wild wild-caught.')),
+            models.CheckConstraint(condition=Q(medicine_before='') | Q(medicine_before__in=MedicineBefore.values),
+                                   name='chk_batches_medicine_before'),
             models.CheckConstraint(
                 condition=Q(year_class__isnull=True) | Q(year_class__gte=1980, year_class__lte=2100),
                 name='chk_batches_year_class', violation_error_message=YEAR_CLASS_MESSAGE),
@@ -365,6 +382,11 @@ class StockOperation(AuditedModel):
     # The person accepted that the fish arriving leave a unit holding batches of a species further apart in weight than
     # the species' size limit (Species.max_weight_ratio; the owner, 2026-11-09).
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)
+    # The person went on although a listed disease is suspected or confirmed at a site the fish left or came to (LAW-3;
+    # farm.health.read.stopping_movements), and Mattilsynet's permission as they gave it (blank: none given, which the
+    # activity log says).
+    listed_disease_ack = models.BooleanField(_('Moved although a listed disease is suspected or confirmed'), default=False)
+    mattilsynet_permission = models.CharField(_('Mattilsynet’s permission'), max_length=200, blank=True)
     # The health event the deaths or culls belong to (Operations › Health events), on a mortality or a cull
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
@@ -389,6 +411,14 @@ class StockOperation(AuditedModel):
             models.CheckConstraint(
                 condition=Q(size_mix_ack=False) | Q(kind__in=ARRIVING_OPERATIONS),
                 name='chk_stock_operations_size_mix_ack_on_arrival',
+            ),
+            models.CheckConstraint(
+                condition=Q(listed_disease_ack=False) | Q(kind__in=MOVING_OPERATIONS),
+                name='chk_stock_operations_listed_disease_ack',
+            ),
+            models.CheckConstraint(
+                condition=Q(mattilsynet_permission='') | Q(listed_disease_ack=True),
+                name='chk_stock_operations_mattilsynet_permission',
             ),
             models.CheckConstraint(
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),

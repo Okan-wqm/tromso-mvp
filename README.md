@@ -361,7 +361,8 @@ code, filters by category, water environment, cleaner fish (any, lumpfish, wrass
   allowed): the degree-days one day counts for when no water temperature was measured, so a past day without a
   measurement and a withdrawal projected when none was measured at all do not silently count as nothing (see
   Operations › Health). It is the farm's own assumption, never filled in from the catalogue; a low value is the
-  conservative choice, and empty keeps such a day at 0 °C. It counts only for a day with nothing measured (no closed
+  conservative choice, and empty keeps such a day at 0 °C. A value above the species' optimum temperature, or one with no
+  optimum to hold it against, is said after the save, never refused (4-G7). It counts only for a day with nothing measured (no closed
   probe day, no water sample) and never above the coldest day measured around the gap (see Operations › Health, the
   degree-days).
 - **Stocking**: under **Batches of different sizes**, the **max weight ratio of batches in one unit** (1 to 1000, a
@@ -694,6 +695,18 @@ month's opening figure, a site-in-use notice does not count them as fish arrivin
 was taken over that day. Its log entry is critical, with the document and the real stocking date. It is voided like any
 stocking (inside the window), which voids its batch. `check_stock` accepts an opening balance dated after its batch's
 stocking date and still finds any other stocking off its batch's date.
+
+**Medicine before the fish came** (HLT-2, farm 0071; `Batch.medicine_before`, `farm/health/arrival.py`): a new batch and an
+opening balance ask "Medicine before they came, withdrawal not over?" with no default: **No**, **Yes** (the medicine, its
+last day and, when known, the prescription number) or **Not known**. The answer never refuses the fish. Yes and Not known
+write a treatment marked as given before the batch came (`Treatment.before_batch`), so its withdrawal holds the whole batch
+from its first day here and follows its fish as any other does (Operations › Health, below): days count from the real last
+day, degree-days only from the day after the fish came, since nobody here knows the water they came from; not known is an
+unknown end from the day they came. A batch from before the question says nothing ("not asked"): it holds nobody, and the
+harvest's handling check says that the question was not asked in the place of "No medicine withdrawal in force.". The answer
+is given or changed in the batch's details: No or Not asked becomes Yes or Not known, a further medicine is added there,
+and a wrong one is voided on the Treatments page with its reason, after which the question is open again. Such a treatment
+is not this farm's: it is in no lice report, asks for no paperwork and takes nothing from the store.
 
 **Density and capacity at the estimate** (REVIEW-06-08 M2; `farm.feeding.read.Estimate`, `UnitStock.held_kg`): the book
 does not grow between weighings, so a unit weighed at 80 % of its max biomass read 80 % a month later at about 125 %, in
@@ -3354,7 +3367,8 @@ warehouse, a silo, a cold room, a chemical store, a medicine cabinet or an outdo
 with its code, site, kind, feeder, capacity, **on hand now** worked out from the book with its number of
 lots, status), search by name or code, filters by site, kind and status, a form in the dialog with two inner
 tabs (General: site, name, code, kind, status, feeder; Capacity and notes) and a third, **Reorder levels**,
-saved as a list (one row per feed: the quantity below which the overview says the stock is low). The site is
+saved as a list (one row per feed: the quantity below which the overview says the stock is low; a medicine has none, see
+**What a medicine was ordered for**). The site is
 chosen once, at creation. A silo is a location, not equipment, and may name the feeder it fills (a feeder of
 its site; only a silo has one). The capacity is optional, in kg or in units counted (owner decision Q-S2):
 above it the overview warns and nothing is refused. An inactive location takes no new stock; what it holds
@@ -3436,6 +3450,20 @@ registers when it starts; the farm never imports the store): with no store regis
 not available, never "nothing taken". `check_inventory` names a taking that is not an issue for a treatment, has notes,
 is of another medicine, lies outside its course, or belongs to a voided treatment or one not from the store, and an
 issue "for a treatment" with no taking.
+
+**What a medicine was ordered for** (`inventory/ordered.py`; LAW-2, 28.12.2026). Mattilsynet's guidance on medicines for
+fish: what is left of a medicine after a treatment is not stored at the site for later use, and it is not used at another
+site. A delivery's line therefore says, for a medicine, the **prescription number** and the site it was **ordered for**
+(empty: the storage location's own site); they belong to the line and not to the lot, since one lot number may come twice
+for two prescriptions, and are corrected as the rest of a delivery is, by a void and Enter again. The store then asks,
+with a box to tick (`medicine_ack`), when a taking is of a lot ordered on another prescription than the treatment's, of
+one ordered for another site than its fish are at, or of what an earlier treatment on another prescription left; and when
+a transfer brings a medicine to a site it was not ordered for. It is never refused: ticked, it is stored on the operation,
+said in Movements, and the activity log's entry is critical with the words, which name a treatment in confidential work
+only to those who may see it. A delivery that says no prescription is not compared by one. The overview lists
+**Medicine left over**: every medicine lot with stock whose treatments are all over, with the way out (Write off: returned
+to the pharmacy, or handed in for destruction). A medicine has no **reorder level**: the list offers feed only, one kept
+from before warns of nothing and is refused at the list's next save until its row is removed.
 
 **What the pages show of a taking** (SPEC 6.1, 7.2; L2, M4, M7). Someone outside a confidential work sees its takings
 on Movements and on the lot page as one anonymous row per day, location and lot, "Taken for confidential work", with
@@ -3575,7 +3603,7 @@ reasons on their fields, back to the page it came from):
   cover** (on hand ÷ the kilos fed a day there over the last 7 days, or over the days since the feed was first given
   there when it is newer, 1 at least, the page then saying "over 2 days, since it was first fed": divided by 7, 700 kg of a
   feed started today at 100 kg a day read 49 days, INV-V4), a row at 0 too for an item with a reorder level
-  there and for a feed fed there in those days (INV-2: the last kilo gone, the row and its warning went with it); low stock (on hand of an item in a
+  there and for a feed fed there in those days (INV-2: the last kilo gone, the row and its warning went with it); low stock (on hand of a feed in a
   location below its reorder level, owner decision Q-S4: what a purchasing agent will read to propose
   orders); over capacity; lots expiring within the platform setting's days (30 until the owner sets another) and
   expired lots with stock, medicines' and feed's alike; the value on hand per site and currency (on hand × what the lot
@@ -3622,7 +3650,7 @@ them schema-only (the generated column removed and added again by hand: Django r
 populated ledger by `inventory/tests/test_migration_medicine_items.py`. The delivery line and the count's found rows
 choose a **product** (a feed or a medicine: "Grower 4 (GR-4)", "Salmosan (medicine)") and ask "Counted in" for a
 medicine the store never held; the suppliers of medicines are offered beside those of feed (each line checked against
-what its supplier supplies); a reorder level names a feed or a medicine the store holds, in its unit; the locations list
+what its supplier supplies); a reorder level names a feed only (LAW-2); the locations list
 says what a location holds in kg and in L apart, never added; the company overview's feed block lists feed's low stock
 only. **A treatment's medicine is not read like the feeding** (this note said so before): a feeding names no lot and is
 only estimated, while a treatment must name its lot, never use an expired one and never take stock below 0, so it will
@@ -4269,12 +4297,22 @@ medicine details once it exists, like a feed's suitability; table `medicine_with
 with no species, for every species that has no row of its own (the SPC states it per species), with **degree-days,
 days or both, at least one** (a database check; 0 means none; both given, the later end wins), the farm's own
 **safety margin** in percent (0 to 200, 0 when empty) on top of the label value, and a note. One row per species and
-one for every species (a database check, checked on the form too), at most 50. The label value stays stored as the SPC
+one for every species (a database check, checked on the form too), at most 50. **Each row says where it is from**
+(LAW-4, farm 0072; `basis`, asked with no default): the product text gives it for these fish, or the vet has set it
+because the product text gives none. A row the vet has set counts for at least the platform's **minimum withdrawal** in
+degree-days (Platform settings, 500 until the platform owner sets another: restkontrollforskriften § 9b, "minimum 500
+døgngrader" for a medicine without a Norwegian withdrawal for fish), also when it states days only, and says so: "7 days
+(set by the vet: at least 500 degree-days)"; it only ever ends later by it. A row from before the question counts as it
+states, and the list says of it that nobody has said where it is from. The farm's vet confirms the minimum, and says of
+each row where it is from, before go-live (docs/ops/GO-LIVE-CHECKLIST.md). The label value stays stored as the SPC
 states it; the value used is `value × (1 + margin ÷ 100)` rounded up (150 degree-days and 20 % is 180, 7 days and 20 %
 is 9; with no margin the label value is used as it is), and the pages say both: "150 degree-days + 20 % safety margin
 = 180 degree-days". **Fish of a species that has no row and no row for every species are held with an unknown end**:
 "No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › Medicines." Never
-silently no withdrawal. The list shows each medicine's rows per species, "Not recorded" with none. The rows are owned by
+silently no withdrawal. **A medicine that was given keeps what it is** (HLT-3; `Medicine.clean`): once a treatment names it,
+a voided one too, its kind, how it is given, its active substance, its lice-report code and its strength are fixed (what was
+never filled in still may be), since every treatment given with it is read by them: another product is a new medicine, and
+this one is set inactive. The list shows each medicine's rows per species, "Not recorded" with none. The rows are owned by
 their medicine as a site's contacts are: they stay with it when it is deleted and come back when it is restored; a
 species keeps its rows out of sight while it is deleted, and cannot be erased from the database while a row names it.
 `farm/health/withdrawal.py`'s `row_for` is the one place that says which row applies to a species; the withdrawal, the
@@ -4297,8 +4335,9 @@ answers. **Where the medicine came from** is asked with no default (plan/medicin
 farm's store (its amount is what is taken from the store, so none is typed: a refusal and a database check), brought
 for this treatment (who supplied it, a supplier of medicines, Art. 108(2)(d); its lots when known; the document it came
 with, Art. 108(2)(e)), or in medicated feed (an in-feed treatment only). **A treatment is always saved** (H1): a source
-not said, or a medicine brought with no supplier, is a warning gone past with the same box as the fast, the log entry
-critical ("Paperwork warnings acknowledged"), and the Treatments list marks it "Paperwork missing" until **Complete the
+not said, a medicine brought with no supplier, an amount used not said (once the course is over: nobody knows it before),
+and for a prescription-only medicine no prescriber or no prescription number (regulation (EU) 2019/6 Art. 108(2),
+restkontrollforskriften § 8; LAW-6) is a warning gone past with the same box as the fast, the log entry critical ("Paperwork warnings acknowledged"), and the Treatments list marks it "Paperwork missing" until **Complete the
 paperwork** (a row action with Treatments: Edit) fills what is missing. It fills empty fields only: the source is set
 only from blank and a recorded value is never changed nor cleared ("… is already recorded: a treatment's recorded
 details are not changed; void it and record it again."), and the completed record meets the same rules as a new one.
@@ -4412,6 +4451,8 @@ corrected temperature or a backdated transfer changes it at once:
   units as for 24: `farm/tests/test_withdrawal_lots.py`, the ten cases of the rule and the recorded counts), and
   the batches read and locked do not grow with the generations of fish long gone
   (`farm/tests/test_withdrawal_combined.py`, `HistoryTests`);
+- **given before the fish came** (HLT-2; "Medicine before the fish came", above): every lot of the batch from its first day
+  is exposed; its degree-days count from the day after the arrival, and the words say so;
 - **per species**: the medicine's row for the batch's species, else its row for every species, else the end is
   unknown (see Medicines); the margin is applied to both values;
 - **days**: day 1 is the day after the last treatment day, the first day the fish may be harvested is the last
@@ -4472,7 +4513,8 @@ corrected temperature or a backdated transfer changes it at once:
     closed, now at a warmer probe), and so would end a withdrawal in force earlier than it was shown to, the end it had
     stays as a **floor**, which names the days that moved (`farm.models.WithdrawalFloor`: a recorded decision, not a stored end; the withdrawal is still
     worked out on read and ends at the later of the two, "Held to 29.11.2026 by a floor (A probe day closed,
-    26.11.2026), although the days counted give 27.11.2026 ..."). A floor ends by itself on its day, and none is set at a day
+    26.11.2026), although the days counted give 27.11.2026 ..."). It holds an end in days as one in degree-days, and keeps an
+    end without a rule from giving up before its day (HLT-V3). A floor ends by itself on its day, and none is set at a day
     already past; before, it is lifted only through the withdrawal guard, which asks the Released question (`manage.py
     withdrawal_floors`). **A projection that meets the water sets none** (the coordinator's decision N-5 of REVIEW-2):
     a day that was projected (not over, or not closed yet) and closes warmer than the projection frees the fish when
@@ -4557,10 +4599,14 @@ corrected temperature or a backdated transfer changes it at once:
   in Reference data › Medicines) and a medicated feeding no in-feed treatment covers (record the treatment under
   Health › Treatments, or void the feeding). Such a withdrawal
   holds, and spreads as any other, to the day set in **Platform settings › An unknown withdrawal end holds for
-  (days)** after the course's last day (180 until the platform owner sets another; 1 to 3650). After it the fish are
+  (days)** after the course's last day (180 until the platform owner sets another; 1 to 3650), **and never before the
+  fish have had the minimum withdrawal in degree-days** (LAW-4; 500 unless changed, 0: none), counted from the day after
+  the last day as any degree-days are: 180 days at 2 °C are 360 of them. When the minimum is what holds them, the words
+  say about which day they reach it and how its days were counted; when it cannot be counted (no temperature measured
+  nor assumed) the fish are held on and the words say what to enter. After both the fish are
   not held: no warning, no delete block. The course is then listed under **Unresolved old courses** at the top of
   the Treatments page and by `check_withdrawal` ("Unresolved old course · B-2024-003: …"), each with what gives it
-  an end (`withdrawal.unresolved`). **The ceiling never applies to a degree-day withdrawal** (decision of
+  an end (`withdrawal.unresolved`; `farm/tests/test_withdrawal_minimum.py`). **The ceiling never applies to a degree-day withdrawal** (decision of
   18.11.2026, following "degree-days stay as they are"): degree-days that are short, or can be neither counted nor
   projected (no temperature lately and no assumed temperature, or a mean of 0 °C or below), hold the fish however
   old the course is, exactly as before the ceiling existed, until the farm records the water temperature or sets
@@ -4571,7 +4617,8 @@ corrected temperature or a backdated transfer changes it at once:
   inside a withdrawal (each answer stored and logged as critical; asked of every course without a rule, of any
   age), the data layer refuses it anywhere else (`farm/withdrawal_gate.py`), and it is logged with its old and new
   value (`farm/tests/test_withdrawal_ceiling.py`). It also bounds what a reader loads for old courses without a
-  rule (a course with a degree-day row is read for as long as it holds);
+  rule while the platform has no minimum; with one, such a course is read, as one with a degree-day row is, for as long
+  as it holds (`Reader._lacks_a_row`: only a course that reached a species its medicine has no row for);
 
 A withdrawal holds the fish from the treatment's first day (or the medicated feeding's day) to the day before
 the first harvest day; a day before the treatment is not held.
@@ -4665,12 +4712,31 @@ the events of the unit's site that concern it, open or closed within the backdat
 read them; `StockOperation.health_event`, a database check
 keeps it to those two kinds) and the event counts its **deaths** from those lines; mortality has the cause
 **Treatment** for deaths a treatment or its handling caused. Closing an event never lifts a withdrawal: that is
-the treatment's (HLT-01). An event that a live treatment or operation names is not voided.
+the treatment's (HLT-01). It is closed today or before, never on a day to come (HLT-6). An event that a live treatment or
+operation names is not voided, is not dated after that record, and keeps the units of the mortalities and culls that name it
+(HLT-7; `farm.health.services.event_named`); a new record reads its event under the event's lock, so it never names one being
+voided at that moment. A treatment's dialog offers the events closed inside the backdating window too (HLT-9).
+
+**A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
+list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the
+site, dated by that day and not closed by it: `farm.health.read.stopping_movements`, `diseases.STOPS_MOVEMENTS`), no fish may be
+taken out of the site or into it, nor slaughtered, until Mattilsynet has ruled it out or allows it. The dialogs that do so say it
+when they open, before anybody has moved the fish: a new batch, a transfer, a grading, a harvest, a delivery. The save asks for a
+tick, with a field for Mattilsynet's permission (its reference and date), of a stocking, a harvest and a delivery at the site and
+of a transfer or grading between two sites when either has it; a move inside the site, an opening balance, a death, a cull and an
+escape are not asked. **It warns, it never blocks**: the tick and the permission are stored on the operation
+(`listed_disease_ack`, `mattilsynet_permission`; database checks keep them to those operations and the permission to the tick),
+shown in the unit's drawer and on Harvests, and logged as critical with what was said and the permission, or that none was given.
+The whole site is meant, whichever units the event names. An event in confidential work binds everybody at its site: who may not
+read it is told that a listed disease is suspected or confirmed there, not which. The EU's listed diseases have further rules of
+their own (Regulation (EU) 2016/429), which are not worked out here: Mattilsynet says what applies. `farm/tests/test_listed_disease.py`,
+`experiments/tests/test_listed_disease_sealed.py`.
 
 **Sea-lice counts** (a read page with dialogs): per unit and day, the fish examined and the lice of each stage
 found on them in total (adult females, mobile, attached); the averages per fish are worked out, never stored
-rounded. One live count per unit and day; a correction is a void and a new count (HLT-19). The page shows each
-site's **weekly averages** for the latest 12 weeks, as lakselusforskriften (FOR-2012-12-05-1140, read on Lovdata
+rounded. One live count per unit and day; a correction is a void and a new count (HLT-19). The page shows the
+**weekly averages** of each site at sea for its latest 12 weeks of counts (a site on land or in fresh water has none:
+the page names it, and a count or a sea-lice treatment recorded there says so), as lakselusforskriften (FOR-2012-12-05-1140, read on Lovdata
 on 2026-11-03) has them:
 
 - Vedlegg 1 point 6: a unit's average is its lice / its fish examined, the site's average **the mean of the
@@ -4681,7 +4747,7 @@ on 2026-11-03) has them:
   the limit is over it ("færre enn"). The area is the site's (Facility › Sites, Location: Sea-lice limit area);
   a site without one is judged by the stricter of the two, and the page says so;
 - Vedlegg 1 points 2 and 3: at least 20 fish a cage in weeks 14–21 (south) or 19–26 (north), 10 otherwise; a
-  smaller sample is pointed out; how many of the units with fish were counted is shown. The weekly table is always the
+  smaller sample is pointed out; how many of the units with production fish that week were counted is shown. The weekly table is always the
   site's whole weeks: the filters of the list below choose which sites and weeks it shows (a unit: its site; a date
   range: the weeks it touches), never which counts make an average (audit F-082).
 
@@ -9277,7 +9343,8 @@ midnight (if a midnight passes in between, start again at step 3). The dumps hol
    - It fails with `EARLIER` lines: **stop and give the list to the owner.** Then either roll back (restore the backup,
      reset `main` to `origin/main`), or, with the owner's yes, run it again with `--floor --reason "<the rule's change
      and its date>"`: each such withdrawal then ends no earlier than it did, said on its line, until a person lifts the
-     floor through the withdrawal question (`manage.py withdrawal_floors`).
+     floor through the withdrawal question (`manage.py withdrawal_floors`). It works the ends out again and counts what the
+     floors really hold; `NOT HELD` lines (a course that no longer reaches those fish) fail it: **stop**, a person decides.
    - Either way, then `python manage.py check_withdrawal` for the harvests a later end now puts inside a withdrawal,
      and read the `later` and `fast` lines of the compare.
 6. `manage.py check --database default` must be quiet; then start the dev server and the alarm worker (`docker start balik-ciftligi-alarms-1`) and do the live check (landing step 6).

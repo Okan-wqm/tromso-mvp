@@ -33,9 +33,9 @@ from core.platform import correction_window_days
 
 from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
-from ..health import read as health_read, views as health_views
+from ..health import arrival, read as health_read, views as health_views
 from ..forms.stock import (
-    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
+    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
@@ -323,6 +323,7 @@ def stock_input(request):
     kwargs = {'form_kwargs': _unit_choices(stockable_units()), 'prefix': 'units'}
     heading = (_('Stock unit %(unit)s') % {'unit': preselected.code} if preselected and
                takes_fish(preselected) else _('New batch'))
+    stopped = health_read.movement_warnings([preselected] if preselected else stockable_units(), request.user)
     if request.method == 'POST':
         form = BatchInputForm(request.POST)
         rows = InputLineFormSet(request.POST, **kwargs)
@@ -342,12 +343,12 @@ def stock_input(request):
                     'batch': batch.code, 'count': number(form.cleaned_data['count']),
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, _back(request, lines[0][0]))
-        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
                                                                        back_url=_back(request)), refused=True)
     form = BatchInputForm(unit=preselected)
     initial = [{'unit': preselected.pk}] if preselected and takes_fish(preselected) else []
     rows = InputLineFormSet(initial=initial, **kwargs)
-    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
                                                                    back_url=_back(request)))
 
 
@@ -510,7 +511,9 @@ def record_operation(request, pk, kind):
     plan = _plan(request, unit, form_class)
     withheld = bool(read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       window_days=correction_window_days(), withheld=withheld)
+                       window_days=correction_window_days(), withheld=withheld,
+                       stopped=health_read.movement_warnings([unit], request.user) if issubclass(form_class, DiseaseAsked)
+                       else ())
     if not present or (withheld and request.method == 'GET'):
         # No fish now and none on a day that may still be dated, or fish whose data the person may not read: said, on a
         # GET and on a POST alike (a POST saves nothing, and says so with a refusal's status).
@@ -596,12 +599,13 @@ def _estimate(unit, form, user):
 
 @permission_required(RECORD, raise_exception=True)
 def batch_details(request, pk):
-    """A batch's year class and whether its fish are farmed or wild-caught, for fish stocked before the reports asked
-    for them (who may record stock may give them; logged on the batch)."""
+    """A batch's year class, whether its fish are farmed or wild-caught and whether they were given medicine before they
+    came, for fish stocked before these were asked for (who may record stock may give them; logged on the batch)."""
     batch = get_object_or_404(Batch.objects.select_related('species'), pk=pk)
     chosen = _params(request)['unit']
     unit = Tank.objects.filter(pk=chosen).first() if _is_uuid(chosen) else None
     context = _context(batch=batch, heading=_('Batch details: %(batch)s') % {'batch': batch.code},
+                       came=arrival.came(batch)[0], given=arrival.rows(batch),
                        back_url=_back(request, unit))
     if request.method == 'POST':
         form = BatchDetailsForm(request.POST, instance=batch)

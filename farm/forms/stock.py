@@ -16,7 +16,7 @@ from core.crud import DRAFT, BoundedModelForm
 from core.widgets import DayInput
 
 from ..handling import check, fasting
-from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Species, Supplier, Tank
+from ..models import Batch, HandlingPlanItem, HealthEvent, Medicine, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, offered_facilities
 from ..models.stock import (
@@ -30,6 +30,8 @@ from ..templatetags.stock import number
 DATE = DayInput()
 DECIMAL = {'inputmode': 'decimal'}
 NOTES = forms.Textarea(attrs={'rows': 3})
+# Whether the fish were given medicine before they came, and what (farm/health/arrival.py): asked of every batch.
+MEDICINE_FIELDS = ('medicine_before', 'medicine_given', 'medicine_last_day', 'medicine_prescription')
 
 
 def share_label(share):
@@ -117,6 +119,8 @@ class Acknowledged:
     other fields (`shown_acks`), each answering its own question."""
 
     ack_fields = ('over_capacity_ack',)
+    # {a field of `ack_fields` that is no box: the box it belongs to}: shown with it.
+    ack_details = {}
 
     @property
     def ack_field(self):
@@ -128,13 +132,40 @@ class Acknowledged:
 
     @property
     def shown_acks(self):
-        """The boxes to show: those the service asked for, or ticked already."""
+        """The boxes to show: those the service asked for, or ticked already, each with its details (`ack_details`)."""
+        def shown(name):
+            return name in self.errors or bool(self[name].value())
         return [self[name] for name in self.ack_fields
-                if name in self.fields and (name in self.errors or bool(self[name].value()))]
+                if name in self.fields and (shown(name) or name in self.ack_details and shown(self.ack_details[name]))]
 
     @property
     def needs_ack(self):
         return bool(self.shown_acks)
+
+
+DISEASE_FIELDS = ('listed_disease_ack', 'mattilsynet_permission')
+
+
+class DiseaseAsked(Acknowledged, forms.Form):
+    """A dialog that can take fish into a site or out of one (a stocking, a transfer, a grading, a harvest, a delivery):
+    where a listed disease is suspected or confirmed at the site, its service asks for the box that goes on, with
+    Mattilsynet's permission beside it (LAW-3; farm.stock.services._listed_disease). It warns, it never refuses."""
+
+    listed_disease_ack = forms.BooleanField(
+        label=_('Move the fish although a listed disease is suspected or confirmed'), required=False,
+        help_text=_('Tick it only when Mattilsynet has allowed it. Going on is stored with the operation and logged as '
+                    'critical.'))
+    mattilsynet_permission = forms.CharField(
+        label=_('Mattilsynet’s permission'), max_length=200, required=False,
+        help_text=_('Its reference and date. Left blank, the activity log says that none was given.'))
+
+    ack_fields = DISEASE_FIELDS
+    ack_details = {'mattilsynet_permission': 'listed_disease_ack'}
+
+    @property
+    def disease(self):
+        """What the person answered, as the stock service takes it."""
+        return {name: self.cleaned_data[name] for name in DISEASE_FIELDS}
 
 
 class AcknowledgeInput(forms.CheckboxInput):
@@ -406,7 +437,30 @@ class SupplierChoice(forms.ModelChoiceField):
         return f'{supplier} · {supplier.get_status_display()}'
 
 
-class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
+def medicine_given_field():
+    return forms.ModelChoiceField(
+        label=_('Which medicine'), queryset=Medicine.objects.order_by('name'), required=False, empty_label=_('None'),
+        help_text=_('With “Yes”: the medicine as in Reference data › Medicines. With several, give the one whose withdrawal '
+                    'ends last here, and the others in the batch’s details afterwards.'))
+
+
+def medicine_last_day_field():
+    return forms.DateField(label=_('Last treatment day'), widget=DATE, required=False,
+                           help_text=_('With “Yes”: the last day it was given, as the supplier’s papers say. The '
+                                       'withdrawal counts from it.'))
+
+
+def medicine_prescription_field():
+    return forms.CharField(label=_('Prescription number'), max_length=100, required=False,
+                           help_text=_('With “Yes”: the number on the supplier’s papers, when it is there.'))
+
+
+MEDICINE_BEFORE_HELP = _('What the supplier or the transport papers say. “Yes” holds the fish until the withdrawal has '
+                         'ended; “Not known” holds them as an unknown end does, until it is answered in the batch’s '
+                         'details.')
+
+
+class BatchInputForm(DiseaseAsked, ServiceErrors, BoundedModelForm):
     """A new batch: who the fish are and where they come from, how many arrive at what average weight;
     the units they go into are rows below it (InputLineFormSet), whose fish must add up to the fish
     arriving (the source never checked, STK-05)."""
@@ -417,17 +471,20 @@ class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
     avg_weight_g = forms.DecimalField(
         label=_('Average weight (g)'), max_digits=12, decimal_places=4, min_value=Decimal('0.0001'), localize=True,
         widget=forms.TextInput(attrs=DECIMAL), help_text=_('As weighed on arrival; to 0.0001 g for eggs and larvae.'))
+    medicine_given = medicine_given_field()
+    medicine_last_day = medicine_last_day_field()
+    medicine_prescription = medicine_prescription_field()
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', *DISEASE_FIELDS)
     service_fields = {'date': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
                       'count': NON_FIELD_ERRORS}
 
     class Meta:
         model = Batch
         fields = ['species', 'input_stage', 'origin', 'provenance', 'supplier', 'supplier_batch_ref', 'strain',
-                  'year_class', 'name', 'input_date', 'expected_harvest_date', 'notes']
+                  'year_class', 'medicine_before', 'name', 'input_date', 'expected_harvest_date', 'notes']
         field_classes = {'supplier': SupplierChoice}
         widgets = {'input_date': DATE, 'expected_harvest_date': DATE, 'notes': NOTES}
         help_texts = {
@@ -439,15 +496,19 @@ class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
             'year_class': _('The year class (årsklasse) the reports give, e.g. 2026. Whether it is the hatch year or '
                             'the year the fish went to sea is not confirmed with the authorities: enter it as the '
                             'farm counts it.'),
+            'medicine_before': MEDICINE_BEFORE_HELP,
             'name': _('Optional; the batch number is given on saving.'),
         }
 
     field_order = ['species', 'input_stage', 'input_date', 'count', 'avg_weight_g', 'origin', 'provenance',
-                   'supplier', 'supplier_batch_ref', 'strain', 'year_class', 'name', 'expected_harvest_date', 'notes',
-                   'over_capacity_ack', 'size_mix_ack']
+                   'supplier', 'supplier_batch_ref', *MEDICINE_FIELDS, 'strain', 'year_class', 'name',
+                   'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # Asked with no default and never left out (HLT-2): "Not known" is an answer.
+        self.fields['medicine_before'].required = True
+        self.fields['medicine_before'].choices = [('', _('Choose')), *self.fields['medicine_before'].choices[1:]]
         self.fields['input_stage'].initial = InputStage.FRY
         self.fields['origin'].initial = Origin.PURCHASED
         self.fields['input_date'].initial = services.local_today(unit)
@@ -491,7 +552,7 @@ class BatchInputForm(Acknowledged, ServiceErrors, BoundedModelForm):
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], year_class=data['year_class'], ack=data['over_capacity_ack'],
             size_mix_ack=data['size_mix_ack'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease, **{name: data[name] for name in MEDICINE_FIELDS})
 
 
 class OpeningBalanceForm(BatchInputForm):
@@ -502,6 +563,7 @@ class OpeningBalanceForm(BatchInputForm):
     day = forms.DateField(label=_('Takeover day'), widget=DATE,
                           help_text=_('The day the counts and the average weight are of: inside the correction window, '
                                       'like every record.'))
+    listed_disease_ack = mattilsynet_permission = None        # never asked: its fish are at the site already
     document = forms.CharField(label=_('Source document'), max_length=300,
                                help_text=_('Where the counts come from: the old system’s export, a count sheet, a '
                                            'delivery note.'))
@@ -509,8 +571,8 @@ class OpeningBalanceForm(BatchInputForm):
     service_fields = {'date': 'day', 'stocked_on': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
                       'count': NON_FIELD_ERRORS}
     field_order = ['species', 'input_stage', 'input_date', 'year_class', 'day', 'count', 'avg_weight_g', 'document',
-                   'origin', 'provenance', 'supplier', 'supplier_batch_ref', 'strain', 'name', 'expected_harvest_date',
-                   'notes', 'over_capacity_ack', 'size_mix_ack']
+                   'origin', 'provenance', 'supplier', 'supplier_batch_ref', *MEDICINE_FIELDS, 'strain', 'name',
+                   'expected_harvest_date', 'notes', 'over_capacity_ack', 'size_mix_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, unit=unit, **kwargs)
@@ -521,6 +583,7 @@ class OpeningBalanceForm(BatchInputForm):
         self.fields['day'].initial = services.local_today(unit)
         self.fields['year_class'].required = True
         self.fields['count'].label = _('Fish on the takeover day')
+        self.fields['medicine_before'].label = _('Medicine before the takeover day, withdrawal not over?')
         self.fields['avg_weight_g'].help_text = _('Their average on the takeover day; to 0.0001 g for eggs and larvae.')
         self.order_fields(self.field_order)
 
@@ -534,27 +597,40 @@ class OpeningBalanceForm(BatchInputForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            token=data['token'])
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'], **{name: data[name] for name in MEDICINE_FIELDS})
 
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
-    """The year class and whether the fish are farmed or wild-caught of a batch stocked without them
-    (farm/stock/services.py `correct_batch`)."""
+    """The year class, whether the fish are farmed or wild-caught, and whether they were given medicine before they came, of a
+    batch stocked without them (farm/stock/services.py `correct_batch`). A question never answered may stay so here: the
+    year class of old fish is given without it."""
 
     service_fields = {'batch': NON_FIELD_ERRORS}
+    medicine_given = medicine_given_field()
+    medicine_last_day = medicine_last_day_field()
+    medicine_prescription = medicine_prescription_field()
 
     class Meta:
         model = Batch
-        fields = ['year_class', 'provenance']
-        help_texts = {field: BatchInputForm.Meta.help_texts[field] for field in ('year_class', 'provenance')}
+        fields = ['year_class', 'provenance', 'medicine_before']
+        help_texts = {field: BatchInputForm.Meta.help_texts[field] for field in ('year_class', 'provenance',
+                                                                                 'medicine_before')}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['provenance'].choices = [('', _('Not given')), *self.fields['provenance'].choices[1:]]
+        self.fields['medicine_before'].choices = [
+            *([('', _('Not asked'))] if not self.initial.get('medicine_before') else []),
+            *self.fields['medicine_before'].choices[1:]]
+        self.fields['medicine_given'].help_text = _('With “Yes”: the medicine to add, as in Reference data › Medicines; '
+                                                    'none when nothing is added to what is recorded.')
 
     def save(self, user):
-        return services.correct_batch(user, batch=self.instance, year_class=self.cleaned_data['year_class'],
-                                      provenance=self.cleaned_data['provenance'])
+        data = self.cleaned_data
+        said = data['medicine_before'] or any(data[name] for name in MEDICINE_FIELDS)
+        return services.correct_batch(user, batch=self.instance, year_class=data['year_class'],
+                                      provenance=data['provenance'], withdrawal_ack=data['withdrawal_ack'],
+                                      **({name: data[name] for name in MEDICINE_FIELDS} if said else {}))
 
 
 class UnitChoice(forms.ModelChoiceField):
@@ -640,7 +716,7 @@ class PlannedForm:
                 'date': formats.date_format(plan.date, 'DATE_FORMAT')}
 
 
-class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
+class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     """Fish of one batch moved to one or several units (a split is a transfer into several). They leave at
     the batch's average in this unit and keep their batch. A transfer is a transport: the handling check
     runs its rule."""
@@ -654,7 +730,7 @@ class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', *DISEASE_FIELDS)
     field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack']
 
     def save(self, user, rows):
@@ -665,10 +741,10 @@ class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
             token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
 
 
-class GradingForm(HandlingChecked, Acknowledged, OperationForm):
+class GradingForm(HandlingChecked, DiseaseAsked, OperationForm):
     """The fish of one batch graded by size into other units, each size class with its measured average;
     the fish that stay are weighed too. A grading moves the fish: the handling check takes the longer of
     the grading and the transport rules."""
@@ -684,7 +760,7 @@ class GradingForm(HandlingChecked, Acknowledged, OperationForm):
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', *DISEASE_FIELDS)
     field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack']
 
     def save(self, user, rows):
@@ -695,7 +771,7 @@ class GradingForm(HandlingChecked, Acknowledged, OperationForm):
             remainder_avg_weight_g=data['remainder_avg_weight_g'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
             token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
 
 
 class TransportChoice(forms.ModelChoiceField):
@@ -711,7 +787,7 @@ def transport_suppliers():
     return Supplier.objects.filter(supplies__contains=[SupplyCategory.TRANSPORT]).order_by('name')
 
 
-class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
+class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
     """Fish harvested: their count and their round (live) kilos as weighed, and where they went: the
     slaughter facility, and who carried them."""
 
@@ -792,7 +868,8 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             measured_weight_kg=data['measured_weight_kg'], facility=data['facility'], transport=data['transport'],
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
             handling_ack=data['handling_ack'], plan_item=data['plan_item'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'], loss_reason=data['loss_reason'])
+            withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'], loss_reason=data['loss_reason'],
+            disease=self.disease)
 
 
 class EscapeForm(OperationForm):
@@ -858,7 +935,7 @@ class CountCorrectionForm(Acknowledged, OperationForm):
             token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
-class DeliveryForm(HandlingChecked, OperationForm):
+class DeliveryForm(HandlingChecked, DiseaseAsked, OperationForm):
     """Live fish delivered out of the company, to whom and where. Moving fish alive is a transport: the handling check
     runs (a medicine withdrawal in force, a fast too short)."""
 
@@ -885,7 +962,7 @@ class DeliveryForm(HandlingChecked, OperationForm):
             destination=data['destination'], destination_site_number=data['destination_site_number'],
             measured_weight_kg=data['measured_weight_kg'], handling_ack=data['handling_ack'], notes=data['notes'],
             token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            withdrawal_ack=data['withdrawal_ack'], disease=self.disease)
 
 
 class VoidForm(ServiceErrors, forms.Form):

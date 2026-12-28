@@ -59,6 +59,13 @@ def over(average, area, week):
     return average >= limit(area, week)
 
 
+def at_sea(site):
+    """Whether the regulation's weekly average and limit are of this site: the salmonids at sea (§ 2), the rule by which the
+    sea-lice report is owed (reports/due.py). A unit on no site is not known to be on land: it is judged."""
+    from farm.models.site import Site          # the site's model reads this module's areas
+    return site is None or site.type == Site.Type.SEA_CAGE
+
+
 def left_out_of_lice_report(medicine, reason):
     """Whether a treatment with `medicine` for `reason` is a sea-lice medicine the weekly sea-lice report leaves out: it
     lists the treatments for sea lice only."""

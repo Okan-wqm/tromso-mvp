@@ -811,19 +811,19 @@ def data_shown(units):
     return [unit for unit in units if unit.pk not in hidden] if hidden else units
 
 
-def day_shown(units, day, model=StockMovement):
+def day_shown(units, day, model=StockMovement, own=False):
     """`day`, or None when a row of `model` on any of `units` dated `day` would be hidden from the person looking
     (core.sealing.hidden_places; a model that spans days is asked of that one day): what a write's dialog may read and
     show of a day (core-fixes-6 A1: the handling panel, the weighing's estimate, the treatment's fast, the feeding's
-    split and fast), the services' guard (farm.stock.services.refuse_withheld) asked by the page before it reads the
-    book. None for no day."""
+    split and fast), the services' guard (farm.stock.services.refuse_withheld, `own` as there) asked by the page before
+    it reads the book. None for no day."""
     if day is None:
         return None
     units = list(units)
     span = isinstance(sealing.seal_of(model).day, tuple)
     # a day ahead of a unit's today is not asked: the form refuses it as in the future, never tells a booking
     places = [(unit.pk, (day, day) if span else day) for unit in units if day <= local_today(unit)]
-    return None if places and sealing.hidden_places(model, places) else day
+    return None if places and sealing.hidden_places(model, places, own=own) else day
 
 
 def stock_of(units):

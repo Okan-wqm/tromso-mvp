@@ -433,6 +433,7 @@ class SignIn(models.Model):
 WINDOW_DAYS = (1, 3650)           # a day back at least; ten years at most, which keeps every date's arithmetic sane
 CLOCK_TOLERANCE = (0, 3600)          # seconds: at most the sensors' ingest contract's hour
 UNKNOWN_WITHDRAWAL_DAYS = (1, 3650)  # a day at least; ten years at most, as the correction window
+MINIMUM_WITHDRAWAL_DEGREE_DAYS = (0, 5000)  # 0: none; ten times the regulation's 500 at most
 PLAN_HORIZON_DAYS = (7, 3650)        # a week at least; ten years at most (the longest grow-outs are under four)
 # The degree-days' rules (farm/water/degree_days.py), food-safety parameters: changed only through the withdrawal guard.
 SENSOR_DAY_HOURS = (12, 24)          # the hours of a day with a good reading before a probe's day counts
@@ -512,6 +513,13 @@ class PlatformSettings(AuditedModel):
     unknown_withdrawal_days = models.PositiveSmallIntegerField(
         _('An unknown withdrawal end holds for (days)'), default=180,
         validators=[MinValueValidator(UNKNOWN_WITHDRAWAL_DAYS[0]), MaxValueValidator(UNKNOWN_WITHDRAWAL_DAYS[1])])
+    # The least a medicine without a Norwegian withdrawal for the fish holds them (LAW-4): "Ved bruk av legemidler uten
+    # annen norsk slaktefrist for fisk, gjelder slaktefrist på minimum 500 døgngrader" (restkontrollforskriften § 9b).
+    # The farm's vet confirms it before go-live (docs/ops/GO-LIVE-CHECKLIST.md).
+    minimum_withdrawal_degree_days = models.PositiveSmallIntegerField(
+        _('Minimum withdrawal without one in the product text (degree-days)'), default=500,
+        validators=[MinValueValidator(MINIMUM_WITHDRAWAL_DEGREE_DAYS[0]),
+                    MaxValueValidator(MINIMUM_WITHDRAWAL_DEGREE_DAYS[1])])
     # How far ahead of the server's clock a value may be stamped and still count as fresh (farm/water/freshness.py): at
     # most the sensors' ingest contract's hour (evaluate.MAX_AHEAD). 300 s is the value the code held (cross review F10).
     clock_tolerance_seconds = models.PositiveIntegerField(
@@ -588,6 +596,10 @@ class PlatformSettings(AuditedModel):
                 condition=models.Q(unknown_withdrawal_days__gte=UNKNOWN_WITHDRAWAL_DAYS[0],
                                    unknown_withdrawal_days__lte=UNKNOWN_WITHDRAWAL_DAYS[1]),
                 name='chk_platform_settings_unknown_withdrawal'),
+            models.CheckConstraint(
+                condition=models.Q(minimum_withdrawal_degree_days__gte=MINIMUM_WITHDRAWAL_DEGREE_DAYS[0],
+                                   minimum_withdrawal_degree_days__lte=MINIMUM_WITHDRAWAL_DEGREE_DAYS[1]),
+                name='chk_platform_settings_minimum_withdrawal'),
             models.CheckConstraint(
                 condition=models.Q(plan_horizon_days__gte=PLAN_HORIZON_DAYS[0],
                                    plan_horizon_days__lte=PLAN_HORIZON_DAYS[1]),

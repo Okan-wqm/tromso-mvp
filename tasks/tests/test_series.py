@@ -214,7 +214,7 @@ class SeriesPagesTests(TasksTestCase):
         delete_confirmed(self.client, reverse('tasks:taskseries_delete', args=[series.pk]))
         self.restored(series)
         self.edit(series, self.t2, is_active='')
-        self.assertEqual(after.count(), 0)
+        self.assertEqual(Task.objects.filter(series=series).count(), 0)
 
     def test_a_restored_place_brings_back_a_recurring_task_that_can_still_be_paused(self):
         series = self.create()

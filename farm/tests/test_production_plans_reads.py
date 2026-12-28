@@ -398,7 +398,10 @@ class BudgetTests(Fixtures, FeedingTestCase):
     #   +1 handling_plan_items: the open plans of the rows' fish, of any day (forecast._Leaving), read before the walk,
     #      which is given the units their transports go to. The fasts' read of that table is the walk's own: its units
     #      (where the fish came from too), from its first day, done plans with them; neither holds the other's rows.
-    CEILING = 69
+    # 72 since the days gone by are read from the system a unit was in then (FAC-1, 2026-12-28), +3: whether one of the units
+    #   moved since (farm.loops.changed_since), once each for the withdrawal's degree-days, the purge's and the ration's
+    #   temperatures; not kept from one to the next, which could read a unit moved in between from the wrong system.
+    CEILING = 72
 
     def setUp(self):
         super().setUp()

@@ -459,8 +459,7 @@ class ActionTests(TasksTestCase):
         task = self.make_task()
         for look in ('classic', 'next'):
             page = self.client.get(f'{LIST}?task={task.pk}&ui={look}').content.decode()
-            found = re.search(r'action="[^"]*/notes/"[^>]*>.*?name="entry_key" value="([^"]+)"', page, re.S)
-            key = found and found[1] or ''
+            [key] = re.findall(r'action="[^"]*/notes/[^"]*"[^>]*>(?:(?!</form>).)*?name="entry_key" value="([^"]+)"', page, re.S)
             for _again in range(2):
                 self.act(self.boss, 'note', task, {'body': f'Brushed, {look}', 'entry_key': key})
             self.act(self.boss, 'note', task, {'body': f'Rinsed, {look}', 'entry_key': key})

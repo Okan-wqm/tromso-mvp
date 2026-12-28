@@ -248,9 +248,9 @@ class ClosedSiteTests(SiteStructureTestCase):
         site = Site.objects.get(pk=self.bergen.pk)
         site.status, site.closed_on = Site.Status.CLOSED, services.local_today(self.unit) + timedelta(days=1)
         site.save()
-        words = {'en': ('Closed from', 'The first day the site takes no fish'),
-                 'nb': ('Stengt fra', 'Den første dagen lokaliteten ikke tar imot fisk'),
-                 'tr': ('Kapalı olduğu ilk gün', 'Sahanın balık almadığı ilk gün')}
+        words = {'en': ('Closed from', 'the first day the site takes no fish'),
+                 'nb': ('Stengt fra', 'den første dagen lokaliteten ikke tar imot fisk'),
+                 'tr': ('Kapalı olduğu ilk gün', 'sahanın balık almadığı ilk gün')}
         day = formats.date_format(site.closed_on, 'DATE_FORMAT')
         for language, (label, help_text) in words.items():
             Profile.objects.update_or_create(user=self.user, defaults={'language': language})

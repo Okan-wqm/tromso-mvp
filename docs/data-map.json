@@ -22817,6 +22817,7 @@
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_floors.py",
         "farm/tests/test_withdrawal_gate.py",
+        "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
         "farm/tests/test_withdrawal_minimum.py",
@@ -38145,7 +38146,8 @@
         "core/tests_rev.py",
         "farm/tests/helpers.py",
         "farm/tests/test_loop_periods.py",
-        "farm/tests/test_migration_loop_periods.py"
+        "farm/tests/test_migration_loop_periods.py",
+        "farm/tests/test_withdrawal_gate.py"
       ]
     },
     {
@@ -41035,6 +41037,7 @@
         "farm/tests/test_production_overview.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_system_water_next.py",
+        "farm/tests/test_tanks.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_followups.py",
@@ -48085,6 +48088,7 @@
       },
       "tests": [
         "core/tests_workspaces.py",
+        "hr/tests/test_boundary.py",
         "hr/tests/test_employees.py",
         "hr/tests/test_migration_working_time.py",
         "hr/tests/test_scope.py",

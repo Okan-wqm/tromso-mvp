@@ -136,6 +136,18 @@ up() {
 
 roles() {
   COMPOSE="${DC[*]}" sh deploy/scripts/check-roles.sh
+  # What people typed is in the program's statements: none of it may be in the server's log (deploy/compose.yml, `db`).
+  say "a refused and a slow statement: the error is in the database's log, no value of either is; the slow one is counted"
+  psql_as balik_app db_app_password "INSERT INTO django_session (session_key, session_data) VALUES ('stack-canary', 'stack-canary')" \
+    > /dev/null 2>&1 && { echo "FAIL: a session without its date was taken"; exit 1; }
+  psql_as balik_app db_app_password "SELECT pg_sleep(2.5) FROM (SELECT 'stack-canary') AS said" > /dev/null
+  "${DC[@]}" logs db 2>&1 | grep -qF 'null value in column "expire_date"' || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
+  if "${DC[@]}" logs db 2>&1 | grep -F stack-canary; then echo "FAIL: a value is in the database's log"; exit 1; fi
+  local slow
+  slow=$(COMPOSE="${DC[*]}" sh deploy/scripts/slow-queries.sh)
+  echo "$slow"
+  case "$slow" in *stack-canary*) echo "FAIL: a value is in the list of slow queries"; exit 1 ;; *"pg_sleep(\$1)"*) ;;
+    *) echo "FAIL: the slow query is not counted"; exit 1 ;; esac
 }
 
 network() {

@@ -109,6 +109,18 @@ allowed balik_app "SELECT count(*) FROM core_row_versions"
 refused balik_app "BEGIN; CREATE TEMP TABLE handling_rules (LIKE public.handling_rules INCLUDING DEFAULTS); CREATE TRIGGER forged AFTER UPDATE ON pg_temp.handling_rules FOR EACH ROW EXECUTE FUNCTION public.core_row_version('id'); ROLLBACK"
 refused balik_app "BEGIN; CREATE TEMP TABLE core_row_versions (LIKE public.core_row_versions INCLUDING DEFAULTS); ROLLBACK"
 allowed balik_app "BEGIN; DO \$\$ DECLARE before bigint; after bigint; BEGIN SELECT count(*) INTO before FROM public.core_row_versions WHERE table_name = 'handling_rules'; UPDATE public.handling_rules SET version = version + 1 WHERE id = (SELECT id FROM public.handling_rules ORDER BY id LIMIT 1); SELECT count(*) INTO after FROM public.core_row_versions WHERE table_name = 'handling_rules'; IF after <= before THEN RAISE EXCEPTION 'no version kept'; END IF; END \$\$; ROLLBACK"
+# The rows written once (core.operations.WrittenOnce, grants.sql): the facts of the stock, the store, the withdrawals and
+# the tasks are never changed or deleted by the app; of the others a few columns are written later (its trigger holds
+# which), and none is deleted. What the migrations alone write is not the app's either.
+for table in stock_movements harvest_records escape_records delivery_records opening_balances handling_acknowledgements \
+             probe_day_closings inventory_lines inventory_treatment_draws sensors_kept_loss_acks task_notes; do
+  refused balik_app "DO \$\$ BEGIN EXECUTE (SELECT format('UPDATE $table SET %1\$I = %1\$I WHERE false', attname) FROM pg_attribute WHERE attrelid = '$table'::regclass AND attnum = 1); END \$\$"
+  refused balik_app "DELETE FROM $table WHERE false"
+done
+for table in water_measurements probe_days withdrawal_floors messages experiment_shares; do
+  refused balik_app "DELETE FROM $table WHERE false"
+done
+for table in django_migrations core_kept_tables; do refused balik_app "DELETE FROM $table WHERE false"; done
 # The app role's transactions are kept short (roles.sql; review 3 of production-plan, M1): a session idle in one is ended
 # after 5 minutes, a transaction after an hour.
 equals balik_app "SHOW idle_in_transaction_session_timeout" 5min

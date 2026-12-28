@@ -21,6 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, Profile
+from core.testing import rewriting
 
 from ..forms.water import CalculatorForm
 from ..models import WaterMeasurement
@@ -115,9 +116,10 @@ class RecordTests(WaterTestCase):
 
         def change(pk, column, value):
             # Straight to the table (a queryset update of a sample is the withdrawal guard's): the database alone answers.
-            with self.assertRaises(IntegrityError, msg=(column, value)), transaction.atomic():
-                with connection.cursor() as cursor:
-                    cursor.execute(f'UPDATE water_measurements SET {column} = %s WHERE id = %s', [value, pk])
+            with rewriting(WaterMeasurement):
+                with self.assertRaises(IntegrityError, msg=(column, value)), transaction.atomic():
+                    with connection.cursor() as cursor:
+                        cursor.execute(f'UPDATE water_measurements SET {column} = %s WHERE id = %s', [value, pk])
 
         for column, value in (('phosphate_as_measured', None), ('phosphate_unit', ''), ('phosphate_unit', 'xyz'),
                               ('phosphate_p_mg_l', None), ('phosphate_as_measured', D('-1'))):
@@ -131,16 +133,17 @@ class RecordTests(WaterTestCase):
         sample = self.record(phosphate_p_mg_l='15.35', ph='7.00')          # 5.00621: stored 5.01
 
         def change(value, refused):
-            try:
-                with transaction.atomic(), connection.cursor() as cursor:
-                    cursor.execute('UPDATE water_measurements SET phosphate_p_mg_l = %s WHERE id = %s',
-                                   [value, sample.pk])
-                    transaction.set_rollback(True)
-            except IntegrityError as error:
-                self.assertTrue(refused, value)
-                self.assertIn('chk_water_measurements_phosphate_unit', str(error))
-            else:
-                self.assertFalse(refused, value)
+            with rewriting(WaterMeasurement):
+                try:
+                    with transaction.atomic(), connection.cursor() as cursor:
+                        cursor.execute('UPDATE water_measurements SET phosphate_p_mg_l = %s WHERE id = %s',
+                                       [value, sample.pk])
+                        transaction.set_rollback(True)
+                except IntegrityError as error:
+                    self.assertTrue(refused, value)
+                    self.assertIn('chk_water_measurements_phosphate_unit', str(error))
+                else:
+                    self.assertFalse(refused, value)
 
         for value, refused in ((D('99'), True), (D('15.35'), True), (D('5.02'), True), (D('5.00'), True),
                                (D('0'), True), (D('5.01'), False)):

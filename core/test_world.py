@@ -47,6 +47,7 @@ built and read.
                                       limit, a listed disease not notified, a closed observation
     harvest_ops_world(admin)          after health_ops_world(), for Harvest's pages: a harvest planned on TM-01's
                                       withdrawal, an overdue transport, a production plan"""
+from core.testing import rewriting
 import math
 from datetime import datetime, time, timedelta
 from decimal import Decimal as D
@@ -690,7 +691,8 @@ def messages_world(admin, client):
     from messaging.models import Message
     messages = list(Message.objects.order_by('pk'))
     for index, message in enumerate(messages):
-        Message.objects.filter(pk=message.pk).update(created_at=MOMENT - timedelta(minutes=len(messages) - index))
+        with rewriting(Message):
+            Message.objects.filter(pk=message.pk).update(created_at=MOMENT - timedelta(minutes=len(messages) - index))
     return [f'{Conversation.objects.count()} conversations']
 
 

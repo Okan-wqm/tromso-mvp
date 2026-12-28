@@ -16,6 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.testing import rewriting
 from farm.feeding import services as feeding_services
 from farm.models import Feed, Tank
 from farm.models.site import zone_of
@@ -224,9 +225,10 @@ class RuleTests(StoreTestCase):
     def test_the_database_refuses_what_the_service_would(self):
         self.receive('10')
         line = InventoryLine.objects.get()
-        for change in ({'quantity': D(-1)}, {'kind': 'out'}, {'currency': 'NOK'}, {'pair': 1}):
-            with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
-                InventoryLine.objects.filter(pk=line.pk).update(**change)
+        with rewriting(InventoryLine):
+            for change in ({'quantity': D(-1)}, {'kind': 'out'}, {'currency': 'NOK'}, {'pair': 1}):
+                with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
+                    InventoryLine.objects.filter(pk=line.pk).update(**change)
         operation = InventoryOperation.objects.get()
         for change in ({'supplier': None}, {'reason': 'expired'}, {'location': self.store}):
             with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
@@ -300,7 +302,8 @@ class IntegrityTests(StoreTestCase):
         taken = services.issue(self.user, location=self.store, lot=lot, day=self.day(1), quantity=D(40),
                                reason='samples')
         call_command('check_inventory', stdout=io.StringIO())
-        InventoryLine.objects.filter(operation=taken).update(quantity=D(-140))
+        with rewriting(InventoryLine):
+            InventoryLine.objects.filter(operation=taken).update(quantity=D(-140))
         InventoryOperation.objects.filter(pk=taken.pk).update(kind='write_off', reason='spilled')
         found = integrity.problems()
         self.assertTrue(any('takes its lot below 0' in problem for problem in found), found)

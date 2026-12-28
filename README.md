@@ -8252,6 +8252,25 @@ profiles with their points, the planned harvests and transports, and the handlin
 - **No private text** is kept: a test refuses a kept table whose tab declares a person's own words (`private_fields`);
   the free text the kept tables hold (a plan's notes, a cancellation's reason) is kept for good (docs/erasure.md).
 
+## Written once (`core.operations.WrittenOnce`)
+
+A row whose model calls it "never edited" is held so by the database, not by the code's word: a BEFORE trigger refuses the
+UPDATE and the DELETE, from a page, a command or a statement by hand. So no later mistake in the program, and nobody who
+gets hold of the app's sign-in, rewrites what was harvested, given, measured or taken from the store.
+
+- **Nothing changes** (`trg_<table>_append_only`): the stock ledger's lines, a harvest's, an escape's, a delivery's and an
+  opening balance's record, the handling acknowledgements, a probe day's closing, the store's lines and takings for treatments,
+  a task's notes, who acknowledged a loss of messages. The app role has no UPDATE or DELETE on them either (grants.sql).
+- **Closed once** (`trg_<table>_written_once`, `once`): who voided a water sample or a probe day, lifted a withdrawal floor,
+  revoked an experiment's share or deleted a message, when and why, is written on a row that has none, and then stays.
+- **May change** (`may_change`): a sample's pH on the NBS scale, which `rederive_ph` works out again from what was measured; a
+  binding's end and note. **May go** (`removable`): a document's pages with its file, the demo's bindings, a catch-up's notes.
+- **What must rewrite one all the same** (a migration, the erasure of a person's words: docs/erasure.md) runs as the tables'
+  owner, sets that trigger aside for its own statement and puts it back in the same transaction. `core.testing.rewriting(Model)`
+  does so for a test that arranges a past.
+- `core/tests_written_once.py` finds the models by what they say (never edited, changed, updated; append-only) and fails on one
+  without the trigger; `core.tests_deploy` holds the app's rights to the triggers.
+
 ## Local setup
 
 ```

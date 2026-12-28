@@ -29,10 +29,13 @@ What follows from it:
 - `manage.py sensors_ingest_role` is a development tool on a farm's server: the ingest's role signs in with the
   password `roles.sql` gave it.
 - **The append-only tables** (the activity log, who opened what, the alarms' history and shelving, the withdrawal
-  acknowledgements, the filed reports' snapshots) are refused `UPDATE` and `DELETE` by the app role's rights as well
+  acknowledgements, the filed reports' snapshots, and the facts of the stock, the store, the withdrawals and the tasks:
+  README, Written once) are refused `UPDATE` and `DELETE` by the app role's rights as well
   as by their triggers (grants.sql). One exception: `alarms` keeps `UPDATE`, because the alarm service locks an
-  alarm's row (`SELECT ... FOR UPDATE`, which needs it); its trigger still refuses every change. `check-roles.sh` tries
-  them.
+  alarm's row (`SELECT ... FOR UPDATE`, which needs it); its trigger still refuses every change. The rows
+  written once that a few columns are added to later (who voided a water sample, when and why) keep `UPDATE`, which
+  their trigger holds to those columns, and lose `DELETE`. `django_migrations` and `core_kept_tables` are the
+  migrations' to write, not the app's. `check-roles.sh` tries them.
 - **The alarms' queues** (`alarm_open`, the open alarms; `alarm_unmirrored_events`, the sensor events still to mirror)
   are written only by their triggers, whose functions run as the owner (SECURITY DEFINER,
   `core.operations.DefinerTrigger`); the app role may read them, never write them (grants.sql). So that

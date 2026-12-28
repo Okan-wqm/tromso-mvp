@@ -513,7 +513,7 @@ class RowList:
 
     @classmethod
     def summary(cls, obj):
-        return '; '.join(cls.describe(row) for row in cls.rows(obj)) or None
+        return '; '.join(audit.names(row, cls.describe(row)) for row in cls.rows(obj)) or None
 
     @classmethod
     def values(cls, user, row, fields):

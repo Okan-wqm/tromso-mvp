@@ -17,6 +17,7 @@ from functools import reduce
 from operator import and_
 
 from django.db.models import Exists, OuterRef, Q
+from django.utils.translation import gettext_lazy as _
 
 from farm.stock.dates import site_today
 
@@ -110,6 +111,29 @@ def placeable(user):
 
 def can_manage(user, department):
     return placeable(user)(department)
+
+
+# The links of a department that decide whose people a person reaches (`managed_departments`): its manager, and what an
+# office department stands under, whose manager reaches the people below.
+DECIDE_REACH = ('manager', 'parent')
+
+
+def names_managers(user):
+    """Whether `user` sets a department's `DECIDE_REACH`, production or office: a holder of Everyone, who reaches all the
+    people those links could show. Anyone else who may write departments could put themselves, or somebody else, over people
+    their role does not show them. The one rule, asked by both forms (hr.forms.department_manager) and by a restore
+    (`withheld_from`)."""
+    return user is not None and user.has_perm(ALL)
+
+
+def withheld_from(user, department):
+    """AuditedModel.withheld_on_restore of a department: brought back by someone who names no manager, it comes without one,
+    as a new one of theirs does. What an office department stands under stays, as they choose it for a new one: a department
+    people were ever placed in is not deleted, so one that comes back is as empty as a new one. The system's own restore (no
+    person) changes nothing."""
+    if user is None or names_managers(user) or department.manager_id is None:
+        return {}
+    return {'manager': _('It decides whose people a person sees: those whose role has Everyone on Employees choose it.')}
 
 
 def by_day(user, objects, employee='employee', day='day', realm=None):

@@ -2,11 +2,15 @@
 point, a sensor channel or binding, a stock operation, a health event, a task, a report or an experiment, says how it is
 sealed (filtered by the cells, following its parent, or exempt with a written reason). A model added later with such a
 link and no declaration fails here and in the system check, so no new table can read past the seal."""
+from unittest import mock
+
 from django.apps import apps
 from django.db import models
+from django.forms import BaseForm
 from core.testing import is_test_module
 from django.test import SimpleTestCase, TestCase
 from django.test.utils import isolate_apps
+from django.urls import get_resolver
 
 from core import sealing
 from farm.models import Tank
@@ -53,6 +57,40 @@ class RegistryTests(SimpleTestCase):
                          ['core.Weighing', 'core.WeighingNote'])
         errors = sealing.check_registry(models=[Weighing])
         self.assertEqual([error.id for error in errors], ['core.E101'])
+
+
+class DeclaredInTimeTests(SimpleTestCase):
+    """SEC-5: a form's choices are made once, when its module is imported. Every app's seals are declared before anything
+    imports a form (core.sealing.declare_every_app, first in core's ready), and a read before that is refused."""
+
+    def test_a_model_read_before_its_seal_is_declared_is_refused(self):
+        late = {label: seal for label, seal in sealing._registry.items() if label != 'farm.Tank'}
+        with mock.patch.object(sealing, '_registry', late):
+            for manager in (Tank.objects, Tank.all_objects):
+                with self.assertRaisesMessage(sealing.NotDeclared, 'farm.Tank is read before its seal is declared'):
+                    manager.all()
+            apps.get_model('farm', 'Species').objects.all()              # no seal to wait for
+
+    def test_every_forms_choices_of_a_sealed_model_carry_the_seal(self):
+        get_resolver().url_patterns                                      # every page's module, and so its forms
+
+        def below(form):
+            for each in form.__subclasses__():
+                yield each
+                yield from below(each)
+
+        asked, bare = 0, []
+        for form in {*below(BaseForm)}:
+            for name, field in getattr(form, 'base_fields', {}).items():
+                rows = getattr(field, 'queryset', None)
+                seal = None if rows is None else sealing.seal_of(rows.model)
+                if seal is None or not seal.filters or rows.query.is_empty():
+                    continue
+                asked += 1
+                if 'HiddenRows' not in repr(rows.query.where):
+                    bare.append(f'{form.__module__}.{form.__name__}.{name}')
+        self.assertGreater(asked, 20)
+        self.assertEqual(sorted(bare), [])
 
 
 class ViewerTests(SimpleTestCase):
@@ -330,7 +368,7 @@ SYSTEM_CALLS = {
     'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
                                    'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
                                    'core-fixes-6a, M4)',
-    'farm/stock/services.py:_entered_again': 'the units of the voided operation entered again, as stored: the write guard\'s '
+    'farm/stock/services.py:_lines_as_stored': 'the units of the voided operation entered again, as stored: the write guard\'s '
                                              'input (refuse_withheld), refused before anything of it is said',
     'farm/stock/services.py:_moved_back': 'the status a void gives a unit back is the one its last operation moved it from, '
                                           'whoever voids: a fact of the unit, which the guard let the person write',
@@ -585,6 +623,42 @@ class SealedModelReadSiteTests(SimpleTestCase):
         names = sealed_names()
         found = call_sites(lambda node, imported: reads_a_sealed_model_past_its_seal(node, imported, names))
         self.assertEqual(sorted(found), sorted(SEALED_PAST_THE_SEAL))
+
+
+# ---- a row taken out of its place without a save (SEC-1) ---------------------------------------------------------------
+def place_columns():
+    """The names of every column some seal reads (core.sealing.places_of)."""
+    return {name for seal in sealing.registry() for pair in sealing.places_of(seal.model).items() for name in pair}
+
+
+def updates_a_place(node, imported, columns):
+    """`Model.objects.filter(...).update(unit=...)`, or a bulk_update of a list of names: a queryset's update of a column some
+    seal reads."""
+    import ast
+    called = _called(node)
+    if called is None or called[1] not in ('update', 'bulk_update') or not isinstance(node.func, ast.Attribute):
+        return False
+    if called[1] == 'update' and not isinstance(node.func.value, ast.Call):          # a dictionary's, a form's initial's
+        return False
+    return bool({keyword.arg for keyword in node.keywords} & columns or {
+        each.value for arg in node.args if isinstance(arg, (ast.List, ast.Tuple)) for each in arg.elts
+        if isinstance(each, ast.Constant)} & columns)
+
+
+# A queryset's update sends no signal, so the works its rows lay in are not noted for the entry of the change
+# (core.audit.before_a_save) unless its writer does (core.audit.before_an_update; AuditedModel._write does): each named.
+PLACE_UPDATES = {
+    'farm/loops.py:put_back': 'a unit’s system: a unit is sealed by itself, wherever it stands, and the entry names the '
+                              'system (core.softdelete), which is heard',
+}
+
+
+class PlaceUpdateSiteTests(SimpleTestCase):
+    def test_only_the_named_places_update_a_place_without_a_save(self):
+        columns = place_columns()
+        self.assertLessEqual({'unit', 'system', 'due_date', 'batch'}, columns)
+        found = call_sites(lambda node, imported: updates_a_place(node, imported, columns))
+        self.assertEqual(sorted(found), sorted(PLACE_UPDATES))
 
 
 # ---- joins into a sealed relation (feed-plan REVIEW-4, §4) -------------------------------------------------------------

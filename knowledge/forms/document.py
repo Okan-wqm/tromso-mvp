@@ -1,12 +1,13 @@
 from django import forms
 from django.conf import settings
+from django.core.files.uploadedfile import UploadedFile
 from django.template.defaultfilters import filesizeformat
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.crud import TabbedForm, tab_fields
 from farm.forms.species import say_deleted_species
 
-from .. import citation
+from .. import citation, extraction
 from ..models import Document, EntryStatus
 from ..models.document import normalise_authors, normalise_doi
 
@@ -94,6 +95,13 @@ class DocumentForm(TabbedForm):
                     'drafts again, until they are reviewed anew.', reviewed) % {'count': reviewed}
                 for tab in ('reference', 'file'):
                     self.tab_help[tab] = f'{self.tab_help[tab]} {warning}' if self.tab_help.get(tab) else warning
+
+    def _post_clean(self):
+        """Reads the text of a new file once nothing in the form is wrong: before the save opens its transaction."""
+        super()._post_clean()
+        upload = self.cleaned_data.get('file')
+        if isinstance(upload, UploadedFile) and not self.errors:
+            extraction.reading_of(upload)
 
     def clean_authors(self):
         return normalise_authors(self.cleaned_data['authors'])

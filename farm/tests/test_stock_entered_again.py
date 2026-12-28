@@ -15,7 +15,7 @@ from core.models import AuditLog
 from farm import withdrawal_gate
 
 from ..models import StockOperation
-from ..stock import read, services
+from ..stock import read, services, unusual
 from .helpers import make_facility, role
 from .test_stock import StockTestCase, make_unit
 
@@ -67,6 +67,46 @@ class PlaceInTheDayTests(EnteredAgainCase):
         self.assertEqual((self.average(self.t1), self.average(self.t2)), (150, 150))        # 150 and 100 before
         self.assertEqual((again.replaces, again.place), (weighed, weighed.movements.get().pk))
         self.assertStockAddsUp()
+
+    def test_what_stays_is_counted_at_its_place_not_after_the_days_later_moves(self):
+        """Each was refused: the book of the day's end has the fish that left after it no more, and those that came."""
+        with self.subTest('the rest of a grading, weighed and moved on after it'):
+            def grade(weight, **fields):
+                return services.record_grading(
+                    self.user, source=self.t1, batch=self.batch, day=self.day(6), outputs=[(self.t2, 100, D(weight), 'Large')],
+                    remainder_avg_weight_g=D(90), **fields)
+            graded = grade(900)
+            self.move(900, days_ago=6, unit=make_unit('T-03', self.hall))
+            again = grade(190, replaces=self.void(graded))
+            self.assertEqual([line.avg_weight_g for line in again.movements.filter(kind='weighing')], [D(90)])
+            self.assertEqual((read.unit_counts([self.t1]).get(self.t1.pk, 0), self.average(self.t2)), (0, 190))
+        with self.subTest('fish a recount found, before the rest of the unit was moved'):
+            def found(count, **fields):
+                return services.record_count_correction(self.user, unit=self.t2, batch=self.batch, day=self.day(5),
+                                                        count_delta=count, reason='counted again', **fields)
+            recount = found(7)
+            services.record_transfer(self.user, source=self.t2, batch=self.batch, day=self.day(5), legs=[(self.t1, 100)],
+                                     reason='density')
+            found(5, replaces=self.void(recount))
+            self.assertEqual(read.unit_counts([self.t1, self.t2]), {self.t1.pk: 100, self.t2.pk: 5})
+        with self.subTest('a harvest of every fish, before more came'):
+            def harvest(count, **fields):
+                return services.record_harvest(self.user, unit=self.t1, batch=self.batch, day=self.day(4), count=count,
+                                               measured_weight_kg=D(19), facility=self.facility, everything=True, **fields)
+            self.facility = make_facility()
+            emptied = harvest(95)
+            services.record_transfer(self.user, source=self.t2, batch=self.batch, day=self.day(4), legs=[(self.t1, 5)],
+                                     reason='density')
+            again = harvest(90, replaces=self.void(emptied))
+            self.assertEqual(sorted(line.count_delta for line in again.movements.all()), [-90, -10])          # not 15 lost
+            self.assertEqual(read.unit_counts([self.t1])[self.t1.pk], 5)
+        self.assertStockAddsUp()
+
+    def test_a_loss_is_judged_of_the_fish_there_at_its_place(self):
+        dead = self.mortality(self.batch, 100, days_ago=3)
+        self.move(600)
+        self.void(dead)
+        self.mortality(self.batch, 50, days_ago=3, replaces=dead, answer=unusual.Answer())        # 50 of 1,000, not of 400
 
     def test_one_corrected_twice_keeps_the_first_ones_place(self):
         first = self.weigh(510)

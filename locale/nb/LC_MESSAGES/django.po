@@ -1556,6 +1556,10 @@ msgid "%(kind)s · %(place)s · weeks %(first)s–%(last)s"
 msgstr "%(kind)s · %(place)s · uke %(first)s–%(last)s"
 
 #, python-format
+msgid "%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. %(why)s"
+msgstr "%(kind)s «%(record)s» kom tilbake uten %(field)s «%(was)s». %(why)s"
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s «%(record)s» er slettet: %(field)s settes ikke tilbake."
 
@@ -3452,6 +3456,15 @@ msgstr "En avdeling kan ikke være sin egen overordnede."
 
 msgid "A department cannot be nested under itself or under one of its own departments."
 msgstr "En avdeling kan ikke plasseres under seg selv eller under en av sine egne avdelinger."
+
+msgid ""
+"A department’s manager sees its people in HR, so naming one, or putting an office department "
+"under another, also takes Everyone on Employees. Without it a new department has no manager yet, "
+"and an edit leaves the manager as it is."
+msgstr ""
+"Lederen for en avdeling ser avdelingens ansatte i HR. For å velge leder, eller legge en "
+"kontoravdeling under en annen, trengs derfor også Alle på Ansatte. Uten det får en ny avdeling "
+"ingen leder ennå, og en redigering lar lederen stå som den er."
 
 msgid "A depth point has a depth, and no other point does."
 msgstr "Et dybdepunkt har en dybde, og ingen andre punkter har det."
@@ -7406,9 +7419,6 @@ msgstr "Velg enheter, en fiskegruppe, eller en fiskegruppe og enheter."
 
 msgid "Choose who may read it."
 msgstr "Velg hvem som kan lese det."
-
-msgid "Chosen by the people who administer HR."
-msgstr "Velges av de som administrerer HR."
 
 msgid "Circular"
 msgstr "Rund"
@@ -12318,6 +12328,9 @@ msgid_plural "It carried %(count)d harvests: keep “%(category)s” ticked."
 msgstr[0] "Den fraktet %(count)d høsting: la «%(category)s» stå avkrysset."
 msgstr[1] "Den fraktet %(count)d høstinger: la «%(category)s» stå avkrysset."
 
+msgid "It decides whose people a person sees: those whose role has Everyone on Employees choose it."
+msgstr "Det avgjør hvilke ansatte en person ser: det velges av dem som har Alle på Ansatte i rollen sin."
+
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database and the "
 "activity log keeps its history. It is not restored from the admin: one deleted by mistake is "
@@ -15739,6 +15752,21 @@ msgid "On-call phone"
 msgstr "Vakttelefon"
 
 msgid ""
+"Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever"
+" plans the tasks to give them to someone who will see them."
+msgstr ""
+"Når det starter, blir oppgaver på plassene i forsøket usynlige for dem de er gitt til. Be først "
+"den som planlegger oppgavene, om å gi dem til noen som kommer til å se dem."
+
+#, python-format
+msgid ""
+"Once it starts, these tasks at its places go out of sight of the people they are for: %(tasks)s. "
+"First give them to someone who will see them."
+msgstr ""
+"Når det starter, blir disse oppgavene på plassene i forsøket usynlige for dem de er gitt til: "
+"%(tasks)s. Gi dem først til noen som kommer til å se dem."
+
+msgid ""
 "One author per line, in the order of the document, family name first: “Olsen, Bjørn Erik”. An "
 "organisation as it is named: Mattilsynet; one with a comma in its name in quotation marks: "
 "“Ministry of Trade, Industry and Fisheries”."
@@ -17408,6 +17436,9 @@ msgstr "Les teksten side for side"
 
 msgid "Reading order"
 msgstr "Lesestrekkefølge"
+
+msgid "Reading the PDF takes more time or memory than the library gives one file."
+msgstr "Å lese PDF-en krever mer tid eller minne enn biblioteket gir én fil."
 
 msgid "Reading the alarms…"
 msgstr "Leser alarmene …"
@@ -20137,6 +20168,15 @@ msgstr "MQTT-klient-ID-en innhentingstjenesten kobler til med; unik blant tilkob
 msgid "The MT number, when the medicine has one."
 msgstr "MT-nummeret, når legemiddelet har et."
 
+msgid "The PDF has more pages than the library reads from one file."
+msgstr "PDF-en har flere sider enn biblioteket leser fra én fil."
+
+msgid "The PDF holds more text than the library reads from one file."
+msgstr "PDF-en inneholder mer tekst enn biblioteket leser fra én fil."
+
+msgid "The PDF is protected by a password."
+msgstr "PDF-en er beskyttet med passord."
+
 msgid ""
 "The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this many days "
 "before its expiry date. 1 to 366; 30 until you set another."
@@ -21046,6 +21086,13 @@ msgstr "Filen har ingen sider: sjekk at det er riktig fil, og at den er hel."
 #, python-format
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
 msgstr "Filen er %(size)s; biblioteket tar PDF-er på opptil %(limit)s."
+
+msgid ""
+"The file is kept and can be opened, but the search does not find its words. Split into smaller "
+"files, it can be read."
+msgstr ""
+"Filen er lagret og kan åpnes, men søket finner ikke ordene i den. Delt opp i mindre filer kan den"
+" leses."
 
 #, python-format
 msgid "The final weighing was %(days)s day ago"

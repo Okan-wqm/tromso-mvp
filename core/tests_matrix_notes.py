@@ -2,7 +2,8 @@
 the experiment and report pages show farm figures to a person without Read on the farm areas (a trial's own tanks, a
 regulatory filing), on purpose, so the role matrix says it under those two areas, in every language. Alarm rules says
 what its Delete also does (owner decision of 2026-11-20): it switches off the default "No fresh value" rule of a water
-quantity, which is never deleted."""
+quantity, which is never deleted. Both kinds of department say what naming a manager takes (hr.scope.names_managers;
+hr.tests.test_who_names_managers holds the words)."""
 import re
 
 from django.contrib.auth import get_user_model
@@ -66,6 +67,6 @@ class AreaNoteTests(TestCase):
 
     def test_only_those_areas_carry_such_a_note(self):
         noted = {str(area.label) for area in access.areas() if area.note}
-        self.assertEqual(noted, {'Experiments', 'Regulatory reports', 'Alarm rules'})
+        self.assertEqual(noted, {'Experiments', 'Regulatory reports', 'Alarm rules', 'Production departments', 'Departments'})
         notes = self.notes('en')
         self.assertEqual(notes['Sites'], '')

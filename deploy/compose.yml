@@ -300,7 +300,15 @@ services:
       - static:/srv/static:ro
       - ${SECRETS_DIR:-./secrets}/tls:/etc/nginx/tls:ro
     read_only: true
-    tmpfs: [/etc/nginx/conf.d, "/var/cache/nginx:size=128m", /var/run, /tmp]
+    # bodies being sent, library downloads and pages wait in spaces of their own, so one kind never cuts another short;
+    # in memory with a size, never on the disk the database needs (core/tests_deploy.py holds the sizes to the limits)
+    tmpfs:
+      - /etc/nginx/conf.d
+      - "/var/cache/nginx:size=64m"
+      - "/var/cache/nginx/client_temp:size=160m"
+      - "/var/cache/nginx/library_temp:size=128m"
+      - /var/run
+      - /tmp
     security_opt: ["no-new-privileges:true"]
     # the master binds 80 and 443 and hands the requests to its unprivileged workers; nothing else
     cap_drop: [ALL]
@@ -317,7 +325,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512m
+          memory: 640m
           cpus: "1"
     logging: *logging
     # Docker answers the names of the stack (web) itself and sends every other name on to these servers, from the

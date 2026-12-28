@@ -139,7 +139,12 @@ def _decision(request, template, item, decision, title, **extra):
     from .forms.leave import LeaveDecisionForm
     return dialogs.page(request, template, {
         'object': item, 'title': title, 'group': _('Leave requests'), 'heading': title, 'eyebrow': _('Leave requests'),
-        'decision': decision, 'form': LeaveDecisionForm(), 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
+        'decision': decision, 'form': LeaveDecisionForm(initial={'version': item.version}), 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
+
+
+def _decided(request):
+    """What the dialog posted: the note, and the version of the request it showed (None when none was sent)."""
+    return request.POST.get('note', ''), request.POST.get('version') or None
 
 
 def _undecidable(request, item, approve):
@@ -158,7 +163,7 @@ def approve(request, pk):
     POST: approves the request. The shifts never block the approval."""
     item = leave_request(request, pk)
     if request.method == 'POST':
-        return _run(request, lambda: services.decide_leave(request.user, item, True, request.POST.get('note', '')),
+        return _run(request, lambda: services.decide_leave(request.user, item, True, *_decided(request)),
                     _('The request was approved.'))
     refused = _undecidable(request, item, True)
     if refused is not None:
@@ -171,7 +176,7 @@ def reject(request, pk):
     """GET: the dialog asking for a note; POST: rejects the request with it."""
     item = leave_request(request, pk)
     if request.method == 'POST':
-        return _run(request, lambda: services.decide_leave(request.user, item, False, request.POST.get('note', '')),
+        return _run(request, lambda: services.decide_leave(request.user, item, False, *_decided(request)),
                     _('The request was rejected.'))
     refused = _undecidable(request, item, False)
     if refused is not None:

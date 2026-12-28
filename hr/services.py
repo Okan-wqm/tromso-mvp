@@ -20,7 +20,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from core import audit, softdelete
-from core.confirmed import as_confirmed
+from core.confirmed import as_confirmed, unchanged
 from core.models import AuditLog
 from core.platform import correction_window_days, plan_batch_cells
 from farm.models.site import zone_of
@@ -818,10 +818,11 @@ def _lock(leave_request):
         pk=leave_request.pk)
 
 
-def decide_leave(user, leave_request, approve, note=''):
+def decide_leave(user, leave_request, approve, note='', seen=None):
     """Approves or rejects a pending request, with the decider and the time. Refused (nothing changes, nothing is logged)
     for someone who may not decide it and for the person's own request (PermissionDenied), and, said, for one that is
-    no longer pending (AlreadyDecided: a second press, review D5-1)."""
+    no longer pending (AlreadyDecided: a second press, review D5-1) and, last and under the lock, for one changed since the
+    decision's dialog showed it (`seen`, the version it carried): its new days are nobody's decision yet."""
     _verb(user, (scope.LEAVE_DECIDER,))        # only a decider holds it (_decider); the request is read after
     note = (note or '').strip()
     if len(note) > LeaveRequest._meta.get_field('decision_note').max_length:
@@ -829,6 +830,9 @@ def decide_leave(user, leave_request, approve, note=''):
     with transaction.atomic():
         current = _lock(leave_request)
         check_decidable(user, current, approve)
+        if seen is not None and not unchanged(seen, current):
+            raise ValidationError(_('This request was changed while you were looking at it, so nothing was decided: look at '
+                                    'its days again and decide.'))
         if approve:
             lock_employed(current.employee, current.first_day, current.last_day)
         before = _leave_values(current)

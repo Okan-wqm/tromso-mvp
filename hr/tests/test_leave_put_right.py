@@ -45,3 +45,42 @@ class ALeaveTypedLateTests(PlanCase):
         LeaveRequest.objects.filter(pk=self.request.pk).update(decided_at=at(d(2, 1), 9))
         self.request.refresh_from_db()
         self.assertIsNotNone(services.past_correction(self.request))              # ended 9 January, today is 4 March
+
+
+class ChangedBehindTheDialogTests(PlanCase):
+    """HR-21: the decision is of the days the dialog showed."""
+
+    def setUp(self):
+        super().setUp()
+        self.request = services.file_leave(self.lead, self.person, self.annual, d(9), d(9))
+        self.client.force_login(self.lead)
+
+    def decide(self, decision, before=lambda: None, ui='classic'):
+        url = reverse(f'hr:production_leaverequest_{decision}', args=[self.request.pk])
+        page = self.client.get(url, {'ui': ui})
+        version = page.context['form']['version'].value()
+        self.assertContains(page, 'version')
+        before()
+        response = self.client.post(url, {'note': '', 'version': version}, follow=True)
+        self.request.refresh_from_db()
+        return [str(message) for message in response.context['messages']]
+
+    def longer(self):
+        services.change_leave(self.boss, self.request, self.annual, d(9), d(30, 4))
+
+    def test_new_days_are_not_decided_unseen(self):
+        for decision in ('approve', 'reject'):
+            with self.subTest(decision=decision):
+                said = self.decide(decision, self.longer)
+                self.assertEqual((self.request.status, self.request.last_day), ('pending', d(30, 4)))
+                self.assertIn('This request was changed while you were looking at it', ' '.join(said))
+                services.change_leave(self.boss, self.request, self.annual, d(9), d(9))
+
+    def test_looked_at_again_it_is_decided(self):
+        self.decide('approve', self.longer)
+        self.decide('approve', ui='next')
+        self.assertEqual(self.request.status, 'approved')
+
+    def test_one_decided_meanwhile_is_said_as_decided(self):
+        said = self.decide('approve', lambda: services.decide_leave(self.boss, self.request, True))
+        self.assertIn('already approved', ' '.join(said))

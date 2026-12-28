@@ -10,13 +10,14 @@ from django.utils import timezone
 
 from core import elapsed
 
-from .models import (OPEN, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
+from .models import (OPEN, RANK, Acknowledgement, AcknowledgementNote, Alarm, AlarmClearance, AlarmShelve, Channel,
                      DeliveryAttempt, Escalation, Notification, NotificationKind, OutboxEntry, Outcome, RecipientRule)
 from .rules import current as current_rules
 from .transports import connected_channels
 
 ACKNOWLEDGE = 'alarms.change_alarm'
 SHELVE = 'alarms.add_alarmshelve'
+WORST_FIRST = sorted(RANK, key=RANK.get, reverse=True)
 QUEUED, SENT, FAILED = 'queued', 'sent', 'failed'
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,67 @@ def rules_naming_outsiders():
         members.setdefault(group, set()).add(user)
     return [rule for rule in rules
             if ({rule.user_id} if rule.user_id else members.get(rule.role_id, set())) - holders]
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of who would be told (`told_now`): how long after the alarm opens, its level, the names, and how many more
+    are on shift whom the reader may not know of."""
+    after: object
+    level: int
+    names: list
+    unnamed: int
+
+
+def _asked(router, severity):
+    """[(name, site, the ordinary alarm of `severity` there: routing.Asked)]: the places whose alarms the rules are asked
+    about: every site, and every department a rule names (its alarms reach others besides)."""
+    from farm.models import ProductionDepartment, Site
+
+    from .routing import Asked
+    departments = {}
+    for department in ProductionDepartment.objects.filter(
+            pk__in={rule.production_department_id for rule in router.rules}).order_by('name'):
+        departments.setdefault(department.site_id, []).append(department)
+    return [(f'{site} › {department.name}' if department else str(site), site,
+             Asked(severity, site.pk, department and department.pk))
+            for site in Site.objects.order_by('name') for department in (None, *departments.get(site.pk, []))]
+
+
+def told_now(user, now=None):
+    """[([places], [(severity, [Step])])]: whom the recipient rules name for an alarm opened at `now`, and after them while
+    nobody acknowledges it (no step at all: nobody, at any level), for every site and every department a rule names, the
+    places with the same answer together. The question of the outbox put before the alarm: `routing.Router` answers both.
+    It is about ordinary alarms: nothing sealed is read, and whom one on a confidential experiment reaches is another
+    question (`rules_naming_outsiders`).
+
+    Who is on shift is said by name only of the people whose being on duty `user` may know (hr.scope.duty_known); of the
+    others it is counted. Whoever a rule names always, on shift or not, is named: the rules are what the page shows."""
+    from core.people import person_name
+    from hr.scope import duty_known
+
+    from .routing import Router
+    now = now or timezone.now()
+    rules, router = current_rules(), Router(now, [])
+    asked = [(place, severity, router.path(alarm, rules.escalation_after(severity)))
+             for severity in WORST_FIRST for place, _site, alarm in _asked(router, severity)]
+    known = duty_known(user, {person.pk for _place, _severity, path in asked for _after, _level, people in path
+                              for person, rule in people if rule.on_shift_only})
+    answers = {}
+    for place, severity, path in asked:
+        steps = []
+        for after, level, people in path if any(people for _after, _level, people in path) else ():     # else: nobody
+            names = [person_name(person) for person, rule in people if not rule.on_shift_only or person.pk in known]
+            steps.append(Step(after, level, sorted(names), len(people) - len(names)))
+        answers.setdefault(place, []).append((severity, steps))
+    together = []
+    for place, answer in answers.items():
+        same = next((places for places, told in together if told == answer), None)
+        if same is None:
+            together.append(([place], answer))
+        else:
+            same.append(place)
+    return together
 
 
 def may_acknowledge(user, alarm):

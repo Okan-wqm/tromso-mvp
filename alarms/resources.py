@@ -1,4 +1,4 @@
-from django.utils import formats
+from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core import listprops as L
@@ -19,7 +19,7 @@ class RecipientRuleResource(Resource):
     url_prefix = 'alarms/recipients'
     list_template = 'alarms/recipientrule_list.html'
     # The page's safety lines, one template for every look: whether the alarms are checked and sent, then its notices
-    # (nothing is sent; a rule that names people without Oversee). The classic list draws them in its `above` and
+    # (nothing is sent; a rule that names people without Oversee) and who would be told now. The classic list draws them in its `above` and
     # `notice` blocks, the new look above its list (landing review 5, N7).
     list_above_next = 'alarms/_recipient_above_next.html'
     # The list in the new look (core/listprops.py), in the classic list's words (alarms/recipientrule_list.html).
@@ -35,7 +35,9 @@ class RecipientRuleResource(Resource):
 
     @classmethod
     def filter_list(cls, request, objects):
-        return objects, {'connected': read.connected(), 'outsiders': read.rules_naming_outsiders()}
+        now = timezone.now()
+        return objects, {'connected': read.connected(), 'outsiders': read.rules_naming_outsiders(),
+                         'told': read.told_now(request.user, now), 'told_at': now}
 
     @classmethod
     def list_rows(cls, view, objects, context):

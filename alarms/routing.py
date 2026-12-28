@@ -13,6 +13,8 @@ its water, a person holding Oversee, the platform admin unless the experiment is
 the value, which do not exist for anyone else. Which alarms lie on a sealed cell is read once per pass (`prepare`);
 only for those is each person checked."""
 from collections import defaultdict
+from dataclasses import dataclass
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -36,6 +38,16 @@ NO_CHANNEL = 'alarm_channels_none'
 QUEUES_REPAIRED = 'alarm_queues_repaired'
 # The alarm system's own alarms that go to every holder of Oversee besides the rules.
 TO_OVERSEERS = (UNREACHED, NO_RULES, NO_CHANNEL, QUEUES_REPAIRED)
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What the rules look at in an alarm, for a question about one nobody raised (alarms/read.py told_now): an ordinary
+    alarm of a severity on a site, in a production department or in none."""
+    severity: str
+    site_id: object
+    production_department_id: object
+    source: str = Source.WATER_LIMIT
 
 
 class Router:
@@ -108,29 +120,46 @@ class Router:
             people = [person for person in people if person.pk in on_shift]
         return [person for person in people if person.is_active]
 
+    def named(self, alarm, level, whoever=False):
+        """{person id: (person, rule)} the rules that reach the alarm name at `level` now, each person once, by the first
+        (`people`; the seal is not asked here: `recipients` does)."""
+        found = {}
+        for rule in self.reaching(alarm):
+            if rule.level == level:
+                for person in self.people(rule, whoever):
+                    found.setdefault(person.pk, (person, rule))
+        return found
+
+    def path(self, alarm, wait):
+        """[(after, level, [(person, rule)])]: the way an alarm opened now that nobody acknowledges would go through the
+        levels that have rules, as the engine takes it (alarms/engine.py _route): each `wait` (its severity's escalation
+        time) after the last one that names somebody, at once after one that names nobody. The people are those named
+        now: a later step asks again when it comes."""
+        level, after, steps = 0, timedelta(0), []
+        while level is not None:
+            people = list(self.named(alarm, level).values())
+            if people or any(rule.level == level for rule in self.reaching(alarm)):
+                steps.append((after, level, people))
+            after += wait if people else timedelta(0)
+            level = self.next_level(alarm, level)
+        return steps
+
     def recipients(self, alarm, level):
         """[(user, rule)] notified of the alarm at `level`, each person once, by username. An alarm on a sealed cell
         goes to the people of the rules who may see it; when no rule names anyone who may, it goes at its first level
         to whoever keeps those fish: the experiment's lead and the people holding Oversee (review F8; `rule` None)."""
         if alarm.pk not in self.routed:
             raise ValueError(f'alarm {alarm.pk} is routed by a router not made for it: its seal was not read')
-        found = {}
+        found = {pk: pair for pk, pair in self.named(alarm, level).items()
+                 if alarm.pk not in self.sealed or self.sees(pair[0], alarm)}
         reaching = self.reaching(alarm)
-        for rule in reaching:
-            if rule.level != level:
-                continue
-            for person in self.people(rule):
-                if person.pk not in found and (alarm.pk not in self.sealed or self.sees(person, alarm)):
-                    found[person.pk] = (person, rule)
         first = level == min((rule.level for rule in reaching), default=0)
         at_level = [rule for rule in reaching if rule.level == level]
         own = alarm.source == Source.SYSTEM and alarm.parameter in TO_OVERSEERS
         if own and not found:
             # Its rules name only those on shift and nobody is: everybody they name, on shift or not. This alarm says that
             # alarms reach nobody, so it must reach somebody (audit of 2026-12-26, HR-V1).
-            for rule in at_level:
-                for person in self.people(rule, whoever=True):
-                    found.setdefault(person.pk, (person, rule))
+            found = self.named(alarm, level, whoever=True)
         # A sealed alarm at a level where nobody named may see it goes to the keepers of its fish, at EVERY level that
         # has rules (review 3, S1: an escalation is never lost to the seal), and at the first when no rule reaches it.
         if alarm.pk in self.sealed and not found and (at_level or (first and not reaching)) \

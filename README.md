@@ -7418,6 +7418,12 @@ from which device, how late) is logged. The server side is built; the push trans
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
+  Above the rules the page says **who would be told now** (`alarms.read.told_now`, both looks): per site, and per
+  department a rule names, whom a critical and a warning alarm opened at that moment would reach first and whom after them
+  while nobody acknowledges it, with a level that names nobody now and a place where nobody is told marked. It asks
+  `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
+  named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
+  else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
   A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
   anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
   "Critical, now cleared" (`engine._untold`, ALM-V2). Every message says when the alarm opened, since its figure is the

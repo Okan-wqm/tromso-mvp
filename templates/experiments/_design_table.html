@@ -1,6 +1,6 @@
 {% load i18n experiments_words %}{% experiment_words as ew %}{% comment %} A stored design as it is (design.table): the groups with their level of each factor and their replicates. {% endcomment %}
 <div class="table-wrap">
-  <table class="data-table">
+  <table class="data-table" data-across>
     <thead>
       <tr><th scope="col">{{ ew.group }}</th><th scope="col">{{ ew.role }}</th>{% for factor in table.factors %}<th scope="col">{{ factor.name }}{% if factor.unit %} ({{ factor.unit }}){% endif %}</th>{% endfor %}<th scope="col" class="num">{{ ew.replicates }}</th></tr>
     </thead>

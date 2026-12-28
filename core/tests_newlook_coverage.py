@@ -60,7 +60,6 @@ GAPS = {
 RESTYLED = {
     'farm:water_calculator': 'its UI_NEXT branches and the [data-ui="next"] .calc-* rules (NEXT-P)',
     'monitoring:monitor': 'monitor-next.css and the next cards (NEXT-P; the Big card and wall on wip/ui-big-card)',
-    'reports:report_print': 'a print page: its [data-ui="next"] .report* rules (NEXT-P; the print check is branch 4)',
 }
 
 

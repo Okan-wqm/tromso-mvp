@@ -9643,7 +9643,23 @@ shows the current tab, the charts' text size):
   the table goes on past (none at an edge it ends at), so a table's last columns and its row actions are never out of
   view unseen. `.table-wrap-bare` is the frame without its border, in a card. A cell of words (a title over its lines)
   keeps at least 10 rem, so a table wider than its frame does not squeeze it to a word a line; on a phone the first
-  column's lines wrap so the next column shows beside it. A row's actions (`td.row-actions`) stand apart.
+  column's lines wrap so the next column shows beside it. A row's actions (`td.row-actions`) stand apart, and from 640 px
+  stay at the frame's right edge while the table scrolls.
+- **On a phone a list's row is a card** (under 640 px, both looks): its name, then each value under its column's name, two
+  on a line, its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
+  columns, and stood past a sideways scroll on some 70 lists. One rule, ds.css `table[data-cards]`: `frontend/cards.ts`
+  sets it on every `.data-table` and `.ui-table` a template writes, the parts that come later included, and takes the names
+  from the table's own heads; the islands' `ui/Table.tsx` says it itself. A table that is **read across** (a week's days,
+  a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
+  table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
+  `frontend/test/cards.browser.test.ts` holds it.
+- **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
+  What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
+  values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or
+  dialog is printed alone and whole. The night themes hold on the screen alone (`scripts/tokens.mjs`): on paper the day
+  colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. A report's printed form
+  says how the report stands as its page does (`templates/reports/_standing.html`: what is missing, what is worth checking,
+  when it was filed, how the records differ since). `frontend/test/paper.browser.test.ts` prints and measures.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.

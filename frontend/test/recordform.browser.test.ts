@@ -483,6 +483,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
         await page.tab.keyboard.press('Tab');
         await page.tab.locator('input[name="avg_weight_g"]').selectText();
         await page.tab.keyboard.type('195');
+        await drafted(page.posted);        // begun first: before it starts no draft is running either
         await page.tab.waitForSelector('form[data-drafting]', { state: 'detached' });
         assert.equal(await page.tab.locator('label:has-text("Average weight") .ui-field-mark').count(), 0, 'drawn as required');
         assert.equal(await page.tab.inputValue('[name="avg_weight_g"]'), '195');

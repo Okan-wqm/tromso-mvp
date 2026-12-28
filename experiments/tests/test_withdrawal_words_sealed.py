@@ -12,6 +12,8 @@ both looks (its drawer's handling panel), the monitoring card, the handling chec
 (11-G4), the withdrawal guard's question, a medicated feeding's words; X's member reads the course everywhere. The guard
 below holds the words to `describe`."""
 import ast
+import csv
+import io
 import pathlib
 from copy import copy
 from datetime import timedelta
@@ -24,8 +26,8 @@ from django.test import SimpleTestCase, TestCase
 
 from core import sealing
 from farm.handling import check, withdrawal as registry
-from farm.health import withdrawal
-from farm.models import Feed
+from farm.health import services as health_services, withdrawal
+from farm.models import Feed, HandlingAcknowledgement
 from farm.stock import services as stock_services
 from farm.tests.helpers import going_on, stock_fish
 from farm.tests.test_stock import make_unit
@@ -127,6 +129,35 @@ class MovedOutOfACellTests(TestCase):
         self.assertFalse([text for text in said if self.medicine.name in text or self.cell_tank.code in text], said)
         self.assertTrue(any(self.medicine.name in text for text in asked(self.member)))
 
+    def test_a_withdrawal_gone_past_says_its_course_to_whoever_may_read_it_alone(self):
+        """The acknowledgement stored of the held fish harvested to be destroyed, read back on Warnings gone past, in its file
+        and on Stock records (farm/handling/passed.py)."""
+        with sealing.as_viewer(self.outsider):
+            seen = check.assess('harvest', self.open_tank, self.today, self.sealed_batch).fingerprint
+            going_on(stock_services.record_harvest, self.outsider, unit=self.open_tank, batch=self.sealed_batch, day=self.today,
+                     count=1, measured_weight_kg=D('0.04'), facility=self.facility, purpose='destruction', loss_reason='sick',
+                     handling_ack=seen)
+        [held] = HandlingAcknowledgement.objects.filter(warning='withdrawal', batch=self.sealed_batch, operation__kind='harvest')
+        self.assertEqual(held.withdrawal_source, f'treatment:{self.treatment.pk}')
+        said = f'medicine withdrawal of {self.sealed_batch.code}'
+        places = [(name, look) for name in ('farm:warnings_gone_past', 'farm:stock_records') for look in ('classic', 'next')]
+        for name, look in places:
+            with self.subTest(name=name, look=look):
+                outside = page(self, self.outsider, name, look)
+                self.assertIn(said, outside)
+                self.assertIn(WITHHELD, outside)
+                for hidden in (self.medicine.name, self.cell_tank.code, str(self.treatment.pk)):
+                    self.assertNotIn(hidden, outside)
+                self.assertIn(f'Given: {self.medicine.name}', page(self, self.member, name, look))
+        for user, source, named in ((self.outsider, '', False), (self.member, held.withdrawal_source, True)):
+            with self.subTest(file=user.get_username()):
+                text = page(self, user, 'farm:warnings_gone_past', 'classic', format='csv')
+                [row] = [row for row in csv.DictReader(io.StringIO(text))
+                         if row['warning'] == 'withdrawal' and row['batches'] == self.sealed_batch.code]
+                self.assertEqual((row['withdrawal_of'], row['shown']), (source, WITHHELD))      # `shown`: as the outsider was asked
+                self.assertEqual(str(self.treatment.pk) in text, named)
+                self.assertNotIn(self.medicine.name, text)
+
     def test_a_combined_lot_names_no_unit_it_may_not_see(self):
         with sealing.system('a test: the lots as the system works them out'):
             hold = next(each for each in withdrawal.of_units([self.open_tank])[self.open_tank.pk]
@@ -193,6 +224,19 @@ class ClosedCellCourseTests(TestCase):
         self.assertIn(WITHHELD, outside)
         self.assertNotIn(self.tank.code, outside)
         self.assertIn(f'treated in {self.tank.code}', self.reasons(self.member))
+
+    def test_the_sites_sign_does_not_say_that_it_was_an_anaesthetic(self):
+        """The sign must stand for everyone; that it was the sedation of a routine count is the course's (farm/health/sign.py).
+        The fish are held in open units alone: X's own course, in a unit the outsider may not read, is voided."""
+        going_on(health_services.void_treatment, self.boss, self.treatment, 'typed twice')
+        type(self.medicine).objects.filter(pk=self.medicine.pk).update(kind='anaesthetic', lice_report_code='')
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                outside, member = (page(self, user, 'farm:site_list', look) for user in (self.outsider, self.member))
+                self.assertIn('It must stand beside the site number, seen from the sea and the way in', outside)
+                self.assertIn(f'({self.open_tank.code}, {self.tank.code})', outside)
+                self.assertNotIn('sedation', outside)
+                self.assertIn('Not when it was the sedation of a routine sea-lice count.', member)
 
     def test_nor_on_a_combined_lot(self):
         with sealing.system('a test: the lots as the system works them out'):

@@ -4922,7 +4922,10 @@ reason is stored with the treatment (`partial_reason`) and shown on the list. Ca
 
 **The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
 whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
-that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept.
+that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept. It is said
+to whoever may read the withdrawal: that a confidential trial gives medicine is not told by the sign either. Nobody else at the site is
+then told by the program that a sign must stand for it, so the trial's team is told that it is theirs to put up, there, as the
+treatment is recorded and on the trial's own page; not when the sign stands as long for fish everybody may read.
 
 **Health controls** (LAW-16; akvakulturdriftsforskriften § 13, § 50, § 50a, § 62; `farm/health/controls.py`): how many controls by a
 vet or fish-health biologist a site has in a year is a row of Setup › Reference data › **Health controls** (`farm.models.HealthControlRule`,
@@ -4931,8 +4934,9 @@ vet or fish-health biologist a site has in a year is a row of Setup › Referenc
 should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
 production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
 whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
-the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
-of the farm does not say it yet.
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Counted from the visits and the fish the person may
+read: a confidential trial makes no difference to what others are told, and its team and the holders of Oversee read the whole. Notes,
+nothing is asked or refused; a transfer to another site of the farm does not say it yet.
 
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
 deleted): the site (chosen once) and some of its units or the whole site, the date, the kind (observation, vet or
@@ -5016,7 +5020,8 @@ of the withdrawal guard somebody ticked and went on past, newest first, with wha
 degree-days against the rule, the end of the withdrawal, the harvest it reached), who, when and the record it belongs to. The same
 words stand with the record itself, on Treatments, Stock records, Harvests and in the unit's drawer (`farm/handling/passed.py`, one
 wording). It is evidence: read, filtered and taken out as a file, never edited or deleted. Who may read treatments reads it; a
-record in confidential work not shared with the person is said to be that, not named.
+record in confidential work not shared with the person is said to be that, not named, and so is the course that held the fish
+(the words of `farm.health.withdrawal.describe`, its id left out of the file).
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and

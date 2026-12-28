@@ -9,10 +9,11 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import Client
+from django.test import Client, SimpleTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from core import audit, sealing
 from core.island_props import props_of
 from core.language import save_account_language
 from core.pagesays import unsaid
@@ -20,8 +21,10 @@ from core.testing import one_moment
 
 from .. import withdrawal_gate as gate
 from ..feeding import services as feeding_services
+from ..handling import gone_past
 from ..health import services as health_services, withdrawal
-from ..models import Feed, HandlingAcknowledgement, ProbeDay, ProbeDayClosing, WithdrawalAcknowledgement
+from ..models import (Feed, FeedingRecord, HandlingAcknowledgement, Medicine, ProbeDay, ProbeDayClosing, StockOperation, Treatment,
+                      WaterMeasurement, WithdrawalAcknowledgement)
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
 from .helpers import going_on, may_record, point_of, role
@@ -213,6 +216,14 @@ class TemperatureDaysTests(GonePastTestCase):
         client = Client()
         client.force_login(reader)
         self.assertEqual(client.get(reverse('farm:temperature_days')).status_code, 403)
+
+
+class RecordNamesTests(SimpleTestCase):
+    def test_a_record_is_found_by_the_name_the_log_and_the_guard_store(self):
+        """A kind renamed in its model and not here would no longer be named or linked, without a word."""
+        self.assertEqual({audit.entity_type_of(model): sealing.seal_of(model) is not None for model in (
+            StockOperation, Treatment, FeedingRecord, WaterMeasurement, Medicine)},
+            {name: kind.sealed for name, kind in gone_past.RECORDS.items()})
 
 
 class WithheldTests(GonePastTestCase):

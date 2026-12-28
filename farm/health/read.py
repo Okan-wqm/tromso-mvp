@@ -5,7 +5,7 @@ from the stored rows on read; nothing here writes.
 The site's week (lakselusforskriften Vedlegg 1 point 6): for each unit counted in the ISO week, its latest
 live count of that week; per stage, the unit's average is its lice / its fish examined, and the site's
 average is the sum of the units' averages divided by the number of units counted, every unit weighing the
-same. The limit is § 8's for the site's area and that week (farm/health/lice.py)."""
+same. The limit is the one on file for the site and that week: § 8's for its area, or its own (farm/health/lice.py)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -13,11 +13,12 @@ from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
 from django.db.models.functions import Coalesce, DenseRank, ExtractIsoYear, ExtractWeek
+from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 
 from core import sealing
 from core.dates import week_start
-from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment, WithdrawalAcknowledgement
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
@@ -77,11 +78,12 @@ def iso_week(day):
 @dataclass
 class LiceWeek:
     """A site's sea lice in one ISO week: the latest count of each unit counted, the site's averages per
-    stage, the limit and the sample the regulation asks for."""
+    stage, the limit and the sample asked for (`rules`: farm.health.lice.Rules, read once for all the weeks)."""
     site: object
     year: int
     week: int
     counts: list = field(default_factory=list)    # the latest live count of each unit counted that week
+    rules: object = None                           # the limits on file, for every week of the list
     stocked: int = None                            # units of the site with fish that week (`count_stocked`: "3 of 4 counted")
 
     @property
@@ -106,13 +108,24 @@ class LiceWeek:
     def attached(self):
         return self.average('attached')
 
+    @cached_property
+    def judged(self):
+        return self.rules.limit(self.site, self.year, self.week)
+
     @property
     def limit(self):
-        return lice.limit(self.area, self.week)
+        """The regulation's limit of that week, or None: no row on file holds it."""
+        return self.judged.value
 
     @property
     def over_limit(self):
-        return bool(self.counts) and lice.over(self.adult_females, self.area, self.week)
+        """Over the regulation's limit."""
+        return bool(self.counts) and lice.over(self.adult_females, self.limit)
+
+    @property
+    def over_own(self):
+        """Over the farm's own stricter limit, and still below the regulation's (F8: the warning before the law's limit)."""
+        return bool(self.counts) and not self.over_limit and lice.over(self.adult_females, self.judged.own)
 
     @property
     def area_unknown(self):
@@ -120,12 +133,26 @@ class LiceWeek:
 
     @property
     def minimum_fish(self):
-        return lice.minimum_fish(self.area, self.week)
+        """The fewest fish the regulation asks to examine in a cage that week; None when no row on file says it."""
+        return self._sample.value
+
+    @cached_property
+    def _sample(self):
+        return self.rules.sample(self.site, self.year, self.week)
 
     @property
     def small_samples(self):
         """The counts that examined fewer fish than the regulation asks for that week."""
-        return [count for count in self.counts if count.fish_counted < self.minimum_fish]
+        return self._below(self.minimum_fish)
+
+    @property
+    def own_samples(self):
+        """(how many the site itself asks for, the counts that examined fewer): beside `small_samples`, when it asks for more
+        than the regulation; (None, []) when it does not."""
+        return self._sample.own, self._below(self._sample.own)
+
+    def _below(self, least):
+        return [count for count in self.counts if least is not None and count.fish_counted < least]
 
 
 def lice_weeks(counts, last=None):
@@ -140,11 +167,11 @@ def lice_weeks(counts, last=None):
     for count in counts.select_related('unit__production_department__site').order_by('date', 'created_at'):
         site = count.unit.production_department.site
         latest[(site.pk if site else None, iso_week(count.date), count.unit_id)] = count
-    weeks = {}
+    weeks, rules = {}, lice.Rules.load()
     for (site_id, (year, week), _unit_id), count in latest.items():
         key = (site_id, year, week)
         if key not in weeks:
-            weeks[key] = LiceWeek(count.unit.production_department.site, year, week)
+            weeks[key] = LiceWeek(count.unit.production_department.site, year, week, rules=rules)
         weeks[key].counts.append(count)
     for item in weeks.values():
         item.counts.sort(key=lambda count: count.unit.code)
@@ -319,6 +346,18 @@ def treatment_of(pk, lock=False):
     if lock:
         rows = rows.select_for_update(of=('self',))
     return rows.first()
+
+
+def named(pks):
+    """{str(treatment id): Treatment, with its medicine and its units} of these courses, voided ones too, as whoever is
+    looking may read them: for a record that names a course."""
+    return {str(each.pk): each for each in Treatment.all_objects.filter(pk__in=list(pks)).select_related(
+        'medicine').prefetch_related('units')}
+
+
+def guard_warnings():
+    """What writes did to withdrawals and were gone past (WithdrawalAcknowledgement), as whoever is looking may read them."""
+    return WithdrawalAcknowledgement.objects.all()
 
 
 def treatment_works(pks):

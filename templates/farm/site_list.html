@@ -19,6 +19,8 @@
       {% if site.area_m2 is not None %}<div><dt>{% trans "Area" %}</dt><dd>{{ site.area_m2|floatformat:"-2g" }} m²</dd></div>{% endif %}
       {% if site.max_biomass_kg is not None %}<div><dt>{% trans "Permitted biomass (MTB)" %}</dt><dd>{{ site.max_biomass_kg|kilos }}{% if site.held_known %}<span class="row-sub">{% if site.held %}{{ site.held.said }}{% else %}{{ withheld }}{% endif %}</span>{% endif %}{% if site.held.over %} <span class="ui-chip" data-status="critical">{% trans "Over MTB" %}</span>{% endif %}</dd></div>{% elif site.type == "sea_cage" %}<div><dt>{% trans "Permitted biomass (MTB)" %}</dt><dd>{% trans "not entered" %}</dd></div>{% endif %}
       {% if site.fallow_said %}<div><dt>{% trans "Fallow period" %}</dt><dd>{{ site.fallow_said }}</dd></div>{% endif %}
+      {% if site.sign_said %}<div><dt>{% trans "Withdrawal sign" %}</dt><dd>{{ site.sign_said }}</dd></div>{% endif %}
+      {% if site.controls_said %}<div><dt>{% trans "Health controls" %}</dt><dd>{{ site.controls_said }}</dd></div>{% endif %}
       {% if site.contact_email %}<div><dt>{% trans "Contact" %}</dt><dd>{{ site.contact_email }}</dd></div>{% endif %}
     </dl>
     <div class="card-foot">

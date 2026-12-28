@@ -1,5 +1,8 @@
-"""The statutory sea-lice rules, as lakselusforskriften (FOR-2012-12-05-1140, last amended by
-FOR-2023-12-14-2087) states them; read on lovdata.no on 2026-11-03.
+"""The sea-lice rules a site is judged by. The limits and the sample sizes are rows a person may edit (farm.models.LiceRule,
+Setup › Reference data › Sea-lice limits; LAW-14), seeded with what lakselusforskriften (FOR-2012-12-05-1140, last amended by
+FOR-2023-12-14-2087) states; read on lovdata.no on 2026-11-03. A site can have rows of its own: a decision in place of the
+area's (a zone's rules, § 5; Mattilsynet's permission of a higher limit for broodstock, § 8), and the farm's own stricter limit,
+which is said beside the regulation's and never instead of it. `Rules` says what holds in a week.
 
 - § 8: the average of adult female lice per fish on the site must at all times be below ("færre enn") 0.2
   from Monday of week 16 to Sunday of week 21 in Nord-Trøndelag and southwards, and from Monday of week 21
@@ -22,41 +25,93 @@ Which treatments the weekly lice report lists: those given for sea lice (the rea
 another reason is right sometimes (hydrogen peroxide is also an AGD treatment) and is never refused, but it is left out of
 the report: `left_out_of_lice_report` is that rule, read by the treatment's dialog (a warning) and the report (audit F-083,
 F-239)."""
-from decimal import Decimal
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import timedelta
+
+from core.dates import week_start
 
 SOUTH, NORTH = 'south', 'north'
 AREAS = (SOUTH, NORTH)
-LIMIT = Decimal('0.5')
-SPRING_LIMIT = Decimal('0.2')
-# The weeks of the lower limit, and of the larger sample, both ends included.
-SPRING_WEEKS = {SOUTH: (16, 21), NORTH: (21, 26)}
-LARGE_SAMPLE_WEEKS = {SOUTH: (14, 21), NORTH: (19, 26)}
-SAMPLE, LARGE_SAMPLE = 10, 20
 
 
-def _within(week, weeks):
-    first, last = weeks
-    return first <= week <= last
+@dataclass(frozen=True)
+class Asked:
+    """What is asked of a site in one ISO week: the regulation's `value` (None: no row on file holds that week, which the page
+    says), the `decision` it comes from when it stands in place of the area's, and the site's `own` value when it asks for
+    more than that."""
+    value: object = None
+    decision: object = None
+    own: object = None
 
 
-def limit(area, week):
-    """The most adult female lice per fish a site may average in this ISO week (it must stay below it); for a
-    site without an area, the stricter of the two."""
-    if area not in AREAS:
-        return min(limit(known, week) for known in AREAS)
-    return SPRING_LIMIT if _within(week, SPRING_WEEKS[area]) else LIMIT
+class Rules:
+    """The sea-lice limits on file (farm.models.LiceRule), read once for a page: `Rules.load()`."""
+
+    def __init__(self, rows):
+        self.of_area, self.of_site = defaultdict(list), defaultdict(list)
+        for row in rows:
+            if row.site_id is None:
+                self.of_area[(row.kind, row.area)].append(row)
+            else:
+                self.of_site[(row.kind, row.site_id)].append(row)
+
+    @classmethod
+    def load(cls):
+        from farm.models import LiceRule       # the site's model reads this module's areas
+        return cls(LiceRule.objects.all())
+
+    def limit(self, site, year, week):
+        """The adult female lice per fish `site` must average below in this ISO week: the lowest of its area's rows; for a
+        site without an area, of the two areas'."""
+        return self._asked('limit', site, year, week, min)
+
+    def sample(self, site, year, week):
+        """The fewest fish to examine in a cage in this ISO week: the largest of its area's rows."""
+        asked = self._asked('sample', site, year, week, max)
+        whole = [None if value is None else int(value) for value in (asked.value, asked.own)]
+        return Asked(value=whole[0], decision=asked.decision, own=whole[1])
+
+    def of_the_area(self, kind, area, week):
+        """The value the area's rows ask for in the ISO week, whatever days they hold; None when no row covers it. What a
+        site's own value is weighed against when it is entered (farm.models.LiceRule.clean)."""
+        rows = [row for row in self._area(kind, area) if row.first_week <= week <= row.last_week]
+        return (min if kind == 'limit' else max)((row.value for row in rows), default=None)
+
+    def _area(self, kind, area):
+        return [row for each in ([area] if area in AREAS else AREAS) for row in self.of_area[(kind, each)]]
+
+    def _asked(self, kind, site, year, week, strictest):
+        monday = week_start(year, week)
+        sunday = monday + timedelta(days=6)
+
+        def holding(rows):
+            """The rows of a day or more of this week."""
+            return [row for row in rows if row.first_week <= week <= row.last_week
+                    and (row.valid_from is None or row.valid_from <= sunday)
+                    and (row.valid_to is None or row.valid_to >= monday)]
+
+        rows = holding(self._area(kind, site.lice_area if site is not None else ''))
+        of_site = holding(self.of_site[(kind, site.pk)]) if site is not None else []
+        # a decision stands in the area's place in the weeks it covers whole; in a week it covers in part both hold, and the
+        # strictest counts
+        decisions = [row for row in of_site if row.in_place]
+        if any(row.valid_from <= monday and (row.valid_to is None or row.valid_to >= sunday) for row in decisions):
+            rows = decisions
+        else:
+            rows += decisions
+        asked = strictest(rows, key=lambda row: row.value) if rows else None
+        value = asked.value if asked is not None else None
+        own = strictest((row.value for row in of_site if not row.in_place), default=None)
+        if own is not None and value is not None and strictest(own, value) == value:
+            own = None                                              # the regulation asks for as much, or more
+        return Asked(value, asked if asked is not None and asked.in_place else None, own)
 
 
-def minimum_fish(area, week):
-    """The fewest fish to count in a cage in this ISO week; for a site without an area, the larger of the two."""
-    if area not in AREAS:
-        return max(minimum_fish(known, week) for known in AREAS)
-    return LARGE_SAMPLE if _within(week, LARGE_SAMPLE_WEEKS[area]) else SAMPLE
-
-
-def over(average, area, week):
-    """Whether a site's average of adult female lice breaks the limit: it must be below it."""
-    return average >= limit(area, week)
+def over(average, limit):
+    """Whether a site's average of adult female lice breaks the limit: it must be below it. With no limit on file nothing is
+    judged, and the page says so."""
+    return limit is not None and average >= limit
 
 
 def at_sea(site):

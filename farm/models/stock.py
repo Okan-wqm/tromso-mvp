@@ -383,9 +383,9 @@ class StockOperation(AuditedModel):
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     # The person accepted that the fish arriving take a unit above its max density (owner decision Q4), or its system above
     # the system's max biomass (XCK-2, farm/stock/loops.py).
-    # (one tick for the unit: its max density, its system's max biomass, the fish one unit at sea may hold, LAW-9; the
-    # activity log says which)
-    over_capacity_ack = models.BooleanField(_('More fish than the unit or its system may hold, accepted'), default=False)
+    # (one tick for the unit: its max density, its system's max biomass, the law's density and number of fish at sea, LAW-7
+    # and LAW-9, the site's permitted biomass, LAW-8; the activity log says which)
+    over_capacity_ack = models.BooleanField(_('More fish than the unit, its system or its site may hold, accepted'), default=False)
     # The person accepted that the fish arriving leave a unit holding batches of a species further apart in weight than
     # the species' size limit (Species.max_weight_ratio; the owner, 2026-11-09).
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)

@@ -1,4 +1,5 @@
 """The message catalogs: complete, translated, in step with the code, and every tab translatable."""
+import ast
 import io
 import json
 import os
@@ -43,6 +44,25 @@ def tags(text):
 def forms_of(value):
     """The forms of a msgid or msgstr: one text, or the singular and plural of a counted message."""
     return value if isinstance(value, tuple) else (value,)
+
+
+class ExtractorNamesTests(SimpleTestCase):
+    """makemessages finds a text by the name of the function around it: `gettext as _now` hid "%(withdrawal)s, from the product
+    text" and "%(channel)s bound to %(target)s." from every catalog: English in every language, and no test missed them."""
+
+    def test_the_code_calls_the_translation_functions_by_names_makemessages_knows(self):
+        found = []
+        for config in apps.get_app_configs():
+            root = Path(config.path)
+            if not root.is_relative_to(settings.BASE_DIR):
+                continue
+            for path in root.rglob('*.py'):
+                if re.search(r'gettext', text := path.read_text(encoding='utf-8')):
+                    found += [f'{path.relative_to(settings.BASE_DIR)}: {name.name} as {name.asname}'
+                              for node in ast.walk(ast.parse(text)) if isinstance(node, ast.ImportFrom)
+                              and node.module == 'django.utils.translation' for name in node.names
+                              if 'gettext' in name.name and name.asname not in (None, '_')]
+        self.assertEqual(found, [])
 
 
 class CatalogCompletenessTests(SimpleTestCase):
@@ -304,7 +324,7 @@ class TypeScriptTests(SimpleTestCase):
 
     ROOT = Path(settings.BASE_DIR)
     # Key names the browser reports, not text.
-    KEY_NAMES = {'Escape', 'Enter', 'Delete', 'Backspace', 'Home'}
+    KEY_NAMES = {'Escape', 'Enter', 'Delete', 'Backspace', 'Home', 'Tab'}
 
     @classmethod
     def shipped(cls, root):

@@ -34,6 +34,8 @@
   <ul>{% for event, url in to_notify %}<li>{% if url %}<a href="{{ url }}">{{ event }}</a>{% elif can_change %}<a href="{% url 'farm:healthevent_edit' event.pk %}" data-modal>{{ event }}</a>{% else %}{{ event }}{% endif %} · {{ event.site.name }} · {{ event.get_confirmation_display }}{% with other=told|told_otherwise:event %}{% if other %} · {{ other }}{% endif %}{% endwith %}</li>{% endfor %}</ul>
 </div>
 {% endif %}
+{% for site, said, behind in controls %}<div class="notice{% if behind %} notice-warning{% endif %}"><p>{% trans "Health controls" %}: {{ site }} · {{ said }}</p></div>
+{% endfor %}
 {% endblock %}
 {% block empty_text %}{% trans "What was seen, found or advised about the fish's health: observations, vet and fish-health visits, lab results and rises in mortality." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
@@ -48,13 +50,14 @@
         <td class="nowrap"><time datetime="{{ event.date|date:'Y-m-d' }}">{{ event.date|date:"DATE_FORMAT" }}</time></td>
         <td>
           {% if can_change and not event.is_deleted %}<a class="row-title" href="{% url 'farm:healthevent_edit' event.pk %}" data-modal>{{ event.get_kind_display }}</a>{% elif event.is_deleted %}<span class="row-title">{{ event.get_kind_display }}</span>{% else %}<a class="row-title" href="{% url 'farm:healthevent_detail' event.pk %}" data-modal>{{ event.get_kind_display }}</a>{% endif %}
-          {% if event.diagnosis %}<span class="row-sub">{{ event.get_diagnosis_display }} · {{ event.get_confirmation_display }}{% with disease=event.disease %}{% if disease.local_name %} ({{ disease.local_name }}){% endif %} · {{ disease.listing_label }}{% endwith %}</span>{% endif %}
+          {% if event.diagnosis %}<span class="row-sub">{{ event.get_diagnosis_display }} · {{ event.get_confirmation_display }}{% with disease=event.disease %}{% if disease.local_name %} ({{ disease.local_name }}){% endif %} · {{ disease.listing_label }}</span>{% if disease.asks and not event.closed_on and not event.is_deleted %}<span class="row-sub over-text">{{ disease.asks }}</span>{% endif %}{% endwith %}{% endif %}
           {% if event.findings %}<span class="row-sub">{{ event.findings|truncatechars:120 }}</span>{% endif %}
+          {% if event.recommendations %}<span class="row-sub">{% blocktrans trimmed with text=event.recommendations|truncatechars:200 %}Recommendations: {{ text }}{% endblocktrans %}</span>{% endif %}
         </td>
         <td>{{ event.site.name }}<span class="row-sub">{% for unit in event.units.all %}{% if not forloop.first %}, {% endif %}{{ unit.code }}{% empty %}{{ fw.whole_site }}{% endfor %}</span></td>
         <td>{% for label in event.sign_labels %}{% if not forloop.first %}, {% endif %}{{ label }}{% empty %}—{% endfor %}</td>
         <td>{% if event.notifiable %}{% with notified=told|told_of:event %}{% if notified %}{% blocktrans trimmed with moment=notified.at|site_clock:event.site|date:"DATETIME_FORMAT" %}Notified {{ moment }}{% endblocktrans %}{% elif told is not None and not event.is_deleted %}<strong class="over-text">{{ fw.notify_at_once }}</strong>{% with other=told|told_otherwise:event %}{% if other %}<span class="row-sub">{{ other }}</span>{% endif %}{% endwith %}{% else %}—{% endif %}{% endwith %}{% else %}—{% endif %}</td>
-        <td>{{ event.examined_by|default:"—" }}{% if event.vet %}<span class="row-sub">{{ event.vet.name }}</span>{% endif %}{% if event.lab %}<span class="row-sub">{{ event.lab.name }}{% if event.lab_reference %} · {{ event.lab_reference }}{% endif %}</span>{% endif %}</td>
+        <td>{{ event.examined_by|default:"—" }}{% if event.vet %}<span class="row-sub">{{ event.vet.name }}</span>{% endif %}{% if event.lab %}<span class="row-sub">{{ event.lab.name }}{% if event.lab_reference %} · {{ event.lab_reference }}{% endif %}</span>{% endif %}{% if event|assessment_asked %}<span class="row-sub over-text">{{ event|assessment_asked }}</span>{% elif event|assessment_recorded %}<span class="row-sub">{{ event|assessment_recorded }}</span>{% endif %}</td>
         <td class="num">{{ event.deaths|fish }}</td>
         <td class="nowrap">{% if event.closed_on %}{{ event.closed_on|date:"DATE_FORMAT" }}{% if event.outcome %}<span class="row-sub">{{ event.outcome|truncatechars:80 }}</span>{% endif %}{% else %}{{ fw.open_2 }}{% endif %}{% if event.is_deleted %}<span class="row-sub">{% blocktrans trimmed with reason=event.void_reason name=event.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}</span>{% endif %}</td>
         <td class="row-actions">

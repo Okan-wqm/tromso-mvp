@@ -132,6 +132,8 @@ WORKSPACES = [
                 Entry(_('Treatments'), 'farm:treatments', 'syringe', 'farm.view_treatment'),
                 Entry(_('Health events'), 'farm:healthevent_list', 'stethoscope', 'farm.view_healthevent'),
                 Entry(_('Sea-lice counts'), 'farm:lice_counts', 'bug', 'farm.view_licecount'),
+                # The fasts and medicine withdrawals somebody went on past, with what they were shown: evidence, read only.
+                Entry(_('Warnings gone past'), 'farm:warnings_gone_past', 'shield', 'farm.view_treatment'),
             ]),
         ]),
         # Research: trials of one species on one site, with their design, their tanks and the days. It reads the farm
@@ -203,6 +205,9 @@ WORKSPACES = [
                 Entry(_('Water freshness'), 'farm:waterfreshness_list', 'timer', 'farm.view_waterfreshness', area='water'),
                 Entry(_('Medicines'), 'farm:medicine_list', 'pill', 'farm.view_medicine', area='stock'),
                 Entry(_('Handling rules'), 'farm:handlingrule_list', 'timer', 'farm.view_handlingrule', area='stock'),
+                Entry(_('Sea-lice limits'), 'farm:licerule_list', 'bug', 'farm.view_licerule', area='stock'),
+                Entry(_('Health controls'), 'farm:healthcontrolrule_list', 'stethoscope', 'farm.view_healthcontrolrule',
+                      area='stock'),
                 # How an average weight was measured: a sample weighed by hand, a biomass camera (farm.WeightSource).
                 Entry(_('Weight sources'), 'farm:weightsource_list', 'gauge', 'farm.view_weightsource', area='stock'),
                 # What a monitoring card holds and which unit's card gets which (monitoring/cards/).

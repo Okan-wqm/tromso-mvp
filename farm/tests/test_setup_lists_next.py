@@ -33,6 +33,7 @@ PAGES = {
     'setup-freshness': 'farm:waterfreshness_list',
     'setup-medicines': 'farm:medicine_list',
     'setup-handling': 'farm:handlingrule_list',
+    'setup-lice': 'farm:licerule_list',
     'setup-slaughter': 'farm:slaughterfacility_list',
     'setup-suppliers': 'farm:supplier_list',
     'setup-boards': 'monitoring:monitorboard_list',

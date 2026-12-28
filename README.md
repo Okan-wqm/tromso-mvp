@@ -361,7 +361,8 @@ code, filters by category, water environment, cleaner fish (any, lumpfish, wrass
   allowed): the degree-days one day counts for when no water temperature was measured, so a past day without a
   measurement and a withdrawal projected when none was measured at all do not silently count as nothing (see
   Operations › Health). It is the farm's own assumption, never filled in from the catalogue; a low value is the
-  conservative choice, and empty keeps such a day at 0 °C. It counts only for a day with nothing measured (no closed
+  conservative choice, and empty keeps such a day at 0 °C. A value above the species' optimum temperature, or one with no
+  optimum to hold it against, is said after the save, never refused (4-G7). It counts only for a day with nothing measured (no closed
   probe day, no water sample) and never above the coldest day measured around the gap (see Operations › Health, the
   degree-days).
 - **Stocking**: under **Batches of different sizes**, the **max weight ratio of batches in one unit** (1 to 1000, a
@@ -4308,7 +4309,10 @@ states it; the value used is `value × (1 + margin ÷ 100)` rounded up (150 degr
 is 9; with no margin the label value is used as it is), and the pages say both: "150 degree-days + 20 % safety margin
 = 180 degree-days". **Fish of a species that has no row and no row for every species are held with an unknown end**:
 "No withdrawal is recorded for Atlantic salmon of Salmosan vet.: add it in Reference data › Medicines." Never
-silently no withdrawal. The list shows each medicine's rows per species, "Not recorded" with none. The rows are owned by
+silently no withdrawal. **A medicine that was given keeps what it is** (HLT-3; `Medicine.clean`): once a treatment names it,
+a voided one too, its kind, how it is given, its active substance, its lice-report code and its strength are fixed (what was
+never filled in still may be), since every treatment given with it is read by them: another product is a new medicine, and
+this one is set inactive. The list shows each medicine's rows per species, "Not recorded" with none. The rows are owned by
 their medicine as a site's contacts are: they stay with it when it is deleted and come back when it is restored; a
 species keeps its rows out of sight while it is deleted, and cannot be erased from the database while a row names it.
 `farm/health/withdrawal.py`'s `row_for` is the one place that says which row applies to a species; the withdrawal, the
@@ -4708,7 +4712,10 @@ the events of the unit's site that concern it, open or closed within the backdat
 read them; `StockOperation.health_event`, a database check
 keeps it to those two kinds) and the event counts its **deaths** from those lines; mortality has the cause
 **Treatment** for deaths a treatment or its handling caused. Closing an event never lifts a withdrawal: that is
-the treatment's (HLT-01). An event that a live treatment or operation names is not voided.
+the treatment's (HLT-01). It is closed today or before, never on a day to come (HLT-6). An event that a live treatment or
+operation names is not voided, is not dated after that record, and keeps the units of the mortalities and culls that name it
+(HLT-7; `farm.health.services.event_named`); a new record reads its event under the event's lock, so it never names one being
+voided at that moment. A treatment's dialog offers the events closed inside the backdating window too (HLT-9).
 
 **A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
 list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the

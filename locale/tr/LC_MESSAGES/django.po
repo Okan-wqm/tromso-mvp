@@ -7331,6 +7331,10 @@ msgstr "İletişim telefonu"
 msgid "Contacts"
 msgstr "İletişim kişileri"
 
+#, python-format
+msgid "Contacts at %(site)s"
+msgstr "%(site)s iletişim kişileri"
+
 msgid "Contacts can be added once the site is created."
 msgstr "Kişiler, saha oluşturulduktan sonra eklenebilir."
 
@@ -11560,6 +11564,9 @@ msgstr "Enfeksiyöz pankreas nekrozu (IPN)"
 msgid "Infectious salmon anaemia (ISA)"
 msgstr "Enfeksiyöz somon anemisi (ISA)"
 
+msgid "Information only: nothing is worked out from it."
+msgstr "Yalnızca bilgi: bundan hiçbir şey hesaplanmaz."
+
 msgid "Ingest"
 msgstr "Veri alımı"
 
@@ -12285,6 +12292,10 @@ msgstr "İzin türleri"
 
 msgid "Left"
 msgstr "Ayrıldı"
+
+#, python-format
+msgid "Left %(date)s: %(reason)s"
+msgstr "Ayrıldı %(date)s: %(reason)s"
 
 #, python-format
 msgid "Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time (%(now)s)."
@@ -20308,6 +20319,10 @@ msgstr "Son gün ilk günden önce olamaz."
 msgid "The last day cannot be before the first."
 msgstr "Son gün ilk günden önce olamaz."
 
+#, python-format
+msgid "The last day comes on or after the first day (%(day)s)."
+msgstr "Son gün, ilk günle (%(day)s) aynı gün ya da ondan sonra olmalı."
+
 msgid "The last day comes on or after the first day."
 msgstr "Son gün, ilk günle aynı gün ya da ondan sonra olmalı."
 
@@ -23528,6 +23543,10 @@ msgstr "Veteriner veya balık sağlığı ziyareti"
 
 msgid "Veterinary and fish health"
 msgstr "Veteriner ve balık sağlığı"
+
+#, python-format
+msgid "View %(name)s"
+msgstr "%(name)s kaydını görüntüle"
 
 msgid "Viewed"
 msgstr "Görüntülendi"

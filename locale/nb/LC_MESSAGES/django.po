@@ -7306,6 +7306,10 @@ msgstr "Kontakttelefon"
 msgid "Contacts"
 msgstr "Kontaktpersoner"
 
+#, python-format
+msgid "Contacts at %(site)s"
+msgstr "Kontakter på %(site)s"
+
 msgid "Contacts can be added once the site is created."
 msgstr "Kontaktpersoner kan legges til etter at lokaliteten er opprettet."
 
@@ -9818,7 +9822,7 @@ msgstr[1] ""
 "og det sies hvilken."
 
 msgid "Fish that stay in the tank when it leaves the experiment, until somebody moves or harvests them:"
-msgstr "Fisk som blir igjen i karet når det går ut av forsøket, til noen flytter eller høster den:"
+msgstr "Fisk som blir igjen i karet når det går ut av forsøket, til noen flytter eller slakter den:"
 
 msgid "Fish the book still holds beyond the count are then recorded as an unaccounted loss."
 msgstr "Fisk beholdningen fortsatt har utover tellingen, registreres da som uforklart svinn."
@@ -11518,6 +11522,9 @@ msgstr "Infeksiøs pankreasnekrose (IPN)"
 msgid "Infectious salmon anaemia (ISA)"
 msgstr "Infeksiøs lakseanemi (ILA)"
 
+msgid "Information only: nothing is worked out from it."
+msgstr "Bare til opplysning: ingenting regnes ut fra det."
+
 msgid "Ingest"
 msgstr "Innhenting"
 
@@ -12239,6 +12246,10 @@ msgstr "Permisjonstyper"
 
 msgid "Left"
 msgstr "Sluttet"
+
+#, python-format
+msgid "Left %(date)s: %(reason)s"
+msgstr "Gikk ut %(date)s: %(reason)s"
 
 #, python-format
 msgid "Left empty beside an oxygen: the latest fresh value at %(point)s at the sample’s time (%(now)s)."
@@ -20261,6 +20272,10 @@ msgstr "Siste dag kan ikke være før første dag."
 msgid "The last day cannot be before the first."
 msgstr "Siste dag kan ikke være før første."
 
+#, python-format
+msgid "The last day comes on or after the first day (%(day)s)."
+msgstr "Siste dag er på eller etter første dag (%(day)s)."
+
 msgid "The last day comes on or after the first day."
 msgstr "Siste dag er på eller etter første dag."
 
@@ -23473,6 +23488,10 @@ msgstr "Veterinær- eller fiskehelsebesøk"
 
 msgid "Veterinary and fish health"
 msgstr "Veterinær og fiskehelse"
+
+#, python-format
+msgid "View %(name)s"
+msgstr "Vis %(name)s"
 
 msgid "Viewed"
 msgstr "Lest"

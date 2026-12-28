@@ -34,8 +34,11 @@ def overdue(now):
 
 
 def due_today(now):
-    """Open or in progress and due today on its site's clock, not yet overdue."""
-    return Q(status__in=OPEN_STATUSES) & _any(clock.on() & Q(due_date=clock.today) for clock in now) & ~overdue(now)
+    """Open or in progress and due today on its site's clock, not yet overdue: no due time, or one that has not passed.
+    Asked clock by clock, never as "not `overdue`": of a place without a site the database cannot say that it is not on
+    another site's clock, and its task was left out of Today once that clock had passed it (COM-9)."""
+    return Q(status__in=OPEN_STATUSES) & _any(
+        clock.on() & Q(due_date=clock.today) & (Q(due_time__isnull=True) | Q(due_time__gte=clock.now)) for clock in now)
 
 
 def done_today(now):

@@ -88,7 +88,7 @@ class CountsTests(LiceTestCase):
         result = self.result()
         self.assertEqual(result.problems, [])
         self.assertEqual(result.warnings, [
-            'M-02: 5 fish counted on 2026-10-27, where the regulation asks for 10 in this week.',
+            'M-02: 5 fish counted on 27.10.2026, where the regulation asks for 10 in this week.',
             'The site’s average of adult female lice, 1.000, is not below the limit of 0.5 (lakselusforskriften § 8).'])
 
     def test_a_site_without_a_limit_area_is_judged_by_the_stricter_one_and_says_so(self):
@@ -160,11 +160,11 @@ class CoverageTests(LiceTestCase):
         self.count(self.m1, 10, 27)
         result = self.result()
         self.assertEqual(result.problems, [
-            'M-02 held salmonids and was due a count by 2026-10-08: count it, or the site’s average is not of every '
+            'M-02 held salmonids and was due a count by 08.10.2026: count it, or the site’s average is not of every '
             'cage.'])
         self.count(self.m2, 10, 22)               # counted the week before: due again 7 days on, inside this week
         self.assertEqual(self.result().problems, [
-            'M-02 held salmonids and was due a count by 2026-10-29: count it, or the site’s average is not of every '
+            'M-02 held salmonids and was due a count by 29.10.2026: count it, or the site’s average is not of every '
             'cage.'])
         self.count(self.m2, 10, 30)
         self.assertEqual(self.result().problems, [])
@@ -186,7 +186,7 @@ class CoverageTests(LiceTestCase):
         self.count(self.m2, 10, 20)
         self.count(self.m2, 10, 27)                   # 7 days later: in time
         warnings = self.result().warnings
-        self.assertIn('M-01 was counted on 2026-10-27 and before that on 2026-10-15: the regulation asks for a count '
+        self.assertIn('M-01 was counted on 27.10.2026 and before that on 15.10.2026: the regulation asks for a count '
                       'at least every 7 days (§ 6).', warnings)
         self.assertFalse(any('M-02 was counted' in warning for warning in warnings))
 
@@ -286,6 +286,44 @@ class TreatmentTests(LiceTestCase):
     def treatments(self, **kwargs):
         return self.result(**kwargs).content['treatments']
 
+    def cages(self):
+        """[(whole site, cages)] of the week's treatments, and whether the report says one was of no cage with salmonids."""
+        result = self.result()
+        return ([(row['whole_site'], row['cages']) for row in result.content['treatments']],
+                any('was of no unit that held salmonids' in problem for problem in result.problems))
+
+    def move(self, source, target, count, on=day(10, 28)):
+        batch = Batch.objects.filter(movements__unit=source).order_by('created_at').first()
+        stock_services.record_transfer(self.user, source=source, batch=batch, day=on, legs=[(target, count)], reason='density')
+
+    def test_a_cage_treated_and_emptied_the_same_day_is_a_cage_treated(self):
+        """HRP-4: it was no cage at all, and the report could not be filed."""
+        third = make_unit('M-03', self.bay, regulatory_unit_id='3')
+        self.treat([self.m1], day(10, 28), day(10, 28), method='thermal')
+        self.assertEqual(self.cages(), ([(False, 1)], False))
+        self.move(self.m1, third, 5000)
+        self.assertEqual(self.cages(), ([(False, 1)], False))
+
+    def test_the_whole_site_treated_stays_the_whole_site_when_its_fish_are_moved_that_day(self):
+        third = make_unit('M-03', self.bay, regulatory_unit_id='3')
+        self.treat([self.m1, self.m2], day(10, 28), day(10, 28), method='thermal')
+        self.assertEqual(self.cages(), ([(True, None)], False))
+        self.move(self.m1, third, 5000)                               # into an empty cage, from a treated one
+        self.assertEqual(self.cages(), ([(True, None)], False))
+        self.stock(make_unit('M-04', self.bay, regulatory_unit_id='4'), 1000, '100', day(10, 28))      # these were not
+        self.assertEqual(self.cages(), ([(False, 2)], False))
+
+    def test_a_cage_the_fish_only_passed_through_and_one_treated_on_arrival(self):
+        bath = make_unit('M-03', self.bay, regulatory_unit_id='3')
+        self.move(self.m1, bath, 5000)
+        self.move(bath, self.m1, 5000)
+        self.treat([bath], day(10, 28), day(10, 28), method='freshwater')
+        self.assertEqual(self.cages(), ([(False, 1)], False))
+        new = make_unit('M-04', self.bay, regulatory_unit_id='4')
+        self.stock(new, 1000, '100', day(10, 29))
+        self.treat([new], day(10, 29), day(10, 29), method='freshwater')
+        self.assertEqual(self.cages(), ([(False, 1), (False, 1)], False))
+
     def test_a_medicinal_bath_with_its_substance_strength_and_amount_before_the_counts(self):
         self.treat([self.m1, self.m2], day(10, 26), day(10, 26))
         row, = self.treatments()
@@ -309,7 +347,7 @@ class TreatmentTests(LiceTestCase):
         treatment = self.treat([self.m1, self.m2], day(10, 27), day(10, 27), method='mechanical')
         report = self.draft
         problems = self.result(report=report).problems
-        self.assertEqual(problems, ['Say whether the treatment of 2026-10-27 was given before the count (the '
+        self.assertEqual(problems, ['Say whether the treatment of 27.10.2026 was given before the count (the '
                                     'Treatments tab): the count was taken on the day it ended.'])
         TreatmentAnswer.objects.create(report=report, treatment=treatment, done_before_count=True)
         result = self.result(report=report)
@@ -321,10 +359,10 @@ class TreatmentTests(LiceTestCase):
         self.medicine = other
         self.treat([self.m1, self.m2], day(10, 26), day(10, 26), amount_value=None, amount_unit='')
         self.assertEqual(self.result().problems, [
-            'Other has no substance in the lice report (Reference data › Medicines): the treatment of 2026-10-26 '
+            'Other has no substance in the lice report (Reference data › Medicines): the treatment of 26.10.2026 '
             'cannot be reported.',
             'Other has no strength (Reference data › Medicines).',
-            'The treatment of 2026-10-26 has no amount used (Operations › Health): the report asks for it.'])
+            'The treatment of 26.10.2026 has no amount used (Operations › Health): the report asks for it.'])
 
     def test_a_treatment_without_a_medicine_is_one_of_the_other_methods_and_other_is_described(self):
         self.treat([self.m1, self.m2], day(10, 26), day(10, 26), method='freshwater')
@@ -344,14 +382,14 @@ class TreatmentTests(LiceTestCase):
         # The treatment dialog refuses an undescribed "other"; a record written another way is told here.
         other = self.treat([self.m1, self.m2], day(10, 26), day(10, 26), method='other', notes='Brushing')
         Treatment.objects.filter(pk=other.pk).update(notes='')
-        self.assertIn('Describe the treatment of 2026-10-26 (Operations › Health): “other” is described in the report.',
+        self.assertIn('Describe the treatment of 26.10.2026 (Operations › Health): “other” is described in the report.',
                       self.result().problems)
         cod = make_species('COD', 'Cod', 'Gadus morhua', local_name='Torsk', official_code='COD')
         cages = make_unit('M-03', self.bay, regulatory_unit_id='3')
         stock_services.record_input(self.user, species=cod, input_stage='smolt', origin='own_hatchery', day=day(10, 1),
                                     lines=[(cages, 100, Decimal(50))])
         self.treat([cages], day(10, 27), day(10, 27), method='thermal')
-        self.assertIn('The treatment of 2026-10-27 was of no unit that held salmonids: the report cannot say how many '
+        self.assertIn('The treatment of 27.10.2026 was of no unit that held salmonids: the report cannot say how many '
                       'cages were treated.', self.result().problems)
 
     def test_injections_baths_and_feed_are_the_reports_types(self):
@@ -576,7 +614,7 @@ class LiceMedicineForAnotherReasonTests(LiceTestCase):
         self.agd_bath()
         result = self.result()
         self.assertEqual(result.content['treatments'], [])
-        self.assertIn('The treatment with Salmosan in M-01 from 2026-10-26 to 2026-10-26 was recorded for “Other '
+        self.assertIn('The treatment with Salmosan in M-01 from 26.10.2026 to 26.10.2026 was recorded for “Other '
                       'parasites (e.g. AGD)”, not for sea lice, so it is not in this report: if it was given against '
                       'sea lice, void it and record it again with the reason “Sea lice”.', result.warnings)
         self.assertEqual(result.problems, [])

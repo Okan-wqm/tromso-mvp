@@ -45,7 +45,11 @@ class UndeliveredFeedTests(StoreTestCase):
         self.assertContains(page, f'{quantity(D(32))} of {self.feed} fed at Bergen since {shown_date(self.day(3))}, and '
                                   f'none of it was ever delivered to the store: the store is {quantity(D(32))} short '
                                   'of it. Record its delivery, dated on or before that day.')
-        self.assertContains(page, f'{reverse("farm:feeding_records")}?feed={self.feed.pk}')
+        # its feedings are linked only for who may read them (COR-7)
+        link = f'{reverse("farm:feeding_records")}?feed={self.feed.pk}'
+        self.assertNotContains(page, link)
+        may_record(self.user, 'view_feedingrecord')
+        self.assertContains(self.client.get(reverse('inventory:storage')), link)
 
     def test_each_feed_and_site_has_its_own_line_and_a_feed_never_fed_has_none(self):
         starter = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='grower', pellet_size_mm=D(2))

@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.conf import settings
 from django.shortcuts import get_object_or_404, redirect, render
@@ -44,7 +44,7 @@ def units_note(user):
     """What the Alarms page says of the units that need a look on the Monitoring screen, from the strip's own reading
     (alarms.read.attention, in core.ui.attention_words: no second judgement), so a person who comes from a red strip
     never finds an empty page: {'text', 'status', 'url' (Monitoring, '' for a person who may not open it), 'unalarmed'
-    (how many of them have critical or warning water and no open water alarm at their own points: Attention.unalarmed;
+    (how many of them have critical or warning water and no open alarm of their own of that level: Attention.unalarmed;
     nothing is said of the rungs the engine never raises an alarm for)}; {'failed': True} when the reading fails
     (logged); None when no unit needs a look."""
     from core import ui
@@ -77,10 +77,22 @@ def alarm_list(request):
     return render_page(request, 'alarms/alarm_list.html', context)
 
 
-@permission_required(READ, raise_exception=True)
+def _alarm_of(request, pk):
+    """The alarm `pk`, for who holds Alarms: Read, and for a person it was sent to who does not: that alarm and no other
+    (audit of 2026-12-26, ALM-8: the worker who was called got a 403 on the alarm's page and on acknowledging it). Read
+    through the seal either way; 403 for anybody else, whether or not there is such an alarm."""
+    alarms = Alarm.objects.select_related('site', 'production_department', 'point', 'sensor_event')
+    if request.user.has_perm(READ):
+        return get_object_or_404(alarms, pk=pk)
+    alarm = alarms.filter(pk=pk).first()
+    if alarm is None or not read.may_acknowledge(request.user, alarm):
+        raise PermissionDenied
+    return alarm
+
+
 def alarm_detail(request, pk):
-    alarm = get_object_or_404(Alarm.objects.select_related('site', 'production_department', 'point', 'sensor_event'),
-                              pk=pk)
+    """One alarm and everything that happened to it (`_alarm_of` says who may)."""
+    alarm = _alarm_of(request, pk)
     events = read.history(alarm)
     mine = alarm.acknowledgements.filter(user=request.user).exists()
     now = timezone.now()
@@ -114,10 +126,10 @@ def _water_around(request, alarm):
 
 
 @require_POST
-@permission_required(READ, raise_exception=True)
 def alarm_acknowledge(request, pk):
-    """The console's acknowledgement (app 'console', no device): who holds Alarms: Edit, or a person it was sent to."""
-    alarm = get_object_or_404(Alarm, pk=pk)
+    """The console's acknowledgement (app 'console', no device): who holds Alarms: Edit, or a person it was sent to
+    (`_alarm_of`, and the service's own rule, read.may_acknowledge)."""
+    alarm = _alarm_of(request, pk)
     try:
         services.acknowledge(alarm, request.user, app='console')
     except ValidationError as error:

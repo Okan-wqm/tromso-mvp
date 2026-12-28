@@ -356,6 +356,19 @@ def holding_of(units, day=None):
     return None if found is None else {unit_id: _apart(blocks)[0] for unit_id, blocks in found.items()}
 
 
+def plan_text(unit, day):
+    """What the medicine withdrawal says to a harvest planned for `day` (11-G5), '' when nothing holds the fish then: the
+    batches held and from when they may be harvested, or that it is not checked. A plan is warned, never refused."""
+    found = in_force(unit, day)
+    if found is None:
+        return _('The medicine withdrawal is not checked.')
+    if not found:
+        return ''
+    return _('The fish are still in a medicine withdrawal on %(date)s (%(ends)s): a harvest for food is refused then.') % {
+        'date': _date(day), 'ends': '; '.join(f'{block.batch.code}: {end_text(block.until, block.approximate)}'
+                                              for block in found)}
+
+
 def cleaner_text(unit, block, kind=WITHDRAWAL_KIND):
     """The note of a harvest dialog about cleaner fish under a withdrawal beside the fish harvested; of a live delivery's
     dialog (any other handling the withdrawal is asked of) in a delivery's words, its end as `end_text` says it (the

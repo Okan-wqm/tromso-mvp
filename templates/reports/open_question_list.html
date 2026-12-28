@@ -29,7 +29,7 @@
         <td>{{ question.question }}</td>
         <td>{{ question.authority }}</td>
         <td>{{ question.affects }}</td>
-        <td class="nowrap"><span class="badge badge-{% if question.status == 'answered' %}active{% else %}draft{% endif %}">{{ question.get_status_display }}</span></td>
+        <td class="nowrap"><span class="badge badge-{% if question.status == 'answered' %}active{% elif question.status == 'differs' %}closed{% else %}draft{% endif %}">{{ question.get_status_display }}</span></td>
         <td class="nowrap">{% if question.asked_on %}{{ question.asked_on|date:"DATE_FORMAT" }}{% else %}—{% endif %}{% if question.asked_by %}<span class="row-sub">{{ question.asked_by }}</span>{% endif %}</td>
         <td>{{ question.answer|default:"—" }}{% if question.answered_on %}<span class="row-sub">{{ question.answered_on|date:"DATE_FORMAT" }}</span>{% endif %}</td>
         <td class="row-actions">

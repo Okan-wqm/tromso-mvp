@@ -27,7 +27,7 @@ from farm.models import (
 )
 from farm.models.stock import AdjustmentReason, MovementKind
 from farm.stock import read
-from farm.stock.dates import site_today
+from farm.stock.dates import shown_date, site_today
 
 from ..kinds import DAILY_LOSSES_FROM
 from ..models import HarvestCondition
@@ -259,11 +259,11 @@ def _biomass(units, closing, period, warnings, counted=None, projection=None):
             if estimate is not None and not estimate.blind_days:
                 warnings.append(_('A batch’s biomass is its last measured average from %(date)s: no weighing in the '
                                   '%(days)d days before the month’s end, and no feeding with a feeding table was '
-                                  'recorded since to project it from.') % {'date': measured.isoformat(), 'days': recent})
+                                  'recorded since to project it from.') % {'date': shown_date(measured), 'days': recent})
             else:
                 warnings.append(_('A batch’s biomass is its last measured average from %(date)s: no weighing in the '
                                   '%(days)d days before the month’s end, and the projection has feeding days without a '
-                                  'feeding table.') % {'date': measured.isoformat(), 'days': recent})
+                                  'feeding table.') % {'date': shown_date(measured), 'days': recent})
         found[(unit_id, share.batch.pk)] = figure
     return found
 

@@ -176,6 +176,16 @@ class CurveTests(SimpleTestCase):
         self.assertEqual(found.fcr_on_feed_given, D(1))
         self.assertEqual(found.feed_kg, found.growth_kg)
 
+    def test_fish_planned_to_leave_eat_their_last_day_and_none_after_it(self):
+        # 11-G6: 1,000 fish of 100 g, 1 % a day; 750 leave at the end of day 2 (at 102.01 g: 76.5075 kg), the rest on day 4
+        leaving = {START + timedelta(days=2): D(750), START + timedelta(days=4): D(9999)}
+        found = curve(START, D(100), D(1000), None, 730, constant(), leaving=lambda day, _weight, _fish: leaving.get(day, 0))
+        self.assertEqual([point.fish for point in found.points], [1000, 250, 250, 0])
+        self.assertEqual([point.feed_kg for point in found.points], [D(1), D('1.01'), D('0.255025'), D('0.25757525')])
+        self.assertEqual((found.emptied, found.why, found.horizon), (START + timedelta(days=4), '', False))
+        self.assertEqual(found.points[1].left_kg, D('76.5075'))
+        self.assertEqual(found.economic_fcr, 1)                         # what left was grown too
+
     def test_a_fifth_uneaten_by_hand(self):
         # 60.8 g, 10,000 fish, 1 % a day, FCR 1.00, 20 % uneaten: each day 0.8 % growth.
         # day 1: fed 0.608 g a fish (6.08 kg), eaten 0.4864 → 61.2864 g

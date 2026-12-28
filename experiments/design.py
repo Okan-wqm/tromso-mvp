@@ -9,8 +9,9 @@ import hashlib
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+from django.db.models import BooleanField, ExpressionWrapper
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
-
 
 from farm.feeding.read import measured_on, tables as protocol_tables
 from farm.models import Batch, ProtocolAssignment
@@ -75,7 +76,7 @@ class Design:
     levels: dict                # group id -> {factor id: Level}
     replicates: dict            # group id -> [Replicate], by number
     placements: dict            # replicate id -> [ReplicateUnit], by first day
-    lead: bool
+    lead: bool                  # one whose place in the team is open now; None: the team names no lead
 
     def level_of(self, group, factor):
         return self.levels.get(group.pk, {}).get(factor.pk)
@@ -102,8 +103,24 @@ def load(experiment):
     for placement in (ReplicateUnit.objects.filter(replicate__group__in=groups).order_by('from_on', 'id')
                       .select_related('unit__production_department__site', 'unit__system')):
         placements.setdefault(placement.replicate_id, []).append(placement)
-    lead = Member.objects.filter(experiment=experiment, role=Member.Role.LEAD).exists()
+    # The one definition of "now", as services.is_lead: a lead whose window has ended or not begun leads nothing.
+    leads = list(Member.objects.filter(experiment=experiment, role=Member.Role.LEAD).annotate(
+        now=ExpressionWrapper(sealing.live(), output_field=BooleanField())).values_list('now', flat=True))
+    lead = any(leads) if leads else None
     return Design(experiment, factors, groups, levels, replicates, placements, lead)
+
+
+def given(design):
+    """{replicate id: what being in its group means}: the group's role and its level of each factor, as text to compare. What
+    a deal keeps of the design it was made for (`services.randomise`, `check_deal`): not the names, which change nothing."""
+    def level(factor, group):
+        found = design.level_of(group, factor)
+        if found is None:
+            return ''
+        return str(found.protocol_id) if found.protocol_id else f'{found.label.casefold()} {found.value}'
+    return {str(replicate.pk): [group.role, *(f'{factor.pk}: {level(factor, group)}' for factor in
+                                             sorted(design.factors, key=lambda factor: str(factor.pk)))]
+            for group, replicate in design.slots()}
 
 
 def table(design):
@@ -131,7 +148,8 @@ def check_experiment(design):
             'Day 0 is further back than records can be dated: an experiment is registered at most %(days)d days after '
             'it begins.')))
     if not design.lead:
-        yield Finding(ERROR, 'no_lead', _('The team has no lead.'))
+        yield Finding(ERROR, 'no_lead', _('The team has no lead.') if design.lead is None else _(
+            'The team has no lead now: the lead’s place in it has ended or has not begun.'))
 
 
 def check_groups(design):
@@ -221,6 +239,21 @@ def check_balance(design):
         yield Finding(WARNING, 'unequal_replicates', _('The groups have different numbers of replicates.'))
 
 
+def check_deal(design):
+    """A seeded deal is random only for the design it was made for: a diet, a role, a factor or a number of replicates
+    changed after the tanks were known is said, and the person goes on by acknowledging it (never refused)."""
+    experiment = design.experiment
+    if experiment.allocation_method != AllocationMethod.RANDOMISED:
+        return
+    if experiment.allocation_deal is None:
+        yield Finding(WARNING, 'deal_not_kept', _('The tanks were dealt before the design of a deal was kept: whether the '
+                                                  'design changed after it is not known (the activity log has both).'))
+    elif {row['replicate']: row['given'] for row in experiment.allocation_deal} != given(design):
+        yield Finding(WARNING, 'design_after_deal', _('The design changed after the tanks were dealt: whoever changed it '
+                                                      'could see which tanks each group had. Deal them again, or go on '
+                                                      'knowing it.'))
+
+
 def check_places(design):
     """The tanks: allocated, a tank in every replicate, on the experiment's site and inside its days; and the water they
     share (a system's water carries one tank's treatment to another)."""
@@ -244,6 +277,12 @@ def check_places(design):
                 yield Finding(ERROR, 'window_outside_span', _('%(tank)s of %(replicate)s is booked outside the days '
                                                               'of the experiment.') % {
                     'tank': row.unit.code, 'replicate': label}, f'{label}/{row.unit.code}')
+            elif window is not None and (row.from_on, row.until_on) != window:
+                yield Finding(WARNING, 'window_inside_span', _(
+                    '%(tank)s of %(replicate)s is booked from %(first)s to %(last)s, not for all the days of the experiment: '
+                    'its diet begins and ends with those days.') % {
+                    'tank': row.unit.code, 'replicate': label, 'first': date_format(row.from_on, 'DATE_FORMAT'),
+                    'last': date_format(row.until_on, 'DATE_FORMAT')}, f'{label}/{row.unit.code}')
         in_replicate = {row.unit.system_id for row in rows if row.unit.system_id}
         if len(in_replicate) > 1:
             yield Finding(WARNING, 'replicate_in_systems', _('The tanks of %(replicate)s are in different systems: the '
@@ -339,7 +378,8 @@ def check_day_zero(design):
                               unit.code)
 
 
-CHECKS = [check_experiment, check_groups, check_protocols, check_balance, check_places, check_feeding, check_day_zero]
+CHECKS = [check_experiment, check_groups, check_protocols, check_balance, check_places, check_deal, check_feeding,
+          check_day_zero]
 # The checks whose errors stay errors once the experiment has started (`integrity`): the others ask about what can
 # still change, a protocol that may retire after its assignments ended, the stock of day 0.
 HOLDS_AFTER_START = [check_experiment, check_groups, check_places]

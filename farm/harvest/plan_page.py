@@ -8,16 +8,14 @@ economic FCR, the temperature read, the rules), the measured points beside the p
 a time (the table), and the plan drawn (`charts`, farm/harvest/plan_charts.py). Every figure is farm/harvest/forecast.py's:
 nothing is worked out here but the economic FCR of a day, by the growth rule's own function. The file writes the rows of
 plan_charts.days, the one reader the charts draw too."""
-import csv
 from datetime import date
 from decimal import Decimal
 from urllib.parse import urlencode
 
-from django.http import HttpResponse
 from django.utils import formats
 from django.utils.translation import gettext as _
 
-from core import listprops as L
+from core import csvfile, listprops as L
 
 from .. import words
 from ..feeding.fold import PointKind
@@ -118,6 +116,10 @@ def lines(unit, batch, target_g, found):
             said.append(_('Every day without a temperature profile at %(temperature)s, the unit’s latest measured '
                           'temperature at the start, held.') % {'temperature': celsius(forecast.temperature_c)})
             said.append(forecast.stale)             # "Based on the temperature from … (N days old)", or nothing
+        if forecast.today_at is not None:
+            said.append(_('Today at the unit’s measured %(temperature)s, as the meal board feeds it.') % {
+                'temperature': celsius(forecast.today_at.value_c)})
+            said.append(forecast.stale)
         stand_in = forecast.stand_in
         if stand_in is not None and stand_in.kind == SPECIES_OPTIMUM:
             said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
@@ -126,6 +128,7 @@ def lines(unit, batch, target_g, found):
             said.append(_('Every day without a temperature profile or a measured temperature at %(temperature)s, the '
                           'default temperature for rations (Platform settings).') % {
                 'temperature': celsius(stand_in.value_c)})
+    said += forecast.departures_said                                     # the fish open plans take away (11-G6)
     said += [ProfileGap(profile).why() for profile in forecast.gaps]     # a profile in force without points, read past
     if forecast.as_recorded:
         said.append(_('The plan as it stood on %(date)s: the assignments recorded by then (%(tables)s) and the '
@@ -174,7 +177,8 @@ def props(request, context):
                L.column('temperature', str(words.TEMPERATURE), numeric=True)]
     notices = [L.notice('file', 'neutral', str(words.THE_TABLE_SHOWS_ONE_DAY_A_WEEK),
                         link=(context['csv_url'], str(words.DOWNLOAD_EVERY_DAY_CSV)),
-                        more=[(context['back_url'], str(words.BACK_TO_PRODUCTION_PLANS))])]
+                        more=[(context['excel_url'], str(words.FOR_EXCEL)),
+                              (context['back_url'], str(words.BACK_TO_PRODUCTION_PLANS))])]
     if forecast.stand_in_note:                      # a plan read at a stand-in temperature, as a warning (REVIEW-5)
         notices.insert(0, L.notice('stand-in', 'warning', forecast.stand_in_note))
     # the estimate it starts from counted feed outside the table (8-G1), said to the reader (pre-landing M1)
@@ -199,13 +203,8 @@ def _plain(value):
     return value.isoformat() if isinstance(value, date) else str(value)
 
 
-def csv_response(unit, batch, found):
-    """Every day of a growth plan as a file: the start, then a row per day ahead. Its column names and figures are for a
-    spreadsheet or a program: English names, a decimal point, ISO dates, whatever the reader's language."""
-    response = HttpResponse(content_type='text/csv; charset=utf-8', headers={
-        'Content-Disposition': f'attachment; filename="growth-plan-{unit.code}-{batch.code}.csv"'})
-    writer = csv.writer(response)
-    writer.writerow(COLUMNS)
-    for row in days(found.forecast):
-        writer.writerow([_plain(row.values[column]) for column in COLUMNS])
-    return response
+def file_response(unit, batch, found, excel=False):
+    """Every day of a growth plan as a file: the start, then a row per day ahead. Its column names are English, for a program
+    and for a person; `excel`, the one a spreadsheet of the reader's language opens (core.csvfile.answer)."""
+    rows = [[_plain(row.values[column]) for column in COLUMNS] for row in days(found.forecast)]
+    return csvfile.answer([COLUMNS, *rows], f'growth-plan-{unit.code}-{batch.code}', excel)

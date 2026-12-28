@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0069_harvest_emptied'),
+        ('farm', '0071_harvest_emptied'),
     ]
 
     operations = [

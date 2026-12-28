@@ -48,7 +48,7 @@ class PeriodicReasonsTests(LinesTestCase):
     def test_sea_lice(self):
         self.assertEqual(self.reason(ReportKind.SEA_LICE, self.hatchery), 'Hatchery is not a sea site')
         self.assertEqual(self.reason(ReportKind.SEA_LICE, self.sea),
-                         'no salmonids in the sea at Fjord since 2026-10-01')
+                         'no salmonids in the sea at Fjord since 01.10.2026')
         self.stock(self.m1, 1000, '100', day(10, 5))
         line = self.line(ReportKind.SEA_LICE, self.sea)
         self.assertEqual((line.status, line.count), (due.DUE, 4))
@@ -56,7 +56,7 @@ class PeriodicReasonsTests(LinesTestCase):
             if row.kind == ReportKind.SEA_LICE:
                 filed(ReportKind.SEA_LICE, self.sea, row.period, **self.filed_by())
         line = self.line(ReportKind.SEA_LICE, self.sea)
-        self.assertEqual((line.status, line.reason), (due.UP_TO_DATE, 'every period since 2026-10-01 with fish is filed'))
+        self.assertEqual((line.status, line.reason), (due.UP_TO_DATE, 'every period since 01.10.2026 with fish is filed'))
 
     def test_the_period_now_running_is_owed_once_it_has_closed(self):
         self.stock(self.m1, 1000, '100', day(11, 2))
@@ -70,7 +70,7 @@ class PeriodicReasonsTests(LinesTestCase):
                          'no reports-from date: its periods are not counted')
 
     def test_cleaner_fish(self):
-        self.assertEqual(self.reason(ReportKind.CLEANER_FISH, self.sea), 'no cleaner fish held at Fjord since 2026-10-01')
+        self.assertEqual(self.reason(ReportKind.CLEANER_FISH, self.sea), 'no cleaner fish held at Fjord since 01.10.2026')
         self.assertEqual(self.reason(ReportKind.CLEANER_FISH, self.hatchery), 'Hatchery is not a sea site')
         self.salmon.cleaner_fish_type = 'lumpfish'
         self.salmon.save()
@@ -79,7 +79,7 @@ class PeriodicReasonsTests(LinesTestCase):
 
     def test_smolt(self):
         self.assertEqual(self.reason(ReportKind.SMOLT, self.sea), 'Fjord is not a juvenile (settefisk) site')
-        self.assertEqual(self.reason(ReportKind.SMOLT, self.hatchery), 'no fish held at Hatchery since 2026-09-01')
+        self.assertEqual(self.reason(ReportKind.SMOLT, self.hatchery), 'no fish held at Hatchery since 01.09.2026')
         self.october()
         self.assertEqual(self.line(ReportKind.SMOLT, self.hatchery).count, 2)
         self.sea.production_form = ''
@@ -88,7 +88,7 @@ class PeriodicReasonsTests(LinesTestCase):
 
     def test_biomass(self):
         self.assertEqual(self.reason(ReportKind.BIOMASS, self.hatchery), 'a juvenile site reports smolt, not the monthly biomass')
-        self.assertEqual(self.reason(ReportKind.BIOMASS, self.sea), 'no production fish held at Fjord since 2026-10-01')
+        self.assertEqual(self.reason(ReportKind.BIOMASS, self.sea), 'no production fish held at Fjord since 01.10.2026')
         self.hatchery.production_form = Site.ProductionForm.MATFISK
         self.hatchery.save()
         self.assertEqual(self.reason(ReportKind.BIOMASS, self.hatchery), 'Hatchery is on land: it reports its yearly stock')
@@ -99,11 +99,11 @@ class PeriodicReasonsTests(LinesTestCase):
     def test_the_yearly_stock_of_a_land_site(self):
         self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.sea), 'Fjord is at sea: it reports the monthly biomass')
         # A juvenile site on land reports it for its cleaner fish only.
-        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no cleaner fish held at Hatchery since 2026-09-01')
+        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no cleaner fish held at Hatchery since 01.09.2026')
         self.hatchery.production_form = Site.ProductionForm.MATFISK
         self.hatchery.reports_from = date(2025, 6, 1)
         self.hatchery.save()
-        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no fish held at Hatchery since 2025-06-01')
+        self.assertEqual(self.reason(ReportKind.LAND_STOCK, self.hatchery), 'no fish held at Hatchery since 01.06.2025')
         self.stock(self.k1, 100, '100', date(2025, 12, 20))
         self.assertEqual(self.line(ReportKind.LAND_STOCK, self.hatchery).status, due.DUE)
 
@@ -117,11 +117,42 @@ class PeriodicReasonsTests(LinesTestCase):
         self.assertEqual((line.status, line.count), (due.DUE, 1))
 
 
+class RuledOutTests(LinesTestCase):
+    """12a-G7: a report the site's type can never owe is not started by hand; what the records do not know rules nothing out."""
+
+    def start(self, kind, site, **fields):
+        form = self.client.get(reverse('reports:report_create'), {'kind': kind, 'site': str(site.pk)}).context['form']
+        data = {'kind': kind, 'site': str(site.pk), 'contact_name': 'Kari Nord', 'contact_email': 'kari@example.com',
+                'contact_phone': '+47 98989898', **fields}
+        self.assertNotIn('site', form.errors)
+        return self.client.post(reverse('reports:report_create'), data)
+
+    def test_a_kind_the_sites_type_rules_out_is_refused_with_the_reason(self):
+        for kind, site, why, fields in (
+                (ReportKind.SEA_LICE, self.hatchery, 'Hatchery is not a sea site', {'period_start': '2026-10-26'}),
+                (ReportKind.CLEANER_FISH, self.hatchery, 'Hatchery is not a sea site', {'period_start': '2026-10-01'}),
+                (ReportKind.BIOMASS, self.hatchery, 'Hatchery is on land: it reports its yearly stock', {'period_start': '2026-10-01'}),
+                (ReportKind.SMOLT, self.sea, f'{self.sea.name} is not a juvenile (settefisk) site', {'period_start': '2026-10-01'}),
+                (ReportKind.LAND_STOCK, self.sea, f'{self.sea.name} is at sea: it reports the monthly biomass', {'period_start': '2025-01-01'}),
+                (ReportKind.SITE_IN_USE, self.sea, 'only a site of food fish or broodstock on land reports it', {'occurred_on': '2026-10-01'})):
+            with self.subTest(kind):
+                response = self.start(kind, site, **fields)
+                self.assertEqual(response.status_code, 200)                              # refused: the form again
+                self.assertEqual(response.context['form'].errors['site'], [f'This site does not owe this report: {why}.'])
+        self.assertFalse(Report.objects.exists())
+
+    def test_a_form_or_a_day_not_given_yet_rules_nothing_out(self):
+        self.hatchery.production_form, self.hatchery.reports_from = '', None
+        self.hatchery.save()
+        self.assertEqual(self.start(ReportKind.SMOLT, self.hatchery, period_start='2026-10-01').status_code, 302)
+        self.assertEqual(self.start(ReportKind.LAND_STOCK, self.hatchery, period_start='2025-01-01').status_code, 302)
+
+
 class NoticeReasonsTests(LinesTestCase):
     def test_escape_and_disease_are_due_when_one_is_unreported_else_say_so(self):
-        self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no escape without a filed notice since 2026-10-01')
+        self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no escape without a filed notice since 01.10.2026')
         self.assertEqual(self.reason(ReportKind.DISEASE, self.sea),
-                         'no listed disease without a filed notice since 2026-10-01')
+                         'no listed disease without a filed notice since 01.10.2026')
         batch = self.stock(self.m1, 3000, '200', day(9, 25))
         stock.record_escape(self.user, unit=self.m1, batch=batch, day=day(10, 25), count=30, cause='A net tore')
         HealthEvent.objects.create(site=self.sea, date=day(10, 20), kind='vet_visit', diagnosis='isa',
@@ -133,7 +164,7 @@ class NoticeReasonsTests(LinesTestCase):
         self.sea.save()
         self.assertEqual(self.reason(ReportKind.ESCAPE, self.sea), 'no reports-from date: nothing is counted')
 
-    def test_welfare_and_the_two_notices_of_a_land_site_are_started_by_a_person(self):
+    def test_welfare_is_started_by_a_person_and_the_two_notices_of_a_land_site_are_read_from_the_stock(self):
         self.assertEqual(self.reason(ReportKind.WELFARE, self.sea),
                          'no increased mortality has stayed unexplained for 14 days; otherwise started by a person '
                          'when an event happens')
@@ -142,7 +173,10 @@ class NoticeReasonsTests(LinesTestCase):
             self.assertEqual(self.reason(kind, self.sea), 'only a site of food fish or broodstock on land reports it')
         self.hatchery.production_form = Site.ProductionForm.MATFISK
         self.hatchery.save()
-        self.assertEqual(self.reason(ReportKind.SITE_IN_USE, self.hatchery), 'started by a person when it happens')
+        self.assertEqual(self.reason(ReportKind.SITE_IN_USE, self.hatchery),
+                         'no fish came to the empty site without a filed notice since 01.09.2026')
+        self.assertEqual(self.reason(ReportKind.SITE_EMPTIED, self.hatchery),
+                         'the site was not emptied without a filed notice since 01.09.2026')
         self.hatchery.production_form = ''
         self.hatchery.save()
         self.assertEqual(self.reason(ReportKind.SITE_EMPTIED, self.hatchery), 'site not set up: no production form')
@@ -261,14 +295,14 @@ class EscapeLabelTests(DueTestCase):
         batch = self.stock(self.m1, 3000, '200', day(9, 25))
         operation = stock.record_escape(self.user, unit=self.m1, batch=batch, day=day(10, 12), count=50,
                                         cause='A tear of about 0.4 m')
-        text = 'Escape of 50 fish from M-01, 2026-10-12'
+        text, titled = 'Escape of 50 fish from M-01, 2026-10-12', 'Escape of 50 fish from M-01, 12.10.2026'
         escape = operation.escape_record
         self.assertEqual((str(operation), str(escape), operation.escape), (text, text, escape))
-        self.assertEqual(escape_label(escape), f'{text} · A tear of about 0.4 m')     # the picker
+        self.assertEqual(escape_label(escape), f'{titled} · A tear of about 0.4 m')     # the picker
         row, = [row for row in due.due(TODAY).rows if row.kind == ReportKind.ESCAPE]  # the due list
         self.assertEqual(str(row.event), text)
         page = self.client.get(reverse('reports:report_list'))
-        self.assertContains(page, text)
+        self.assertContains(page, titled)
         self.assertNotContains(page, 'Count adjustment')
         entry = AuditLog.objects.filter(entity_type='stock operation').latest('created_at')   # the activity log
         self.assertEqual(entry.entity_label, f'Escape · M-01 · {batch.code} · 2026-10-12')

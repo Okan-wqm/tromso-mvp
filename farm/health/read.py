@@ -45,9 +45,12 @@ def dated_records(unit_ids, since=None):
 
 def has_fish_for(kind, day):
     """Whether a health record of `kind` ('treatment', 'lice_count') finds the fish it needs in a unit on a day of the
-    feeding walk (fold.Day): a sea-lice count, production fish (the lice are counted on the salmon, not on the cleaner
-    fish beside them, D-1); a treatment, any fish."""
-    return (day.production if kind == 'lice_count' else day).has_fish
+    feeding walk (fold.Day): a sea-lice count, production fish at the start or the end of the day (the lice are counted on
+    the salmon, not on the cleaner fish beside them, D-1); a treatment, any fish at any moment of it: a bath in a tank the
+    fish entered and left on one day (HLT-10), the rule the withdrawal of that treatment follows (Presence.during)."""
+    if kind == 'lice_count':
+        return day.production.has_fish
+    return day.has_fish or bool(day.came)
 
 
 def with_deaths(events):

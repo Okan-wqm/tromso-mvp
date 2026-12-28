@@ -57,6 +57,16 @@ _said = lazy(lambda text: str(text).replace('%%', '%'), str)
 WORDS = {name.lower(): _said(value) for name, value in dict(globals()).items() if name.isupper() and name != 'WORDS'}
 
 
+def kept_place(cell):
+    """The Places tab's line of a tank the person is not shown now (`services.kept_places`)."""
+    from django.utils import formats
+    from django.utils.translation import gettext
+    return gettext('%(tank)s stays in %(replicate)s from %(first)s to %(last)s: it is not shown to you now, so it cannot be '
+                   'changed here.') % {
+        'tank': cell.unit.code, 'replicate': f'{cell.group.name} R{cell.replicate.number}',
+        'first': formats.date_format(cell.first, 'DATE_FORMAT'), 'last': formats.date_format(cell.last, 'DATE_FORMAT')}
+
+
 def booked_for(span, error_df):
     """The Places tab's sentence of the days the tanks are booked for and the error degrees of freedom left."""
     from django.utils import formats

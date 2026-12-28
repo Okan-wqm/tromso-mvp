@@ -18,5 +18,6 @@ def declare_all():
     # (the coordinator's decision, N3).
     declare(m.AlarmEvent, part='water', unit='binding__point__unit', system=('binding__system', 'binding__point__system'),
             day='opened_at')
+    declare(m.AlarmRuleWatch, part='water', via=('binding',))
     declare(m.Device, mode=EXEMPT, reason='A device is plant on a site (a probe, a controller); what it measures where '
                                           'is its channels\' bindings, which are sealed.')

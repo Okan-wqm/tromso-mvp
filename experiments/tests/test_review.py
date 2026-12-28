@@ -388,10 +388,10 @@ class AlarmTests(ReviewCase):
         names none of them and goes to every holder of Oversee besides the rules."""
         from alarms import routing, services, sources
         self.rule(user=self.researcher, min_severity='critical')
-        self.assertEqual(sources._unreached(), 0)               # the world's critical alarm was told to its lead
-        services.open_alarms([{'at': timezone.now(), 'severity': 'critical', 'summary': 'XQZ-1 oxygen 3.1 below 6.0',
+        self.assertEqual(sources._unreached(), [])              # the world's critical alarm was told to its lead
+        (sealed,) = services.open_alarms([{'at': timezone.now(), 'severity': 'critical', 'summary': 'XQZ-1 oxygen 3.1 below 6.0',
                                'source': 'water_limit', 'point': self.sealed_point, 'parameter': 'oxygen_mg_l'}])
-        self.assertEqual(sources._unreached(), 1)               # a sealed critical alarm, told to nobody
+        self.assertEqual(sources._unreached(), [sealed])        # a sealed critical alarm, told to nobody
         (alarm,) = services.raise_many([('system:alarms_unreached', {
             'at': timezone.now(), 'severity': 'critical', 'summary': '1 critical alarm(s) reached nobody',
             'source': 'system', 'parameter': routing.UNREACHED, 'farm_wide': True})]).values()
@@ -514,7 +514,7 @@ class SafetyNetTests(ReviewCase):
         self.rule(user=self.staff)
         before = sources._unreached()
         Escalation.objects.create(alarm=self.alarm, level=1, escalated_at=timezone.now())
-        self.assertEqual(sources._unreached(), before + 1)      # told at level 0 only: unreached at level 1
+        self.assertEqual(len(sources._unreached()), len(before) + 1)      # told at level 0 only: unreached at level 1
         engine.run_once(timezone.now())
         self.assertIsNotNone(self.own_alarm('alarms_unreached'))
 

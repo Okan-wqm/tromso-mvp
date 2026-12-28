@@ -25,7 +25,10 @@ def permission(name):
 
 
 def create(language='en'):
-    """Makes the Research collaborator role, named in `language`, when no role has that name. Returns (name, created)."""
+    """Makes the Research collaborator role, named in `language`, when no role has that name, logged as the roles tab logs a
+    new role (by the system: an operator's command, as hr.roles). Returns (name, created)."""
+    from core import audit
+    from core.resources import RoleResource
     with translation.override(language):
         name = gettext(COLLABORATOR)
     with transaction.atomic():
@@ -35,4 +38,6 @@ def create(language='en'):
             group = Group.objects.create(name=name)
         if created:
             group.permissions.set([permission(right) for right in RIGHTS])
+            with audit.source_language():
+                audit.record_create(None, group, RoleResource.recorded(group), entity_type=RoleResource.entity_type())
     return name, created

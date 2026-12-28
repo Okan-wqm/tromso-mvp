@@ -767,6 +767,9 @@ def void(request, pk):
 
 
 # ---- Operations › Feeding › Feed plan (inventory/feed_plan.py; its props and file: inventory/feed_plan_page.py) ----
+FILES = ('csv', 'excel')          # the files of the feed plan: a program's, and one for a spreadsheet
+
+
 def _feed_plan_page(request, title, context):
     eyebrow, group = feed_plan_page.eyebrow()
     context.update(title=title, eyebrow=eyebrow, group=group)
@@ -776,36 +779,39 @@ def _feed_plan_page(request, title, context):
 
 @permission_required(VIEW, raise_exception=True)
 def feed_plan(request):
-    """The feed plan: a row per site and feed, the notices, a chart per row; `?format=csv` every day as a file. The plan
-    is read once (feed_plan.plan)."""
+    """The feed plan: a row per site and feed, the notices, a chart per row; `?format=csv` every day as a file
+    (`excel`: for a spreadsheet of the reader's language). The plan is read once (feed_plan.plan)."""
     plan = feed_plan_read.plan()
     sites = feed_plan_page.sites_of(plan)
     chosen = request.GET.get('site', '')
     if chosen not in {str(site.pk) for site in sites}:
         chosen = ''
     lines = [line for line in plan.lines if not chosen or str(line.site.pk) == chosen]
-    if request.GET.get('format') == 'csv':
-        return feed_plan_page.csv_response(lines, 'feed-plan.csv')
-    csv_url = f"{reverse('inventory:feed_plan')}?{urlencode({**({'site': chosen} if chosen else {}), 'format': 'csv'})}"
+    if request.GET.get('format') in FILES:
+        return feed_plan_page.file_response(lines, 'feed-plan', excel=request.GET['format'] == 'excel')
+    kept = {'site': chosen} if chosen else {}
+    files = {form: f"{reverse('inventory:feed_plan')}?{urlencode({**kept, 'format': form})}" for form in FILES}
     return _feed_plan_page(request, _('Feed plan'), {
-        'props': feed_plan_page.page_props(request, plan, lines, sites, chosen, csv_url),
-        'charts': feed_plan_page.charts_props(lines), 'csv_url': csv_url, 'lines': lines})
+        'props': feed_plan_page.page_props(request, plan, lines, sites, chosen, files),
+        'charts': feed_plan_page.charts_props(lines), 'lines': lines})
 
 
 @permission_required(VIEW, raise_exception=True)
 def feed_plan_line(request, site_pk, feed_pk):
     """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock, its chart;
-    `?format=csv` its days as a file. 404 when the plan has no such row."""
+    `?format=csv` or `excel` its days as a file. 404 when the plan has no such row."""
     site = get_object_or_404(Site.all_objects, pk=site_pk)
     feed = get_object_or_404(Feed.all_objects, pk=feed_pk)
     plan = feed_plan_read.plan()
     line = next((each for each in plan.lines if each.site.pk == site.pk and each.feed.pk == feed.pk), None)
     if line is None:
         raise Http404
-    if request.GET.get('format') == 'csv':
-        return feed_plan_page.csv_response([line], f'feed-plan-{site.code}-{feed.code}.csv')
+    if request.GET.get('format') in FILES:
+        return feed_plan_page.file_response([line], f'feed-plan-{site.code}-{feed.code}',
+                                            excel=request.GET['format'] == 'excel')
     title = _('Feed plan · %(feed)s · %(site)s') % {'feed': feed.name, 'site': site.name}
-    csv_url = f"{reverse('inventory:feed_plan_line', args=[site.pk, feed.pk])}?format=csv"
+    page = reverse('inventory:feed_plan_line', args=[site.pk, feed.pk])
+    files = {form: f'{page}?format={form}' for form in FILES}
     return _feed_plan_page(request, title, {
-        'props': feed_plan_page.line_props(request, plan, line, title, csv_url),
-        'charts': feed_plan_page.charts_props([line]), 'csv_url': csv_url, 'line': line})
+        'props': feed_plan_page.line_props(request, plan, line, title, files),
+        'charts': feed_plan_page.charts_props([line]), 'line': line})

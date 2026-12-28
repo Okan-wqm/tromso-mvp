@@ -71,8 +71,7 @@ class PastCellWorld(TestCase):
         HandlingRule.objects.filter(kind='transport', species__isnull=True).update(min_fasting_hours=36)
         HandlingPlanItem.objects.create(kind='transport', date=cls.today + timedelta(days=1), unit=cls.tank,
                                         batch=cls.open_batch, destination_unit=cls.open_tank)
-        # a line of today, so the person outside X finds the tank's fish in its dialogs (asked alone, a tank all of
-        # whose lines are hidden from them reads as empty: plan item S2)
+        # a line of today, so the person outside X reads the tank's fish in its dialogs (else they are withheld: EXP-17)
         stock_services.record_weighing(cls.boss, unit=cls.tank, batch=cls.open_batch, day=cls.today,
                                        avg_weight_g=D('55'))
 

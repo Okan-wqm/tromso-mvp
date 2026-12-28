@@ -112,7 +112,7 @@ class PlannedSlaughterTests(DueTestCase):
         self.assertEqual(self.owed(), [])
         result = self.notice()
         self.assertEqual((result.content['localities'], result.content['items']), ({}, []))
-        self.assertIn('The fish of the planned harvest of M-01 on 2026-10-20 did not go to food (destroyed or ensilage): it is '
+        self.assertIn('The fish of the planned harvest of M-01 on 20.10.2026 did not go to food (destroyed or ensilage): it is '
                       'not in this report; correct the notice if it was filed.', result.warnings)
         # voided: the plan is open again, and owed again
         stock_services.void(self.user, operation, 'Recorded on the wrong unit')

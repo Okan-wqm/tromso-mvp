@@ -74,8 +74,8 @@ class StartedClock(FrozenClock):
 
 # The time zones the tests put a site, a person or a clock on, beside UTC and the company's: NoMidnightInside keeps clear
 # of each one's midnight. core.tests_testing holds it to every zone named in a test module, so a new one cannot slip by.
-TEST_ZONES = ('America/Halifax', 'America/Los_Angeles', 'America/New_York', 'Asia/Kolkata', 'Asia/Tokyo',
-              'Europe/Istanbul', 'Europe/London', 'Pacific/Auckland', 'Pacific/Kiritimati', 'Pacific/Pago_Pago')
+TEST_ZONES = ('America/Halifax', 'America/Los_Angeles', 'America/New_York', 'America/Santiago', 'Asia/Kolkata',
+              'Asia/Tokyo', 'Europe/Istanbul', 'Europe/London', 'Pacific/Auckland', 'Pacific/Kiritimati', 'Pacific/Pago_Pago')
 
 
 class NoMidnightInside:

@@ -180,6 +180,66 @@ class RoutingTests(AlarmsCase):
         self.assertEqual(routing.recipients(self.open_alarm(), 0, self.now), [])
 
 
+class WarningUnderItsCriticalTests(AlarmsCase):
+    def test_an_answered_critical_does_not_send_its_own_warning(self):
+        """ALM-9: the warning level of the same value went out, and up the levels, as soon as its critical was
+        acknowledged. It is told once the critical has cleared with the warning still open."""
+        self.rule()
+        self.rule(level=1, user=self.manager)
+        self.sample(5.5)
+        self.loop()
+        may_record(self.manager, 'change_alarm')
+        services.acknowledge(self.critical(), self.manager, at=self.now + timedelta(seconds=5))
+        for minutes in (1, 10, 200):
+            self.loop(minutes=minutes)
+        warning = Alarm.objects.get(source='water_limit', severity='warning')
+        self.assertFalse(Notification.objects.filter(alarm=warning).exists())
+        self.sample(6.2, hours=0.5)                                      # out of the critical, still past the warning
+        for minutes in (201, 202, 203):
+            self.loop(minutes=minutes)
+        self.assertFalse(read.is_open(self.critical()))
+        self.assertTrue(Notification.objects.filter(alarm=warning, recipient=self.operator).exists())
+
+
+class ClearedUntoldTests(AlarmsCase):
+    """ALM-V2: a critical that came and went while nothing could be notified."""
+    reaches_nobody = 'the step that tells people breaks on purpose'
+
+    @override_settings(ALARM_TRANSPORTS=PUSH_DOUBLE)
+    def test_it_is_told_once_by_name_when_the_notify_step_works_again(self):
+        self.rule()
+        self.rule(level=1, user=self.manager)
+        self.sample(5.5)
+        with mock.patch('alarms.engine.notify', side_effect=RuntimeError('the notify step broke')), \
+                self.assertLogs('alarms.engine', 'ERROR'):
+            self.loop(failing=True)
+            self.sample(7.0, hours=0.5)
+            for seconds in (5, 40):
+                self.loop(seconds=seconds, failing=True)
+        alarm = self.critical()
+        self.assertFalse(read.is_open(alarm))
+        self.assertFalse(Notification.objects.filter(alarm=alarm).exists())
+        for minutes in (1, 2, 30):
+            self.loop(minutes=minutes)
+        (told,) = Notification.objects.filter(alarm=alarm)
+        self.assertEqual((told.recipient, told.level), (self.operator, 0))
+        (sent,) = [row for row in RecordingTransport.sent if row.alarm_id == alarm.pk]
+        self.assertTrue(sent.text.startswith('Critical, now cleared: '), sent.text)
+
+    def test_one_cleared_a_day_ago_answered_or_a_warning_is_not(self):
+        self.rule()
+        for name, severity, hours, seen in (('old', 'critical', 25, False), ('answered', 'critical', 1, True),
+                                            ('warning', 'warning', 1, False), ('told', 'critical', 23, False)):
+            alarm = services.open_alarm(source='system', farm_wide=True, parameter=name, severity=severity,
+                                        at=self.now - timedelta(hours=30), summary=name)
+            if seen:
+                services.acknowledge(alarm, may_record(self.manager, 'change_alarm'), at=self.now - timedelta(hours=29))
+            services.clear(alarm, self.now - timedelta(hours=hours), 'returned')
+        self.loop()
+        self.assertEqual(set(Notification.objects.filter(alarm__clearance__isnull=False)
+                             .values_list('alarm__parameter', flat=True)), {'told'})
+
+
 class OutboxTests(AlarmsCase):
     def test_an_alarm_queues_one_push_per_recipient_and_logs_it(self):
         self.rule()

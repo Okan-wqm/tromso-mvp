@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from core.crud import TabbedForm, tab_fields
 from core.widgets import DependentSelect
 
+from ..handling import check
 from ..models import Batch, HandlingPlanItem, ProductionPlan, SlaughterFacility, Species, Supplier, Tank
 from ..models.harvest import PlanKind, offered_facilities
 from ..models.stock import on_a_closed_site, on_an_open_site
@@ -125,7 +126,7 @@ class ProductionPlanForm(TabbedForm):
 # ---- planned harvests and transports ------------------------------------------------------------------
 PLAN_ITEM_TABS = [
     ('plan', _('Plan'), ['kind', 'date', 'time', 'unit', 'batch', 'planned_count', 'planned_kg', 'facility',
-                         'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
+                         'slaughter_on', 'destination_unit', 'transport', 'vessel', 'notes', 'cancelled_reason']),
 ]
 FROM_ADDRESS = ('kind', 'unit', 'batch', 'date', 'planned_count', 'planned_kg')
 
@@ -142,7 +143,7 @@ class HandlingPlanItemForm(TabbedForm):
 
     tabs = PLAN_ITEM_TABS
     fixed_after_creation = ('kind',)
-    refresh_on = ('kind',)
+    refresh_on = ('kind', 'unit', 'batch', 'date')     # the day's note reads them (`_day`)
 
     class Meta:
         model = HandlingPlanItem
@@ -154,11 +155,14 @@ class HandlingPlanItemForm(TabbedForm):
             'planned_count': _('Optional: how many fish.'),
             'planned_kg': _('Optional: their round (live) weight, in kg.'),
             'transport': _('Optional: the wellboat or haulage company.'),
+            'slaughter_on': _('Optional: when the fish wait in the wellboat or the slaughterhouse’s pens before they are '
+                              'slaughtered. The planned-slaughter notice reports this day; without it, the day they leave '
+                              'the unit.'),
             'cancelled_reason': _('Fill it in to cancel the plan; clear it to plan it again.'),
             'time': _('Optional: when the fish are handled, on the site’s clock. The fast is counted to it; without '
                       'it, to the start of the day, and the fish fast longer by the hours before the handling.'),
         }
-        widgets = {'date': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+        widgets = {'date': DATE, 'slaughter_on': DATE, 'time': forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
                    'planned_kg': forms.TextInput(attrs=DECIMAL),
                    'vessel': forms.TextInput(attrs={'placeholder': _('e.g. MS Ronja Harvest')}),
                    'notes': forms.Textarea(attrs={'rows': 3})}
@@ -172,7 +176,7 @@ class HandlingPlanItemForm(TabbedForm):
         if kind == PlanKind.HARVEST:
             del self.fields['destination_unit']
         else:
-            del self.fields['facility']
+            del self.fields['facility'], self.fields['slaughter_on']
         stock = stock_read.stock_of(list(Tank.objects.all()))
         units = Tank.objects.filter(pk__in=list(stock)) | Tank.objects.filter(pk=item.unit_id)
         self.fields['unit'].queryset = units.order_by('code')
@@ -216,8 +220,29 @@ class HandlingPlanItemForm(TabbedForm):
             self.fields['destination_unit'].empty_label = _('Not chosen yet')
         self.fields['transport'].queryset = transport_suppliers()
         self.fields['transport'].empty_label = _('None')
-        if not self.is_bound and item._state.adding and item.date is None:
-            self.initial.setdefault('date', local_today())
+        self._day(kind)
+
+    def _day(self, kind):
+        """The plan's day: a new one starts on the first day from today a harvest of these fish is suitable (11-G5), on none
+        when the end of their withdrawal is not known; beside it, what the medicine withdrawal says of the day it has."""
+        item = self.instance
+        unit, batch = self.current('unit'), self.current('batch')
+        harvest = kind == PlanKind.HARVEST and unit is not None
+        said = []
+        if not self.is_bound and item._state.adding and item.date is None and 'date' not in self.initial:
+            today = local_today(unit) if unit is not None else local_today()
+            earliest = check.earliest(unit, batch) if harvest and batch is not None else None
+            if earliest is None or not earliest.decides:
+                self.initial['date'] = today
+            else:
+                said.append(earliest.text())
+                if earliest.day is not None:
+                    self.initial['date'] = max(earliest.day, today)
+        day = self.current('date')
+        if harvest and day is not None:
+            said.append(check.plan_text(unit, day))
+        # on the field and on its drawn copy: `current` has drawn it already
+        self.fields['date'].help_text = self['date'].help_text = ' '.join(str(text) for text in said if text)
 
     def clean_cancelled_reason(self):
         return self.cleaned_data['cancelled_reason'].strip()

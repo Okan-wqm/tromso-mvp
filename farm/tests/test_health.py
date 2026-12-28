@@ -886,6 +886,20 @@ class TreatmentServiceTests(HealthTestCase):
                           'void it first.'])
         self.assertEqual(integrity.problems(), [])
 
+    def test_a_bath_in_a_tank_the_fish_entered_and_left_the_same_day(self):
+        """HLT-10: it was refused with "holds no fish on ...". The stock's own check, and check_stock, ask the same rule of it;
+        a sea-lice count stays at the two ends of the day."""
+        for source, target in ((self.t1, self.t2), (self.t2, self.t1)):
+            stock_services.record_transfer(self.user, source=source, batch=self.batch, day=self.day(3), legs=[(target, 2000)],
+                                           reason='health')
+        self.assertEqual(self.refused(services.record_lice_count, self.user, unit=self.t2, day=self.day(3), fish_counted=10,
+                                      adult_females=0, mobile=0, attached=0)['date'],
+                         [f'T-02 holds no fish on {stock_services.shown_date(self.day(3))}.'])
+        self.treat(self.medicine(days=7), 3, 3, units=[self.t2])
+        self.assertEqual(integrity.problems(), [])
+        stock_services.record_mortality(self.user, unit=self.t1, batch=self.batch, day=self.day(1), count=1, cause='unknown')
+        self.assertTrue(registry.blocks(self.t1, self.today))                        # the fish carry its withdrawal with them
+
     def test_check_withdrawal_lists_the_fish_held(self):
         self.treat(self.medicine(days=7), 3, 3)
         out = io.StringIO()
@@ -900,8 +914,8 @@ class TreatmentServiceTests(HealthTestCase):
                                              end_date=self.day(2))
         treatment.units.set([self.t2])
         self.assertEqual(integrity.problems(),
-                         [f'Treatment {treatment.pk} of {self.day(2)} in unit T-02: no fish in the unit at the start '
-                          'or the end of that day.'])
+                         [f'Treatment {treatment.pk} of {self.day(2)} in unit T-02: no fish in the unit at any '
+                          'moment of that day.'])
 
 
 class LiceCountServiceTests(HealthTestCase):
@@ -968,7 +982,10 @@ class NoticesRegistryTests(HealthTestCase):
 
     def provider(self, *told):
         return mock.patch.object(notices, '_providers', [FakeNotices({
-            event.pk: notices.Notified(self.told_at, 'AR-1') for event in told})])
+            event.pk: self.notified(event) for event in told})])
+
+    def notified(self, event):
+        return notices.Notified(self.told_at, 'AR-1', frozenset({event.diagnosis}))
 
     def test_with_no_provider_nothing_is_checked(self):
         with mock.patch.object(notices, '_providers', []):
@@ -982,7 +999,7 @@ class NoticesRegistryTests(HealthTestCase):
     def test_the_events_of_a_listed_disease_not_yet_told_are_pending_and_a_void_or_a_sea_lice_count_is_not(self):
         with self.provider(self.isa):
             self.assertEqual(notices.pending([self.pd, self.isa, self.lice]), [self.pd])
-            self.assertEqual(notices.told([self.pd, self.isa]), {self.isa.pk: notices.Notified(self.told_at, 'AR-1')})
+            self.assertEqual(notices.told([self.pd, self.isa]), {self.isa.pk: self.notified(self.isa)})
             self.pd.is_deleted = True
             self.assertEqual(notices.pending([self.pd]), [])
             self.pd.is_deleted = False
@@ -994,6 +1011,22 @@ class NoticesRegistryTests(HealthTestCase):
         earlier = FakeNotices({self.pd.pk: notices.Notified(self.told_at, 'AR-1')})
         with mock.patch.object(notices, '_providers', [later, earlier]):
             self.assertEqual(notices.told([self.pd])[self.pd.pk].reference, 'AR-1')
+
+    def test_a_notice_tells_of_the_diagnosis_it_named(self):
+        """HLT-1: a notice of another diagnosis, or of none, leaves the event pending; what any provider told counts."""
+        of = lambda *codes: FakeNotices({self.pd.pk: notices.Notified(self.told_at, 'AR-1', frozenset(codes))})  # noqa: E731
+        for providers, pending in (([of('pd')], []), ([of('bkd')], [self.pd]), ([of()], [self.pd]),
+                                   ([of('bkd'), of('pd')], []), ([of('bkd', 'pd')], [])):
+            with self.subTest(providers), mock.patch.object(notices, '_providers', providers):
+                self.assertEqual(notices.pending([self.pd]), pending)
+        with mock.patch.object(notices, '_providers', [of('bkd')]):
+            day = self.told_at.strftime('%d.%m.%Y')
+            self.assertEqual(notices.told_otherwise(notices.told([self.pd]), self.pd),
+                             f'told as Bacterial kidney disease (BKD) on {day}; now Pancreas disease (PD)')
+            for look in ('classic', 'next'):
+                page = self.client.get(reverse('farm:healthevent_list'), {'ui': look})
+                self.assertContains(page, 'Notify at once')
+                self.assertContains(page, f'told as Bacterial kidney disease (BKD) on {day}; now Pancreas disease (PD)')
 
     def test_the_list_offers_the_notice_and_shows_when_it_was_filed(self):
         with self.provider(self.isa):

@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %} What ending an experiment does (experiments/experiment_end.html; the new look's dialog reads it,
+   experiments/dialogs.py). {% endcomment %}<p class="confirm-question">{% blocktrans trimmed with experiment=object %}End “{{ experiment }}”?{% endblocktrans %}</p>
+  <p>{% trans "An ended experiment is closed for good: it is not opened again, and its tanks, days and design stay as they are. Its figures are read to each tank's last day, from the weighing of that day: weigh the fish of every tank on it." %}</p>
+  {% if placed %}<p>{% blocktrans trimmed count tanks=placed|length %}{{ tanks }} tank is still booked after today: it leaves on the last day you give, and its feeding assignment ends with it.{% plural %}{{ tanks }} tanks are still booked after today: they leave on the last day you give, and their feeding assignments end with them.{% endblocktrans %}</p>{% else %}<p>{% trans "The days of its tanks have run out." %}</p>{% endif %}
+  {% include "experiments/_leaving.html" %}

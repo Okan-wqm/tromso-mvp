@@ -131,7 +131,8 @@ def problems():
         for kind, record, unit_id, day in health:
             if not health_read.has_fish_for(kind, walked.days[(unit_id, day)]):
                 found.append(f'{kind.replace("_", " ").capitalize()} {record.pk} of {day} in unit {codes[unit_id]}: '
-                             f'no fish in the unit at the start or the end of that day.')
+                             + ('no fish in the unit at any moment of that day.' if kind == 'treatment' else
+                                'no fish in the unit at the start or the end of that day.'))
     sums = (StockMovement.objects.filter(operation__is_deleted=False).values('unit_id', 'batch_id')
             .annotate(fish=Sum('count_delta')))
     for row in sums:

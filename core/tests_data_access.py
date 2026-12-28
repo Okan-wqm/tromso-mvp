@@ -107,8 +107,8 @@ WRITES_ALLOWED = {
     'farm/health/withdrawal.py': (4, 'the withdrawal acknowledgements and their approvals (2), and the what-if of a '
                                      "moved or restored record (2, an UPDATE rolled back: L-7's design takes them off)"),
     'farm/water/rederive.py': (1, 'the pH re-derivation behind the gate, a reason and a log entry per sample'),
-    'sensors/alarms.py': (3, "the sensor rules' events opened and closed, the sensors' own state (their alarm, logged, "
-                             'is alarms.services.open_alarm)'),
+    'sensors/alarms.py': (5, "the sensor rules' events opened, over and closed and the timers of the rules with a time, the "
+                             "sensors' own state (their alarm, logged, is alarms.services.open_alarm)"),
 }
 
 # ---- rule R ------------------------------------------------------------------------------------------------------------
@@ -133,7 +133,6 @@ READS_ALLOWED = {
     ('experiments/design.py', 'Batch'): 2,
     ('experiments/read.py', 'Batch'): 3,
     ('experiments/read.py', 'FeedingRecord'): 3,
-    ('experiments/read.py', 'StockMovement'): 6,
     ('farm/feeding/read.py', 'Batch'): 4,
     ('farm/feeding/read.py', 'StockMovement'): 4,
     ('farm/feeding/views.py', 'Batch'): 6,
@@ -161,7 +160,6 @@ READS_ALLOWED = {
     ('farm/models/harvest.py', 'HarvestRecord'): 1,
     ('farm/models/site.py', 'StockMovement'): 2,
     ('farm/models/stock.py', 'StockMovement'): 2,
-    ('farm/models/tank.py', 'StockMovement'): 2,
     ('farm/models/water_point.py', 'WaterMeasurement'): 1,
     ('farm/resources/feed.py', 'FeedingRecord'): 2,
     ('farm/resources/assignment_tab.py', 'Batch'): 3,
@@ -180,14 +178,12 @@ READS_ALLOWED = {
     ('reports/compute/biomass.py', 'FeedingRecord'): 1,
     ('reports/compute/cleaner.py', 'Batch'): 2,
     ('reports/compute/cleaner.py', 'FeedingRecord'): 1,
-    ('reports/compute/lice.py', 'Batch'): 2,
-    ('reports/compute/lice.py', 'LiceCount'): 8,
+    ('reports/compute/lice.py', 'LiceCount'): 7,
     ('reports/compute/lice.py', 'StockOperation'): 2,
     ('reports/compute/lice.py', 'Treatment'): 15,
     ('reports/compute/notices.py', 'Batch'): 2,
     ('reports/compute/notices.py', 'HealthEvent'): 2,
     ('reports/compute/notices.py', 'StockOperation'): 3,
-    ('reports/compute/slaughter.py', 'StockMovement'): 3,
     ('reports/compute/slaughter.py', 'StockOperation'): 5,
     ('reports/compute/smolt.py', 'Batch'): 2,
     ('reports/compute/stock.py', 'Batch'): 1,
@@ -239,7 +235,7 @@ SECOND_WRITER_TABS = {
 }
 # {(module, model): (count, reason)}: an undeclared service-written model built or written by name outside its service.
 BUILT_ELSEWHERE = {
-    ('alarms/engine.py', 'Notification'): (2, "the pass builds the notifications alarms.services.queue_many writes"),
+    ('alarms/engine.py', 'Notification'): (3, "the pass builds the notifications alarms.services.queue_many writes"),
     ('alarms/engine.py', 'Escalation'): (1, "the pass builds the escalations alarms.services writes in one statement"),
     ('alarms/sources.py', 'AlarmSubjectState'): (1, "a subject's state built for the pass; alarms.services writes them"),
     ('farm/forms/feeding.py', 'FeedingRecord'): (1, "the feeding form's empty instance on its unit; the save is the "
@@ -667,7 +663,7 @@ NON_LITERAL_SQL = {
                        "TimescaleDB update's look for constraint triggers on hypertables (a SELECT)"),
     'sensors/management/commands/sensors_ingest_role.py': (2, "the ingest role's ALTER ROLE through psycopg's sql "
                                                               'composition (quoted identifiers and literals)'),
-    'sensors/read.py': (4, "the readings' SELECTs, built from module constants only"),
+    'sensors/read.py': (3, "the readings' SELECTs, built from module constants only"),
     'sensors/storage.py': (1, "the storage's catalogue and count SELECTs (_rows), built from literals and the catalogue's "
                               'own view names, quoted'),
 }

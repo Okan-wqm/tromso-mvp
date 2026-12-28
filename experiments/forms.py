@@ -92,12 +92,14 @@ class ExperimentForm(TabbedForm):
 
     def clean(self):
         """A draft's span cannot move onto days another experiment holds a tank for: the placements that follow it are
-        checked, and the clash is said on the field that moved it."""
+        checked, and the clash is said on the field that moved it. Nor can it be taken away while tanks are placed."""
         cleaned = super().clean()
         if self.errors or self.instance._state.adding or self.instance.status != Status.DRAFT:
             return cleaned
         new = services.span_of(cleaned.get('starts_on'), cleaned.get('duration_days'))
         field = 'starts_on' if cleaned.get('starts_on') != self.initial.get('starts_on') else 'duration_days'
+        if services.days_taken_away(self.instance, self.old_span, new):
+            self.add_error(field, services.DAYS_TAKEN_AWAY)
         for tank, days in services.clashes_when_moved(self.instance, self.old_span, new).items():
             self.add_error(field, read.booked_text(tank.code, days))
         return cleaned
@@ -482,7 +484,7 @@ def place_rows(experiment, places):
 def places_forms(experiment, data=None):
     """(PlacesForm, PlaceFormSet) of an experiment: bound to `data` (a save or a deal), or from the stored placements.
     The tanks and systems offered are those of the experiment's site; a tank booked to another experiment on the days of
-    this one is offered, disabled, with that experiment's number."""
+    this one is offered, disabled, with the days of that booking (never whose it is)."""
     loaded = load(experiment)
     window = services.span(experiment)
     # nothing on a site closed on the experiment's first day is offered (behaviour catalogue 2-G11; H2-11 of REVIEW-2 of
@@ -523,8 +525,9 @@ def places_forms(experiment, data=None):
     whole_systems = {}
     for booking in ReplicateSystem.objects.filter(replicate__group__experiment=experiment).order_by('from_on'):
         whole_systems.setdefault(booking.replicate_id, booking)
+    kept = {cell.id for cell in services.kept_places(experiment)}      # not offered here: listed beside the grid
     for group, replicate in loaded.slots():
-        rows = loaded.placements.get(replicate.pk, [])
+        rows = [row for row in loaded.placements.get(replicate.pk, []) if row.pk not in kept]
         windows = {(row.from_on, row.until_on) for row in rows}
         first, last = windows.pop() if len(windows) == 1 and windows != {window} else (None, None)
         booking = whole_systems.get(replicate.pk)
@@ -578,6 +581,22 @@ class ReleaseForm(forms.Form):
     reason = forms.CharField(label=_('Reason it left'), max_length=500, widget=forms.TextInput)
 
 
+class EndForm(forms.Form):
+    """A running experiment is ended: its last day and why, asked while tanks are booked after today; else its tanks' days have
+    run out, and a word on it is all there is to give."""
+
+    version = forms.IntegerField(widget=forms.HiddenInput)
+    last_day = forms.DateField(label=_('Last day of the experiment'), widget=DATE,
+                               help_text=_('Today or yesterday. Every tank still in the experiment leaves it with that day.'))
+    reason = forms.CharField(label=_('Reason it ended'), max_length=500, widget=forms.TextInput)
+
+    def __init__(self, *args, still_placed=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not still_placed:
+            del self.fields['last_day']
+            self.fields['reason'].required = False
+
+
 class ReplaceForm(forms.Form):
     """A tank is replaced by another in the same replicate: the new tank, its first day and why."""
 
@@ -585,7 +604,8 @@ class ReplaceForm(forms.Form):
     new_unit = forms.ModelChoiceField(label=_('New tank'), queryset=Tank.objects.none(),
                                       empty_label=_('Select a tank'))
     from_day = forms.DateField(label=_('First day of the new tank'), widget=DATE,
-                               help_text=_('Today at the earliest; the last day of the old tank is the day before.'))
+                               help_text=_('Today at the earliest; the last day of the old tank is the day before. Of a tank '
+                                           'that has not come in yet, its first day: the new tank then has the place whole.'))
     reason = forms.CharField(label=_('Reason it left'), max_length=500, widget=forms.TextInput)
 
     def __init__(self, *args, experiment=None, leaving=None, **kwargs):

@@ -278,10 +278,12 @@ def _owners():
     return Counter(column.name for model in _project() for column in model._meta.concrete_fields)
 
 
-def of(model, column):
-    """The files that read `column` (a field) of `model`."""
+def of(model, column, sure=False):
+    """The files that read `column` (a field) of `model`. A name only this table has counts wherever it stands; `sure`
+    asks for more: the file names the table, or reads it off something called so (a stock movement's `voided_by`, worked
+    out from its delete, is no reading of a probe day's)."""
     words, roads = _leads_to(model)
-    alone = _owners()[column.name] <= 1
+    alone = not sure and _owners()[column.name] <= 1
     return [path for path, reading in _by_name().get(column.name, ())
             if alone or column.name in reading.names and (reading.said & words or reading.names[column.name] & roads)]
 

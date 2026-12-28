@@ -10,6 +10,7 @@ from datetime import date
 
 from django.utils.translation import gettext_lazy as _
 
+from core import platform
 from farm.models import Site
 
 from .models import OutsideDuty
@@ -126,8 +127,8 @@ def applies(duty, site, salmonids):
 
 @dataclass(frozen=True)
 class DutyLine:
-    """Where an annual duty outside the system stands for a site and a year: done (with the person's record), overdue, due within 60
-    days, upcoming, or not counted (the site has no reports-from date)."""
+    """Where an annual duty outside the system stands for a site and a year: done (with the person's record), overdue, due
+    soon (core.platform.duty_soon_days), upcoming, or not counted (the site has no reports-from date)."""
     duty: Duty
     site: object
     year: int
@@ -137,7 +138,6 @@ class DutyLine:
 
 
 DONE, OVERDUE, DUE_SOON, UPCOMING, UNCOUNTED = 'done', 'overdue', 'due_soon', 'upcoming', 'uncounted'
-SOON_DAYS = 60
 
 
 def opens(year):
@@ -149,7 +149,7 @@ def lines_of(site, today, records, salmonids):
     """The lines of the annual duties that bind `site`: from the first 1 October on or after its reports-from date (as every
     report of it is counted, D3), and not before the first the texts name, to this year's; what a person recorded as done is
     listed whatever its year. A site with no such date has this year's line, not counted."""
-    found = []
+    found, soon = [], platform.duty_soon_days()
     for duty in DUTIES:
         if not duty.recordable or not applies(duty, site, salmonids)[0]:
             continue
@@ -164,7 +164,7 @@ def lines_of(site, today, records, salmonids):
                 status = UNCOUNTED
             elif today > deadline:
                 status = OVERDUE
-            elif (deadline - today).days <= SOON_DAYS:
+            elif (deadline - today).days <= soon:
                 status = DUE_SOON
             else:
                 status = UPCOMING

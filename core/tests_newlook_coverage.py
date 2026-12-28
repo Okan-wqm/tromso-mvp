@@ -70,7 +70,6 @@ FRAGMENT = 'a polled fragment or JSON for a page, not a page'
 FILE = 'a file or CSV download'
 RUNNING = "opened from a running experiment's Data tab: the test world has no placed tank (experiments/tests/test_amend.py)"
 POST_BACK = 'a POST action whose GET goes back to a page (checked: a GET is never a page of its own)'
-NO_ALLOWANCE = "a person's extra leave days: the test world has none (hr/tests/test_hours_worked.py opens them)"
 UNREACHED = {
     'alarms:alarm_acknowledge': POST,
     'alarms:alarm_snooze_end': POST,
@@ -89,9 +88,6 @@ UNREACHED = {
     'farm:water_calculator_results': FRAGMENT,
     'farm:water_system_chart': FRAGMENT,
     'farm:water_unit_chart': FRAGMENT,
-    'hr:leaveallowance_delete': NO_ALLOWANCE,
-    'hr:leaveallowance_detail': NO_ALLOWANCE,
-    'hr:leaveallowance_edit': NO_ALLOWANCE,
     'hr:leaverequest_shorten': POST,
     'hr:production_leaverequest_shorten': POST,
     'hr:production_punch': POST,

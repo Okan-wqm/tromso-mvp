@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
-from core.models import AuditLog
+from core.models import AuditLog, PlatformSettings
 from farm.models import Site
 from farm.tests.helpers import role
 
@@ -47,6 +47,10 @@ class LinesTests(DueTestCase):
         self.assertEqual(self.lines(self.sea, date(2026, 5, 1))[0].status, duties.UPCOMING)
         self.assertEqual(self.lines(self.sea, date(2026, 10, 1))[0].status, duties.DUE_SOON)    # on the day itself
         self.assertEqual([line.year for line in self.lines(self.sea, date(2027, 2, 1))], [2026, 2027])
+        # how soon is "soon" is the platform owner's (XCK-10)
+        PlatformSettings.objects.update(duty_soon_days=46)
+        self.assertEqual(self.lines(self.sea, date(2026, 8, 15))[0].status, duties.UPCOMING)    # 47 days before
+        self.assertEqual(self.lines(self.sea, date(2026, 8, 16))[0].status, duties.DUE_SOON)
 
     def test_a_site_owes_them_from_its_reports_from_date(self):
         """D3: a site set up on 1 March 2027 did not owe October 2026 here."""

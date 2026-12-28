@@ -39,7 +39,9 @@ RETIRED = {('G-04', '<batch-6>: No temperature recorded here yet: record one.'):
            # 7-G12 (core-fixes-5, H1 of its REVIEW-1): the biomass and density a card prints are the estimate's (below)
            ('T-02', '1,020 kg · 10.2 kg/m³'): '1,170 kg · 11.7 kg/m³',
            ('T-02', 'Laks · 12,000 fish · 1,020 kg · 10.2 kg/m³'): 'Laks · 12,000 fish · 1,170 kg · 11.7 kg/m³',
-           ('T-02', '10.2 kg/m³ ·'): '11.7 kg/m³ ·', ('T-02', '20 %'): '23 %'}         # its density · capacity line
+           ('T-02', '10.2 kg/m³ ·'): '11.7 kg/m³ ·', ('T-02', '20 %'): '23 %',         # its density · capacity line
+           # a record's name writes its day as every page does, never as ISO (core.dates.day_name; 28.12.2026)
+           ('G-10', '<day-1> · Observation · <iso-1>'): '<day-1> · Observation · <day-1>'}
 # A note under the pointer that says more since: a harvest that was destroyed or sent to ensilage is not sold fish, so the
 # economic feed conversion does not credit it (farm.feeding.read.wasted_of; farm.tests.test_feed_conversion_wasted).
 RETITLED = {'Economic feed conversion ratio: the feed given per kg of fish kept, harvested or moved on; dead, culled and lost '

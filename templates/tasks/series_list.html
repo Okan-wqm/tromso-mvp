@@ -16,7 +16,7 @@
   <noscript><button type="submit" class="button button-ghost">{% trans "Filter" %}</button></noscript>
 </form>
 {% endblock %}
-{% block notice %}{% include "tasks/_unplanned.html" %}<p class="panel-help">{% blocktrans trimmed asvar plans with url=tasks_url %}A recurring task plans its tasks up to two weeks ahead; they are on the <a href="{{ url }}">Tasks</a> page. Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they are.{% endblocktrans %}{% if tasks_url %}{{ plans }}{% else %}{{ plans|striptags }}{% endif %}</p>{% endblock %}
+{% block notice %}{% include "tasks/_unplanned.html" %}<p class="panel-help">{% blocktrans trimmed asvar plans with url=tasks_url days=ahead_days %}A recurring task plans its tasks up to {{ days }} days ahead; they are on the <a href="{{ url }}">Tasks</a> page. Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they are.{% endblocktrans %}{% if tasks_url %}{{ plans }}{% else %}{{ plans|striptags }}{% endif %}</p>{% endblock %}
 {% block empty_text %}{% trans "A job that comes back: every day, on chosen weekdays, or on a day of the month." %}{% endblock %}
 {% block items %}
 <div class="table-wrap">
@@ -30,7 +30,7 @@
         <td>{% if can_change %}<a class="row-title" href="{% url 'tasks:taskseries_edit' series.pk %}" data-modal>{{ series.title }}</a>{% else %}<a class="row-title" href="{% url 'tasks:taskseries_detail' series.pk %}" data-modal>{{ series.title }}</a>{% endif %}<span class="row-sub"><span>{{ series.get_category_display }}</span> · <span class="priority-{{ series.priority }}">{{ series.get_priority_display }}</span></span></td>
         <td>{{ series|rule_text }}<span class="row-sub">{% blocktrans trimmed with first=series.starts_on|date:"DATE_FORMAT" %}from {{ first }}{% endblocktrans %}{% if series.ends_on %} · {% blocktrans trimmed with last=series.ends_on|date:"DATE_FORMAT" %}until {{ last }}{% endblocktrans %}{% endif %}</span></td>
         <td>{{ place|place_label }}<span class="row-sub nowrap">{{ place|place_context }}</span></td>
-        <td>{% with names=series.assignees.all|people %}{% if names %}{{ names }}{% else %}<span class="over-text">{% trans "Nobody" %}</span>{% endif %}{% endwith %}</td>
+        <td>{% if not series.reached.seen_by %}<span class="over-text">{% trans "Nobody" %}</span> {% endif %}{{ series.assignees.all|people }}{% for line in series.reached|out_of_reach %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>
         <td class="nowrap">{% if series.next_on %}{{ series.next_on|date:"DATE_FORMAT" }}{% else %}—{% endif %}</td>
         <td>{% if series.is_active %}<span class="badge badge-active">{% trans "Active" %}</span>{% else %}<span class="badge badge-inactive">{% trans "Paused" %}</span>{% endif %}</td>
         <td class="row-actions">{% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'tasks:taskseries_delete' series.pk %}" data-modal title="{% trans "Delete" %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% trans "Delete" %}</span></a>{% endif %}</td>

@@ -68,13 +68,13 @@ class MountNamesTests(TestCase):
     def test_a_tab_without_mounts_has_its_routes_only_and_the_registry_one_entry_per_model(self):
         self.assertEqual(SiteResource.mounts, ())
         names = [route.name for route in SiteResource.urls()]
-        self.assertEqual(names, ['site_list', 'site_create', 'site_edit', 'site_delete', 'site_contacts'])
+        self.assertEqual(names, ['site_list', 'site_create', 'site_edit', 'site_delete', 'site_contacts', 'site_detail'])
         with mock.patch.object(SiteResource, 'mounts', (LAB,)):
             names = [route.name for route in SiteResource.urls()]
-            self.assertEqual(names[:5], ['site_list', 'site_create', 'site_edit', 'site_delete', 'site_contacts'])
-            self.assertEqual(names[5:], ['lab_site_list', 'lab_site_create', 'lab_site_edit', 'lab_site_delete',
-                                         'lab_site_contacts'])
-            self.assertEqual(str(SiteResource.urls()[5].pattern), 'lab/sites/')
+            self.assertEqual(names[:6], ['site_list', 'site_create', 'site_edit', 'site_delete', 'site_contacts', 'site_detail'])
+            self.assertEqual(names[6:], ['lab_site_list', 'lab_site_create', 'lab_site_edit', 'lab_site_delete',
+                                         'lab_site_contacts', 'lab_site_detail'])
+            self.assertEqual(str(SiteResource.urls()[6].pattern), 'lab/sites/')
         models = [tab.model for tab in Resource.registry]
         self.assertEqual(len(models), len(set(models)), 'one tab per model')
 

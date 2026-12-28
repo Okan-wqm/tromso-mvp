@@ -5,6 +5,7 @@ import time
 
 from django.core.management.base import BaseCommand
 
+from alarms.rules import current
 from sensors import alarms
 
 
@@ -16,7 +17,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         while True:
-            opened, closed = alarms.evaluate()
+            opened, closed = alarms.evaluate(off_delay=current().off_delay)
             self.stdout.write(f'{opened} alarm events opened, {closed} closed.')
             if options['loop'] <= 0:
                 return

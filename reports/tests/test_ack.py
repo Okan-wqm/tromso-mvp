@@ -48,6 +48,22 @@ class AcknowledgementTests(LiceTestCase):
         entry = AuditLog.objects.filter(entity_type='regulatory report', action='update').latest('created_at')
         self.assertNotIn('Open questions acknowledged', entry.changes)
 
+    def test_a_question_answered_differently_is_asked_at_every_filing(self):
+        """HRP-C6: Q1 answered "the active substance", and the report still files the product's amount."""
+        self.treat([self.m1, self.m2], day(10, 26), day(10, 26))
+        OpenQuestion.objects.filter(code='Q1').update(status='differs', answer='The active substance', answered_on=day(11, 3))
+        said = 'The authority answered differently from what the report does: The active substance'
+        with temperature(WARM):
+            page = self.client.get(reverse('reports:report_detail', args=[self.draft.pk]))
+        self.assertContains(page, 'name="acknowledged" value="Q1"')
+        self.assertContains(page, said)
+        with self.assertRaises(ValidationError) as caught:
+            self.submit(self.draft)
+        self.assertIn(said, caught.exception.message_dict['acknowledged'][0])
+        self.submit(self.draft, acknowledged=['Q1'])
+        entry = AuditLog.objects.filter(entity_type='regulatory report', action='update').latest('created_at')
+        self.assertIn(said, entry.changes['Open questions acknowledged'][1])
+
     def test_a_week_without_such_a_value_needs_none(self):
         self.treat([self.m1], day(10, 30), day(10, 30), method='thermal')
         with temperature(WARM):

@@ -18,11 +18,11 @@ from django.core.paginator import Paginator
 from django.db import models
 from django.db.models import FETCH_PEERS, F, Q
 from django.db.models.functions import Cast
-from django.db.models.lookups import IContains
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from . import query, sealing
+from .find import Finds
 
 PAGE_SIZE = 100
 EXPORT_LIMIT = 50_000
@@ -71,7 +71,7 @@ def match(column, term):
         except ValidationError:
             return None
         return Q(**{field.attname: value})
-    return Q(IContains(Cast(field.attname, models.TextField()), term))
+    return Q(Finds(Cast(field.attname, models.TextField()), term))
 
 
 def select(column):

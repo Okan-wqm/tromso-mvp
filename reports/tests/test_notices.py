@@ -50,7 +50,7 @@ class StartingFromAnEventTests(NoticeTestCase):
         self.assertEqual((form.initial['kind'], form.initial['site'], form.initial['health_event'],
                           form.initial['occurred_on']), ('disease', self.sea.pk, self.event.pk, day(10, 20)))
         self.assertEqual(form.initial['what_happened'],
-                         'Infectious salmon anaemia (ISA) · 2026-10-20 · Suspected · M-01')
+                         'Infectious salmon anaemia (ISA) · 20.10.2026 · Suspected · M-01')
         self.assertEqual(form.initial['cause'], 'Infectious salmon anaemia (ISA)')
         self.assertEqual((form.initial['contact_name'], form.initial['contact_email']), ('Kari Nord', 'kari@example.com'))
 
@@ -58,7 +58,7 @@ class StartingFromAnEventTests(NoticeTestCase):
         other = HealthEvent.objects.create(site=self.sea, date=day(10, 21), kind='mortality')
         form = self.client.get(reverse('reports:report_create'), {'health_event': other.pk}).context['form']
         self.assertEqual((form.initial['kind'], form.initial['what_happened']),
-                         ('welfare', 'Increased mortality · 2026-10-21 · the whole site'))
+                         ('welfare', 'Increased mortality · 21.10.2026 · the whole site'))
 
     def test_the_dead_under_the_event_are_the_initial_figure(self):
         batch = self.stock(self.m1, 10, '125', day(9, 21))
@@ -132,10 +132,12 @@ class TheFilingTellsTheHealthRecordsTests(NoticeTestCase):
     def test_pending_until_the_notice_is_filed_then_told_with_its_receipt(self):
         self.assertEqual(notices.pending([self.event]), [self.event])
         self.user.groups.add(role('Health reader', 'view_healthevent'))
+        page = self.client.get(reverse('farm:healthevent_list'))
+        self.assertContains(page, f'{reverse("reports:report_create")}?health_event={self.event.pk}')
         _response, report = self.notice()
         self.assertEqual(notices.pending([self.event]), [self.event])         # a draft tells no one
         page = self.client.get(reverse('farm:healthevent_list'))
-        self.assertContains(page, f'{reverse("reports:report_create")}?health_event={self.event.pk}')
+        self.assertContains(page, reverse('reports:report_detail', args=[report.pk]))     # "Notify at once" leads to it
         self.file(report, channel='altinn', reference='AR-7')
         told = notices.told([self.event])[self.event.pk]
         self.assertEqual((told.reference, told.at), ('AR-7', datetime.fromisoformat(FILED_AT).replace(tzinfo=OSLO)))

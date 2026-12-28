@@ -13,7 +13,7 @@ went is **read from the farm's own records** (stock, feeding, health, water) ove
 that is copied or stored in the experiment.
 
 Not here (left to the statistics, the report and the lifecycle plans): the statistical tests, the end-of-trial report, the
-record lock on a tank in a trial, closing an experiment, the permissions per experiment (a student edits only the
+record lock on a tank in a trial, the permissions per experiment (a student edits only the
 experiments they are in the team of), the sampling plan and the dataset.
 
 ## Days
@@ -31,8 +31,11 @@ All days are **dates on the site's clock** (the site's time zone, else the compa
 Every figure of the Overview is bounded by the placement's days: the feed conversion runs **from the weighing of the first
 day to the latest weighing**, or, once the last day has come (or the experiment is closed), **to the weighing of the last
 day**; a bound that is not the day of a measured point gives no window and a dash that says why (nothing is interpolated). The survival
-is the share of the fish present on the first day (in the tanks the replicate began with: the fish moved into a replacement are the same fish)
-that were not lost since (mortality, culls, an adjustment down; in a replacement from its first day) to the last day or today. There is **no "since stocking" figure beside a trial figure**, and no figure of a group: a mean over
+is the product-limit estimate with entry after the start (Kaplan and Meier 1958; Pollock, Winterstein, Bunck and Curtis 1989), from the end of
+the first day to the last day or today: S = Π over the days of (1 − lost on the day ÷ fish there on the day). The fish there on a day are those of the day
+before and those that came in on it; lost are the dead, the culled and the missing (an adjustment down, count corrections of a batch in a
+tank taken together); fish that leave alive (moved out, harvested, delivered, or gone with a tank that left the replicate) are there on
+the day they leave and not after it. A move between two tanks of the replicate is no change. There is **no "since stocking" figure beside a trial figure**, and no figure of a group: a mean over
 replicates is a statistic, which the statistics area comes with.
 
 ## Allocation
@@ -44,12 +47,14 @@ the order of the design (the group's position, then the replicate's number). It 
 `random.random()` is guaranteed stable between Python versions, and a deal must be reproducible years later from the
 seed and the pool alone. The same pool and the same seed always give the same placements (fixed vectors in
 `experiments/tests/test_places.py`, checked against `sha256sum`); the method id is stored so that a later method does not
-change what an old experiment means.
+change what an old experiment means. The method sorts by the codes, so what was dealt is stored too, with the codes of that day
+(`allocation_deal`, in the order of the slots: replicate, group, number, what its group was given, tank or system, code):
+the deal is repeated from it although a tank was renamed since. A deal made before migration 0014 has none; its codes are in
+the activity log.
 
 ## Life of an experiment
 
-`draft → running → closed`, forward only (`models.TRANSITIONS`, and the trigger). Only **Start** is built here; closing is the
-lifecycle plan's.
+`draft → running → closed`, forward only (`models.TRANSITIONS`, and the trigger): **Start** and **End the experiment**.
 
 - **Draft**: the design, the places and the team are edited freely; the tanks are **reserved** (a draft holds its tanks as a running one does).
   A template is a draft design without a day 0, tanks or allocation; a copy starts from a design, never its tanks, allocation, seed or team.
@@ -60,7 +65,10 @@ lifecycle plan's.
   the farm's own assignment path** (`farm/feeding/assignments.py`: the row the dialog would write, logged as the dialog logs it) for every
   tank of a diet group over its placement's days, and sets the status, all in one transaction. The ration then follows the diet on every day.
 - **Running**: the design is fixed. A tank may **leave** (`release_unit`) or be **replaced** (`replace_unit`), each with its
-  reason; nothing else changes. The replicate keeps its number; the old placement only gets shorter; the diet's row follows.
+  reason; nothing else changes. The replicate keeps its number; the old placement only gets shorter (or, while its first day is
+  ahead, is taken back and kept as deleted); the diet's row follows, and a system booked whole ends with its last tank.
+- **Ended** (`end`, status closed): asks the last day (today or yesterday) and the reason while tanks are still booked; they
+  leave on that day as a release would end them. Final: the trigger lets a status only go forward.
 - **Deviations** are read, never refused: a batch that came in, fish moved between replicates or out of the trial, a feed on
   no band of the diet, a ration that does not follow it (`read.deviations`).
 
@@ -87,7 +95,7 @@ tested by raw SQL in `test_triggers.py`):
 | `uq_experiment_members_user`, `uq_experiment_members_lead`, `chk_experiment_members_role` | a person once in a team, one lead |
 | `trg_experiments_frozen` | an experiment is only ever inserted as a draft, a draft with placements is never made a template; once started, every column but the status, the name, the notes and the bookkeeping is fixed; the status goes only forward; the row is never deleted |
 | `trg_experiment_{factors,levels,groups,group_levels,replicates}_frozen` | no insert, update or delete of the design's parts unless the experiment is a draft |
-| `trg_experiment_replicate_units_frozen` | a draft's placements are free; a running experiment may get a new placement and shorten one (`until_on`, never longer) and say why (`left_reason`); a closed one allows nothing; a started placement is never deleted; a template has none |
+| `trg_experiment_replicate_units_frozen` | a draft's placements are free; a running experiment may get a new placement and shorten one (`until_on`, never longer) and say why (`left_reason`); a closed one allows nothing; a started placement is never deleted, only marked as deleted with its reason while its first day is ahead on the site's clock (0012); a template has none |
 | PROTECT and the delete plan | a tank, a protocol, a site or a species that an experiment names is not deleted while it does; a draft is deleted with its design |
 
 A change of the user columns alone (`created_by`, `updated_by`, `deleted_by`) always passes: removing a person from the system sets

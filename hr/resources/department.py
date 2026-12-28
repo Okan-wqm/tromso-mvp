@@ -2,6 +2,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core import listprops as L
 from core.crud import Resource
+from core.find import matches
 
 from .. import read
 from ..forms import OfficeDepartmentForm
@@ -33,8 +34,7 @@ class OfficeDepartmentResource(Resource):
 
     @classmethod
     def search(cls, objects, query):
-        needle = query.casefold()
-        return [row for row in objects if needle in row.name.casefold() or needle in row.code.casefold()]
+        return [row for row in objects if matches(query, row.name, row.code)]
 
     @classmethod
     def filter_list(cls, request, objects):

@@ -14,6 +14,8 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
 
 from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
+from core.fields import StoredJSONField
+from farm.forms.freshness import AsksLongerFresh
 from farm.forms.stock import AcknowledgeInput
 from farm.models import Equipment, SamplingPoint, Site, System, Tank
 from farm.models.site import zone_of
@@ -21,7 +23,7 @@ from farm.models.water import NBS
 from farm.water.parameters import PH
 from core.widgets import MomentInput
 
-from . import bindings, quantities
+from . import bindings, quantities, words
 from .models import (AlarmRule, Binding, Calibration, Channel, ChannelStatus, Connection, Credential, Device,
                      PayloadFormat, Shape, TimeUnit)
 from .models.alarm import DEFAULT_FIXED
@@ -196,7 +198,7 @@ def number(value):
     return format(Decimal(value).normalize(), 'f')
 
 
-class AddressField(forms.JSONField):
+class AddressField(StoredJSONField):
     """A channel's address: a JSON object (an empty one for MQTT)."""
 
     def to_python(self, value):
@@ -207,12 +209,19 @@ class AddressField(forms.JSONField):
         return found
 
 
-class ChannelForm(CodedFormMixin, TabbedForm):
+def default_fresh_s(quantity):
+    """How long a value of the quantity is fresh when nobody chose otherwise: its heartbeat, the default number of times."""
+    return quantities.get(quantity).heartbeat_s * Channel._meta.get_field('fresh_heartbeats').default
+
+
+class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
     """A channel. Its device and its quantity are chosen once: the readings stored under its number mean that quantity
     of that device. A new channel's empty reduction fields take the quantity's defaults, and choosing the quantity shows
-    them."""
+    them. Values fresh for longer than they were and than the quantity's default asks (AsksLongerFresh); fresh for so
+    short that a normal delay leaves a gap is said, never refused (words.fresh_short)."""
 
     tabs = CHANNEL_TABS
+    longer_fresh_tab = 'reduction'
     fixed_after_creation = ('device', 'quantity')
     refresh_on = ('quantity',)
 
@@ -253,6 +262,7 @@ class ChannelForm(CodedFormMixin, TabbedForm):
         super().__init__(*args, **kwargs)
         self.fields['device'].queryset = Device.objects.select_related('payload_format').order_by('code')
         adding = self.instance._state.adding
+        self.stored_fresh_s = self.instance.fresh_s if not adding else None        # before the form's values are put on it
         for name in DEFAULTED:
             if adding:
                 self.fields[name].required = False
@@ -267,6 +277,8 @@ class ChannelForm(CodedFormMixin, TabbedForm):
         else:
             # Empty: as it is (a new channel: NBS), so a form or a client that does not send it changes nothing.
             self.fields['ph_scale'].required = False
+        if not adding:
+            self.tab_help['reduction'] = words.fresh_short(self.instance)
         if 'ph_scale' in self.fields and not adding and self.instance.ph_scale_from is not None:
             self.tab_help['quantity'] = _('The pH scale was changed on %(time)s: what the probe measured before is used '
                                           'nowhere (its scale is not known).') % {
@@ -317,6 +329,9 @@ class ChannelForm(CodedFormMixin, TabbedForm):
         self._check_range(cleaned, quantity)
         if device is not None:
             self._check_device(cleaned, device)
+        if cleaned.get('heartbeat_s') and cleaned.get('fresh_heartbeats'):
+            self.ask_longer_fresh(cleaned['heartbeat_s'] * cleaned['fresh_heartbeats'],
+                                  None if self.instance._state.adding else self.stored_fresh_s, default_fresh_s(code))
         return cleaned
 
     def _check_deadband(self, cleaned, quantity):
@@ -579,6 +594,12 @@ class BindingForm(AsksClosedDays, TabbedForm):
         value = self.cleaned_data.get('valid_to')
         if value is not None and value > timezone.now():
             raise ValidationError(_('A binding cannot end in the future.'))
+        # only what the person changes: an end that stays as the page showed it is not questioned (its note is edited)
+        was = self.initial.get('valid_to')
+        shown = (was, was and was.replace(microsecond=0), was and was.replace(second=0, microsecond=0))
+        refusal = '' if value in shown else bindings.end_refusal(self.instance, value)
+        if refusal:
+            raise ValidationError(refusal)
         return value
 
 
@@ -672,8 +693,9 @@ class AlarmRuleForm(TabbedForm):
                                       'a pH among them, takes no above or below here: the water limits judge its level '
                                       '(a pH on the NBS scale). A rate of pH is about the same on every scale, and does '
                                       'not compare a value with one from before the channel’s pH scale was changed.'),
-            'for_s': gettext_lazy('Above or below: every value of this time must be past the threshold. No fresh value: '
-                                  'this long past the channel’s freshness. A rate: the change over this time.'),
+            'for_s': gettext_lazy('Above or below: the value must have been past the threshold for this whole time. No '
+                                  'fresh value: this long past the channel’s freshness. A rate: the change over this '
+                                  'time.'),
             'hysteresis': gettext_lazy('An open alarm closes only once the value is back past the threshold by this much.'),
             'off_reason': gettext_lazy('Needed to switch a default rule off: what then tells that a probe of this '
                                        'quantity stopped sending. Logged.'),

@@ -133,31 +133,54 @@ def present(*by, **where):
     return live_lines().filter(**where).order_by().values(*by).annotate(fish=Sum('count_delta')).filter(fish__gt=0)
 
 
+def fish_now(*by, **where):
+    """[`present`], as stored whoever looks: where fish are is a fact a rule or a page starts from, and the lines a person
+    may not read (those of a trial's days, on a tank it has left) still put fish there. What is told of them is judged after:
+    `withheld`, `batches_in_stock`, the managers of the units and the batches."""
+    with sealing.system('where fish are now, as stored'):
+        return list(present(*by, **where))
+
+
 def holds_fish(unit_id):
-    """Whether fish are in the unit now (`present`)."""
-    return present('unit_id', unit_id=unit_id).exists()
+    """Whether fish are in the unit now (`fish_now`): a rule of the unit asks it (its status, its size), and a tank a trial
+    had left was set to fallow and resized with the trial's fish in it (EXP-V1)."""
+    return bool(fish_now('unit_id', unit_id=unit_id))
+
+
+def has_lines(unit_id):
+    """Whether the ledger has a live line in the unit, now or in the past, as stored (`holds_fish`)."""
+    with sealing.system('whether a unit has stock history, as stored'):
+        return live_lines().filter(unit_id=unit_id).exists()
 
 
 def unit_counts(unit_ids):
-    """{unit id: fish in it now} from the live lines (units without lines are left out; a unit emptied counts 0)."""
-    rows = live_lines().filter(unit_id__in=unit_ids).values('unit_id').annotate(fish=Sum('count_delta'))
-    return {row['unit_id']: row['fish'] for row in rows}
+    """{unit id: fish in it now} from the live lines, as stored (`holds_fish`; a rule's count, never shown: units without
+    lines are left out, a unit emptied counts 0)."""
+    unit_ids = list(unit_ids)
+    with sealing.system('the count of a unit a rule asks about, as stored'):
+        rows = live_lines().filter(unit_id__in=unit_ids).values('unit_id').annotate(fish=Sum('count_delta'))
+        return {row['unit_id']: row['fish'] for row in rows}
 
 
 def fish_of_batch(batch_id):
-    """{unit id: fish of the batch in it now} (units it has left are left out)."""
-    return {row['unit_id']: row['fish'] for row in present('unit_id', batch_id=batch_id)}
+    """{unit id: fish of the batch in it now} (units it has left are left out), for a batch the person may read."""
+    return {row['unit_id']: row['fish'] for row in fish_now('unit_id', batch_id=batch_id)}
 
 
 def batches_in_stock():
-    """The ids of the batches with fish in a unit now."""
-    return {row['batch_id'] for row in present('batch_id')}
+    """The ids of the batches with fish in a unit now, less those hidden from the person looking."""
+    found = {row['batch_id'] for row in fish_now('batch_id')}
+    return found - sealing.hidden_among(Batch, found)
 
 
 def batches_ever_in(unit_ids):
-    """The ids of every batch that ever had a live line in these units."""
-    return set(live_lines().filter(unit_id__in=unit_ids)
-               .values_list('batch_id', flat=True).distinct())
+    """The ids of every batch that ever had a live line in these units: found as stored, less those the person looking
+    may not read. A batch they read elsewhere is found by its hidden lines too: its fish here are counted by the fold of
+    every line (`ledger`), and whether they were found hung on which other units were asked with this one."""
+    unit_ids = list(unit_ids)
+    with sealing.system('the batches that were in a unit, as stored'):
+        found = set(live_lines().filter(unit_id__in=unit_ids).values_list('batch_id', flat=True).distinct())
+    return found - sealing.hidden_among(Batch, found)
 
 
 def spans():
@@ -361,6 +384,22 @@ class Presence:
             return True
         days, counts = self.timelines.get((unit_id, batch_id), ((), ()))
         return any(first < day <= last and count > 0 for day, count in zip(days, counts))
+
+    def stays(self, unit_id, batch_ids):
+        """[(first day, last day)] of the stays in the unit of the fish of these batches, oldest first: the days without a
+        break on which fish of them were there at the end of the day (`last` None while they still are). A day on which
+        every batch of them left and others came is a break too: from that day the unit holds other fish."""
+        batch_ids = [batch_id for batch_id in batch_ids if (unit_id, batch_id) in self.timelines]
+        found, before = [], set()
+        for day in sorted({day for batch_id in batch_ids for day in self.timelines[(unit_id, batch_id)][0]}):
+            now = {batch_id for batch_id in batch_ids if self.count_at_end(unit_id, batch_id, day) > 0}
+            if not before & now:
+                if before:
+                    found[-1] = (found[-1][0], day - DAY)
+                if now:
+                    found.append((day, None))
+            before = now
+        return found
 
 
 @dataclass
@@ -746,15 +785,22 @@ def withheld(units):
     confidential experiment's water or systems sees its tanks, never their fish: the fold reads every line of a batch as
     the system, so fish stocked before the cell were shown with the cell's own lines (a death, a harvest) folded in, more
     of the data than an outsider, who reads none of it (REVIEW-6 §4). Such a tank says so, never "empty", and takes no
-    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). None for the system and a person from whom nothing
-    is hidden, with no query; one query a request for the same units otherwise (sealing.memo)."""
+    stock or feeding write from them (sealing-hotfix REVIEW-1 M-2). So is a unit out of any cell that holds fish of a
+    batch hidden from the person: a trial's fish stay in the tank it leaves, or that its days have run out on, and no line
+    of them is the person's to read. It read as empty, and the next fish were stocked on top of them (EXP-17). The first line
+    of the batch recorded in the open (a weighing, a count, a death) opens it. The same sentence for both, so that it tells
+    neither from the other. None for the system and a person from whom nothing is hidden, with no query; read once a
+    request for the same units otherwise (sealing.memo)."""
     ids = [unit.pk for unit in units]
     if not ids or not any(sealing.reach().hidden.values()):
         return frozenset()
 
     def read():
         shown = set(sealing.narrow(Tank.all_objects.filter(pk__in=ids), part='data').values_list('pk', flat=True))
-        return frozenset(pk for pk in ids if pk not in shown)
+        held = [(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=ids)]
+        unread = sealing.hidden_among(Batch, {batch_id for _unit_id, batch_id in held})
+        return frozenset([*(pk for pk in ids if pk not in shown),
+                          *(unit_id for unit_id, batch_id in held if batch_id in unread)])
     return sealing.memo(('withheld', frozenset(ids)), read)
 
 
@@ -784,7 +830,8 @@ def stock_of(units):
     """{unit id: UnitStock} of the units that hold fish now, of those whose data the person may read (`data_shown`); a
     unit without fish is left out."""
     units = data_shown(units)
-    batch_ids = {row['batch_id'] for row in present('batch_id', unit_id__in=[unit.pk for unit in units])}
+    # none of these batches is hidden from the person: their units would be withheld
+    batch_ids = {row['batch_id'] for row in fish_now('batch_id', unit_id__in=[unit.pk for unit in units])}
     if not batch_ids:
         return {}
     lots = Lots()

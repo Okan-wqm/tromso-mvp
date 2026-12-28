@@ -13,6 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from core.codes import next_code
+from core.models import AuditLog
 from farm.tests.helpers import rows_data
 
 from .. import roles
@@ -54,8 +55,13 @@ class CollaboratorTests(TestCase):
         call_command('experiments_roles', '--language', 'nb', stdout=out)
         self.assertIn('created', out.getvalue())
         self.assertTrue(Group.objects.filter(name='Forskningssamarbeidspartner').exists())
+        # A role is a set of rights: who made it is in the log, in English, as a role made on its tab (EXP-C1)
+        entry = AuditLog.objects.get(entity_type='role', entity_label='Forskningssamarbeidspartner')
+        self.assertEqual((entry.action, entry.user, entry.changes['Name']), ('create', None, [None, 'Forskningssamarbeidspartner']))
+        self.assertIn('Experiments', str(entry.changes))
         call_command('experiments_roles', stdout=out)                 # the English one exists: kept as it is
         self.assertIn('exists, kept as it is', out.getvalue())
+        self.assertEqual(AuditLog.objects.filter(entity_type='role').count(), 2)
 
     def test_the_lead_adds_them_they_read_it_and_nothing_else_and_taken_off_they_read_nothing(self):
         detail = ('experiments:experiment_detail', self.experiment.pk)

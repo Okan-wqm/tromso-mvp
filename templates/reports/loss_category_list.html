@@ -1,0 +1,31 @@
+{% extends "crud/list.html" %}
+{% load i18n %}
+{% comment %} Production › Reports › Loss categories (reports.resources.LossCategoryResource): the authority's categories a loss
+   is reported under from January 2027, the causes recorded here that go to each, and its code once the farm has it.{% endcomment %}
+{% block search_placeholder %}{% trans "Search by name, words or code" %}{% endblock %}
+{% block notice %}<p class="panel-help">{{ how }}</p>{% endblock %}
+{% block empty_text %}{% trans "The categories the authority takes a loss under." %}{% endblock %}
+{% block items %}
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead>
+      <tr><th scope="col">{% trans "Category" %}</th><th scope="col">{% trans "Kind of loss" %}</th><th scope="col">{% trans "What belongs to it" %}</th><th scope="col">{% trans "Causes reported under it" %}</th><th scope="col">{% trans "The authority’s code" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+    </thead>
+    <tbody>
+      {% for category in objects %}
+      <tr>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:losscategory_edit' category.pk %}" data-modal>{{ category }}</a>{% else %}<span class="row-title">{{ category }}</span>{% endif %}</td>
+        <td>{{ category.get_kind_display }}</td>
+        <td>{{ category.words|default:"—" }}</td>
+        <td>{% for cause in category.causes.all %}{{ cause }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+        <td>{% if category.official_code %}{{ category.official_code }}{% else %}<span class="warn-text">{% trans "No code yet" %}</span>{% endif %}</td>
+        <td class="row-actions">
+          {% if can_change %}<a class="icon-button" href="{% url 'reports:losscategory_edit' category.pk %}" data-modal title="{% blocktrans with name=category %}Edit {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% blocktrans with name=category %}Edit {{ name }}{% endblocktrans %}</span></a>{% endif %}
+          {% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'reports:losscategory_delete' category.pk %}" data-modal title="{% blocktrans with name=category %}Delete {{ name }}{% endblocktrans %}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{% blocktrans with name=category %}Delete {{ name }}{% endblocktrans %}</span></a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

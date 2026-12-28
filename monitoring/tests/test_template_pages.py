@@ -108,6 +108,11 @@ class TemplateRoundTripTests(PagesCase):
         response = self.client.post(NEW_TEMPLATE, {'name': 'Garbage', 'layout': 'not json'})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(CardTemplate.objects.filter(name='Garbage').exists())
+        for text in (r'\u0000', r'\ud800'):       # JSON to Python, not to the database: refused, never a server error
+            response = self.client.post(NEW_TEMPLATE, {'name': 'Garbage', 'layout': json.dumps(LAYOUT)[:-1]
+                                                       + f', "said": "{text}"}}'})
+            self.assertContains(response, 'Enter a valid JSON.')
+            self.assertFalse(CardTemplate.objects.filter(name='Garbage').exists())
 
     def test_a_measure_is_saved_whole_and_a_fitted_layout_takes_at_most_24_rows(self):
         """A fitted card's measure (the General tab): both its width and its height or neither, in their ranges; the

@@ -53,6 +53,29 @@ class ClearedCriticalTests(Case):
         self.assertNotIn('Critical, now cleared', sent.text)
         self.assertIn('avsluttet', sent.text)
 
+    def test_its_page_says_queued_while_it_is_tried_again(self):
+        """ALM-12: a cleared critical past its attempts read "failed" while it was still in the queue, and was sent later."""
+        (notification,) = self.system(1, 'critical')
+        services.clear(notification.alarm, self.at(1), 'restored')
+        with override_settings(ALARM_TRANSPORTS={'push': 'alarms.tests.doubles.FailingTransport'}):
+            for minute in range(2, 40):
+                outbox.send_due(self.at(minute))
+        self.assertGreater(DeliveryAttempt.objects.filter(notification=notification).count(), 5)
+        self.assertEqual(read.status(notification), 'queued')
+        with override_settings(ALARM_TRANSPORTS=RECORDING):
+            outbox.send_due(self.at(60))
+        self.assertEqual(read.status(notification), 'sent')
+
+    def test_every_message_says_when_its_alarm_opened(self):
+        """ALM-V3: a retry, an escalation and "Still open after its snooze" repeated the figure of the opening with no
+        time, so hours later it read as the value now."""
+        (row,) = self.system(1, 'critical')
+        opened = on(self.now, zone_for(self.bergen)).strftime('%d.%m.%Y %H:%M')
+        for kind, said in (('alarm', 'Critical (opened '), ('resumed', 'Still open after its snooze (opened '),
+                           ('snoozed', 'Snoozed (opened ')):
+            row.kind = kind
+            self.assertEqual(outbox.text(row), f'{said}{opened}): {row.alarm.summary}')
+
     def test_cleared_criticals_of_one_kind_go_out_as_the_first_and_one_follow_up(self):
         made = self.system(4, 'critical')
         for row in made:

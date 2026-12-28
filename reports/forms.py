@@ -9,14 +9,16 @@ from farm.forms.water import SiteClockField
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, StockMovement, Tank
 from farm.models.harvest import FacilityStatus
 from farm.models.site import zone_of
+from farm.stock.dates import titled
 from core.widgets import DayInput
 
 from . import periods
 from .compute import COMPUTE, lice
+from .due import ruled_out
 from .kinds import BY_FACILITY, EVENTS, PERIODIC, info
 from .models import (
-    HEALTH_EVENT_KINDS, OpenQuestion, NARRATIVE, NARRATIVE_KINDS, SITE_NOTICES, Channel, Report, ResistanceSuspicion, SensitivityTest, TreatmentAnswer,
-    UnitAnswer,
+    HEALTH_EVENT_KINDS, KINDS_OF_CAUSE, NARRATIVE, NARRATIVE_KINDS, SITE_NOTICES, Channel, LossCategory, LossPlacement,
+    OpenQuestion, Report, ResistanceSuspicion, SensitivityTest, TreatmentAnswer, UnitAnswer,
 )
 
 REPORT_FORM_TABS = [
@@ -29,9 +31,9 @@ REPORT_FORM_TABS = [
 
 
 def escape_label(escape):
-    """An escape in a list, as the escape names itself: "Escape of 300 fish from M-01, 2026-10-30" (its line was loaded
+    """An escape in a list, as the escape names itself: "Escape of 300 fish from M-01, 30.10.2026" (its line was loaded
     with the list: `ReportForm.__init__`), and what caused it."""
-    return f'{escape} · {escape.cause[:50]}'
+    return f'{titled(escape, escape.operation.date)} · {escape.cause[:50]}'
 
 
 class ReportForm(TabbedForm):
@@ -78,7 +80,8 @@ class ReportForm(TabbedForm):
         if 'health_event' in self.fields:
             self.fields['health_event'].queryset = HealthEvent.objects.select_related('site').order_by(
                 '-date', '-created_at')
-            self.fields['health_event'].label_from_instance = lambda event: f'{event} · {event.site}'
+            self.fields['health_event'].label_from_instance = lambda event: (
+                f'{titled(event, event.date)} · {event.site}')
             self.fields['health_event'].empty_label = _('None')
         if 'escape' in self.fields:
             lines = Prefetch('operation__movements', StockMovement.objects.select_related('unit'))
@@ -129,6 +132,10 @@ class ReportForm(TabbedForm):
     def clean(self):
         cleaned = super().clean()
         kind = cleaned.get('kind') or (self.instance.kind if not self.instance._state.adding else '')
+        if self.instance._state.adding and kind and cleaned.get('site'):
+            why = ruled_out(cleaned['site'], kind)
+            if why:
+                self.add_error('site', _('This site does not owe this report: %(why)s.') % {'why': why})
         day = cleaned.get('period_start')
         if kind in PERIODIC and day and 'period_start' in self.fields and not self.fields['period_start'].disabled:
             cleaned['period_start'] = periods.Period.of(info(kind).grain, day).start
@@ -163,7 +170,53 @@ class OpenQuestionForm(TabbedForm):
                    'answered_on': DayInput()}
         help_texts = {'affects': _('Which rule of which report rests on the answer, e.g. “the sea-lice report, the amount '
                                    'of an active substance”.'),
+                      'status': _('“Answered: differently”: the report does something else than the authority answered. It is '
+                                  'then asked at every filing, as an open one is, until the report is changed.'),
                       'answer': _('What the authority said, and where (the mail, the page). Needed to mark it answered.')}
+
+
+LOSS_CATEGORY_TABS = [('category', _('Category'), ['kind', 'name', 'words', 'official_code'])]
+
+
+class LossCategoryForm(TabbedForm):
+    """A category the authority takes a loss under, and its code from the authority's list."""
+
+    tabs = LOSS_CATEGORY_TABS
+
+    class Meta:
+        model = LossCategory
+        fields = tab_fields(LOSS_CATEGORY_TABS)
+        widgets = {'words': forms.Textarea(attrs={'rows': 3})}
+        help_texts = {
+            'name': _('As the authority writes it, e.g. “Infeksjonssykdommer”.'),
+            'words': _('The authority’s own words for what belongs to the category.'),
+            'official_code': _('From Fiskeridirektoratet’s list of loss categories (tapskategorier), which its reporting '
+                               'interface gives only to a system with a Maskinporten login. Leave it empty until you have '
+                               'the list: nothing here guesses a code.'),
+        }
+
+
+LOSS_PLACEMENT_TABS = [('placement', _('Category'), ['category', 'basis'])]
+
+
+class LossPlacementForm(TabbedForm):
+    """The authority's category a cause recorded here is reported under. The cause itself is fixed: it is the heading."""
+
+    tabs = LOSS_PLACEMENT_TABS
+
+    class Meta:
+        model = LossPlacement
+        fields = tab_fields(LOSS_PLACEMENT_TABS)
+        widgets = {'basis': forms.Textarea(attrs={'rows': 3})}
+        help_texts = {
+            'category': _('Empty: not placed. A month with a loss of this cause is then not ready to file.'),
+            'basis': _('The authority’s words or its answer that the choice rests on.'),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['category'].queryset = LossCategory.objects.filter(kind__in=KINDS_OF_CAUSE[self.instance.kind])
+        self.fields['category'].empty_label = _('Not placed')
 
 
 class DutyDoneForm(forms.Form):

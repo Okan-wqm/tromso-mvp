@@ -932,6 +932,7 @@ polygon.deffeyes-arrow.deffeyes-reagent-hcl { fill: var(--chart-s3); }
 
 /* Database viewer: the table list, a spreadsheet-style grid and a table's structure (templates/core/database) */
 .mono, code { font-family: inherit; font-size: .875em; }
+.digest { overflow-wrap: anywhere; }   /* a content hash: 64 letters with no place to break (a report's page on a phone) */
 .faint { color: var(--text-3); opacity: .8; }
 .section-title { margin: 0 0 .75rem; font-size: 1.0625rem; }
 .db-section + .db-section { margin-top: 2rem; }

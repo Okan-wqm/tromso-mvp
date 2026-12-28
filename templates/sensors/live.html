@@ -20,7 +20,7 @@
         <td>{{ row.channel.get_quantity_display }}{% if row.channel.ph_scale_said %}<span class="row-sub">{% blocktrans trimmed with scale=row.channel.ph_scale_said %}As measured, on its pH scale: {{ scale }}{% endblocktrans %}</span>{% endif %}</td>
         <td class="num">{{ row.state.value|measured:row.channel.quantity }}</td>
         <td>{% if row.state.at %}{{ row.state.at|site_clock:row.channel.device.site|date:"DATETIME_FORMAT" }}<span class="row-sub">{% blocktrans trimmed with age=row.state.at|age %}{{ age }} ago{% endblocktrans %}</span>{% else %}—{% endif %}</td>
-        <td>{% if row.channel.state == "maintenance" %}<span class="badge badge-closed">{% trans "Maintenance" %}</span>{% elif row.state.value is None %}{% trans "No value yet" %}{% elif row.state.fresh %}<span class="badge badge-operational">{% trans "Fresh" %}</span>{% else %}<span class="badge badge-maintenance">{% trans "Stale" %}</span>{% endif %}</td>
+        <td>{% if row.channel.state == "maintenance" %}<span class="badge badge-closed">{% trans "Maintenance" %}</span>{% elif row.elsewhere %}{% trans "Nothing measured here yet" %}{% elif row.state.value is None %}{% trans "No value yet" %}{% elif row.state.fresh %}<span class="badge badge-operational">{% trans "Fresh" %}</span>{% else %}<span class="badge badge-maintenance">{% trans "Stale" %}</span>{% endif %}</td>
         <td>{% if row.binding %}{{ row.binding.target }}{% if row.binding.role == "backup" %} · {% trans "backup" %}{% endif %}{% else %}<span class="faint">{% trans "Not bound" %}</span>{% endif %}</td>
       </tr>
       {% endfor %}

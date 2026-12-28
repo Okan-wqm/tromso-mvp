@@ -3,7 +3,7 @@ medicine's withdrawal rules per species, the withdrawal line of a unit or a batc
 from django import template
 
 from ..handling import withdrawal as registry
-from ..health import withdrawal
+from ..health import notices, withdrawal
 from ..stock.dates import earliest, site_earliest
 from .stock import DASH, number
 
@@ -24,8 +24,14 @@ def per_fish(count, stage):
 
 @register.filter
 def told_of(told, event):
-    """The Notified of a health event (farm.health.notices), or None when Mattilsynet has not been told of it."""
-    return (told or {}).get(event.pk)
+    """The Notified of a health event (farm.health.notices), or None when Mattilsynet has not been told of its diagnosis."""
+    return notices.told_of(told, event)
+
+
+@register.filter
+def told_otherwise(told, event):
+    """What Mattilsynet was told of the event instead of its diagnosis (farm.health.notices), or ''."""
+    return notices.told_otherwise(told, event)
 
 
 @register.filter

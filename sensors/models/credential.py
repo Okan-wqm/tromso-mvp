@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -13,7 +14,8 @@ class Credential(AuditedModel):
     """A publisher's sign-in at the broker: a user name and the hash of its secret (Mosquitto's PBKDF2-SHA512 `$7$`
     format, sensors/credentials.py). One gateway may publish for many devices. The secret is made on the server, shown
     once and never stored; the hash is not on any form, so the activity log never holds it, and the database viewer
-    masks it. The broker's passwd and acl files are written from these rows by `manage.py sensor_broker_sync`."""
+    masks it. The broker's passwd and acl files are written from these rows by `manage.py sensor_broker_sync`. Its user
+    name is never a connection's (`clean`; the database's trg_sensors_broker_user_once)."""
 
     username = models.CharField(_('User name'), max_length=100)
     password_hash = models.CharField(_('Password hash'), max_length=255, editable=False)
@@ -38,3 +40,11 @@ class Credential(AuditedModel):
 
     def __str__(self):
         return self.username
+
+    def clean(self):
+        from .connection import Connection
+        super().clean()
+        if self.username and Connection.objects.filter(username__iexact=self.username).exists():
+            raise ValidationError({'username': _(
+                'The ingest service signs in to the broker with this name (a connection has it): the broker would refuse '
+                'one of the two. Choose another.')})

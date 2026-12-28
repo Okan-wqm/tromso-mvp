@@ -47,12 +47,13 @@ class FiledLateTests(ReportPagesTestCase):
         filed = self.file_on(datetime(2026, 11, 7, 22, 59, tzinfo=utc.utc))            # 23:59 in Oslo
         self.assertFalse(filed.filed_late)
 
-    def test_a_notice_has_no_deadline_and_is_never_late(self):
+    def test_a_notice_is_late_a_day_after_it_was_found(self):
         _response, notice = self.start(kind='welfare', site=str(self.sea.pk), period_start='', occurred_on='2026-10-30',
                                        what_happened='Oxygen fell', found_at='2026-10-30T06:15')
         self.file(notice)
         notice.refresh_from_db()
-        self.assertEqual((notice.deadline_on, notice.filed_late), (None, False))
+        # found on 30 October at 06:15, filed on 3 November: owed at once, so 4 days late (12a-G4, decided by the owner)
+        self.assertEqual((notice.deadline_on, notice.filed_late, notice.days_late), (date(2026, 10, 30), True, 4))
 
     def test_the_database_holds_that_only_a_filed_report_is_late_or_on_time(self):
         with self.assertRaises(IntegrityError), transaction.atomic():

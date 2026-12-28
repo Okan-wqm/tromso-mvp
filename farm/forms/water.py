@@ -25,6 +25,7 @@ from core.widgets import MomentInput
 
 from ..models import (Equipment, ProductionDepartment, SamplingPoint, Site, Species, System, Tank, WaterFreshness,
                       WaterLimit, WaterMeasurement)
+from .freshness import AsksLongerFresh
 from ..models.site import ALTITUDE_HIGH, ALTITUDE_LOW, zone_of
 from ..models.water import BOUNDS, PH_SCALE_CHOICES, PhosphateUnit
 from ..models.water_point import EQUIPMENT, SYSTEM, UNIT, PointKind, owner_type_of, site_of
@@ -904,10 +905,12 @@ class CalculatorForm(forms.Form):
 FRESHNESS_TABS = [('freshness', _('Freshness'), ['fresh_hours'])]
 
 
-class WaterFreshnessForm(TabbedForm):
-    """How long a value of a water parameter says something about the water now (farm.WaterFreshness)."""
+class WaterFreshnessForm(AsksLongerFresh, TabbedForm):
+    """How long a value of a water parameter says something about the water now (farm.WaterFreshness). Longer than it was is
+    asked first (AsksLongerFresh: one box, logged as critical), never refused."""
 
     tabs = FRESHNESS_TABS
+    longer_fresh_tab = 'freshness'
 
     class Meta:
         model = WaterFreshness
@@ -916,3 +919,9 @@ class WaterFreshnessForm(TabbedForm):
                                        '1 to 8760 hours (a year). A worked-out value (NH₃-N, NH₄-N) is never fresher '
                                        'than the oldest value it is worked out from (TAN, pH, temperature, salinity), '
                                        'whatever its own hours.')}
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('fresh_hours'):
+            self.ask_longer_fresh(cleaned['fresh_hours'] * 3600, self.initial['fresh_hours'] * 3600)
+        return cleaned

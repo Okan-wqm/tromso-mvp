@@ -80,9 +80,10 @@ class ChartDataTests(ChartDataCase):
         self.assertEqual((body['now']['value'], body['now']['fresh']), (9.5, True))
         self.assertEqual(body['chart']['bands'], {})                       # no right to read the water: no band
 
-    def test_the_newest_value_is_the_channel_drawn_last_not_the_last_one_bound(self):
+    def test_now_is_the_tanks_own_probes_whatever_was_drawn_last(self):
         """A tank's own probe (fresh, drawn last) and the loop's probe on its system (filling the own probe's gap, no
-        value now): "now" is the own probe's, never the loop's "no recent data"; and the other way round."""
+        value now): "now" is the own probe's, never the loop's "no recent data"; also when the window ends inside the
+        loop's run (MON-1: "now" is of now, not of the window)."""
         loop = make_channel(self.device, 'temperature_c', code='TEMP-LOOP')
         bindings.move(self.user, loop, system=self.ras, at=self.start)
         insert(loop.channel_no, [(self.start + timedelta(minutes=40 + minute), 11.0) for minute in range(30)])
@@ -97,10 +98,10 @@ class ChartDataTests(ChartDataCase):
         self.assertEqual(body['chart']['other_text'], 'From the backup or the system’s channel')
         self.assertEqual((body['now']['channel'], body['now']['value'], body['now']['fresh']),
                          (self.temp.channel_no, 9.5, True))
-        # the window ends inside the loop's run: the loop's channel is drawn last, and "now" is its own (no value yet)
+        # the window ends inside the loop's run: the loop's channel is drawn last, and the tank's own probe has a value now
         body = self.client.get(URL, self.query(end='2026-10-01T01:00')).json()
         self.assertEqual(body['chart']['buckets']['channel'][-1], loop.channel_no)
-        self.assertEqual((body['now']['channel'], body['now']['fresh']), (loop.channel_no, False))
+        self.assertEqual((body['now']['channel'], body['now']['fresh']), (self.temp.channel_no, True))
 
     def test_a_stale_newest_value_says_it_is_not_fresh(self):
         old = timezone.now() - timedelta(days=1)

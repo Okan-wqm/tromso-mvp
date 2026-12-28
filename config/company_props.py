@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _, ngettext
 
+from core import ui
 from core.dates import company_zone
 from core.formprops import by, when
 from farm.templatetags.stock import fish as whole, kilos, tonnes
@@ -33,8 +34,8 @@ def upcoming_props(upcoming):
                       'link': {'href': upcoming['duties_url'], 'label': _('Outside this system')}})
     for index, row in enumerate(upcoming['rows']):
         parts = [str(ReportKind(row.kind).label), str(row.place), *([str(row.period.label())] if row.period else [])]
-        sub = ([formats.date_format(row.deadline, 'DATE_FORMAT'), *([_('Overdue')] if row.overdue else [])]
-               if row.deadline else [_('at once')])
+        sub = [formats.date_format(row.deadline, 'DATE_FORMAT') if row.deadline else _('at once'),
+               *([_('Overdue')] if row.overdue else [])]
         items.append({'key': f'row-{index}', 'status': 'critical' if row.overdue else None, 'text': ' · '.join(parts),
                       'sub': sub, 'link': None})
     if upcoming['rows']:
@@ -83,7 +84,7 @@ def _water_chip(water, now):
     return {'kind': 'ok', 'text': _('OK')}
 
 
-def _tiles(found, now):
+def _tiles(user, found, now):
     tiles = []
     sites, alarms, people, reports, messages = (found[key] for key in ('sites', 'alarms', 'people', 'reports', 'messages'))
     if sites is not None:
@@ -109,8 +110,8 @@ def _tiles(found, now):
                       'sub2': ' · '.join(units_said(found)) or None})
     if people is not None:
         tiles.append({'key': 'on_site', 'label': _('On site now'), 'figure': whole(people['on_site']),
-                      'href': reverse('hr:today'), 'sub': _('Everyone clocked in, all teams'),
-                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['on_site_by_site'].items()) or None})
+                      'href': ui.url_open(user, *ui.TODAY) or None, 'sub': _('Everyone clocked in, all teams'),
+                      'sub2': ' · '.join(f'{name} {count}' for name, count in people['board'].split_sites) or None})
     if reports is not None:
         late = len(reports['late']) + len(reports['late_duties'])
         tiles.append({'key': 'reports', 'label': _('Reports due'), 'figure': whole(reports['count']),
@@ -291,10 +292,12 @@ def overview_props(user, moment=None):
     return {
         'today': {'title': _('Company today'),
                   'meta': _('Worked out %(when)s · %(zone)s') % {'when': when(now), 'zone': found['zone']},
-                  'tiles': _tiles(found, now)},
+                  'tiles': _tiles(user, found, now)},
         'sites': _sites(user, found['sites'], now) if found['sites'] is not None else None,
         'alarms': _alarms(found['alarms']) if found['alarms'] is not None else None,
-        'people': _people(found['people']) if found['people'] is not None else None,
+        # the office's people, for who may open their page: a person whose HR is all in Production sees none of them, and
+        # the plate said 0 planned and led to a page that refused them (COR-7); the on-site tile above counts everyone
+        'people': _people(found['people']) if found['people'] is not None and ui.may_open(user, 'hr:today') else None,
         'upcoming': upcoming_props(found['reports']),
         'feed': _feed(found['feed']) if found['feed'] is not None else None,
         'messages': _messages(found['messages']) if found['messages'] is not None else None,

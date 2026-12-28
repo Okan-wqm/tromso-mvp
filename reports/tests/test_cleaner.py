@@ -136,7 +136,7 @@ class FiguresTests(CleanerFishTestCase):
         StockMovement.objects.create(operation=operation, batch=self.farmed, unit=self.m1, kind='cull',
                                      count_delta=-5, reason='grading')
         problems = self.result().problems
-        self.assertIn(f'A cull of {self.farmed.code} on 2026-10-23 has the reason “grading”, which is none of '
+        self.assertIn(f'A cull of {self.farmed.code} on 23.10.2026 has the reason “grading”, which is none of '
                       'Mattilsynet’s six causes for cleaner fish.', problems)
         self.assertIn('Unit 1: the fish of LUM at the start and the month’s lines do not add up to the fish at its '
                       'end: look at its operations.', problems)

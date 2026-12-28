@@ -10,7 +10,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0067_treatment_medicine_source'),
+        ('farm', '0070_batch_number_taken_message'),
     ]
 
     operations = [

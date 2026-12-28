@@ -92,6 +92,28 @@ def _check_moment(at, current):
         raise ValidationError({'valid_from': refusal})
 
 
+def _clash(place, role, channel, start, end=None, moving=()):
+    """'' or why `channel` cannot be the `role` channel of its quantity at `place` from `start` to `end` (None: open): another
+    channel is, some of that time. `moving`: channels that leave the place then."""
+    found = (Binding.objects.filter(**{kind_of(place): place}, role=role, channel__quantity=channel.quantity)
+             .exclude(channel__in=[channel.pk, *[each.pk for each in moving]])
+             .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start)).select_related('channel__device'))
+    clash = (found if end is None else found.filter(valid_from__lt=end)).first()
+    if clash is None:
+        return ''
+    return _('%(target)s already has a %(role)s %(quantity)s channel then: %(channel)s.') % {
+        'target': place, 'role': clash.get_role_display().lower(), 'quantity': channel.quantity_info.label,
+        'channel': clash.channel}
+
+
+def end_refusal(binding, end):
+    """'' or why the binding cannot end at `end` (None: it still holds): before it began, or over the time another channel
+    holds its place (the database refuses both: chk_sensors_binding_period, trg_sensors_binding_rules)."""
+    if end is not None and end <= binding.valid_from:
+        return _('The end comes after the start.')
+    return _clash(binding.target, binding.role, binding.channel, binding.valid_from, end)
+
+
 def refusals(channel, place, role, at, moving=(), alone=True):
     """[(field, message)]: why `channel` cannot be bound to `place` (a sampling point, a system or a piece of equipment)
     as `role` from `at`. `moving`: the channels moved with it, whose bindings end then; `alone`: the channel moves without
@@ -106,13 +128,17 @@ def refusals(channel, place, role, at, moving=(), alone=True):
     if alone and site is not None and site.pk != channel.device.site_id:
         found.append(('target', _('%(device)s is at %(site)s: a channel goes to another site with its whole device '
                                   '(Move device).') % {'device': channel.device, 'site': channel.device.site}))
-    clash = (Binding.objects.filter(**{kind: place}, role=role, channel__quantity=channel.quantity)
-             .exclude(channel__in=[channel.pk, *[each.pk for each in moving]])
-             .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=at)).select_related('channel__device').first())
-    if clash is not None:
-        found.append(('role', _('%(target)s already has a %(role)s %(quantity)s channel then: %(channel)s.') % {
-            'target': place, 'role': clash.get_role_display().lower(), 'quantity': channel.quantity_info.label,
-            'channel': clash.channel}))
+    # Its open binding ends at `at` (`_moment_refusal`); one that ended later than that holds the time the move would take.
+    past = (Binding.objects.filter(channel=channel, valid_to__gt=at).order_by('-valid_to')
+            .select_related('channel__device__site').first())
+    if past is not None:
+        found.append(('valid_from', _('The channel was at %(place)s until %(moment)s: a move starts then or later.') % {
+            'place': past.target,
+            'moment': formats.date_format(timezone.localtime(past.valid_to, clock(channel.device, past.target)),
+                                          'DATETIME_FORMAT')}))
+    clash = _clash(place, role, channel, at, moving=moving)
+    if clash:
+        found.append(('role', clash))
     return found
 
 

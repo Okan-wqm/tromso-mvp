@@ -11,12 +11,15 @@ pages' notice ({% alarm_watch %}), the dead man (alarms/worker.py) and the worke
 - `sender`: the alarms are checked, but the outbox's sender has not gone through the outbox for that long (its thread
   died or hangs): nobody is told;
 - `undeliverable`: critical notifications of unacknowledged alarms (open or cleared) have failed longer than the
-  escalation time (alarms/outbox.py): their people are not reached;
+  escalation time (alarms/outbox.py): their people are not reached; or the alarm system's own alarm that alarms reach
+  nobody has itself told nobody for that long (alarms/sources.py `untold`);
 - otherwise the alarms are checked and sent, the last pass `age` seconds ago."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db.models.functions import Now
+
+from core import elapsed
 
 from .models import AlarmWorkerStatus, WorkerState
 
@@ -45,16 +48,20 @@ def state(name='alarms'):
     if row is None:
         return Watch(NEVER, None, None, None, None)
     limit = timedelta(seconds=row.stale_after_seconds)
+
+    def silent(*moments):
+        """Longer than the limit since the last of them (a time ahead of the clock is no sign of life: ALM-4)."""
+        return all(moment is None or elapsed.since(moment, row.db_now) > limit for moment in moments)
     age = row.db_now - row.last_pass_at if row.last_pass_at else None
     since = row.last_ok_pass_at or row.started_at
     sent = max(row.last_send_at or row.started_at, row.started_at)
     if row.state == WorkerState.STOPPED:
         reason = STOPPED
-    elif age is None or age > limit:
+    elif silent(row.last_pass_at):
         reason = STALE
-    elif row.last_ok_pass_at is None or row.db_now - row.last_ok_pass_at > limit:
+    elif silent(row.last_ok_pass_at):
         reason = FAILING
-    elif row.db_now - sent > limit:
+    elif silent(row.last_send_at, row.started_at):
         reason, since = SENDER, sent
     elif row.undeliverable:
         reason, since = UNDELIVERABLE, row.undeliverable_since

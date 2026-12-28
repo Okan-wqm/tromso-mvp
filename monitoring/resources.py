@@ -9,7 +9,7 @@ from django.urls import path
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
-from core import formpanels, sealing
+from core import formpanels, sealing, ui
 from core.crud import Resource, RowList
 
 from .forms import (BoardUnitFormSet, CardTemplateAssignmentForm, CardTemplateForm, MonitorBoardForm,
@@ -81,6 +81,10 @@ class MonitorBoardResource(Resource):
         return super().queryset().select_related('default_template').annotate(
             cards=Coalesce(Subquery(cards, output_field=IntegerField()), Value(0))).order_by('name')
 
+    @classmethod
+    def filter_list(cls, request, objects):
+        return objects, {'monitor_url': ui.url_open(request.user, ui.MONITORING)}     # a board opens on Monitoring
+
     # The list in the new look (core/listprops.py), in the classic list's words.
     search_placeholder = _('Search by name')
     empty_text = _(
@@ -118,8 +122,8 @@ class MonitorBoardResource(Resource):
                 'cards': L.cell(localize(board.cards)),
                 'refresh': L.cell(localize(board.refresh_seconds) if board.refresh_seconds else '—'),
                 'screen': screen(board),
-            }, [L.link(f"{reverse('monitoring:monitor')}?{urlencode({'board': board.pk})}",
-                       gettext('Open %(name)s') % {'name': board.name}, 'monitor'),
+            }, [*([L.link(f"{context['monitor_url']}?{urlencode({'board': board.pk})}",
+                          gettext('Open %(name)s') % {'name': board.name}, 'monitor')] if context['monitor_url'] else []),
                 *L.edit_delete(view, context, board, board.name)]) for board in objects],
         }
 

@@ -8,6 +8,7 @@ from django.template.defaultfilters import floatformat
 
 from core import listprops as L
 from core.crud import Mount, Resource
+from core.find import matching
 from farm.stock.dates import site_today
 
 from .. import leave, scope, services
@@ -110,9 +111,9 @@ class LeaveRequestResource(services.PersonFirst, Resource):
 
     @classmethod
     def search(cls, objects, query):
-        return objects.filter(Q(employee__employee_number__icontains=query) | Q(employee__first_name__icontains=query)
-                              | Q(employee__last_name__icontains=query) | Q(employee__user__username__icontains=query)
-                              | Q(leave_type__name__icontains=query, type_shown=True))
+        return objects.filter(matching(query, 'employee__employee_number', 'employee__first_name', 'employee__last_name',
+                                       'employee__user__username')
+                              | (matching(query, 'leave_type__name') & Q(type_shown=True)))
 
     LIMIT = 200       # the requests of a tab shown at once; the page says how many there are
 

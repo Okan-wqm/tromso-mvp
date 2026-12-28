@@ -2,6 +2,11 @@ from datetime import datetime
 
 from django import forms
 from django.utils import formats
+from django.utils.translation import gettext_noop
+
+# Django's own words that every select with an empty choice shows and that its Norwegian catalog does not have: marked here,
+# so that `update_catalogs` keeps them in ours, which is read first (core.test_languages.EmptyChoiceTests).
+DJANGO_WORDS = (gettext_noop('- Select an option -'),)
 
 # The value of a choice that means "without one": a production department without a site, in a list's
 # filter (core.crud.filter_by) and as the value a DependentSelect's source can take, so the choices that

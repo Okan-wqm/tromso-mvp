@@ -39,7 +39,7 @@ class BasisVoidedTests(WaterTestCase):
 
     def written_before(self, sample):
         """The row as one written before the basis kept its sample's id."""
-        with withdrawal_gate.opened('test fixture: a row as it was written before 0068'):
+        with withdrawal_gate.opened('test fixture: a row as it was written before farm 0071'):
             WaterMeasurement.objects.filter(pk=sample.pk).update(**dict.fromkeys(BASIS_SAMPLE.values()))
 
     def test_the_oxygen_is_worked_out_again_with_the_temperature_entered_right(self):

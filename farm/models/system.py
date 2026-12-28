@@ -3,6 +3,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
+from django.utils.formats import date_format
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel, CodedMixin, TreeMixin, in_tree_order
@@ -204,6 +205,17 @@ class System(CodedMixin, TreeMixin, AuditedModel):
                 errors['parent'] = _('The parent system belongs to another site.')
             elif self.nested_under_itself():
                 errors['parent'] = _('The parent system is nested under this system.')
+        was = None if self._state.adding else (type(self).all_objects.filter(pk=self.pk)
+                                               .values_list('parent_id', flat=True).first())
+        if not self._state.adding and 'parent' not in errors and self.parent_id != was:
+            from .. import placements
+            # the database's own rule (experiments 0004): nothing booked is moved, nor put under what is booked
+            day = max(filter(None, (placements.booked_until([self.pk], below=True),
+                                    placements.booked_until([was, self.parent_id]))), default=None)
+            if day is not None:
+                errors['parent'] = ValidationError(
+                    _('This system, one above it or one below it is booked to an experiment until %(day)s: its place among '
+                      'the systems changes after that day.'), params={'day': date_format(day, 'DATE_FORMAT')})
         if self.production_department_id and not self._state.adding:
             elsewhere = self.tanks.exclude(production_department_id=self.production_department_id)
             if elsewhere and 'production_department' not in errors:

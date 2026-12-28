@@ -71,6 +71,12 @@ SCREENS = {
         columns={'*': computed('written by manage.py check_sensors from the channels’ state'),
                  'binding': computed('the binding its channel held when it opened: its place; written by manage.py '
                                      'check_sensors')}),
+    'AlarmRuleWatch': Screen(
+        create=no("written by the sensors' check (check_sensors, run_alarms) for a rule with a time"),
+        edit=no('the check keeps it: since when a value is past its rule'),
+        delete=no('goes with its rule or its binding'),
+        read=no('a timer of the check, shown nowhere: the event it opens is'),
+        columns={'*': computed('written by manage.py check_sensors from the channels’ state')}),
     'Reading': Screen(
         create=no(INGEST), edit=no('a reading is never changed: stored values are calibrated at the device time'),
         delete=no('kept for ever: sensor data is never deleted by age (sensors 0017), nor one by one'),

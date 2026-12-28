@@ -312,7 +312,7 @@ class Command(DevCommand):
                                                                f'(fix_seed_size_mix).')
         data = QueryDict(mutable=True)
         for key, value in values.items():
-            if value in (None, '', False):
+            if value is None or value is False or value == '':       # not `in`: 0 == False
                 continue
             data[key] = 'on' if value is True else str(value)
         form = TankResource.form(request, data)

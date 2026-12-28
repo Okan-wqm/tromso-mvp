@@ -8332,9 +8332,11 @@ gets hold of the app's sign-in, rewrites what was harvested, given, measured or 
 
 - **Nothing changes** (`trg_<table>_append_only`): the stock ledger's lines, a harvest's, an escape's, a delivery's and an
   opening balance's record, the handling acknowledgements, a probe day's closing, the store's lines and takings for treatments,
-  a task's notes, who acknowledged a loss of messages. The app role has no UPDATE or DELETE on them either (grants.sql).
+  a task's notes. The app role has no UPDATE or DELETE on them either (grants.sql).
 - **Closed once** (`trg_<table>_written_once`, `once`): who voided a water sample or a probe day, lifted a withdrawal floor,
   revoked an experiment's share or deleted a message, when and why, is written on a row that has none, and then stays.
+- **An account removed** (`people`): a row's link to the account that recorded it goes to nothing, where the model says SET_NULL,
+  and to no other account; who it was stays in the activity log.
 - **May change** (`may_change`): a sample's pH on the NBS scale, which `rederive_ph` works out again from what was measured; a
   binding's end and note. **May go** (`removable`): a document's pages with its file, the demo's bindings, a catch-up's notes.
 - **What must rewrite one all the same** (a migration, the erasure of a person's words: docs/erasure.md) runs as the tables'

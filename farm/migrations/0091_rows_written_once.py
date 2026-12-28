@@ -24,7 +24,8 @@ class Migration(migrations.Migration):
         WrittenOnce('opening_balances'),
         WrittenOnce('handling_acknowledgements'),
         WrittenOnce('water_measurements', once=('is_deleted', 'deleted_at', 'deleted_by_id', 'void_reason'),
-                    may_change=('ph', 'ph_converted_formula', 'version', 'updated_at', 'updated_by_id')),
+                    may_change=('ph', 'ph_converted_formula', 'version', 'updated_at', 'updated_by_id'),
+                    people=('created_by_id', 'deleted_by_id')),
         WrittenOnce('probe_days', once=('voided_at', 'voided_by_id', 'void_reason')),
         WrittenOnce('probe_day_closings'),
         # the two notes of a catch-up in steps go with its last step

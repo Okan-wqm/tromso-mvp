@@ -57,7 +57,8 @@ function form(location: string, figures: Partial<Figures> = {}, weight = false):
       <table><tr><td>Lot of ${weight ? 'fish' : location}</td><td><input type="hidden" name="lots-0-lot" value="${weight ? 'fish' : location}">
         <label for="counted">Counted</label><input id="counted" name="lots-0-counted" value="${counted}"></td></tr></table>
       <div data-formset><input type="hidden" name="found-TOTAL_FORMS" value="0"><div data-rows></div>
-        <template data-row-template><div data-row>${row('__prefix__')}</div></template><button type="button" data-add-row>Add a lot</button></div>
+        <template data-row-template><div data-row>${row('__prefix__')}
+          <input name="found-__prefix__-day" data-date-input="day"><input name="found-__prefix__-code" data-uppercase></div></template><button type="button" data-add-row>Add a lot</button></div>
       <div class="form-actions"><button type="submit" id="save">Save</button></div></form></div>`;
 }
 
@@ -336,6 +337,12 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
       await tab.keyboard.press('Enter');
       await tab.waitForSelector('#saved', { timeout: 5000 });
     }, 'untouched');
+    await check('a row added to a list has the date and the capital letters of the page\'s other fields (UI-C7)', async (tab) => {
+      await tab.click('[data-add-row]');
+      await tab.locator('[name="found-0-day"]').pressSequentially('6.11.2026');
+      await tab.locator('[name="found-0-code"]').pressSequentially('lot-a');
+      assert.deepEqual([await tab.inputValue('[name="found-0-day"]'), await tab.inputValue('[name="found-0-code"]')], ['06.11.2026', 'LOT-A']);
+    });
     const open = (tab: Page) => tab.locator('dialog#modal[open]').count();
     for (const [how, leave] of [['Esc', (tab: Page) => tab.keyboard.press('Escape')], ['Close', (tab: Page) => tab.click('[data-modal-close]')],
       ['the backdrop', (tab: Page) => tab.mouse.click(3, 3)]] as const) {

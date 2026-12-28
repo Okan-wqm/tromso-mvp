@@ -124,6 +124,12 @@ function initFormsets(root: ParentNode): void {
       const row = rows.lastElementChild;
       if (!row) return;
       wire(row);
+      // what the page's own fields were given when it opened (`init`): a row added later has the same fields (UI-C7)
+      initDateInputs(row);
+      initUppercase(row);
+      initDependents(row);
+      initRefresh(row);
+      initFieldNotes(row);
       row.querySelector<HTMLElement>('input:not([type="hidden"])')?.focus();
     });
   });

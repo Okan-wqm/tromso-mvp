@@ -188,6 +188,9 @@ NO_HARVEST_RECORDED_YET = _('No harvest recorded yet')
 A_HARVEST_IS_RECORDED_FROM_ITS_UNIT = _('A harvest is recorded from its unit’s drawer on Production units, or '
                                         'from its plan.')
 HANDLING_WARNING_ACKNOWLEDGED = _('Handling warning acknowledged')
+# An operation gone on with although a listed disease was suspected or confirmed at its site (LAW-3).
+MOVED_LISTED_DISEASE = _('Moved although a listed disease is suspected or confirmed')
+NO_PERMISSION_GIVEN = _('No permission from Mattilsynet was given.')
 PAPERWORK_MISSING = _('Paperwork missing')
 COMPLETE_THE_PAPERWORK = _('Complete the paperwork')
 TAKE_FROM_THE_STORE = _('Take from the store')

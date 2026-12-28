@@ -4676,6 +4676,21 @@ keeps it to those two kinds) and the event counts its **deaths** from those line
 **Treatment** for deaths a treatment or its handling caused. Closing an event never lifts a withdrawal: that is
 the treatment's (HLT-01). An event that a live treatment or operation names is not voided.
 
+**A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
+list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the
+site, dated by that day and not closed by it: `farm.health.read.stopping_movements`, `diseases.STOPS_MOVEMENTS`), no fish may be
+taken out of the site or into it, nor slaughtered, until Mattilsynet has ruled it out or allows it. The dialogs that do so say it
+when they open, before anybody has moved the fish: a new batch, a transfer, a grading, a harvest, a delivery. The save asks for a
+tick, with a field for Mattilsynet's permission (its reference and date), of a stocking, a harvest and a delivery at the site and
+of a transfer or grading between two sites when either has it; a move inside the site, an opening balance, a death, a cull and an
+escape are not asked. **It warns, it never blocks**: the tick and the permission are stored on the operation
+(`listed_disease_ack`, `mattilsynet_permission`; database checks keep them to those operations and the permission to the tick),
+shown in the unit's drawer and on Harvests, and logged as critical with what was said and the permission, or that none was given.
+The whole site is meant, whichever units the event names. An event in confidential work binds everybody at its site: who may not
+read it is told that a listed disease is suspected or confirmed there, not which. The EU's listed diseases have further rules of
+their own (Regulation (EU) 2016/429), which are not worked out here: Mattilsynet says what applies. `farm/tests/test_listed_disease.py`,
+`experiments/tests/test_listed_disease_sealed.py`.
+
 **Sea-lice counts** (a read page with dialogs): per unit and day, the fish examined and the lice of each stage
 found on them in total (adult females, mobile, attached); the averages per fish are worked out, never stored
 rounded. One live count per unit and day; a correction is a void and a new count (HLT-19). The page shows the

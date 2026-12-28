@@ -34,7 +34,7 @@ from ..feeding import read as feeding_read, views as feeding_views
 from ..feeding.projection import blind_said, outside_said
 from ..health import arrival, read as health_read, views as health_views
 from ..forms.stock import (
-    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
+    BatchDetailsForm, BatchInputForm, CountCorrectionForm, CullForm, DeliveryForm, DiseaseAsked, EscapeForm, GradingForm, HarvestForm, InputLineFormSet, MortalityForm,
     PlannedForm, StockVoidForm, TransferForm, WeighingForm, destinations, kept_rows, stockable_units,
 )
 from ..harvest import read as harvest_read, views as harvest_views
@@ -322,6 +322,7 @@ def stock_input(request):
     kwargs = {'form_kwargs': _unit_choices(stockable_units()), 'prefix': 'units'}
     heading = (_('Stock unit %(unit)s') % {'unit': preselected.code} if preselected and
                takes_fish(preselected) else _('New batch'))
+    stopped = health_read.movement_warnings([preselected] if preselected else stockable_units(), request.user)
     if request.method == 'POST':
         form = BatchInputForm(request.POST)
         rows = InputLineFormSet(request.POST, **kwargs)
@@ -341,12 +342,12 @@ def stock_input(request):
                     'batch': batch.code, 'count': number(form.cleaned_data['count']),
                     'units': ', '.join(unit.code for unit, _count in lines)})
                 return done(request, _back(request, lines[0][0]))
-        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+        return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
                                                                        back_url=_back(request)), refused=True)
     form = BatchInputForm(unit=preselected)
     initial = [{'unit': preselected.pk}] if preselected and takes_fish(preselected) else []
     rows = InputLineFormSet(initial=initial, **kwargs)
-    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading,
+    return dialogs.page(request, 'farm/stock_input.html', _context(form=form, rows=rows, heading=heading, stopped=stopped,
                                                                    back_url=_back(request)))
 
 
@@ -508,7 +509,9 @@ def record_operation(request, pk, kind):
         present = [share for share in present if not share.cleaner]      # cleaner fish are culled, not harvested
     plan = _plan(request, unit, form_class)
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       window_days=correction_window_days())
+                       window_days=correction_window_days(),
+                       stopped=health_read.movement_warnings([unit], request.user) if issubclass(form_class, DiseaseAsked)
+                       else ())
     if not present:
         # No fish now and none on a day that may still be dated: said, on a GET and on a POST alike (a POST saves
         # nothing, and says so with a refusal's status).

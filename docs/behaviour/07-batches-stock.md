@@ -126,7 +126,7 @@ The platform owner only (`core.change_platformsettings`, farm/stock/services.py:
 - The check is the grading's own fast rule and the transport rule, whichever is longer (chapter 6).
 
 ### The questions
-Both are asked only of the operations that bring fish in (farm/models/stock.py:220-221; farm/stock/services.py:511-520):
+Two are asked only of the operations that bring fish in (farm/models/stock.py:220-221; farm/stock/services.py:511-520):
 - **Capacity**: production fish above the unit's max biomass need the box "over_capacity_ack". Cleaner fish are not
   counted (D-2).
 - **Size mix**: lots of one species further apart than the species' `max_weight_ratio` (1–1000; empty: no check) need
@@ -135,7 +135,11 @@ Both are asked only of the operations that bring fish in (farm/models/stock.py:2
   - Mixing exactly at the limit is allowed. Over the limit counts.
   - The weights compared are the lots' measured averages, or the feeding estimate where feed was credited since.
 
-Both are asked of every later day too: a backdated stocking before a later one (farm/stock/services.py:19-27). A void asks exactly
+A third is asked of every operation that takes fish into a site or out of one (a stocking, a harvest, a delivery, a transfer or
+grading between two sites), arriving or leaving: **a listed disease** suspected or confirmed at the site (chapter 10). Its box is
+"listed_disease_ack", with Mattilsynet's permission beside it.
+
+The first two are asked of every later day too: a backdated stocking before a later one (farm/stock/services.py:19-27). A void asks exactly
 what an arrival asks of the fish it brings back, at the voided operation's own moment, whenever they leave a unit over
 its max biomass (or holding a mix), however it was without them (7-G10, since core-fixes-4): one function gives the fish
 a change brings into units, for a new operation and for a void (farm/stock/services.py `entering`), and

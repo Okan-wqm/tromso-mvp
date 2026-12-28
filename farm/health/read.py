@@ -13,14 +13,16 @@ from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
 from django.db.models.functions import Coalesce, DenseRank, TruncWeek
+from django.utils.translation import gettext as _
 
+from core import sealing
 from farm.models import Batch, HealthEvent, LiceCount, StockMovement, Tank, Treatment
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
-from farm.stock.dates import earliest_today, local_today
+from farm.stock.dates import earliest_today, local_today, shown_date
 
-from . import lice
+from . import diseases, lice
 
 STAGES = ('adult_females', 'mobile', 'attached')
 ZERO = Decimal(0)
@@ -231,6 +233,48 @@ def open_events(units):
             if concerns(named, unit.pk):
                 found[unit.pk].append(event)
     return found
+
+
+def stopping_movements(site_ids, day):
+    """[HealthEvent] of the sites whose fish stay where they are on `day` (LAW-3; dyrehelseforskriften § 9 and § 12): the
+    live events of a disease that stops movements (diseases.STOPS_MOVEMENTS), suspected or confirmed on that day or
+    before and not closed by it. THE one reader of it, for every write that takes fish into a site or out of one: read
+    as the system, since such a disease binds whoever moves the fish (`movement_warning` says it as they may read it).
+    The whole site, whichever units the event names (whether § 9 means the units alone is Mattilsynet's to say)."""
+    if not site_ids:
+        return []
+    with sealing.system('a listed disease at a site stops its fish, whoever moves them'):
+        return list(HealthEvent.objects.filter(site_id__in=site_ids, diagnosis__in=diseases.STOPS_MOVEMENTS, date__lte=day)
+                    .filter(Q(closed_on__isnull=True) | Q(closed_on__gt=day)).select_related('site')
+                    .order_by('site__name', 'date', 'pk'))
+
+
+def movement_warnings(units, user):
+    """[what `movement_warning` says] of the sites of `units` today, as `user` may read them: what a dialog that moves fish
+    says before anybody has moved them. Each site by its own day, so a query per day the sites are on (one, as a rule)."""
+    by_day = defaultdict(set)
+    for unit in units:
+        if unit.production_department.site_id is not None:
+            by_day[local_today(unit)].add(unit.production_department.site_id)
+    with sealing.as_viewer(user):
+        return [movement_warning(event) for day, sites in sorted(by_day.items()) for event in stopping_movements(sites, day)]
+
+
+def movement_warning(event):
+    """What such an event says to who moves the fish; of one they may not read, the site and the rule alone (the
+    sentences of a store of words: core.audit.sealed names the event)."""
+    sealing.name(HealthEvent, [event.pk])
+    params = {'site': event.site.name, 'date': shown_date(event.date)}
+    if event.pk in sealing.hidden_among(HealthEvent, [event.pk]):
+        what = _('A listed disease is suspected or confirmed at %(site)s.') % params
+    elif event.confirmation == HealthEvent.Confirmation.CONFIRMED:
+        what = _('%(disease)s is confirmed at %(site)s (health event of %(date)s).') % {
+            **params, 'disease': event.get_diagnosis_display()}
+    else:
+        what = _('%(disease)s is suspected at %(site)s (health event of %(date)s).') % {
+            **params, 'disease': event.get_diagnosis_display()}
+    return f'{what} ' + _('No fish may be taken out of the site or into it, nor slaughtered, until Mattilsynet has ruled the '
+                          'disease out or allowed it (dyrehelseforskriften § 9 and § 12).')
 
 
 def running(treatment):

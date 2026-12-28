@@ -85,7 +85,7 @@ from farm.models.handling import KIND_OF_OPERATION, AcknowledgedWarning
 from farm.models.harvest import FULFILLED_BY, NOT_FOR_FOOD, HarvestPurpose
 from farm.models.stock import (
     ARRIVAL_STATUSES, CLEANER_CULL_REASONS, PRODUCTION_CULL_REASONS, PROVENANCE_OF_ORIGIN, REASONS, AdjustmentReason,
-    CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason, WeightSource,
+    MOVING_OPERATIONS, CullReason, MedicineBefore, MovementKind, OperationKind, TransferReason, WeightSource,
 )
 from farm.models.tank import NEEDS_NO_FISH, on_a_site
 from farm.templatetags.stock import number, times
@@ -301,7 +301,8 @@ def _already(token):
 
 def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False, token=None, new_batch=None,
             handling_ack=None, harvest=None, plan_item=None, health_event=None, escape=None, delivery=None,
-            withdrawal_ack=None, opening=None, large_count_ack=False):
+            withdrawal_ack=None, opening=None, large_count_ack=False, listed_disease_ack=False,
+            mattilsynet_permission=''):
     """Writes an operation and its lines (see the module's docstring); returns the operation. A harvest is
     checked for a medicine withdrawal, and a harvest, transfer or grading for the fast, first (`handling_ack` is the
     fingerprint of the warnings the person went on past); a harvest writes its record (`harvest`: its
@@ -310,7 +311,9 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
     its `delivery` record, the way a harvest writes its own; an opening balance (a stocking) its `opening` record.
     `ack` and `size_mix_ack` are the person's ticks of the two questions of step 5 (above the max biomass, batches of
     different sizes): a tick not needed is not stored; `large_count_ack`, of a recount that finds more than a tenth of
-    the book (`_check_count_corrections`). A count adjustment is an escape with its record or a count correction without
+    the book (`_check_count_corrections`); `listed_disease_ack`, of fish taken into a site or out of one where a listed
+    disease is suspected or confirmed (`_listed_disease`), with Mattilsynet's permission as the person gave it. A count
+    adjustment is an escape with its record or a count correction without
     one, never anything else (`_check_adjustment`)."""
     _check_adjustment(kind, entries, escape)
     with transaction.atomic():
@@ -324,7 +327,12 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         _check_static(kind, day, entries, batches, units, new_batch, opening, sites)
         if health_event is not None:
             _check_event(health_event, day, units.values())
+        diseased = _listed_disease(kind, day, entries, units, opening)
+        with sealing.as_viewer(user):
+            stopped = [health_read.movement_warning(event) for event in diseased]
         assessment = _handling(user, kind, day, entries, batches, units, handling_ack, plan_item, harvest)
+        if stopped and not listed_disease_ack:
+            raise ValidationError({'listed_disease_ack': stopped})
 
         def write(batches):
             before = read.unit_counts(list(units))
@@ -337,8 +345,10 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 batches[batch.pk] = batch
                 for entry in entries:
                     entry.batch = batch
-            operation = StockOperation.objects.create(kind=kind, date=day, notes=notes, health_event=health_event,
-                                                      created_by=user, updated_by=user)
+            operation = StockOperation.objects.create(
+                kind=kind, date=day, notes=notes, health_event=health_event, listed_disease_ack=bool(stopped),
+                mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', created_by=user,
+                updated_by=user)
             if token is not None:
                 EntryKey.note(token, operation)
             # every weighing line says how it was measured: by hand unless the entry names another source
@@ -395,7 +405,7 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 record.save()
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
-            _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large)
+            _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, diseased=diseased)
             if plan_item is not None:
                 _fulfil(user, plan_item, operation, entries)
             _follow_status(user, units, before)
@@ -406,6 +416,19 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
         return withdrawal.guarded(user, set(batches) | sharing, earliest_today(units.values()),
                                   lambda: write(batches), seen=withdrawal_ack,
                                   exclude_operation=lambda operation: operation.pk, combining=True)
+
+
+def _listed_disease(kind, day, entries, units, opening=None):
+    """The health events that stop this operation's fish (LAW-3; farm.health.read.stopping_movements): of a site its fish
+    are taken out of (a harvest, whatever it is for, and a delivery; a move to another site) or into (a stocking; the
+    same move). A move inside one site takes no fish out of it, and an opening balance is of fish already there."""
+    if kind not in MOVING_OPERATIONS or opening is not None:
+        return []
+    left, reached = ({units[entry.unit.pk].production_department.site_id for entry in entries if sign * entry.count_delta > 0}
+                     for sign in (-1, 1))
+    sites = left | reached if kind in (OperationKind.INPUT, OperationKind.HARVEST, OperationKind.DELIVERY) else (
+        left ^ reached)
+    return health_read.stopping_movements(sites, day)
 
 
 def _handling(user, kind, day, entries, batches, units, seen, plan_item=None, harvest=None):
@@ -1055,11 +1078,12 @@ def label(operation, lines=None):
     return f'{head}{units}{tail}'
 
 
-def _log(user, action, operation, assessment=None, large_count=False):
+def _log(user, action, operation, assessment=None, large_count=False, diseased=()):
     """The operation's activity-log entry: what, when, its lines, where a harvest went, and the handling
     warnings the person went on past, which make the entry critical; an opening balance (a carve-out from the correction
     window) is critical too, with its source document and the real stocking date, and a recount that found more than a
-    tenth of the book (`large_count`, ticked)."""
+    tenth of the book (`large_count`, ticked), and one of fish a listed disease stops (`diseased`: its health events, gone
+    past), with Mattilsynet's permission or that none was given."""
     lines = list(operation.movements.select_related('unit', 'batch'))
     with audit.source_language():
         names = ['kind', 'date', 'notes', *(['over_capacity_ack'] if operation.over_capacity_ack else []),
@@ -1080,7 +1104,12 @@ def _log(user, action, operation, assessment=None, large_count=False):
             changes[str(_('Stocked on'))] = [None, lines[0].batch.input_date.isoformat()]
         if large_count:
             changes[str(_('Count correction above a tenth of the book acknowledged'))] = [None, str(_('Yes'))]
-        critical = (assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
+        if diseased:
+            changes[str(_('Moved although a listed disease is suspected or confirmed'))] = [
+                None, audit.sealed(lambda: ' '.join(health_read.movement_warning(event) for event in diseased))]
+            changes[str(_('Mattilsynet’s permission'))] = [None, operation.mattilsynet_permission or str(_('None given'))]
+        critical = ((assessment is not None and bool(assessment.warnings)) or operation.opening is not None or large_count
+                    or bool(diseased))
         if assessment is not None and assessment.warnings:
             # stored with the records the words name, said to each reader when read (core.audit.sealed, B1)
             changes[str(_('Handling warnings acknowledged'))] = [None, audit.sealed(lambda: ' '.join(assessment.messages()))]
@@ -1128,7 +1157,7 @@ def record_input(user, **fields):
 
 def _input(user, *, species, input_stage, origin, day, lines, supplier=None, supplier_batch_ref='',
                  strain='', name='', expected_harvest_date=None, notes='', provenance='', year_class=None, ack=False,
-                 size_mix_ack=False, token=None, withdrawal_ack=None, stocked_on=None, opening=None,
+                 size_mix_ack=False, token=None, withdrawal_ack=None, stocked_on=None, opening=None, disease=None,
                  medicine_before='', medicine_given=None, medicine_last_day=None, medicine_prescription=''):
     """A new batch stocked into one or several units: `lines` = [(unit, fish, average weight in g)].
     The batch has no count of its own: its input lines are the count (STK-05). Its provenance is the origin's when
@@ -1151,7 +1180,7 @@ def _input(user, *, species, input_stage, origin, day, lines, supplier=None, sup
                      input_date=stocked_on, given={'medicine': medicine_given, 'last_day': medicine_last_day,
                                                    'prescription_ref': medicine_prescription})
     return _commit(user, OperationKind.INPUT, day, entries, withdrawal_ack=withdrawal_ack, ack=ack,
-                   size_mix_ack=size_mix_ack, token=token, new_batch=batch, opening=opening)
+                   size_mix_ack=size_mix_ack, token=token, new_batch=batch, opening=opening, **(disease or {}))
 
 
 # Who may read stock operations, record them and void them (the pages and the readers ask the same). Every public writer below
@@ -1330,7 +1359,7 @@ def _destinations(source, units):
 
 
 def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=False, size_mix_ack=False,
-                    handling_ack=None, plan_item=None, token=None, withdrawal_ack=None):
+                    handling_ack=None, plan_item=None, token=None, withdrawal_ack=None, disease=None):
     """Fish of one batch moved out of `source` into one or several units: `legs` = [(unit, fish)]. A
     split is a transfer into several. Each leg is a pair of lines, out of the source and into its unit,
     whose fish add up to 0; the fish leave at the batch's average in the source and arrive with exactly
@@ -1343,11 +1372,12 @@ def record_transfer(user, *, source, batch, day, legs, reason, notes='', ack=Fal
         entries.append(Entry(source, batch, MovementKind.TRANSFER_OUT, -count, pair=pair, reason=reason))
         entries.append(Entry(unit, batch, MovementKind.TRANSFER_IN, count, pair=pair))
     return _commit(user, OperationKind.TRANSFER, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
-                   size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack, plan_item=plan_item)
+                   size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack, plan_item=plan_item,
+                   **(disease or {}))
 
 
 def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=None, notes='', ack=False,
-                   size_mix_ack=False, handling_ack=None, token=None, withdrawal_ack=None):
+                   size_mix_ack=False, handling_ack=None, token=None, withdrawal_ack=None, disease=None):
     """The fish of one batch in `source` graded by size: `outputs` = [(unit, fish, measured average in g,
     size class)], each moved with its measured weight. A grading weighs the whole lot: the fish that stay
     in the source get their own measured average (required when any stay), so the outputs never take
@@ -1375,12 +1405,12 @@ def record_grading(user, *, source, batch, day, outputs, remainder_avg_weight_g=
             entries.append(Entry(source, batch, MovementKind.WEIGHING, 0,
                                  avg_weight_g=_quantize(remainder_avg_weight_g)))
         return _commit(user, OperationKind.GRADING, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, ack=ack,
-                       size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack)
+                       size_mix_ack=size_mix_ack, token=token, handling_ack=handling_ack, **(disease or {}))
 
 
 def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facility, transport=None, vessel='',
                    everything=False, notes='', handling_ack=None, plan_item=None, token=None, withdrawal_ack=None,
-                   purpose=HarvestPurpose.FOOD, loss_reason=''):
+                   purpose=HarvestPurpose.FOOD, loss_reason='', disease=None):
     """Fish harvested: their count and their round (live) kilos as weighed, a fact of their own beside the
     book. The book loses the fish at the batch's average in the unit, and the last fish take whatever it
     holds, so a harvest is never refused for weighing more than the book says (the source's STK-29); the
@@ -1413,7 +1443,7 @@ def record_harvest(user, *, unit, batch, day, count, measured_weight_kg, facilit
                                  reason=AdjustmentReason.UNACCOUNTED_LOSS))
         entries.append(Entry(unit, batch, MovementKind.HARVEST, -count, measured_weight_kg=measured_weight_kg))
         return _commit(user, OperationKind.HARVEST, day, entries, withdrawal_ack=withdrawal_ack, notes=notes, token=token,
-                       handling_ack=handling_ack, plan_item=plan_item,
+                       handling_ack=handling_ack, plan_item=plan_item, **(disease or {}),
                        harvest={'facility': facility, 'transport': transport, 'vessel': vessel.strip(),
                                 'purpose': purpose, 'loss_reason': loss_reason})
 
@@ -1463,7 +1493,7 @@ def record_count_correction(user, *, unit, batch, day, count_delta, reason, ack=
 
 
 def record_delivery(user, *, unit, batch, day, count, destination, destination_site_number=None,
-                    measured_weight_kg=None, handling_ack=None, notes='', token=None, withdrawal_ack=None):
+                    measured_weight_kg=None, handling_ack=None, notes='', token=None, withdrawal_ack=None, disease=None):
     """Live fish delivered out of the company, to `destination` (a customer, with the receiving site's lokalitetsnummer
     when it has one): they leave at the batch's average in the unit, their weighed kilos kept beside the book as a harvest's
     are. Moving fish alive is a transport, so the handling check runs its fast (too short a fast); fish sold alive may be
@@ -1475,7 +1505,8 @@ def record_delivery(user, *, unit, batch, day, count, destination, destination_s
     _positive(count)
     entry = Entry(unit, batch, MovementKind.DELIVERY, -count, measured_weight_kg=measured_weight_kg)
     return _commit(user, OperationKind.DELIVERY, day, [entry], withdrawal_ack=withdrawal_ack, notes=notes, token=token, handling_ack=handling_ack,
-                   delivery={'destination': destination.strip(), 'destination_site_number': destination_site_number})
+                   delivery={'destination': destination.strip(), 'destination_site_number': destination_site_number},
+                   **(disease or {}))
 
 
 def void(user, operation, reason, withdrawal_ack=None, ack=False, size_mix_ack=False):

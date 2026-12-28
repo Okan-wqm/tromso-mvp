@@ -113,6 +113,10 @@ All under Operations › Health (config/navigation.py:128-132).
 - A listed disease is notified to Mattilsynet at once, on suspicion (dyrehelseforskriften § 7); sea lice are the
   exception, reported weekly (farm/health/diseases.py:1-15). That Mattilsynet was told is the filing of a notice, not a
   field of the event (farm/health/notices.py:1-13).
+- While a listed disease (the EU list or category F, sea lice left out) is suspected or confirmed at a site and its event is
+  open, fish are not taken out of the site or into it, nor slaughtered, without Mattilsynet's permission (dyrehelseforskriften
+  § 9 and § 12). The dialogs that move fish say it when they open; the save asks for a tick and the permission, stores both and
+  logs them as critical. It never refuses (LAW-3; farm/health/read.py `stopping_movements`, farm/tests/test_listed_disease.py).
 - Two people on one event: the save from the form opened before is refused (the shared edit page's version check)
   (core/crud.py:1079-1094, 1104-1117).
 - **An event of a unit on a day its writer may not read is refused**, first, before anything else is said: "A unit of

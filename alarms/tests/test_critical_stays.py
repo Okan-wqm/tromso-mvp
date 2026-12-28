@@ -64,11 +64,11 @@ class OpenCriticalCase(SilentOxygenCase):
     def take_out(self, seconds=40):
         bindings.unbind(self.user, self.probe, self.at(seconds))
 
-    def never_sending(self, code='PROBE-X', seconds=40, **fields):
+    def never_sending(self, code='PROBE-X', seconds=40, role='primary', **fields):
         """A probe bound at T-02 that never sends a value."""
         device = make_device(self.connection, self.format, self.bergen, code=code)
         bindings.move(self.user, make_channel(device, CODE, code='O2', **fields), point=point_of(self.t2),
-                      at=self.at(seconds))
+                      at=self.at(seconds), role=role)
 
     def replace(self, **fields):
         self.take_out()
@@ -101,9 +101,9 @@ CHANGES = [
     ('replaced by a probe that never sends', None, OpenCriticalCase.replace),
     ('replaced by a probe that never sends, one message an hour', None,
      lambda case: case.replace(heartbeat_s=3600)),
-    ('a probe that never sends bound where none was', lambda case: case.channel(state='retired'),
+    ('a probe that never sends bound where none was', lambda case: case.take_out(-1),
      OpenCriticalCase.never_sending),
-    ('a probe that never sends bound beside the silent one', None, OpenCriticalCase.never_sending),
+    ('a probe that never sends bound beside the silent one', None, lambda case: case.never_sending(role='backup')),
     ('the freshness made longer than the silence', None, lambda case: case.channel(heartbeat_s=86400)),
 ]
 
@@ -190,4 +190,6 @@ class RaisedRuleTests(OpenCriticalCase):
         self.assertEqual(self.open(), [('sensor_rule', 'critical')])
         self.send(self.probe, 9.0, self.at(3))
         self.pass_at(4)
+        self.assertEqual(self.open(), [('sensor_rule', 'critical')])
+        self.pass_at(34)                                                # over for the warning's off-delay (30 s)
         self.assertEqual(self.open(), [])

@@ -1,12 +1,15 @@
 from django.apps import apps
 from django.contrib import admin, messages
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from . import softdelete
 from .models import AuditedModel
+from .signin import Held
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -78,3 +81,19 @@ admin.site.unregister([User, Group])
 
 # The platform owner's settings: a row a restore left deleted comes back here.
 register_audited('core')
+
+
+def change_password(request, extra_context=None):
+    """The admin site's own "Change password" leads to the platform's page, the one that writes it to the activity log
+    (core.views.ChangePasswordView)."""
+    return redirect('password_change')
+
+
+admin.site.password_change = change_password
+
+
+class AdminSignInForm(Held, AdminAuthenticationForm):
+    """The admin site's own sign-in holds as the console's does (core.signin): one count for both."""
+
+
+admin.site.login_form = AdminSignInForm

@@ -2,6 +2,7 @@ import re
 from datetime import date, datetime, time, timedelta, timezone as utc
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.test import SimpleTestCase
@@ -424,6 +425,32 @@ class BoardTests(PeopleTestCase):
         self.assertIn('Everyone clocked in, all teams', page)
         self.assertNotIn('Bravo', page)
         self.assertNotIn('Charlie', page)
+
+    def test_each_sites_people_are_counted_with_one_site_or_more_and_one_site_is_not_said_twice(self):
+        """COR-11: with people on one site only the count per site was left out, and the company's overview, which has more
+        sites, showed a dash at the site they were on and at the others."""
+        from config import company, company_props
+        root = get_user_model().objects.create_superuser('root', 'root@example.com', 'x')
+        annex = Site.objects.create(name='Annex', code='AN', timezone='UTC')
+
+        def said():
+            found = company.overview(root, at(10))
+            tile = next(tile for tile in company_props._tiles(root, found, at(10)) if tile['key'] == 'on_site')
+            return {row['site'].name: row['on_site'] for row in found['sites']['rows']}, tile['figure'], tile['sub2']
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 0}, '0', None))
+        punch(self.in_a, at(7))
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 1}, '1', None))
+        punch(self.in_fin, at(7))
+        self.assertEqual(said(), ({'Annex': 0, 'Bergen': 2}, '2', None))
+        there = employee('E-90', 'Annexen')
+        place(there, ProductionDepartment.objects.create(site=annex, name='Hall', code='AN-H'))
+        punch(there, at(8))
+        self.assertEqual(said(), ({'Annex': 1, 'Bergen': 2}, '3', 'Annex 1 · Bergen 2'))
+
+    def test_a_person_placed_nowhere_is_said_beside_the_figure(self):
+        punch(employee('E-91', 'Nowhere'), at(8))
+        board = read.board(self.lead, at(10))
+        self.assertEqual((board.on_site, board.split_sites), (1, (('Not placed', 1),)))
 
     def test_a_clock_in_open_for_days_is_listed_never_dropped(self):
         """A stretch left open is read whatever its age (closed ones from two days back): past the limit of Scheduling

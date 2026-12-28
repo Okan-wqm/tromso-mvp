@@ -204,7 +204,7 @@ closing in steps (the same ends and floors as at once, a run stopped with days l
 ## What it does not cover
 
 - **The fish.** The alarm worker runs on every server and raises the alarms on the pages; no notification transport
-  is connected yet (the mobile app's push comes later: `ALARM_TRANSPORTS`), so nobody is told by the console. Until a
-  transport is connected and tested, and the dead man (`ALARM_DEADMAN_URL`) set, the console is a monitoring and record
-  system only, and the site's own alarms are the alarms ([GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md)).
+  is connected yet (the mobile app's push comes later: `ALARM_TRANSPORTS`), so nobody is told by the console. Until the
+  app's push is connected and tested, and the dead man (`ALARM_DEADMAN_URL`) set, the console does not go into the field
+  (the owner, 2026-12-28; [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md)).
 - A wrong value that looks right: the integrity commands (`check_stock`, `check_inventory`, ...) are run by a person.

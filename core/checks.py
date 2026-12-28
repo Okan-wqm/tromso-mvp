@@ -196,7 +196,7 @@ def production_settings(app_configs, **kwargs):
         found.append(Error(
             'DJANGO_ALLOWED_HOSTS holds "*": the server would answer to any host name.',
             hint='Set DJANGO_ALLOWED_HOSTS to the host names people open the console at, comma separated.',
-            id='core.E007'))
+            id='core.E012'))
     plain = [origin for origin in settings.CSRF_TRUSTED_ORIGINS
              if urlsplit(origin).scheme != 'https' or '*' in origin]
     if plain:
@@ -414,4 +414,4 @@ def invalid_indexes(app_configs, **kwargs):
         f'stops at "already exists".',
         hint=' '.join(f'DROP INDEX {"" if partitioned else "CONCURRENTLY "}IF EXISTS {name};'
                       for name, partitioned in found)
-        + ' Then run the release again (docs/ops/upgrade.md, When it fails).', id='core.W006')]
+        + ' Then run the release again (docs/ops/upgrade.md, When it fails).', id='core.W008')]

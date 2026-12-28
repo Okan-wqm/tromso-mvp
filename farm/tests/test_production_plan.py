@@ -189,7 +189,8 @@ class GrowthPlanTests(PlanTestCase):
         # no fish die: the economic FCR (feed ÷ biomass gained: 622.709 kg − 608 kg = 14.709 kg) is the FCR on feed given
         self.assertEqual((found.curve.feed_kg, found.curve.eaten_kg, found.curve.fcr_on_feed_given,
                           found.curve.economic_fcr), (D('18.38630912'), D('14.709047296'), D('1.25'), D('1.25')))
-        self.assertIn(f'date={self.day(-2).isoformat()}', self.row()['plan_harvest_url'])
+        # fed yesterday: their fast is over a day after the target's, and Plan harvest offers the later of the two (11-G5)
+        self.assertIn(f'date={self.day(-3).isoformat()}', self.row()['plan_harvest_url'])
         for look in ('classic', 'next'):
             page = self.client.get(reverse('farm:productionplan_list'), {'ui': look})
             said = page.content.decode() if look == 'classic' else str(props_of(page.content.decode(), 'list-page'))
@@ -598,6 +599,22 @@ class TemperatureProfileTests(PlanTestCase):
         self.assertIn('on the temperature profile Hall A',
                       ' '.join(self.client.get(reverse('farm:productionplan_list'), {'ui': 'classic'})
                                .context['objects'][0]['forecast_said']['lines']))
+
+    def test_the_file_for_a_spreadsheet_of_the_readers_language(self):
+        """HRP-C4: the same days with a comma for the decimals and a semicolon between the cells, in Norwegian and Turkish."""
+        plain = self.file(unit=self.t1)
+        for language in ('nb', 'tr'):
+            response = self.client.get(self.growth_url(self.t1), {'format': 'excel'}, headers={'accept-language': language})
+            rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig')), delimiter=';'))
+            self.assertEqual([[cell.replace(',', '.') for cell in row] for row in rows], plain)
+            self.assertEqual(rows[1][1], '40,0000')
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(self.growth_url(self.t1), {'ui': look}), 'format=excel')
+
+    def test_a_profiles_name_is_no_formula_in_the_file(self):
+        """HRP-C5: the temperature's source is the profile's name, as somebody typed it."""
+        self.assign_profile(self.profile_through_its_pages('=HYPERLINK("http://x")', [('0', '10'), ('100', '12')]), unit=self.t1)
+        self.assertEqual({row[12] for row in self.file(unit=self.t1)[3:]}, {'\'=HYPERLINK("http://x")'})
 
     def test_without_a_profile_or_a_measured_temperature_the_ration_is_read_at_a_stand_in(self):
         # The owner, 2026-12-01 (REVIEW-3 P3-2): T-02, 4,000 fish of 60 g, no water sample and no profile yet. The
@@ -1117,8 +1134,8 @@ class ReviewOneTests(PlanTestCase):
         self.assertTrue(statements <= {'SELECT', 'SAVEPOINT', 'RELEASE'}, statements)
         self.assertEqual(sorted(found), sorted([
             'unit_id', 'unit', 'batch_id', 'batch', 'start_day', 'start_weight_g', 'start_fish', 'horizon_days',
-            'as_recorded', 'target_g', 'target_day', 'why', 'feed_kg', 'eaten_kg', 'uneaten_kg', 'fcr_on_feed_given',
-            'economic_fcr', 'protocols', 'temperature_profiles', 'temperature_held_c', 'history_from', 'days', 'measured']))
+            'as_recorded', 'target_g', 'target_day', 'why', 'planned_departures', 'feed_kg', 'eaten_kg', 'uneaten_kg',
+            'fcr_on_feed_given', 'economic_fcr', 'protocols', 'temperature_profiles', 'temperature_held_c', 'history_from', 'days', 'measured']))
         self.assertEqual(sorted(found['days'][0]), sorted([
             'day', 'weight_g', 'fish', 'biomass_kg', 'feed_kg', 'eaten_kg', 'uneaten_kg', 'growth_kg',
             'feed_to_date_kg', 'fcr', 'uneaten_pct', 'temperature_c', 'temperature_source', 'fasting']))

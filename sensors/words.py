@@ -30,10 +30,26 @@ _said = lazy(lambda text: str(text).replace('%%', '%'), str)
 WORDS = {name.lower(): _said(value) for name, value in dict(globals()).items() if name.isupper() and name != 'WORDS'}
 
 
+def fresh_short(channel):
+    """'' or why the channel's freshness is too short for how its device sends: less than two of the device's intervals,
+    or than its heartbeat and one interval. A value is stored a heartbeat apart at the least and one interval late, so a
+    message that comes in time is then already "no recent data", and its alarm opens and closes over and over."""
+    from django.utils import formats
+    from django.utils.translation import gettext
+    every = channel.device.expected_interval_s
+    enough = max(2 * every, channel.heartbeat_s + every)
+    if channel.fresh_s >= enough:
+        return ''
+    return gettext('A value is fresh for %(seconds)s seconds only, and this device’s next one may come after %(enough)s: '
+                   'values that arrive in time will show as “no recent data”, and an alarm on it will come and go. More '
+                   'heartbeats (3 is the usual) or a longer heartbeat avoid it.') % {
+        'seconds': formats.localize(channel.fresh_s), 'enough': formats.localize(enough)}
+
+
 def fresh_for(channel):
     """How long a channel's value stays fresh, on its Storing tab."""
     from django.utils import formats
     from django.utils.translation import gettext
     return gettext('Channel number %(number)s. A value is fresh for %(heartbeats)s heartbeats: %(seconds)s seconds.') % {
         'number': formats.localize(channel.channel_no), 'heartbeats': formats.localize(channel.fresh_heartbeats),
-        'seconds': formats.localize(channel.fresh_s)}
+        'seconds': formats.localize(channel.heartbeat_s * channel.fresh_heartbeats)}     # of the form's own two values

@@ -9,7 +9,8 @@ from . import access, accountmail, navigation
 from .crud import TabbedForm, tab_fields
 from .language import account_language, save_account_language
 from .models import PlatformSettings
-from .people import username_problem
+from .people import refuse_same_name, username_problem
+from .signin import Held
 
 User = get_user_model()
 
@@ -65,8 +66,13 @@ class RoleForm(TabbedForm):
         # Only what the matrix offers: saving the role sets exactly the ticked boxes.
         self.fields['permissions'].queryset = access.permissions()
 
+    # the database's own refusals of a second one, for two saved at once (core.crud.constraint_error)
+    unique_indexes = {'auth_group_name_key': 'name', 'uniq_auth_group_name_folded': 'name'}
+
     def clean_name(self):
-        return self.cleaned_data['name'].strip()
+        name = self.cleaned_data['name'].strip()
+        refuse_same_name(self, 'name', name)
+        return name
 
     def clean_permissions(self):
         names = access.implied(access.perm_name(permission) for permission in self.cleaned_data['permissions'])
@@ -118,6 +124,8 @@ class UserForm(TabbedForm):
             # A new person has no password until they set one through the invitation link.
             self.instance.set_unusable_password()
 
+    unique_indexes = {'auth_user_username_key': 'username', 'uniq_auth_user_username_folded': 'username'}
+
     def _save_m2m(self):
         super()._save_m2m()
         save_account_language(self.instance, self.cleaned_data['language'])
@@ -135,6 +143,7 @@ class UserForm(TabbedForm):
         problem = username_problem(username)
         if problem:
             raise ValidationError(problem)
+        refuse_same_name(self, 'username', username)
         return username
 
     def clean_is_active(self):
@@ -158,6 +167,10 @@ class PasswordResetForm(auth_forms.PasswordResetForm):
         accountmail.reset_later(self.cleaned_data['email'])
 
 
+class SignInForm(Held, auth_forms.AuthenticationForm):
+    """The console's sign-in, with the wait after wrong passwords (core.signin)."""
+
+
 PLATFORM_TABS = [
     ('records', _('Records'), ['correction_window_days', 'second_approval_withdrawal', 'unknown_withdrawal_days']),
     ('clocks', _('Clocks'), ['clock_tolerance_seconds']),
@@ -168,6 +181,7 @@ PLATFORM_TABS = [
     ('feed_plan', _('Feed plan'), ['feed_plan_margin_days', 'feed_plan_default_days', 'feed_plan_warning_days',
                                    'feed_plan_order_margin_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
+    ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
 ]
 
 
@@ -250,4 +264,13 @@ class PlatformSettingsForm(TabbedForm):
                                              'set another.'),
             'expiry_warning_days': _('The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this '
                                      'many days before its expiry date. 1 to 366; 30 until you set another.'),
+            'signin_tries': _('After this many wrong passwords for one username the next try has to wait. A browser the '
+                              'person has signed in on before counts its own tries, so nobody else can keep them out of '
+                              'it. 1 to 20; 5 until you set another.'),
+            'signin_wait_seconds': _('How long the first wait is; each wrong password after it doubles the wait. The '
+                                     'right password clears the count. 5 to 900; 30 until you set another.'),
+            'signin_wait_max_minutes': _('The wait never grows past this. 1 to 60; 15 until you set another.'),
+            'signin_log_days': _('How long it is kept who signed in, was refused or signed out, and when (Users › the '
+                                 'person › Sign-in). Older rows are deleted every day and do not come back. 30 to 1095; '
+                                 '365 until you set another.'),
         }

@@ -14,6 +14,7 @@ from django.urls import reverse
 from core.island_props import props_of
 from core.test_world import MOMENT, world
 from core.testing import DialogPages, FrozenClock, LookPages
+from farm.models import Site
 
 from .. import due
 from ..models import DueClosure, OutsideDutyDone
@@ -35,7 +36,6 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
     def setUpTestData(cls):
         cls.admin = get_user_model().objects.create_superuser('test.admin', 'test.admin@example.com', 'x')
         world(cls.admin, Client())
-        from farm.models import Site
         Site.objects.update(production_form='matfisk', reports_from=MOMENT.date() - timedelta(days=30))
 
     def setUp(self):
@@ -47,8 +47,14 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
         row = next(row for row in due.due().rows if row.period)
         return row, f"{reverse('reports:due_close')}?{urlencode(row.start_query)}"
 
+    def owe_duties(self):
+        """Both sites report from the start of the year: a duty is owed from the reports-from date on (D3), and the year's
+        duties were due on 1 October."""
+        Site.objects.update(reports_from=MOMENT.date().replace(month=1, day=1))
+
     def duty(self):
         """An annual duty a site owes and nobody recorded yet (its Record as done) and its address."""
+        self.owe_duties()
         line = next(line for line in due.due().duties if line.done is None)
         return line, f"{reverse('reports:duty_done')}?{urlencode({'duty': line.duty.code, 'site': line.site.pk, 'year': line.year})}"
 
@@ -89,6 +95,7 @@ class ReportPagesNextTests(DialogPages, LookPages, FrozenClock, TestCase):
                                                                                     'TEST-9'))
 
     def test_the_duties_outside_this_system_are_plates_saying_everything_in_three_languages(self):
+        self.owe_duties()
         self.assertTrue(due.due().duties, 'the test world owes an annual duty')
         for language in LANGUAGES:
             with self.subTest(language=language):

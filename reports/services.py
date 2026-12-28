@@ -1,8 +1,8 @@
 """The two acts on a report that are not edits of its form: recording that it was filed, which freezes its content,
 and starting a correction of a filed one. Each locks the report, checks it, writes and logs in one transaction."""
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import transaction
-from django.utils import timezone
+from django.db import IntegrityError, transaction
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
 from core import access, audit
@@ -12,9 +12,9 @@ from farm.models.species import SALMONID_CODES
 from core.models import AuditLog
 
 from . import compute, due, labels, periods
-from .kinds import EVENTS
+from .kinds import BY_FACILITY, EVENTS
 from .models import (
-    NARRATIVE, WITHOUT_REFERENCE, Channel, DueClosure, OpenQuestion, OutsideDutyDone, QuestionStatus, Report,
+    ASKED_AT_FILING, NARRATIVE, WITHOUT_REFERENCE, Channel, DueClosure, OpenQuestion, OutsideDutyDone, Report,
     ReportSnapshot,
 )
 
@@ -29,7 +29,7 @@ LEGACY_FORMAT = 0
 IDENTITY_LEAVES = labels.IDENTITY_LEAVES
 
 # The answers a correction starts from: the report's own (the row lists are copied too).
-CARRIED = ('contact_name', 'contact_email', 'contact_phone', *NARRATIVE, 'notes')
+CARRIED = ('contact_name', 'contact_email', 'contact_phone', *NARRATIVE, 'no_cleaner_feed', 'notes')
 ROW_LISTS = ('treatment_answers', 'resistance_suspicions', 'sensitivity_tests', 'unit_answers')
 ROW_FIELDS = {
     'treatment_answers': ('treatment_id', 'done_before_count', 'combination'),
@@ -43,14 +43,26 @@ def _refuse(message):
     raise ValidationError({NON_FIELD_ERRORS: [message]})
 
 
+def _save_once(row, constraint, said):
+    """Stores a new row of which there is one: a second person's, at the same moment, passes every check and is refused by
+    the database's `constraint`; they are told `said`, as the one who comes a moment later is (HRP-C1)."""
+    try:
+        with transaction.atomic():
+            row.save()
+    except IntegrityError as error:
+        if getattr(getattr(error.__cause__, 'diag', None), 'constraint_name', '') == constraint:
+            _refuse(said)
+        raise
+
+
 def submit(user, report, *, submitted_at, channel, reference, version, content_sha256, acknowledged=(),
            authority_id=''):
     """Records that `report` was filed (when, how, the receipt) and freezes its content as it is computed now: the content
     the person was shown, named by its hash (`content_sha256`, what the page and the print gave before the filing). Refused
-    for a stale form, a report already filed, one not ready (its problems), a time in the future, a channel with a
+    for a stale form, a report already filed, one not ready (its problems), a time in the future or before it could be filed, a channel with a
     receipt but none given, when the records now give another content than the one that was shown (a backdated
     record in between): the person looks again, and what is frozen is always what was previewed, or when the content rests
-    on a question for the authority that is still open (`acknowledged`: the numbers the person confirmed by hand), which is
+    on a question for the authority that is still open or was answered differently from what the report does (`acknowledged`: the numbers the person confirmed by hand), which is
     logged with the question's text."""
     access.require(user, CHANGE)
     with transaction.atomic():
@@ -62,8 +74,12 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
             _refuse(_('It was filed already.'))
         if submitted_at > timezone.now():
             raise ValidationError({'submitted_at': [_('The time cannot be in the future.')]})
+        _not_before_it_could_be(current, submitted_at)
         if not reference.strip() and channel not in WITHOUT_REFERENCE:
             raise ValidationError({'reference': [_('Give the receipt or reference the authority gave.')]})
+        # The fingerprint of the rows is taken before they are read: a record somebody else commits in between is then in the
+        # figures and not in it, or in neither, and the report is listed as changed; taken after, it would hide the change.
+        fingerprint = compute.fingerprint(compute.scope(current))
         result = compute.compute(current)
         # A notice given by telephone is recorded as it was told: its figures may not all be in the records yet, and
         # what is missing is kept with the filing rather than keeping the call from being recorded.
@@ -74,21 +90,21 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
         if logged:
             with audit.source_language():      # the log is English at rest, whoever records the filing
                 logged = compute.compute(current).problems
-        unconfirmed = OpenQuestion.objects.filter(code__in=result.questions, status=QuestionStatus.OPEN)
+        unconfirmed = OpenQuestion.objects.filter(code__in=result.questions, status__in=ASKED_AT_FILING)
         missing = [question for question in unconfirmed if question.code not in acknowledged]
         if missing:
             raise ValidationError({'acknowledged': [_('Open question %(code)s: %(question)s Confirm that you checked '
                                                       'this by hand before you record the filing.') % {
-                'code': question.code, 'question': question.question} for question in missing]})
+                'code': question.code, 'question': question.asked()} for question in missing]})
         digest = compute.content_hash(result.content)
         if digest != content_sha256:
             _refuse(_('The records changed after you looked at the report: review it again before you record the '
                       'filing.'))
         ReportSnapshot.objects.create(report=current, format_version=compute.FORMAT_VERSION, content=result.content,
-                                      content_sha256=digest, sources_fingerprint=compute.fingerprint(result.scope),
+                                      content_sha256=digest, sources_fingerprint=fingerprint,
                                       scope_version=compute.scope_version(current.kind))
-        current.deadline_on = compute.deadline(current)
-        current.filed_late = (periods.oslo_today(submitted_at) > current.deadline_on) if current.deadline_on else False
+        current.deadline_on, current.filed_late = compute.lateness(current, submitted_at)
+        early = compute.before_its_end(current.kind, current.period, submitted_at)
         current.submitted_at, current.submitted_by = submitted_at, user
         current.channel, current.reference = channel, reference.strip()
         current.authority_id = authority_id.strip()
@@ -103,16 +119,30 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
                 str(Report._meta.get_field('reference').verbose_name): [None, current.reference or None],
                 str(Report._meta.get_field('authority_id').verbose_name): [None, current.authority_id or None],
                 str(_('Content hash')): [None, digest],
-                str(Report._meta.get_field('deadline_on').verbose_name): [None, current.deadline_on and
-                                                                            current.deadline_on.isoformat()],
-                str(Report._meta.get_field('filed_late').verbose_name): [None, audit.message(
-                    _('Yes') if current.filed_late else _('No'))],
+                **({} if current.corrects_id else {
+                    str(Report._meta.get_field('deadline_on').verbose_name): [None, current.deadline_on and
+                                                                              current.deadline_on.isoformat()],
+                    str(Report._meta.get_field('filed_late').verbose_name): [None, audit.message(
+                        _('Yes') if current.filed_late else _('No'))]}),
+                **({str(_('Filed before the period ended')): [None, audit.message(_('Yes'))]} if early else {}),
                 **({str(_('Not ready when filed')): [None, ' '.join(logged)]} if logged else {}),
                 **({str(_('Open questions acknowledged')): [None, '; '.join(
-                    f'{question.code}: {question.question}' for question in unconfirmed)]} if unconfirmed else {}),
+                    f'{question.code}: {question.asked()}' for question in unconfirmed)]} if unconfirmed else {}),
             }
             audit.record(user, AuditLog.Action.UPDATE, current, changes, entity_type=Report._meta.verbose_name)
     return current
+
+
+def _not_before_it_could_be(report, submitted_at):
+    """Refuses a filing time before the report could be filed, by the day in Oslo: before its period began (a planned slaughter
+    is filed before its week: no first day), before the day a notice is about, or before what a correction corrects."""
+    opens = report.period.start if report.period else report.occurred_on
+    if opens and report.kind not in BY_FACILITY and periods.oslo_today(submitted_at) < opens:
+        said = (_('It cannot have been filed before its period began, %(day)s.') if report.period
+                else _('It cannot have been filed before the day it is about, %(day)s.'))
+        raise ValidationError({'submitted_at': [said % {'day': formats.date_format(opens, 'DATE_FORMAT')}]})
+    if report.corrects_id and submitted_at < report.corrects.submitted_at.replace(second=0, microsecond=0):
+        raise ValidationError({'submitted_at': [_('A correction cannot have been filed before the report it corrects.')]})
 
 
 def close_due(user, *, kind, place, period, reason):
@@ -130,7 +160,7 @@ def close_due(user, *, kind, place, period, reason):
         closure = DueClosure(kind=kind, period_start=period.start, reason=reason.strip(), closed_by=user,
                              **{'facility' if kind == 'slaughter_planned' else 'site': place})
         closure.full_clean()
-        closure.save()
+        _save_once(closure, 'uq_due_closures_period', _('This report is closed already.'))
         with audit.source_language():
             audit.record_create(user, closure, {
                 str(_('Report')): audit.message(closure.get_kind_display()), str(_('Site')): closure.site and str(closure.site),
@@ -162,7 +192,7 @@ def reopen(user, closure):
 
 def record_duty_done(user, *, duty, site, year, done_on, reference=''):
     """Records that an annual duty outside this system was done for a site and a year (not a report; nothing is sent). Refused when
-    the duty does not bind the site, or the day is in the future. Logged."""
+    the duty does not bind the site, or the day is in the future or before the duty's year opens. Logged."""
     access.require(user, CHANGE)
     from . import duties
     found = duties.BY_CODE.get(duty)
@@ -170,6 +200,9 @@ def record_duty_done(user, *, duty, site, year, done_on, reference=''):
         _refuse(_('This duty is not recorded here.'))
     if done_on > periods.oslo_today():
         raise ValidationError({'done_on': [_('The day cannot be in the future.')]})
+    if done_on < duties.opens(year):
+        raise ValidationError({'done_on': [_('The duty of %(year)s opens on %(day)s.') % {
+            'year': year, 'day': formats.date_format(duties.opens(year), 'DATE_FORMAT')}]})
     salmonids = any(batch.species.official_code in SALMONID_CODES for batch in Batch.objects.filter(
         pk__in=stock_read.batches_ever_in(Tank.all_objects.filter(production_department__site=site)
                                           .values_list('pk', flat=True))).select_related('species'))
@@ -179,7 +212,7 @@ def record_duty_done(user, *, duty, site, year, done_on, reference=''):
         record = OutsideDutyDone(duty=duty, site=site, year=year, done_on=done_on, reference=reference.strip(),
                                  recorded_by=user)
         record.full_clean()
-        record.save()
+        _save_once(record, 'uq_duties_done_year', _('This duty is recorded as done for this site and year.'))
         with audit.source_language():
             audit.record_create(user, record, {
                 str(_('Duty')): audit.message(record.get_duty_display()), str(_('Site')): str(site),

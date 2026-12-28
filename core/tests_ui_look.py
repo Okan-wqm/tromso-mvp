@@ -343,6 +343,17 @@ class StripAlarmsTests(AlarmsCase):
         listing = self.client.get(reverse('alarms:alarm_list')).content.decode()
         self.assertIn('1 unit with critical or warning water has no open alarm.', listing)
 
+    def test_a_unit_read_at_its_system_has_its_alarm_and_a_warning_never_hides_a_missing_critical(self):
+        """ALM-6: the alarm of a unit read at its system has no point, only its unit; and a unit with critical water and
+        a mere warning open about it has no alarm of that level."""
+        self.limits()
+        self.water(ph='5.5', temperature_c=9, oxygen_mg_l=10)
+        unit = {'source': 'system', 'parameter': 'looks_salted', 'opened_at': self.now, 'unit': self.t1}
+        Alarm.objects.create(severity='warning', summary='T-01 looks salted', **unit)
+        self.assertEqual(alarms_read.attention().unalarmed, 1)
+        Alarm.objects.create(**{**unit, 'source': 'water_limit', 'parameter': 'ph'}, severity='critical', summary='T-01 pH')
+        self.assertEqual(alarms_read.attention().unalarmed, 0)
+
     def test_the_alarms_page_with_an_open_alarm_does_not_say_none_is_open(self):
         self.limits()
         self.water(ph='5.5', temperature_c=9, oxygen_mg_l=10)

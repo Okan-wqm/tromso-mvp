@@ -106,7 +106,8 @@ All under Operations › Health (config/navigation.py:128-132).
   by the farm's rule when it is entered or changed (farm/forms/health.py:165-214).
 - A listed disease is notified to Mattilsynet at once, on suspicion (dyrehelseforskriften § 7); sea lice are the
   exception, reported weekly (farm/health/diseases.py:1-15). That Mattilsynet was told is the filing of a notice, not a
-  field of the event (farm/health/notices.py:1-13).
+  field of the event (farm/health/notices.py:1-13), and it was told of the diagnosis the notice names: another listed disease
+  on the same event is owed again, as a correction of that notice (HLT-1; reports/tests/test_told_diagnosis.py).
 - Two people on one event: the save from the form opened before is refused (the shared edit page's version check)
   (core/crud.py:1079-1094, 1104-1117).
 - **An event of a unit on a day its writer may not read is refused**, first, before anything else is said: "A unit of

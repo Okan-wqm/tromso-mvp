@@ -20,7 +20,7 @@ from core.sealing import SealedMixin
 from core.softdelete import held, protected
 
 from .species import Species
-from .stock import Batch, MovementKind, OperationKind, StockOperation
+from .stock import PRODUCTION_CULL_REASONS, Batch, MovementKind, OperationKind, StockOperation
 from .supplier import Supplier, SupplierLink, SupplyCategory
 from .tank import Tank
 
@@ -41,6 +41,14 @@ class HarvestPurpose(models.TextChoices):
 
 
 NOT_FOR_FOOD = (HarvestPurpose.DESTRUCTION, HarvestPurpose.ENSILAGE)
+
+# Why harvested fish did not go to food (LAW-1, HRP-3): sorted out in the slaughter process ("utkast slakteri: fisk som
+# sorteres ut i slakteprosessen og ikke går til humant konsum"), or killed for one of the reasons a production fish is
+# culled for ("avliving", with its cause). The words are the cull reasons' own.
+SLAUGHTER_REJECT = 'slaughter_reject'
+HarvestLossReason = models.TextChoices('HarvestLossReason', [
+    ('SLAUGHTER_REJECT', (SLAUGHTER_REJECT, _('Sorted out at the slaughterhouse'))),
+    *((reason.name, (reason.value, reason.label)) for reason in PRODUCTION_CULL_REASONS)], module=__name__)
 
 
 class FacilityStatus(models.TextChoices):
@@ -177,6 +185,10 @@ class HarvestRecord(models.Model):
     # Where the fish go: food unless the person said destroyed or ensilage (11-G4; farm 0065).
     purpose = models.CharField(_('Where the fish go'), max_length=12, choices=HarvestPurpose.choices,
                                default=HarvestPurpose.FOOD)
+    # Why, when it is not for food: from January 2027 they are reported as a loss with its cause (farm 0068). Empty for
+    # food, and for a harvest not for food recorded before it was asked for: the report says so, never guesses one.
+    loss_reason = models.CharField(_('Why they do not go to food'), max_length=20, blank=True,
+                                   choices=HarvestLossReason.choices)
 
     objects = LiveHarvests()
     all_objects = SealedManager()
@@ -184,8 +196,13 @@ class HarvestRecord(models.Model):
     class Meta:
         db_table = 'harvest_records'
         base_manager_name = 'all_objects'
-        constraints = [models.CheckConstraint(condition=Q(purpose__in=HarvestPurpose.values),
-                                              name='chk_harvest_records_purpose')]
+        constraints = [
+            models.CheckConstraint(condition=Q(purpose__in=HarvestPurpose.values), name='chk_harvest_records_purpose'),
+            models.CheckConstraint(
+                condition=Q(loss_reason='') | Q(loss_reason__in=HarvestLossReason.values, purpose__in=NOT_FOR_FOOD),
+                name='chk_harvest_records_loss_reason',
+                violation_error_message=_('Only fish that do not go to food have a reason why.')),
+        ]
         verbose_name = _('harvest record')
         verbose_name_plural = _('harvest records')
 
@@ -283,6 +300,9 @@ class HandlingPlanItem(AuditedModel):
     # The time of the handling on the site's clock (REVIEW-06-08 L9): its fast is counted to it; without one, to the start
     # of its day (farm.handling.fasting.handling_moment).
     time = models.TimeField(_('Time'), null=True, blank=True)
+    # The day the fish are slaughtered, when they wait in a wellboat or the slaughterhouse's pens (12a-G1); without one, the
+    # day they leave the unit. The planned-slaughter report counts the plan on it (reports.compute.slaughter.placed).
+    slaughter_on = models.DateField(_('Slaughter day'), null=True, blank=True)
     unit = models.ForeignKey(Tank, on_delete=models.DO_NOTHING, related_name='plan_items', verbose_name=_('Unit'))
     batch = models.ForeignKey(Batch, on_delete=models.PROTECT, related_name='plan_items', verbose_name=_('Batch'))
     planned_count = models.PositiveIntegerField(_('Planned fish'), null=True, blank=True,
@@ -327,6 +347,10 @@ class HandlingPlanItem(AuditedModel):
             models.CheckConstraint(condition=~Q(destination_unit=models.F('unit')),
                                    name='chk_handling_plan_items_other_unit',
                                    violation_error_message=_('The fish go to another unit.')),
+            models.CheckConstraint(
+                condition=Q(slaughter_on__isnull=True) | Q(kind=PlanKind.HARVEST, slaughter_on__gte=models.F('date')),
+                name='chk_handling_plan_items_slaughter',
+                violation_error_message=_('The fish are slaughtered on the day they leave the unit or after it.')),
             # One live item per operation: an operation fulfils one plan.
             models.UniqueConstraint(fields=['operation'], condition=Q(is_deleted=False, operation__isnull=False),
                                     name='uq_handling_plan_items_operation'),

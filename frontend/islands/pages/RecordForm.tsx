@@ -57,7 +57,7 @@ export interface RecordFormProps {
   /** the tab to open: the tab of the field whose change asked for a draft refresh (a tab with an error comes first) */
   openTab?: string | null;
   delete: { href: string; label: string } | null;
-  history: { label: string; intro: string; link: { href: string; label: string }; empty: string; critical: string;
+  history: { label: string; intro: string; link: { href: string; label: string } | null; empty: string; critical: string;
     empty_value: string; entries: Entry[] } | null;
   /** what a refused save asks first (the withdrawal guard's question), above the form's tabs */
   question?: Question | null;
@@ -94,6 +94,7 @@ export interface Question {
 export interface RowsBlock { kind: 'rows'; action: string; version: Value; save: string; question: Question | null; grid: GridPart }
 export type Block =
   | { kind: 'help'; text: string }
+  | { kind: 'heading'; text: string }
   | { kind: 'notice'; tone: 'info' | 'warning'; text: string }
   | { kind: 'status'; chip: { kind: ChipKind; text: string }; text: string }
   | { kind: 'table'; label: string; columns: ListColumn[]; rows: ListRow[]; caption?: boolean }
@@ -409,6 +410,8 @@ function BlockOf({ block, label, csrfToken, optional }: { block: Block; label: s
   switch (block.kind) {
     case 'help':
       return <p className="help">{block.text}</p>;
+    case 'heading':
+      return <h3 className="ui-form-group">{block.text}</h3>;
     case 'notice':
       // an info notice is a sentence to read (a message quoted, a fact of the dialog), never a pending state: the info
       // glyph, not neutral's hourglass; its own line breaks kept (a message of several lines)
@@ -535,7 +538,7 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
   if (history) {
     items.push({ id: 'history', label: history.label, content: (
       <>
-        <p className="help">{history.intro} <a href={history.link.href}>{history.link.label}</a></p>
+        <p className="help">{history.intro}{history.link ? <> <a href={history.link.href}>{history.link.label}</a></> : null}</p>
         {history.entries.length ? (
           <List ordered label={history.label}>
             {history.entries.map((entry) => (

@@ -14,6 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import sealing
+from farm.stock.dates import shown_date
 
 FORMAT_VERSION = 1
 
@@ -121,7 +122,7 @@ def taken_over(lines, units, batches, warnings):
             note(warnings, _('%(fish)d fish of %(batch)s in unit %(unit)s were taken over on %(date)s (an opening balance, '
                              'from %(document)s): they are counted as stock the farm already had, not as fish stocked.') % {
                 'fish': line.count, 'batch': batches[line.batch_id].code, 'unit': unit_number(units[line.unit_id]),
-                'date': line.date.isoformat(), 'document': openings[line.operation_id].document})
+                'date': shown_date(line.date), 'document': openings[line.operation_id].document})
 
 
 def identity(site, problems):

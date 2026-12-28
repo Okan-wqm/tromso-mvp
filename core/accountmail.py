@@ -72,6 +72,8 @@ INVITATION_LABEL, SENT_TO_LABEL = gettext_noop('Invitation'), gettext_noop('Sent
 REASON_LABEL, NOT_SENT = gettext_noop('Reason'), gettext_noop('Not sent')
 # A password set through a link, in the activity log (core.views.SetPasswordView): the address the link went to.
 LINK_SENT_TO_LABEL = gettext_noop('Link sent to')
+# A password the person changed themselves, signed in (core.views.ChangePasswordView): its row names no link.
+PASSWORD_CHANGED = {gettext_noop('Changed'): [None, {'msgid': gettext_noop('by the person, who typed the old one')}]}
 # What stands where an address was erased on request (core/erasure.py; docs/erasure.md, step 8): in the mail's row an
 # address that can never be one (the column holds an address), in the log the enumerated value, shown translated.
 ERASED_ADDRESS = 'erased@invalid'
@@ -626,18 +628,22 @@ def cannot_invite(user):
     return None
 
 
-def password_sets():
-    """The activity log's rows of a password set through a link, newest first, for a users queryset to read each
-    account's last one from (`with_password_set`)."""
-    return AuditLog.objects.filter(
-        action=AuditLog.Action.PASSWORD, entity_type=audit.entity_type_of(get_user_model()),
-        entity_id=Cast(OuterRef('pk'), CharField())).order_by('-created_at')
+def _password_rows(account, link=True):
+    """The activity log's rows of the passwords of `account` (an id, or a reference to one), newest first: set through a
+    link (the row names where it went), or, `link` False, changed by the person (PASSWORD_CHANGED: it names none)."""
+    rows = AuditLog.objects.filter(action=AuditLog.Action.PASSWORD, entity_type=audit.entity_type_of(get_user_model()),
+                                   entity_id=account).order_by('-created_at')
+    through_link = Q(changes__has_key=LINK_SENT_TO_LABEL)
+    return rows.filter(through_link) if link else rows.exclude(through_link)
 
 
 def with_password_set(users):
-    """`users` with when each last set a password through a link and what the log says of it."""
-    return users.annotate(password_set_at=Subquery(password_sets().values('created_at')[:1]),
-                          password_set_changes=Subquery(password_sets().values('changes')[:1]))
+    """`users` with when each last set a password through a link, what the log says of it, and when the person last changed
+    it themselves."""
+    account = Cast(OuterRef('pk'), CharField())
+    return users.annotate(password_set_at=Subquery(_password_rows(account).values('created_at')[:1]),
+                          password_set_changes=Subquery(_password_rows(account).values('changes')[:1]),
+                          password_changed_at=Subquery(_password_rows(account, link=False).values('created_at')[:1]))
 
 
 def password_set(user):
@@ -647,11 +653,20 @@ def password_set(user):
     if hasattr(user, 'password_set_at'):
         when, changes = user.password_set_at, user.password_set_changes
     else:
-        when, changes = (AuditLog.objects.filter(
-            action=AuditLog.Action.PASSWORD, entity_type=audit.entity_type_of(get_user_model()),
-            entity_id=str(user.pk)).values_list('created_at', 'changes').first() or (None, None))
+        when, changes = _password_rows(str(user.pk)).values_list('created_at', 'changes').first() or (None, None)
     found = ((changes or {}).get(LINK_SENT_TO_LABEL) or [None, ''])[1] or ''
     return when, found if isinstance(found, str) else ERASED      # the log's value where an address was: erased
+
+
+def password_changed(user):
+    """When the person last changed the password themselves, signed in (core.views.ChangePasswordView); None when they did
+    not, or set one through a link after it."""
+    if hasattr(user, 'password_changed_at'):
+        changed = user.password_changed_at
+    else:
+        changed = _password_rows(str(user.pk), link=False).values_list('created_at', flat=True).first()
+    set_at = password_set(user)[0]
+    return changed if changed is not None and (set_at is None or changed > set_at) else None
 
 
 @dataclass(frozen=True)
@@ -664,6 +679,7 @@ class Standing:
     set_at: object = None  # for PASSWORD_SET: when it was set through a link (None: not through one)
     link_address: str = ''  # and the address that link went to, when the account's is another now
     link_erased: bool = False  # ... or that this address was erased on request since (core/erasure.py)
+    changed_at: object = None  # when the person changed that password themselves since
 
     @property
     def mail_erased(self):
@@ -680,8 +696,9 @@ def standing(user):
     if user.has_usable_password():
         set_at, address = password_set(user)
         if address == ERASED:
-            return Standing(Standing.PASSWORD_SET, set_at=set_at, link_erased=True)
-        return Standing(Standing.PASSWORD_SET, set_at=set_at, link_address='' if address == user.email else address)
+            return Standing(Standing.PASSWORD_SET, set_at=set_at, link_erased=True, changed_at=password_changed(user))
+        return Standing(Standing.PASSWORD_SET, set_at=set_at, link_address='' if address == user.email else address,
+                        changed_at=password_changed(user))
     if not user.is_active:
         return Standing(Standing.INACTIVE)
     if not user.email:

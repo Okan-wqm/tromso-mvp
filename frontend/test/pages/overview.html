@@ -109,9 +109,16 @@
     
     <section class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:min-w-0 tw:items-baseline tw:sm:grid-cols-[auto_minmax(0,1fr)]" aria-labelledby="attention-title">
       <h2 id="attention-title" class="tw:m-0 tw:text-h2">Trenger oppfølging</h2>
-      <p class="ui-safety tw:m-0 tw:sm:justify-self-end"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+      <div class="tw:grid tw:gap-2 tw:min-w-0 tw:sm:justify-self-end">
+
+<p class="ui-safety" role="status"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
 </svg>
-Ingen blir varslet: kritiske verdier vises her, de sendes ikke.</p>
+Ingenting sendes ennå: push-transporten er ikke tilkoblet. Alarmene utløses og listes (Selskap › Alarmer); varslene deres venter.</p>
+<p class="notice notice-error" role="alert"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+</svg>
+Alarmene blir IKKE sjekket: ingen alarmtjeneste har kjørt her. Ingen alarm utløses og ingen varsles.</p>
+
+</div>
       
       
       <ul class="ui-sheet tw:m-0 tw:p-0 tw:list-none tw:divide-y tw:divide-hair tw:overflow-hidden tw:sm:col-span-2" role="list">

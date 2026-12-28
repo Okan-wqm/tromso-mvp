@@ -345,6 +345,19 @@ class SpecificationTests(EquipmentTestCase):
         heater_errors = self.spec_errors(self.heater, {'heatingCapacity': '5', 'fuelType': 'gas', 'efficiency': '101'})
         self.assertEqual(heater_errors['spec__heater__efficiency'], ['Ensure this value is less than or equal to 100.'])
 
+    def test_a_specification_set_to_nought_is_kept_shown_and_logged(self):
+        pump = self.make()
+        self.post(equipment_data(self.pump, self.hall, [link(self.ras)], {'flowRate': '12.5'}, name='Pump', code='P1',
+                                 version='1'), pump)
+        self.post(equipment_data(self.pump, self.hall, [link(self.ras)], {'flowRate': '0'}, name='Pump', code='P1',
+                                 version='2'), pump)
+        pump.refresh_from_db()
+        self.assertEqual(pump.specifications, {'flowRate': 0})
+        logged = AuditLog.objects.filter(entity_id=str(pump.pk)).latest('created_at').changes
+        self.assertEqual(logged, {'Flow rate': ['12.5 m³/h', '0 m³/h']})
+        form = self.client.get(reverse('farm:equipment_edit', args=[pump.pk])).context['form']
+        self.assertEqual(form['spec__pump-centrifugal__flowRate'].value(), 0)
+
     def test_the_tab_with_errors_is_flagged(self):
         response = self.post(equipment_data(self.pump, self.hall, [link(self.ras)], {}))
         tabs = {tab['key']: tab['has_errors'] for tab in response.context['form'].tab_list()}

@@ -176,8 +176,8 @@ class SilentProbeTests(SilentOxygenCase):
 
 class WeakerRuleTests(SilentOxygenCase):
     """Review 6, M1: the alarm system's critical stands aside for a probe only where a rule that raises a CRITICAL at the
-    freshness covers it (sensors.alarms.watched): a farm's own warning or delayed rule, or the default lowered to a
-    warning, would leave a red card with only a warning, or nothing for an hour."""
+    freshness has its alarm open (alarms.sources._silence_said): a farm's own warning or delayed rule, or the default
+    lowered to a warning, would leave a red card with only a warning, or nothing for an hour."""
 
     def setUp(self):
         super().setUp()
@@ -214,7 +214,7 @@ class WeakerRuleTests(SilentOxygenCase):
         AlarmRule.objects.filter(quantity='oxygen_mg_l', is_default=True).update(severity='warning')
         self.sensors(self.t2, 'PROBE-T')
         self.assertEqual([channel for channel in sensor_alarms.uncovered() if channel.quantity == 'oxygen_mg_l'], [])
-        self.assertEqual(sensor_alarms.watched(('oxygen_mg_l',), self.now), set())
+        self.assertIn(('system', 'critical'), self.kinds())
 
 
 class TypedOxygenTests(SilentOxygenCase):

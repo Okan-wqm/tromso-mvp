@@ -133,6 +133,27 @@ class TransferTests(DeviationCase):
         self.move(self.tanks[1], self.batches[1], self.tanks[6], 50, days_ago=7)                  # after its last day
         self.assertEqual(self.found('transfer'), [])
 
+    def test_a_tank_that_had_left_is_named_as_one_not_in_the_experiment_that_day(self):
+        """EXP-15: T-03 left yesterday and fish go into it today: it was said they moved "between two replicates"."""
+        services.release_unit(self.user, ReplicateUnit.objects.get(unit=self.tanks[2]), self.day(1), 'Done',
+                              Experiment.objects.get(pk=self.trial.pk).version)
+        self.move(self.tanks[0], self.batches[0], self.tanks[2], 100, days_ago=0)
+        self.assertEqual([(item.cell.unit.code, item.text) for item in self.found('transfer')], [
+            ('T-01', f'100 fish were moved from T-01 to T-03 on {self.today.isoformat()}, and T-03 was not in the experiment '
+                     'that day.')])
+
+    def test_a_move_back_to_the_tank_the_replicate_left_long_ago_is_read(self):
+        """The two tanks are of one replicate, but the old one was no longer in it: only a replacement's own move, on the day
+        the old tank left or the new one came in, is none."""
+        left = ReplicateUnit.objects.get(unit=self.tanks[0])
+        ReplicateUnit.objects.filter(pk=left.pk).update(until_on=self.day(9))
+        ReplicateUnit.objects.create(replicate=left.replicate, unit=self.tanks[4], from_on=self.day(8), until_on=self.end)
+        self.stock(self.tanks[4], count=800, weight='60', days_ago=8)
+        self.move(self.tanks[4], read_batch(self.tanks[4]), self.tanks[0], 50, days_ago=2)
+        self.assertEqual([item.text for item in self.found('transfer')], [
+            f'50 fish were moved from T-05 to T-01 on {self.day(2).isoformat()}, and T-01 was not in the experiment that '
+            'day.'])
+
     def test_a_voided_transfer_is_not_read(self):
         operation = self.move(self.tanks[0], self.batches[0], self.tanks[2], 100, days_ago=8)
         self.assertEqual(len(self.found('transfer')), 1)
@@ -149,7 +170,14 @@ class FeedTests(DeviationCase):
         found = self.found('feed_off_band')
         self.assertEqual([(item.cell.unit.code, item.first, item.last, item.about) for item in found],
                          [('T-02', self.day(3), self.day(2), 'Starter 2')])
-        self.assertEqual(found[0].text, 'T-02 was fed Starter 2 (2 feedings, 5.0 kg), which is on no band of Low protein.')
+        self.assertEqual(found[0].text, 'T-02 was fed Starter 2 (2 feedings, 5 kg), which is on no band of Low protein.')
+
+    def test_a_small_tanks_feed_is_said_to_the_gram_and_one_feeding_is_one(self):
+        # 12c-G4: "(1 feedings, 0.0 kg)" for 20 g
+        starter = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='starter', pellet_size_mm=D(2))
+        feeding_services.record_feeding(self.user, unit=self.tanks[1], day=self.day(2), feed=starter, amount_kg=Decimal('0.020'))
+        self.assertEqual(self.found('feed_off_band')[0].text,
+                         'T-02 was fed Starter 2 (1 feeding, 0.02 kg), which is on no band of Low protein.')
 
     def test_the_feed_of_a_band_is_never_one_and_neither_is_a_feed_before_or_after_the_days(self):
         starter = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='starter', pellet_size_mm=D(2))

@@ -20,8 +20,9 @@ manage.py run_alarms after its one pass.
 - **Said when it cannot be delivered.** A critical notification of an unacknowledged alarm (open or cleared) that has
   failed and waited longer than its severity's escalation time is undeliverable: the round counts them
   (`Delivery.undeliverable`,
-  on the worker's row), the pages' notice and the health check say so (alarms/watch.py), and the pass raises a critical
-  alarm of the alarm system (`undeliverable`, sources.supervise).
+  on the worker's row, with the alarm system's own alarms that told nobody: sources.untold), the pages' notice and the
+  health check say so (alarms/watch.py), and the pass raises a critical alarm of the alarm system for each such alarm
+  (`stuck`, sources.supervise).
 - **A critical is never behind a round of warnings** (F5). A round sends the criticals' groups first, then the summaries
   of old cleared criticals (D8c), then the warnings' groups. It ends at its deadline (`round_seconds`), and before each
   warning's group it looks whether a critical was queued since it began: then it ends, and the next round, a tick
@@ -57,15 +58,17 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import connection
-from django.db.models import Count, Exists, Max, Min, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, Min, OuterRef, Q, Subquery
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
+from core import elapsed
 from sensors.models.alarm import Severity
 
 from . import floods, read, rules as alarm_rules, services
 from .models import (RANK, Acknowledgement, AlarmClearance, DeliveryAttempt, Notification, NotificationKind,
                      Outcome, OutboxEntry)
+from .sources import untold
 from .transports import Failed, Flood, Sent, connected_channels, transport_for
 
 logger = logging.getLogger(__name__)
@@ -78,7 +81,8 @@ GIVE_UP_CHUNK = 100
 # coordinator's decision on the recheck, 2026-11-24).
 SUMMARY_AFTER = timedelta(hours=24)
 FIRST_TRY = 'not sent: its alarm had cleared before the first attempt'
-STALE_WORD = 'not sent: its alarm has cleared, so the word about its snooze is no longer true'
+STALE_WORD = 'not sent: its alarm has cleared or been acknowledged, so its word is no longer true'
+LEFT = 'not sent: this person is no longer active'
 
 
 @dataclass
@@ -98,7 +102,9 @@ class Delivery:
     deferred: int = 0           # left for the next round: its deadline came, or a critical was queued meanwhile
     backlog: int = 0            # all the notifications still to be sent when the round began
     oldest: datetime | None = field(default=None)
-    undeliverable: int = 0      # critical ones of open, unacknowledged alarms failing longer than the escalation time
+    # critical ones of open, unacknowledged alarms failing longer than the escalation time, and the alarm system's own
+    # alarms about who it reached that told nobody for that long (sources.untold)
+    undeliverable: int = 0
     undeliverable_since: datetime | None = field(default=None)
 
     def __str__(self):
@@ -141,13 +147,22 @@ def _late_warning():
 
 
 def _stale_word():
-    """Words about a snooze whose alarm has cleared since: "snoozed" or "still open" is no longer true (N4)."""
-    return Q(_cleared()) & ~Q(kind=NotificationKind.ALARM)
+    """Words no longer true: about a snooze whose alarm has cleared since ("snoozed", "still open": N4), and an alarm told
+    again that has cleared or been acknowledged since."""
+    return (Q(_cleared()) & ~Q(kind=NotificationKind.ALARM)) | (
+        Q(Exists(Acknowledgement.objects.filter(alarm=OuterRef('alarm'))), kind=NotificationKind.REPEATED))
+
+
+def _left():
+    """The notification of a person deactivated since it was queued: never handed to a transport, nor tried for ever and
+    said undeliverable; a critical they alone were told of has then reached nobody (sources._unreached; audit of
+    2026-12-26, ALM-11)."""
+    return Q(recipient__is_active=False)
 
 
 def _late():
-    """Either: given up, said why, a chunk a round after the round's sending."""
-    return _late_warning() | _stale_word()
+    """Any of them: given up, said why, a chunk a round after the round's sending."""
+    return _late_warning() | _stale_word() | _left()
 
 
 def _late_warnings():
@@ -163,10 +178,17 @@ def _open_critical(row):
     return row.alarm.severity == Severity.CRITICAL and not row.cleared and not row.acknowledged
 
 
+def _failures(notification):
+    """The times of a notification's failed attempts, the last written first (never the latest time: a clock set back
+    leaves one ahead of the clock, ALM-4)."""
+    return DeliveryAttempt.objects.filter(notification=notification, outcome=Outcome.FAILED).order_by('-pk').values_list(
+        'attempted_at', flat=True)[:1]
+
+
 def _annotated(rows):
     return list(rows.annotate(
         failures=Count('attempts', filter=Q(attempts__outcome=Outcome.FAILED)),
-        last_failed_at=Max('attempts__attempted_at', filter=Q(attempts__outcome=Outcome.FAILED)),
+        last_failed_at=Subquery(_failures(OuterRef('pk'))),
         cleared=_cleared(),
         cleared_at=Subquery(AlarmClearance.objects.filter(alarm=OuterRef('alarm')).values('cleared_at')[:1]),
         acknowledged=Exists(Acknowledgement.objects.filter(alarm=OuterRef('alarm'))))
@@ -185,9 +207,8 @@ def backlog(channels=None):
 
 
 def _persists(notification):
-    """A critical alarm's notification while nobody has acknowledged its alarm, open or cleared (N7: clearing does not
-    end it): never given up."""
-    return notification.alarm.severity == Severity.CRITICAL and not notification.acknowledged
+    """Whether it is never given up (`read.persists`)."""
+    return read.persists(notification.alarm, notification.acknowledged)
 
 
 def exhausted(notification, rules):
@@ -212,21 +233,23 @@ def retry_wait(notification, rules):
 
 def is_due(notification, rules, now):
     """Whether a notification of the backlog is tried now: never tried, or its retry wait has passed since it failed."""
-    return notification.last_failed_at is None or now - notification.last_failed_at >= retry_wait(notification, rules)
+    return (notification.last_failed_at is None
+            or elapsed.since(notification.last_failed_at, now) >= retry_wait(notification, rules))
 
 
 def undeliverable(rows, rules, now, snoozed=()):
     """The critical notifications of unacknowledged, unsnoozed alarms (open or cleared) that have failed and waited longer
     than their severity's escalation time (nobody is reached about them, nor would the next level be)."""
     return [row for row in rows if _persists(row) and row.failures and row.alarm_id not in snoozed
-            and now - row.queued_at > rules.escalation_after(row.alarm.severity)]
+            and elapsed.since(row.queued_at, now) > rules.escalation_after(row.alarm.severity)]
 
 
 def stuck(rules, now):
     """`undeliverable` read on its own, for the pass's supervision: only the critical notifications of the queue that
     have failed and wait longer than the escalation time are read, however long the queue (R4, R5)."""
     since = now - rules.escalation_after(Severity.CRITICAL)
-    rows = _annotated(_queued().filter(alarm__severity=Severity.CRITICAL, queued_at__lt=since).filter(
+    rows = _annotated(_queued().filter(alarm__severity=Severity.CRITICAL).filter(
+        Q(queued_at__lt=since) | Q(queued_at__gt=now + elapsed.AHEAD),
         Exists(DeliveryAttempt.objects.filter(notification=OuterRef('pk'), outcome=Outcome.FAILED))))
     return undeliverable(rows, rules, now, read.snoozes({row.alarm_id for row in rows}, now))
 
@@ -302,13 +325,14 @@ def _listing(flood, limit, moment):
 def text(notification, flood=None, limit=None):
     """What the person is told, in their language (their profile's, else the platform's), on the site's clock, in at
     most `limit` UTF-8 bytes (the transport's `max_bytes`; F-A: a message over a push service's or an SMS gateway's
-    payload limit is refused for ever): the alarm's severity and summary; a critical alarm that has cleared by the time
-    it is sent says it was critical and has cleared, when it opened and when it cleared (the decision of 2026-11-24: a
-    critical that came and went while the transport was down is still said); a word about a snooze says so. With `flood` (alarms/floods.py): the follow-up
-    message of criticals names each (its summary, and when it cleared if it has) and says how many of them are open
-    now; a warnings' flood message says how many alarms, of which severity, since when, an example; the summary of old
-    cleared criticals says how many, the first opening and the last clearing, "see the alarm log". The follow-up names
-    what fits, the open ones first, and counts the rest; anything else too long is cut between two words (`_within`)."""
+    payload limit is refused for ever): the alarm's severity, when it opened and its summary; a critical alarm that
+    has cleared by the time it is sent says it was critical and has cleared, when it opened and when it cleared (the
+    decision of 2026-11-24: a critical that came and went while the transport was down is still said); a word about a
+    snooze says so. With `flood` (alarms/floods.py): the follow-up message of criticals names each (its
+    summary, and when it cleared if it has) and says how many of them are open now; a warnings' flood message says how
+    many alarms, of which severity, since when, an example; the summary of old cleared criticals says how many, the
+    first opening and the last clearing, "see the alarm log". The follow-up names what fits, the open ones first, and
+    counts the rest; anything else too long is cut between two words (`_within`)."""
     from core.templatetags.dates import on, zone_for
     alarm = notification.alarm
     language = getattr(getattr(notification.recipient, 'profile', None), 'language', '') or settings.LANGUAGE_CODE
@@ -330,14 +354,20 @@ def _said(notification, flood, clearance, moment):
         return _('%(count)d %(severity)s alarms of one kind since %(since)s. For example: %(summary)s') % {
             'count': flood.size, 'severity': alarm.get_severity_display().lower(), 'since': moment(flood.since),
             'summary': flood.example}
+    # The figure in a summary is the one it opened with: each says when that was, before it, so a cut never loses it (audit
+    # of 2026-12-26, ALM-V3: a retry, an escalation or a push that arrives hours later read as the value now).
+    said = {'summary': alarm.summary, 'opened': moment(alarm.opened_at)}
     if notification.kind == NotificationKind.SNOOZED:
-        return _('Snoozed: %(summary)s') % {'summary': alarm.summary}
+        return _('Snoozed (opened %(opened)s): %(summary)s') % said
     if notification.kind == NotificationKind.RESUMED:
-        return _('Still open after its snooze: %(summary)s') % {'summary': alarm.summary}
+        return _('Still open after its snooze (opened %(opened)s): %(summary)s') % said
+    if notification.kind == NotificationKind.REPEATED:
+        return _('%(severity)s, still open and not acknowledged (opened %(opened)s): %(summary)s') % {
+            'severity': alarm.get_severity_display(), **said}
     if alarm.severity == Severity.CRITICAL and clearance is not None:
         return _('Critical, now cleared: %(summary)s. Opened %(opened)s, cleared %(cleared)s.') % {
-            'summary': alarm.summary, 'opened': moment(alarm.opened_at), 'cleared': moment(clearance.cleared_at)}
-    return _('%(severity)s: %(summary)s') % {'severity': alarm.get_severity_display(), 'summary': alarm.summary}
+            **said, 'cleared': moment(clearance.cleared_at)}
+    return _('%(severity)s (opened %(opened)s): %(summary)s') % {'severity': alarm.get_severity_display(), **said}
 
 
 def _call(transport, notification, timeout, flood=None):
@@ -434,7 +464,8 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     if spent:
         services.give_up(spent)
     snoozed = read.snoozes({row.alarm_id for row in live}, began)
-    stuck_rows = undeliverable(live, rules, began, snoozed)
+    stuck_since = [row.queued_at for row in undeliverable(live, rules, began, snoozed)] + [
+        alarm.opened_at for alarm in untold(rules, began)]
     summaries = defaultdict(list)
     for row in [row for row in live if _summary_due(row, began)]:
         summaries[(row.recipient_id, row.channel)].append(row)
@@ -442,20 +473,20 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     delivery = Delivery(backlog=len(live) + elsewhere['count'], waiting=elsewhere['count'],
                         oldest=min([row.queued_at for row in live] + ([elsewhere['oldest']] if elsewhere['oldest'] else []),
                                    default=None),
-                        given_up=len(spent), undeliverable=len(stuck_rows),
-                        undeliverable_since=min((row.queued_at for row in stuck_rows), default=None))
+                        given_up=len(spent), undeliverable=len(stuck_since),
+                        undeliverable_since=min(stuck_since, default=None))
     groups, transports = defaultdict(list), {}
     for notification in live:
         try:
-            if notification.alarm_id in snoozed and notification.kind == NotificationKind.ALARM:
+            about_snooze = notification.kind in (NotificationKind.SNOOZED, NotificationKind.RESUMED)
+            if notification.alarm_id in snoozed and not about_snooze:
                 delivery.snoozed += 1                 # a word about the snooze goes out at once
             elif not is_due(notification, rules, moment()):
                 delivery.retrying += 1
             else:
                 transports.setdefault(notification.channel, transport_for(notification.channel))
                 kind = floods.key(notification.alarm)
-                apart = notification.kind != NotificationKind.ALARM
-                groups[(notification.recipient_id, notification.channel, kind, notification.pk if apart else 0)].append(
+                groups[(notification.recipient_id, notification.channel, kind, notification.pk if about_snooze else 0)].append(
                     notification)
         except Exception as error:
             logger.exception('Notification %s could not be judged in this round; it is tried again.', notification.pk)
@@ -487,7 +518,7 @@ def send_due(now=None, timeout=None, stop=None, round_seconds=None, clock=time.m
     if stop is None or not stop():
         # After the sending, never before it: one chunk of the warnings whose alarm cleared before they were ever
         # tried (R4), so a backlog of them never delays a critical; the next round takes the next chunk.
-        for rows, why in ((_late_warnings(), FIRST_TRY), (_stale_words(), STALE_WORD)):
+        for rows, why in ((_queued().filter(_left()), LEFT), (_late_warnings(), FIRST_TRY), (_stale_words(), STALE_WORD)):
             late = list(rows.select_related('alarm', 'recipient').order_by('pk')[:GIVE_UP_CHUNK])
             if late:
                 services.give_up_said(late, why, moment())
@@ -504,8 +535,8 @@ def _failed(notification, error, rules, now):
         attempts = DeliveryAttempt.objects.filter(notification=notification)
         if attempts.filter(outcome__in=[Outcome.SENT, Outcome.GROUPED]).exists():
             return
-        last = attempts.filter(outcome=Outcome.FAILED).aggregate(at=Max('attempted_at'))['at']
-        if last is None or now - last >= rules.retry_after(notification.alarm.severity):
+        last = _failures(notification).first()
+        if last is None or elapsed.since(last, now) >= rules.retry_after(notification.alarm.severity):
             services.attempt(notification, Failed(f'not sent: {type(error).__name__}: {error}'), now)
     except Exception:
         logger.exception('The failure of notification %s could not be written.', notification.pk)

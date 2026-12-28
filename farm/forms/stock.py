@@ -18,7 +18,7 @@ from core.widgets import DayInput
 from ..handling import check, fasting
 from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Species, Supplier, Tank
 from ..models.handling import HandlingKind
-from ..models.harvest import HarvestPurpose, offered_facilities
+from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, offered_facilities
 from ..models.stock import (
     PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason, WeightSource,
     arrivals_from, arriving,
@@ -280,10 +280,14 @@ def event_field():
                                    'culled under; it counts them.'))
 
 
+# LAW-1: the cause is asked for on the day, since nobody can find it out when the report is due.
+CAUSE_HELP = _('From January 2027 every loss is reported to Fiskeridirektoratet with its cause: choose the one you know.')
+
+
 class MortalityForm(OperationForm):
     count = forms.IntegerField(label=_('Dead fish'), min_value=1)
     cause = forms.ChoiceField(label=pgettext_lazy('mortality', 'Cause'), choices=MortalityCause.choices,
-                              initial=MortalityCause.UNKNOWN)
+                              initial=MortalityCause.UNKNOWN, help_text=CAUSE_HELP)
     measured_weight_kg = forms.DecimalField(
         label=_('Weight of the dead fish (kg)'), max_digits=14, decimal_places=3, min_value=Decimal('0.001'),
         required=False, localize=True, widget=forms.TextInput(attrs=DECIMAL),
@@ -304,7 +308,7 @@ class MortalityForm(OperationForm):
 
 class CullForm(OperationForm):
     count = forms.IntegerField(label=_('Culled fish'), min_value=1)
-    reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, initial=CullReason.GRADING)
+    reason = forms.ChoiceField(label=_('Reason'), choices=CullReason.choices, help_text=CAUSE_HELP)
     health_event = event_field()
 
     field_order = ['batch', 'date', 'count', 'reason', 'health_event', 'notes']
@@ -312,21 +316,19 @@ class CullForm(OperationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # A cleaner fish's reasons are Mattilsynet's causes, a production fish's the others (services.cull_reasons);
-        # with both in the unit, each list under its own heading.
+        # with both in the unit, each list under its own heading. None is chosen beforehand: a reason nobody gave
+        # ("Grading", until LAW-1) would be reported to the authority as the cause.
         groups = {}
         for share in self.present.values():
             groups[share.batch.species.is_cleaner_fish] = services.cull_reasons(share.batch)
         field = self.fields['reason']
         if len(groups) == 1:
             reasons, = groups.values()
-            field.choices = [(reason.value, reason.label) for reason in reasons]
-            if field.initial not in [reason.value for reason in reasons]:
-                field.initial = None
+            field.choices = [('', '---------'), *((reason.value, reason.label) for reason in reasons)]
         elif groups:
             field.choices = [('', '---------')] + [
                 (heading, [(reason.value, reason.label) for reason in groups[cleaner]])
                 for cleaner, heading in ((False, _('Production fish')), (True, _('Cleaner fish')))]
-            field.initial = None
 
     def save(self, user, rows=None):
         data = self.cleaned_data
@@ -631,10 +633,11 @@ class PlannedForm:
             queryset=HandlingPlanItem.objects.filter(kind=self.plan_kind, unit=self.unit), required=False,
             widget=forms.HiddenInput)
         if plan is not None:
-            # Recorded on the planned day, or today when it is done before it.
-            today = self.fields['date'].initial
-            self.initial.update({'plan_item': plan.pk, 'batch': str(plan.batch_id),
-                                 'date': min(plan.date, today) if today is not None else plan.date})
+            # The day is today's, as of every operation, never the plan's (11-G2): a plan that slipped, saved on the day it
+            # was meant for, passed the fast check on feedings it could not see. The planned day is named beside it.
+            self.initial.update({'plan_item': plan.pk, 'batch': str(plan.batch_id)})
+            self.fields['date'].help_text = _('Planned for %(date)s.') % {
+                'date': formats.date_format(plan.date, 'DATE_FORMAT')}
 
 
 class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
@@ -734,12 +737,16 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
         empty_value=HarvestPurpose.FOOD,
         help_text=_('Inside a medicine withdrawal the fish cannot be harvested for food: only destroyed or sent to '
                     'ensilage, which is logged as critical.'))
+    loss_reason = forms.ChoiceField(
+        label=_('Why they do not go to food'), choices=[('', '---------'), *HarvestLossReason.choices], required=False,
+        help_text=_('Only for fish destroyed or sent to ensilage: from January 2027 they are reported as a loss, with '
+                    'this cause.'))
 
     handling_kind = HandlingKind.HARVEST
     plan_kind = HandlingPlanItem.Kind.HARVEST
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
-    field_order = ['batch', 'date', 'count', 'measured_weight_kg', 'everything', 'purpose', 'facility', 'transport',
-                   'vessel', 'notes']
+    field_order = ['batch', 'date', 'count', 'measured_weight_kg', 'everything', 'purpose', 'loss_reason', 'facility',
+                   'transport', 'vessel', 'notes']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -752,11 +759,17 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             self.initial.update({'count': self.plan.planned_count, 'facility': self.plan.facility_id,
                                  'transport': self.plan.transport_id, 'vessel': self.plan.vessel})
 
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('purpose') in NOT_FOR_FOOD and not cleaned.get('loss_reason') and 'loss_reason' not in self.errors:
+            self.add_error('loss_reason', _('Say why they do not go to food: they are reported as a loss with its cause.'))
+        return cleaned
+
     @property
     def handling(self):
-        """The handling check, and a note when the harvest is recorded from a plan in another ISO week or at another
-        facility than planned: it stays the plan's in the planned-slaughter report (reports.compute.slaughter.plans_of,
-        audit F-227). Said, never refused."""
+        """The handling check, and a note when the harvest is recorded from a plan on another day or at another
+        facility than planned: the planned-slaughter report counts it as it is recorded (reports.compute.slaughter.placed,
+        12a-G3). Said, never refused."""
         found = HandlingChecked.handling.fget(self)
         if self.plan is not None and not getattr(self, '_plan_noted', False):
             self._plan_noted = True
@@ -764,11 +777,11 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             day = data.get('date') or self.initial.get('date') or self.fields['date'].initial
             facility = data.get('facility')
             facility_id = facility.pk if facility is not None else self.initial.get('facility')
-            if day is not None and (day.isocalendar()[:2] != self.plan.date.isocalendar()[:2]
-                                    or facility_id != self.plan.facility_id):
-                found.notes.append(_('Planned for %(date)s to %(facility)s: recorded on another week or at another '
-                                     'facility, this harvest is still reported in the planned-slaughter notice of the '
-                                     'plan’s week and facility; correct that notice if it was filed.') % {
+            planned = self.plan.slaughter_on or self.plan.date
+            if day is not None and (max(day, self.plan.slaughter_on or day) != planned or facility_id != self.plan.facility_id):
+                found.notes.append(_('Planned for %(date)s to %(facility)s: the planned-slaughter notice reports this harvest '
+                                     'on the day and at the facility it is recorded with here; correct the notice if it was '
+                                     'filed.') % {
                     'date': formats.date_format(self.plan.date, 'DATE_FORMAT'), 'facility': self.plan.facility})
         return found
 
@@ -779,7 +792,7 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             measured_weight_kg=data['measured_weight_kg'], facility=data['facility'], transport=data['transport'],
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
             handling_ack=data['handling_ack'], plan_item=data['plan_item'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'])
+            withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'], loss_reason=data['loss_reason'])
 
 
 class EscapeForm(OperationForm):

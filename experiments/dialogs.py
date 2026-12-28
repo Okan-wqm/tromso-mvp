@@ -1,10 +1,10 @@
-"""Experiments' dialogs in the new look (core/dialogs.py): Start, Copy, and a tank of a running experiment released or
+"""Experiments' dialogs in the new look (core/dialogs.py): Start, Copy, End, and a tank of a running experiment released or
 replaced, each opened as a page and drawn by the record-form island from the same form, view and address as the classic
 dialog, with what the classic dialog says before its fields read from the very partial it includes
-(experiments/_start_intro.html, _copy_intro.html, _amend_intro.html). Start draws the design's findings as the edit page
+(experiments/_start_intro.html, _copy_intro.html, _end_intro.html, _amend_intro.html). Start draws the design's findings as the edit page
 does (`findings_blocks`): the errors, which block starting (Start switched off, as in the classic dialog; the service
 refuses a start while there are any), and the warnings with the box that goes on past them, asked only when there are
-warnings. An experiment no longer a draft, or a
+warnings. An experiment no longer a draft (to start) or not running (to end), or a
 template, keeps the classic page: it says so, with nothing to send."""
 from django.utils.translation import gettext_lazy as _
 
@@ -40,6 +40,13 @@ def start(request, context):
 @register('experiments/experiment_copy.html')
 def copy(request, context):
     return props(request, context, said(request, 'experiments/_copy_intro.html', context), submit=_('Copy'))
+
+
+@register('experiments/experiment_end.html')
+def end(request, context):
+    if context['object'].status != 'running':
+        return None
+    return props(request, context, said(request, 'experiments/_end_intro.html', context), submit=context['heading_text'])
 
 
 @register('experiments/experiment_amend.html')

@@ -14,16 +14,20 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 from django.utils import timezone, translation
 
-from farm.models import HandlingPlanItem, HealthEvent
+from farm.feeding import services as feeding_services
+from farm.models import Feed, HandlingPlanItem, HealthEvent
+from farm.models.feed import FeedType
+from farm.models.health import Confirmation
 from farm.models.site import zone_of
+from farm.models.stock import CullReason, Provenance
 from farm.stock import services as stock_services
 
 from .. import compute, labels
 from ..compute import lice, notices, slaughter
 from ..compute.common import flatten
-from ..models import Report
+from ..models import HarvestCondition, Report
 from ..periods import MONTH, WEEK, YEAR, Period
-from .helpers import OCTOBER, WEEK_47, day
+from .helpers import OCTOBER, WEEK_47, ReportTestCase, day
 from .test_notices import NoticeTestCase
 
 
@@ -138,15 +142,16 @@ class EveryKeyThatReachesAPageTests(NoticeTestCase):
 
     def test_no_value_on_a_page_is_an_iso_date_or_time_and_found_at_is_on_the_sites_clock(self):
         """A notice's "Found at" is typed on the site's clock: the detail and print pages show it there, dd.mm.yyyy HH:MM,
-        never the stored ISO instant in UTC; every date a row shows is dd.mm.yyyy. The CSV keeps the ISO instant with its
-        offset (machine format, its zone said)."""
+        never the stored ISO instant in UTC; every date the pages show, in a row, a title, a problem or a warning, is dd.mm.yyyy
+        (HRP-12). The CSV keeps the ISO instant with its offset (machine format, its zone said)."""
         iso = re.compile(r'\b\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?')
         found = {}
         for report in self.reports:
             for name in ('reports:report_print', 'reports:report_detail'):
                 page = self.client.get(reverse(name, args=[report.pk])).content.decode()
-                values = re.findall(r'<td>([^<]*)</td>', page) + re.findall(r'<dd>([^<]*)</dd>', page)
-                bad = sorted({value for value in values if iso.search(value)})
+                main = re.search(r'<main.*?</main>', re.sub(r'<script.*?</script>', '', page, flags=re.S), flags=re.S).group(0)
+                values = re.findall(r'>([^<]+)<', main) + re.findall(r'<title>([^<]*)</title>', page)
+                bad = sorted({value.strip() for value in values if iso.search(value)})
                 if bad:
                     found[(report.kind, name)] = bad
         self.assertEqual(found, {})
@@ -156,6 +161,48 @@ class EveryKeyThatReachesAPageTests(NoticeTestCase):
             self.assertContains(self.client.get(reverse(name, args=[escape.pk])), shown)
         csv_text = self.client.get(reverse('reports:report_export', args=[escape.pk, 'csv'])).content.decode()
         self.assertIn('2026-10-25T06:15:00+00:00', csv_text)
+
+
+class WordsNotCodesTests(ReportTestCase):
+    """HRP-12: a biomass report's table said "round", "grower", "Fallow since 2026-10-14" and 4100.5 in Norwegian, and its
+    print page the two codes; a code of the farm's own has words, whichever report's page it is on."""
+
+    def test_the_biomass_figures_in_norwegian(self):
+        batch = self.stock(self.m1, 1000, '4000', day(10, 1))
+        type(batch).objects.update(year_class=2025)
+        feed = Feed.objects.create(name='Havpellet 9', code='HP-9', feed_type='grower')
+        feeding_services.record_feeding(self.user, unit=self.m1, day=day(10, 5), feed=feed, amount_kg=Decimal('12.5'))
+        stock_services.record_harvest(self.user, unit=self.m1, batch=batch, day=day(10, 14), count=1000,
+                                      measured_weight_kg=Decimal('4100.5'), facility=self.facility)
+        report = self.report('biomass', OCTOBER, site=self.sea)
+        nb = {'headers': {'accept-language': 'nb'}}
+        with translation.override('nb'):
+            words = (str(HarvestCondition.ROUND.label), str(FeedType.GROWER.label))
+        detail, printed = (html.unescape(self.client.get(reverse(name, args=[report.pk]), **nb).content.decode())
+                           for name in ('reports:report_detail', 'reports:report_print'))
+        for page in (detail, printed):
+            self.assertIn('4100,5', page)
+            self.assertIn('12,5', page)
+            self.assertNotIn('4100.5', page)
+            for word in words:
+                self.assertIn(word, page)
+            self.assertIsNone(re.search(r'>\s*(round|grower)\s*<|\((round|grower)\)', page))
+        self.assertIn('14.10.2026', detail)
+
+    def test_every_code_of_the_farms_own_has_words(self):
+        for key, codes in {'condition': HarvestCondition, 'feed_type': FeedType, 'origin': Provenance,
+                           'confirmation': Confirmation}.items():
+            for code in codes:
+                self.assertEqual(labels.said(f'/units/x/rows/0/{key}', code.value), str(code.label))
+        self.assertEqual(labels.said('/health_event/diagnosis', 'isa'), 'Infectious salmon anaemia (ISA)')
+        content = {'units': {'x': {'number': '2', 'species': [{'culled': {'sick': 3}}]}}}
+        self.assertEqual(labels.outline(content)[-1], (f'Unit 2 · Species · #1 · Culled · {CullReason.SICK.label}', '3'))
+
+    def test_a_difference_is_said_as_the_figures_are(self):
+        with translation.override('tr'):
+            self.assertEqual([labels.said('/units/x/stock/0/biomass_kg', value) for value in ('3630.5', None)], ['3630,5', '–'])
+        self.assertEqual(labels.said('/identity/organisation_number', '987654321'), '987654321')     # a name, not a number
+        self.assertEqual(labels.said('/occurred_on', '2026-10-20'), '20.10.2026')
 
 
 class PeriodKeyTests(SimpleTestCase):

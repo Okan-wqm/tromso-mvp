@@ -399,6 +399,41 @@ class AccountMail(models.Model):
         return f'{self.get_kind_display()}: {self.address}'
 
 
+class SignIn(models.Model):
+    """One sign-in, refused try, held try or sign-out (core.signin, its one writer): when, whose account, what. It is
+    what the wait after wrong passwords counts, and what the person's page shows the platform admin. A try at a name no
+    account has holds no person and never what was typed. Cleared by the daily job (PlatformSettings.signin_log_days)."""
+
+    class Kind(models.TextChoices):
+        IN = 'in', _('Signed in')
+        REFUSED = 'refused', _('Wrong password')
+        HELD = 'held', _('Held back after wrong passwords')
+        OUT = 'out', _('Signed out')
+        ENDED = 'ended', _('Signed out: the session’s time was up')
+
+    id = models.BigAutoField(primary_key=True)
+    at = models.DateTimeField(_('When'), default=now)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE, related_name='sign_ins')
+    kind = models.CharField(_('Kind'), max_length=8, choices=Kind.choices)
+    # What the wait counts by: a few signs of a keyed hash of the name, and the id of a browser the person has signed in on
+    # (empty: any other). Empty on a sign-out.
+    name_key = models.CharField(max_length=8, blank=True)
+    browser = models.CharField(max_length=16, blank=True)
+
+    class Meta:
+        db_table = 'core_sign_ins'
+        ordering = ['-at', '-id']
+        verbose_name = _('sign-in')
+        verbose_name_plural = _('sign-ins')
+        indexes = [models.Index(fields=['name_key', 'browser', 'at'], name='idx_sign_ins_count'),
+                   models.Index(fields=['user', '-at'], name='idx_sign_ins_user')]
+        constraints = [models.CheckConstraint(condition=models.Q(kind__in=['in', 'refused', 'held', 'out', 'ended']),
+                                              name='chk_sign_ins_kind')]
+
+    def __str__(self):
+        return f'{self.get_kind_display()} {self.at:%Y-%m-%d %H:%M}'
+
+
 # The bounds of the platform owner's settings: the database holds them (PlatformSettings' checks) and the form says them.
 WINDOW_DAYS = (1, 3650)           # a day back at least; ten years at most, which keeps every date's arithmetic sane
 CLOCK_TOLERANCE = (0, 3600)          # seconds: at most the sensors' ingest contract's hour
@@ -421,6 +456,12 @@ FEED_PLAN_WARNING_DAYS = (0, 365)
 FEED_PLAN_ORDER_MARGIN_DAYS = (0, 365)
 # The store (inventory/read.py): how many days before a lot's expiry the overview lists it as expiring; a year at most.
 EXPIRY_WARNING_DAYS = (1, 366)
+# Signing in (core/signin.py): the wrong passwords before the first wait, that wait, the longest one, and how long the
+# record of sign-ins is kept: a month at least (a break-in is looked back on), three years at most (it is about people).
+SIGNIN_TRIES = (1, 20)
+SIGNIN_WAIT_SECONDS = (5, 900)
+SIGNIN_WAIT_MAX_MINUTES = (1, 60)
+SIGNIN_LOG_DAYS = (30, 1095)
 
 
 class PlatformSettings(AuditedModel):
@@ -461,6 +502,9 @@ class PlatformSettings(AuditedModel):
       delivery should arrive (2; the owner's answer of 30.11.2026: order by = runs out − delivery time − these days).
     - The store (inventory/read.py): how many days before a lot's expiry, a medicine's or a feed's, the Storage overview
       lists it as expiring (30, the value the code held; plan/medicine-stock/SPEC.md 2.3).
+    - Signing in (core/signin.py): how many wrong passwords before the next try waits (5), how long it waits first (30 s,
+      doubled by each wrong one after it) and at most (15 min), and for how many days the record of sign-ins is kept
+      (365). NIST SP 800-63B's shape: a wait that grows and a success that clears it, never a lock.
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
     parameter (alarms.SeverityPolicy, alarms.ParameterDeadband)."""
 
@@ -518,6 +562,18 @@ class PlatformSettings(AuditedModel):
     expiry_warning_days = models.PositiveSmallIntegerField(
         _('Store: a lot is expiring this many days before its expiry date'), default=30,
         validators=[MinValueValidator(EXPIRY_WARNING_DAYS[0]), MaxValueValidator(EXPIRY_WARNING_DAYS[1])])
+    signin_tries = models.PositiveSmallIntegerField(
+        _('Wrong passwords before a wait'), default=5,
+        validators=[MinValueValidator(SIGNIN_TRIES[0]), MaxValueValidator(SIGNIN_TRIES[1])])
+    signin_wait_seconds = models.PositiveSmallIntegerField(
+        _('The first wait (seconds)'), default=30,
+        validators=[MinValueValidator(SIGNIN_WAIT_SECONDS[0]), MaxValueValidator(SIGNIN_WAIT_SECONDS[1])])
+    signin_wait_max_minutes = models.PositiveSmallIntegerField(
+        _('The longest wait (minutes)'), default=15,
+        validators=[MinValueValidator(SIGNIN_WAIT_MAX_MINUTES[0]), MaxValueValidator(SIGNIN_WAIT_MAX_MINUTES[1])])
+    signin_log_days = models.PositiveSmallIntegerField(
+        _('Sign-ins are kept for (days)'), default=365,
+        validators=[MinValueValidator(SIGNIN_LOG_DAYS[0]), MaxValueValidator(SIGNIN_LOG_DAYS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -573,7 +629,10 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
                                         ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS),
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
-                                        ('expiry_warning_days', EXPIRY_WARNING_DAYS))],
+                                        ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),
+                                        ('signin_wait_seconds', SIGNIN_WAIT_SECONDS),
+                                        ('signin_wait_max_minutes', SIGNIN_WAIT_MAX_MINUTES),
+                                        ('signin_log_days', SIGNIN_LOG_DAYS))],
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]

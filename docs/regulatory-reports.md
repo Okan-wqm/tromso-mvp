@@ -181,6 +181,23 @@ fields are **unverified** (no public form or API found, E1). The daily journal o
 unit (stock with year class, biomass and its basis, losses, feed kg and type), so the report is the month's read
 of what the records here already are.
 
+**From 1 January 2027** (LAW-1; the first report, January's, is due 7 February 2027). Source: Mattilsynet, "Nye krav til rapportering
+av tap i oppdrett fra januar 2027", reviewed 09.11.2026, read in full 26.12.2026. Losses are reported per day, production unit and
+cohort (species and year class) instead of one figure for the month, each as one of four kinds with its cause:
+
+| Kind | Causes the page names |
+|---|---|
+| dødelighet | infeksjonssykdommer; miljøforhold; skader og traumer; fysiologiske årsaker; andre årsaker |
+| avliving | the same five, and smitteforebygging (healthy fish killed to stop an infection); samples taken belong to andre årsaker |
+| rømming | none |
+| utkast slakteri | none (fish sorted out in the slaughter process) |
+
+The fields are those of Fiskeridirektoratet's reporting interface (its OpenAPI description, read 26.12.2026): `tap`
+(`TapsDataRequest`: per `dato`, `enhetId` and `kohort` {`fiskeart`, `aarsklasse`} the `tapskategoriKode` and `antall`) and `beholdning`
+(`BeholdningsDataRequest`: per day, unit and cohort `utgaaendeBeholdning` and `snittvekt` in whole grams). The description also
+holds the earlier monthly form, whose losses per cage are `doed`, `utkast` ("Antall kasserte fisk"), `roemt` and `uforklarlig`. The list
+of `tapskategoriKode` values answers 401 without a login and is **not known here**.
+
 ### 1.6 Slaughter, planned and executed
 
 Planned, `POST /api/slakt/v1/planlagt` (✔ copy): `uke` (1–53), `år`, `organisasjonsnummer` (`\d{9}`, "selskapet
@@ -272,7 +289,7 @@ gives the transfer's destination other kilos than one entered before it (E3 ran 
 | `medikamentelle[].type` | `Treatment.method` in_feed → FORBEHANDLING, bath and dip → BADEBEHANDLING, injection → ANNEN_BEHANDLING | mapping unverified (E3) |
 | `virkestoff.type` / `styrke` / `mengde` | `Medicine.lice_report_code` (official values, `farm/models/health.py:72-84`, `:123`), `strength_value`+`strength_unit` (`:125-127`), `Treatment.amount_value`+`amount_unit` (`:279-281`) (health) | ok; the amount is optional, and a lice treatment may use a medicine with no substance code (OUR-10, belongs to health) |
 | `gjennomførtFørTelling` | derived from `Treatment.start_date`/`end_date` against each treated unit's count date that week | **same-day ambiguous** (no times on either): a person's answer per treatment, stored on the report (`TreatmentAnswer`, 5.3), offered the value the dates suggest |
-| `heleLokaliteten`, `antallMerder` | `Treatment.units` against the units holding salmonids on the treatment's first day in the week (`stock_on`); `antallMerder` given only when not the whole site | derived |
+| `heleLokaliteten`, `antallMerder` | `Treatment.units` against the units that held salmonids at any moment of the treatment's first day in the week (`lice._Cages`, HRP-4: a cage treated and emptied that day is a cage treated); the whole site when every cage of the day's start was treated and every one of its end was too, or got its fish that day from treated cages; `antallMerder` given only when not the whole site | derived |
 | `kombinasjonsbehandlinger` | none (one medicine per treatment, `farm/models/health.py:271`, health) | **person enters** on the report: which of the week's treatments were given together |
 | `resistensMistanker`, `følsomhetsundersøkelser` | none (`EventKind` has no such kind, `farm/models/health.py:367-371`, health) | **person enters** on the report (child rows); the source of truth for sensitivity tests could later be a lab result of the health records |
 
@@ -319,6 +336,8 @@ gives the transfer's destination other kilos than one entered before it (E3 ran 
 | e. harvest: species, number, slaughter weight, condition | lines(HARVEST): count, `measured_weight_kg` (round weight, `farm/models/stock.py:291-293` ✔) | **slaughter weight and condition missing**: round kilos only; the slaughter result is not ported (`farm/models/harvest.py:148-149` ✔; Harvest owner decisions) (OUR-18) |
 | f. live fish out, destination site | lines(TRANSFER_OUT) whose pair is on another site; the destination site's lokalitetsnummer | ok within the company; **out of the company missing** (OUR-04) |
 | g. losses: mortality and other causes, number, quantity | lines(MORTALITY, CULL, ADJUSTMENT) by reason, an upward correction as a negative counting error; kg from `measured_weight_kg` when weighed, else the grams the fold took out | the cause list of Fiskeridirektoratet's statistics is Dødfisk, Utkast fra slakteri, Rømming, Annet, Tellefeil (E1); the mapping (mortality and culls → Dødfisk, escape → Rømming, count corrections → Tellefeil, unaccounted loss → Annet; Utkast from the slaughter result, not our culls) is D-15, unverified |
+| g. from January 2027: losses per day, unit and cohort | the same lines by their day; mortality, cull and escape reasons through `reports.LossPlacement`, a harvest not for food through its `loss_reason` | built (`reports/compute/daily.py`, 5.13); an unplaced cause is a problem of the report, a count adjustment a warning (T1, T2) |
+| the fish of each day, their average weight (from January 2027) | the fold at each day's end (`reports.compute.stock.each_day`), D-7 on that day | built; T6 asks whether the estimate may be used |
 | h. feed kg and feed type | `fed()` per unit and feed; `Feed.feed_type` (`farm/models/feed.py:47-56` ✔) | ok; whether "fôrtype" means this list is unverified |
 | i. volume the fish can move in | `Tank.water_volume_m3` else `volume_m3` (`UnitStock.volume_m3`, `farm/stock/read.py:142-145` ✔) | ok |
 | j. reduced-capacity production | none | **person enters** (rare; a unit flag later) |
@@ -519,10 +538,11 @@ for reports" with what is missing, rather than hidden (E4).
 | Smolt | site, month | a settefisk site (cleaner-fish hatcheries included, § 3 i ✔) held fish of start-feeding stage or older at any time in the month (D-8) | the 7th of the next month |
 | Cleaner fish | site, month | **every sea site**, whatever its production form or permit (Altinn: "gjelder alle typer akvakulturtillatelser ... for fisk med produksjon i sjøvann"), that held cleaner fish (a species with `cleaner_fish_type`) at any time in the month; a land hatchery of cleaner-fish juveniles reports them in the yearly stock instead (§ 44a, § 3 i) | the 7th of the next month |
 | Monthly biomass | site, month | a matfisk or stamfisk sea site held production fish (not cleaner fish: they may stay through fallowing, § 40 fifth paragraph ✔) at any time in the month | the 7th of the next month |
-| Planned slaughter | slaughter facility, ISO week | **the harvest, planned or done** (§ 9a is the farmer's duty and arises from the harvest, not from the plan): a plan item (kind harvest, not cancelled, open or recorded) (a plan whose harvest was voided is open again and still owed); a harvest recorded from a plan is the plan's, owed and counted once in the plan's week and facility whatever its own day and facility, and both reports say where it went (`slaughter.plans_of`, audit F-085, F-227, F-238); a harvest without a plan is its own week's or a live `HarvestRecord` of the facility in the week, from the site's reports-from date; the week stays owed after it has passed until filed or closed with a reason (`DueClosure`, coverage review R13) (D-3) | the earlier of Thursday 24:00 of the week before and the day the fish start fasting for it (restkontrollforskriften § 9a ✔; the fast's start is `fast_of(item, done_too=True)`: the fast the plan asked for, which does not move once the harvest is done); a slaughter agreed later: at once. One function, `reports.compute.slaughter.deadline` (through `compute.deadline_of`), for the due list, the report list, the report's page and the filing; a filed report keeps the deadline recorded when it was filed (audit F-101); corrections until Tuesday 09:00 of the slaughter week (E1) |
-| Escape | an escape record | every escape record dated on or after its site's reports-from date (D-6) with no filed notice (a draft stays owed) | at once ("straks") |
-| Disease | a health event | a health event with a listed diagnosis, suspected or confirmed, dated on or after its site's reports-from date, that the health records' registry (`farm/health/notices.py`) does not know to be told of (dyrehelseforskriften § 7 first paragraph) | at once ("umiddelbart") |
+| Planned slaughter | slaughter facility, ISO week | **the harvest, planned or done** (§ 9a is the farmer's duty and arises from the harvest, not from the plan): a plan item (kind harvest, not cancelled, open or recorded) (a plan whose harvest was voided is open again and still owed); a plan counts on its slaughter day (the day the fish leave when none is given), and once its harvest is recorded, once, on the day and at the facility of the record, and both reports say where it went (`slaughter.placed`, `slaughter.plans_of`, audit F-085, F-227, F-238, 12a-G1, 12a-G3); a harvest without a plan is its own week's or a live `HarvestRecord` of the facility in the week, from the site's reports-from date; the week stays owed after it has passed until filed or closed with a reason (`DueClosure`, coverage review R13) (D-3) | the earlier of Thursday 24:00 of the week before and the day the fish start fasting for it (restkontrollforskriften § 9a ✔; the fast's start is `fast_of(item, done_too=True)`: the fast the plan asked for, which does not move once the harvest is done); a slaughter planned after it keeps it, is said to be late and is filed as late (§ 9a has no exception: law check LAW-5). One function, `reports.compute.slaughter.deadline` (through `compute.deadline_of`), for the due list, the report list, the report's page and the filing; a filed report keeps the deadline recorded when it was filed (audit F-101); corrections until Tuesday 09:00 of the slaughter week (E1) |
+| Escape | an escape record | every escape record dated on or after its site's reports-from date (D-6) with no filed notice (a draft stays owed) | at once ("straks"); marked overdue, and filed late, 24 hours after it was found, or at the end of the next day when no time is known (`compute.notices.late_from`, 12a-G4; the same for the notices below) |
+| Disease | a health event | a health event with a listed diagnosis, suspected or confirmed, dated on or after its site's reports-from date, that the health records' registry (`farm/health/notices.py`) does not know to be told of with that diagnosis; when a notice of another diagnosis was filed, its correction is what is owed (dyrehelseforskriften § 7 first paragraph) | at once ("umiddelbart") |
 | Welfare (unexplained mortality) | a health event | **built** (coverage review R27, `due._unexplained`): a health event of the kind increased mortality, live, with no diagnosis and not closed, dated 14 or more days ago and on or after the site's reports-from date, that no notice has told Mattilsynet of: a **welfare** notice about the event (§ 7 second paragraph: when the cause is still unclear after the reassessment within 14 days). The records have no field for the reassessment: giving the event a diagnosis or closing it with its outcome says the cause is clear and ends the duty. Other signs of disease and a reduced production rate, which the paragraph also names, are not events the records hold | "så snart som praktisk mulig" |
+| Site taken into use, site emptied | site, day | a matfisk or stamfisk site on land or in fresh water: the day fish came to the empty site, and the day the last of them left, read from the stock on or after the reports-from date (`due._site_notices`, 12a-G8); an opening balance takes no site into use; a notice dated in the stay (or in the time the site stood empty) tells of it | at once |
 | Welfare (anything else) | started by a person | — | at once ("umiddelbart") |
 
 The window's eligibility is read from summed live `count_delta`: one query per kind for each site's net count of
@@ -632,7 +652,7 @@ that take the fish out of the units (OUR-03; the stock stays the only writer of 
   or whose sources have no window (health events, treatments, harvest plans; E4). The rows a kind reads have a version
   (each kind's module says it, `SCOPE_VERSION`, the default of its `scope()`, gathered in `compute.SCOPE_VERSIONS`; sea
   lice 2: earlier counts, harvest plans and their harvests, lice medicines given for another reason; planned slaughter 2:
-  the harvests its plans were recorded as), kept with the filing
+  the harvests its plans were recorded as, 3: the plans on the day and at the facility they count), kept with the filing
   (`ReportSnapshot.scope_version`, 1 for every report filed before): a filed report is re-read with the rows of its
   own version, so changing which rows a kind reads flags no report filed under the old ones.
 - **Correction**: "Start a correction" creates a report with `corrects` set; it is filled and submitted like any
@@ -853,6 +873,15 @@ What was built follows 5.1 to 5.12. Where it does not, or where a choice the des
   salmonids at sea whatever the production), the cleaner-fish report at a sea site (the Altinn form is for all permit types, research
   included) and the notices of an escape, a disease or a welfare event. Every line of it says "unverified, Q10": how a land research site
   is classified and which duties follow is a question for the authority, and the rule is only what the verified text supports.
+- **Losses from January 2027** (LAW-1, HRP-3): the report's content gets `days` and `categories` and loses each unit's `losses` for a period
+  from `DAILY_LOSSES_FROM`; an earlier period is computed as before. Two reference tables, `LossCategory` (the authority's words, its
+  code empty) and `LossPlacement` (one row per cause recorded here), are seeded by reports migration 0015 only where Mattilsynet's page
+  names the case. Fish harvested but destroyed or ensiled are a loss in every report: *utkast* in the form before 2027 (its field is
+  "Antall kasserte fisk"), by the harvest's own reason from 2027, culled in the smolt report ("avlivet og/eller destruert"), and in no
+  planned-slaughter report or duty. A report filed before this with such a harvest shows that a rule changed; what was filed stays.
+- **What the farm must get itself:** the list of `tapskategoriKode` values (Fiskeridirektoratet's, behind its login), typed into Loss
+  categories; and, only to send by machine, Maskinporten access with the interface's scope and Fiskeridirektoratet's own species codes
+  (4 to 6 characters; the farm holds FAO's three letters). Nothing here sends anything.
 - **Not built:** the season (spring or autumn) broodstock at sea were put out in and the permit a shared site reports for
   (§ 44 second paragraph: the biomass report warns that it has no field for them); the executed slaughter report and the slaughter result (D-3, OUR-18); the § 44a "continuous operation" refinements beyond the yearly stock and the two site
   notices; the mod-11 check of an organisation number; a dialog for a count correction.
@@ -901,7 +930,10 @@ value it says so to the person at filing (see 5.13). The questions: Q1 `virkesto
 three treatment types; Q3 a unit emptied in the month and two species in one tank; Q4 cleaner fish delivered out, and the feed;
 Q5 who reports a planned slaughter, the kilo basis; Q6 the driftsplan and lice plan channels and the consequence of lateness;
 Q7 Fiskeridirektoratet's channels (biomass, land stock, escape); Q8 the cleaner-fish broodstock annual report; Q9 the county
-report; Q10 a land research site; Q11 Arctic char and the lice duty; Q12 weekend deadlines and the week-year.
+report; Q10 a land research site; Q11 Arctic char and the lice duty; Q12 weekend deadlines and the week-year. From January 2027
+(reports migration 0015): T1 the category of an unknown or unnamed cause and of fish culled at grading; T2 count corrections and
+unaccounted fish; T3 fish harvested and then destroyed or ensiled; T4 whether the earlier monthly form is still filed beside the daily
+losses and holdings; T5 land sites, hatcheries and cleaner fish; T6 an estimated average weight between weighings.
 
 ### 7.2 The transport contract (not built: the system sends nothing)
 

@@ -89,7 +89,10 @@ class MovementKind(models.TextChoices):
 
 
 class MortalityCause(models.TextChoices):
-    """One list (the source had two that disagreed, STK-17): its superset."""
+    """One list (the source had two that disagreed, STK-17): its superset. From 1 January 2027 every loss is reported to
+    Fiskeridirektoratet with its cause (LAW-1), so every case the authority's page names has a cause here (Mattilsynet,
+    "Nye krav til rapportering av tap i oppdrett fra januar 2027", reviewed 09.11.2026); which category a cause goes to
+    is reference data (reports.LossPlacement), never written here."""
     DISEASE = 'disease', _('Disease')
     WATER_QUALITY = 'water_quality', _('Water quality')
     OXYGEN = 'oxygen', _('Low oxygen')
@@ -104,13 +107,22 @@ class MortalityCause(models.TextChoices):
     # Deaths caused by a treatment or the handling around it (behandlingsdødelighet), counted apart from
     # the disease treated (health-maturity §2).
     TREATMENT = 'treatment', _('Treatment')
+    INFECTION = 'infection', _('Infectious disease')
+    INJURY = 'injury', _('Injury')
+    POISONING = 'poisoning', _('Poisoning')
+    EGG_FRY = 'egg_fry', _('Egg or fry mortality')
+    SMOLTIFICATION = 'smoltification', _('Smoltification')
+    FAILED_ADAPTATION = 'failed_adaptation', _('Failed adaptation')
+    DEFICIENCY = 'deficiency', _('Deficiency disease')
+    TUMOUR = 'tumour', _('Tumour')
     UNKNOWN = 'unknown', _('Unknown')
     OTHER = 'other', _('Other')
 
 
 class CullReason(models.TextChoices):
     """Why fish were culled. A cleaner fish is culled for one of Mattilsynet's six causes (the cleaner-fish report's
-    `uttak`, its OpenAPI read 2026-11-03), a production fish for one of the others; the stock service holds which."""
+    `uttak`, its OpenAPI read 2026-11-03), a production fish for one of PRODUCTION_CULL_REASONS, which name every case of
+    the authority's "avliving" from January 2027 (LAW-1, as MortalityCause); the stock service holds which."""
     SMALL_SIZE = 'small_size', _('Small size')
     DEFORMED = 'deformed', _('Deformed')
     SICK = 'sick', _('Sick')
@@ -123,12 +135,24 @@ class CullReason(models.TextChoices):
     SALMON_HANDLING = 'salmon_handling', _('Healthy, before the salmon are handled')
     POOR_ENVIRONMENT = 'poor_environment', _('Healthy, before a poor environment')
     NOT_USED = 'not_used', _('Healthy, no longer to be used')
+    INFECTION = 'infection', _('Infectious disease')
+    INFECTION_CONTROL = 'infection_control', _('Healthy, to stop an infection spreading')
+    TREATMENT_HARM = 'treatment_harm', _('Harmed by handling or a treatment')
+    ENVIRONMENT = 'environment', _('Harmed by the environment')
+    SMOLTIFICATION = 'smoltification', _('Smoltification')
+    FAILED_ADAPTATION = 'failed_adaptation', _('Failed adaptation')
+    DEFICIENCY = 'deficiency', _('Deficiency disease')
+    TUMOUR = 'tumour', _('Tumour')
+    SAMPLING = 'sampling', _('Taken as samples')
 
 
 # The causes of a cleaner fish's cull (antallAvlivetSykdom … antallAvlivetSkalIkkeBrukes) and of a production fish's.
 CLEANER_CULL_REASONS = (CullReason.SICK, CullReason.INJURED, CullReason.EMACIATED, CullReason.SALMON_HANDLING,
                         CullReason.POOR_ENVIRONMENT, CullReason.NOT_USED)
-PRODUCTION_CULL_REASONS = (CullReason.SMALL_SIZE, CullReason.DEFORMED, CullReason.SICK, CullReason.POOR_GROWTH,
+PRODUCTION_CULL_REASONS = (CullReason.SMALL_SIZE, CullReason.DEFORMED, CullReason.SICK, CullReason.INFECTION,
+                           CullReason.INJURED, CullReason.TREATMENT_HARM, CullReason.ENVIRONMENT,
+                           CullReason.INFECTION_CONTROL, CullReason.SMOLTIFICATION, CullReason.FAILED_ADAPTATION,
+                           CullReason.DEFICIENCY, CullReason.TUMOUR, CullReason.SAMPLING, CullReason.POOR_GROWTH,
                            CullReason.GRADING, CullReason.QUALITY, CullReason.OTHER)
 
 
@@ -286,7 +310,9 @@ class Batch(AuditedModel):
         verbose_name_plural = _('batches')
         constraints = [
             # Never reused, not even the number of a voided batch: the history keeps pointing at one batch.
-            models.UniqueConstraint(fields=['code'], name='uq_batches_code'),
+            models.UniqueConstraint(
+                fields=['code'], name='uq_batches_code',
+                violation_error_message=_('This batch number was taken meanwhile: save again for the next one.')),
             models.CheckConstraint(condition=Q(code__regex=r'^B-[0-9]{4}-[0-9]{3,}$'), name='chk_batches_code'),
             models.CheckConstraint(condition=Q(input_stage__in=InputStage.values), name='chk_batches_stage'),
             models.CheckConstraint(condition=Q(origin__in=Origin.values), name='chk_batches_origin'),

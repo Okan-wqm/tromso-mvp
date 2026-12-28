@@ -4,7 +4,7 @@ the experiment services, each logged on the experiment: the Design tab saves the
 replicates as one design; the Places tab saves the placements; Start, Release and Replace change the experiment and its
 placements while it runs. None of those rows is a tab of its own, and a started design is never edited (the database
 refuses it: migration 0002), so what is absent is said as absent on purpose."""
-from core.datamap import Screen, computed, gap, no, system
+from core.datamap import Screen, computed, no, system
 
 from .forms import FactorRowForm, GroupRowForm, PlaceRowForm
 from .resources import AudienceForm, ShareForm
@@ -23,9 +23,12 @@ SCREENS = {
     'Experiment': Screen(
         extra_fields={},
         columns={'is_template': system('set by Save as a template (the copy dialog), never typed'),
-                 'status': system('moved by Start (draft to running) and by closing; the database allows only that order'),
+                 'status': system('moved by Start (draft to running) and by End the experiment (running to closed); the '
+                                  'database allows only that order'),
                  'allocation_method': system('set by the Places tab: randomised with a seed, or placed by hand with a reason'),
                  'allocation_seed': system('the seed of a randomised deal, written by the Places tab'),
+                 'allocation_deal': system('what a randomised deal gave, with the codes of that day, written by the Places tab '
+                                           'and said on it'),
                  'allocation_note': system('the reason a placement by hand was made, written by the Places tab'),
                  'copied_from': system('the experiment a copy was made from, written by the Copy dialog')},
         forms=(AudienceForm,),
@@ -70,8 +73,8 @@ SCREENS = {
         create=(PLACES,), edit=(PLACES,), delete=(PLACES,), read=(DETAIL,),
         columns={name: computed('written by the Places tab from a system chosen in the replicate’s row and its days')
                  for name in ('replicate', 'system', 'from_on', 'until_on')} | {
-                 'left_reason': gap('a booking keeps its days when one of its tanks is released; ending a booking '
-                                    'early with its own reason has no dialog yet')},
+                 'left_reason': computed('the reason typed in the Release or Replace dialog of its last tank, which ends '
+                                         'the booking (services._end_bookings)')},
         note='A whole system booked for a replicate, each nested system its own row, its tanks placed and tagged with '
              'it (services.save_places); no other experiment books the system or one of its tanks on those days.'),
     'Member': Screen(

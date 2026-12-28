@@ -108,13 +108,13 @@
    ],
    "rows": [
     {
-     "key": "4e086d13-3f5c-406f-9767-8305bf88dfad",
+     "key": "058cf453-c196-4fed-826c-19f079934b81",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test filter wash",
-       "href": "/operations/tasks/recurring/4e086d13-3f5c-406f-9767-8305bf88dfad/",
+       "href": "/operations/tasks/recurring/058cf453-c196-4fed-826c-19f079934b81/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -177,7 +177,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/4e086d13-3f5c-406f-9767-8305bf88dfad/delete/",
+       "href": "/operations/tasks/recurring/058cf453-c196-4fed-826c-19f079934b81/delete/",
        "label": "Sil: Test filter wash",
        "icon": "trash",
        "danger": true
@@ -185,13 +185,13 @@
      ]
     },
     {
-     "key": "6126ce90-a860-4132-b1a4-23950d8127bc",
+     "key": "d41776fe-2385-4689-8d5b-81a050db382b",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test oxygen round",
-       "href": "/operations/tasks/recurring/6126ce90-a860-4132-b1a4-23950d8127bc/",
+       "href": "/operations/tasks/recurring/d41776fe-2385-4689-8d5b-81a050db382b/",
        "strong": true,
        "chip": null,
        "chips": [
@@ -255,7 +255,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/6126ce90-a860-4132-b1a4-23950d8127bc/delete/",
+       "href": "/operations/tasks/recurring/d41776fe-2385-4689-8d5b-81a050db382b/delete/",
        "label": "Sil: Test oxygen round",
        "icon": "trash",
        "danger": true
@@ -263,13 +263,13 @@
      ]
     },
     {
-     "key": "d7283089-f48a-4803-89a9-f4a07a87b02c",
+     "key": "bd25d510-6cd8-4a8e-8a06-2cd2ae1414bc",
      "status": null,
      "voided": false,
      "cells": {
       "title": {
        "text": "Test round",
-       "href": "/operations/tasks/recurring/d7283089-f48a-4803-89a9-f4a07a87b02c/",
+       "href": "/operations/tasks/recurring/bd25d510-6cd8-4a8e-8a06-2cd2ae1414bc/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -332,7 +332,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/operations/tasks/recurring/d7283089-f48a-4803-89a9-f4a07a87b02c/delete/",
+       "href": "/operations/tasks/recurring/bd25d510-6cd8-4a8e-8a06-2cd2ae1414bc/delete/",
        "label": "Sil: Test round",
        "icon": "trash",
        "danger": true
@@ -444,13 +444,13 @@
    ],
    "rows": [
     {
-     "key": "8e7e7629-45be-4912-bd07-228f6c090632",
+     "key": "cfd57362-b99a-4b52-b7f1-ffb33950d656",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q1",
-       "href": "/authority-questions/8e7e7629-45be-4912-bd07-228f6c090632/",
+       "href": "/authority-questions/cfd57362-b99a-4b52-b7f1-ffb33950d656/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -511,14 +511,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/8e7e7629-45be-4912-bd07-228f6c090632/",
+       "href": "/authority-questions/cfd57362-b99a-4b52-b7f1-ffb33950d656/",
        "label": "Düzenle: Q1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/8e7e7629-45be-4912-bd07-228f6c090632/delete/",
+       "href": "/authority-questions/cfd57362-b99a-4b52-b7f1-ffb33950d656/delete/",
        "label": "Sil: Q1",
        "icon": "trash",
        "danger": true
@@ -526,13 +526,13 @@
      ]
     },
     {
-     "key": "c0ab29f1-1454-4e45-b57b-2f02cc4ea92a",
+     "key": "37a2c8ca-4d05-4690-800a-31ba34f99272",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q10",
-       "href": "/authority-questions/c0ab29f1-1454-4e45-b57b-2f02cc4ea92a/",
+       "href": "/authority-questions/37a2c8ca-4d05-4690-800a-31ba34f99272/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -593,14 +593,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/c0ab29f1-1454-4e45-b57b-2f02cc4ea92a/",
+       "href": "/authority-questions/37a2c8ca-4d05-4690-800a-31ba34f99272/",
        "label": "Düzenle: Q10",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/c0ab29f1-1454-4e45-b57b-2f02cc4ea92a/delete/",
+       "href": "/authority-questions/37a2c8ca-4d05-4690-800a-31ba34f99272/delete/",
        "label": "Sil: Q10",
        "icon": "trash",
        "danger": true
@@ -608,13 +608,13 @@
      ]
     },
     {
-     "key": "b8cdd5eb-879a-44ee-8951-77b0b977a020",
+     "key": "8f5855b9-205f-4fef-90ba-527a05b0cbe6",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q11",
-       "href": "/authority-questions/b8cdd5eb-879a-44ee-8951-77b0b977a020/",
+       "href": "/authority-questions/8f5855b9-205f-4fef-90ba-527a05b0cbe6/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -675,14 +675,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/b8cdd5eb-879a-44ee-8951-77b0b977a020/",
+       "href": "/authority-questions/8f5855b9-205f-4fef-90ba-527a05b0cbe6/",
        "label": "Düzenle: Q11",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/b8cdd5eb-879a-44ee-8951-77b0b977a020/delete/",
+       "href": "/authority-questions/8f5855b9-205f-4fef-90ba-527a05b0cbe6/delete/",
        "label": "Sil: Q11",
        "icon": "trash",
        "danger": true
@@ -690,13 +690,13 @@
      ]
     },
     {
-     "key": "1c6af143-fc47-433e-810b-cbf15bc7a3c6",
+     "key": "ec0e9b9b-ef63-42dc-95f6-245ff5747ead",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q12",
-       "href": "/authority-questions/1c6af143-fc47-433e-810b-cbf15bc7a3c6/",
+       "href": "/authority-questions/ec0e9b9b-ef63-42dc-95f6-245ff5747ead/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -757,14 +757,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1c6af143-fc47-433e-810b-cbf15bc7a3c6/",
+       "href": "/authority-questions/ec0e9b9b-ef63-42dc-95f6-245ff5747ead/",
        "label": "Düzenle: Q12",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1c6af143-fc47-433e-810b-cbf15bc7a3c6/delete/",
+       "href": "/authority-questions/ec0e9b9b-ef63-42dc-95f6-245ff5747ead/delete/",
        "label": "Sil: Q12",
        "icon": "trash",
        "danger": true
@@ -772,13 +772,13 @@
      ]
     },
     {
-     "key": "fd31c26d-a3b0-4037-9011-cd0f1c0ef1b1",
+     "key": "d0c0622c-4a9c-4ebe-9402-bb281a235156",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q2",
-       "href": "/authority-questions/fd31c26d-a3b0-4037-9011-cd0f1c0ef1b1/",
+       "href": "/authority-questions/d0c0622c-4a9c-4ebe-9402-bb281a235156/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -839,14 +839,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/fd31c26d-a3b0-4037-9011-cd0f1c0ef1b1/",
+       "href": "/authority-questions/d0c0622c-4a9c-4ebe-9402-bb281a235156/",
        "label": "Düzenle: Q2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/fd31c26d-a3b0-4037-9011-cd0f1c0ef1b1/delete/",
+       "href": "/authority-questions/d0c0622c-4a9c-4ebe-9402-bb281a235156/delete/",
        "label": "Sil: Q2",
        "icon": "trash",
        "danger": true
@@ -854,13 +854,13 @@
      ]
     },
     {
-     "key": "561bdee7-7498-4b25-8529-0c579b47d831",
+     "key": "6f408398-b5a3-46a8-9cbc-e5bb3e8a18a8",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q3",
-       "href": "/authority-questions/561bdee7-7498-4b25-8529-0c579b47d831/",
+       "href": "/authority-questions/6f408398-b5a3-46a8-9cbc-e5bb3e8a18a8/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -921,14 +921,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/561bdee7-7498-4b25-8529-0c579b47d831/",
+       "href": "/authority-questions/6f408398-b5a3-46a8-9cbc-e5bb3e8a18a8/",
        "label": "Düzenle: Q3",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/561bdee7-7498-4b25-8529-0c579b47d831/delete/",
+       "href": "/authority-questions/6f408398-b5a3-46a8-9cbc-e5bb3e8a18a8/delete/",
        "label": "Sil: Q3",
        "icon": "trash",
        "danger": true
@@ -936,13 +936,13 @@
      ]
     },
     {
-     "key": "8305cada-d3c4-4e8f-91f2-f163d4a30c2c",
+     "key": "f65ba397-5530-47db-8dac-82aefdf4edd0",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q4",
-       "href": "/authority-questions/8305cada-d3c4-4e8f-91f2-f163d4a30c2c/",
+       "href": "/authority-questions/f65ba397-5530-47db-8dac-82aefdf4edd0/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1003,14 +1003,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/8305cada-d3c4-4e8f-91f2-f163d4a30c2c/",
+       "href": "/authority-questions/f65ba397-5530-47db-8dac-82aefdf4edd0/",
        "label": "Düzenle: Q4",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/8305cada-d3c4-4e8f-91f2-f163d4a30c2c/delete/",
+       "href": "/authority-questions/f65ba397-5530-47db-8dac-82aefdf4edd0/delete/",
        "label": "Sil: Q4",
        "icon": "trash",
        "danger": true
@@ -1018,13 +1018,13 @@
      ]
     },
     {
-     "key": "f5801606-6fc9-4319-82c2-cc11e841e668",
+     "key": "1cf92486-3b37-4348-a11f-4a64b78a12bb",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q5",
-       "href": "/authority-questions/f5801606-6fc9-4319-82c2-cc11e841e668/",
+       "href": "/authority-questions/1cf92486-3b37-4348-a11f-4a64b78a12bb/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1085,14 +1085,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/f5801606-6fc9-4319-82c2-cc11e841e668/",
+       "href": "/authority-questions/1cf92486-3b37-4348-a11f-4a64b78a12bb/",
        "label": "Düzenle: Q5",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/f5801606-6fc9-4319-82c2-cc11e841e668/delete/",
+       "href": "/authority-questions/1cf92486-3b37-4348-a11f-4a64b78a12bb/delete/",
        "label": "Sil: Q5",
        "icon": "trash",
        "danger": true
@@ -1100,13 +1100,13 @@
      ]
     },
     {
-     "key": "23088d97-8db7-41f5-8396-79b3b0a95fb8",
+     "key": "f4bbf80e-1396-4a90-b213-9a05b3eb8b1f",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q6",
-       "href": "/authority-questions/23088d97-8db7-41f5-8396-79b3b0a95fb8/",
+       "href": "/authority-questions/f4bbf80e-1396-4a90-b213-9a05b3eb8b1f/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1167,14 +1167,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/23088d97-8db7-41f5-8396-79b3b0a95fb8/",
+       "href": "/authority-questions/f4bbf80e-1396-4a90-b213-9a05b3eb8b1f/",
        "label": "Düzenle: Q6",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/23088d97-8db7-41f5-8396-79b3b0a95fb8/delete/",
+       "href": "/authority-questions/f4bbf80e-1396-4a90-b213-9a05b3eb8b1f/delete/",
        "label": "Sil: Q6",
        "icon": "trash",
        "danger": true
@@ -1182,13 +1182,13 @@
      ]
     },
     {
-     "key": "1997eced-92a7-4a84-abc1-868a5316d36a",
+     "key": "6b3665c0-a7d4-4f39-83b8-45cc7498c368",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q7",
-       "href": "/authority-questions/1997eced-92a7-4a84-abc1-868a5316d36a/",
+       "href": "/authority-questions/6b3665c0-a7d4-4f39-83b8-45cc7498c368/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1249,14 +1249,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/1997eced-92a7-4a84-abc1-868a5316d36a/",
+       "href": "/authority-questions/6b3665c0-a7d4-4f39-83b8-45cc7498c368/",
        "label": "Düzenle: Q7",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/1997eced-92a7-4a84-abc1-868a5316d36a/delete/",
+       "href": "/authority-questions/6b3665c0-a7d4-4f39-83b8-45cc7498c368/delete/",
        "label": "Sil: Q7",
        "icon": "trash",
        "danger": true
@@ -1264,13 +1264,13 @@
      ]
     },
     {
-     "key": "349aef00-03b2-4c37-8066-2a7fe13bbdb0",
+     "key": "a4be9c9a-142d-4f70-86b0-6df3a6004913",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q8",
-       "href": "/authority-questions/349aef00-03b2-4c37-8066-2a7fe13bbdb0/",
+       "href": "/authority-questions/a4be9c9a-142d-4f70-86b0-6df3a6004913/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1331,14 +1331,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/349aef00-03b2-4c37-8066-2a7fe13bbdb0/",
+       "href": "/authority-questions/a4be9c9a-142d-4f70-86b0-6df3a6004913/",
        "label": "Düzenle: Q8",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/349aef00-03b2-4c37-8066-2a7fe13bbdb0/delete/",
+       "href": "/authority-questions/a4be9c9a-142d-4f70-86b0-6df3a6004913/delete/",
        "label": "Sil: Q8",
        "icon": "trash",
        "danger": true
@@ -1346,13 +1346,13 @@
      ]
     },
     {
-     "key": "105bbe82-d9b2-431b-b02d-2324cd8d9478",
+     "key": "93de8122-1dd8-4ef7-ae8f-489e61fddcb7",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "Q9",
-       "href": "/authority-questions/105bbe82-d9b2-431b-b02d-2324cd8d9478/",
+       "href": "/authority-questions/93de8122-1dd8-4ef7-ae8f-489e61fddcb7/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1413,14 +1413,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/105bbe82-d9b2-431b-b02d-2324cd8d9478/",
+       "href": "/authority-questions/93de8122-1dd8-4ef7-ae8f-489e61fddcb7/",
        "label": "Düzenle: Q9",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/105bbe82-d9b2-431b-b02d-2324cd8d9478/delete/",
+       "href": "/authority-questions/93de8122-1dd8-4ef7-ae8f-489e61fddcb7/delete/",
        "label": "Sil: Q9",
        "icon": "trash",
        "danger": true
@@ -1428,13 +1428,505 @@
      ]
     },
     {
-     "key": "4261f35a-9713-4bda-84d3-72c36639b68a",
+     "key": "fc4013e2-3a91-4510-b735-1e8e6dc330a6",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T1",
+       "href": "/authority-questions/fc4013e2-3a91-4510-b735-1e8e6dc330a6/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Which category takes a dead fish whose cause is unknown, or stress, starvation, cannibalism or a genetic cause? And a fish culled at grading because it is small, deformed or grows poorly?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: a loss whose cause is not in the categories (LAW-1)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Açık"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/fc4013e2-3a91-4510-b735-1e8e6dc330a6/",
+       "label": "Düzenle: T1",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/fc4013e2-3a91-4510-b735-1e8e6dc330a6/delete/",
+       "label": "Sil: T1",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "c52f9981-98fe-4bdc-a416-49a4cf35f406",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T2",
+       "href": "/authority-questions/c52f9981-98fe-4bdc-a416-49a4cf35f406/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Under tap, or elsewhere, does a farm report fish a recount or an emptied unit found missing (before: tellefeil and uforklarlig), and fish found above the book?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: count corrections and unaccounted fish (LAW-1)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Açık"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/c52f9981-98fe-4bdc-a416-49a4cf35f406/",
+       "label": "Düzenle: T2",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/c52f9981-98fe-4bdc-a416-49a4cf35f406/delete/",
+       "label": "Sil: T2",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "82b01ba1-7deb-4b9e-8f13-d81ba9e87baa",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T3",
+       "href": "/authority-questions/82b01ba1-7deb-4b9e-8f13-d81ba9e87baa/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Are whole batches slaughtered and then destroyed or ensiled “avliving” with their cause, or “utkast slakteri”? In the form before January 2027, are they “utkast” (antall kasserte fisk)?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass: fish harvested and then destroyed or ensiled (HRP-3)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Açık"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/82b01ba1-7deb-4b9e-8f13-d81ba9e87baa/",
+       "label": "Düzenle: T3",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/82b01ba1-7deb-4b9e-8f13-d81ba9e87baa/delete/",
+       "label": "Sil: T3",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "2f44621a-3bb1-44e2-983c-208f64db9625",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T4",
+       "href": "/authority-questions/2f44621a-3bb1-44e2-983c-208f64db9625/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "From January 2027, is the earlier monthly form (stock, harvest, feed) still filed beside the daily losses and holdings, or do “tap” and “beholdning” replace it?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: which form (LAW-1, D-12)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Açık"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/2f44621a-3bb1-44e2-983c-208f64db9625/",
+       "label": "Düzenle: T4",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/2f44621a-3bb1-44e2-983c-208f64db9625/delete/",
+       "label": "Sil: T4",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "4dc9b9f5-2b59-4769-8104-6a02e67fd1b0",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T5",
+       "href": "/authority-questions/4dc9b9f5-2b59-4769-8104-6a02e67fd1b0/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "Do hatcheries and other land sites, and the cleaner fish of a sea site, report losses and holdings per day too?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: land sites, hatcheries and cleaner fish (LAW-1)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Açık"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/4dc9b9f5-2b59-4769-8104-6a02e67fd1b0/",
+       "label": "Düzenle: T5",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/4dc9b9f5-2b59-4769-8104-6a02e67fd1b0/delete/",
+       "label": "Sil: T5",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "1e68d874-1ba4-45d9-a2f9-1364895acae5",
+     "status": null,
+     "voided": false,
+     "cells": {
+      "number": {
+       "text": "T6",
+       "href": "/authority-questions/1e68d874-1ba4-45d9-a2f9-1364895acae5/",
+       "strong": true,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "question": {
+       "text": "May the average weight of a day be the farm’s estimate from its feeding between two weighings, as the biomass at the month’s end is?",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "authority": {
+       "text": "Fiskeridirektoratet",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "affects": {
+       "text": "Monthly biomass from January 2027: the average weight of a day (D-7)",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "status": {
+       "text": null,
+       "href": null,
+       "strong": false,
+       "chip": {
+        "kind": "accent",
+        "text": "Açık"
+       },
+       "chips": [],
+       "sub": []
+      },
+      "asked": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      },
+      "answer": {
+       "text": "—",
+       "href": null,
+       "strong": false,
+       "chip": null,
+       "chips": [],
+       "sub": []
+      }
+     },
+     "actions": [
+      {
+       "kind": "link",
+       "href": "/authority-questions/1e68d874-1ba4-45d9-a2f9-1364895acae5/",
+       "label": "Düzenle: T6",
+       "icon": "pencil",
+       "danger": false
+      },
+      {
+       "kind": "link",
+       "href": "/authority-questions/1e68d874-1ba4-45d9-a2f9-1364895acae5/delete/",
+       "label": "Sil: T6",
+       "icon": "trash",
+       "danger": true
+      }
+     ]
+    },
+    {
+     "key": "d012601e-c149-4696-af71-db5e1720b96c",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ1",
-       "href": "/authority-questions/4261f35a-9713-4bda-84d3-72c36639b68a/",
+       "href": "/authority-questions/d012601e-c149-4696-af71-db5e1720b96c/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1495,14 +1987,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/4261f35a-9713-4bda-84d3-72c36639b68a/",
+       "href": "/authority-questions/d012601e-c149-4696-af71-db5e1720b96c/",
        "label": "Düzenle: TQ1",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/4261f35a-9713-4bda-84d3-72c36639b68a/delete/",
+       "href": "/authority-questions/d012601e-c149-4696-af71-db5e1720b96c/delete/",
        "label": "Sil: TQ1",
        "icon": "trash",
        "danger": true
@@ -1510,13 +2002,13 @@
      ]
     },
     {
-     "key": "a0da03b9-55b7-41bc-8320-5b56a919b1ab",
+     "key": "3b5f6beb-60de-4e53-b9a2-52b146c63a56",
      "status": null,
      "voided": false,
      "cells": {
       "number": {
        "text": "TQ2",
-       "href": "/authority-questions/a0da03b9-55b7-41bc-8320-5b56a919b1ab/",
+       "href": "/authority-questions/3b5f6beb-60de-4e53-b9a2-52b146c63a56/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1581,14 +2073,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/authority-questions/a0da03b9-55b7-41bc-8320-5b56a919b1ab/",
+       "href": "/authority-questions/3b5f6beb-60de-4e53-b9a2-52b146c63a56/",
        "label": "Düzenle: TQ2",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/authority-questions/a0da03b9-55b7-41bc-8320-5b56a919b1ab/delete/",
+       "href": "/authority-questions/3b5f6beb-60de-4e53-b9a2-52b146c63a56/delete/",
        "label": "Sil: TQ2",
        "icon": "trash",
        "danger": true
@@ -1678,7 +2170,7 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "9c136109-16fa-4aea-9ca5-bb39905e6f60",
+       "value": "42e48597-efc5-42e5-8423-c3fee1f4a47a",
        "label": "Test Site North"
       }
      ],
@@ -1695,11 +2187,11 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "4714b15f-d886-48f1-8d60-61821f0bcc26",
+       "value": "9f3488e7-17a7-4658-a234-6a4f5335256a",
        "label": "Atlantic salmon"
       },
       {
-       "value": "9a9f2708-a7da-4577-a41c-3ed3c89a9098",
+       "value": "3a6ab904-7ca3-47a6-a4ad-1d22c86d0b73",
        "label": "Test rainbow trout"
       }
      ],
@@ -1766,13 +2258,13 @@
    ],
    "rows": [
     {
-     "key": "2968fada-0b78-48b4-bb94-ed3694573d0f",
+     "key": "bd33c3c9-039d-459d-8b37-177fb8696094",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test started trial",
-       "href": "/research/experiments/2968fada-0b78-48b4-bb94-ed3694573d0f/view/",
+       "href": "/research/experiments/bd33c3c9-039d-459d-8b37-177fb8696094/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1843,7 +2335,7 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/2968fada-0b78-48b4-bb94-ed3694573d0f/",
+       "href": "/research/experiments/bd33c3c9-039d-459d-8b37-177fb8696094/",
        "label": "Düzenle: Test started trial",
        "icon": "pencil",
        "danger": false
@@ -1851,13 +2343,13 @@
      ]
     },
     {
-     "key": "8b68c4e7-17db-40dc-99e7-8178abed4c9f",
+     "key": "b5866f7f-047b-4899-bb9b-1cc0171a6343",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/view/",
+       "href": "/research/experiments/b5866f7f-047b-4899-bb9b-1cc0171a6343/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -1928,14 +2420,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/",
+       "href": "/research/experiments/b5866f7f-047b-4899-bb9b-1cc0171a6343/",
        "label": "Düzenle: Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/delete/",
+       "href": "/research/experiments/b5866f7f-047b-4899-bb9b-1cc0171a6343/delete/",
        "label": "Sil: Test trial",
        "icon": "trash",
        "danger": true
@@ -1943,13 +2435,13 @@
      ]
     },
     {
-     "key": "af3fe669-bb99-40ac-bbd7-3eb68b9d1922",
+     "key": "06b01fec-4407-43c2-947a-f69b5a06f842",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test light trial",
-       "href": "/research/experiments/af3fe669-bb99-40ac-bbd7-3eb68b9d1922/view/",
+       "href": "/research/experiments/06b01fec-4407-43c2-947a-f69b5a06f842/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2020,14 +2512,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/af3fe669-bb99-40ac-bbd7-3eb68b9d1922/",
+       "href": "/research/experiments/06b01fec-4407-43c2-947a-f69b5a06f842/",
        "label": "Düzenle: Test light trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/af3fe669-bb99-40ac-bbd7-3eb68b9d1922/delete/",
+       "href": "/research/experiments/06b01fec-4407-43c2-947a-f69b5a06f842/delete/",
        "label": "Sil: Test light trial",
        "icon": "trash",
        "danger": true
@@ -2035,13 +2527,13 @@
      ]
     },
     {
-     "key": "ba2645f4-3dcb-4478-9f72-c8477cb6095d",
+     "key": "80a97288-3f4e-4d86-8c0f-8eb36c9f423d",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/view/",
+       "href": "/research/experiments/80a97288-3f4e-4d86-8c0f-8eb36c9f423d/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2112,14 +2604,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/",
+       "href": "/research/experiments/80a97288-3f4e-4d86-8c0f-8eb36c9f423d/",
        "label": "Düzenle: Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/delete/",
+       "href": "/research/experiments/80a97288-3f4e-4d86-8c0f-8eb36c9f423d/delete/",
        "label": "Sil: Test diet trial",
        "icon": "trash",
        "danger": true
@@ -2214,7 +2706,7 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "9c136109-16fa-4aea-9ca5-bb39905e6f60",
+       "value": "42e48597-efc5-42e5-8423-c3fee1f4a47a",
        "label": "Test Site North"
       }
      ],
@@ -2231,11 +2723,11 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "4714b15f-d886-48f1-8d60-61821f0bcc26",
+       "value": "9f3488e7-17a7-4658-a234-6a4f5335256a",
        "label": "Atlantic salmon"
       },
       {
-       "value": "9a9f2708-a7da-4577-a41c-3ed3c89a9098",
+       "value": "3a6ab904-7ca3-47a6-a4ad-1d22c86d0b73",
        "label": "Test rainbow trout"
       }
      ],
@@ -2302,13 +2794,13 @@
    ],
    "rows": [
     {
-     "key": "8b68c4e7-17db-40dc-99e7-8178abed4c9f",
+     "key": "b5866f7f-047b-4899-bb9b-1cc0171a6343",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test trial",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/view/",
+       "href": "/research/experiments/b5866f7f-047b-4899-bb9b-1cc0171a6343/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2379,14 +2871,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/",
+       "href": "/research/experiments/b5866f7f-047b-4899-bb9b-1cc0171a6343/",
        "label": "Düzenle: Test trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/8b68c4e7-17db-40dc-99e7-8178abed4c9f/delete/",
+       "href": "/research/experiments/b5866f7f-047b-4899-bb9b-1cc0171a6343/delete/",
        "label": "Sil: Test trial",
        "icon": "trash",
        "danger": true
@@ -2394,13 +2886,13 @@
      ]
     },
     {
-     "key": "ba2645f4-3dcb-4478-9f72-c8477cb6095d",
+     "key": "80a97288-3f4e-4d86-8c0f-8eb36c9f423d",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test diet trial",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/view/",
+       "href": "/research/experiments/80a97288-3f4e-4d86-8c0f-8eb36c9f423d/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2471,14 +2963,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/",
+       "href": "/research/experiments/80a97288-3f4e-4d86-8c0f-8eb36c9f423d/",
        "label": "Düzenle: Test diet trial",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/ba2645f4-3dcb-4478-9f72-c8477cb6095d/delete/",
+       "href": "/research/experiments/80a97288-3f4e-4d86-8c0f-8eb36c9f423d/delete/",
        "label": "Sil: Test diet trial",
        "icon": "trash",
        "danger": true
@@ -2573,7 +3065,7 @@
        "label": "Tüm sahalar"
       },
       {
-       "value": "9c136109-16fa-4aea-9ca5-bb39905e6f60",
+       "value": "42e48597-efc5-42e5-8423-c3fee1f4a47a",
        "label": "Test Site North"
       }
      ],
@@ -2590,11 +3082,11 @@
        "label": "Tüm balık türleri"
       },
       {
-       "value": "4714b15f-d886-48f1-8d60-61821f0bcc26",
+       "value": "9f3488e7-17a7-4658-a234-6a4f5335256a",
        "label": "Atlantic salmon"
       },
       {
-       "value": "9a9f2708-a7da-4577-a41c-3ed3c89a9098",
+       "value": "3a6ab904-7ca3-47a6-a4ad-1d22c86d0b73",
        "label": "Test rainbow trout"
       }
      ],
@@ -2661,13 +3153,13 @@
    ],
    "rows": [
     {
-     "key": "d3df92f4-5f05-4fbe-8035-8ae2dc858b14",
+     "key": "a6f01052-875e-4b27-8835-4ef3e8a3e1d7",
      "status": null,
      "voided": false,
      "cells": {
       "experiment": {
        "text": "Test design kept",
-       "href": "/research/experiments/d3df92f4-5f05-4fbe-8035-8ae2dc858b14/view/",
+       "href": "/research/experiments/a6f01052-875e-4b27-8835-4ef3e8a3e1d7/view/",
        "strong": true,
        "chip": null,
        "chips": [],
@@ -2743,14 +3235,14 @@
      "actions": [
       {
        "kind": "link",
-       "href": "/research/experiments/d3df92f4-5f05-4fbe-8035-8ae2dc858b14/",
+       "href": "/research/experiments/a6f01052-875e-4b27-8835-4ef3e8a3e1d7/",
        "label": "Düzenle: Test design kept",
        "icon": "pencil",
        "danger": false
       },
       {
        "kind": "link",
-       "href": "/research/experiments/d3df92f4-5f05-4fbe-8035-8ae2dc858b14/delete/",
+       "href": "/research/experiments/a6f01052-875e-4b27-8835-4ef3e8a3e1d7/delete/",
        "label": "Sil: Test design kept",
        "icon": "trash",
        "danger": true

@@ -66,6 +66,9 @@ class LookMiddleware:
         return response
 
 
+TODAY = ('hr:today', 'hr:production_today')     # Today & attendance, in the office's menu and in Production's
+
+
 def strip(user, now=None, attention=None):
     """The status strip of the new look's top bar (the design's direction B): what needs a look (`alarms_item`), the people
     on site and the company's clock, each only for a person who may see it, from the same readers as their pages.
@@ -83,7 +86,7 @@ def strip(user, now=None, attention=None):
         from hr import read as hr_read
         from hr.models import SchedulingSettings
         on_site = hr_read.muster(now, SchedulingSettings.get().forgotten_after_hours)[0]
-        items.append({'key': 'on_site', 'url': reverse('hr:today'), 'status': '',
+        items.append({'key': 'on_site', 'url': url_open(user, *TODAY), 'status': '',
                       'text': ngettext('%(count)d on site', '%(count)d on site', on_site) % {'count': on_site}})
     zone = company_zone()
     items.append({'key': 'clock', 'url': '', 'status': '',
@@ -129,14 +132,20 @@ def may_open(user, url_name):
         return False
 
 
+def url_open(user, *url_names):
+    """The address of the first of these menu pages the person may open (`may_open`), or '' for none: a link is drawn only
+    to a page that answers (COR-7). A page served twice names both: HR's own for the office, then Production's for a
+    person whose HR is all there ('hr:today', 'hr:production_today')."""
+    return next((reverse(url_name) for url_name in url_names if may_open(user, url_name)), '')
+
+
 def alarms_item(attention, user=None):
     """The strip's alarms item from alarms.read.attention, in `attention_words`, leading to where what it counts is
     listed: the open alarms to the Alarms page, the units to Operations › Monitoring (which shows every stocked unit by
     default, the ones that need a look in its band first; it has no filter by state). Both present: `parts`, one link
     each ("1 open alarm" · "1 unit critical"), so a red strip never leads to an empty page. The units' words are plain
     text for a person who may not open Monitoring (and with no `user`). "No open alarms" only when nothing needs a look (`Attention.quiet`)."""
-    urls = {ALARMS: reverse('alarms:alarm_list'), UNITS: reverse(MONITORING) if user is not None and may_open(user, MONITORING)
-            else ''}
+    urls = {ALARMS: reverse('alarms:alarm_list'), UNITS: url_open(user, MONITORING) if user is not None else ''}
     parts = []
     for what, text in attention_words(attention):
         if parts and parts[-1]['what'] == what:

@@ -53,6 +53,9 @@ class SpeciesStatus(models.TextChoices):
 # The species whose weekly sea-lice report a sea site owes: Mattilsynet's own "Laks, Ørret, Regnbueørret" (salmon, trout,
 # rainbow trout; D-11). By official code, so a species with no code is named where it is missed (reports/due.py).
 SALMONID_CODES = ('SAL', 'TRS', 'TRR')
+# The species whose food fish and broodstock stand at no more than akvakulturdriftsforskriften § 25's density in an open cage,
+# salmon and rainbow trout: by the scientific name, which every species has (the official code can be missing).
+CAGE_DENSITY_SPECIES = ('Salmo salar', 'Oncorhynchus mykiss')
 
 
 class CleanerFishType(models.TextChoices):

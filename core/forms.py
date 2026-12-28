@@ -187,7 +187,7 @@ PLATFORM_TABS = [
     ('tasks', _('Tasks'), ['task_ahead_days']),
     ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
     ('sensors', _('Sensors'), ['device_offline_intervals']),
-    ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'fallow_months']),
+    ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'cage_max_density', 'fallow_months', 'chitin_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
     ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
 ]
@@ -291,10 +291,19 @@ class PlatformSettingsForm(TabbedForm):
                                    'operation. Cleaner fish are not counted. 200,000 is the law’s number '
                                    '(akvakulturdriftsforskriften § 47a); a dispensation can give another. 1 to '
                                    '10,000,000.'),
+            'cage_max_density': _('Food fish and broodstock of salmon and rainbow trout that take a cage above this density are '
+                                  'asked about before they are saved, at the estimated biomass, whatever max density the unit '
+                                  'has. Never refused: the tick is kept with the operation. 25 is the law’s number for an open '
+                                  'cage (akvakulturdriftsforskriften § 25); a slaughter cage and a closed unit are not bound by '
+                                  'it. 1 to 300.'),
             'fallow_months': _('A site at sea stands without production fish for at least this many months after its last '
                                'production fish left. Fish put there earlier are asked about before they are saved, never '
                                'refused. Two months is the law’s least (akvakulturdriftsforskriften § 40); Mattilsynet can '
                                'decide a longer or a shorter time for a site. 1 to 24.'),
+            'chitin_months': _('A second course of a chitin synthesis inhibitor (diflubenzuron, teflubenzuron) in the feed '
+                               'on the same site within this many months of the last is asked about before it is saved, '
+                               'whichever of the two was given. Six months is the law’s least (akvakulturdriftsforskriften '
+                               '§ 15a). 6 to 36.'),
             'feed_plan_margin_days': _('The feed plan counts a batch’s feed until the day its target weight is reached '
                                        'and this many days more, a safety margin for a harvest later than planned. 0 '
                                        'to 365; 10 until you set another.'),

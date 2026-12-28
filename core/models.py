@@ -481,7 +481,9 @@ SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
 DEVICE_OFFLINE_INTERVALS = (1, 100)
 SEA_UNIT_MAX_FISH = (1, 10_000_000)
+CAGE_MAX_DENSITY = (1, 300)
 FALLOW_MONTHS = (1, 24)
+CHITIN_MONTHS = (6, 36)
 
 
 class PlatformSettings(AuditedModel):
@@ -648,9 +650,17 @@ class PlatformSettings(AuditedModel):
     sea_unit_max_fish = models.PositiveIntegerField(
         _('Fish in one production unit at sea, at most'), default=200_000,
         validators=[MinValueValidator(SEA_UNIT_MAX_FISH[0]), MaxValueValidator(SEA_UNIT_MAX_FISH[1])])
+    # § 25 second paragraph (LAW-7)
+    cage_max_density = models.DecimalField(
+        _('Salmon and rainbow trout in an open cage, at most (kg/m³)'), max_digits=5, decimal_places=2, default=25,
+        validators=[MinValueValidator(CAGE_MAX_DENSITY[0]), MaxValueValidator(CAGE_MAX_DENSITY[1])])
     fallow_months = models.PositiveSmallIntegerField(
         _('A site at sea stands fallow after a production cycle for (months)'), default=2,
         validators=[MinValueValidator(FALLOW_MONTHS[0]), MaxValueValidator(FALLOW_MONTHS[1])])
+    # akvakulturdriftsforskriften § 15a (LAW-11; farm/health/chitin.py)
+    chitin_months = models.PositiveSmallIntegerField(
+        _('Between two courses of a chitin synthesis inhibitor in the feed on a site (months)'), default=6,
+        validators=[MinValueValidator(CHITIN_MONTHS[0]), MaxValueValidator(CHITIN_MONTHS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -724,7 +734,8 @@ class PlatformSettings(AuditedModel):
                                         ('salted_window_days', SALTED_WINDOW_DAYS),
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),
                                         ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
-                                        ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS))],
+                                        ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS),
+                                        ('cage_max_density', CAGE_MAX_DENSITY), ('chitin_months', CHITIN_MONTHS))],
             models.CheckConstraint(
                 condition=models.Q(weigh_soon_days__lt=models.F('weigh_now_days')),
                 name='chk_platform_settings_weigh_order',

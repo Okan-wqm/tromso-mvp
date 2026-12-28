@@ -15,7 +15,7 @@ from core import listprops as L
 from core.templatetags.dates import site_clock
 
 from .. import words
-from . import notices as registry
+from . import assessment, notices as registry
 from ..templatetags.health import event_voidable, told_of
 from ..templatetags.stock import fish
 
@@ -38,8 +38,12 @@ def _event(view, context, event):
         disease = event.disease
         sub.append(f'{event.get_diagnosis_display()} · {event.get_confirmation_display()}'
                    + (f' ({disease.local_name})' if disease.local_name else '') + f' · {disease.listing_label}')
+        if event.closed_on is None and not event.is_deleted:
+            sub.append(disease.asks)
     if event.findings:
         sub.append(truncatechars(event.findings, 120))
+    if event.recommendations:
+        sub.append(_('Recommendations: %(text)s') % {'text': truncatechars(event.recommendations, 200)})
     # a voided event has no page of its own: what is left of it is the list's row
     return L.cell(event.get_kind_display(), href=None if event.is_deleted else L.opens(view, context, event), strong=True,
                   sub=sub)
@@ -84,7 +88,8 @@ def events(view, objects, context):
                                       labelled=True))
         units = [unit.code for unit in event.units.all()]
         examined = [event.vet.name if event.vet else '',
-                    (event.lab.name + (f' · {event.lab_reference}' if event.lab_reference else '')) if event.lab else '']
+                    (event.lab.name + (f' · {event.lab_reference}' if event.lab_reference else '')) if event.lab else '',
+                    assessment.asked(event) or assessment.recorded(event)]
         rows.append(L.row(event.pk, {
             'date': L.cell(formats.date_format(event.date, 'DATE_FORMAT'),
                            chips=[L.chip('neutral', str(words.VOIDED))] if event.is_deleted else ()),
@@ -107,6 +112,8 @@ def events(view, objects, context):
                                         str(event), event.site.name, str(event.get_confirmation_display()),
                                         registry.told_otherwise(context['told'], event)) if part),
                                     link=(href, str(words.NOTIFY_MATTILSYNET)) if href else None))
+    notices += [L.notice(f'controls-{at}', 'warning' if behind else 'info', f"{_('Health controls')}: {site} · {said}")
+                for at, (site, said, behind) in enumerate(context['controls'])]
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('event', str(words.EVENT)), L.column('where', str(words.WHERE)),
                     L.column('signs', str(words.SIGNS)), L.column('told', str(words.MATTILSYNET)),

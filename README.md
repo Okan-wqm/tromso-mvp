@@ -122,8 +122,8 @@ delete is a soft delete. Differences from the source:
   food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
   as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
   (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
-  capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
-  person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
+  capacity read, and marks a site above it (`farm/stock/permitted.py`); fish that take it above are asked about when they are recorded (Production units, A
+  site at sea); nothing is refused. A sea site without one says so; a person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
   The card of a sea site says its **fallow** too (LAW-10): until when it stands fallow after its last production fish left, or
   since when it holds fish, and "Not known" where the stock records hold no production fish that left it (Production units,
   A site at sea).
@@ -865,23 +865,31 @@ record may be the wrong one; the tick is stored on the operation (`water_type_ac
 these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
 is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
 
-**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Two rules of akvakulturdriftsforskriften are asked about where
+**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Three rules of akvakulturdriftsforskriften are asked about where
 fish are put, never refused; each number is the platform owner's (Settings › Platform settings, Sites at sea), the law's
 until set otherwise:
 
 - **Fish in one unit** (LAW-9, § 47a: at most 200 000 in one production unit at sea). A stocking, an opening balance, a
   transfer, a grading, a recount up or a void that leaves more production fish in the unit is asked about on the tick of its
-  capacity: the max density, the system's max biomass and the number of fish all say that the unit gets too many, so the
-  person answers for the unit once, with every limit gone past said above the box. The tick (`over_capacity_ack`) cannot tell
+  capacity: the max density, the law's, the number of fish, the system's max biomass and the site's permits all say that the
+  unit gets too many, so the person answers for the unit once, with every limit gone past said at the box. The tick (`over_capacity_ack`) cannot tell
   them apart, so the log entry keeps the words of each ("Limits gone past"). Cleaner fish are not counted: the law's text does not
   say, and they are not in the biomass either.
+- **Density in an open cage** (LAW-7, § 25: food fish and broodstock of salmon and rainbow trout at no more than 25 kg/m³, but in
+  slaughter cages and closed units). Asked beside the cage's own max density, which can be set up to 300, at the same
+  estimate and on the same tick, and said in the drawer ("Open cage: 26.1 of at most 25 kg/m³"). An open cage is a unit of the kind cage, on a site whose production form is not juveniles or research. A
+  slaughter cage is not kept as such: the question says that it is not bound.
+- **What the site's permits allow** (LAW-8, § 47, MTB: Site › Reports, Max biomass) is asked on the same tick by a write that
+  brings the site production fish and leaves it over, on that day or because of it on a later one (`farm/stock/loops.py`, the
+  one sum of a system's and of a site's units); fish moved between two units of the site bring it none.
 - **Fallow** (LAW-10, § 40: at least two months without production fish after every production cycle). Worked out from the
   ledger: the first production fish to come to the site after the day its last ones left are asked about while the months are
   not over ("Outer sound stands fallow until 10.03.2026: its last production fish left on 10.01.2026 ..."), on a tick of their
   own (`fallow_ack`, farm 0083, a database check keeps it to a stocking, a transfer and a grading; an opening balance is a
   stocking). Not asked: the next round of a cycle, put beside fish that are there; a move inside the site; cleaner fish, which
   may stay in the fallow and neither start nor end a cycle; a site on land. A voided operation counts for nothing, and fish
-  taken over with an opening balance were there from the day they were stocked. What the ledger cannot know: whether fish put
+  taken over with an opening balance were there from the day they were stocked, so one is asked about only when that day falls
+  in the fallow. What the ledger cannot know: whether fish put
   beside older ones are a new generation, when the nets were up and the site was cleaned (Mattilsynet can count a coordinated
   fallow from there, so the day said is the earliest), and a longer or shorter fallow Mattilsynet has decided for one site.
 
@@ -4793,8 +4801,11 @@ corrected temperature or a backdated transfer changes it at once:
   checklist is [Landing a change of the withdrawal rule](#landing-a-change-of-the-withdrawal-rule).
   **Before probe days are closed in production**, one thing is still missing: a record of a probe's calibration check
   (above). A deadband channel's mean is its lower bound (done, REVIEW-2 N-7).
-  **Not built yet**: a page for the probe days, the days closed and the floors (the commands above are the way; the
-  data map lists the gap);
+  **The probe days are on a page** (XCK-7): Water chemistry › **Temperature days** (`farm/water/days_page.py`) lists the days
+  closed for each place, newest first: what each probe gave, the hours it covered of the hours asked for, the hold it was
+  closed with, and a day voided with who and why. It is read by whoever may read the water; backfilling and correcting a
+  day stay with the commands above. The floors of a treatment are written with its withdrawal on Treatments, a lifted one with who
+  lifted it and why; lifting one stays with `manage.py withdrawal_floors`;
 - both given, the later end wins; a running course counts from its planned last day;
 - **medicated feed** (a feed of the type Medicated) fed to a batch on a day no live in-feed treatment of the unit
   covers holds it with an unknown end until the treatment is recorded or the feeding voided; the feeding dialog
@@ -4896,12 +4907,38 @@ who sees the page (what holds them, to whoever may read its source); the harvest
 harvest for food (11-G4), and keeps the acknowledgement (the
 transfer and grading dialogs are not asked for a withdrawal: live fish are not eaten). The Treatments list shows each batch's end with both days, the second in the same words: "until 13.12.2026 (harvest from 14.12.2026)".
 
+**Diflubenzuron and teflubenzuron** (LAW-11; akvakulturdriftsforskriften § 15a; `farm/health/chitin.py`): a treatment in the feed
+with one of them at a site at sea asks two things before it is saved: when either was given in the feed on the site less than
+six months before or after (the platform owner may set a longer time, never a shorter one), naming the course, and whether the site is at
+least 1000 m from the nearest shrimp field of Fiskeridirektoratet's map, which the program cannot know. Asked, never refused; the tick is
+in the log with what was said, and a course too soon makes the entry critical.
+
+**Sea lice treated in some of a site's cages** (LAW-15; lakselusforskriften, Vedlegg 1 point 7 and § 9; `farm/health/partial.py`): the
+dialog names the cages with salmonids that have no count of the last 7 days, and, of a medicine, those left out while **Why
+not every unit of the site** is empty (a cage treated for lice in the last 14 days is of the same round). Asked, never refused; the
+reason is stored with the treatment (`partial_reason`) and shown on the list. Cages of confidential work count and are not named.
+
+**The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
+whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
+that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept.
+
+**Health controls** (LAW-16; akvakulturdriftsforskriften § 13, § 50, § 50a, § 62; `farm/health/controls.py`): how many controls by a
+vet or fish-health biologist a site has in a year is a row of Setup › Reference data › **Health controls** (`farm.models.HealthControlRule`,
+`/health-controls/`), by production form and number of fish, seeded by farm 0089: juveniles 12, food fish 4 (from 3,001 fish), 6 (from
+50,000) or 12 (from 1,000,000), broodstock 6 or 12 (from 50). Facility › Sites and Health events say "7 of 12 this year" and when there
+should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
+production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
+whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
+of the farm does not say it yet.
+
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
 deleted): the site (chosen once) and some of its units or the whole site, the date, the kind (observation, vet or
 fish-health visit, lab result, increased mortality), the signs (several of a fixed list), a diagnosis from a
 reviewed catalogue (`farm/health/diseases.py`: the EU-listed and the Norwegian category F and G diseases of
 dyrehelseforskriften §§ 5–6, each with whether it must be notified, and common unlisted ones), suspected or
-confirmed (with a diagnosis, a database check), who examined,
+confirmed (with a diagnosis, a database check; each nationally listed one with the fish § 6 lists it for, and the notice is asked
+for whatever the species, LAW-21; an open event with *Other diagnosis* asks whether it is a new infectious disease), who examined,
 the vet and the laboratory (suppliers) with its reference, findings, recommendations, closed on and the outcome.
 That Mattilsynet was told is not a field of the event: it is the filing of a disease notice (Production › Reports), which the
 health records read through a registry (`farm/health/notices.py`). A notifiable diagnosis, suspected or confirmed, that no
@@ -4921,6 +4958,13 @@ the treatment's (HLT-01). It is closed today or before, never on a day to come (
 operation names is not voided, is not dated after that record, and keeps the units of the mortalities and culls that name it
 (HLT-7; `farm.health.services.event_named`); a new record reads its event under the event's lock, so it never names one being
 voided at that moment. A treatment's dialog offers the events closed inside the backdating window too (HLT-9).
+
+**An increased mortality without a known cause** (LAW-13; dyrehelseforskriften § 7): the event of the kind has two days of its
+own, **Assessed on** and **Assessed again on**: when a vet or fish-health biologist assessed the whole site, and the second time
+(on or after the event's date, the second after the first; database checks). While it is open and has no diagnosis, the list,
+the unit's drawer and the reports' due list say what is asked next: an assessment as soon as possible, a second one within 14 days of the
+first day, and, once the second is on record and the event is still unexplained, the notice to Mattilsynet at once
+(`farm/health/assessment.py`, the one wording).
 
 **A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
 list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the
@@ -4947,6 +4991,12 @@ on 2026-11-03) has them:
 - Vedlegg 1 point 6: a unit's average is its lice / its fish examined, the site's average **the mean of the
   units' averages**, every unit weighing the same (the source weighted them by their fish, HLT-22); the latest
   count of each unit in the ISO week counts;
+- the numbers are rows of Setup › Reference data › **Sea-lice limits** (`farm.models.LiceRule`, `/lice-limits/`; LAW-14, F8), seeded
+  by farm 0087 with the regulation's: per area and ISO weeks the limit and the fish examined in each cage. Of an area's rows that
+  hold in a week the strictest counts. A site may have a row **in place of** its area's, which needs a reference and a day it
+  holds from (a zone's rules, a decision of Mattilsynet), or the farm's **own stricter value**: that one is said beside the regulation's
+  ("Over the site's own limit"), never instead of it, a looser one is refused, and the report to Mattilsynet reads the regulation's or
+  the decision's only. With no row for a week the page says so and judges nothing;
 - § 8: the site's average of adult female lice must stay **below 0.5**, and below **0.2 from Monday of week 16
   to Sunday of week 21** from Nord-Trøndelag southwards, **weeks 21 to 26** in Nordland, Troms and Finnmark; at
   the limit is over it ("færre enn"). The area is the site's (Facility › Sites, Location: Sea-lice limit area);
@@ -4956,12 +5006,20 @@ on 2026-11-03) has them:
   site's whole weeks: the filters of the list below choose which sites and weeks it shows (a unit: its site; a date
   range: the weeks it touches), never which counts make an average (audit F-082).
 
-Over the limit is a warning on the page; nobody is alerted yet, and the weekly report to Mattilsynet is not
-built (§ 10).
+Over the limit is a warning on the page; nobody is alerted yet. The weekly report to Mattilsynet (§ 10) is under Production ›
+Reports.
+
+**Warnings gone past** (Operations › Health, `farm/handling/gone_past.py`; XCK-7): every handling warning and every warning
+of the withdrawal guard somebody ticked and went on past, newest first, with what they were shown (the fast in hours or
+degree-days against the rule, the end of the withdrawal, the harvest it reached), who, when and the record it belongs to. The same
+words stand with the record itself, on Treatments, Stock records, Harvests and in the unit's drawer (`farm/handling/passed.py`, one
+wording). It is evidence: read, filtered and taken out as a file, never edited or deleted. Who may read treatments reads it; a
+record in confidential work not shared with the person is said to be that, not named.
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and
-`concerning`, which the mortality, cull and treatment choices read too), its treatments of the last 90 days, its latest lice count, and Record
+`concerning`, which the mortality, cull and treatment choices read too) with their findings and the vet's recommendations whole
+(XCK-5; the list's row says their start), its treatments of the last 90 days, its latest lice count, and Record
 treatment, Record sea-lice count and Record health event with the unit chosen.
 
 **Who may do what**: the areas Medicines (Production · Setup · Reference data: read, create, edit, delete),
@@ -7174,7 +7232,9 @@ production people in Production, with the same permission.
   `deploy/ci/stack.sh` only, on the stack's own marked database (Management commands, kind stack).
 - **Browser code** (`frontend/roster.ts`, TypeScript only): on the Shift schedule the arrow keys move between cells, and the paint
   form (hidden without the script) picks a shift, selects cells and posts them to the batch route, which plans all or none; the page's
-  Print button is the shared `data-print`. The script has no text of its own.
+  Print button is the shared `data-print`. The script has no text of its own. In both looks the person's name stays in view while the
+  week scrolls beside it, and on a phone each day says its weekday (`frontend/test/roster.browser.test.ts`): a rule of the screen only,
+  for a positioned box makes Chrome print sheets of a longer page empty.
 - **Tests** (`hr/tests/`): the realm, the mounted pages and the role presets walked for every role (`test_realm`,
   `test_production_team`, `test_crew`, `test_roles`, `test_leave_impact`, `test_leave_type_privacy`); per model the create, read, edit,
   delete and restore round trips against stored rows with a test that
@@ -7587,9 +7647,12 @@ The rules the platform owner (the customer the platform is given to) sets for th
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
   `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
-- **Sites at sea** (LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`) and
+- **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
+  the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
-  § 47a and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
+  § 47a, § 25 and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
+- **Chitin synthesis inhibitors** (LAW-11): the months between two courses in the feed on one site (6 to 36, 6, which is the
+  law's least; `chitin_months`, `farm/health/chitin.py`; Operations › Health).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
@@ -7627,7 +7690,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read, create, edit, delete = void one), Sea-lice counts (read, create, delete = void one), Regulatory reports
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
-  use Messages, create = also create channels), Library and Knowledge entries (read, create, edit, delete; Edit
+  use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
   right) and Activity log (read).
@@ -8150,7 +8213,7 @@ profiles with their points, the planned harvests and transports, and the handlin
 ```
 npm install && npm run build                 # compiles frontend/*.ts into static/js (use `npm run watch` while editing),
                                              # then builds static/css/tw.css (Tailwind; commit it when it changed)
-docker compose up -d                         # TimescaleDB on localhost:5433 (5432 is often a local PostgreSQL)
+docker compose up -d                         # TimescaleDB on localhost:5433, this machine only (5432 is often a local PostgreSQL)
 C:\Python312\python.exe -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python.exe manage.py migrate   # also enables the timescaledb extension (core/migrations)
@@ -9190,7 +9253,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Contact with an empty one left out, its foot "Created …" and the actions) and Storage locations; Production › Setup's
   Production departments, Equipment, Tanks, ponds & cages, Monitoring boards, Sampling points, Species, Feeds, Water limits (a plate per
   species, the list page's `groups`), Water freshness, Medicines, Handling rules, Card templates (Copy a post), Card
-  template rules, pH window scales, Slaughter facilities and Suppliers. A
+  template rules, pH window scales, Sea-lice limits, Health controls, Slaughter facilities and Suppliers. A
   status is its chip in the classic badge's tone (`listprops.badge`, `BADGE_CHIP`: active and operational the design's
   OK, maintenance a warning, out of service critical); a missing fact the classic page marks (no site, no system, no
   production department, a species' missing official code with why) is a warning chip; the classic pages' notices stay
@@ -9935,6 +9998,10 @@ runs the server:
 | `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
 | `/operations/health/events/` | Operations › Health events; `<id>/void/` voids one |
 | `/operations/health/lice/` | Operations › Sea-lice counts; `new/` records one (`?unit=<id>` chooses the unit), `<id>/void/` voids it |
+| `/operations/health/warnings/` | Operations › Warnings gone past: what somebody was warned of and went on with |
+| `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals |
+| `/lice-limits/` | Reference data › Sea-lice limits |
+| `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
 | `/water-limits/` | Reference data › Water limits |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |
 | `/operations/storage/` | Operations › Storage; `?tab=stock`, `movements` or `counts` |

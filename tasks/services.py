@@ -102,6 +102,13 @@ def _locked(task):
     return found
 
 
+def checklist_saved(task):
+    """The task's own checklist was changed: someone worked on it, so its recurring task no longer plans it anew
+    (Task.touched_at). Not an edit of the task: its version stays, and the list logs its own lines."""
+    task.touch()
+    task.save(update_fields=['touched_at'])
+
+
 def _changed(user, task, before):
     """Saves a change of the task's own fields as an edit by `user` (a new version) and logs it."""
     task.version += 1

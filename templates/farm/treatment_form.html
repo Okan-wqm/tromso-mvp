@@ -45,6 +45,7 @@
     {% with field=form.health_event %}{% include "registration/_field.html" %}{% endwith %}
   </div>
 </fieldset>
+{% with field=form.partial_reason %}{% include "registration/_field.html" %}{% endwith %}
 {% with field=form.notes %}{% include "registration/_field.html" %}{% endwith %}
 {% include "farm/_handling_panel.html" %}
 {% endblock %}

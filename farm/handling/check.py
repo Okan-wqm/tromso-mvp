@@ -57,6 +57,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding.read import handled, handled_of, last_fed_of
+from farm.health import controls
 from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
@@ -213,28 +214,35 @@ class HandlingWarning:
                                 'told apart at a harvest.') % {'unit': self.unit.code}
             reason = self.block.said()             # for whoever is looking now: its words are stored too (B1)
             return f'{text} {reason}' if reason else text
-        params = {'day': _date(self.day), 'kind': str(HandlingKind(self.kind).label).lower(),
-                  'asked': asks_text(self.required_hours, self.required_degree_days)}
-        if self.fed is not None and _fed_hidden(self.fed.record):
-            # A feeding the person may not read (in a cell): when and where it was given is the cell's. The words of a
-            # fast are stored with the operation (core.audit.sealed) and read later by people who may not read it.
-            return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
-                     'asks for %(asked)s.') % params
-        if self.fed is not None and self.fed.record.date >= self.day:
-            # Fed on the handling's own day: the handling has no time, so no fast is counted, and the sentence does not
-            # say "0.0 h before" a day the feeding is on, nor name a moment after it (M-05).
-            text = _('Fed on the day of the handling itself (%(at)s): no fast before %(day)s; the %(kind)s rule asks '
-                     'for %(asked)s.') % {**params, 'at': fed_at(self.fed, self.unit)}
-        else:
-            text = _('Last fed %(moment)s, %(fasted)s before %(day)s: the %(kind)s rule asks for %(asked)s.') % {
-                **params,
-                'moment': (fed_when(self.fed, self.unit) if self.fed is not None
-                           else shown_moment(self.last_fed_at, self.unit)),
-                'fasted': both_text(
-                    None if self.required_hours is None else hours_text(self.fasted_hours),
-                    None if self.required_degree_days is None else degree_days_text(self.fasted_degree_days))}
-        counted = accrual_text(self.accrual)
+        text = fast_text(self.kind, self.unit, self.day, self.fed, self.last_fed_at,
+                         (self.fasted_hours, self.required_hours), (self.fasted_degree_days, self.required_degree_days))
+        counted = accrual_text(self.accrual) if self.fed is None or not _fed_hidden(self.fed.record) else ''
         return f'{text} {counted}' if counted else text
+
+
+def fast_text(kind, unit, day, fed, last_fed_at, hours, degree_days):
+    """A fast too short as a sentence: when the fish were last fed (`fed`: the feeding, a LastFed; None: only its moment
+    `last_fed_at` is known), how long before `day` that was and what the rule of the `kind` asks for (`hours` and
+    `degree_days`: what was fasted and what is asked, None where the rule asks for none). THE words of it: the warning's
+    (HandlingWarning.message) and those of what was gone past (farm.handling.passed), from the figures stored then."""
+    (fasted_hours, required_hours), (fasted_degree_days, required_degree_days) = hours, degree_days
+    params = {'day': _date(day), 'kind': str(HandlingKind(kind).label).lower(),
+              'asked': asks_text(required_hours, required_degree_days)}
+    if fed is not None and _fed_hidden(fed.record):
+        # A feeding the person may not read (in a cell): when and where it was given is the cell's. The words of a
+        # fast are stored with the operation (core.audit.sealed) and read later by people who may not read it.
+        return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
+                 'asks for %(asked)s.') % params
+    if fed is not None and fed.record.date >= day:
+        # Fed on the handling's own day: the handling has no time, so no fast is counted, and the sentence does not
+        # say "0.0 h before" a day the feeding is on, nor name a moment after it (M-05).
+        return _('Fed on the day of the handling itself (%(at)s): no fast before %(day)s; the %(kind)s rule asks '
+                 'for %(asked)s.') % {**params, 'at': fed_at(fed, unit)}
+    return _('Last fed %(moment)s, %(fasted)s before %(day)s: the %(kind)s rule asks for %(asked)s.') % {
+        **params,
+        'moment': fed_when(fed, unit) if fed is not None else shown_moment(last_fed_at, unit),
+        'fasted': both_text(None if required_hours is None else hours_text(fasted_hours),
+                            None if required_degree_days is None else degree_days_text(fasted_degree_days))}
 
 
 @dataclass
@@ -280,8 +288,8 @@ def _batches_in(unit, day, batch=None):
 
 def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=None):
     """The warnings and notes of handling the fish of `batch` (or every batch) in `unit` on `day`; for a harvest and a
-    live delivery, with the earliest suitable date among the notes (`with_earliest`: the save, which needs only the
-    warnings, leaves it). `operation`: the stock operation the handling is, when known (a live delivery is a transport
+    live delivery, with the earliest suitable date among the notes, of a delivery the site's last health control too
+    (`with_earliest`: the save, which needs only the warnings, leaves them). `operation`: the stock operation the handling is, when known (a live delivery is a transport
     whose withdrawal is asked: `asks_withdrawal`). `at`: the moment the fast is counted to when the handling fulfils a
     plan of that day with a time (farm.handling.fasting.at_of, REVIEW-06-08 L9); None: the start of the day."""
     result = Assessment(kind, unit, day, batch)
@@ -294,6 +302,8 @@ def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=N
     _fasting(result, batches, fish, at)
     if asked and with_earliest:
         _earliest(result, batches)
+    if operation == OperationKind.DELIVERY and with_earliest:
+        result.notes.extend(controls.before_delivery(unit, day))        # how old the last health control is (LAW-16)
     return result
 
 

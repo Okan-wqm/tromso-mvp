@@ -176,6 +176,7 @@
           </ul>
           {% for fact in item.facts %}<p class="op-meta">{{ fact }}</p>{% endfor %}
           {% if item.accepted %}<p class="op-meta">{% for said in item.accepted %}<span class="badge badge-critical">{{ said }}</span> {% endfor %}</p>{% endif %}
+          {% for said in item.past %}<p class="op-meta">{{ said }}</p>{% endfor %}
           {% for found in item.corrections %}<p class="op-meta">{% include "farm/_correction.html" with correction=found.correction batch=found.batch %}</p>{% endfor %}
           <p class="op-meta">{{ item.recorded }}</p>
         </li>

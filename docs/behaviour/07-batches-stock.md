@@ -135,7 +135,8 @@ Two are asked only of the operations that bring fish in (farm/models/stock.py:22
   - Mixing exactly at the limit is allowed. Over the limit counts.
   - The weights compared are the lots' measured averages, or the feeding estimate where feed was credited since.
 - **A site at sea** (farm/stock/at_sea.py; the numbers in Settings › Platform settings). More than 200,000 production fish in
-  one unit (§ 47a) are asked about on the capacity's box, with every limit gone past said above it. The first production fish
+  one unit (§ 47a), salmon or rainbow trout above 25 kg/m³ in an open cage (§ 25) and fish that take the site above what its
+  permits allow (§ 47) are asked about on the capacity's box, with every limit gone past said at it. The first production fish
   put on the site less than two months after its last ones left (§ 40) are asked about on a box of their own, "fallow_ack".
   The site's card says until when it stands fallow, or "Not known". Nothing is refused.
 

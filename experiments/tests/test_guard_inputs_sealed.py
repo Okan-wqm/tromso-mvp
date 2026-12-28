@@ -142,6 +142,22 @@ class GuardInputsTests(TestCase):
         self.assertIn('System Loop X would hold', said[self.member][0])
         self.assertGreater(said[self.member][1].kg, 1)
 
+    def test_a_site_over_its_permitted_biomass_says_no_figure_to_an_outsider(self):
+        """LAW-8: the site's kilos have the trial's in them, so a person outside X is asked without the site's figures."""
+        own = self.open_tank
+        type(self.site).objects.filter(pk=self.site.pk).update(max_biomass_kg=1)
+        batch = stock_read.stock_of([own])[own.pk].shares[0].batch
+        said = {}
+        for user in (self.outsider, self.member):
+            with sealing.as_viewer(user), self.assertRaises(ValidationError) as asked:
+                stock_services.record_count_correction(user, unit=own, batch=batch, day=self.today, count_delta=1,
+                                                       reason='counted again')
+            [said[user]] = asked.exception.message_dict['over_capacity_ack']
+        self.assertEqual(said[self.outsider], 'A site would hold more than its permits allow at any time (MTB), with fish in '
+                                              'confidential work that is not shared with you. Tick the box below to go on '
+                                              'anyway.')
+        self.assertIn('above the 1 kg its permits allow at any time (MTB', said[self.member])
+
     def test_a_sites_fallow_after_a_trials_fish_says_no_day_to_an_outsider(self):
         """LAW-10: the last production fish of a site at sea left X's tank inside the cell. The next fish put on the site by a
         person outside X are asked about without the day, which would tell of the trial's fish; X's member reads it, and so do

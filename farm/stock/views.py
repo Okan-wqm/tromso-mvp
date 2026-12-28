@@ -224,11 +224,11 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
     corrections = ({(correction.batch_id, correction.day): correction for correction in feeding.corrections}
                    if feeding else {})
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
-    history = []
+    history, past = [], records.gone_past(operations)
     # a voided one is entered again in its place (farm/stock/again.py), while its day may still be dated
     links = records.links(request.user, operations, _kept(params, unit=str(unit.pk)), sealed, lambda operation: earliest)
     for operation in operations:
-        item = records.entry(operation, unit)
+        item = records.entry(operation, unit, past)
         void_url, again_url = links.get(operation.pk, ('', ''))
         history.append({
             **item, 'void_url': void_url, 'again_url': again_url,
@@ -267,7 +267,9 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
         'ration_rows': _ration_rows(stock, feeding),
         # the systems it is in, against their max biomass (XCK-2)
         'drawer_loads': loops.loads([unit.pk]).values(),
-        # a unit at sea: the fish one unit may hold, and the fallow of its site (farm/stock/at_sea.py; LAW-9, LAW-10)
+        # a unit at sea: the density of an open cage, the fish one unit may hold, and the fallow of its site
+        # (farm/stock/at_sea.py; LAW-7, LAW-9, LAW-10)
+        'drawer_density': at_sea.density(unit, stock),
         'drawer_room': at_sea.room(unit, stock),
         'drawer_fallow': _fallow_said(unit) if stock is None else '',
         'drawer': unit, 'drawer_stock': stock, 'drawer_sealed': sealed, 'history': history, 'actions': actions,

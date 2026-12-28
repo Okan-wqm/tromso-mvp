@@ -4,7 +4,7 @@
    dialogs with the unit chosen. The withdrawal of its fish is in the Harvest and handling section.{% endcomment %}
 <section class="drawer-section">
   <h3>{% trans "Health" %}</h3>
-  {% include "farm/_unit_health_lines.html" with events=health_events notify=health_notify treatments=health_treatments treatments_url=health_treatments_url unit_code=drawer.code lice=health_lice %}
+  {% include "farm/_unit_health_lines.html" with events=health_events notify=health_notify treatments=health_treatments treatments_url=health_treatments_url unit_code=drawer.code lice=health_lice full=True %}
   {% if health_actions %}
   <div class="drawer-actions">
     {% for action in health_actions %}<a class="button {% if forloop.first %}button-inline{% else %}button-ghost{% endif %}" href="{{ action.url }}" data-modal>{{ action.label }}</a>{% endfor %}

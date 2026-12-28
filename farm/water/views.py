@@ -91,6 +91,13 @@ def history_url(target):
     return page_url(**dict([target_query(target)]))
 
 
+def days_url(owner):
+    """The temperature days a withdrawal is counted from at a unit or a system (farm/water/days_page.py); '' for a piece of
+    equipment, which no degree-day is counted at."""
+    kind = owner_type_of(owner)
+    return f"{reverse('farm:temperature_days')}?{urlencode({kind: owner.pk})}" if kind in (UNIT, SYSTEM) else ''
+
+
 def _owner(owner_type, value):
     """The live owner of that type the id names; None when it names none."""
     try:
@@ -162,6 +169,8 @@ def water_page(request):
         can_record=request.user.has_perm(RECORD), can_void=request.user.has_perm(VOID),
         record_url=_dialog_url('farm:water_record', request, place.target),
         round_url=reverse('farm:water_round') + (f'?{urlencode({"site": site.pk})}' if site else ''),
+        # the days a withdrawal is counted from: those of the unit or the system looked at, else of every place
+        days_url=days_url(place.owner) if place.owner is not None else reverse('farm:temperature_days'),
     )
     context.update(_history(request, site, place) if showing_history else _latest(site, ui.is_next(request)))
     if ui.is_next(request):
@@ -733,7 +742,7 @@ def tank_water(request, pk):
     place = navigation.place('farm.view_stockoperation')
     return render_page(request, 'farm/tank_water.html', {
         'title': f'{unit.code} · {_("Water")}', 'eyebrow': f'{place.section.label} · {place.entry.label}', 'props': data,
-        'units_url': reverse('farm:production_units') + f'?{urlencode({"unit": unit.pk})}'})
+        'units_url': reverse('farm:production_units') + f'?{urlencode({"unit": unit.pk})}', 'days_url': days_url(unit)})
 
 
 @permission_required(VIEW, raise_exception=True)

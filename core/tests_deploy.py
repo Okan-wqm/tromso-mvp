@@ -184,6 +184,19 @@ class AppendOnlyRightsTests(TestCase):
         self.assertEqual({table: kept for table, kept in rights.items() if kept}, {'alarms': ['UPDATE']})
 
 
+class DevelopmentPortsTests(SimpleTestCase):
+    """The development stack is reached from its own machine only: its passwords are the development ones, and without an
+    address Docker publishes a port on every network the machine is on."""
+
+    def test_every_port_of_the_development_stack_is_published_on_this_machine_alone(self):
+        compose = (BASE / 'docker-compose.yml').read_text(encoding='utf-8')
+        published = re.findall(r'^    ports:(.*\n(?:      .*\n)*)', compose, re.M)
+        self.assertGreaterEqual(len(published), 3)
+        for port in (each for block in published for each in re.findall(r'"([^"]+)"', block)):
+            with self.subTest(port=port):
+                self.assertTrue(port.startswith('127.0.0.1:'), 'Docker publishes a port without an address on every network')
+
+
 class IngestStopTests(SimpleTestCase):
     """REVIEW-impl-7 I7-2: the ingest's clean stop (sensors-ingest/src/supervisor.rs `run`: the wait for the messages
     kept from a discarded broker session, the writer's final commit and acknowledgements, the DISCONNECTs) runs under

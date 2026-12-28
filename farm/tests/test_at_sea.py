@@ -1,5 +1,6 @@
-"""Two rules of the law for a site at sea, asked about where fish are put and never refused (farm/stock/at_sea.py): the fish one
-production unit may hold (LAW-9, akvakulturdriftsforskriften § 47a) and the fallow after a production cycle (LAW-10, § 40)."""
+"""Three rules of the law for a site at sea, asked about where fish are put and never refused (farm/stock/at_sea.py): the fish one
+production unit may hold (LAW-9, akvakulturdriftsforskriften § 47a), the density of an open cage (LAW-7, § 25) and the fallow
+after a production cycle (LAW-10, § 40)."""
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -9,17 +10,28 @@ from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase
 from django.urls import reverse
 
+from core.island_props import props_of
 from core.models import AuditLog, PlatformSettings
 
 from .. import withdrawal_gate
-from ..models import ProductionDepartment, Site, StockOperation
+from ..models import ProductionDepartment, Site, StockOperation, Tank
 from ..stock import at_sea, services
 from .helpers import correction_window, leave_without_site, make_facility, make_species
 from .test_stock import StockTestCase, make_unit
 
 MODAL = {'X-Modal': '1'}
 FALLOW = 'Stocked before the site’s fallow was over, accepted'
-ROOM = 'More fish than the unit or its system may hold, accepted'
+ROOM = 'More fish than the unit, its system or its site may hold, accepted'
+
+
+def make_cage(code, department, **fields):
+    """An open cage of 5 m by 5 m by 4 m, 100 m³, that its owner lets hold 100 kg/m³."""
+    values = {'cage_type': 'floating', 'shape': 'square', 'length': 5, 'depth': 4, 'max_density_kg_m3': 100,
+              'water_type': 'saltwater', **fields}
+    unit = Tank.objects.create(name=f'Cage {code}', code=code, kind='cage', production_department=department,
+                               status='preparing', **values)
+    unit.refresh_from_db()
+    return unit
 
 
 class SeaTestCase(StockTestCase):
@@ -111,6 +123,67 @@ class FishInOneUnitTests(SeaTestCase):
                 self.assertContains(self.client.get(reverse('farm:stock_records'), {'ui': look}), ROOM)
 
 
+class CageDensityTests(SeaTestCase):
+    """LAW-7: salmon and rainbow trout at more than 25 kg/m³ in an open cage, whatever the unit's own max density is."""
+
+    def setUp(self):
+        super().setUp()
+        self.c1 = make_cage('C-01', self.moorings)                                  # 100 m³, own max 100 kg/m³
+
+    def words(self, density, days_ago, estimated=''):
+        return [f'C-01 would hold {estimated}{density} kg/m³ on {self.shown(self.day(days_ago))}, above the 25 kg/m³ salmon and '
+                'rainbow trout may stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not bound by '
+                'it). Tick the box below to go on anyway.']
+
+    def test_a_cage_above_25_kg_is_asked_about_stored_and_logged(self):
+        batch = self.stock(unit=self.c1, count=2500, weight='1000', days_ago=5)                          # 25 kg/m³: may be
+        self.assertFalse(StockOperation.objects.latest('created_at').over_capacity_ack)
+        more = self.stock(unit=self.t1, count=100, weight='1000', days_ago=5)
+        move = dict(source=self.t1, batch=more, day=self.day(4), legs=[(self.c1, 1)], reason='density')
+        said = self.refused(services.record_transfer, self.user, **move)
+        self.assertEqual(said, {'over_capacity_ack': self.words('25.01', 4)})
+        services.record_transfer(self.user, **move, ack=True)
+        entry = self.entry()
+        self.assertEqual((entry.changes[ROOM], entry.changes['Limits gone past'], entry.severity),
+                         ([None, {'msgid': 'Yes'}], [None, said['over_capacity_ack'][0]], 'critical'))
+        dead = self.mortality(batch, 100, days_ago=3, unit=self.c1)                                      # asked no more ...
+        self.assertEqual(self.refused(services.void, self.user, dead, 'typed twice'),                    # ... but of its void
+                         {'over_capacity_ack': self.words('25.01', 3)})
+
+    def test_who_is_not_bound_and_the_setting(self):
+        self.stock(unit=self.m1, count=1_500_000 // 1000, weight='1000', days_ago=5)
+        closed = make_unit('T-SEA', self.moorings)                                          # a tank: water in and out
+        self.stock(unit=closed, count=4000, weight='1000', days_ago=5)
+        halibut = make_species('HAL', 'Atlantic halibut', 'Hippoglossus hippoglossus', local_name='', freshwater=False)
+        self.stock(unit=self.c1, count=4000, weight='1000', days_ago=5, species=halibut)
+        for number, form in enumerate((Site.ProductionForm.SETTEFISK, Site.ProductionForm.OTHER), 2):
+            Site.objects.filter(pk=self.site.pk).update(production_form=form)
+            self.stock(unit=make_cage(f'C-0{number}', self.moorings), count=4000, weight='1000', days_ago=5)
+        self.assertFalse(StockOperation.objects.filter(over_capacity_ack=True).exists())
+        PlatformSettings.objects.update(cage_max_density=Decimal('12.5'))
+        for number, form in enumerate((Site.ProductionForm.MATFISK, Site.ProductionForm.STAMFISK, ''), 4):
+            Site.objects.filter(pk=self.site.pk).update(production_form=form)
+            said = self.refused(self.stock, unit=make_cage(f'C-0{number}', self.moorings), count=1251, weight='1000', days_ago=5)
+            self.assertIn('would hold 12.51 kg/m³', said['over_capacity_ack'][0])
+            self.assertIn('above the 12.50 kg/m³', said['over_capacity_ack'][0])
+
+    def test_both_limits_of_one_cage_are_said_over_one_tick(self):
+        said = self.refused(self.stock, unit=self.c1, count=11_000, weight='1000', days_ago=5)
+        self.assertEqual((list(said), len(said['over_capacity_ack'])), (['over_capacity_ack'], 2))
+        self.assertIn('110 % of its max biomass', said['over_capacity_ack'][0])
+        self.assertEqual(said['over_capacity_ack'][1:], self.words('110.0', 5))
+
+    def test_the_drawer_says_it_in_both_looks(self):
+        self.stock(unit=self.c1, count=3000, weight='1000', days_ago=5, ack=True)
+        self.assertEqual(self.refused(self.stock, unit=make_cage('C-02', self.moorings), count=2750, weight='1000', days_ago=5),
+                         {'over_capacity_ack': [self.words('27.5', 5)[0].replace('C-01', 'C-02')]})        # the same decimals
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                drawer = self.client.get(reverse('farm:production_units'), {'unit': self.c1.pk, 'ui': look})
+                self.assertContains(drawer, 'Open cage: 30.0 of at most 25 kg/m³ (akvakulturdriftsforskriften § 25)')
+                self.assertContains(drawer, 'Above its max')
+
+
 class MonthsTests(SimpleTestCase):
     def test_a_month_ends_on_the_same_day_or_on_its_last(self):
         for day, months, end in ((date(2026, 1, 10), 2, date(2026, 3, 10)), (date(2026, 12, 31), 2, date(2027, 2, 28)),
@@ -180,9 +253,10 @@ class FallowTests(SeaTestCase):
         self.asked(services.record_opening_balance, self.user, stocked_on=self.day(90), **taken)
 
     def test_fish_taken_over_were_there_from_the_day_they_were_stocked(self):
+        """Taken over inside the days the ledger had the site empty: it was not, so nothing is asked and no fallow is said."""
         self.user.user_permissions.add(Permission.objects.get(codename='change_platformsettings'))
         services.record_opening_balance(self.user, species=self.salmon, input_stage='smolt', origin='own_hatchery',
-                                        stocked_on=self.day(140), day=self.day(2), year_class=2026, document='Count sheet',
+                                        stocked_on=self.day(140), day=self.day(96), year_class=2026, document='Count sheet',
                                         lines=[(self.m2, 100, Decimal(300))])
         self.restock(95, unit=self.m1)                              # the site was never empty: a round beside them
         self.assertEqual(self.standing(), f'Production fish since {self.shown(self.day(150))}')
@@ -227,6 +301,20 @@ class FallowTests(SeaTestCase):
                 self.assertContains(drawer, 'L-01')
                 self.assertNotContains(drawer, 'Fallow of the site')
 
+    def test_fish_in_a_cage_whose_department_has_no_site_can_still_be_recorded(self):
+        """Rows from before F-212: the law's density holds, and there is no site to ask of (LAW-7, LAW-8)."""
+        old = ProductionDepartment.objects.create(site=self.site, name='Old', code='OLD')
+        cage = make_cage('L-02', old)
+        batch = self.stock(unit=cage, count=2500, weight='1000', days_ago=5)
+        leave_without_site(old)
+        found = dict(unit=cage, batch=batch, day=self.today, count_delta=1, reason='counted again')
+        self.assertIn('above the 25 kg/m³',
+                      self.refused(services.record_count_correction, self.user, **found)['over_capacity_ack'][0])
+        services.record_count_correction(self.user, **found, ack=True)
+        self.mortality(batch, 5, days_ago=0, unit=cage)
+        for look in ('classic', 'next'):
+            self.assertContains(self.client.get(reverse('farm:production_units'), {'unit': cage.pk, 'ui': look}), 'Open cage: 25.0')
+
     def test_the_dialog_asks_with_its_box_and_the_stock_records_say_it(self):
         url = reverse('farm:stock_input')
         data = {'token': str(uuid.uuid4()), 'species': self.salmon.pk, 'input_stage': 'smolt',
@@ -238,8 +326,9 @@ class FallowTests(SeaTestCase):
             self.assertContains(answer, 'Outer sound stands fallow until', status_code=422)
             self.assertContains(answer, 'Put fish on the site before its fallow is over', status_code=422)
         self.assertEqual(self.client.post(url, {**data, 'fallow_ack': 'on'}, headers=MODAL).status_code, 204)
-        for look in ('classic', 'next'):
-            self.assertContains(self.client.get(reverse('farm:stock_records'), {'ui': look}), FALLOW)
+        self.assertContains(self.client.get(reverse('farm:stock_records'), {'ui': 'classic'}), FALLOW)
+        page = props_of(self.client.get(reverse('farm:stock_records'), {'ui': 'next'}).content.decode(), 'list-page')
+        self.assertIn(FALLOW, [chip['text'] for row in page['table']['rows'] for chip in row['cells']['operation']['chips']])
 
     @withdrawal_gate.opened('test fixture: a stock operation written straight in the database')
     def test_the_database_keeps_the_tick_to_the_operations_that_put_fish_somewhere(self):

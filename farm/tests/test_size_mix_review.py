@@ -122,7 +122,7 @@ class VoidTests(SizeMixTestCase):
         self.assertEqual(set(self.refused(services.void, self.user, self.out, 'typo')), {'over_capacity_ack'})
         services.void(self.user, self.out, 'typo', ack=True)
         entry = AuditLog.objects.get(entity_id=str(self.out.pk), action='void')
-        self.assertEqual(entry.changes['More fish than the unit or its system may hold, accepted'], [None, 'Yes'])
+        self.assertEqual(entry.changes['More fish than the unit, its system or its site may hold, accepted'], [None, 'Yes'])
 
     def test_the_void_dialog_shows_the_box_asked_for(self):
         self.small(self.t1, weight='78', days_ago=3)

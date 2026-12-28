@@ -588,7 +588,8 @@ class ReplaceForm(forms.Form):
     new_unit = forms.ModelChoiceField(label=_('New tank'), queryset=Tank.objects.none(),
                                       empty_label=_('Select a tank'))
     from_day = forms.DateField(label=_('First day of the new tank'), widget=DATE,
-                               help_text=_('Today at the earliest; the last day of the old tank is the day before.'))
+                               help_text=_('Today at the earliest; the last day of the old tank is the day before. Of a tank '
+                                           'that has not come in yet, its first day: the new tank then has the place whole.'))
     reason = forms.CharField(label=_('Reason it left'), max_length=500, widget=forms.TextInput)
 
     def __init__(self, *args, experiment=None, leaving=None, **kwargs):

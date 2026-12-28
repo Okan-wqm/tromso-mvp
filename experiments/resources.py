@@ -649,7 +649,8 @@ class ExperimentCopyView(ResourceView):
 
 class ExperimentAmendView(ResourceView):
     """A tank of a running experiment leaves or is replaced (the change permission): a dialog with the tank, its replicate and
-    its days, the fields of its form and the reason, which is asked (experiments.services.release_unit, replace_unit)."""
+    its days, the fields of its form and the reason, which is asked (experiments.services.release_unit, replace_unit). The day
+    offered is today, or the tank's first day in the experiment while that is ahead."""
 
     action = 'change'
     template = 'experiments/experiment_amend.html'
@@ -672,7 +673,7 @@ class ExperimentAmendView(ResourceView):
         experiment = self.get_object(pk)
         row = self.get_placement(experiment, placement)
         today = sealing.today(experiment.site)
-        return self.page(self.form(experiment, row, initial={'version': experiment.version, **self.initial(today)}),
+        return self.page(self.form(experiment, row, initial={'version': experiment.version, **self.initial(max(today, row.from_on))}),
                          experiment, row)
 
     def post(self, request, pk, placement):
@@ -696,8 +697,8 @@ class ExperimentReleaseView(ExperimentAmendView):
     heading = _('Release a tank')
     done_text = _('%(tank)s left “%(experiment)s”.')
 
-    def initial(self, today):
-        return {'last_day': today}
+    def initial(self, day):
+        return {'last_day': day}
 
     def form(self, experiment, placement, data=None, initial=None):
         return ReleaseForm(data, initial=initial)
@@ -710,8 +711,8 @@ class ExperimentReplaceView(ExperimentAmendView):
     heading = _('Replace a tank')
     done_text = _('%(tank)s was replaced in “%(experiment)s”.')
 
-    def initial(self, today):
-        return {'from_day': today}
+    def initial(self, day):
+        return {'from_day': day}
 
     def form(self, experiment, placement, data=None, initial=None):
         return ReplaceForm(data, initial=initial, experiment=experiment, leaving=placement.unit)

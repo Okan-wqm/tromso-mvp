@@ -294,6 +294,70 @@ class DietMovedBeforeItBeganTests(StartTestCase):
         self.assertFalse(ProtocolAssignment.objects.filter(unit=ahead).exists())
         self.assertEqual(ProtocolAssignment.objects.filter(unit=self.tanks[2]).get().valid_until, self.end)
 
+    def amend(self, call, tank, *args):
+        with translation.override('en'):
+            return call(self.user, ReplicateUnit.objects.get(unit=tank), *args, 'The pump failed',
+                        Experiment.objects.get(pk=self.trial.pk).version)
+
+    def test_another_tank_takes_the_whole_place_before_its_first_day(self):
+        # EXP-V3: the tank stayed booked although nothing had happened in it, and neither dialog let it go before day 0
+        leaving, coming = self.tanks[0], self.tanks[4]
+        old = ReplicateUnit.objects.get(unit=leaving)
+        services.replace_unit(self.user, old, coming, self.first, 'The pump failed',
+                              Experiment.objects.get(pk=self.trial.pk).version)
+        new = ReplicateUnit.objects.get(unit=coming)
+        self.assertEqual((new.replicate_id, new.from_on, new.until_on), (old.replicate_id, self.first, self.end))
+        kept = ReplicateUnit.all_objects.get(pk=old.pk)                                # kept, with why, and out of the way
+        self.assertEqual((kept.is_deleted, kept.left_reason, kept.deleted_by, kept.from_on, kept.until_on),
+                         (True, 'The pump failed', self.user, self.first, self.end))
+        self.assertFalse(ProtocolAssignment.objects.filter(unit=leaving).exists())
+        self.assertEqual([(row.valid_from, row.valid_until) for row in ProtocolAssignment.objects.filter(unit=coming)],
+                         [(self.first, self.end)])
+        self.assertEqual([cell.unit.code for cell in read.cells(self.trial) if cell.replicate.pk == old.replicate_id],
+                         [coming.code])
+        entry = AuditLog.objects.filter(entity_id=str(self.trial.pk), changes__has_key='Reason it left').get()
+        self.assertIn(leaving.code, entry.changes['Places'][0])
+        self.assertNotIn(leaving.code, entry.changes['Places'][1])
+        # free again, for another experiment too: the place it left can be booked
+        services.replace_unit(self.user, new, leaving, self.first, 'It works again',
+                              Experiment.objects.get(pk=self.trial.pk).version)
+        self.assertEqual(ReplicateUnit.objects.get(unit=leaving).from_on, self.first)
+
+    def test_a_release_before_the_first_day_says_the_two_ways(self):
+        with self.assertRaises(ValidationError) as caught:
+            self.amend(services.release_unit, self.tanks[0], self.today)
+        with translation.override('en'):
+            day = date_format(self.first, 'DATE_FORMAT')
+        self.assertEqual(message_of(caught), [
+            f'The tank comes into the experiment on {day}: give that day as its last and it is free from the day after, or '
+            f'replace it with another tank from its first day.'])
+        with self.assertRaises(ValidationError) as caught:
+            self.amend(services.replace_unit, self.tanks[0], self.tanks[4], self.today)
+        self.assertEqual(message_of(caught), [
+            f'The tank comes into the experiment on {day}: the new tank takes its place from that day, or a later one.'])
+
+    def test_the_database_takes_a_placement_back_only_before_its_first_day_and_nothing_else_with_it(self):
+        from django.db import connection
+        from .. import sealing
+        row = ReplicateUnit.objects.get(unit=self.tanks[0])
+        for change in ({'is_deleted': True, 'until_on': self.first}, {'is_deleted': True, 'from_on': self.today}):
+            with self.subTest(change=change), self.assertRaises(IntegrityError), transaction.atomic():
+                ReplicateUnit.objects.filter(pk=row.pk).update(**change, deleted_at=timezone.now())
+        self.assertGreater(row.from_on, sealing.today(self.trial.site))
+        with connection.cursor() as cursor:                                             # its first day has come: never again
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')    # a table with pending deferred checks cannot be altered
+            cursor.execute('ALTER TABLE experiment_replicate_units DISABLE TRIGGER trg_experiment_replicate_units_frozen')
+            ReplicateUnit.objects.filter(pk=row.pk).update(from_on=self.today)
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+            cursor.execute('ALTER TABLE experiment_replicate_units ENABLE TRIGGER trg_experiment_replicate_units_frozen')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ReplicateUnit.objects.filter(pk=row.pk).update(is_deleted=True, deleted_at=timezone.now())
+
+    def test_the_dialogs_offer_the_first_day_while_it_is_ahead(self):
+        row = ReplicateUnit.objects.get(unit=self.tanks[0])
+        for route, field in (('experiment_release', 'last_day'), ('experiment_replace', 'from_day')):
+            page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk, row.pk]))
+            self.assertEqual(page.context['form'][field].value(), self.first)
 
 
 class EndAssignmentTests(ProtocolTestCase):

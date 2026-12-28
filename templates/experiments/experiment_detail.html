@@ -22,7 +22,7 @@
   {% endif %}
 {% endplate %}
 {% if can_start %}<p><a class="button button-inline" href="{{ start_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Start the experiment" %}</a></p>{% endif %}
-{% if can_end %}<p><a class="button button-ghost" href="{{ end_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "End the experiment" %}</a></p>{% endif %}
+{% if can_end %}<p><a class="ui-btn" href="{{ end_url }}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "End the experiment" %}</a></p>{% endif %}
 {% if in_team %}{% include "experiments/_copy_buttons.html" %}{% endif %}
 {% if is_lead %}<p><a class="ui-btn" href="{{ sharing_url }}">{% trans "Sharing" %}</a></p>{% endif %}
 <nav class="ui-tabs" aria-label="{% trans "Experiment" %}">

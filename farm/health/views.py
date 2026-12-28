@@ -27,6 +27,7 @@ from core.platform import unknown_withdrawal_days
 
 from ..forms.health import LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
 from ..forms.stock import VoidForm
+from ..handling import passed
 from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment
 from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
@@ -190,6 +191,9 @@ def treatments(request):
     except store.StoreUnavailable:
         taken = None
     can_take = store.provider().may_take(request.user)          # the store's one rule (SPEC 8.1)
+    # what was gone past with each, with the values shown then, and the floors under its withdrawals (XCK-7)
+    past = passed.facts_by((ack for treatment in rows for ack in treatment.acknowledgements.all()), 'treatment_id')
+    floors = withdrawal.floors_said(rows)
 
     def take_url(treatment):
         """Take from the store, on a live treatment whose medicine comes from the store, for a person who records in the
@@ -213,7 +217,8 @@ def treatments(request):
                'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
                              and not taken.get(treatment.pk)),
                'paperwork_missing': bool(read.missing_paperwork(treatment)),
-               'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment)}
+               'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment),
+               'past': past.get(treatment.pk, []), 'floors': floors.get(treatment.pk, [])}
               for treatment in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {

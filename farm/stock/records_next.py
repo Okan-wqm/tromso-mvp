@@ -25,7 +25,7 @@ def _row(row):
         'unit': L.cell(unit.code, strong=True, sub=[unit.production_department.name + (f' · {site.name}' if site else '')]),
         'batch': L.cell(', '.join(batch.code for batch, _origin in batches),
                         sub=[text for batch, origin in batches for text in (batch.species.common_name, origin)]),
-        'operation': L.cell(operation.kind_label(), strong=True, sub=row['more'],
+        'operation': L.cell(operation.kind_label(), strong=True, sub=[*row['more'], *row['past']],
                             chips=[L.chip('critical', said) for said in row['accepted']]),
         'fish': L.cell(signed(row['fish'])), 'average': L.cell(grams(row['average'])),
         'reason': L.cell(', '.join(row['reasons']) or DASH),

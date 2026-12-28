@@ -76,11 +76,11 @@ def _dose(row):
     return L.cell(dose, sub=[amount, said], chips=chips)
 
 
-def _batches(parts):
+def _batches(parts, floors=()):
     """Each batch the treatment reached, where, and the withdrawal it puts on it in the server's words (until when, and
-    why); a batch held today in the hold chip."""
+    why); a batch held today in the hold chip; the floors that kept an end from moving earlier (XCK-7)."""
     if not parts:
-        return L.cell(str(words.NO_FISH_FOUND_IN_THESE_UNITS_ON))
+        return L.cell(str(words.NO_FISH_FOUND_IN_THESE_UNITS_ON), sub=floors)
     lines, chips = [], []
     for part in parts:
         line = part.batch.code
@@ -93,7 +93,7 @@ def _batches(parts):
                 chips.append(L.chip('hold', part.batch.code))
         else:
             lines.append(line)
-    return L.cell(lines[0], sub=lines[1:], chips=chips)
+    return L.cell(lines[0], sub=[*lines[1:], *floors], chips=chips)
 
 
 def _prescription(treatment):
@@ -101,8 +101,8 @@ def _prescription(treatment):
                   sub=[treatment.prescription_ref or '', treatment.vet.name if treatment.vet else ''])
 
 
-def _by(treatment):
-    sub = [formats.date_format(company_clock(treatment.created_at), 'DATETIME_FORMAT'), treatment.notes or '']
+def _by(treatment, past=()):
+    sub = [formats.date_format(company_clock(treatment.created_at), 'DATETIME_FORMAT'), *past, treatment.notes or '']
     if treatment.is_deleted:
         sub.append(_voided(treatment))
     chips = [L.chip('critical', str(words.HANDLING_WARNING_ACKNOWLEDGED))] if treatment.acknowledgements.all() else ()
@@ -135,7 +135,8 @@ def treatments_props(request, context):
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
             'days': days, 'units': _units(treatment), 'treatment': _treatment(treatment), 'dose': _dose(row),
-            'batches': _batches(row['batches']), 'prescription': _prescription(treatment), 'by': _by(treatment),
+            'batches': _batches(row['batches'], row['floors']), 'prescription': _prescription(treatment),
+            'by': _by(treatment, row['past']),
         }, actions, voided=treatment.is_deleted, status='warning' if held and not treatment.is_deleted else None))
     filters = [
         L.choice('site', str(words.SITE), params['site'], [('', str(words.ALL_SITES)), *((s.pk, s.name) for s in choices['site'])]),

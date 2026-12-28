@@ -17,7 +17,7 @@ from django.utils.translation import gettext as _
 
 from core import sealing
 from core.dates import week_start
-from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment, WithdrawalAcknowledgement
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
@@ -319,6 +319,18 @@ def treatment_of(pk, lock=False):
     if lock:
         rows = rows.select_for_update(of=('self',))
     return rows.first()
+
+
+def named(pks):
+    """{str(treatment id): Treatment, with its medicine and its units} of these courses, voided ones too, as whoever is
+    looking may read them: for a record that names a course."""
+    return {str(each.pk): each for each in Treatment.all_objects.filter(pk__in=list(pks)).select_related(
+        'medicine').prefetch_related('units')}
+
+
+def guard_warnings():
+    """What writes did to withdrawals and were gone past (WithdrawalAcknowledgement), as whoever is looking may read them."""
+    return WithdrawalAcknowledgement.objects.all()
 
 
 def treatment_works(pks):

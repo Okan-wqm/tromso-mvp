@@ -8,10 +8,11 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops as L
 from core.crud import Resource, RowList, filter_by
-from core.dates import company_zone
+from core.dates import company_zone, read_day
 from farm.health.read import with_deaths
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site
 from farm.models.site import zone_of
+from farm.stock.dates import titled
 
 from . import compute, due, exports, labels, periods, services
 from .compute.common import OutsideWarning
@@ -20,7 +21,9 @@ from .forms import (
     UnitAnswerFormSet,
 )
 from .kinds import EVENTS, SCHEDULED, URGENT, ReportKind
-from .models import LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report
+from .models import (
+    ASKED_AT_FILING, LossCategory, LossPlacement, OpenQuestion, QuestionStatus, Report,
+)
 
 STATUSES = [('draft', _('Draft')), ('filed', _('Filed'))]
 
@@ -131,7 +134,7 @@ class OpenQuestionResource(Resource):
     # The new look (core/listprops.py): the classic list's words (reports/open_question_list.html), its rows as the island's.
     search_placeholder = _('Search by number, question or answer')
     empty_text = _('No question for the authority is recorded.')
-    STATUS_CHIPS = {QuestionStatus.OPEN: 'accent', QuestionStatus.ANSWERED: 'ok'}
+    STATUS_CHIPS = {QuestionStatus.OPEN: 'accent', QuestionStatus.ANSWERED: 'ok', QuestionStatus.DIFFERS: 'warning'}
 
     @classmethod
     def list_filters(cls, view, context):
@@ -291,6 +294,9 @@ class ReportResource(Resource):
                     initial['period_start'] = periods.Period.from_key(request.GET.get('period', '')).start
                 except ValueError:
                     pass
+                day = read_day(request.GET.get('occurred_on', ''), request)
+                if day:
+                    initial['occurred_on'] = day
             event = HealthEvent.objects.select_related('site').prefetch_related('units').filter(
                 pk=request.GET.get('health_event', '')).first() if _is_uuid(request.GET.get('health_event', '')) \
                 else None
@@ -341,7 +347,6 @@ class ReportResource(Resource):
         ready, how it differs from the records now, its deadline, and the filing form."""
         filed = getattr(report, 'snapshot', None) if report.submitted_at else None
         result = None if filed else compute.compute(report)
-        deadline = compute.deadline(report)
         extras = {
             # a draft as the person may read it (compute.said_to, B7); what is filed is the system's (preview_hash)
             'content': filed.content if filed else compute.said_to(result, request.user),
@@ -349,13 +354,14 @@ class ReportResource(Resource):
             'warnings': [] if filed else [warning.said_to(request.user) if isinstance(warning, OutsideWarning)
                                           else warning for warning in result.warnings],
             'filed': filed,
-            'deadline': deadline,
-            'overdue': deadline is not None and report.submitted_at is None and periods.oslo_today() > deadline,
+            'deadline': report.deadline,
+            'overdue': report.overdue,
+            'filed_early': bool(filed) and compute.before_its_end(report.kind, report.period, report.submitted_at),
             'differences': services.differences(report) if filed else None,
             'corrections': report.corrections.filter(is_deleted=False).order_by('created_at'),
             'can_submit': report.submitted_at is None and request.user.has_perm(cls.perm('change')),
             'can_correct': report.submitted_at is not None and request.user.has_perm(cls.perm('add')),
-            'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'json')},
+            'export_urls': {fmt: reverse('reports:report_export', args=[report.pk, fmt]) for fmt in ('csv', 'excel', 'json')},
             'print_url': reverse('reports:report_print', args=[report.pk]),
             'has_api': report.kind in exports.API_KINDS,
         }
@@ -365,7 +371,7 @@ class ReportResource(Resource):
         if extras['can_submit']:
             extras['preview_hash'] = compute.content_hash(result.content)
             extras['open_questions'] = list(OpenQuestion.objects.filter(code__in=result.questions,
-                                                                       status=QuestionStatus.OPEN))
+                                                                       status__in=ASKED_AT_FILING))
             extras['submit_form'] = SubmitForm(initial={
                 'submitted_at': timezone.localtime(timezone.now(), periods.OSLO).replace(
                     tzinfo=None, second=0, microsecond=0), 'version': report.version,
@@ -407,7 +413,7 @@ def _from_event(event, kind):
     is notified as a disease), and what the event says of what happened, the cause and the dead (the person's text
     from there on)."""
     units = ', '.join(unit.code for unit in event.units.all()) or _('the whole site')
-    what = ' · '.join(str(part) for part in (event, event.get_confirmation_display() if event.confirmation else '',
+    what = ' · '.join(str(part) for part in (titled(event, event.date), event.get_confirmation_display() if event.confirmation else '',
                                               units) if part)
     deaths = with_deaths(HealthEvent.objects.filter(pk=event.pk)).get().deaths
     return {'kind': kind if kind in compute.COMPUTE else (

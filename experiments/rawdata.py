@@ -14,7 +14,7 @@ import csv
 import io
 from django.utils import timezone
 
-from core import sealing
+from core import csvfile, sealing
 from core.dates import company_zone
 from farm.models.site import zone_of
 from farm.feeding import read as feeding_read
@@ -90,12 +90,13 @@ def rows(experiment):
 
 
 def csv_text(experiment):
-    """The CSV, with its header, as text (UTF-8 with a byte-order mark, so a spreadsheet reads its letters right)."""
+    """The CSV, with its header, as text (UTF-8 with a byte-order mark, so a spreadsheet reads its letters right), a name that
+    starts as a formula marked (core.csvfile.guarded)."""
     out = io.StringIO()
     out.write('﻿')
     writer = csv.writer(out, lineterminator='\n')
     writer.writerow(HEADER)
-    writer.writerows(rows(experiment))
+    writer.writerows([csvfile.guarded(cell) for cell in row] for row in rows(experiment))
     return out.getvalue()
 
 

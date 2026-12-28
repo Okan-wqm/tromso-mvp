@@ -14,17 +14,15 @@ The new look draws the props with the shared list page's island (frontend/island
 shared charts island (core/chartprops.py, frontend/islands/charts.tsx), after the list; the classic look draws the same
 props on the server (inventory/feed_plan.html) and mounts the same charts island, so the two looks cannot say different
 things. The views (inventory/views.py) read the plan once per request and are read with the Storage page's right."""
-import csv
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
-from django.http import HttpResponse
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from core import chartprops as C, listprops as L, navigation, ui
+from core import chartprops as C, csvfile, listprops as L, navigation, ui
 from farm.models.site import zone_of
 from farm import words
 from farm.harvest import forecast as forecast_module
@@ -102,6 +100,8 @@ def temperature_sources(stay):
     said = [_('temperature profile %(profile)s') % {'profile': profile.name} for profile in planned.profiles]
     if planned.held is not None:
         said.append(f'{celsius(planned.temperature_c)}, {words.MEASURED_HELD}')
+    if planned.today_at is not None:
+        said.append(f"{celsius(planned.today_at.value_c)}, {_('measured')}")
     return said
 
 
@@ -186,8 +186,9 @@ def notices(request, plan, site_id=None):
         said.append(L.notice('incomplete', 'critical', ngettext(
             'The need of %(count)d batch in a unit is not counted to its horizon:',
             'The need of %(count)d batches in units is not counted to their horizon:', len(gaps)) % {'count': len(gaps)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {stay.why}' for stay in gaps]))
-    untargeted = [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None]
+            items=[f'{stay.label}: {stay.why}' for stay in gaps]))
+    untargeted = [stay for stay in stays if stay.target_g is None and stay.site is not None and stay.planned is not None
+                  and stay.departure is None]
     if untargeted:
         link, plans = None, ui.url_open(request.user, 'farm:productionplan_list')
         if plans and request.user.has_perm(SET_TARGET):
@@ -197,14 +198,14 @@ def notices(request, plan, site_id=None):
             '%(count)d batches in units have no target weight: each counted over %(days)s, today the first.',
             len(untargeted))
             % {'count': len(untargeted), 'days': days_text(plan.need.default_days)},
-            link=link, items=[f'{stay.unit.code} · {stay.batch.code}' for stay in untargeted]))
+            link=link, items=[stay.label for stay in untargeted]))
     short = [stay for stay in stays if stay.short_of_target]
     if short:
         said.append(L.notice('short', 'warning', ngettext(
             '%(count)d batch in a unit does not reach its target within the production plans’ horizon: counted to '
             'its end.', '%(count)d batches in units do not reach their target within the production plans’ horizon: '
             'counted to its end.', len(short)) % {'count': len(short)},
-            items=[f'{stay.unit.code} · {stay.batch.code}' for stay in short]))
+            items=[stay.label for stay in short]))
     # a plan read at a stand-in temperature, or at a measured one held that is not fresh, is said wherever its feed is
     # planned (the owner's rule, 2026-12-01). Of the person's own reading only, at the temperature they may read: of
     # confidential work they are not in, nothing but its kilos is shown (the owner, 2026-12-03), no count and no notice
@@ -215,7 +216,7 @@ def notices(request, plan, site_id=None):
             '%(count)d batch in a unit is planned at a temperature not measured now:',
             '%(count)d batches in units are planned at a temperature not measured now:', len(standing))
             % {'count': len(standing)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {temperature_note(stay)}' for stay in standing]))
+            items=[f'{stay.label}: {temperature_note(stay)}' for stay in standing]))
     # an estimate that counted feed given outside the feeding table at its nearest column is said wherever it is read
     # (8-G1; REVIEW-1 of core-fixes-4, L3), as Production plans say it: of the person's own reading, as above
     outside = [(stay, note) for stay, note in zip(stays, outside_notes(request.user, stays)) if note]
@@ -224,13 +225,21 @@ def notices(request, plan, site_id=None):
             '%(count)d batch in a unit is planned from an estimate that counted feed given outside the feeding table:',
             '%(count)d batches in units are planned from an estimate that counted feed given outside the feeding '
             'table:', len(outside)) % {'count': len(outside)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {note}' for stay, note in outside]))
+            items=[f'{stay.label}: {note}' for stay, note in outside]))
+    for key, kind, title, of in (
+            ('departures', 'info', _('Fish planned to leave are counted to that day, and a transport’s fish where they go:'),
+             lambda planned: [each.said for each in planned.departures]),
+            ('plans-not-counted', 'warning', _('Planned harvests and transports this plan cannot count:'),
+             lambda planned: planned.not_counted)):
+        items = [f'{stay.label}: {text}' for stay in stays if stay.planned is not None for text in of(stay.planned)]
+        if items:
+            said.append(L.notice(key, kind, title, items=items))
     margin = [stay for stay in stays if stay.margin_why]
     if margin:
         said.append(L.notice('margin', 'info', ngettext(
             'The safety margin of %(count)d batch in a unit is cut short:',
             'The safety margin of %(count)d batches in units is cut short:', len(margin)) % {'count': len(margin)},
-            items=[f'{stay.unit.code} · {stay.batch.code}: {stay.margin_why}' for stay in margin]))
+            items=[f'{stay.label}: {stay.margin_why}' for stay in margin]))
     return said
 
 
@@ -285,16 +294,16 @@ def sites_of(plan):
     return sorted({line.site for line in plan.lines}, key=lambda site: site.name)
 
 
-def page_props(request, plan, lines, sites, chosen, csv_url):
+def page_props(request, plan, lines, sites, chosen, files):
     """The feed plan's props: the site filter, the notices, the lines, a row per site and feed (`lines`, of `plan`)."""
     filters = [L.choice('site', _('Site'), chosen, [('', _('All sites'))] + [(site.pk, site.name) for site in sites])]
     site_id = next((site.pk for site in sites if str(site.pk) == chosen), None)
     said = notices(request, plan, site_id)
     said.insert(0, L.notice('file', 'neutral', _('Every day of every row is in the file.'),
-                            link=(csv_url, _('Download every day (CSV)')),
-                            more=[(url, label) for url, label in (
+                            link=(files['csv'], _('Download every day (CSV)')),
+                            more=[(files['excel'], str(words.FOR_EXCEL)), *((url, label) for url, label in (
                                 (reverse('inventory:storage'), _('Storage')),
-                                (ui.url_open(request.user, 'farm:productionplan_list'), _('Production plans'))) if url]))
+                                (ui.url_open(request.user, 'farm:productionplan_list'), _('Production plans'))) if url)]))
     return L.page_props(
         request, label=_('Feed plan'), columns=columns(), rows=[row(line) for line in lines], filters=filters,
         notices=said, lines=[how_line(), rules_line(plan.need)],
@@ -312,7 +321,7 @@ def eaters_section(request, line):
     for eater in line.eaters:
         stay = eater.stay
         cells = {
-            'unit': L.cell(f'{stay.unit.code} · {stay.batch.code}', href=growth_url(stay) if figures else None,
+            'unit': L.cell(stay.label, href=growth_url(stay) if figures and stay.departure is None else None,
                            strong=True, sub=[stay.why or stay.margin_why, *temperature_sources(stay)]),
             'until': L.cell(_day(stay.end)), 'eats': L.cell(f'{_day(eater.first)} – {_day(eater.last)}'),
             'kg': L.cell(quantity(eater.kg), strong=True)}
@@ -325,7 +334,7 @@ def eaters_section(request, line):
                       if stay.reached else target_text(stay.target_g) if stay.target_g is not None else _('No target'))
             cells.update({'fish': L.cell(fish(stay.fish)), 'weight': L.cell(grams(stay.weight_g)),
                           'target': L.cell(target)})
-        rows.append(L.row(f'{stay.unit.pk}-{stay.batch.pk}', cells))
+        rows.append(L.row('-'.join(map(str, stay.key)), cells))
     if line.hidden_kg:                 # the owner's one line of kilos (2026-12-03), signed: nothing else
         hidden = {'unit': L.cell(_('Difference from confidential work'), strong=True,
                                  sub=[_('The need here less the batches named above: what confidential work you may '
@@ -352,10 +361,11 @@ def days_rows(line):
         else None) for each in line.days]
 
 
-def line_props(request, plan, line, title, csv_url):
+def line_props(request, plan, line, title, files):
     """A feed at a site: its row, the batches in units that eat it, every day's need and projected stock."""
-    said = [L.notice('file', 'neutral', _('Every day is in the file.'), link=(csv_url, _('Download every day (CSV)')),
-                     more=[(f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
+    said = [L.notice('file', 'neutral', _('Every day is in the file.'), link=(files['csv'], _('Download every day (CSV)')),
+                     more=[(files['excel'], str(words.FOR_EXCEL)),
+                           (f"{reverse('inventory:feed_plan')}?{urlencode({'site': line.site.pk})}",
                             _('Back to the feed plan'))])]
     said += notices(request, plan, line.site.pk)
     summary = L.section('summary', _('Feed plan'), columns(), [row(line, href=False)])
@@ -375,19 +385,15 @@ def _plain(value, places=3):
     return '' if value is None else f'{Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP):f}'
 
 
-def csv_response(lines, name):
-    """Every day of these rows as a file: English column names, a decimal point, ISO dates, whatever the reader's
-    language, for a spreadsheet or a program."""
-    response = HttpResponse(content_type='text/csv; charset=utf-8',
-                            headers={'Content-Disposition': f'attachment; filename="{name}"'})
-    writer = csv.writer(response)
-    writer.writerow(COLUMNS)
-    for line in lines:
-        lead = line.lead
-        for each in line.days:
-            writer.writerow([line.site.name, line.feed.code, line.feed.name, each.day.isoformat(), _plain(each.need_kg),
-                             _plain(each.stock_kg), _plain(line.on_hand), _plain(line.reorder_kg),
-                             '' if lead.days is None else lead.days, lead.source,
-                             line.runs_out.isoformat() if line.runs_out else '',
-                             line.order_by.isoformat() if line.order_by else '', line.status])
-    return response
+def file_response(lines, name, excel=False):
+    """Every day of these rows as a file: English column names, ISO dates; `excel`, the one a spreadsheet of the reader's
+    language opens (core.csvfile.answer)."""
+    return csvfile.answer([COLUMNS, *(_file_row(line, each) for line in lines for each in line.days)], name, excel)
+
+
+def _file_row(line, each):
+    lead = line.lead
+    return (csvfile.Name(line.site.name), csvfile.Name(line.feed.code), csvfile.Name(line.feed.name), each.day.isoformat(),
+            _plain(each.need_kg), _plain(each.stock_kg), _plain(line.on_hand), _plain(line.reorder_kg),
+            '' if lead.days is None else lead.days, lead.source, line.runs_out.isoformat() if line.runs_out else '',
+            line.order_by.isoformat() if line.order_by else '', line.status)

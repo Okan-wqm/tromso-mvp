@@ -362,6 +362,22 @@ class Presence:
         days, counts = self.timelines.get((unit_id, batch_id), ((), ()))
         return any(first < day <= last and count > 0 for day, count in zip(days, counts))
 
+    def stays(self, unit_id, batch_ids):
+        """[(first day, last day)] of the stays in the unit of the fish of these batches, oldest first: the days without a
+        break on which fish of them were there at the end of the day (`last` None while they still are). A day on which
+        every batch of them left and others came is a break too: from that day the unit holds other fish."""
+        batch_ids = [batch_id for batch_id in batch_ids if (unit_id, batch_id) in self.timelines]
+        found, before = [], set()
+        for day in sorted({day for batch_id in batch_ids for day in self.timelines[(unit_id, batch_id)][0]}):
+            now = {batch_id for batch_id in batch_ids if self.count_at_end(unit_id, batch_id, day) > 0}
+            if not before & now:
+                if before:
+                    found[-1] = (found[-1][0], day - DAY)
+                if now:
+                    found.append((day, None))
+            before = now
+        return found
+
 
 @dataclass
 class BatchShare:

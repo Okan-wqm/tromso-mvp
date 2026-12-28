@@ -74,6 +74,13 @@ def shown_date(day):
     return formats.date_format(day, 'DATE_FORMAT')
 
 
+def titled(record, day):
+    """`record` as a page names it: its own words, which the activity log keeps with its day as ISO, with that day (the last
+    part of them) as the pages write a day."""
+    before, found, after = str(record).rpartition(day.isoformat())
+    return f'{before}{shown_date(day)}{after}' if found else str(record)
+
+
 def too_old(text, also=''):
     """A refusal by the correction window as a person can act on it (flow fault B-07): `text` (what is refused, with
     the days), `also` (another way for this kind of record: an opening balance for fish the farm already had), then

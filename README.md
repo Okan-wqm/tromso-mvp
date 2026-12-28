@@ -3662,6 +3662,9 @@ from the Storage overview and from Production plans. Computed on read, once per 
   measured temperature reads the profile, the species' optimum or the default temperature for rations, as everywhere;
   the page names the batches planned at such a stand-in (or at a measured temperature that is not fresh) on a notice
   and with a warning on their line (the owner's rule, 2026-12-01), but for confidential work (below).
+  Fish an open plan takes away (11-G6) are counted to the end of its day; a transport's are counted on from the next, a
+  line of their own in the unit they go to, on that site's stock ("planned to come on ..."). A plan of confidential work
+  moves its fish in the system's need only.
   A plan that stops before its target (no protocol, a weight outside the bands, a profile's temperature outside the
   table from tomorrow) is counted to its stop and listed with the projection's reason; its rows are warned.
 - **The stock**: the store's fold summed over the site's storage locations at the end of the site's today
@@ -3744,7 +3747,7 @@ from the Storage overview and from Production plans. Computed on read, once per 
 - **The page**: a row per site and feed (on hand and the reorder level, need today, need to the horizon, days left, runs
   out on, delivery time and its source, order by, status), a site filter, a chart per row (the shared charts island,
   `core/chartprops.py`, after the list in both looks: the projected stock on whole days against 0 and the reorder
-  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`). A feed at a site
+  level, the order-by day and the run-out day marked) and the file of every day (`?format=csv`; `?format=excel` for a spreadsheet of the reader's language, `core/csvfile.py`). A feed at a site
   (`/operations/feed-plan/<site>/<feed>/`) lists the batches in units that eat it (their kilos and days, their growth
   plans linked), every day's need and projected stock, its chart and its file. The props are made once
   (`inventory/feed_plan_page.py`) and drawn by the shared list page in the new look and by the server in the classic.
@@ -3791,11 +3794,13 @@ acknowledgements (`harvests`; the data-layering audit, L-12).
 **Harvest plan** (`/operations/harvest-plan/`): planned harvests (to a slaughter facility) and planned
 transports (to another unit) of one batch's fish in one unit on a day, optionally at a time on the site's clock (REVIEW-06-08
 L9: the fast is counted to it, below; shown under the date in both looks), with the fish and round kilos meant, the
-transport and vessel and notes. The kind is chosen once; the batches follow the unit and the facilities the
+transport and vessel and notes, and for a harvest optionally the **slaughter day**, when the fish wait in the wellboat or the
+slaughterhouse's pens: the planned-slaughter notice reports it (12a-G1; never before the day the fish leave). The kind is chosen once; the batches follow the unit and the facilities the
 batch's species. The **status is derived**, never set: cancelled when it has a reason ("Cancelled because";
 clearing it plans it again), done when the operation that fulfils it counts, overdue when its day has passed,
 planned otherwise. **Record harvest / Record transfer** on an open item opens the stock's dialog started from
-it (unit, batch, date, fish, facility, transport, vessel, the destination unit) and the service links the
+it (unit, batch, fish, facility, transport, vessel, the destination unit), on today with the planned day named beside it
+(11-G2), and the service links the
 operation to the item in the same transaction; it is refused for a deleted or cancelled item, one recorded
 already, another kind of operation or other fish. Voiding that operation plans the item again with nothing to
 change. Planned against actual: the fish and kilos of the linked operation (a harvest's round kilos, a
@@ -3809,13 +3814,17 @@ never refused for lacking one (the source's HRV-05).
 fish, book average and when it was weighed, its **target weight** (one live plan per batch; "Set target" or the
 weight, to edit), the batch's expected harvest (entered at stocking: one fact, one place), when the fish were
 last fed and a medicine withdrawal; **Plan harvest** starts a planned harvest of the share at the target weight
-(fish = the share's count, round kilos = fish × target, on the day the target is reached). Plans of batches no
+(fish = the share's count, round kilos = fish × target, on the day the target is reached or, later, the first day the
+fish may be harvested; no day when their withdrawal's end is not known; a plan inside a withdrawal, or where none is
+checked, is saved and said, 11-G5). Plans of batches no
 longer in stock follow. **The estimated weight now** is the feeding protocols' estimate (Operations › Feeding);
 **the plan ahead** walks it forward a day at a time (`farm/harvest/forecast.py`, on `growth.curve`): each day the
 fish alive are given that day's ration (the protocol in force, the band at the weight reached, its SFR at the
 temperature) and grow by the growth rule (the feed less the uneaten share, ÷ the FCR; the three by the protocol's between-band rules); the
 band's expected mortality takes its share of the fish at the day's end; a fasting day before a planned harvest or
-transport gives no feed and no growth, and the first day of a fast that starts inside it is given the share of its
+transport gives no feed and no growth; the fish an open plan takes away leave at the end of its day, and a transport's go
+on in the unit they go to (`Forecast.departures`, `arrivals`; 11-G6), while a plan that is overdue, gives no number of fish or
+has no destination yet keeps them, and the pages say so (a plan from a past start keeps every fish); the first day of a fast that starts inside it is given the share of its
 ration before the fast's start (`Basis.day_sfr_pct`, `farm/tests/test_fast_first_day.py`); no protocol, a weight outside the bands or a temperature outside the table stops
 it with the reason, never a default rate, and so does the platform owner's horizon (Platform settings, "A production plan looks ahead",
 730 days until they set another). The temperature of a day ahead is the **temperature profile** in force for the batch in the
@@ -3850,7 +3859,7 @@ Nothing is stored.
 **Growth plan** (`/operations/production-plans/growth/<unit>/<batch>/`, the row's link; the production plans' Read) is
 the batch's curve: a row a week and the last day (date, average, fish, biomass, feed that day and to date, eaten,
 uneaten, the FCR in force with the economic one, the temperature) and **every day as a file** (`?format=csv`: English
-column names, a decimal point, ISO dates; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
+column names, a decimal point, ISO dates; `?format=excel`, the same for a spreadsheet of the reader's language, `core/csvfile.py`; `row` says the start from a day planned). Beside it, **Measured against the plan**: every measured point of the batch's
 stay in the unit (its stocking, each weighing) with the estimate the weighing replaced, the difference in g and %, the
 realised bFCR since the previous point against the expected FCR on the feed given, and what the plan said for that
 day. **Plan from** chooses the start: today's estimate, or a measured point (`?from=<day>`), from which the plan is
@@ -4309,7 +4318,8 @@ medicated feed is not checked: it is the feeding itself. **A sea-lice medicine g
 peroxide is also an AGD treatment) is never refused, but the weekly sea-lice report lists only the treatments for sea
 lice: the dialog says it will not be in it and goes on past the box, and the log entry keeps the warning ("Warnings
 acknowledged"; not critical, it is a report's warning). The rule is one function, `farm.health.lice.left_out_of_lice_report`
-(audit F-083, F-239). Every unit must hold fish on the first day; the other
+(audit F-083, F-239). Every unit must hold fish at some moment of the first day (a bath tank
+they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last
@@ -4640,7 +4650,11 @@ That Mattilsynet was told is not a field of the event: it is the filing of a dis
 health records read through a registry (`farm/health/notices.py`). A notifiable diagnosis, suspected or confirmed, that no
 filed notice tells Mattilsynet of raises the red **Notify Mattilsynet** banner on the list and in the unit's drawer, with a link
 to start the notice filled in from the event for people who may (§ 7: at once, already on suspicion; sea lice are reported
-weekly with the counts instead); the list's Mattilsynet column shows when it was told. With no notices registered it says
+weekly with the counts instead); the list's Mattilsynet column shows when it was told. A notice tells of the **diagnosis it
+named** as it was filed last, not of the event for ever: when the event's diagnosis becomes another listed disease (BKD told,
+then ISA), or the notice filed named none, the banner, the row, the drawer and the reports' due list ask again and say what was
+told ("told as … on …; now …"), and the way leads to the notice the event has, its draft or the filed one to correct (a second
+disease notice of one event is refused). With no notices registered it says
 nothing about it, never "not notified". A mortality or a cull may be recorded under an event (the dialogs offer
 the events of the unit's site that concern it, open or closed within the backdating window, to people who may
 read them; `StockOperation.health_event`, a database check
@@ -5397,8 +5411,12 @@ lokalitetsnummer, an approval number, a unit number, a code, a year class, a wee
 describes every path of its content, and fails on any row or difference that is a raw key or "(unnamed figure)"; a second
 test reads the computation's code (dict keys and assigned keys) so every key it writes has its
 label), never a content or API key and never another kind's fields. The values are said the same way (`labels.shown`): a
-date dd.mm.yyyy, a notice's **Found at** on the site's clock as dd.mm.yyyy HH:MM (it is typed there), a coded value (a
-batch's biomass basis, a loss's cause) in words. The content keeps the machine form, and so does the **CSV export**: the
+date dd.mm.yyyy, a notice's **Found at** on the site's clock as dd.mm.yyyy HH:MM (it is typed there), a coded value of
+the farm's own (a batch's biomass basis, a loss's cause, the harvest's condition, a feed's type, a cleaner fish's provenance and
+the reason it was culled for, a diagnosis: `labels.CODES`) in words, in a report's own table and in a filed report's differences too (HRP-12); a
+code of the authority (a species, a lice treatment's type) as it is typed in its form. The days in a report's title, its problems
+and its warnings are dd.mm.yyyy (`farm.stock.dates.shown_date`, `titled`), while the activity log keeps a record's name with its day
+in ISO. The content keeps the machine form, and so does the **CSV export**: the
 authority's field names, dates in ISO and an instant as ISO with its UTC offset (`2026-10-25T06:15:00+00:00`), so the file
 says its zone.
 
@@ -5421,8 +5439,12 @@ with its deadline and an **Overdue** mark. A site that holds fish and has no rep
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
-recorded with no plan at all each owe their week (not one whose fish were destroyed or sent to ensilage: nothing of it is slaughtered
-to be eaten), and a week that has passed stays owed, with its deadline and an Overdue
+recorded with no plan at all each owe their week, but not one whose fish were destroyed or sent to ensilage: nothing of it is
+slaughtered to be eaten (HRP-3). A plan counts on its slaughter day (the day the fish leave when none is
+given), and once its harvest is recorded on the day and at the facility of the record (12a-G3); the harvests of a unit deleted
+since still count (HRP-5). A land site of food fish or broodstock owes the notice that it was taken into use the day
+fish came to the empty site, and that it was emptied the day the last left, both read from the stock (12a-G8). A slaughter planned after the deadline keeps it: the row and the report say "planned after the
+deadline: notify now, and expect Mattilsynet to ask why", and the filing is recorded as late (§ 9a has no exception, LAW-5). A week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
@@ -5446,7 +5468,8 @@ food fish that holds no fish says so instead of showing nothing. The site and st
 **company overview** has an *Upcoming reports* block (the next deadlines of the due list, the overdue first and in red, a notice
 at once) for people who may read the reports.
 
-**A report** has a kind, a site (a slaughter facility for the planned slaughter), a period or the day of the event, its health
+**A report** has a kind, a site (a slaughter facility for the planned slaughter; a kind the site's type can never owe, as sea lice
+for a land site, is refused with the reason, 12a-G7), a period or the day of the event, its health
 event or escape for a notice, the contact person (the person who starts it, as the authority asks for one on every report), and for
 a notice the person's account of what happened (what, when found, cause, fish dead, injured and involved, the situation, the
 measures; filled in from the event when it is started from one). The key (kind, site, period, event) is fixed once it exists and
@@ -5465,10 +5488,13 @@ clock (Facility › Sites) and stored as the moment it was; the browser's zone i
 **A value the authority has not confirmed** (the amount of a lice treatment, the type of a medicated feed or an injection: questions
 Q1 and Q2 of the register Production › Reports › Questions for the authority) is shown with its question on the report's
 page, and the filing is refused until the person confirms it was checked by hand; the confirmation is logged. Answering the
-question in the register lifts it.
+question in the register lifts it when the answer is what the report does ("Answered: as the report does"); one "Answered: differently"
+is asked at every filing, with the answer beside it, until the report is changed.
 
 **Filed late.** Recording a filing stores the deadline and whether it came after it (the day in Oslo); the report and the list say
-"Filed 2 days after its deadline" and a notice, filed at once, is never late. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
+"Filed 2 days after its deadline" and a notice owed at once is late 24 hours after it was found (12a-G4: the time typed on
+the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
+owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per
@@ -5488,7 +5514,8 @@ ones too) and the lice coordination plan (§ 4, before 1 October each year, sea 
 reminder on the Reports page and the company overview; you file them in Altinn and record here when and with what reference. The page
 *Duties outside this system* lists them and the others (the land broodstock report of 15 July, recapture, executed slaughter, the county
 governor's report, the cleaner-fish broodstock report) with their deadline, channel, whom they bind by production form, a link to the text
-and what is not verified. Nothing is sent and no form is built for them.
+and what is not verified. Nothing is sent and no form is built for them. They are counted from the first 1 October on or after the
+site's reports-from date, as its reports are; a site with no such date has them listed as "Not counted: no reports-from date" (D3).
 
 **What you are about to record.** Before a filing is recorded, the report's page says "What you are about to record as filed", with
 the content hash and a link to the print page (the exact values to type, each figure named); every export
@@ -5499,10 +5526,13 @@ with "review it again": what is frozen is exactly what was previewed.
 and the receipt or reference (none for a call). In one transaction the report is locked, its version checked, its content computed
 and stored with its hashes, and the filing logged with the hash. A report that is not ready is refused, except a **notice given
 by telephone**, which is recorded as it was told, what was missing kept in the log entry. A database trigger keeps a filed report,
-its content and its answers unchanged whatever writes them.
+its content and its answers unchanged whatever writes them. A report filed **before its period is over** (never the lice week or
+the planned slaughter, which are filed within or before theirs) is warned of on its page and recorded, "Filed before the period
+ended" in the log; the due list keeps it, with the day it was filed, until its correction is filed after the period ended. A **correction** has no deadline of its own: whether the report came in time is the first filing's.
 
 **Exports** (Read): a printable page, CSV (section, the authority's field name, value; text guarded against spreadsheet formulas,
-numbers left numbers) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting
+numbers left numbers, a negative one too), the same rows **for Excel** (HRP-15: `core.csvfile.for_excel`, a byte order mark, and in
+Norwegian and Turkish a semicolon between the cells and a comma for the decimals; the CSV is a program's and is the same in every language) and, for sea lice, smolt, cleaner fish and planned slaughter, **JSON in the shape of Mattilsynet's reporting
 API**, validated in the tests against its OpenAPI. They are built from the frozen content once the report is filed, else from
 the records now, and say which.
 
@@ -5510,7 +5540,10 @@ the records now, and say which.
 - *Sea lice*: the week's counts per cage and the site's average per stage (the mean of the cages' averages, as the regulation
   says), the cages that held salmonids and were due a count (7 days, 14 below 4 °C; none for broodstock below 4 °C, nor when every
   fish is planned for slaughter within 14 days of the day the count fell due, whether the harvest is still planned or already
-  recorded (a plan whose harvest was voided is open again); a cage with no production fish left on that day needs none), the sea temperature (the mean of the week's samples at the site's depth points of
+  recorded (a plan whose harvest was voided is open again); a cage with no production fish left on that day needs none). The days
+  run from the last count of the fish that are in the cage, or from the day they came when they were never counted: a cage
+  emptied and restocked starts again, and fish taken over with an opening balance are due 7 days after the takeover (until then
+  the report says that whether a count fell due before it is not known here); the sea temperature (the mean of the week's samples at the site's depth points of
   3 m, from Water chemistry), the week's lice treatments with substance, strength and amount from their records (the amount is
   the product's: Mattilsynet's § 10 c asks for the active substance's, so the report says to confirm which it wants). A
   treatment of the week with a sea-lice medicine recorded for another reason is not in it, and the report warns of each one
@@ -5533,8 +5566,9 @@ the records now, and say which.
   their average weight in whole grams (the month-end rule applied to that day) and the fish lost, each under the authority's
   category of its recorded cause. See **Losses from January 2027** below. A period before it keeps the form it had, and a filed
   report stays as it was filed.
-- *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility (a
-  cancelled one is left out, and one whose fish were destroyed or sent to ensilage is left out with a warning), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
+- *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility, on the
+  day each counts (above; a cancelled one is left out, and one whose fish were destroyed or sent to ensilage is left out with a
+  warning; a correction may say that none was slaughtered), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
   Purchasing › Suppliers), never by a farm whose fish it slaughters.
 
 **Losses from January 2027** (LAW-1). Mattilsynet's page "Nye krav til rapportering av tap i oppdrett fra januar 2027" (reviewed
@@ -7948,7 +7982,7 @@ without a redesign yet, and are redesigned one page at a time.
   abnormal (the 4 px status edge, glyph and word). Below, Needs attention in compact rows (what else is not "nothing needs attention", each from the read of the page
 that owns it, so the two cannot disagree: the stocked units with no water value inside the Water page's 30 days, the
 sites with fish that are not set up for reports, for which nothing can be known to be due, and the notices to file at
-once, which have no deadline and so are never "overdue"; the head's chips, the Reports card and the Reports due panel
+once (one found more than a day ago is among the overdue ones, 12a-G4); the head's chips, the Reports card and the Reports due panel
 say the same, and the company's home page too: `farm/tests/test_overview_truth.py`; the water points with a
   critical or warning value measured at them, the critical first, at most six, each value on one line with its origin and
   age, a small History button; overdue tasks; overdue reports and duties) and beside it, from 1024 px, the farm as cards
@@ -9302,7 +9336,7 @@ runs the server:
 | `/operations/harvests/` | Operations › Harvest › Harvested: every harvest, the book against the scale, totals per batch and site |
 | `/operations/harvest-plan/` | Operations › Harvest › Harvest plan: planned harvests and transports; `?unit=<id>` one unit's |
 | `/operations/production-plans/` | Operations › Harvest › Production plans: the target weight per batch in stock; `?unit=<id>`, `?batch=<id>` filter it |
-| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file |
+| `/operations/production-plans/growth/<unit>/<batch>/` | A batch's growth plan, drawn and as tables: `?from=<day>` from a measured point, `?format=csv` every day as a file, `?format=excel` for a spreadsheet |
 | `/operations/production-plans/batch/` | A batch's plan over every unit it is in (`?batch=<id>`): growth, target day, feed to the target by feed product |
 | `/weight-sources/` | Setup › Reference data › Weight sources: how an average weight was measured |
 | `/operations/feeding/temperature-profiles/` | Operations › Feeding › Temperature profiles: the water temperature over the fish's weight, per species |

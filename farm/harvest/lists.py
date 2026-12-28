@@ -90,7 +90,9 @@ def plan_items(view, objects, context):
         target = item.facility.name if item.facility else (item.destination_unit.code if item.destination_unit else DASH)
         carrier = ' · '.join(part for part in ((item.transport.name if item.transport else ''), item.vessel) if part)
         rows.append(L.row(item.pk, {
-            'date': L.cell(_day(item.date), sub=[formats.time_format(item.time, 'TIME_FORMAT')] if item.time else ()),
+            'date': L.cell(_day(item.date), sub=[
+                formats.time_format(item.time, 'TIME_FORMAT') if item.time else '',
+                _('slaughter %(day)s') % {'day': _day(item.slaughter_on)} if item.slaughter_on else '']),
             'plan': L.title(view, context, item, item.get_kind_display()),
             'unit': _unit(item.unit),
             'batch': L.cell(item.batch.code, sub=[item.batch.species.common_name]),
@@ -159,6 +161,9 @@ def forecast_said(forecast, outside=''):
                        if forecast.stand_in.kind == SPECIES_OPTIMUM else
                        _('target on %(date)s, at %(temperature)s °C, the default temperature for rations')) % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.stand_in.value_c, '1')}
+        elif forecast.today_at is not None:             # it ends today: no later day, so nothing is held (HRP-8)
+            reached = _('target on %(date)s, at today’s measured %(temperature)s °C') % {
+                'date': _day(forecast.day), 'temperature': floatformat(forecast.today_at.value_c, '1')}
         else:
             reached = _('target on %(date)s, at %(temperature)s °C held') % {
                 'date': _day(forecast.day), 'temperature': floatformat(forecast.temperature_c, '1')}
@@ -171,6 +176,8 @@ def forecast_said(forecast, outside=''):
     if forecast.stand_in_note:                              # a plan read at a stand-in temperature (REVIEW-5 P5-2)
         said['lines'].append(str(forecast.stand_in_note))
         said['warn'] = True
+    said['lines'] += forecast.departures_said                # fish planned to leave, and plans not counted (11-G6)
+    said['warn'] = said['warn'] or bool(forecast.not_counted)
     if outside:                                             # its estimate counted feed outside the table (8-G1)
         said['lines'].append(outside)
         said['warn'] = True

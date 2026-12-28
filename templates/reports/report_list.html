@@ -67,7 +67,7 @@
 {% if changed %}
 <div class="notice notice-error" role="alert">
   <strong>{% trans "The records no longer give what was filed" %}</strong>
-  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report }}</a></li>{% endfor %}</ul>
+  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report.title }}</a></li>{% endfor %}</ul>
 </div>
 {% endif %}
 {% if due %}
@@ -75,9 +75,9 @@
   <strong id="due-title">{% trans "Reports and notices due" %}</strong>
   <ul>
     {% for row in due %}<li>
-      {{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.event }}{% endif %}
-      · {% if row.deadline %}{{ row.deadline|date:"DATE_FORMAT" }}{% if row.overdue %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}{% else %}{% trans "at once" %}{% endif %}
-      {% if row.report %}· <a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif start_url %}· <a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
+      {{ row.kind.label }} · {{ row.place }}{% if row.period %} · {{ row.period.label }}{% endif %}{% if row.event and not row.period %} · {{ row.about }}{% endif %}{% if row.note %} · {{ row.note }}{% endif %}
+      · {% if row.deadline %}{{ row.deadline|date:"DATE_FORMAT" }}{% else %}{% trans "at once" %}{% endif %}{% if row.overdue %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}
+      {% if row.report %}· <a href="{% url 'reports:report_detail' row.report.pk %}">{% trans "Open the draft" %}</a>{% elif row.corrects and start_url %}· <form method="post" action="{% url 'reports:report_correct' row.corrects.pk %}" class="inline-form">{% csrf_token %}<button type="submit" class="ui-btn" data-variant="link">{% trans "Start a correction" %}</button></form>{% elif start_url %}· <a href="{{ start_url }}?{{ row.start_query|urlencode_query }}">{% trans "Start" %}</a>{% endif %}
       {% if can_change and row.period %}· <a href="{% url 'reports:due_close' %}?{{ row.start_query|urlencode_query }}" data-modal>{% trans "Close without filing" %}</a>{% endif %}
     </li>{% endfor %}
   </ul>
@@ -105,7 +105,7 @@
           <span class="row-sub">{{ report.site|default:report.facility }}{% if report.corrects_id %} · {% trans "a correction" %}{% endif %}</span>
         </td>
         <td>{% if report.period %}{{ report.period.label }}{% else %}{{ report.occurred_on|date:"DATE_FORMAT" }}{% endif %}</td>
-        <td class="nowrap">{% if report.deadline %}{{ report.deadline|date:"DATE_FORMAT" }}{% if not report.submitted_at and today > report.deadline %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}{% else %}{{ report.info.deadline_text }}{% endif %}</td>
+        <td class="nowrap">{% if report.deadline %}{% if not report.period %}{{ report.info.deadline_text }} · {% endif %}{{ report.deadline|date:"DATE_FORMAT" }}{% elif report.corrects_id %}{% blocktrans trimmed with day=report.corrects.submitted_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" %}Correction of a report filed on {{ day }}{% endblocktrans %}{% else %}{{ report.info.deadline_text }}{% endif %}{% if report.overdue %} <span class="badge badge-closed">{% trans "Overdue" %}</span>{% endif %}</td>
         <td class="nowrap"><span class="badge badge-{% if report.submitted_at %}active{% else %}draft{% endif %}">{{ report.status_display }}</span>{% if report.filed_late %} <span class="badge badge-closed">{% blocktrans trimmed count days=report.days_late %}{{ days }} day late{% plural %}{{ days }} days late{% endblocktrans %}</span>{% endif %}{% if report.submitted_at %}<span class="row-sub">{{ report.submitted_at|site_clock:"Europe/Oslo"|date:"DATE_FORMAT" }}{% if report.reference %} · {{ report.reference }}{% endif %}</span>{% endif %}</td>
         <td class="row-actions">
           {% if can_change and not report.submitted_at %}<a class="icon-button" href="{% url 'reports:report_edit' report.pk %}" data-modal title="{% trans "Edit the report" %}">{% include "icons/_icon.html" with name="pencil" %}<span class="sr-only">{% trans "Edit the report" %}</span></a>{% endif %}

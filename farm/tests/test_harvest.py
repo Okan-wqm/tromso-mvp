@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from core import access, database, elapsed, navigation, softdelete
+from core.island_props import props_of
 from core.models import AuditLog, Profile
 
 from ..feeding.read import LastFed, fed_moment, last_fed_at
@@ -1133,6 +1134,23 @@ class ForecastTests(HarvestTestCase):
         self.assertContains(self.client.get(reverse('farm:productionplan_list')), 'at 10.0 °C held')
         HandlingPlanItem.objects.create(kind='transport', date=self.day(-5), unit=self.t1, batch=self.batch)
         self.assertEqual(self.row()["forecast"].day, self.day(-11))          # its fast: the day before and the day
+
+    def test_a_target_reached_today_names_todays_temperature_and_its_age(self):
+        """HRP-8: the plan ends today, so no temperature is held; it printed "at  °C held". 50 g grow to 50.5 g today."""
+        ProtocolTestCase.assign(self, self.protocol, unit=self.t1)
+        ProtocolTestCase.water(self, '10')
+        ProductionPlan.objects.filter(pk=self.plan.pk).update(target_weight_g=Decimal('50.3'))
+        growth = reverse('farm:production_plan', args=[self.t1.pk, self.batch.pk])
+        row = self.row()
+        self.assertEqual((row['forecast'].day, row['forecast'].held), (self.today, None))
+        self.assertEqual(row['forecast_said']['lines'][0],
+                         f'target on {services.shown_date(self.today)}, at today’s measured 10.0 °C')
+        self.assertContains(self.client.get(growth), 'Today at the unit’s measured 10.0 °C, as the meal board feeds it.')
+        page = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'}).content.decode()
+        self.assertIn('10.0 °C, measured', props_of(page, 'list-page')['table']['rows'][0]['cells']['feed']['sub'])
+        WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
+        said = self.row()['forecast_said']['lines']
+        self.assertTrue(any('(9 days old)' in line for line in said), said)
 
     def test_it_stops_where_the_ration_stops_and_says_why(self):
         self.assertEqual(self.row()['forecast'].why, 'No protocol is assigned to these fish.')

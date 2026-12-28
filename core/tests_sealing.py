@@ -200,6 +200,8 @@ SYSTEM_CALLS = {
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
     'reports/compute/__init__.py:compute': 'a regulatory report counts every unit (a legal figure is never partial); '
                                            'who opens it is the right to read reports (owner amendment C1)',
+    'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
+                                                'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
@@ -636,6 +638,7 @@ SEALED_JOINS = {
              f'a notification\'s attempts: {SAME_SEAL}'),
     **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
+    **_joins('reports/compute/slaughter.py:plans', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
@@ -653,12 +656,16 @@ SEALED_JOINS = {
     **_joins('reports/compute/cleaner.py:scope', ('feedings__date__gte', 'feedings__date__lte', 'feedings__unit__in'),
              REPORT),
     **_joins('reports/compute/lice.py:left_out', ('units__production_department__site',), REPORT),
+    **_joins('reports/compute/lice.py:_stays', ('operation__opening_balance__isnull',), REPORT),
+    **_joins('reports/due.py:_site_notices', ('operation__movements__unit__production_department__site',),
+             'the regulatory due list, read as the system (SYSTEM_CALLS): the deliveries of every unit of the site'),
     **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),
              REPORT),
     **_joins('reports/compute/lice.py:week_treatments', ('units__production_department__site',), REPORT),
-    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'plan_items__date__gte',
-                                                    'plan_items__date__lte', 'plan_items__facility', 'plan_items__kind'),
+    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'operation__harvest_record__facility',
+                                                    'plan_items__date__range', 'plan_items__facility', 'plan_items__kind'),
              REPORT),
+    **_joins('reports/compute/slaughter.py:_units_before_version_3', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_harvests_of', ('harvest_record__facility',), REPORT),
     **_joins('reports/compute/stock.py:scope_rows', ('batches__in', 'movements__batch_id__in'), REPORT),
     # The store (medicine stock SPEC 2.8a): its book's joins count every line, as the book does (a stock figure); its

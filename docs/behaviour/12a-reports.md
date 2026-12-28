@@ -40,9 +40,11 @@ exports the farm figures a report is computed from (config/access.py:76-80).
   held no fish of the kind owes nothing. A site that holds fish with no reports-from date, no production form or a
   species without an official code is listed as "not set up for reports", never hidden (reports/due.py:1-12, 72-78, 195-243).
 - **The planned slaughter** is owed per slaughter facility and ISO week, from the harvest plan (planned or done, not
-  cancelled) and from harvests never planned, from the site's reports-from date; a harvest recorded from a plan is its
-  plan's (reports/due.py:302-348; reports/compute/slaughter.py:48-56). A harvest whose fish were destroyed or sent to
-  ensilage owes none, planned or not: nothing of it is slaughtered to be eaten, and its plan's notice says so (HRP-3).
+  cancelled) and from harvests never planned, from the site's reports-from date; a plan counts on its slaughter day (the
+  day the fish leave when none is given), and once its harvest is recorded on that day and at that facility, also when its
+  unit was deleted since (reports/due.py `_slaughter`; reports/compute/slaughter.py `placed`, `plans`). A harvest whose fish
+  were destroyed or sent to ensilage owes none, planned or not: nothing of it is slaughtered to be eaten, and its plan's
+  notice says so (HRP-3).
 - **A listed disease** suspected or confirmed since the site's reports-from date, with no filed notice, is owed at once
   (reports/due.py:365-374; farm/health/diseases.py:1-15).
 - Every date is a calendar day in Europe/Oslo, whatever clock a site keeps (reports/due.py:9-10).
@@ -51,9 +53,9 @@ exports the farm figures a report is computed from (config/access.py:76-80).
 - For a facility and a week: the kilos planned each weekday per locality and species, from the plan's round kilos (whether
   Mattilsynet's are round or gutted is unverified), reported as whole numbers, half up (reports/compute/slaughter.py:1-8,
   115-155; reports/compute/common.py:49-53).
-- **Its deadline**: the earlier of Thursday of the week before and the first day the fish fast for a harvest of the week,
-  but never before the day the week's plan was agreed, which the code reads as the day the plan was entered
-  (reports/compute/slaughter.py:192-206; Mattilsynet's "as soon as agreed", docs/regulatory-reports.md:522).
+- **Its deadline**: the earlier of Thursday of the week before and the first day the fish fast for a harvest of the week.
+  A slaughter planned after it does not move it (§ 9a has no exception): the due row, the page and the filing say it was
+  planned after the deadline, and the filing is late (reports/compute/slaughter.py `deadline`, `planned_late`).
 - **Not ready** while it has problems, among them a facility with no company that files for it with a 9-digit
   organisation number (reports/compute/slaughter.py:146-149).
 
@@ -64,8 +66,8 @@ exports the farm figures a report is computed from (config/access.py:76-80).
   (reports/services.py:46-115).
 - **A notice given by telephone is recorded even when not ready**: its problems are kept in the log as "Not ready when
   filed". It is the one way to file an incomplete notice (12a-G5) (reports/services.py:68-76, 110).
-- **A notice owed at once has no deadline**: never overdue, and its filing is recorded as not late (12a-G4)
-  (reports/kinds.py:37, 75-85; reports/services.py:90-91).
+- **A notice owed at once** names no later day; it is overdue, and its filing late, 24 hours after it was found (with no
+  time known, at the end of the next day in Oslo) (reports/compute/notices.py `late_from`).
 
 ## 12a.3 What the story walks (HarvestReportStory.chapter_12)
 
@@ -75,26 +77,26 @@ a harvest of 100 of TT-01's fish planned for 17.12 at Test Slaughter AS (M123) a
 - **Nothing set up**: North and the sea site, both holding fish, are listed as not set up for reports.
 - **North set up** on its site's form: food fish (matfisk), reports from 01.11.2026. It is no longer listed as not set up;
   no sea-lice report is due for a land site, so chapter 10's lice week at North reaches no due report (a report started
-  by hand for it is not walked).
+  by hand for it is refused, not walked).
 - **Chapter 11's harvest owes no planned-slaughter notice**, though it was planned: its fish were destroyed (HRP-3).
 - **The planned-slaughter notice** of Test Slaughter AS for week 51 (14-20.12) is owed for a harvest of 100 fish (5.5 kg)
-  planned today for Thursday 17.12: due **15.12** (Thursday of the
-  week before, 10.12; the first day of the 48 h fast before 17.12, 15.12; never before the plan was entered, 15.12: the
-  walk shows this floor), not overdue yet.
+  planned today for Thursday 17.12: due **10.12** (Thursday of the week before; the first day of the 48 h fast before 17.12
+  is 15.12). The plan was entered on 15.12: overdue from the start, and the row says "planned after the deadline … notify
+  now, and expect Mattilsynet to ask why".
 - **Started from its due row**, a draft computed from the plan: approval number M123; North, salmon (SAL), Thursday:
   5.5 kg planned, reported as **6**; nothing of the destroyed fish, which it names in a warning. Not ready, three blockers: the facility has no company that files for it, and North
   has neither its organisation number nor its lokalitetsnummer.
 - **A second plan**, 50 fish for Tuesday 22.12 (week 52), 4.5 kg: its notice is due **17.12**, the Thursday of the week
-  before, earlier than its fast (20.12) and later than the day it was entered (15.12). Its draft says Tuesday **5**: 4.5
+  before, earlier than its fast (20.12). Its draft says Tuesday **5**: 4.5
   rounded half up (half to even would say 4).
 - **A listed disease**: bacterial kidney disease (a disease of salmon in fresh water too) suspected in TT-01 today (a vet
   visit). A disease notice is owed for it at once, and the health events list says "Notify Mattilsynet".
 - **The notice filed**: started from its row, not ready (it does not say when the disease was found; North lacks its two
   numbers). Recorded as filed through Altinn with no receipt, refused ("Give the receipt or reference the authority
   gave.", checked before readiness); recorded as phoned in, filed ("Recorded as filed. What was filed is kept as it
-  is."): channel telephone, no receipt, not late, no deadline, its content frozen as shown, and the log keeping "Not
+  is."): channel telephone, no receipt, not late, its content frozen as shown, and the log keeping "Not
   ready when filed". It is then no longer due, and the event no longer asks to notify Mattilsynet.
-- **Overdue**: on Wednesday 16.12 the planned-slaughter notice of week 51, due 15.12 and still a draft, is marked overdue;
+- **Overdue**: on Wednesday 16.12 the planned-slaughter notice of week 51, due 10.12 and still a draft, is marked overdue;
   week 52's, due 17.12, is not. Thursday's harvest is then called off, and week 51 owes nothing any more.
 - **Rights**: the operator's role does not reach the reports (403).
 - **Both looks and three languages**: the reports page drawn with Test Slaughter AS on it and the notice's own page with
@@ -119,18 +121,16 @@ problems as "Not ready when filed" (the walk asserts "Say when it was found." th
 
 | # | Severity | Gap | Where |
 |---|---|---|---|
-| 12a-G1 | **low-medium** (review 11-12a, M2; decided: the person can change the day per row, core-fixes-6) | **The notice reads the plan's day as the slaughter day, and the person has no way to give another.** The days are the days the fish leave their units; with a wellboat or the slaughterhouse's pens the fish are slaughtered a day or two later, and every such notice says the leaving day. The page says "check", the plan has no slaughter day and the report form no day field, and moving the plan's date would move its fast too. Systematic for any farm not beside its slaughterhouse. | reports/compute/slaughter.py:5-7, 135, 145; farm/models/harvest.py:262-288; reports/forms.py:93-106 |
+| 12a-G1 | closed (audit of 2026-12) | **The notice reads the plan's day as the slaughter day, and the person has no way to give another.** The days are the days the fish leave their units; with a wellboat or the slaughterhouse's pens the fish are slaughtered a day or two later, and every such notice says the leaving day. The page says "check", the plan has no slaughter day and the report form no day field, and moving the plan's date would move its fast too. Systematic for any farm not beside its slaughterhouse. **Closed: a harvest plan has an optional slaughter day, on or after the day the fish leave; the notice counts the plan on it.** | reports/compute/slaughter.py:5-7, 135, 145; farm/models/harvest.py:262-288; reports/forms.py:93-106 |
 | 12a-G2 | info | **Whether Mattilsynet's planned kilos are round or gutted is unverified**; the notice reports the plan's round kilos (the repo's open question Q5, decision D-3). | reports/compute/slaughter.py:5; docs/regulatory-reports.md:198, 331 |
-| 12a-G3 | **low-medium; medium if the farm files** (review 11-12a, M1; decided: the notice's day is the harvest record's day, core-fixes-6) | **A harvest recorded from its plan on another day of the same week stays on the plan's day in the notice, and the page's one warning is false then.** The walk's 100 fish left on Tuesday 15.12, inside the bath's withdrawal, and the notice said Thursday with the planned kilos (since HRP-3 it holds nothing of them, as they were destroyed; a harvest for food still stays on the plan's day). The harvest dialog's note and the report's own warning fire only for another week or facility; the one sentence shown, "The days are the days the fish leave their units", is false here. Residue control samples at slaughter: this harvest is the one most worth sampling. Filed before the harvest, the notice is listed as no longer matching, but its differences show nothing. | reports/compute/slaughter.py:48-56, 59-66, 145; farm/forms/stock.py:753-754; reports/services.py:223-253 |
-| 12a-G4 | low-medium (review 11-12a, M4; a tested design decision, C07, reports/tests/test_gaps789.py:50-55, now a gap; decided: overdue 24 h after the time found, core-fixes-6) | **A notice owed at once has no deadline**: never marked overdue, its filing recorded as not late. A BKD suspicion of 1 March phoned in on 22 March looks the same in the due list for three weeks and is filed "late: no"; § 7 says *umiddelbart*. The health events banner stays critical meanwhile. | reports/kinds.py:37, 75-85; reports/compute/__init__.py:81-83; reports/due.py:192; reports/services.py:90-91 |
+| 12a-G3 | closed (audit of 2026-12) | **A harvest recorded from its plan on another day of the same week stays on the plan's day in the notice, and the page's one warning is false then.** The walk's 100 fish left on Tuesday 15.12, inside the bath's withdrawal; the notice says Thursday with the planned kilos. The harvest dialog's note and the report's own warning fire only for another week or facility; the one sentence shown, "The days are the days the fish leave their units", is false here. Residue control samples at slaughter: this harvest is the one most worth sampling. Filed before the harvest, the notice is listed as no longer matching, but its differences show nothing. **Closed: a plan whose harvest is recorded counts on the day and at the facility of the record, and both weeks’ reports say so.** | reports/compute/slaughter.py:48-56, 59-66, 145; farm/forms/stock.py:753-754; reports/services.py:223-253 |
+| 12a-G4 | closed (audit of 2026-12) | **A notice owed at once has no deadline**: never marked overdue, its filing recorded as not late. A BKD suspicion of 1 March phoned in on 22 March looks the same in the due list for three weeks and is filed "late: no"; § 7 says *umiddelbart*. The health events banner stays critical meanwhile. **Closed: overdue, and filed late, 24 hours after the time found, or at the end of the next day when no time is known; the pages still say “at once”.** | reports/kinds.py:37, 75-85; reports/compute/__init__.py:81-83; reports/due.py:192; reports/services.py:90-91 |
 | 12a-G5 | low (review 11-12a, M5; the walk acts it out) | **A notice phoned in is recorded even when not ready**: the one way to file an incomplete notice, its problems kept in the log ("Not ready when filed"). The walk's notice lacked the time found and North's organisation number and lokalitetsnummer, which also block the planned-slaughter notice. The right design, said here. Owner question: does Mattilsynet direct a written notice after the call? | reports/services.py:68-76, 110; reports/compute/notices.py:38-42; reports/compute/common.py:76-84 |
 | 12a-G6 | low (review 11-12a, L2) | **A listed disease is owed only from its site's reports-from date**: a suspicion at a site not set up is not in the due list (the health events banner still says so). The walk set North up first. | reports/due.py:365-374 |
-| 12a-G7 | low (review 11-12a, L2; decided: nothing allows it, core-fixes-6) | **A report of a kind the site does not owe can be started and filed by hand**: the report form checks no site type, so a sea-lice report for North, a land site in fresh water, can be filed with chapter 10's counts. The reporting end of 10-G5. | reports/forms.py:69-146; reports/compute/lice.py:1-10 |
-| 12a-G8 | low (review 11-12a, L2; decided: derived from the stock, core-fixes-6) | **§ 44a's "site taken into use" and "site emptied" are never derived**: a person starts them. North's first fish came on 23.11, after its reports-from date. | reports/due.py:267-296 |
-| 12a-G9 | low (review 11-12a, L2) | **The "agreed" day is the day the plan was entered**: a plan typed in after the Thursday for a slaughter agreed before it moves the deadline later, and the filing is recorded on time. Owner question with 12a-G4's tolerance. | reports/compute/slaughter.py:203-206; reports/services.py:90-91 |
+| 12a-G7 | closed (audit of 2026-12) | **A report of a kind the site does not owe can be started and filed by hand**: the report form checks no site type, so a sea-lice report for North, a land site in fresh water, can be filed with chapter 10's counts. The reporting end of 10-G5. **Closed: a kind the site’s type can never owe is refused with the reason (reports/due.py `ruled_out`); a production form or a reports-from date not given yet refuses nothing.** | reports/forms.py:69-146; reports/compute/lice.py:1-10 |
+| 12a-G8 | closed (audit of 2026-12) | **§ 44a's "site taken into use" and "site emptied" are never derived**: a person starts them. North's first fish came on 23.11, after its reports-from date. **Closed: the due list derives both from the stock, a stay at a time, on or after reports-from; an opening balance takes no site into use.** | reports/due.py:267-296 |
+| 12a-G9 | closed (audit of 2026-12) | **The "agreed" day is the day the plan was entered**: a plan typed in after the Thursday for a slaughter agreed before it moves the deadline later, and the filing is recorded on time. Owner question with 12a-G4's tolerance. **Closed (LAW-5): the deadline stands, the row says the slaughter was planned after it, and the filing is recorded as late.** | reports/compute/slaughter.py:203-206; reports/services.py:90-91 |
 
 ## Bugs (sure of)
 
-None in the product's behaviour. A nit: the warning "The days are the days the fish leave their units: check they are the
-slaughter days" is false when a harvest recorded from its plan left on another day of the same week (12a-G3)
-(reports/compute/slaughter.py:145).
+None in the product's behaviour.

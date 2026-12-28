@@ -144,7 +144,8 @@ def _attention(context, clock):
     reports = {'href': upcoming['url'], 'label': _('Regulatory reports')} if upcoming else None
     for index, row in enumerate((upcoming or {}).get('late', ())):
         rows.append(_row(f'late-{index}', 'report', {'kind': 'warning', 'text': _('Overdue')}, _report(row),
-                         _('Due %(date)s') % {'date': formats.date_format(row.deadline, 'DATE_FORMAT')}, reports))
+                         _('Due %(date)s') % {'date': formats.date_format(row.deadline, 'DATE_FORMAT')} if row.deadline
+                         else _('Due at once'), reports))
     for index, row in enumerate((upcoming or {}).get('at_once', ())):
         rows.append(_row(f'once-{index}', 'notice', {'kind': 'warning', 'text': _('Due at once')},
                          f'{_kind(row)}, {row.place}', _('A notice is filed at once: it has no later deadline.'),

@@ -650,9 +650,6 @@ class Seal:
     mode: str = ROW
     reason: str = ''
     rows: object = None
-    # Its rows are judged where they are found, by their own columns, never looked up again by their key: a table the database
-    # keeps in chunks by time (the water samples) would be asked for the key in every chunk of ten years.
-    on_the_row: bool = False
     # The parts the activity log's entries about a record of the model may hold beyond `part` (an experiment's entries
     # hold its design and its places, review L6): such an entry is shown only to whoever reads every one of them.
     log_parts: tuple = ()
@@ -852,6 +849,15 @@ def _day_ref(model, path):
     return ExpressionWrapper(ref, output_field=models.DateField())
 
 
+def _one_of(name, found):
+    """Whether the column `name` is one of the values `found` gives, read once a statement (`= ANY(ARRAY(…))`, not `IN (…)`,
+    which the database may ask again for every row, and for which it does not look the rows up by their index). Never of
+    an empty column, whose answer is neither yes nor no: its caller says so."""
+    from django.contrib.postgres.expressions import ArraySubquery
+    return Func(F(name), ArraySubquery(found), template='(%(expressions)s))', arg_joiner=' = ANY(',
+                output_field=models.BooleanField())
+
+
 def _paths(value):
     return (value,) if isinstance(value, str) and value else tuple(value or ())
 
@@ -873,13 +879,11 @@ def hidden(seal, part=None, depth=None):
             for target, paths in (('unit', _paths(seal.unit)), ('system', _paths(seal.system))):
                 for path in paths:
                     lookup, ref = _correlated(seal.model, path, target)
-                    on_a_cell = Q(Exists(cells.filter(days, **{lookup: ref})))
-                    if seal.day is not None:
-                        # The places the hidden cells lie on, asked for once a statement, before a row's own day is compared
-                        # with their days: nearly every row lies on another place, and is not compared (ten years of records).
-                        places = cells.filter(**{f'{lookup}__isnull': False}).values(lookup)
-                        on_a_cell = Q(**{f'{ref.name}__in': places}) & on_a_cell
-                    conditions.append(on_a_cell)
+                    # The places the hidden cells lie on, asked for once a statement, before a row's own day is compared with
+                    # their days: nearly every row lies on another place, and is not compared (ten years of records).
+                    places = cells.filter(**{f'{lookup}__isnull': False}).values(lookup)
+                    conditions.append(Q(**{f'{ref.name}__isnull': False}) & Q(_one_of(ref.name, places))
+                                      & Q(Exists(cells.filter(days, **{lookup: ref}))))
     for link in seal.via:
         # Its parent is one of the hidden ones. (The parent is there: a link a seal follows is held by the database.)
         parent = seal.model._meta.get_field(link).related_model
@@ -1186,40 +1190,40 @@ _building = contextvars.ContextVar('sealing_building', default=False)
 
 
 class HiddenRows(models.Expression):
-    """The rows of a sealed model hidden from whoever is looking, as a condition on the outer row's key, built when the
+    """The rows of a sealed model hidden from whoever is looking, as a condition on the row a read has found, built when the
     SQL is compiled and only then: for the system, for a person from whom nothing is hidden and, for a farm fact, for a
-    holder of Oversee it is FALSE and nothing of the seal is built at all; for anyone else it is `EXISTS (the row of
-    `hidden(seal)` with this key)`, a subquery of its own. Asked of the rows the read finds, never as `pk IN (every hidden
+    holder of Oversee it is FALSE and nothing of the seal is built at all; for anyone else it is `EXISTS (this row, when
+    `hidden(seal)` is true of it)`, a subquery of its own over the row's own columns (`FoundRow`). Never `pk IN (every hidden
     row)`: that had the database judge the whole table to show a page of it (151,062 water samples for 288 of them: 12 s,
     and with ten years of records one confidential trial made Water and Production unusable for everyone outside it).
+    Nor the row looked up again by its key: joined to the table once more, the database chose, by its guess of how many rows
+    are hidden, to judge them all again for every batch of a list (150 s for 399).
     Building the seal's condition (its parents' and children's managers, each with theirs) when a manager is touched cost
     more than the reads it narrowed (the alarm outbox's round: 2.5 s of 3.7 s, run 45649043541), so it is never built for a
-    read that does not need it.
-
-    A model sealed `on_the_row` is not looked up again: its condition is asked of the found row's own columns (`FoundRow`)."""
+    read that does not need it."""
 
     contains_aggregate = False
 
-    def __init__(self, seal, part=None, keys=()):
+    def __init__(self, seal, part=None, columns=()):
         super().__init__(output_field=models.BooleanField())
-        self.seal, self.part, self.keys = seal, part, keys
+        self.seal, self.part, self.columns = seal, part, columns
 
     def __repr__(self):
         return f'HiddenRows({self.seal.model._meta.label})'
 
     def get_source_expressions(self):
-        return [*self.keys]
+        return [*self.columns]
 
     def set_source_expressions(self, expressions):
-        self.keys = expressions
+        self.columns = expressions
 
     def resolve_expression(self, query=None, allow_joins=True, reuse=None, summarize=False, for_save=False):
         copy = self.copy()
         # The columns of the sealed row, resolved in its own query only: a read put into another query is resolved against
         # that one too, where they are what they were (`pk__in=<a manager's read>`).
-        names = [field.attname for field in self.seal.model._meta.concrete_fields] if self.seal.on_the_row else ['pk']
-        copy.keys = [key.resolve_expression(query, allow_joins, reuse, summarize)
-                     for key in self.keys or map(models.F, names)]
+        names = (field.attname for field in self.seal.model._meta.concrete_fields)
+        copy.columns = [column.resolve_expression(query, allow_joins, reuse, summarize)
+                        for column in self.columns or map(models.F, names)]
         return copy
 
     def get_group_by_cols(self):
@@ -1230,14 +1234,10 @@ class HiddenRows(models.Expression):
         if rows is None:
             return 'FALSE', []
         query = rows.values('pk').query
-        if self.seal.on_the_row:
-            alias = query.get_initial_alias()
-            query.alias_map[alias] = FoundRow(alias, self.seal.model, [compiler.compile(key) for key in self.keys])
-            inner, params = query.get_compiler(connection=connection).as_sql()
-            return f'EXISTS ({inner})', params
+        alias = query.get_initial_alias()
+        query.alias_map[alias] = FoundRow(alias, self.seal.model, [compiler.compile(column) for column in self.columns])
         inner, params = query.get_compiler(connection=connection).as_sql()
-        key, key_params = compiler.compile(*self.keys)
-        return f'EXISTS (SELECT 1 FROM ({inner}) hidden_rows(id) WHERE hidden_rows.id = {key})', [*params, *key_params]
+        return f'EXISTS ({inner})', params
 
 
 class FoundRow(BaseTable):

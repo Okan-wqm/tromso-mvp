@@ -16,7 +16,7 @@ from core import audit, sealing
 from core.models import AuditLog
 from core.testing import reads
 from farm import withdrawal_gate
-from farm.models import Tank, WaterMeasurement
+from farm.models import FeedingRecord, StockMovement, Tank, WaterMeasurement
 
 from .. import sealing as provider
 from . import world
@@ -194,8 +194,10 @@ class OldRecordsTests(TestCase):
     def test_the_newest_entries_of_the_activity_log(self):
         self.assert_no_more_rows(lambda: audit.readable(self.researcher)[:10])
 
-    def test_a_sample_is_judged_by_its_own_columns_and_not_looked_up_again(self):
-        with sealing.as_viewer(self.researcher):
-            sql = str(WaterMeasurement.objects.values('pk').query)
-        self.assertIn('experiment_cells', sql)
-        self.assertEqual(sql.count('FROM "water_measurements"'), 1)
+    def test_a_row_is_judged_by_its_own_columns_and_its_table_not_read_again(self):
+        """Joined to its table once more, the database chose to judge the whole table again for each batch of a list."""
+        for model in (WaterMeasurement, FeedingRecord, StockMovement, Tank):
+            with self.subTest(model=model._meta.label), sealing.as_viewer(self.researcher):
+                sql = str(sealing.narrow(sealing.unsealed(model)).values('pk').query)
+                self.assertIn('experiment_cells', sql)
+                self.assertEqual(sql.count(f'FROM "{model._meta.db_table}"'), 1)

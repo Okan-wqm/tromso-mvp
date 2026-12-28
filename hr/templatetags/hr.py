@@ -6,7 +6,21 @@ from django.utils import timezone
 
 from core.dates import company_zone
 
+from ..services import may_read_note, own_record
+
 register = template.Library()
+
+
+@register.simple_tag(takes_context=True)
+def note_of(context, record):
+    """The note of an attendance record or a plan, for whoever may read it (hr.services.may_read_note); '' for others."""
+    return record.note if may_read_note(context['request'].user, record, context.get('can_change')) else ''
+
+
+@register.simple_tag(takes_context=True)
+def own_row(context, record):
+    """Whether `record` is the viewer's own, which someone else corrects (hr.services.own_record): it has no buttons."""
+    return own_record(context['request'].user, record.employee)
 
 
 @register.filter

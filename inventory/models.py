@@ -27,6 +27,7 @@ from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Lower, Upper
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
+from core.dates import day_name
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin, SealedManager, now
 from farm.models import Equipment, EquipmentType, Feed, Site, Supplier
 from farm.models.feed import CURRENCY, currency_code
@@ -430,7 +431,7 @@ class InventoryOperation(AuditedModel):
         indexes = [models.Index(fields=['date'])]
 
     def __str__(self):
-        return f'{self.get_kind_display()} {self.date.isoformat()}'
+        return f'{self.get_kind_display()} {day_name(self.date)}'
 
     def reason_label(self):
         """The reason as its list names it."""

@@ -94,6 +94,29 @@ class SampleAndWeightTests(UnusualCase):
         lots = self.rows({'unit': self.t2.pk, 'count': '250', 'avg_weight_g': '180'})
         self.assertSaved('grading', remainder_avg_weight_g='75', **lots)
 
+    def test_a_small_lot_of_a_grading_typed_ten_times_too_heavy_is_asked_about(self):
+        """Twenty of a thousand fish at 1,800 g for 180 move the average of all to 132 g only: under the limit together. The
+        largest 2 % of fish whose weights spread by the farm's 50 % average 2.42 spreads above the mean."""
+        lots = self.rows({'unit': self.t2.pk, 'count': '20', 'avg_weight_g': '1800'})
+        [said], url, data = self.asked('grading', remainder_avg_weight_g='98', **lots)
+        self.assertIn(f'A lot of 20 fish of {self.batch.code} was entered at 1,800.0 g. The largest 20 of 1,000 fish that '
+                      'average 132.0 g would average 291.8 g at most, where weights spread by 50 %.', said)
+        self.assertGoesOn(url, data, 'A lot of 20 fish')
+
+    def test_the_few_largest_of_a_grading_are_no_question(self):
+        lots = self.rows({'unit': self.t2.pk, 'count': '20', 'avg_weight_g': '200'})      # 2.4 spreads of 40 %
+        self.assertSaved('grading', remainder_avg_weight_g='98', **lots)
+
+    def test_a_batch_put_together_of_two_sizes_is_sorted_apart_without_a_question(self):
+        """The large class of an earlier grading, moved back in with the small one, is sorted out again: its own weight."""
+        services.record_grading(self.user, source=self.t1, batch=self.batch, day=self.day(4),
+                                outputs=[(self.t2, 60, Decimal(900), 'Large')], remainder_avg_weight_g=Decimal(49),
+                                ack=True, size_mix_ack=True)
+        services.record_transfer(self.user, source=self.t2, batch=self.batch, day=self.day(3), legs=[(self.t1, 60)],
+                                 reason='maintenance', ack=True, size_mix_ack=True)
+        self.assertSaved('grading', remainder_avg_weight_g='49',
+                         **self.rows({'unit': self.t2.pk, 'count': '60', 'avg_weight_g': '900'}))
+
 
 class LossTests(UnusualCase):
     def test_a_zero_too_many_is_asked_about_in_every_loss(self):
@@ -170,6 +193,13 @@ class RecordedTwiceTests(AtOnceCase, UnusualCase):
         self.assertSaved('cull', count='10', reason='injured')
         self.assertGoesOn(url, data, 'by kari')
         self.assertEqual(self.fish(self.t1), 1000 - 10 - 11 - 10 - 10 - 10)
+
+    def test_as_many_dead_of_another_cause_by_the_same_person_are_not_the_same_fish(self):
+        """The day's dead sorted by cause, five of each: the authority wants them so, and each was asked about."""
+        for cause in ('infection', 'egg_fry', 'injury'):
+            self.assertSaved('mortality', count='5', cause=cause)
+        said, *_rest = self.asked('mortality', count='5', cause='injury')
+        self.assertIn('The same is recorded already: Mortality', said[0])
 
     def test_a_voided_one_and_a_weighing_are_not_asked_about(self):
         dead = services.record_mortality(self.other, unit=self.t1, batch=self.batch, day=self.day(1), count=10,

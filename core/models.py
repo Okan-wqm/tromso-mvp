@@ -10,6 +10,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from .dates import logged_dates, moment_name
 from .ranges import InstantRange
 from .sealing import SealedMixin
 
@@ -310,6 +311,10 @@ class AuditLog(models.Model):
         """The record type in the active language."""
         return gettext(self.entity_type)
 
+    def shown_label(self):
+        """The record's name as a page shows it, its dates dd.mm.yyyy (the stored row keeps them ISO)."""
+        return logged_dates(self.entity_label)
+
     def shown_changes(self):
         """[(label, old, new)] in the active language. The stored rows stay in English. A private value is shown as
         its words ("Private text", "Email: Private text" when it says what it is), never with its digest: this is the
@@ -328,7 +333,7 @@ class AuditLog(models.Model):
             if isinstance(value, dict):
                 msgid, what = value['msgid'], value.get('of')      # by name: the catalog extraction reads a literal here
                 return f'{gettext(what)}: {gettext(msgid)}' if what else gettext(msgid)
-            return value
+            return logged_dates(value)
         return [(gettext(label), shown(old), shown(new)) for label, (old, new) in self.changes.items()]
 
 
@@ -426,7 +431,7 @@ class SignIn(models.Model):
                                               name='chk_sign_ins_kind')]
 
     def __str__(self):
-        return f'{self.get_kind_display()} {self.at:%Y-%m-%d %H:%M}'
+        return f'{self.get_kind_display()} {moment_name(self.at)}'
 
 
 # The bounds of the platform owner's settings: the database holds them (PlatformSettings' checks) and the form says them.
@@ -809,7 +814,7 @@ class RowVersion(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.table_name}:{self.row_id}@{self.valid_from:%Y-%m-%d %H:%M:%S}'
+        return f'{self.table_name}:{self.row_id}@{moment_name(self.valid_from, seconds=True)}'
 
 
 class KeptTable(models.Model):

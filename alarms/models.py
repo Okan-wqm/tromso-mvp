@@ -19,6 +19,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import AuditedModel, SealedManager
 from farm.models import ProductionDepartment, SamplingPoint, Site, System, Tank
 from farm.water.parameters import LIMIT_CHOICES
@@ -184,7 +185,7 @@ class AlarmQueueRepair(models.Model):
         constraints = [models.CheckConstraint(condition=Q(rows_repaired__gte=1), name='chk_alarm_queue_repairs_rows')]
 
     def __str__(self):
-        return f'{self.repaired_at:%Y-%m-%d %H:%M} {self.found}'
+        return f'{moment_name(self.repaired_at)} {self.found}'
 
 
 class AlarmClearance(models.Model):
@@ -207,7 +208,7 @@ class AlarmClearance(models.Model):
         indexes = [models.Index(fields=['cleared_at'], name='ix_alarm_clearances_cleared_at')]
 
     def __str__(self):
-        return f'{self.alarm} · {self.cleared_at:%Y-%m-%d %H:%M}'
+        return f'{self.alarm} · {moment_name(self.cleared_at)}'
 
 
 class AlarmSubjectState(models.Model):
@@ -510,7 +511,7 @@ class Acknowledgement(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.alarm} · {self.user or "—"} · {self.acknowledged_at:%Y-%m-%d %H:%M}'
+        return f'{self.alarm} · {self.user or "—"} · {moment_name(self.acknowledged_at)}'
 
     @property
     def delay(self):
@@ -547,7 +548,7 @@ class AlarmShelve(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.alarm} · {self.shelved_at:%Y-%m-%d %H:%M}'
+        return f'{self.alarm} · {moment_name(self.shelved_at)}'
 
     def ends_at(self):
         """When it ends or ended: when someone ended it, or its `until`."""
@@ -572,7 +573,7 @@ class AlarmShelveEnd(models.Model):
         verbose_name_plural = _('alarm snooze ends')
 
     def __str__(self):
-        return f'{self.shelve} · {self.ended_at:%Y-%m-%d %H:%M}'
+        return f'{self.shelve} · {moment_name(self.ended_at)}'
 
 
 # ---- the rules: the user's reference data (owner, alarm plan §7c) ---------------------------------------------------

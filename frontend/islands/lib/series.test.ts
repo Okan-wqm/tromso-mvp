@@ -43,6 +43,22 @@ test('meter and lab samples are drawn apart at their own moments; the keys name 
   assert.equal(bare.envelope, undefined);
 });
 
+test('two samples of one minute are two dots, and a value worked out from each is drawn (the audit\'s UI-3)', () => {
+  const samples = [{ at: 90, value: 4.3, source: 'manual', status: 'critical', status_text: 'Critical' },
+    { at: 90, value: 8.6, source: 'manual', status: 'ok', status_text: 'OK' }, { at: 90, value: 8.4, source: 'lab', status: 'ok', status_text: 'OK' },
+    { at: 210, value: 9, source: 'manual' }];
+  const placed = place(chart({ samples }), WORDS, 'en', [{ at: 400, value: 0.01, status: 'ok', note: '' }, { at: 400, value: 0.03, status: 'critical', note: '' }]);
+  assert.deepEqual(placed.times, [30, 90, 90, 210, 330, 400, 400]);
+  const values = (label: string) => placed.series.find((each) => each.label === label)?.values;
+  assert.deepEqual(values('Meter or test kit'), [undefined, 4.3, 8.6, 9, undefined, undefined, undefined]);
+  assert.deepEqual(values('Laboratory'), [undefined, 8.4, undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual(values('Worked out'), [undefined, undefined, undefined, undefined, undefined, 0.01, 0.03]);
+  assert.deepEqual(values('Sensor'), [9, 9.2, undefined, null, 8.8, undefined, undefined]);       // drawn once, on through the repeat
+  assert.deepEqual(placed.envelope?.low, [8.9, 9.1, undefined, null, 8.7, undefined, undefined]);
+  const said = (named: object) => flaggedText(samples.map((sample) => ({ ...sample, ...named })), 2, 'mg/L', 'en', (seconds) => `t${seconds}`);
+  assert.deepEqual([said({}), said({ point: 'Bottom drain' })], [['Critical: t90, 4.30 mg/L'], ['Critical: t90, 4.30 mg/L (Bottom drain)']]);
+});
+
 test('the limits are zones beyond each bound and a line on it, in the page\'s language', () => {
   const bands = { critical_low: 6, warning_low: 7, warning_high: 14 };
   assert.deepEqual(zonesOf(bands), [{ from: null, to: 6, status: 'critical' }, { from: 6, to: 7, status: 'warning' },

@@ -49,7 +49,7 @@
       {% for unit in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:tank_edit' unit.pk %}" data-modal>{{ unit.name }}</a>{% else %}<span class="row-title row-title-inline">{{ unit.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:tank_edit' unit.pk %}" data-modal>{{ unit.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'farm:tank_detail' unit.pk %}" data-modal>{{ unit.name }}</a>{% endif %}
           <span class="row-sub">{{ unit.code }}{% if unit.regulatory_unit_id %} · {{ unit.regulatory_unit_id }}{% endif %}</span>
         </td>
         <td>{{ unit.get_kind_display }}<span class="row-sub">{{ unit.subtype }}</span></td>

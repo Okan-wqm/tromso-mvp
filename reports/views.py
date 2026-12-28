@@ -8,14 +8,13 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from core import dialogs, navigation, query
 from core.crud import done, render_page
-from core.dates import company_zone
+from core.dates import company_zone, on_clock_or_earlier
 from farm.models import Site
 from farm.models.site import zone_of
 
@@ -69,8 +68,11 @@ def submit(request, pk):
     detail = reverse('reports:report_detail', args=[report.pk])
     if form.is_valid():
         try:
-            filed = {**form.cleaned_data, 'submitted_at': timezone.make_aware(form.cleaned_data['submitted_at'],
-                                                                           periods.OSLO)}
+            try:
+                submitted_at = on_clock_or_earlier(form.cleaned_data['submitted_at'], periods.OSLO)
+            except ValidationError as error:                  # an hour the clocks skipped that night
+                raise ValidationError({'submitted_at': error}) from None
+            filed = {**form.cleaned_data, 'submitted_at': submitted_at}
             services.submit(request.user, report, **filed)
         except ValidationError as error:
             for messages_of_field in error.message_dict.values():
@@ -249,7 +251,7 @@ def print_page(request, pk):
     zone = zone_of(report.site) if report.site_id else company_zone()      # an instant on the site's clock
     place = navigation.place(ReportResource.perm('view'))
     return render_page(request, 'reports/report_print.html', {
-        'object': report, 'content': content, 'filed': filed, 'title': report.title,
+        'object': report, 'content': content, 'filed': filed, 'title': str(report),
         'content_hash': compute.content_hash(content), 'api_call': exports.api_call(report),
         'eyebrow': f'{place.heading} · {place.entry.label}',
         'figure_outline': labels.outline(content, zone), 'figure_zone': zone, 'list_url': reverse('reports:report_list'),

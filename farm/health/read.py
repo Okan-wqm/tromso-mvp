@@ -8,7 +8,7 @@ average is the sum of the units' averages divided by the number of units counted
 same. The limit is § 8's for the site's area and that week (farm/health/lice.py)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery, Sum, Window
@@ -16,6 +16,7 @@ from django.db.models.functions import Coalesce, DenseRank, TruncWeek
 from django.utils.translation import gettext as _
 
 from core import sealing
+from core.dates import week_start
 from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
@@ -164,7 +165,7 @@ def count_stocked(weeks):
     for week in weeks:
         if week.site is None:
             continue
-        monday = date.fromisocalendar(week.year, week.week, 1)
+        monday = week_start(week.year, week.week)
         stocked = {unit_id for unit_id in units[week.site.pk]
                    if any(presence.during_between(unit_id, batch_id, monday, monday + timedelta(days=6))
                           for batch_id in presence.batches.get(unit_id, set()) - cleaner)}

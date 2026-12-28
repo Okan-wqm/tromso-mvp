@@ -6,19 +6,24 @@ reading (core.dates.read_day)."""
 import ast
 import html
 import importlib
+import inspect
 import pkgutil
 import re
-from datetime import date, datetime
+import textwrap
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from django import forms
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import SimpleTestCase, TestCase
 from django.utils import translation
 
-from .dates import read_day
+from .dates import day_name, logged_dates, moment_name, read_day
+from .models import AuditLog
 from .testing import is_test_module
 from .widgets import DayInput, MomentInput
 
@@ -52,6 +57,53 @@ class DateInputTests(SimpleTestCase):
                                      (DAY, MOMENT))
                 self.assertEqual((read_day(day), read_day('2026-10-26'), read_day('nonsense'), read_day('')),
                                  (DAY, DAY, None, None))
+
+    def test_a_day_an_address_carries_as_iso_is_shown_the_european_way_and_a_moment_never_gets_a_silent_midnight(self):
+        """UI-12: "New" opened from a roster or a plan has ?date=2026-10-26, and the box said so."""
+        for given, shown in (({'day': '2026-10-26', 'moment': '2026-10-26T21:04'}, SHOWN['en']),
+                             ({'day': '2026-13-45', 'moment': '2026-10-26'}, ('2026-13-45', '26.10.2026')),
+                             ({'day': '26.10.2026', 'moment': '26.10.2026 21:04'}, SHOWN['en'])):
+            form = Form(initial=given)
+            for name, text in zip(('day', 'moment'), shown):
+                with self.subTest(given=given[name]):
+                    self.assertIn(f'value="{text}"', str(form[name]))
+
+    def test_a_record_is_named_with_the_day_the_european_way(self):
+        """UI-12: 33 records were named with an ISO date, between dates written dd.mm.yyyy."""
+        stored = datetime(2026, 10, 26, 21, 4, 9, tzinfo=dt_timezone.utc)
+        for language in SHOWN:
+            with self.subTest(language=language), translation.override(language):
+                self.assertEqual((day_name(DAY), day_name('2026-10-26'), day_name(None)), ('26.10.2026', '26.10.2026', ''))
+                self.assertEqual(moment_name(MOMENT), '26.10.2026 21:04')                      # a wall clock's
+                self.assertEqual(moment_name(stored), '26.10.2026 22:04')                      # UTC: the company's clock
+                self.assertEqual(moment_name(stored, seconds=True), '26.10.2026 22:04:09')
+                self.assertEqual(moment_name(stored.astimezone(dt_timezone(timedelta(hours=3)))), '27.10.2026 00:04')
+        for model in apps.get_models():
+            if model.__module__.startswith('django.') or model._meta.object_name == 'RowVersion':     # a row's key
+                continue
+            tree = ast.parse(textwrap.dedent(inspect.getsource(model.__str__)))
+            with self.subTest(model=model._meta.label):
+                self.assertNotRegex(ast.unparse(tree), r'isoformat|%Y-%m-%d', 'core.dates.day_name writes a date in a name')
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.FormattedValue) and isinstance(node.value, ast.Attribute):
+                        field = node.value.attr
+                        self.assertFalse(field in {each.name for each in model._meta.get_fields()}
+                                         and isinstance(model._meta.get_field(field), models.DateField), field)
+
+    def test_the_log_is_stored_with_iso_dates_and_shown_the_european_way(self):
+        for stored, shown in (('2026-10-26', '26.10.2026'), ('Feeding · T-01 · 2026-10-26 · 12 kg', 'Feeding · T-01 · 26.10.2026 · 12 kg'),
+                              ('Water sample · T-01 › Middle · 2026-10-26 21:04', 'Water sample · T-01 › Middle · 26.10.2026 21:04'),
+                              ('2026-10-26T21:04:00+01:00', '26.10.2026 21:04:00 +01:00'),
+                              ('Treatment · T-01 · Lusalaks · 2026-10-26–2026-11-02',
+                               'Treatment · T-01 · Lusalaks · 26.10.2026–02.11.2026'),
+                              ('Away 2026-10-26–2026-11-02', 'Away 2026-10-26–2026-11-02'),
+                              ('Old system export 2026-10-26', 'Old system export 2026-10-26'),      # a person's own words
+                              ('B-2026-10-26', 'B-2026-10-26'), (12.5, 12.5), (None, None)):
+            with self.subTest(stored=stored):
+                self.assertEqual(logged_dates(stored), shown)
+        entry = AuditLog(entity_label='Feeding · 2026-10-26', changes={'Date': [None, '2026-10-26']})
+        self.assertEqual((entry.shown_label(), entry.shown_changes(), entry.changes),
+                         ('Feeding · 26.10.2026', [('Date', None, '26.10.2026')], {'Date': [None, '2026-10-26']}))
 
     def test_every_forms_date_field_reads_and_shows_the_european_way(self):
         """Every form of the project (every module of every app walked, the forms read from the classes, no instance
@@ -302,3 +354,79 @@ class OneDateParserTests(SimpleTestCase):
 
     def test_no_code_but_core_dates_parses_a_date_or_a_time_from_text(self):
         self.assertEqual(date_parsers_outside_core_dates(), [])
+
+
+def _writes_iso(node):
+    return any(isinstance(part, ast.Attribute) and part.attr == 'isoformat'
+               or isinstance(part, ast.Constant) and isinstance(part.value, str) and '%Y-%m-%d' in part.value
+               for part in ast.walk(node))
+
+
+def _own_nodes(scope):
+    """The nodes of a function (its inner functions too), or of a module outside its functions."""
+    todo = [scope]
+    while todo:
+        node = todo.pop()
+        yield node
+        todo += [child for child in ast.iter_child_nodes(node)
+                 if not (isinstance(scope, ast.Module) and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)))]
+
+
+def iso_days_said_in(tree):
+    """The lines where a day goes into a text as ISO: `_('... %(day)s') % {'day': day.isoformat()}`, the values made just
+    before under a name (`values = {...}`, `values['day'] = ...`), and an error's `params=`. A text is whatever stands left
+    of a `%` and is not a bare constant: a constant (never translated) is a key, an address or a line of a command."""
+    found = set()
+    for scope in [tree, *(node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))]:
+        nodes, made = list(_own_nodes(scope)), {}
+        for node in nodes:
+            for target in node.targets if isinstance(node, ast.Assign) else ():
+                target = target.value if isinstance(target, ast.Subscript) else target
+                if isinstance(target, ast.Name):
+                    made.setdefault(target.id, []).append(node.value)
+        for node in nodes:
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and not isinstance(node.left, ast.Constant):
+                values = node.right
+            elif isinstance(node, ast.keyword) and node.arg == 'params':
+                values = node.value
+            else:
+                continue
+            named = [value for part in ast.walk(values) if isinstance(part, ast.Name) for value in made.get(part.id, ())]
+            if any(_writes_iso(value) for value in (values, *named)):
+                found.add(values.lineno)
+    return sorted(found)
+
+
+ISO_SAID = '''
+def said(row, day):
+    raise ValidationError(_('It ends on %(day)s.') % {'day': day.isoformat()})
+def named(row, day):
+    values = {'tank': row.code}
+    values['day'] = f'{day:%Y-%m-%d}'
+    return (_('%(tank)s left on %(day)s.') if row.left else _('%(tank)s came on %(day)s.')) % values
+def of_an_error(day):
+    raise ValidationError(_('It ends on %(day)s.'), params={'day': day.strftime('%Y-%m-%d')})
+'''
+
+
+class DaysSaidTests(SimpleTestCase):
+    """A sentence a person reads says a day as every page does, dd.mm.yyyy (date_format(day, 'DATE_FORMAT'), or day_name):
+    16 sentences said "2026-12-28". A label or a value of the activity log is stored as ISO and turned round
+    when it is shown (logged_dates); a sentence is not."""
+
+    def test_the_guard_sees_each_way(self):
+        self.assertEqual(iso_days_said_in(ast.parse(ISO_SAID)), [3, 7, 9])
+        fine = ("def fine(day, row):\n    link = {'date': day.isoformat()}\n    label = f'{row} ({day.isoformat()})'\n"
+                "    return _('It ends on %(day)s.') % {'day': day_name(day)}, link, label\n")
+        self.assertEqual(iso_days_said_in(ast.parse(fine)), [])
+
+    def test_no_sentence_says_a_day_as_iso(self):
+        found = []
+        for app in APPS:
+            for path in sorted(Path(settings.BASE_DIR, app).rglob('*.py')):
+                relative = path.relative_to(settings.BASE_DIR).as_posix()
+                if relative == 'core/dates.py' or '/migrations/' in relative or '/management/' in relative or is_test_module(
+                        relative):
+                    continue
+                found += [f'{relative}:{line}' for line in iso_days_said_in(ast.parse(path.read_text(encoding='utf-8')))]
+        self.assertEqual(found, [])

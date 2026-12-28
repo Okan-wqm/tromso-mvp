@@ -1,6 +1,6 @@
 """What the data map (core.datamap) cannot read from the code, for the messaging tables: it has no tabs, its pages are
 the inbox, a conversation and its dialogs, and one write path (messaging/services.py) serves them all."""
-from core.datamap import Screen, gap, no, system
+from core.datamap import Screen, elsewhere, gap, machine, no, system
 
 from . import forms, views
 
@@ -8,6 +8,7 @@ NOT_BUILT = 'not built yet: nothing creates an assistant, the AI module will (RE
 
 SCREENS = {
     'Assistant': Screen(
+        unread={'owner': machine('whose assistant it is: for the AI module, which does not exist yet')},
         create=gap(NOT_BUILT), edit=gap(NOT_BUILT), delete=gap(NOT_BUILT), read=gap(NOT_BUILT),
         restore=no('not built yet'),
         columns={'*': system('written by the AI module, which does not exist yet')},
@@ -23,6 +24,7 @@ SCREENS = {
         columns={'kind': system('a direct conversation or a channel, by the dialog used')},
     ),
     'Participant': Screen(
+        unseen={'role': elsewhere('the Owner mark in the member list (Participant.is_owner)')},
         create=(views.start, views.create_channel, views.add_members),
         edit=(views.set_role,),
         delete=(views.remove_member, views.leave),

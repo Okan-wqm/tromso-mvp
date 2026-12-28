@@ -11,7 +11,8 @@ What works today:
   link that sets their password (see Email).
 - An activity log (`/activity/`): who created, changed or deleted which record, when, with the old
   and new value of every changed field. Rows are written in the same transaction as the change and a
-  database trigger refuses to update or delete them. Each record's form has a History tab. An entry where
+  database trigger refuses to update or delete them. Each record's form has a History tab, and its read page the
+  same History (see Adding a tab: The read page). An entry where
   someone went on past a handling warning is marked critical.
 - Every page needs a signed-in user (`core.middleware.SignInRequiredMiddleware`: Django's `LoginRequiredMiddleware`, and a form sent after the session ended is said not saved) unless its view opts out.
 - Roles (`/roles/`) and users (`/users/`), managed by the platform admin only (see Roles and users).
@@ -111,9 +112,14 @@ delete is a soft delete. Differences from the source:
   which decides the weeks of the lower spring limit (see Operations › Health).
 - The Reports tab has what the regulatory reports need of the site (see Production › Reports): its **organisation
   number** (the permit holder's, which owns the fish: nine digits, typed with or without spaces and stored as
-  digits, a database check; it replaces the source's free-text override), its **production form** (juveniles,
-  food fish or broodstock, which decides the reports it owes) and **reports from**, the day its reports are listed
-  as due from (the periods before were filed elsewhere).
+  digits, a database check; one whose first or last digit cannot be right is refused with the reason, `farm/organisation.py`, the
+  one rule for a Norwegian supplier's number too; one stored before that is kept, asked at the next edit, and keeps the site's
+  reports from being ready; it replaces the source's free-text override), its **production form** (juveniles,
+  food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
+  as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
+  (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
+  capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
+  person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
 
 ### Production departments (`/production-departments/`)
 
@@ -141,6 +147,8 @@ the source:
   constraints; capacity cannot be negative.
 - Not carried over: `settings` and `area` (accepted but never stored), the second status flag
   `isActive`, the load figure that was never filled in. Notes can be shown and cleared.
+- **Status**, on the form: an inactive department stays on its units, people and records and is not offered for new ones
+  (the unit's and the system's form, a person's placement); the lists' filters still offer it. **Capacity** is in kg of fish.
 - The manager is a user of this system, and can be removed. It is chosen on the form among the people who can sign in
   (a person already chosen stays offered after their account is deactivated) and is what makes a team in HR: a manager
   with a role that gives the HR pages sees and plans the department's people there (see Human resources).
@@ -168,6 +176,10 @@ Differences from the source:
   the units in each system instead (linked to the units list). The second status flag `isActive` is not
   carried over either.
 - A system cannot be moved to another production department while units of another are in it.
+- **Max biomass** is what the system's water treatment carries: the list says what the fish in its units weigh now against
+  it ("160 kg of max 150 kg", a gauge, "Above its max"), or "No limit set"; so do the drawer of each of its units and its
+  water page. An arrival that takes it over is asked about, never refused (Operations › Production units). The fish are
+  shown to people who may read the stock.
 - Code is unique within a site among live systems.
 - **The water flow** (`water_flow`, migration farm 0058; the owner's answer of 2026-11-30): a hatchery, a nursery or an
   "other" system may be recirculating (a RAS) or flow-through (the water comes in, may pass the oxygenator, goes
@@ -574,7 +586,8 @@ Differences from the source:
 - Code (required, 2 to 20 capital letters, digits, `-` and `_`), name (whatever its case) and
   organisation number are unique among live suppliers, as database constraints; a deleted supplier
   frees them and a restore from the admin re-checks them (SUP-03, SUP-13).
-- The organisation number is on the form, without spaces, in capital letters (SUP-10); the website is a
+- The organisation number is on the form, without spaces, in capital letters (SUP-10); a Norwegian one (written with NO or MVA,
+  or nine digits while the address names no other country) is asked with its check digit (LAW-24); the website is a
   URL, `https://` added when left out (SUP-21); the rating is 1 to 5 or none (SUP-17).
 - The address is flat columns, each once (SUP-12); payment terms are text (SUP-11).
 - Not ported: the free list of product names (the products are records of their own tabs, the feeds,
@@ -633,7 +646,17 @@ and max biomass and "Stock this unit" with the unit chosen, or why it cannot be 
 with the water read, its **Water**: the latest value of every parameter with its age, status and limits,
 the worked-out NH₃-N and O₂ saturation, **Record water sample** (the unit fixed, back to the drawer) and
 **History**, the unit's Tank › Water (`farm:tank_water`; in the classic look that address redirects to the unit's history on Water chemistry); for every unit its last 20 operations and 10 feedings, voided ones struck through with
-their reason, each with **Void** while it may be voided.
+their reason, each with **Void** while it may be voided, and **All stock records of** the unit.
+
+**Stock records** (`/operations/units/records/`, the tab beside the units; XCK-1: the drawer's last 20 were all there was, so
+an older record could be neither read nor put right). Every stock operation, newest first, 50 a page: its day, units,
+batches (with the supplier, its batch number and the strain), kind, fish, average weight, reason, the facts of its own
+record (an escape's, a delivery's, a harvest's, an opening balance's), what was accepted, the notes and who. Filters: site,
+unit, batch, supplier, strain, kind (an escape and an opening balance are kinds of their own), days, voided too; all in the
+address. **Void** and **Enter again** are the drawer's own. Download gives every line of the records shown, a row each (CSV,
+or for Excel). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
+unit whose fish data is withheld offers no link. The words of an operation come from one place, `farm/stock/said.py`, and
+its reading from `farm/stock/records.py`: the drawer and the page say the same.
 
 **Operations**, each a dialog (in the shared dialog, or as a page) whose form is one call of the stock
 service, with the server's reason on the field it concerns: a new batch (species, stage at input,
@@ -787,12 +810,21 @@ book had. `check_stock` names such an operation; it stops no other record of its
 loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
 (10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
 further from that day's estimate than the farm's limit (50 %: a weighing, the kilos of a harvest or a delivery; dead fish
-only when heavier; the lots of a grading together, as its large lot is above the mean, and one alone when lighter), the same fish recorded already by someone (the same kind, day, units, batch and
+only when heavier; the lots of a grading together, as its large lot is above the mean, one alone when lighter, and one heavier than the
+largest so many of the fish average where weights spread by that limit: truncation selection of a normal spread, Falconer &
+Mackay 1996, ch. 11, so a few large fish sorted out are not asked about and a small lot ten times too heavy is), the same fish recorded already by someone (the same kind, day, units, batch and
 numbers, with who and when; a stocking by its species), and a dialog opened on an earlier day and still dated that day.
 Nothing is refused: the box "The figures are right" appears with what was typed kept, its tick is the fingerprint of the
 questions shown (another figure asks again), and the operation's log entry keeps their words ("Unusual figures confirmed")
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
+
+**Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
+sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The
+water of S-01 is “Saltwater”, and Rainbow trout is not marked for it". Never refused, since the unit's or the species' own
+record may be the wrong one; the tick is stored on the operation (`water_type_ack`, farm 0080, a database check keeps it to
+these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
+is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
 
 **A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
 time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day
@@ -829,7 +861,12 @@ several batches of it; on a sea site cleaner fish may join the production specie
 writes and folds every batch involved from its first line, so a backdated
 operation is accepted only if every later day stays right (no share ever below 0 fish, and every feeding
 recorded in the unit still finds fish there on its day: "The feeding of 2 Nov in T-01 would have no fish:
-void it first."); above a unit's max biomass it asks for an acknowledgement, stored on the operation. The same way, a
+void it first."); above a unit's max biomass it asks for an acknowledgement, stored on the operation. **A system's max
+biomass** (Facility › Systems) is asked about with it, on the same tick (XCK-2, `farm/stock/loops.py`; it was typed and
+read by nothing): "System RAS 1 would hold 160 kg on 4 Nov 2026, above its max biomass of 150 kg", the fish of every unit of
+the system and of the systems nested in it, at the estimates of the day, for the operation's day and every later one; fish
+moved between two units of one system bring it none and are not asked about. A system with a unit in
+confidential work the person may not read says that it would be over, without a figure. No max set: no question. The same, a
 stocking, a transfer or split and a grading that would leave a unit holding lots of one species further apart in
 weight than the species' size limit (Setup › Species; none set: no check) ask for an acknowledgement of their own ("T-01
 would hold Atlantic salmon (SAL) of very different sizes on 4 Nov 2026: B-2026-004 at 4,217 g as stocked 10 Oct 2026
@@ -883,11 +920,14 @@ batches of the plan are read with the columns the database holds (`stored`: a co
 tables, the unit's water origin of farm 0041 for one, is left out, whichever it is), and the stock without the opening
 balances.
 
-**Batch details.** A batch's year class (årsklasse) and whether its fish are farmed or wild-caught are what the reports
-ask of a batch and what fish stocked before they were asked for do not have; stock is never edited, so the drawer's batch
-table has a **Batch details** dialog (who may record stock) that sets the two, logged as an update of the batch whose version
-moves on, so a report filed from the batch is told to need a correction. The own hatchery's fish are farmed and the farm's
-catch wild-caught whatever is typed; a bought cleaner fish must say which.
+**Batch details.** What a batch says of itself, opened from the drawer's batch table: who may read the stock reads all of it
+(origin, species, stage, stocking date, supplier, the supplier's batch number, strain, name, year class, farmed or
+wild-caught, expected harvest, notes; XCK-6: half of it was entered and shown nowhere), and who may record stock puts the rest
+right in the same dialog, all but the four facts of the stocking: to change its origin, species, stage or date, void the
+stocking and stock again. Logged as an update of the batch with every value before and after, and the batch's version moves
+on, so a report filed from it is told to need a correction; a dialog opened before someone else's change is told so and
+writes nothing over it. The own hatchery's fish are farmed and the farm's catch wild-caught whatever is typed, with no
+supplier; bought fish have one, and a bought cleaner fish must say farmed or wild-caught.
 
 **Void** is the undo: the operation stops counting, the stock is folded again without it, and it is
 refused when later operations need its fish (the message names them). A correction is a void and a new
@@ -959,7 +999,7 @@ answers for many units at once (the table is `monitoring/read.py`'s docstring):
 | open health events (every card), treatments and the latest sea-lice count (detailed) | `health.read.open_events`, `recent_treatments`, `latest_counts` |
 | open, overdue and due-today tasks (detailed) | `tasks.read.per_unit` |
 | the Deffeyes chart in its window | `water.calculation.chart_of` through `farm:water_unit_chart` (see Water chemistry) |
-| a unit's or a system's water history (Tank › Water, System › Water, behind `?ui=next`) | `farm:water_unit_chart` / `farm:water_system_chart` with `?view=history`: `sensors.read.water_history` (every parameter's `series` on one window, the NH₃-N worked out per sample, every live sample judged as the history page judges it, `judged`, sent as each sample's `status` and `status_text`; the limit bands `bands_of`), each chart in words (`sensors.chart.said`: latest, lowest, highest, gaps; `gap_text`) with its buckets from a backup or the system's channel marked (`buckets.other`, drawn as points of their own as the SVG chart's circles), the events each read by its area's reader (`farm.water.read.history_events` over `farm.feeding.read.fed_in`, `farm.health.read.treatments_on`, `farm.stock.read.harvests_on`, `alarms.read.opened_at`) for the person who may read that area, a day-dated one (treatment, harvest) said as its day or days, never 00:00 (`all_day`, `when`), the Deffeyes replay's address and the Deffeyes for the range (`range_deffeyes`: about 120 replay frames of the window, the diagram of the newest frame that has one from `deffeyes.render` with the pH labels the server placed, its star named with its time, "No diagram after <time>: <why>" in the warning's colour when the window's end has none, the water's path through the time broken where a frame has no diagram, a lone frame a dot, else the reason); a system's points side by side. The page's from and to are the shared date box (dd.mm.yyyy HH:MM); `?around=` 12 hours or more after now is refused (400). Its events are marks on every chart for the pointer (a 24 px handle; the plot under it free for the cursor and the zoom) and a list of links, the keyboard's and the screen reader's path; under 480 px the Deffeyes chart's labels give way to their words. In the new look a unit's row on Water chemistry opens `farm:tank_water`, and an alarm's detail at a unit's point links its water 12 hours each side of its opening (`?around=` on the site's clock); the classic look keeps its links |
+| a unit's or a system's water history (Tank › Water, System › Water, behind `?ui=next`) | `farm:water_unit_chart` / `farm:water_system_chart` with `?view=history`: `sensors.read.water_history` (every parameter's `series` on one window, the NH₃-N worked out per sample, every live sample judged as the history page judges it, `judged` by the sample's id, sent as each sample's `status` and `status_text`, and its `point` where a chart holds samples of several; two samples of one minute are two dots, each with its own status: UI-3, 27.12.2026; the limit bands `bands_of`), each chart in words (`sensors.chart.said`: latest, lowest, highest, gaps; `gap_text`) with its buckets from a backup or the system's channel marked (`buckets.other`, drawn as points of their own as the SVG chart's circles), the events each read by its area's reader (`farm.water.read.history_events` over `farm.feeding.read.fed_in`, `farm.health.read.treatments_on`, `farm.stock.read.harvests_on`, `alarms.read.opened_at`) for the person who may read that area, a day-dated one (treatment, harvest) said as its day or days, never 00:00 (`all_day`, `when`), the Deffeyes for the range (`range_deffeyes`: about 120 replay frames of the window, the diagram of the newest frame that has one from `deffeyes.render` with the pH labels the server placed, its star named with its time, "No diagram after <time>: <why>" in the warning's colour when the window's end has none, the water's path through the time broken where a frame has no diagram, a lone frame a dot, else the reason); a system's points side by side. The page's from and to are the shared date box (dd.mm.yyyy HH:MM); `?around=` 12 hours or more after now is refused (400). Its events are marks on every chart for the pointer (a 24 px handle; the plot under it free for the cursor and the zoom) and a list of links, the keyboard's and the screen reader's path; under 480 px the Deffeyes chart's labels give way to their words. In the new look a unit's row on Water chemistry opens `farm:tank_water`, and an alarm's detail at a unit's point links its water 12 hours each side of its opening (`?around=` on the site's clock); the classic look keeps its links |
 | the calculated CO₂ and the pH window of a card that shows them (the Small card) | `water.calculation.charts_of`: every such unit's chart at once, from the water the card read already holds and one read of the fish's limits |
 
 **The page** has a toolbar (a GET form that works without script: site, department, system, kind, fish (stocked by default,
@@ -2499,7 +2539,9 @@ The judge's rule for each point (`judge.point_verdict`):
       salt is added continuously, set the unit's water origin" (R6-1: a trout tank given a salt bath nobody flagged, 58
       % at 12 °C with 17 000 µS/cm typed in that row is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
       added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
-      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
+      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning;
+      the chart, the calculator (its water origin is set to "salt added" with the values), the replay and the trail
+      take the same origin, `read.origin_with`: until 27.12.2026 they took the sea path, WAT-4);
     - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), a conductivity
       that proves salt applies to its own moment only (`read.conductivity_rule`, the owner's decision of 2026-12-01: a
       short salt bath in a fresh unit is a treatment, no water chemistry is needed for it; continuous salt addition is
@@ -2792,7 +2834,15 @@ published values):
   or salinity. With nothing fresh to work it out with, the forms ask for the value ("Needed with the oxygen: no fresh
   temperature here at that time ..."); a sample written otherwise (an import, a test) is kept without a basis and its
   other unit says what it needs. When both units are entered and differ by more than 10 %, both are
-  kept and flagged.
+  kept and flagged. **A basis whose own sample is voided is not taken any more** (WAT-1, 27.12.2026: 25.0 °C typed for
+  5.0 went on giving 5.80 mg/L 70.2 %, OK, after it was voided, where it is 45.4 %, critical): the read asks the same
+  question again (`Context.trace`, `read.oxygen_basis`: what is fresh there at the oxygen's own time), says so ("The
+  temperature it was worked out with (25.0 °C) was voided: it is worked out again without it."), and with nothing found
+  the other unit is judged within its bounds or cannot be evaluated, never OK as before. The stored row stays as it was
+  written. The basis names its sample (`oxygen_basis_*_sample`, a conductivity's too; farm 0077): a row written before has
+  none, and its sample is found by the time and the value among its own water's samples (`read.voided_bases`; a salinity
+  from a conductivity cannot be found so and stays). The void page names the oxygens it touches
+  (`read.oxygens_worked_from`).
 
 **The page** has three tabs: **Latest** (one row per point: the middle point of every unit (a unit without one
 has a row that says so) and every other point, of a loop, a unit or a piece of equipment, that has a sample in the
@@ -2801,7 +2851,9 @@ a filter by site), **History** (the samples, newest first, 50 a page, filtered b
 equipment and then by one of its points, dates, and "only warnings and criticals"; each value says which point
 it was taken at, coloured as judged now, worked-out values in italics; Void while the sample is in the window)
 and **Calculator** (below). **Record sample** opens the dialog (a sampling point chosen from the points grouped
-by what owns them, "T-01 › Middle"; date and time on the site's clock, source, the fourteen values in four
+by what owns them, "T-01 › Middle"; date and time on the site's clock (a time the
+clocks skip is refused; one they show twice is the later of the two, the earlier while the later is still to come,
+and the page says which: `forms.water.sampled_at`, WAT-7), source, the fourteen values in four
 groups, notes). Opened from a unit, a loop or a piece of equipment (`?unit=`, `?system=`, `?equipment=`) it
 offers that owner's active points with its middle point chosen, so a routine sample takes no more fields than
 before, and when the owner has only one point it is fixed; each field's help shows the limits of the fish
@@ -2839,7 +2891,10 @@ without values it shows its defaults.
   swaps them in; a request still on its way is dropped, the fields are never replaced (focus and caret
   stay), the wrong values come back under their fields and in a list that links to them, and the address
   follows the form, so a link opens the same view. The server is the one source of every number and of the
-  SVG: the browser code (`frontend/poll.ts`, the live form, usable by any GET form) has no chemistry. Without
+  SVG: the browser code (`frontend/poll.ts`, the live form, usable by any GET form) has no chemistry. While the server
+  has not answered a change (the connection cut, a server error, longer than 2 s) the page says the results are of the
+  values before, dims them and hides the doses and the report, and asks again by itself (WAT-2, 27.12.2026: "Ammonia OK"
+  and a dose for the old pH stayed beside the new one, unsaid). Without
   the script the form has a Calculate button and the page is drawn again.
 - **The new look** (`?ui=next`, `core.ui.is_next`): the SAME templates, form and live parts, no island and no JSON, drawn
   as the design console's calculator by the rules under `[data-ui="next"]` in `static/css/components.css` (the calculator
@@ -2869,9 +2924,11 @@ without values it shows its defaults.
   dissolved oxygen: `read.owner_water`, each
   with its age, stale ones marked), its site's altitude, and the limits of the fish in it today
   (`read.limits_now`: the critical high of NH₃-N and of CO₂, the warning bounds of alkalinity as the safe
-  zone's band, the four pH bounds; with several species the strictest), and sends the address with them. They
+  zone's band, the four pH bounds; with several species the strictest; a "critical above" of 0 for NH₃-N or CO₂ is refused where it is entered, and one stored
+  before has no border and says so: `parameters.BORDERS`, WAT-5), and sends the address with them. They
   can be changed for this calculation (marked "changed here"); nothing is written back. A field the point has no
-  value for keeps what was entered, and the bar says which; the pH bounds are the fish's all four, one they
+  value for keeps what was entered, and the bar says which, as it does for what no unit or loop gives (total sulfide,
+  calcium, the volume the doses are for: `calculation.UNGIVEN_FIELDS`, WAT-6); the pH bounds are the fish's all four, one they
   have none of is emptied. The calculator has one limit per ammonia, CO₂ or sulfide (the critical one) and
   its own 0.2 pH alert band: a species' warning bound for NH₃-N is not used, so a value between the warning and
   the critical bound is ok here and a warning in the water module.
@@ -3897,7 +3954,9 @@ operation to the item in the same transaction; it is refused for a deleted or ca
 already, another kind of operation or other fish. Voiding that operation plans the item again with nothing to
 change. Planned against actual: the fish and kilos of the linked operation (a harvest's round kilos, a
 transfer's book kilos). Each open item shows the fast it asks of its unit ("Fasting before the harvest of 15 Nov
-2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day. A plan names fish that are in the
+2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day, and a harvest is warned, on the list and when it is
+saved, when more is planned for its slaughter day than its facility takes a day, or when plans without kilos keep that from being
+known (XCK-12, `farm.harvest.read.day_loads`; never refused, and only the plans the reader may see are added up). A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
 never refused for lacking one (the source's HRV-05).
@@ -4025,7 +4084,7 @@ last feeding's read of every feeding since the fish came in.
 to 6 letters or digits, stored in capitals, unique among live facilities; the format is the source's and is not
 verified with Mattilsynet), the operator (a supplier of the new category **Slaughter and processing**, which
 keeps that category while it operates a facility), address, municipality, coordinates (both or neither), the
-species it takes (none: every species), capacity in tonnes a day, active or inactive, notes. There is no
+species it takes (none: every species), capacity in tonnes a day (round weight; the harvest plan warns of a day with more), active or inactive, notes. There is no
 "default" facility (HRV-09): every harvest names its own (HRV-08). A facility harvests went to is not deleted
 ("1 harvest record still belongs to it. Set it inactive instead."), and a supplier named as a harvest's transport
 keeps its category and is not deleted either (`Supplier.delete_blockers` asks every SupplierLink, and a link from
@@ -4560,7 +4619,8 @@ corrected temperature or a backdated transfer changes it at once:
     a period; the comparison with the day's samples is what catches a probe that reads wrong.
   - **The tables start empty**: probe days count from the first day the job closes. History comes only from a guarded
     action of a person (`manage.py probe_days backfill`, from the readings and the bindings as they stand then, each
-    row marked backfilled), which asks the withdrawal question first; a closed day is corrected the same way
+    row marked backfilled), which asks the withdrawal question first, for the fish of every unit the days count for (a
+    loop probe's are its other tanks' too: `services.units_reached`, WAT-V2); a closed day is corrected the same way
     (`probe_days correct`: the row is voided with who, when and why, and worked out again). Both tables and the
     floors are registered whole in the withdrawal gate (`farm/withdrawal_gate.py`): no write of them outside the guard.
   - **A day a probe is still expected for is not closed yet**: a past day after the last one the job closed, at a
@@ -4635,12 +4695,21 @@ corrected temperature or a backdated transfer changes it at once:
     long a reading stands, the days that cap an assumption, the tolerance), registered in the withdrawal gate: a
     change goes through the guard and asks when it would free fish held today.
 
-  With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed). **A
+  With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed), **a unit
+  nothing was measured in that day included**: it counts as a day with nothing measured does, at the species' assumed
+  temperature under the batch's cap and under its own (the unit's own water in the 7 days before the gap of ITS days
+  without a measurement, and on the first day after it), or at 0 °C when the species has none. Until 27.12.2026 such a
+  unit was left out before the lowest was taken: 500 fish moved from a tank at 14 °C to one nobody measured went on
+  counting at 14 °C, so measuring less ended a withdrawal earlier and the fish could go to food (WAT-3;
+  `farm/tests/test_split_batch_water.py`). The text says it ("On 6 days not every unit of these fish was measured: the
+  lowest counts, and that was a unit without a measurement. Record the water temperature in every unit they are in."). A
+  farm that measures one cage of many sees later ends until every cage of the batch is measured, has a probe or shares a
+  loop, or the species has an assumed temperature. **A
   daily mean of 0 °C or below adds nothing**: the sum never goes down. **Every end says how many days came from each
   source** ("Days counted: 12 days measured by the sensors, 3 days from water samples, 2 days without a measurement, 1
   sensor day not closed yet, 5 days projected."). The daily mean of a probe day is weighted by time and so is not the
   mean the sensor charts show for the same day (theirs is weighted by messages). Not reached by today, the rest is
-  projected at the mean of the last 7 measured days within 30 ("about"); with none measured, at the species' assumed
+  projected at the mean of what the last 7 measured days within 30 counted ("about"); with none measured, at the species' assumed
   temperature when it has one ("Projected at the assumed 8.0 °C ... no water temperature was measured in the last 30
   days"), else, or at a projection of 0 °C or below, the end is unknown ("record the water temperature").
   **At a landing that changes this rule** the ends are measured, not trusted: `manage.py withdrawal_ends dump` with the
@@ -5168,7 +5237,13 @@ the tab is a `core.crud` Resource, `experiments/resources.py`):
   places, the hypothesis, endpoint, duration and notes; never the placements, the allocation or its seed, or the team, but the
   copier, who leads it. `copied_from` says where it came from (and outlives a deleted source). A template is a design without a
   day 0 (the list's Templates view); a copy of a template is an experiment. The number is the next one (never reused), a form
-  sent twice makes one copy, and the new experiment is logged as created with its design and its source.
+  sent twice makes one copy, and the new experiment is logged as created with its design and its source. A copy may be opened
+  while its source stays confidential (EXP-5), so its log tells the source's words to those who may read the source alone
+  (`services.sealed_with_source`; the others read "It was copied from an experiment that is not shared with you."): the
+  source's number and name, and every hypothesis, note, design and draft's places written until the copy is open to everyone;
+  an entry about a part of its design, named as the source named it, is stamped with the source (`core.sealing.named_from`). For a copy
+  of a copy that is every experiment it came down from (`sealing.lineage`). The form proposes no name for a copy of a
+  confidential experiment. Migration 0016 did the same to the log of the copies made before.
 - **The team** is a list saved as a whole (`RowList`, logged on the experiment as "Team"): a person and their part,
   exactly one lead; only people who can read Experiments are offered, and one kept from before stays in the list.
 - **The read page** (`<id>/view/`, for everyone who may read the tab) shows the details and, in the address's `?tab=`, **Overview**,
@@ -5485,7 +5560,9 @@ of its days for them, and the page does not yet mark that estimate incomplete.
 the analysis is the experiment owner's. The Data tab's **Download the raw data (CSV)** gives whoever reads the
 experiment's data (its team, a grantee of the data or the results) every value recorded on its tanks on their days:
 feeding fed to its fish, stock lines, sea-lice counts and the water of the tanks' own sampling points and their systems',
-one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out
+one row per value (date dd.mm.yyyy, time, group, replicate, tank, record, source, variable, value), voided records out,
+and a row (`left`, `reason`) on the last day of a tank that left before its last booked day, with the reason typed when it
+was released or replaced or the experiment ended; the Data and Places tabs say it under the tank's last day
 (`experiments/rawdata.py`). Every download is in the read log, the team's too; anyone else who may open the experiment
 is refused, and the refusal is logged.
 
@@ -5626,7 +5703,8 @@ deadline: notify now, and expect Mattilsynet to ask why", and the filing is reco
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
-browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
+browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (from its first day the site's line on the welfare notices' tab says who
+assesses it, by when, and that the notice is owed as soon as the second assessment leaves the cause unclear, LAW-13; no diagnosis, not closed:
 dyrehelseforskriften § 7 second paragraph; a welfare notice), from their records since the site's reports-from date until a notice of each is filed (a
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
@@ -5672,7 +5750,9 @@ is asked at every filing, with the answer beside it, until the report is changed
 **Filed late.** Recording a filing stores the deadline and whether it came after it (the day in Oslo); the report and the list say
 "Filed 2 days after its deadline" and a notice owed at once is late 24 hours after it was found (12a-G4: the time typed on
 the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
-owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
+owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report
+warns when the site held more than its permits allow (LAW-8: the month's end, the highest day from January 2027 on;
+`farm/stock/permitted.py`) or when that figure is not entered on the site, and files nothing of it; its harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per
@@ -5689,7 +5769,8 @@ notices still follow the fish, and the lines of the Reports page say it is unver
 
 **Duties outside this system.** The operating plan (driftsplan, due 1 October each year for every sea site of food fish or broodstock, idle
 ones too) and the lice coordination plan (§ 4, before 1 October each year, sea sites with salmonids) are listed as due lines with a
-reminder on the Reports page and the company overview; you file them in Altinn and record here when and with what reference. The page
+reminder on the Reports page and the company overview; you file them where the authority takes them (the operating plan in Mattilsynet's
+solution in Altinn) and record here when and with what reference. The page
 *Duties outside this system* lists them and the others (the land broodstock report of 15 July, recapture, executed slaughter, the county
 governor's report, the cleaner-fish broodstock report) with their deadline, channel, whom they bind by production form, a link to the text
 and what is not verified. Nothing is sent and no form is built for them. They are counted from the first 1 October on or after the
@@ -5700,7 +5781,16 @@ the content hash and a link to the print page (the exact values to type, each fi
 carries the same hash. The recording posts that hash, and if the records changed meanwhile (a backdated record) it is refused
 with "review it again": what is frozen is exactly what was previewed.
 
-**Recording the filing** (Edit): when, through what (Altinn, the reporting API from another system, e-mail, telephone, other)
+**Where to file it** is on each report's page and its print, as its own authority says (`reports/kinds.py`, read again on
+2026-12-28; LAW-23): Mattilsynet's reports in Altinn or through its reporting API; the escape in the form on Fiskeridirektoratet's
+own site; the **monthly biomass through Fiskeridirektoratet's API only**: its form closed in June 2026, so nobody can file it by hand,
+and the page says to have the system or the service provider that has the access send the figures. The recording starts on that way,
+or on none while it is not known (a land site's yearly stock, a site taken into use or emptied), and a biomass report cannot be
+recorded as filed through a form from July 2026 on.
+
+**Notes** are kept with the report and shown last on its page, filed or not; no print, export or authority gets them (XCK-9).
+
+**Recording the filing** (Edit): when, through what (Altinn, the authority's own web form, the reporting API from another system, e-mail, telephone, other)
 and the receipt or reference (none for a call). In one transaction the report is locked, its version checked, its content computed
 and stored with its hashes, and the filing logged with the hash. A report that is not ready is refused, except a **notice given
 by telephone**, which is recorded as it was told, what was missing kept in the log entry. A database trigger keeps a filed report,
@@ -6171,6 +6261,13 @@ system's, each judged for the unit's fish; never an inlet's, never a stale one) 
 decides it, the reading says so beside the value on the water page and the card: "system sensor #1 reads 3.00
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
 readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
+**Two samples of one minute at one point** count alike, whatever the order they were entered in (UI-V1, 27.12.2026: the
+later entry used to stand alone, so a typed 4.3 mg/L was hidden from the state, the pages and the alarm by an 8.6 of the
+same minute entered after it): the value shown stays the newest entered, the status is the worst of that minute's (stale
+ones among themselves, `read.worst_of_minute`; the minute is the judge's, `judge.minute`), and the reading says "Another
+sample of 27.12.2026 21:06 at TT-01 › Middle reads 4.30: of one minute the worst counts, until the wrong one is voided or
+a later sample comes". `newest_manuals` reads the rest of the minute in one query more, only where a newest sample shares
+its minute.
 **Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
 status another fresh value decided keeps its OWN colour (the judgement worst_fresh found on it before the deciding value
 overwrote it: `Reading.own_judged`), and beside it
@@ -6240,8 +6337,9 @@ the samples only. The ration's temperature takes a fresh sensor value at its mom
 A unit's or a system's Deffeyes can be drawn as it was at a past moment (`?at=` on the window's address, read by
 `core.dates.read_moment`, 1900-2100, else 400; the site's
 clock): the samples taken up to then and each channel's value then, from the bindings that held then. The hourly trail of
-a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `points`, the hours `missing` an input and
-the hours `impossible`, whose pH and alkalinity cannot go together, never drawn). The monitoring card's own buttons for
+a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `points`, the hours `missing` an input,
+the hours `impossible`, whose pH and alkalinity cannot go together, and the hours `unworkable` with the core's refusal
+of each, none of them drawn). The monitoring card's own buttons for
 these, for a place's charts (`sensors:target_charts`) and for binding a channel from a card (`sensors:binding_create`
 with `?channel=&target=`) are left to the card-template designer.
 
@@ -6301,6 +6399,11 @@ the device.
   channel's binding started or in the future) is shown with its reason and nothing moves. A retired or deleted channel's
   open binding just ends. One entry on the device's log lists every channel's old and new place (and the site when it
   changes); each channel's own log says its move too. The role (primary or backup) is chosen once for the device.
+- **Closed probe days it leaves behind** (MON-V1, 27.12.2026): a move, an end edited back or a device taken out "since" a
+  time before closed days of a temperature channel leaves those days counting its readings as the water of the place it
+  left (a closed day does not change by itself), so a withdrawal there can end too early. The dialog names the place and
+  the days and asks for a tick (`bindings.closed_days_left`; the box carries exactly what was shown); going on is logged
+  as critical, never blocked. The days are corrected afterwards: `manage.py probe_days correct`.
 - **Out of the water**: the same dialog with "Out of the water" ends every open binding (`unbind_device`). The device
   keeps sending: its readings are stored as they come and belong to no place, so no chart, latest value, value at a
   moment or replay frame of any place has them. The device list and the device's Placement tab say "Not placed", the
@@ -6564,7 +6667,9 @@ department or an office department (a database check, as a task's place is), a t
 while open). One placement covers any day (an exclusion constraint), so the department of a past day is read, not
 overwritten. The form's Placement tab shows the current one; changing the department or the title needs the day the
 change counts from, and `hr.services.move` closes the open placement the day before and opens the next (one transaction,
-both logged; a change dated the first day of the current placement corrects it in place). The form's save is
+both logged; a change dated the first day of the current placement corrects it in place: the form says that day and leaves the
+field empty, so nobody rewrites the past by saving what was offered). The placement that began or ended with the employment
+follows a changed first or last day. The form's save is
 `hr.services.add_employee` or `change_employee` (the person's columns, logged), which hands a last day to
 `hr.services.leave_company` (logged as its own entry) and a placement to `move`, in one transaction. A department with people placed
 in it is made inactive, not deleted (both links are PROTECT; the delete plan says so).
@@ -6592,24 +6697,37 @@ who reads the log sees everything else but not the people. The rows about the ac
 
 **Scheduling settings** is the one row of limits and defaults (table `scheduling_settings`; a unique `singleton` column
 with a check keeps it one; the migration makes it, the only seed: no shift, holiday or leave type is seeded). It is
-changed, never added or deleted. Every setting has exactly one reader: the standard week (the Team overview), the
-minimum rest, the most days in a row and the rest rule, warn or block (the rules of the roster), the working weekdays
+changed, never added or deleted. The standard week and the longest working day (the plan's rules and the Team overview,
+for everyone in no working time group), the minimum rest with its rule, warn or block, the shortest weekly rest, the most
+days in a row and the hour from which the evening before a holiday counts (the plan's rules), when a shift needs a break
+and how long a one (the shift form's warning), the working weekdays
 (the days a leave request is charged for), the punch window and the absent-after minutes (Today) and the hours after
 which an open clock-in counts as a forgotten clock-out (`forgotten_after_hours`, 16 until HR sets another; its one rule
-is `hr.rules.forgotten`, see Today & attendance). The figures are
-labelled defaults on the page, **not the law**: none of the statutory figures is verified, so none is a database
-constraint (a rest of 60 minutes can be stored); the settings may only be set stricter than the statute, and the owner
-confirms them. Sanity checks only: ranges and the enumerations. The forgotten clock-out limit is 1 to 168 hours (a
+is `hr.rules.forgotten`, see Today & attendance). The figures are starting values, **not the law**, so none is a database
+constraint (a rest of 60 minutes can be stored); HR confirms them. One set looser than the value it starts with, which
+follows the Working Environment Act (`SchedulingSettings.looser`), is saved with a warning that stays on the page: only a
+written agreement may allow it (LAW-18). Sanity checks only: ranges and the enumerations. The forgotten clock-out limit is 1 to 168 hours (a
 database check); a blank or an out-of-range value is refused with its reason, and so is one shorter than the longest
 active shift with the punch window before it (a stretch begins at the clock-in, which may come the whole window before
 the shift: a person on that shift would count as forgotten before it ends and could not clock out; a wider window alone
 is held to it too), as the shift form refuses an active shift that, with the window, is longer than the limit.
 
+**Working time groups** (`hr.WorkingTimeGroup`, `/hr/settings/working-time/`, no menu line, reached from the settings page;
+its own matrix area): the ordinary week of a kind of work, over how many weeks it is averaged, the longest day and the
+longest single week, and what the figures are based on (LAW-17). A person is in one (the person form, Employment) or in
+none, and then has the company's standard week and longest day; `hr.rules.limits_of` gives the limits of one person, the
+one place that knows of both. With hours averaged over several weeks a single week is marked only over the longest single
+week, and the Team overview compares the average over the period, of the weeks with a plan, and says how many they were.
+Three groups are made by migration 0016 (38 h, 36 h, and an inactive averaged one) for HR to confirm; nobody is put in one.
+
 **Shifts** (`/hr/settings/shifts/`, no menu line, reached from the settings page; Shifts is its own matrix area): a name,
 a code (capital letters, digits, hyphens, underscores; unique among live shifts, free again after a delete), the start
 and end on the wall clock of the site (an end at or before the start is the next day), a break (0-240, shorter than the
 shift: a database check on the two time columns), a grace (0-120), a tone 1-8 (a CSS class: no colour value is stored,
-HR-27) and a status. **Holidays** (`/hr/settings/holidays/`): a day, a name and a site or every site, one per day for
+HR-27) and a status. **The times of a worked shift stay**: a plan keeps no hours of its own, so once a plan with the shift
+lies behind today a new start, end or break is refused (set the shift inactive and add a new one); before that the save says
+how many coming days now break a rule, and which (`hr.services.shift_changed`). A shift with too short a break for the
+settings is saved with a warning. **Holidays** (`/hr/settings/holidays/`): a day, a name and a site or every site, one per day for
 every site and one per site (`nulls_distinct=False`); typed in by HR, never seeded, because the country's days are the
 owner's data. A site with holidays is not deleted.
 
@@ -6637,9 +6755,13 @@ holidays are joined when the week is read, there is no publish step, and every c
 real gap, across a week's border and for a night shift (the source computed 1920 minutes where 480 is right: HR-08).
 
 **The rules** (`hr/rules.py`, pure functions, one place each): two shifts that overlap and a shift on a day of approved leave
-always block; a rest shorter than the minimum warns or blocks by the setting; more hours than the standard week, more days in a
-row than the maximum and work on a holiday warn. They run on every save: a blocking finding is an error on the form and a
-warning is told after the save and written into the audit row. `hr.services.plan_shifts` sets a shift, planned off or nothing on
+always block; a rest shorter than the minimum warns or blocks by the setting; more hours than the person's week or day, more
+days in a row than the maximum, a week without the weekly rest, work on a holiday (a night that ends on one too) and on the
+evening before one warn. Days on approved leave are no hours, no run and no rest: they are someone else's to cover. They run
+on every save, about the changed days: a blocking finding is an error on the form and a
+warning is told after the save and written into the audit row; an old conflict elsewhere in the week never stands in the way
+of putting a plan right. The schedule marks them, the days either side of the week read too as far as the viewer reaches
+them, and says every mark of the page in words under the table; the week's own (its hours, its weekly rest) stand by its total. `hr.services.plan_shifts` sets a shift, planned off or nothing on
 a batch of cells, all or none (the verb each cell needs, the person in the user's team on that day, never one's own days, the
 rules for each person); the page's batch route is `/hr/schedule/plan/` (POST). The service asks the reach of all the cells
 at once (`hr.scope.cells_reached`, from the intervals of the placements the viewer manages, in a fixed number of queries
@@ -6662,7 +6784,9 @@ the holidays, of the site the person is placed on that day (`hr.read.planned_shi
 **Leave types** (`/hr/settings/leave-types/`, no menu line, reached from Scheduling settings, which lists them and
 links "Manage leave types" beside Shifts and Holidays; a test holds that every hidden menu entry is linked from a
 visible page of its group, `hr/tests/test_leave_types_linked.py`): a name, a code, the days a
-year (empty: no limit) and whether a request needs approval; owner data, none seeded. While no active type exists the
+year (empty: no limit) and whether a request needs approval; owner data, none seeded. **Extra leave**
+(`hr.LeaveAllowance`, `/hr/settings/extra-leave/`, no menu line, for holders of Everyone only) adds days to one person's
+allowance of a type in one year, or takes some away, with why: days carried over, the extra week from the year of 60 (LAW-20). While no active type exists the
 leave request form says so under the empty list and where types are added (the place by the menu's own names,
 `core.navigation.trail`). **A request** (`hr.LeaveRequest`,
 `leave_requests`) is a person, a type, a first and a last day, a status (pending, approved, rejected, cancelled), the person's
@@ -6673,8 +6797,10 @@ and **nobody decides their own leave**, by the service and by a trigger whatever
 
 What a request costs is read, never stored (`hr.leave`): the days whose weekday is a working weekday (a setting, Monday to Friday
 by default) minus the holidays of every site and of the person's site, split by year for a request that crosses New Year (the
-source charged calendar days, HR-07); the balance of a type with a yearly allowance is the allowance less the days of the year
-that pending and approved requests are charged for, and a request over it is refused (`hr.services.file_leave` and
+source charged calendar days, HR-07); the balance of a type with a yearly allowance is the allowance (`hr.leave.allowed`: the
+type's days and the person's extra ones) less the days of the year
+that pending and approved requests are charged for. What is left is said on a new request's form, on the request, in the
+dialog that approves it and on the person's page, to the person and to who may read the type. A request over it is refused (`hr.services.file_leave` and
 `change_leave`, the leave form's save, say it on the type's field). A request is filed, and a pending one moved, only to a first day on which the
 person is the user's (the day a request is listed and decided by; one's own always), said on the first day's field. `away_on(day, user_ids)` is the
 interface for the places that may only learn that someone is away, never why.
@@ -6688,11 +6814,15 @@ pending request is cancelled by the person or a decider at any time, an approved
 has not started on the site's clock. Once it has begun, a decider (never the person, never on their own leave:
 `hr.services.can_correct`) still puts it right: **ends it earlier** (`shorten_leave`, a new last day from its first day to the
 day before its last: the person came back early; the request's page has the field) or cancels it (it was never taken). Only
-within the correction window after the leave's last day (`core.platform.correction_window_days`, the platform owner's
+within the correction window after the leave's last day, or after its approval when that came later (a leave typed
+afterwards can be put right too: `core.platform.correction_window_days`, the platform owner's
 setting, 31 days until they set another; HR kept a fixed 31 of its own until the architecture audit of 26.11.2026, H-1): an
 older leave is history and is refused with the reason, which names the setting's days. The
 decisions are `hr.services.decide_leave`, `cancel_leave` and `shorten_leave` (POST routes, a dialog for the rejection
-note), each in one transaction with its audit row, and every refusal leaves rows and log unchanged.
+note and for a cancellation, which asks first), each in one transaction with its audit row, and every refusal leaves rows and
+log unchanged. A dialog carries the version of the request it shows: one changed meanwhile is not decided or cancelled unseen.
+A request that would be charged nothing is refused only for a type with a yearly allowance and no planned shift in its days, so a
+person who falls ill on a weekend shift is put on leave, and the board and the alarms know.
 
 **Within the employment.** No shift is planned, no presence entered or punched and no leave asked for a day before the person
 joined or after their last day (`hr.services.check_employed`, the one rule for the plan, the punch, the entered presence, the
@@ -6727,6 +6857,11 @@ night shift crosses midnight, so there is **no one-row-a-day rule** (the source'
 database holds the rest: the out is after the in, an entered stretch has its reason, no two stretches of a person overlap and at
 most one is open (an exclusion constraint on `tstzrange(clock_in, clock_out)`: an open stretch runs on to infinity, so it also
 forbids a second open one). A stretch has no stored day, site or state.
+
+**A shift belongs to the day it starts on, past midnight too** (`hr.read.person_now`, the one rule of the board and of the people
+on shift an alarm goes to, `hr.read.on_shift`): that day's plan, leave, placement and clock hold until it ends, so a night
+worker is on duty until the morning after a last day or into a holiday, and one on leave is not. A clock-in belongs to the
+planned shift that runs then, else to its day on the site's clock (`hr.read.presence_days_of`).
 
 **Who is where is read** (`hr.read.board`, `hr.rules.status`, pure): for each person of the viewer's team the planned shift today on the
 person's own site clock (or the night that began yesterday and is still running), their stretches from the punch window before the start
@@ -6779,8 +6914,8 @@ left, so nothing is assumed in either direction and no hours are invented:
   refused with its sentence on the field. A clock-out typed days ahead would close the stretch with hours nobody has worked, keep the person
   from clocking in and take them out of the emergency count while the record says they are in.
 - **The limit counts elapsed hours** (`hr.rules.forgotten_before` works in UTC), also on the night the clocks change.
-- **Totals.** Nothing in the code sums worked time yet (state is read, not stored); the rule for whatever does is the same: a
-  forgotten stretch has no end and counts for nothing until it is closed.
+- **Totals.** Hours worked (below) is the one place that sums worked time: a forgotten stretch has no end and is counted
+  beside the hours, never in them, until it is closed.
 
 **The Attendance page** lists the stretches of the viewer's team over the last fortnight or the days asked for, times on the clock
 that governs each (`hr.read.governed`: a stretch belongs to the lead of the placement that governs its clock-in, the
@@ -6791,14 +6926,22 @@ typed on the clock that governs it (`hr.read.typed_moment`), so it is shown agai
 clock-out is always there to close, marked "Clock-out forgotten". **A time typed by hand needs its reason, whoever clocked
 in:** a correction that changes the clock-in or clock-out of a stretch the person clocked themselves makes it an entered
 stretch (the table's own check then holds the reason); an edit that leaves both times alone leaves it the person's own. The
-log keeps what the person's own clock-in keeps, so also who made the stretch (`hr.services.PUNCH_FIELDS`). The page's heading is Attendance though it shares its permission with Today (the role matrix places the area under
+log keeps what the person's own clock-in keeps, so also who made the stretch (`hr.services.PUNCH_FIELDS`). The reason stands on
+the list for the person and for who may change the stretch (`hr.services.may_read_note`, as a shift's note on the schedule). A
+time in the hour the clocks skip is refused; of the hour that comes twice the first is taken, and that is said. The page's heading is Attendance though it shares its permission with Today (the role matrix places the area under
 HR dashboard, where its Read page first sits).
+
+**Hours worked** (`/hr/hours/`, linked above the Attendance list; `hr.read.hours_worked`) is the overview the Working
+Environment Act § 10-7 asks for (LAW-19): per person and week the time between clock-in and clock-out, of the stretches the
+viewer reaches on the Attendance page, a night on the day it began. Breaks are not taken off, and it says so; a stretch still
+open or forgotten marks the week as incomplete. The last four weeks, or the days asked for (at most 53 weeks), and the same as a
+file for a program or a spreadsheet, a line per person and week. It is not payroll.
 
 ### HR dashboard › Organization chart (`/hr/organization/`) and Time & shifts › Team overview (`/hr/overview/`)
 
 **Team overview** is the Shift schedule's week as numbers (`hr.read.overview`, built from the same cells and the same scope, so the two pages
-cannot disagree): per person the days working, planned off and on leave, the planned hours and how many minutes they stand above or below the
-standard week (a setting; a week over it is marked), and per day how many work, are off or are away. It has the week, department and search
+cannot disagree): per person the days working, planned off and on leave, the planned hours and how many minutes they stand above or below
+their ordinary week (the standard week, or their working time group's; a week over it is marked), and per day how many work, are off or are away. It has the week, department and search
 filters and the "n of m" paging of the schedule, needs Read on the Shift schedule, and runs in a fixed number of queries.
 
 **Organization chart** is the company as a family tree, one per panel: each box (a site, a department, the Production box) shows its
@@ -6820,12 +6963,16 @@ title (their placement title today, in that department first); a reader of depar
 person and no title. A
 production department created, renamed or deleted under Production is in the chart at once, from the same rows.
 
+**Who is on no chart is said**: the office chart counts the people placed in no department, for who may read people, and leads to
+the team list filtered on Not placed.
+
 **Rules the review of the branch added.** A record of a person belongs to the manager of the department the person was placed in
 on the record's own day (`hr.scope.by_day`: a plan, a punch, a leave request), so a person who moved leaves their old records with
 the old manager on every verb; the week names the department and the clock of the first day the viewer reaches, and its findings
 are worked out from the days the viewer reaches only. A lead does not plan or write their own attendance (Everyone may). The
-Manager of a production department and the account of an employee are chosen by those who administer HR (`hr.change_officedepartment`
-or Everyone), because they decide whose rows and whose private words a person reaches. A pending request carries no decider and a
+Manager of a production department is chosen by those who administer HR (`hr.change_officedepartment` or Everyone); the manager
+of an office department, the parent of an existing one and the account of an employee by holders of Everyone only, because they
+decide whose rows and whose private words a person reaches. A pending request carries no decider and a
 hand-entered note has words, as database checks; a decision note over 500 characters is an error on the page.
 
 ### Production › Team (`/production/team/`): the production people, and Company › HR left with the office's
@@ -7160,6 +7307,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Append-only**: alarms, clearances, notifications, delivery attempts, escalations and acknowledgements are never changed
   or deleted (a database trigger, as for the activity log), and each is written with its activity-log entry (critical for
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
+  The list does not follow new alarms by itself: it says as of when it is and offers to load it again, and like an
+  alarm's page it keeps asking whether the alarms are checked (`{% alarm_watch live=True %}`).
   Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
@@ -7446,13 +7595,14 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped. It is for the
   person whose form it was (NIT A): a sign-in tells the browser who signed in (the cookie `signed_in_as`, a keyed hash
   of their id, kept as long as a session may last), the mark names them, and anyone else signing in on that browser is
-  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). **A button's own address** (Clock in,
-  Acknowledge, Start a task) only takes a form sent, so the way back to it was an empty page (COR-1): the mark also holds
-  the page the button was on (`sent_from`, this site's own addresses only), and the person is taken there, or to the
-  overview; an address of that kind typed or kept in the browser opens the overview, while a poll, a dialog and a
-  script's request keep the plain refusal (405). Open: the form itself is not kept across the sign-in (a short-lived copy
-  for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
-  given before the 14-day maximum.
+  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). A form the page sends itself (`X-Stay`, every Save
+  of the pages) sets no mark: its page stays with what was entered, says that it is not saved and opens the sign-in beside
+  it (`frontend/save.ts`). **A button's own address** (Clock in, Acknowledge, Start a task) only takes a form sent, so the
+  way back to it was an empty page (COR-1): the mark also holds the page the button was on (`sent_from`, this site's own
+  addresses only), and the person is taken there, or to the overview; an address of that kind typed or kept in the
+  browser opens the overview, while a poll, a dialog and a script's request keep the plain refusal (405). Open: a form
+  the browser sent itself is not kept across the sign-in (a short-lived copy for the same person, redrawn filled and
+  never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
   only from its own address; scripts are the project's files plus what carries the response's nonce (the import map,
   `core/templatetags/assets.py`); no inline script, no inline style (a monitoring widget's cell is a class,
@@ -7485,7 +7635,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
     that a value changed, and two equal digests mean "probably the same value"; whoever holds the key and the log can
     recover a short value (a phone number) by trying them all.
   - **The digest is stored, never shown.** `AuditLog.shown_changes` is the one place a stored value becomes text (the
-    activity log, and a record's History tab, which whoever may edit the record reads without the Activity log right),
+    activity log, and a record's History, which whoever may read the record reads without the Activity log right),
     and it never prints a digest: nobody types a guess, saves and compares it with a removed contact's. The database
     viewer masks `audit_log.changes` (`config/database.py`: cells, search, sort, filter and the CSV export), so the
     platform admin cannot either; a digest is read only with direct access to the database.
@@ -7628,6 +7778,27 @@ SCREENS = {
   the rest. The audit columns, a primary key, an uneditable column and the parent of a row list need nothing.
 - `extra_fields`: a form field that is not a column and fills none. `restore=no(why)`: a soft-deleted record the admin
   does not restore. `note`: a line the paths do not say.
+- `unread`, `unseen`: a column nothing reads, and one people type and no page shows, with the reason (below).
+
+**Every column has a reader and a page, or says why.** The map has two columns more, "Read by" and "Shown at", and
+`core.test_datamap` fails for a column with neither: a question somebody answers for nothing, or a limit the farm believes
+in and nothing follows (a system's largest biomass was typed and compared with nothing). `core/readers.py` reads the
+project's files once (Python by its syntax tree, the templates, the ingest's SQL; about four seconds idle) for who takes
+each column's value; the field's own line, the constraints, a record's checks of itself, forms, `screens.py`, the admin,
+migrations, tests and the lists of what the log compares are no readers. A name several tables share (`notes`, `status`)
+counts only in a file that names the table or reads it off something called so (`batch.notes`). A tab's read page shows
+every field of its form (The read page); words (a note, a street) need no other reader than the people who read them
+there, a number, a choice, a date or a tick does. What is missing is said in `Screen`:
+
+- `information(why)`: it looks like a rule or a figure and nothing works with it. The form then says "Information only:
+  nothing is worked out from it." beside the box, by itself (`core.crud.INFORMATION`): the declaration is the one place;
+- `machine(why)`: for the code or for whoever runs the server. `private(why)`: words only some may read;
+- `elsewhere(why)`: read or shown by a name made when the code runs, which no reading of the files finds: say where;
+- `given('XCK-7: ...')`: its reader is being built, with the item. The test asks for the entry to be removed as soon as
+  the reader is there, so none stays behind.
+
+What it cannot see: a column whose only use is to be drawn in a list counts as read (a system's status), and in a file that
+names two tables a shared name proves both.
 
 `core.test_datamap.DataMapTests` enforces it: a model with no create, edit, delete or read path, a column on no form
 with no reason, a form field that is no column, a declaration for what is not there or already covered, a declared
@@ -7943,8 +8114,11 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   names the formula modules' git blobs. `farm/tests/test_golden.py`: the recorder reproduces itself byte for byte and
   today's Python reproduces v1 bit for bit. v1 is never re-recorded silently; a version that changes results is v2,
   after the owner decides. `chemcore/tolerances.toml` holds the parity classes the Rust core will be held to.
-- *Formula 3 and golden v3* (`chemcore/golden/v3`, 480 KB; I1 and I2, owner amendment B5; **the application's since
-  2026-11-09**, `FORMULA_VERSION` 3). Every chemistry of a water starts from `chemistry.water_equilibria` (in Rust
+- *Formula 4 and golden v4* (`chemcore/golden/v4`; **the application's since 2026-11-19**, `FORMULA_VERSION` 4): formula 3
+  with another conversion of the pH in salt water, another ammonium constant and another basis to judge on (the water
+  chemistry section above says each with its source). `farm/tests/test_golden_v4.py` holds the core to it bit for bit.
+- *Formula 3 and golden v3* (`chemcore/golden/v3`, 480 KB; I1 and I2, owner amendment B5; the application's from
+  2026-11-09 to 2026-11-19, its fresh path still formula 4's). Every chemistry of a water starts from `chemistry.water_equilibria` (in Rust
   `fresh::water_equilibria`; the analysis, the chart, the dosing, the simulator, the small charts, the replay, the trail
   and a sample's NH₃ all take it), and every `Equilibria` says what it was worked out by: its `formula`, its
   `ionic_strength`, the `strength_source` (conductivity, hardness, salinity, alkalinity, seawater, none) and the
@@ -7975,7 +8149,7 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   8 950 µS/cm: a hard fresh RAS at 2000 to 3000 µS/cm stays quiet). Each says what to check. The thresholds are documented constants: no reference table holds per-water constants. The fresh path refuses an ionic strength above 0.5, the Davies limit
   (`DAVIES_MAX`; a sample's NH₃ then says why and shows nothing). The conductivity and the hardness are water parameters
   (cross review F8: only the compensated conductivity is read; the sensors' `conductivity_us_cm`, at the water's own
-  temperature, never). Formula 1 is still worked out exactly, by name only (`formula=1`: golden v1, `FORMULAS` = 1, 3),
+  temperature, never). Formula 1 is still worked out exactly, by name only (`formula=1`: golden v1, `FORMULAS` = 1, 3, 4),
   so a value shown before the switch can be reproduced; a test fails when an application module calls formula 1's
   `equilibria`. `chemcore/scripts/record_golden_v3.py` records golden v3 from the core (1 980 waters, each with formula
   1's and formula 3's constants and provenance, the CO₂, the NH₃ share and, from 5 ‰, log Ω at five pH, and the whole
@@ -8236,22 +8410,50 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 
 - `nav-boot.ts` sets the rail state before the first paint and owns the open/collapsed rule;
 - `shell.ts` the rail toggle, the rail as a sheet below 1024 px (opened from the bottom bar's More) and the popup menus;
+- `panel.ts` the side panel of a list (`?task=`, `?unit=`; `data-panel` with its Close link `data-panel-close`): it has the
+  focus when its page comes, Escape closes it, and closed the focus is back on its row;
 - `components.ts` the shared parts every tab uses through data attributes: the dialog
   (`data-modal`), inner tabs, upper-case inputs, row lists and check boxes that need another one
   (`data-requires`, the role matrix), GET forms that leave empty fields out of the address
   (`data-omit-empty`, the database viewer's filters), choices and rows that belong to another field's
   value (`data-depends-on`; a choice cleared because it no longer fits is a change too, so a chain such as
   site → location → batch fits itself all the way down), fields that render the form again with what was
-  entered (`data-refresh`, sent once per change however many fields it cleared; the dialog saves nothing while such a
-  redraw is on its way or was lost, draws only the last one asked for, and says above its buttons when the server did not
-  answer, the form kept as typed: `Modal.send`, `frontend/test/modal.browser.test.ts`),
+  entered (`data-refresh`, sent once per change however many fields it cleared; `redraw.ts`), a form of a page or a
+  dialog sent by the page itself (`save.ts`),
   link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
-  in a hidden tab opens the tab;
+  in a hidden tab opens the tab. A dialog opens with the focus on its first field (after a refused save on the wrong one,
+  on a touch screen only on that), never on Close, and with something entered in it Esc, Close and the backdrop ask before
+  they throw it away; a page with something entered in a form is left only after the browser has asked, except by that
+  form's own Cancel;
+- `save.ts` how a form is sent, in the dialog, on a page and in an island (`ServerForm`): the page sends it itself with the
+  header `X-Stay` and stays until the answer has come, so a network that breaks off before, during or after Save leaves
+  everything typed where it was. `core.middleware.StayMiddleware` answers such a form with the address to go to
+  (`X-Go-To`, 204) instead of a redirect, so the page it leads to is asked for once and still says its message. No
+  network, no answer (60 s; 10 minutes with a file), a server error, signed out, "not saved" because someone signed in
+  since (`X-Not-Saved`; the page's forms then carry the new `X-CSRFToken`) and any other refusal are said above the
+  form's buttons, and nothing is ever sent again by itself: the person presses Save again, and a form with the key of its
+  first sending or its record's version is recorded once. A refused form (422) is drawn in the form's place, another
+  form of the page and the chosen files kept. While it is out the form's fields are closed and "Saving…" stands beside
+  its buttons. Left to the browser: the frame's forms (theme, language, sign out) and the sign-in pages. The texts stand
+  on `dialog#modal` (`app_base.html`), in both looks (`core/tests_stay.py`, `frontend/test/savepage.browser.test.ts`,
+  `modal.browser.test.ts`, `recordform.browser.test.ts`);
+- `redraw.ts` a form that draws itself again when a field changes what it asks (`refresh_on`), one rule for both looks: the
+  form stays open while the draft is out; what is typed meanwhile goes into the same box of the new form (the same name and
+  words and, in a list, the row that holds what was sent for it), with the focus and the caret, or is said to be gone,
+  never put into another box; the last draft asked for is the one drawn, never under a finger or an open list of choices;
+  a press that ends the typing is the save and no draft starts under it; a press made while a draft is out waits and is
+  carried out once if the form still shows what was pressed for, else the form says to look and press again; after a
+  lost draft Save asks for the draft first;
 - `auth.ts` the show/hide password button;
+- `stale.ts` what a page says when what it shows is old: "Not updated since 14:32" or "Signed out, or no longer available"
+  above every polled part without words of its own (a question mark on a menu entry's number), a notice with the way back
+  in over the page once the person is signed out, and, on a page left open over midnight, when it was opened with a link
+  that loads it again (not on a wall and not on the monitoring grid, which draw themselves again). The texts stand on
+  `#page-old` (`app_base.html`; `frontend/test/stale.browser.test.ts`);
 - `poll.ts` the parts of a page the server renders again while it is in view (`data-poll`: the open
   conversation, the list of conversations, a menu entry's number), a GET form whose results the server
   draws again as it is filled in (`data-live`: its `data-live-part`s are swapped, its fields' errors put
-  under them, the address kept in step; the water calculator), a list that follows new rows
+  under them, the address kept in step, an answer that does not come said and asked for again; the water calculator), a list that follows new rows
   (`data-scroll-end`) and a text box sent with Enter (`data-submit-on-enter`). It is THE one polling
   implementation, and `watch(element)` is what other scripts import. A timed request carries `X-Poll: 1`, which the server
   does not count as use of the session (7-G9; a `poll:now`, a person's asking, is use). Nothing is asked before every module script
@@ -8301,7 +8503,10 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 - `date-input.ts` the shared date box (`input[data-date-input="day|moment"]`, `core.widgets.DayInput` and `MomentInput`, every
   form's date by default): what is typed is put `dd.mm.yyyy` and `dd.mm.yyyy HH:MM` when the box is left, in every language
   (owner rule; `6.11.2026 9:19` becomes `06.11.2026 09:19`), before a filter's autosubmit reads it; what is not a date stays as
-  typed for the server to refuse (docs/i18n.md).
+  typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
+  (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
+  the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
+  A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `announce.ts` what the monitoring wall says aloud: after each merge of the grid poll.ts sends `poll:merged` (what it replaced,
   inserted and removed); a card whose `data-state` got worse (ok, note, no recent data, warning, critical) is said in one of two
   live regions beside the grid (`#monitor-announce`, never inside the polled grid): a critical one assertively, the others
@@ -8517,8 +8722,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (`core/tests_formpanels.py`). In a real browser (`frontend/test/customforms.browser.test.ts`), every such page in three
   languages at 1440 and 390, CSP and axe on every tab; what the browser itself posts: a list's own form (its rows,
   management form, version, nothing of the record's), a one-button form, the experiment's Randomise, Save places and Add
-  factor (the pressed button's name and value: `ServerForm` sends a copy, as a switched-off button is not sent,
-  `frontend/test/serverform.browser.test.ts`), a draft refresh's marker, gone after a return from history; a row added,
+  factor (the pressed button's name and value, `frontend/test/serverform.browser.test.ts`), a draft of a form of its own; a row added,
   one primary contact. The browser
   tests run on props recorded from the test world; the Python tests (`unsaid`) are what link those props to the real
   pages. In CI (CI=1 or CI=true) a missing browser fails the browser tests instead of skipping them.
@@ -8744,18 +8948,13 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
   estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
   estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
-  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): the primary
+  field, for a page that is loaded whole). No draft starts while a press is on its way (`redraw.ts`): the primary
   button or a finger pressed on a submit button (pointerdown, before the focus leaves the field) or Enter in a field
   (not while composing) marks the form until the press's own click (a tap's comes after the touch ends) or Enter's keyup,
   with fallbacks (a pointer cancelled, a pointer released with no click within 300 ms, an Enter with no keyup within a
-  second); a draft held meanwhile is sent only if the press sent nothing. A Save pressed while a draft started earlier is
-  still loading wins too: its submit takes the draft's marker away, and Chrome and Firefox both send the save (the
-  browser test's server answers a draft two seconds late). Review 3's premise, that Gecko refuses a second submission
-  while the first loads, did not show in Firefox as Playwright drives it (WebDriver BiDi), so the press mark is hardening
-  that keeps a press from racing a draft in any engine, not a fix of a measured Firefox loss. While a draft loads only the
-  body's controls take no typing, never a submit button or Cancel, the submit stays on, and a polite status line after
-  the buttons says "Updating…" (a dialog's `updating`); they open again only when no draft load is pending: a page back
-  from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
+  second); a draft held meanwhile is sent only if the press sent nothing. The draft's answer is drawn in place
+  (`redrawn`); the page's other forms keep what was typed in them, and "Updating…" stands after the buttons meanwhile.
+  Esc stops a save; then an alert says it may already be recorded
   and to check the list before saving again (`stopped`: a dialog's, a record page's, and through `FormWords` every form
   of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
   sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`, and
@@ -8781,11 +8980,11 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (`core.tests_noop_edits` walks every edit page with a record in the test world, the few it cannot reach named with why), and a person's placement saved alone is logged on the person too.
   Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an
   entry on the record; there an own resend can still read as someone else's change, the safe side. The browser tests type and press as people do (typed keys, not a script's value; held
-  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
+  150 ms, dragged off the button, a tap in a phone's order), in Chrome and in Firefox,
   where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
   the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press
   mark, a held draft sent, a pointer cancelled, Enter's keyup and its one-second fallback, an Enter that composes, the
-  primary button, a new press not ended by an old fallback, `window.stop()`, the 300 ms of a released pointer) are each
+  primary button, a new press not ended by an old fallback, the 300 ms of a released pointer) are each
   pinned by a mutation that turns its subtest red. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:
@@ -9183,6 +9382,23 @@ shows the current tab, the charts' text size):
   recorded to the gram. **Things counted** (an item in units: doses, bottles) are shown as recorded, to their three
   decimals (`exact`): never rounded.
 
+### The read page
+
+Every tab has a read page (`<list>/<id>/view/`, `core.crud.DetailView`), in both looks, for whoever may read the tab:
+before it, a person with Read and without Edit saw what the list shows and nothing else (a site's night phone, a
+withdrawal's advice, a long note cut by the list). The list's title opens it for who may not edit (`core.listprops.opens`)
+and the form has "View" beside its buttons for who may. It is made from the tab's own form (`core/readable.py`), so a
+field a form gets is on it the same day and there is no second list of fields: the inner tabs are its parts, each field
+is its label and its stored value in the form's words, the row lists are tables, and the latest 20 changes stand below
+(`core.audit.about`, the seal's rules kept). An empty value is said ("–"), never left out. A private field
+(`private_fields`) says "Private text", as in the log, unless the tab names it in `read_private`: a site's and a
+supplier's contacts are there to be called, so their phone and e-mail are shown, as links that call and write. A tab
+says what else it needs: `read_first` (the part that stands first: a site's Contact), `read_words(obj)` (a value the form
+has no line for: a card template's layout) and `read_parts(request, obj)` (what the form does not show: a feeding
+protocol's table). An alarm's page shows its site's contacts by the same parts, to who may read the site. Six tabs with a
+read page of their own (documents, knowledge entries, reports, employees, leave requests, experiments) keep it.
+`core/tests_read_page.py` opens a record of every tab as a person with Read alone and requires every field of its form.
+
 ### Restoring
 
 A deleted record stays in the database. In `/admin/` (platform admin) every farm record type lists its
@@ -9221,7 +9437,7 @@ A tab is done only when all of this exists; the first three are enforced by `Tab
 6. The bugs found in the source in `docs/aquaculture-platform-bugs.md`.
 7. **The data map**: a tab's table comes from the code; run `manage.py data_map` and commit
    `docs/data-map.md` and `.json`. Whatever the tab's form leaves out of the model is said in `<app>/screens.py`
-   (Data map); `core.test_datamap` fails otherwise.
+   (Data map); `core.test_datamap` fails otherwise, and for a column nothing reads or no page shows.
 8. **Translatable text**: names, labels, help texts, choices and messages written with
    `gettext_lazy` / `{% trans %}`, `manage.py update_catalogs`, and the Turkish and Norwegian
    translations (`docs/i18n.md`); `TabTranslationTests` and the catalog tests in `core/test_catalogs.py`

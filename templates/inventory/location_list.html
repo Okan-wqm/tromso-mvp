@@ -34,7 +34,7 @@
     <tbody>
       {% for location in objects %}{% with on_hand=held|of:location.pk %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'inventory:storagelocation_edit' location.pk %}" data-modal>{{ location.name }}</a>{% else %}<span class="row-title">{{ location.name }}</span>{% endif %}<span class="row-sub">{{ location.code }}</span></td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'inventory:storagelocation_edit' location.pk %}" data-modal>{{ location.name }}</a>{% else %}<a class="row-title" href="{% url 'inventory:storagelocation_detail' location.pk %}" data-modal>{{ location.name }}</a>{% endif %}<span class="row-sub">{{ location.code }}</span></td>
         <td>{{ location.site.name }}</td>
         <td>{{ location.get_kind_display }}</td>
         <td>{{ location.feeder.name|default:"—" }}</td>

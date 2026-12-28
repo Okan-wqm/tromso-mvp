@@ -5,7 +5,7 @@ from core.crud import Resource
 from .feeding import views as feeding
 from .health import views as health
 from .harvest import views as harvest
-from .stock import opening, views as stock
+from .stock import opening, records, views as stock
 from .water import system_page, views as water
 
 app_name = 'farm'
@@ -13,12 +13,13 @@ app_name = 'farm'
 # The tabs' routes come from the tabs (core.crud.Resource): their list, form and delete pages and their
 # row lists (Feeding › Protocols and Assignments are tabs, under /operations/feeding/; Harvest › Harvest plan and
 # Production plans are tabs too, and Health events, whose void is here). Operations › Production units, Feeding ›
-# Meal board and Records, Water chemistry, Harvest › Harvested, Treatments and Sea-lice counts are read pages
+# Meal board and Records, Stock records, Water chemistry, Harvest › Harvested, Treatments and Sea-lice counts are read pages
 # with dialogs, not tabs: their routes are here, each under its menu entry's address so the menu marks it while
 # a dialog is open as a page (a unit's feeding dialog belongs to Production units, where its drawer offers it).
 urlpatterns = [route for tab in Resource.registry if tab.model._meta.app_label == app_name for route in tab.urls()]
 urlpatterns += [
     path('operations/units/', stock.production_units, name='production_units'),
+    path('operations/units/records/', records.stock_records, name='stock_records'),
     path('operations/units/new-batch/', stock.stock_input, name='stock_input'),
     *(path(f'operations/units/<uuid:pk>/{kind}/', stock.record_operation, {'kind': kind}, name=f'stock_{kind}')
       for kind in stock.OPERATIONS),

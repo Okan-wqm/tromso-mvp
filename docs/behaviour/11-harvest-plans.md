@@ -59,6 +59,9 @@ logistics (config/navigation.py:215-218).
   transfer" (farm/resources/harvest_plan.py:113-130).
 - **Planned against actual**: a done harvest's fish and kilos weighed, a done transport's fish and the book kilos that
   moved (farm/resources/harvest_plan.py:133-147).
+- **More planned than the facility takes**: when the facility has a capacity in tonnes a day, each open harvest plan of a day
+  with more planned for slaughter there says so on the list, and so does saving one; plans of the day without kilos are said.
+  Never refused (farm/harvest/read.py `day_loads`). Not walked.
 - **Recorded from a plan**, the dialog starts from it: on the planned day, or today when it is done before it; the
   plan's fish, facility, transport and vessel; the leg to the destination unit (farm/forms/stock.py:612-628, 735-739;
   farm/stock/views.py:550-551). A harvest recorded on another day or at another facility than planned is said, never

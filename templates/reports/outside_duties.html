@@ -45,7 +45,7 @@
           <td data-label="{% trans "Duty" %}"><span class="row-title">{{ duty.title }}</span></td>
           <td data-label="{% trans "Deadline" %}">{{ duty.deadline }}</td>
           <td data-label="{% trans "Channel" %}">{{ duty.channel }}</td>
-          <td data-label="{% trans "Whom it binds, by production form" %}"><ul class="plain">{% for form, who in duty.binds.items %}<li><strong>{{ form }}</strong>: {{ who }}</li>{% endfor %}</ul></td>
+          <td data-label="{% trans "Whom it binds, by production form" %}"><ul class="plain">{% for form, who in duty.bound %}<li><strong>{{ form }}</strong>: {{ who }}</li>{% endfor %}</ul></td>
           <td data-label="{% trans "Source" %}">{{ duty.basis }}{% if duty.source %} · <a href="{{ duty.source }}" rel="noopener noreferrer" target="_blank">{% trans "read it" %}</a>{% endif %}</td>
           <td data-label="{% trans "Not verified" %}">{{ duty.unverified|default:"—" }}</td>
         </tr>

@@ -80,7 +80,8 @@ class Farm:
     def weighing_sql(self, operation, batch, unit):
         # a weighing names how it was measured (farm.WeightSource): the seeded source a weighing without one takes
         return ("INSERT INTO stock_movements (operation_id, batch_id, unit_id, kind, count_delta, avg_weight_g, reason, "
-                "size_class, weight_source_id) VALUES (%s, %s, %s, 'weighing', 0, 60, '', '', %s)",
+                "size_class, status_before, status_reason_before, weight_source_id) "
+                "VALUES (%s, %s, %s, 'weighing', 0, 60, '', '', '', '', %s)",
                 [operation.pk, batch.pk, unit.pk, WeightSource.manual().pk])
 
 

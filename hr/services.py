@@ -9,22 +9,24 @@ demonstration's seed calls these functions, and the admin has no restore of such
 and every page, command or later caller runs the same one. Rule S of core/tests_data_access.py reads every production
 module for another writer. The person's form, the attendance form, the
 leave form and the plan's dialog only read what was typed."""
-from datetime import timedelta
+from datetime import timedelta, timezone as utc
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from core import audit, softdelete
-from core.confirmed import as_confirmed
+from core.confirmed import as_confirmed, unchanged
 from core.models import AuditLog
 from core.platform import correction_window_days, plan_batch_cells
+from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
-from . import leave, read, rules, scope, units
+from . import clock, leave, read, rules, scope, units
 from .models import (AttendanceRecord, Employee, LeaveRequest, LeaveType, Posting, SchedulingSettings,
                      ShiftAssignment)
 from .models.leave import LeaveStatus
@@ -32,7 +34,8 @@ from .placed import placements
 
 POSTING_FIELDS = ['production_department', 'office_department', 'title', 'valid_from', 'valid_until']
 # A person's own columns: what their form writes (`add_employee`, `change_employee`); the last day is `leave_company`'s.
-PERSON_FIELDS = ['employee_number', 'user', 'first_name', 'last_name', 'employment_type', 'joined_on']
+PERSON_FIELDS = ['employee_number', 'user', 'first_name', 'last_name', 'employment_type', 'joined_on',
+                 'working_time_group']
 
 
 EMPLOYEE_VERBS = ('hr.change_employee', 'hr.add_employee')
@@ -118,8 +121,20 @@ class PersonFirst:
 
 
 def punch_day(employee, moment):
-    """The day of a punch on the clock that governs it (hr.read.governing): the day the employment rule reads."""
-    return read.governing(employee, moment).day
+    """The day a clock-in belongs to for the employment rule (hr.read.presence_days). A stretch belongs to the day it starts,
+    so a clock-out is asked nothing: the night of a last day ends the morning after it, whoever writes the time."""
+    return read.presence_days(employee, [moment])[moment]
+
+
+def _punches_outside(employee, joined_on, left_on):
+    """Whether a clock-in of the person lies outside the employment (`punch_day`, asked of all of them at once). Only those
+    within two days of an end, or past it, can."""
+    near = Q(clock_in__lt=clock.start_of_day(joined_on + timedelta(days=2), utc.utc))
+    if left_on is not None:
+        near |= Q(clock_in__gte=clock.start_of_day(left_on - timedelta(days=1), utc.utc))
+    moments = AttendanceRecord.objects.filter(near, employee=employee).values_list('clock_in', flat=True)
+    return any(day < joined_on or (left_on is not None and day > left_on)
+               for day in read.presence_days(employee, moments).values())
 
 
 def employment_conflicts(employee, joined_on, left_on):
@@ -136,9 +151,7 @@ def employment_conflicts(employee, joined_on, left_on):
         if left_on is not None else held.none()
     if held.filter(first_day__lt=joined_on).exists() or late.exists():
         found.append(_('leave outside these days'))
-    punches = AttendanceRecord.objects.filter(employee=employee)
-    if any(punch_day(employee, record.clock_in) < joined_on
-           or (left_on is not None and punch_day(employee, record.clock_in) > left_on) for record in punches):
+    if _punches_outside(employee, joined_on, left_on):
         found.append(_('attendance outside these days'))
     if found:
         return ValidationError(_('%(person)s has %(records)s: correct them first.')
@@ -225,7 +238,7 @@ def change_employee(user, employee, values, placement=None):
         current = lock_person(employee.pk)
         _check_account(user, values.get('user', current.user), current.user)
         joined = values.get('joined_on', current.joined_on)
-        left = values.get('left_on', current.left_on)
+        left, joined_was = values.get('left_on', current.left_on), current.joined_on
         check_bounds(joined, left)
         if joined != current.joined_on:
             conflict = employment_conflicts(current, joined, left)
@@ -247,6 +260,8 @@ def change_employee(user, employee, values, placement=None):
             current.save()
             audit.record_update(user, current, before, _person_values(current),
                                 entity_type=audit.entity_type_of(Employee))
+        if joined != joined_was:
+            _align_placements(user, current, joined_was=joined_was)
         if left != current.left_on:
             current = leave_company(user, current, left)
         if placement is not None:
@@ -326,8 +341,8 @@ def move(user, employee, department, title, from_day):
 
 def leave_company(user, employee, on):
     """Sets the person's last day, `on` (None: they work here again, with no last day): `left_on`, and every placement ends
-    with it (a later one is deleted, one that runs past it is cut), as do the plans after it and the pending leave that
-    starts after it. Refused before the first day, and while approved leave or punches lie past it. The one writer of a
+    with it (a later one is deleted, one that runs past it is cut, and the one that ended on the last day before follows it
+    to the new one, or is open again), as do the plans after it and the pending leave that starts after it. Refused before the first day, and while approved leave or punches lie past it. The one writer of a
     last day, from the person form (`change_employee`) or any other caller. The account stays; deactivating it is the
     platform admin's choice."""
     _allowed(user, employee)
@@ -337,32 +352,49 @@ def leave_company(user, employee, on):
         conflict = employment_conflicts(employee, employee.joined_on, on)
         if conflict is not None:
             raise ValidationError({'left_on': conflict.messages})
-        before = _person_values(employee, ['left_on'])
+        before, left_was = _person_values(employee, ['left_on']), employee.left_on
         employee.left_on = on
         employee.updated_by = user
         employee.version += 1
         employee.save()
         audit.record_update(user, employee, before, _person_values(employee, ['left_on']),
                             entity_type=audit.entity_type_of(Employee))
-        _align_placements(user, employee)
+        _align_placements(user, employee, left_was=left_was)
         return employee
 
 
-def _align_placements(user, employee):
-    """Makes the placements agree with the person's last day: those that start after it are deleted, the one that runs
-    past it ends on it; the plans after it are removed and the pending leave that starts after it is cancelled. Nothing
-    is done for a person who has not left. A step of `leave_company`, inside its checked call."""
-    if employee.left_on is None:
-        return
+def _follow(posting, employee, joined_was, left_was):
+    """The first and last day of `posting` once the employment runs from `employee.joined_on` to `employee.left_on`: the
+    placement that began with the employment begins with it still, the one that ended with it ends with it (or is open
+    again), and none reaches outside it. (None, None): nothing of it is left."""
+    joined, left = employee.joined_on, employee.left_on
+    first = joined if joined_was is not None and posting.valid_from == joined_was else max(posting.valid_from, joined)
+    last = left if left_was is not None and posting.valid_until == left_was else posting.valid_until
+    if left is not None:
+        last = left if last is None else min(last, left)
+    return (None, None) if (last is not None and last < first) or (left is not None and first > left) else (first, last)
+
+
+def _align_placements(user, employee, joined_was=None, left_was=None):
+    """Makes the placements agree with the person's first and last day (`_follow`; `joined_was` and `left_was`: those days
+    as they were before a change, None for one that did not change or was not there): a person is placed on every day the
+    first and the last placement were made for. With a last day, the plans after it are removed and the pending leave that
+    starts after it is cancelled; a later or cleared last day brings none of it back (the page says so). Each step is
+    logged. A step of `change_employee`, `add_employee` and `leave_company`, inside their checked calls."""
+    moved = []
     for posting in Posting.objects.filter(employee=employee).order_by('valid_from'):
-        before = _values(posting)
-        if posting.valid_from > employee.left_on:
+        first, last = _follow(posting, employee, joined_was, left_was)
+        if first is None:
             posting.soft_delete(user)
             audit.record(user, AuditLog.Action.DELETE, posting, entity_type=audit.entity_type_of(Posting))
-        elif posting.valid_until is None or posting.valid_until > employee.left_on:
-            posting.valid_until = employee.left_on
-            _save(user, posting)
-            _log_change(user, posting, before)
+        elif (first, last) != (posting.valid_from, posting.valid_until):
+            moved.append((posting, _values(posting), first, last))
+    for posting, before, first, last in moved:
+        posting.valid_from, posting.valid_until = first, last
+        _save(user, posting)
+        _log_change(user, posting, before)
+    if employee.left_on is None:
+        return
     for plan in ShiftAssignment.objects.filter(employee=employee, day__gt=employee.left_on):
         plan.soft_delete(user)
         audit.record(user, AuditLog.Action.DELETE, plan, entity_type=audit.entity_type_of(ShiftAssignment))
@@ -385,24 +417,69 @@ PRIVATE_PLAN = ['note']
 
 def evaluate(employee, changes):
     """The findings of the rules for `employee` if `changes` ({day: Shift, None (off) or CLEAR}) were applied to the
-    plan: for the weeks the changed days fall in, with the neighbouring days read for the rest across a border. Nothing is
-    written."""
+    plan: about the changed days, in the weeks they fall in, with the neighbouring days read for the rest across a border.
+    Nothing is written."""
+    return evaluate_all({employee.pk: changes})[employee.pk]
+
+
+def evaluate_all(changes_of):
+    """`evaluate` for several people, {employee id: changes}: {employee id: findings}, in a fixed number of queries."""
     settings = SchedulingSettings.get()
-    first, last = min(changes) - timedelta(days=MARGIN), max(changes) + timedelta(days=MARGIN)
-    plan = {row.day: row.shift for row in ShiftAssignment.objects.filter(
-        employee=employee, day__range=(first, last)).select_related('shift')}
-    for day, shift in changes.items():
-        if shift is CLEAR:
-            plan.pop(day, None)
-        else:
-            plan[day] = shift
-    # each day on the clock, and with the holidays, of the site the person is placed on that day (read.planned_shifts)
-    placed = placements([employee.pk], first, last)[employee.pk]
-    planned = read.planned_shifts({day: shift for day, shift in plan.items() if shift is not None}, placed)
-    holidays = set(leave.holidays_on(leave.holiday_table([first], [last]), placed))
-    away = leave.approved_days([employee.pk], first, last).get(employee.pk, set())
-    weeks = {rules.monday(day) for day in changes}
-    return rules.findings(planned, away, holidays, settings, weeks, only=set(changes))
+    days = {day for changes in changes_of.values() for day in changes}
+    first, last = min(days) - timedelta(days=MARGIN), max(days) + timedelta(days=MARGIN)
+    plans = {pk: {} for pk in changes_of}
+    for row in ShiftAssignment.objects.filter(employee__in=list(plans), day__range=(first, last)).select_related('shift'):
+        plans[row.employee_id][row.day] = row.shift
+    groups = {person.pk: person.working_time_group for person in
+              Employee.objects.filter(pk__in=list(plans)).select_related('working_time_group')}
+    all_placed = placements(list(plans), first, last)
+    all_away = leave.approved_days(list(plans), first, last)
+    table = leave.holiday_table([first], [last + timedelta(days=1)])        # the day after: the evening before it counts
+    found = {}
+    for pk, changes in changes_of.items():
+        plan = plans[pk]
+        for day, shift in changes.items():
+            if shift is CLEAR:
+                plan.pop(day, None)
+            else:
+                plan[day] = shift
+        # each day on the clock, and with the holidays, of the site the person is placed on that day (read.planned_shifts)
+        placed = all_placed[pk]
+        planned = read.planned_shifts({day: shift for day, shift in plan.items() if shift is not None}, placed,
+                                      settings.holiday_eve_from)
+        found[pk] = rules.findings(planned, all_away.get(pk, set()), set(leave.holidays_on(table, placed)),
+                                   rules.limits_of(settings, groups.get(pk)),
+                                   {rules.monday(day) for day in changes}, only=set(changes))
+    return found
+
+
+SHIFT_TIMES = ('starts_at', 'ends_at', 'break_minutes')      # what a plan's hours, rest and overlaps are read from
+
+
+def shift_changed(before, shift):
+    """What a change of `shift` (as saved now; `before`: as it was) does to the plans that use it. A plan keeps no hours of
+    its own, so a new start, end or break would rewrite the hours of days already worked: refused, in words that give the
+    way, once a plan with the shift lies behind today. Otherwise the new rules the coming plans break by it, as (how many
+    planned days, the codes): said after the save, as a plan's own warnings are. The name, code, colour, grace and status
+    stay free. Asked inside the save's transaction (hr.resources.scheduling.ShiftResource)."""
+    changed = [name for name in SHIFT_TIMES if getattr(before, name) != getattr(shift, name)]
+    if not changed:
+        return 0, []
+    plans = ShiftAssignment.objects.filter(shift=shift)
+    today = site_today(None)
+    if plans.filter(day__lt=today).exists():
+        raise ValidationError({changed[0]: _(
+            'People have worked this shift: new times would change the hours of those days. Set this shift inactive, add a '
+            'new one with its own code and the new times, and plan the coming days on it.')})
+    was, now = {}, {}
+    for employee_id, day in plans.values_list('employee', 'day'):
+        was.setdefault(employee_id, {})[day] = before
+        now.setdefault(employee_id, {})[day] = shift
+    if not now:
+        return 0, []
+    earlier = {(pk, item.day, item.code) for pk, items in evaluate_all(was).items() for item in items}
+    broken = {(pk, item.day, item.code) for pk, items in evaluate_all(now).items() for item in items} - earlier
+    return len({(pk, day) for pk, day, _code in broken}), sorted({code for _pk, _day, code in broken})
 
 
 # The rights that write a cell of the schedule: setting a new one, changing one, clearing one.
@@ -427,6 +504,13 @@ def plan_shifts(user, cells, shift):
     the platform's number of cells in one call (core.platform.plan_batch_cells). Returns the warnings as
     [(employee, Finding)], which are also written into the audit rows."""
     return _plan(user, cells, shift, most=plan_batch_cells)[1]
+
+
+def clear_shifts(user, cells):
+    """Clears every cell, (employee, day), of a selection, as `plan_shifts` does with CLEAR. Returns how many had a plan: an
+    empty one has nothing to clear."""
+    _verb(user, PLAN_PERMISSIONS)
+    return len(_plan(user, cells, CLEAR, most=plan_batch_cells)[0])
 
 
 def clear_day(user, record, seen):
@@ -490,10 +574,11 @@ def _plan(user, cells, shift, note=KEEP, expected=WHATEVER, most=None, seen=None
                 changes = {day: value for day, value in changes.items() if day in existing}
                 if not changes:
                     continue
-            found = evaluate(employee, changes)
-            blocking += [(employee, item) for item in found if item.blocks]
-            warnings += [(employee, item) for item in found if not item.blocks]
             writes.append((employee, changes, existing))
+        judged = evaluate_all({employee.pk: changes for employee, changes, _existing in writes}) if writes else {}
+        for employee, _changes, _existing in writes:
+            blocking += [(employee, item) for item in judged[employee.pk] if item.blocks]
+            warnings += [(employee, item) for item in judged[employee.pk] if not item.blocks]
         if blocking:
             # One cell (its own dialog) is told the rule; several name the person and the day of each.
             raise ValidationError([rules.text(item) for _employee, item in blocking] if len(cells) == 1 else [
@@ -564,6 +649,13 @@ def own_record(user, employee):
     return employee.user_id is not None and employee.user_id == user.pk and not user.has_perm(scope.ALL)
 
 
+def may_read_note(user, record, may_change):
+    """Whether `user` reads the note of an attendance record or a plan: the person it is about, and whoever may change it
+    (`may_change`: by their role and their reach; their own record left out, own_record). Nobody else who sees the row: the
+    log hides these notes too."""
+    return record.employee.user_id == user.pk or (may_change and not own_record(user, record.employee))
+
+
 def _own(user, leave_request):
     return leave_request.employee.user_id is not None and leave_request.employee.user_id == user.pk
 
@@ -575,26 +667,30 @@ def check_days(first_day, last_day):
 
 
 def _check_leave(employee, leave_type, first_day, last_day, exclude=None):
-    """What a request for these days must keep, with the person's row locked: the days inside the employment, at least one
-    day charged, and the type's yearly allowance (the other requests of the year, `exclude` left out)."""
+    """What a request for these days must keep, with the person's row locked: the days inside the employment, the type's
+    yearly allowance (the other requests of the year, `exclude` left out), and, for a type that has one, a day charged or a
+    planned shift to be away from."""
     check_days(first_day, last_day)
     if leave_type.status != LeaveType.Status.ACTIVE:
         raise ValidationError({'leave_type': _('This leave type is no longer offered.')})
     check_employed(employee, first_day, last_day)
     # each day by the holidays of the site the person is placed on that day (hr.leave.holidays_on)
     charged = leave.charged_by_year(first_day, last_day, placements([employee.pk], first_day, last_day)[employee.pk])
-    if not charged:
+    if not charged and leave_type.annual_days is not None and not ShiftAssignment.objects.filter(
+            employee=employee, day__range=(first_day, last_day), shift__isnull=False).exists():
+        # Of a yearly allowance such a request would take nothing and mean nothing. A person who falls ill for a weekend
+        # shift is away all the same: that request stands, charged 0 days, and nobody is told they are on duty.
         raise ValidationError({'last_day': _('These days are all weekends or holidays: nothing would be charged.')})
     if leave_type.annual_days is not None:
         for year, days in charged.items():
-            used = leave.used(employee, leave_type, year, exclude=exclude)
-            if used + days > leave_type.annual_days:
+            used, most = leave.used(employee, leave_type, year, exclude=exclude), leave.allowed(employee, leave_type, year)
+            if used + days > most:
                 # The days as the Leave types list shows an allowance (floatformat -2, in the reader's language: 2,50 in
                 # Norwegian), never a Decimal's own text (2.50 in every language).
                 raise ValidationError({'leave_type': _('This is %(days)s days of %(kind)s in %(year)s and %(left)s are '
                                                        'left.') % {'days': floatformat(days, '-2'), 'kind': leave_type.name,
                                                                    'year': year,
-                                                                   'left': floatformat(leave_type.annual_days - used, '-2')}})
+                                                                   'left': floatformat(most - used, '-2')}})
 
 
 def file_leave(user, employee, leave_type, first_day, last_day, reason=''):
@@ -695,20 +791,24 @@ def _leave_today(leave_request):
 
 
 def past_correction(leave_request, today=None):
-    """The refusal of a correction to a leave whose last day lies more than the platform's correction window behind
-    today (core.platform, the platform owner's setting), or None."""
+    """The refusal of a correction to a leave settled more than the platform's correction window before today
+    (core.platform, the platform owner's setting), or None. A leave is settled on its last day, or on the day it was
+    granted when that came later: a sick leave typed in March for January is a mistake just made, and it can be put right."""
     today = today or _leave_today(leave_request)
     window = correction_window_days()
-    if (today - leave_request.last_day).days > window:
-        return ValidationError(_('This leave ended on %(day)s, more than %(days)s days ago: it can no longer be '
-                                 'corrected.') % {'day': date_format(leave_request.last_day), 'days': window})
+    settled = max(leave_request.last_day, timezone.localdate(leave_request.decided_at, zone_of(None))
+                  if leave_request.decided_at is not None else leave_request.last_day)
+    if (today - settled).days > window:
+        return ValidationError(_('This leave ended on %(day)s, and its end and its approval are both more than %(days)s days '
+                                 'ago: it can no longer be corrected.')
+                               % {'day': date_format(leave_request.last_day), 'days': window})
     return None
 
 
 def can_correct(user, leave_request, today=None, decider=None):
     """Whether `user` may shorten or cancel an approved request that has begun: a decider only, never the person (the
     days are history now; a lead or HR puts them right when the person came back early or never went), and only within
-    the correction window after its last day."""
+    the correction window (`past_correction`)."""
     return (leave_request.status == LeaveStatus.APPROVED and _decider(user, leave_request, decider)
             and past_correction(leave_request, today) is None)
 
@@ -741,10 +841,18 @@ def _lock(leave_request):
         pk=leave_request.pk)
 
 
-def decide_leave(user, leave_request, approve, note=''):
+def _check_seen(seen, current):
+    """Refuses an answer given to a request that changed since the dialog showed it (`seen`, the version it carried)."""
+    if seen is not None and not unchanged(seen, current):
+        raise ValidationError(_('This request was changed while you were looking at it, so nothing was decided: look at '
+                                'its days again and decide.'))
+
+
+def decide_leave(user, leave_request, approve, note='', seen=None):
     """Approves or rejects a pending request, with the decider and the time. Refused (nothing changes, nothing is logged)
     for someone who may not decide it and for the person's own request (PermissionDenied), and, said, for one that is
-    no longer pending (AlreadyDecided: a second press, review D5-1)."""
+    no longer pending (AlreadyDecided: a second press, review D5-1) and, last and under the lock, for one changed since the
+    decision's dialog showed it (`seen`, the version it carried): its new days are nobody's decision yet."""
     _verb(user, (scope.LEAVE_DECIDER,))        # only a decider holds it (_decider); the request is read after
     note = (note or '').strip()
     if len(note) > LeaveRequest._meta.get_field('decision_note').max_length:
@@ -752,6 +860,7 @@ def decide_leave(user, leave_request, approve, note=''):
     with transaction.atomic():
         current = _lock(leave_request)
         check_decidable(user, current, approve)
+        _check_seen(seen, current)
         if approve:
             lock_employed(current.employee, current.first_day, current.last_day)
         before = _leave_values(current)
@@ -765,12 +874,14 @@ def decide_leave(user, leave_request, approve, note=''):
         return current
 
 
-def cancel_leave(user, leave_request):
-    """Cancels a request (the person's, or a decider's): the days are free again for another request."""
+def cancel_leave(user, leave_request, seen=None):
+    """Cancels a request (the person's, or a decider's): the days are free again for another request. `seen`: as in
+    `decide_leave`."""
     with transaction.atomic():
         current = _lock(leave_request)
         if not can_cancel(user, current):
             _refuse_correction(user, current)
+        _check_seen(seen, current)
         before = _leave_values(current)
         current.status = LeaveStatus.CANCELLED
         current.updated_by, current.version = user, current.version + 1
@@ -937,8 +1048,7 @@ def enter_presence(user, employee, clock_in_at, clock_out_at, note):
     check_times(clock_in_at, clock_out_at)
     note = _note(note, True)
     with transaction.atomic():
-        employee = lock_employed(employee, punch_day(employee, clock_in_at),
-                                 punch_day(employee, clock_out_at) if clock_out_at is not None else None)
+        employee = lock_employed(employee, punch_day(employee, clock_in_at))
         record = AttendanceRecord(employee=employee, clock_in=clock_in_at, clock_out=clock_out_at,
                                   via=AttendanceRecord.Via.ENTERED, note=note, created_by=user, updated_by=user)
         _save_punch(user, record, True)
@@ -960,8 +1070,7 @@ def correct_presence(user, record, clock_in_at, clock_out_at, note):
         check_times(clock_in_at, clock_out_at)
         typed = clock_in_at != current.clock_in or clock_out_at != current.clock_out
         note = _note(note, typed or current.via == AttendanceRecord.Via.ENTERED)
-        check_employed(employee, punch_day(employee, clock_in_at),
-                       punch_day(employee, clock_out_at) if clock_out_at is not None else None)
+        check_employed(employee, punch_day(employee, clock_in_at))
         before = _punch_values(current)
         current.clock_in, current.clock_out, current.note = clock_in_at, clock_out_at, note
         if typed:

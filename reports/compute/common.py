@@ -14,6 +14,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import sealing
+from farm import organisation
 from farm.stock.dates import shown_date
 
 FORMAT_VERSION = 1
@@ -127,13 +128,22 @@ def taken_over(lines, units, batches, warnings):
 
 def identity(site, problems):
     """The site as the authority knows it; what is missing goes into `problems`."""
-    organisation = site.organisation_number      # nine digits or empty: the database holds it
-    if not organisation:
+    number = site.organisation_number            # nine digits or empty: the database holds it
+    if not number:
         note(problems, _('%(site)s has no organisation number (Facility › Sites, its Reports tab).') % {'site': site})
+    else:
+        number_fits(number, _('Correct it on %(site)s (Facility › Sites, its Reports tab).') % {'site': site}, problems)
     if site.lokalitetsnummer is None:
         note(problems, _('%(site)s has no lokalitetsnummer (Facility › Sites).') % {'site': site})
-    return {'organisation_number': organisation or None, 'lokalitetsnummer': site.lokalitetsnummer,
+    return {'organisation_number': number or None, 'lokalitetsnummer': site.lokalitetsnummer,
             'site': site.name, 'site_code': site.code}
+
+
+def number_fits(number, where, problems):
+    """An organisation number stored before its check digit was asked (LAW-24) keeps the report from being filed under a
+    number nobody has; `where`: the sentence that says where to correct it."""
+    if not organisation.fits(number):
+        note(problems, f'{organisation.wrong(number)} {where}')
 
 
 def species_code(species, problems):

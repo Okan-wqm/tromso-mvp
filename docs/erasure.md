@@ -283,7 +283,7 @@ Decided with the conversion (the owner, 2026-11-10), so that the log still says 
 |---|---|
 | Who did what, when (`user_name`, the record's label, the action) | The log's purpose. A user account is deactivated, never deleted, so its name stays on its history. |
 | A contact's name, role and primary flag | The row says whose contact details changed and who the contact was. A remaining item for the DPO: if a name must leave the log, that is a new decision; nothing here removes it. |
-| A site's Site manager, a report's Contact person | Names: who ran the site when; the filed copy of a report keeps its contact by law. |
+| A site's Site manager, a report's Contact person | Names: who ran the site when; the filed copy of a report is evidence of what was told and keeps its contact (the farm's choice: no rule that asks for the contact was found, LAW-22). |
 | A supplier's name, organisation number and address | A company's data, public register data also for a sole trader; the name is the record's label. |
 | A user account's e-mail address | Kept, with the reason (this closes F-050): a changed account address is how an account is taken over by a password link, and the new address is the evidence. The account is never deleted, so `auth_user` keeps the address in any case; hiding it in the log would erase nothing. |
 | A user account's name, username and roles | `user_name` is the log. |
@@ -293,8 +293,10 @@ Decided with the conversion (the owner, 2026-11-10), so that the log still says 
 | Every version of the rows a production plan reads as they were (`core_row_versions`: the feeding protocols, their tables and assignments, the temperature profiles, their points and assignments, the planned harvests and transports, the handling rules) | What a row was is what a plan from a past start reads (README, Row versions), so a version is never changed or deleted, and the app may not write the table. These tables hold no person's own words: a test refuses keeping a table whose tab declares private fields (`core/tests_versions.py`). Their free text (a protocol's or a plan's notes, a cancellation's reason, a vessel's name) is the farm's working text and stays in every version; erasing one from them would be a new decision, taken by the owner with the DPO, and done as the platform admin's command, not here. |
 
 Also outside this procedure: **a filed report** (`regulatory_report_snapshots`), a copy of what was told to the
-authority with the contact as filed, append-only by a trigger and kept as the law on the report requires (the DPO
-decides for how long); and the **database viewer**, which shows the tables as they are until they are erased as above.
+authority with the contact as filed, append-only by a trigger. That it keeps the contact is this product's choice, as evidence
+of what was told: no rule that asks for it was found (law check LAW-22). The operating journal is kept four years
+(akvakulturdriftsforskriften § 10) and the medicine record five (regulation (EU) 2019/6 art. 108); how long a filing is kept is
+the DPO's to decide; and the **database viewer**, which shows the tables as they are until they are erased as above.
 
 ## Checks
 

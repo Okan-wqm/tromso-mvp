@@ -10,16 +10,32 @@
 #     (burst 5), then 429; reading the pages is not counted. There is no lockout and no second factor in the application
 #     (docs/ops/access.md): the limit and the network in front are what slow a password guesser
 #   - Django's admin (/admin/) only from PROXY_ADMIN_ALLOW (one address range, or `all`); 403 from anywhere else
-#   - the access log leaves out the one-time key of a password mail's link, and the error log of that path holds
-#     critical lines only (they would quote the request with its key)
-#   - a request body of 8 MB at most, 25 MB for the library (it takes a PDF of 20 MB, KNOWLEDGE_MAX_FILE_BYTES), which
-#     goes on to gunicorn unbuffered: the proxy never holds an upload in its memory
+#   - a path with a dot segment is refused (400): the rules here and the application must read one and the same path. A
+#     browser resolves such segments before it asks; dots in what is searched for are let through
+#   - the logs keep no words a person typed and no key: the access log holds the path without its query ("?..." where there
+#     was one: a search is in it) and without the one-time key of a password mail's link. The error log holds critical
+#     lines only, such as a full disk: nginx quotes the whole request, and the page before it, in every line of it. What the
+#     lesser lines said is in the access log: the status, and after "web=" the web server's own status and seconds ("-"
+#     where the proxy answered itself: 400, 403, 413, 429; 502 it was not there, 504 it did not answer in time)
+#   - a request body of 3 MB at most (Django reads 2.5 MB of a form), 25 MB for the library (it takes a PDF of 20 MB,
+#     KNOWLEDGE_MAX_FILE_BYTES). The proxy takes every body in whole before the web server sees any of it: gunicorn has
+#     twelve threads, and one that waits for a slow connection serves nobody. An answer is taken off gunicorn whole too, up
+#     to proxy_max_temp_file_size, however slowly its reader takes it
+#   - what one address may have under way: 20 forms and 4 library uploads being sent, then 429 with words. The spaces they
+#     wait in (compose's tmpfs, a size each: bodies, library downloads, pages) hold what one address may send, and never
+#     each other's
+#   - a connection silent for 30 s is let go. There is no least speed: a phone on a poor link that gets anything at all
+#     through every 30 s is waited for (the page itself gives an upload ten minutes, frontend/save.ts: 10 MB at 140 kbit/s)
 #   - the client's address: behind Cloudflare Tunnel the proxy believes PROXY_REAL_IP_HEADER (CF-Connecting-IP) from
 #     PROXY_REAL_IP_FROM only (the front network, EDGE_SUBNET); otherwise the connection's own address
 
 server_tokens off;
-client_max_body_size 8m;
+error_log /dev/stderr crit;
+client_max_body_size 3m;
 client_body_buffer_size 64k;
+client_header_timeout 30s;
+client_body_timeout 30s;
+proxy_max_temp_file_size 16m;
 charset utf-8;
 
 real_ip_header ${PROXY_REAL_IP_HEADER};
@@ -33,14 +49,33 @@ map $request_method $signin_key {
 }
 limit_req_zone $signin_key zone=signin:10m rate=${PROXY_SIGNIN_PER_MINUTE}r/m;
 limit_req_status 429;
-limit_req_log_level warn;
 
-map $request_uri $loggable_uri {
+# Requests with a body, by address: one that only reads has an empty key and is not counted. Behind Cloudflare Tunnel the
+# address is the person's (PROXY_REAL_IP_*); people who share one public address share the numbers.
+map "$request_method:$content_length:$http_transfer_encoding" $sending_key {
+    "~^(GET|HEAD):0?:$" "";
+    default $binary_remote_addr;
+}
+limit_conn_zone $sending_key zone=sending:5m;
+limit_conn_zone $sending_key zone=uploads:5m;
+limit_conn_status 429;
+limit_conn sending 20;
+
+# The words of a form refused for it: the form stays open with what was typed and shows them (frontend/save.ts). In the
+# language of the page's cookie, else the browser's.
+map "$cookie_django_language$http_accept_language" $busy_words {
+    "~^n[bno]" "For mange skjemaer eller filer sendes fra nettverket ditt akkurat nå. Vent til en av dem er ferdig, og lagre på nytt.";
+    "~^tr" "Şu anda ağınızdan çok fazla form veya dosya gönderiliyor. Biri bitene kadar bekleyin, sonra yeniden kaydedin.";
+    default "Too many forms or files are being sent from your network just now. Wait until one of them is done, then save again.";
+}
+
+map $request_uri $loggable_path {
     "~^(?<kept>/accounts/reset/[^/]+/)[^/?]+" "${kept}removed/";
+    "~^(?<asked>[^?]*)\?" "${asked}?...";
     default $request_uri;
 }
-log_format farm '$remote_addr [$time_iso8601] "$request_method $loggable_uri $server_protocol" $status '
-                '$body_bytes_sent $request_time "$http_user_agent"';
+log_format farm '$remote_addr [$time_iso8601] "$request_method $loggable_path $server_protocol" $status '
+                '$body_bytes_sent $request_time web=$upstream_status/$upstream_response_time "$http_user_agent"';
 
 map $uri $static_cache_control {
     "~\.[0-9a-f]{12}\.[A-Za-z0-9]+$" "public, max-age=31536000, immutable";
@@ -81,6 +116,8 @@ server {
 
     set $farm_web http://web:8000;
 
+    if ($request_uri ~* "^[^?]*(/|%2f)(\.|%2e)(\.|%2e)?(/|%2f|[?#]|$)") { return 400; }
+
     # Compressed: the static files only. A page holding a secret (a form's token) is never compressed (BREACH).
     location /static/ {
         alias /srv/static/;
@@ -112,7 +149,6 @@ server {
     }
     location /accounts/reset/ {
         limit_req zone=signin burst=5 nodelay;
-        error_log /dev/stderr crit;
         include /etc/nginx/conf.d/farm-proxy.inc;
     }
 
@@ -125,15 +161,25 @@ server {
         include /etc/nginx/conf.d/farm-proxy.inc;
     }
 
-    # The library's uploads: up to 25 MB, streamed to gunicorn as they arrive.
+    # The library's PDFs: larger uploads, few at a time, and downloads that wait for their reader in a space of their own.
     location /knowledge/library/ {
         client_max_body_size 25m;
-        proxy_request_buffering off;
+        limit_conn uploads 4;
+        proxy_temp_path /var/cache/nginx/library_temp;
+        proxy_max_temp_file_size 24m;
+        error_page 429 @busy;
         include /etc/nginx/conf.d/farm-proxy.inc;
     }
 
     location / {
+        error_page 429 @busy;
         include /etc/nginx/conf.d/farm-proxy.inc;
+    }
+
+    location @busy {
+        default_type text/html;
+        add_header X-Content-Type-Options nosniff always;
+        return 429 "<!doctype html><title>429</title><main><h1>$busy_words</h1></main>\n";
     }
 }
 

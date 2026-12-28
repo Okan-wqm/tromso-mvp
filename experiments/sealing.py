@@ -181,6 +181,23 @@ def load(user):
                           team=team, granted=granted, barred=barred)
 
 
+def kept_out(experiment, model, users):
+    """The `users` who do not see a record of `model` that lies in a cell of `experiment`: whether it has started or not, so
+    it can be said before it starts. The rule is the one the activity log's stamps are read by (core.audit): the work is
+    hidden from them for a part the record is sealed with, and they are no overseer reading a farm fact."""
+    if experiment.audience not in barred_audiences(False):
+        return []
+    parts, shown_to_overseers = sealing.stamp_parts(model), sealing.stamp_shows_overseer(model)
+    found = []
+    for user in users:
+        with sealing.as_viewer(user):
+            reached = sealing.reach()
+        if (not (reached.oversee and shown_to_overseers)
+                and any(str(experiment.pk) in reached.hidden.get(part, ()) for part in parts)):
+            found.append(user)
+    return found
+
+
 def _uuid(value):
     try:
         uuid.UUID(str(value))

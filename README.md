@@ -5194,8 +5194,9 @@ recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks
 **People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
 that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
 ("Do not see it"); so does starting a trial, replacing a tank of it or closing who may read it, for the tasks already there
-(`tasks.read.reaching`, `out_of_sight_at`). Placing a draft's tanks says nothing, because a draft seals nothing (When sealing
-starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
+(`tasks.read.reaching`, `out_of_sight_at`). The Start dialog says it ahead as well, before the start that cannot be taken
+back, and logs nothing (`tasks.read.lying_on`, `experiments.sealing.kept_out`). Placing a draft's tanks says nothing, because
+a draft seals nothing (When sealing starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
 longer read tasks at all; "Nobody" is said when no one is left who does both.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
@@ -6199,16 +6200,24 @@ signed-in person with the Library's read permission, for a live document, `priva
 removing the file (the File tab's **Remove the file**) deletes the old one from the storage once the change is
 committed (a rolled-back save keeps it); a deleted document keeps its file and text, for a restore. Django
 streams a large upload to a temporary file before the form can refuse it, so the web server in front must cap
-a request's body too (e.g. nginx `client_max_body_size 25m`).
+a request's body too (the stack's does, `deploy/proxy`: 25 MB for the library, 3 MB for every other form).
 
-**Its text** is read when a new file is saved (`Document.save`, `knowledge/extraction.py`, pypdf): page by page
+**Its text** is read when a new file is saved (`knowledge/extraction.py`, pypdf in `knowledge/pdftext.py`): page by page
 into `document_pages` (the page's number and, when the PDF labels its pages as the journal does, its printed
 number, so a citation can say "p. 237"), normalised to NFKC (the ligatures of PDFs, "ﬁ", read as "fi"; "CO₂" as
 "CO2") but for raised digits and fractions ("10⁶ cells" is not "106 cells"), and without control characters. The outcome is on the document: **Text found** (with the page count),
 **No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet;
 (a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
-password is read, with `cryptography`). The PDF is kept whatever the outcome. The reading runs in the request
-(fine for the MVP's articles; a worker with a time limit is the place for it when books and scans come).
+password is read, with `cryptography`; one over a limit). The PDF is kept whatever the outcome.
+
+*Limits of the reading* (`KNOWLEDGE_READ_*` in `config/settings.py`): 2,000 pages, 10 million characters, 60 seconds, 512 MB.
+How much work a PDF is cannot be told from its size, and the person's request waits for it. It is read in a process of its
+own, which is ended when its time is up, knows none of the server's settings or secrets, and gives way to the server's own
+work (`nice`; the first to go when memory runs out). It is read once, when nothing else in the form is wrong and before the
+save's transaction opens. Over a limit nothing of the text is kept, never a part of it, and the document says which limit it
+was and that smaller files can be read, in the reader's language (`extraction.said`). Measured on one processor: a book of
+2,000 full pages (8.8 million characters) read in 9 s and saved in 5 s more; the largest text the limits allow, every word
+a new one, saved in 10 s.
 
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
@@ -9687,7 +9696,9 @@ their own, see Alarms).
   and the sign-in page. Setting the password does not sign in. Between opening the link and saving the password the
   token is in the person's session row, and the link's address is in the access log of whatever stands in front of
   Django: Django's design. With DEBUG off the session cookie travels over https only (Starting a production server),
-  and the production proxy leaves the link's key out of its access log (`deploy/proxy`).
+  and the production proxy leaves the link's key out of its access log, as it does every query, so what a person searched
+  for is in none of its lines; its error log holds critical lines only, since nginx quotes the whole request in them
+  (`deploy/proxy`, `core/tests_deploy.py`).
 - **The link starts with `PUBLIC_BASE_URL`**, never with the Host header of the request that caused the mail.
 - **The text** is plain text (`templates/mail/`), in English, Norwegian bokmål and Turkish: in the language saved on
   the recipient's account (the admin chooses it on the user form), otherwise the language of whoever caused the mail.
@@ -9892,6 +9903,14 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - `CSRF_TRUSTED_ORIGINS` from `DJANGO_CSRF_TRUSTED_ORIGINS` (comma separated) or the public address; each https
   (core.E008);
 - the Content-Security-Policy is the same as a development server's;
+- a slow or unfinished connection holds no thread of the web server, which has twelve (`deploy/proxy`, held by
+  `core/tests_deploy.py` and the stack's smoke test): the proxy takes every form and upload in whole before gunicorn sees
+  any of it, and takes an answer off gunicorn whole however slowly its reader takes it. One address may have 20 forms and 4
+  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
+  silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
+  waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
+  Bodies, library downloads and pages wait in spaces of their own in the proxy's memory (160, 128 and 64 MB): with more than
+  about six downloads of a 20 MB PDF taken slowly at once, the next one is cut short and the browser says it failed;
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).
@@ -10090,7 +10109,7 @@ runs the server:
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
 | `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
 | `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; lower case in the person's language |
-| `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
+| `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`, its process `pdftext.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
 | `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
@@ -10763,7 +10782,7 @@ most that fit in 64 KiB, on a thread with a small stack.
   that removes it.
 
 **One adapter per library.** A library other than the framework is called from one module, so an upgrade or a replacement
-touches one place and its tests: `pypdf` only in `knowledge/extraction.py` (reading a PDF's text), Babel only in
+touches one place and its tests: `pypdf` only in `knowledge/pdftext.py` (reading a PDF's text), Babel only in
 `core/catalogs.py` (the translation catalogs), `psycopg` directly (beyond Django's database backend) only in
 `sensors/management/commands/sensors_ingest_role.py` (the ingest role's SQL, quoted by `psycopg.sql`); `cryptography` is
 imported by nothing of ours (pypdf uses it for encrypted PDFs). Tests may import a library to build their inputs (a PDF, a

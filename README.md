@@ -6853,6 +6853,15 @@ built by reading the source platform's HR service and listing what was wrong wit
 The team lead is the **Manager** of a production department (chosen on the production department's form, shown in its
 list and logged) or of an office department, plus a role with the HR areas. The Manager field has no other effect.
 
+**Who names a manager** (`hr.scope.names_managers`): only a holder of Everyone on Employees, for both kinds of department,
+because whoever is named sees the department's people, their leave and their attendance. The same for what an existing office
+department stands under. Anyone else who may write departments creates them without a manager and edits them with the manager
+left as it is; the field says why, and the role matrix says it under both areas. A department they bring back in the admin
+(with its site too) comes without its manager, logged and said (`AuditedModel.withheld_on_restore`). So the job of setting up
+departments whole takes Production departments (or Departments) with Create and Edit **and** Everyone on Employees. On a new
+farm that is the platform admin (`createsuperuser`); neither starting role of `hr_roles` writes departments. The order: the
+site, the departments, the accounts with their roles, the manager on each department, then the people and their placement.
+
 ### Departments (`/hr/departments/`)
 
 The office departments (created, edited and deleted here; the production departments are the farm's, under Production).
@@ -7181,9 +7190,8 @@ the team list filtered on Not placed.
 on the record's own day (`hr.scope.by_day`: a plan, a punch, a leave request), so a person who moved leaves their old records with
 the old manager on every verb; the week names the department and the clock of the first day the viewer reaches, and its findings
 are worked out from the days the viewer reaches only. A lead does not plan or write their own attendance (Everyone may). The
-Manager of a production department is chosen by those who administer HR (`hr.change_officedepartment` or Everyone); the manager
-of an office department, the parent of an existing one and the account of an employee by holders of Everyone only, because they
-decide whose rows and whose private words a person reaches. A pending request carries no decider and a
+manager of a department, production or office, the parent of an existing office department and the account of an employee are chosen
+by holders of Everyone only, because they decide whose rows and whose private words a person reaches. A pending request carries no decider and a
 hand-entered note has words, as database checks; a decision note over 500 characters is an error on the page.
 
 ### Production › Team (`/production/team/`): the production people, and Company › HR left with the office's

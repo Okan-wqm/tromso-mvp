@@ -57,3 +57,7 @@ class OfficeDepartment(CodedMixin, TreeMixin, AuditedModel):
                                    name='chk_office_departments_status'),
         ]
         indexes = [models.Index(fields=['status'])]
+
+    def withheld_on_restore(self, user):
+        from .. import scope                    # scope reads the models
+        return scope.withheld_from(user, self)

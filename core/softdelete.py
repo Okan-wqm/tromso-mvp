@@ -413,7 +413,8 @@ def restore(record, user):
     logged. A link the delete cleared (SET_NULL) stays cleared, what it pointed at not kept (F-036), but for the links
     their model names (AuditedModel.relinked_on_restore: a unit's system, behaviour catalogue 2-G9): the delete kept
     those (DetachedLink) and the restore puts them back (`_relink`), each logged, but one changed since, which stays as
-    it is; one of a record the person may not see is refused to them, unnamed (`reaches_hidden`), and kept. Returns
+    it is; one of a record the person may not see is refused to them, unnamed (`reaches_hidden`), and kept. A link the
+    person may not give does not come back by them (AuditedModel.withheld_on_restore: a department's manager). Returns
     what was not put back, and why, in the reader's language (the admin's action shows it)."""
     model = type(record)
     with transaction.atomic():
@@ -451,7 +452,11 @@ def restore(record, user):
                 if isinstance(target, AuditedModel) and target.is_deleted and (type(target), target.pk) not in coming:
                     raise ValidationError(_('%(field)s “%(record)s” is deleted.'),
                                           params={'field': capfirst(link.verbose_name), 'record': target})
+        withheld = []
         for item in records:
+            for name, why in item.withheld_on_restore(user).items():
+                withheld.append((item, item._meta.get_field(name), getattr(item, name), why))
+                setattr(item, name, None)
             item.is_deleted, item.deleted_at, item.deleted_by = False, None, None
             item.updated_by = user
             item.version += 1
@@ -472,8 +477,14 @@ def restore(record, user):
             item.clean_fields()
             item.clean()       # the model's own rules, with everything that comes back live again
             audit.record(user, AuditLog.Action.RESTORE, item)
-        coming_back = {(item._meta.label_lower, str(item.pk)): item for item in records}
         notes, used = [], []
+        for item, link, was, why in withheld:
+            with audit.source_language():
+                audit.record(user, AuditLog.Action.UPDATE, item, {str(capfirst(link.verbose_name)): [str(was), None]})
+            notes.append(_('%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. %(why)s') % {
+                'kind': capfirst(item._meta.verbose_name), 'record': item, 'field': str(link.verbose_name).lower(),
+                'was': was, 'why': why})
+        coming_back = {(item._meta.label_lower, str(item.pk)): item for item in records}
         for each in kept:
             target = coming_back.get((each.target_type, each.target_id))
             if target is None:          # what it pointed at was brought back before, on its own

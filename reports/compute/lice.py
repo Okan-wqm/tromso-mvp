@@ -7,34 +7,27 @@ Read from the health records through their own reads (farm/health/read.py `lice_
 report also compares the cages counted with the cages that held salmonids that week and does not call itself ready
 while one that was due a count has none ("Snitt fra telling i alle merder"): a cage is due when 7 days have passed
 since its last count, or since its fish came when they were never counted (14 below 4 °C; none for broodstock below 4 °C,
-nor when every fish of the site is planned for slaughter within 14 days of the day it fell due, § 6). A count is of the
-fish that were in the cage: a cage emptied and restocked starts again. A week in which no count fell due is filed without
+nor when every fish of the site is planned for slaughter within 14 days of the day it fell due, § 6; the rule is
+farm/health/lice_due.py, which the Sea-lice counts page reads too). A count is of the fish that were in the cage: a cage emptied
+and restocked starts again. A week in which no count fell due is filed without
 counts."""
-from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from datetime import timedelta
 
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from farm.health import lice as health_lice, read as health_read
-from farm.models import HandlingPlanItem, LiceCount, Medicine, Site, Species, StockOperation, Treatment
+from farm.health import lice as health_lice, lice_due, read as health_read
+from farm.models import HandlingPlanItem, LiceCount, Medicine, StockOperation, Treatment
 from farm.models.harvest import PlanKind
 from farm.models.health import MEDICINAL, MedicineKind, TreatmentMethod, TreatmentReason
 from farm.models.site import zone_of
-from farm.models.species import SALMONID_CODES
-from farm.models.water_point import PointKind
 from farm.stock import read
 from farm.stock.dates import shown_date
-from farm.water import read as water
 
 from ..periods import OSLO
 from . import stock
 from .common import Result, identity, note, text, unit_number
 
-TEMPERATURE_DEPTH_M = Decimal(3)         # § 6: the sea temperature is measured at 3 m depth
-WARM_DAYS, COLD_DAYS, COLD = 7, 14, Decimal(4)
-SLAUGHTER_DAYS = 14
 STAGES = ('adult_females', 'mobile', 'attached')
 
 # How the farm's treatment methods are the report's types (the mapping of the medicinal ones is unverified).
@@ -76,35 +69,25 @@ def _left_out_warnings(site, period, warnings):
 
 
 def depth_samples(site, period):
-    """The live samples taken at 3 m depth on the site in the week, on the site's clock: those of a depth point of a unit
-    whose depth is 3 m (farm/water/read.py, the one reader of the water samples). A queryset of voided samples too; the
-    sea temperature leaves them out."""
-    zone = zone_of(site)
-    first = datetime.combine(period.start, time.min, tzinfo=zone)
-    before = datetime.combine(period.end + timedelta(days=1), time.min, tzinfo=zone)
-    return water.samples_of(site=site, since=first, before=before).filter(
-        point__kind=PointKind.DEPTH, point__depth_m=TEMPERATURE_DEPTH_M)
+    """The samples of the week's sea temperature (farm.health.lice_due.depth_samples)."""
+    return lice_due.depth_samples(site, period.start, period.end)
 
 
 def sea_temperature(site, period, problems):
-    """(°C, the ids of the samples it is the mean of): the week's temperature at 3 m depth, which § 6 asks for, the mean
-    of the live samples of the site's depth points at 3 m that have a temperature. With none, the report says which
-    sample to take rather than take a typed number."""
-    found = [sample for sample in depth_samples(site, period) if not sample.is_deleted
-             and sample.temperature_c is not None]
-    if not found:
+    """(°C, the ids of the samples it is the mean of): the week's temperature at 3 m depth, which § 6 asks for
+    (farm.health.lice_due.sea_temperature). With none, the report says which sample to take rather than take a typed number."""
+    temperature, samples = lice_due.sea_temperature(site, period.start, period.end)
+    if temperature is None:
         note(problems, _('%(site)s has no sea temperature at 3 m depth for the week: record a water sample at a depth '
                          'point of 3 m (Operations › Water chemistry).') % {'site': site})
-        return None, []
-    return sum((sample.temperature_c for sample in found), Decimal(0)) / len(found), sorted(
-        str(sample.pk) for sample in found)
+    return temperature, samples
 
 
 def compute(site, period, report):
     problems, warnings = [], []
     units = stock.site_units(site)
-    salmonids = set(Species.all_objects.filter(official_code__in=SALMONID_CODES).values_list('pk', flat=True))
-    held = _held(units, period, salmonids)
+    salmonids = lice_due.salmonid_ids()
+    held = lice_due.held(units, period.start, period.end, salmonids)
     if not held:
         problems.append(_('No unit of the site held salmonids in the week: the report has nothing to file.'))
     temperature, samples = sea_temperature(site, period, problems)
@@ -112,7 +95,8 @@ def compute(site, period, report):
         warnings.append(_('%(site)s keeps another clock than Oslo’s: the week and its samples are the site’s, the '
                           'authority’s week is Oslo’s.') % {'site': site})
     counts = _counts(site, units, period, problems, warnings)
-    _coverage(site, units, held, _stays(held, period, salmonids), counts, temperature, period, problems, warnings)
+    due = lice_due.of_site(site, units, held, period.start, period.end, temperature, salmonids)
+    _coverage(units, due, counts, problems, warnings)
     treatments = _treatments(site, units, report, counts, problems, warnings, period, salmonids)
     _left_out_warnings(site, period, warnings)
     content = {
@@ -162,7 +146,7 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
             ('water_samples', depth_samples(site, period)),
         ]
     plans = HandlingPlanItem.all_objects.filter(kind=PlanKind.HARVEST, unit__in=units,
-                                                date__lte=period.end + timedelta(days=SLAUGHTER_DAYS))
+                                                date__lte=period.end + timedelta(days=lice_due.SLAUGHTER_DAYS))
     return stock.scope_rows(units, period.end) + [
         ('lice_counts', LiceCount.all_objects.filter(unit__in=units, date__gte=period.start, date__lte=period.end)),
         # What decides whether a cage was due a count: its earlier counts and the harvest plans of § 6 (F-206).
@@ -178,54 +162,6 @@ def scope(site, period, units=None, version=SCOPE_VERSION):
         ('medicines', Medicine.all_objects.filter(treatments__in=week_treatments(site, period)).distinct()),
         ('water_samples', depth_samples(site, period)),
     ]
-
-
-# ---- which cages held salmonids ---------------------------------------------------------------------------
-def _held(units, period, salmonids):
-    """The ids of the cages that held salmonids on any day of the week."""
-    opening, closing, lines = read.in_period(units, period.start, period.end)
-    batches = _of_species({line.batch_id for line in lines}, salmonids)
-    held = {unit_id for found in (opening, closing) for unit_id, unit_stock in found.items()
-            if any(share.batch.species_id in salmonids for share in unit_stock.shares)}
-    return held | {line.unit_id for line in lines if line.count > 0 and line.batch_id in batches}
-
-
-def _of_species(batch_ids, species_ids):
-    """The ids of those of the batches that are of one of the species, deleted batches too."""
-    return {batch_id for batch_id, batch in read.batches_of(batch_ids).items() if batch.species_id in species_ids}
-
-
-@dataclass(frozen=True)
-class Stay:
-    """Salmonids in a cage without a break (farm.stock.read.Presence.stays): what a lice count is of, and the next one is
-    reckoned from. `counted`: the days they were counted up to the week's end, oldest first."""
-    unit_id: object
-    first: date             # the first day they were in the cage
-    last: date              # the last; None while they are
-    taken_over: bool        # they came with an opening balance: the farm had them before its records began here
-    counted: tuple
-
-
-def _stays(held, period, salmonids):
-    """The stays of salmonids in the cages `held` that touch the week. Their first day is the ledger's (an opening balance:
-    the day it was taken over, never its batch's stocking date, which is before the book had any fish). A cage can have
-    two in a week: its fish left and others came. A count on the day fish left is of them, although others came that day."""
-    presence = read.Presence.of_units(held)
-    batches = _of_species({batch_id for _unit_id, batch_id in presence.timelines}, salmonids)
-    openings = set(read.live_lines().filter(unit_id__in=held, operation__opening_balance__isnull=False)
-                   .values_list('unit_id', 'operation__date'))
-    counted = {}
-    for unit_id, day in LiceCount.objects.filter(unit__in=held, date__lte=period.end).order_by('date').values_list(
-            'unit_id', 'date'):
-        counted.setdefault(unit_id, []).append(day)
-    found = []
-    for unit_id in held:
-        for first, last in presence.stays(unit_id, batches):
-            left = last + timedelta(days=1) if last is not None else None       # the day they left
-            if first <= period.end and (left is None or left >= period.start):
-                found.append(Stay(unit_id, first, last, (unit_id, first) in openings, tuple(
-                    day for day in counted.get(unit_id, ()) if first <= day and (left is None or day <= left))))
-    return found
 
 
 # ---- the counts ---------------------------------------------------------------------------------------------
@@ -256,70 +192,31 @@ def _counts(site, units, period, problems, warnings):
     return {'content': content, 'units': {count.unit_id for count in the_week.counts}, 'week': the_week}
 
 
-def _coverage(site, units, held, stays, counts, temperature, period, problems, warnings):
-    """A cage that held salmonids and was due a count has one, unless an exception of § 6 holds: 7 days (14 below 4 °C)
-    after the last count of the fish in it, or after they came when they were never counted. Fish that had left by the day
-    their count fell due (harvested, culled or moved out before it) owe none."""
-    interval = timedelta(days=COLD_DAYS if temperature is not None and temperature < COLD else WARM_DAYS)
+def _coverage(units, due, counts, problems, warnings):
+    """A cage that held salmonids and was due a count has one, unless an exception of § 6 holds: `due`, as
+    farm/health/lice_due.py works it out for the Sea-lice counts page too."""
     names = {unit.pk: unit for unit in units}
-    due, unknown = {}, False
-    for stay in sorted(stays, key=lambda stay: (names[stay.unit_id].code, stay.first)):
-        before = [day for day in stay.counted if day < period.start]
-        in_week = [day for day in stay.counted if day >= period.start]
-        if in_week:
-            if before and in_week[0] - before[-1] > interval:
-                warnings.append(_('%(unit)s was counted on %(date)s and before that on %(last)s: the regulation asks for '
-                                  'a count at least every %(days)d days (§ 6).') % {
-                    'unit': names[stay.unit_id].code, 'date': shown_date(in_week[0]), 'last': shown_date(before[-1]),
-                    'days': interval.days})
-            continue
-        day = (before[-1] if before else stay.first) + interval
-        if day <= period.end:
-            if stay.last is None or day <= stay.last:
-                due[stay.unit_id] = day         # one a cage: a second stay's falls due 7 days after it began, past the week
-        elif stay.taken_over and not before:
-            unknown = True
-            warnings.append(_('The fish in %(unit)s were taken over on %(date)s (an opening balance) and have not been '
-                              'counted since. Counts taken before that day are not in the system, so whether one fell '
-                              'due in this week is not known here: check it.') % {
-                'unit': names[stay.unit_id].code, 'date': shown_date(stay.first)})
-    fish_on = {day: {unit_id: unit_stock.count for unit_id, unit_stock in read.stock_on(units, day).items()}
-               for day in set(due.values())}
-    if not due:
+    for kind, unit_id, day, before in due.remarks:
+        if kind == lice_due.GAP:
+            warnings.append(_('%(unit)s was counted on %(date)s and before that on %(last)s: the regulation asks for '
+                              'a count at least every %(days)d days (§ 6).') % {
+                'unit': names[unit_id].code, 'date': shown_date(day), 'last': shown_date(before),
+                'days': due.interval.days})
+        else:
+            warnings.append(lice_due.taken_over(names[unit_id], day))
+    if not due.on:
         if counts['content'] is None:
             warnings.append(_('By the records here no count fell due in the week: it is filed with the temperature and '
-                              'without counts.') if unknown else
+                              'without counts.') if due.unknown else
                             _('No count fell due in the week: it is filed with the temperature and without counts.'))
         return
-    if site.production_form == Site.ProductionForm.STAMFISK and temperature is not None and temperature < COLD:
+    if due.exception:
+        if due.exception == lice_due.SLAUGHTER:
+            warnings.append(due.excepted())
         return                                  # broodstock below 4 °C is not counted
-    if _all_to_be_slaughtered(units, held, due, fish_on, period):
-        warnings.append(_('Every fish of the site is planned for slaughter within %(days)d days of the day the count '
-                          'fell due: no count is needed (lakselusforskriften § 6).') % {'days': SLAUGHTER_DAYS})
-        return
-    for unit_id in sorted(due, key=lambda pk: names[pk].code):
+    for unit_id in sorted(due.on, key=lambda pk: names[pk].code):
         problems.append(_('%(unit)s held salmonids and was due a count by %(date)s: count it, or the site’s average '
-                          'is not of every cage.') % {'unit': names[unit_id].code, 'date': shown_date(due[unit_id])})
-
-
-def _all_to_be_slaughtered(units, held, due, fish_on, period):
-    """Whether every cage with salmonids has a harvest planned that covers its production fish (cleaner fish are not
-    harvested) within 14 days of the day its count fell due (of the week's end for a cage that was not due), the fish
-    being those it held that day. A plan counts when it is not cancelled, whether still open or already recorded as a
-    harvest: the exception does not lapse when the fish are slaughtered, and a plan whose harvest was voided is open
-    again (HandlingPlanItem.done)."""
-    closing = {unit_id: unit_stock.count for unit_id, unit_stock in read.stock_on(units, period.end).items()}
-    fish = {unit_id: fish_on[due[unit_id]].get(unit_id, 0) if unit_id in due else closing.get(unit_id, 0)
-            for unit_id in held}
-    planned = {}
-    items = HandlingPlanItem.objects.filter(kind=PlanKind.HARVEST, unit__in=held, cancelled_reason='')
-    for item in items.select_related('operation'):
-        reference = due.get(item.unit_id, period.end)
-        if item.done and item.date <= reference:
-            continue                    # taken out before: its fish are not among those counted that day
-        if item.date <= reference + timedelta(days=SLAUGHTER_DAYS):
-            planned[item.unit_id] = planned.get(item.unit_id, 0) + (item.planned_count or 0)
-    return any(fish.values()) and all(planned.get(unit_id, 0) >= fish[unit_id] for unit_id in held)
+                          'is not of every cage.') % {'unit': names[unit_id].code, 'date': shown_date(due.on[unit_id])})
 
 
 # ---- the treatments -----------------------------------------------------------------------------------------
@@ -377,7 +274,7 @@ class _Cages:
 
     def _read(self):
         here = read.Presence.of_units(self.units)
-        self.batches = _of_species({batch_id for _unit_id, batch_id in here.timelines}, self.salmonids)
+        self.batches = lice_due.of_species({batch_id for _unit_id, batch_id in here.timelines}, self.salmonids)
         self.presence = read.Presence.of_batches(self.batches, moves=True)
 
     def _at_end(self, day):

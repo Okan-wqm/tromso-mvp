@@ -263,6 +263,8 @@ SYSTEM_CALLS = {
                                    'medicine and day',
     'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
                                     'of the site; a unit the person may not read is said as “units of confidential work”',
+    'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '
+                                              'are said to wait for one',
     'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
                                     'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',
@@ -811,6 +813,9 @@ SEALED_JOINS = {
     **_joins('farm/health/chitin.py:asked', ('units__production_department__site',),
              'read as the system: every course of a chitin synthesis inhibitor at the site counts; one hidden from the person is '
              'said without its medicine and day'),
+    **_joins('farm/health/lice_due.py:stays', ('operation__opening_balance__isnull',),
+             'the opening balances of the units asked about: the report asks as the system, the page only of units with no line hidden '
+             'from the person'),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
     **_joins('farm/stock/read.py:units_naming_event', ('movements__operation__in',),
@@ -830,7 +835,6 @@ SEALED_JOINS = {
     **_joins('reports/compute/cleaner.py:scope', ('feedings__date__gte', 'feedings__date__lte', 'feedings__unit__in'),
              REPORT),
     **_joins('reports/compute/lice.py:left_out', ('units__production_department__site',), REPORT),
-    **_joins('reports/compute/lice.py:_stays', ('operation__opening_balance__isnull',), REPORT),
     **_joins('reports/due.py:_site_notices', ('operation__movements__unit__production_department__site',),
              'the regulatory due list, read as the system (SYSTEM_CALLS): the deliveries of every unit of the site'),
     **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),

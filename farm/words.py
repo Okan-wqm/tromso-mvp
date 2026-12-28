@@ -315,6 +315,13 @@ A_BATH_A_MEDICATED_FEED_AN_INJECTION = _('A bath, a medicated feed, an injection
                                          'treatment without a medicine, is recorded here or from a unit’s drawer '
                                          'on Production units.')
 WEEKLY_AVERAGES = _('Weekly averages')
+WAITING_FOR_THIS_WEEKS_COUNT = _('Waiting for this week’s count')
+LAST_COUNTED = _('Last counted')
+COUNT_BY = _('Count by')
+NEVER_COUNTED = _('Never counted')
+NOT_KNOWN = _('Not known')
+OVERDUE = _('Overdue')
+RECORD_COUNT = _('Record count')
 FISH_EXAMINED = _('Fish examined')
 ADULT_FEMALES = _('Adult females')
 MOBILE = _('Mobile')

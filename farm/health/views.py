@@ -33,7 +33,7 @@ from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import dose, lice, notices, pages, read, services, sign, store, withdrawal
+from . import dose, lice, lice_due, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -380,6 +380,15 @@ def _filtered_counts(params, request):
 
 
 
+def _waiting_sites(params):
+    """The sites the list shows, for the units that wait for their count this week (farm.health.lice_due.this_week): the one chosen,
+    a chosen unit's, or every site."""
+    sites = Site.objects.order_by('name')
+    if params['unit']:
+        return sites.filter(pk__in=Tank.all_objects.filter(pk=params['unit']).values('production_department__site'))
+    return sites.filter(pk=params['site']) if params['site'] else sites
+
+
 def _site_weeks(params):
     """The weekly table: each site's average over every cage counted that week (Vedlegg 1 point 6) and its badge. The
     filters choose which sites and weeks are shown (a unit filter: its site; a date range: the weeks it touches), never
@@ -407,16 +416,20 @@ def _site_weeks(params):
 
 @permission_required(COUNTS['view'], raise_exception=True)
 def lice_counts(request):
-    """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, then every count."""
+    """Operations › Sea-lice counts: the site's weekly averages against the statutory limit, the units that wait for their
+    count this week, then every count."""
     params = {key: request.GET.get(key, '').strip() for key in COUNT_FILTERS}
     counts, choices = _filtered_counts(params, request)       # first: it reads the dates (read_day) and the choices
     weeks, on_land = _site_weeks(params)
     page = Paginator(counts, PAGE_SIZE).get_page(request.GET.get('page'))
     here = request.get_full_path()
-    can_void = request.user.has_perm(COUNTS['delete'])
+    can_void, may_record = request.user.has_perm(COUNTS['delete']), request.user.has_perm(COUNTS['add'])
+    owed = lice_due.this_week(_waiting_sites(params))
     kept = {key: value for key, value in params.items() if value}
     return _page(request, 'farm/lice_list.html', _context(
-        COUNTS['view'], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
+        COUNTS['view'], owed=owed, waiting=[
+            {'waits': waits, 'record_url': dialog_url('farm:lice_record', here, unit=waits.unit) if may_record else ''}
+            for each in owed for waits in each.rows], weeks=weeks, weeks_shown=LICE_WEEKS, on_land=', '.join(on_land),
         rows=[{'count': count, 'void_url': dialog_url('farm:lice_void', here, args=[count.pk]) if can_void else ''}
               for count in page.object_list],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
@@ -424,7 +437,7 @@ def lice_counts(request):
             'count': page.paginator.count},
         filtered=bool({key for key in kept if key != 'voided'}),
         clear_url=reverse('farm:lice_counts'),
-        record_url=dialog_url('farm:lice_record', here) if request.user.has_perm(COUNTS['add']) else '',
+        record_url=dialog_url('farm:lice_record', here) if may_record else '',
     ), pages.lice_props)
 
 

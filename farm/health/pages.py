@@ -219,6 +219,17 @@ def _count_row(row):
     }, actions, voided=count.is_deleted)
 
 
+def _waiting_row(row):
+    waits, department = row['waits'], row['waits'].unit.production_department
+    return L.row(waits.unit.pk, {
+        'unit': L.cell(waits.unit.code, strong=True, sub=[f'{department.name} · {department.site.name}']),
+        'last': L.cell(_day(waits.counted) if waits.counted else str(words.NEVER_COUNTED) if waits.by else None),
+        'by': L.cell(_day(waits.by) if waits.by else str(words.NOT_KNOWN), sub=[waits.why],
+                     chips=[L.chip('warning', str(words.OVERDUE))] if waits.overdue else ()),
+    }, [L.link(row['record_url'], str(words.RECORD_COUNT), 'plus', labelled=True)] if row['record_url'] else [],
+        status='warning' if waits.overdue else None)
+
+
 def _on_land(context):
     """The line of the sites whose counts are in no weekly average (farm/lice_list.html's words), when there are any."""
     return [_('Not in these averages, as they are not at sea: %(sites)s. Their counts are in the list below.') % {
@@ -226,9 +237,14 @@ def _on_land(context):
 
 
 def lice_props(request, context):
-    """Sea-lice counts: the sites' weekly averages against the statutory limit (a section above the list), then every
-    count."""
+    """Sea-lice counts: the sites' weekly averages against the statutory limit and the units that wait for their count this week
+    (sections above the list), then every count."""
     params, choices = context['params'], context['choices']
+    owed, waiting = [line for each in context['owed'] for line in each.lines], None
+    if context['waiting']:
+        waiting = L.section('waiting', str(words.WAITING_FOR_THIS_WEEKS_COUNT), [
+            L.column('unit', str(words.UNIT)), L.column('last', str(words.LAST_COUNTED)), L.column('by', str(words.COUNT_BY))],
+            [_waiting_row(row) for row in context['waiting']], lines=owed)
     weeks = None
     if context['weeks']:
         shown = context['weeks_shown']
@@ -259,6 +275,7 @@ def lice_props(request, context):
     props = L.page_props(request, label=context['title'], columns=columns, rows=[_count_row(row) for row in context['rows']],
                          filters=filters, add=(context['record_url'], str(words.RECORD_SEA_LICE_COUNT))
                          if context['record_url'] else None,
-                         lines=[*([] if weeks else _on_land(context)), context['count_line']], empty=empty,
-                         page=context['page'], pager_query=context['pager_query'], sections=[weeks] if weeks else ())
+                         lines=[*([] if waiting else owed), *([] if weeks else _on_land(context)), context['count_line']], empty=empty,
+                         page=context['page'], pager_query=context['pager_query'],
+                         sections=[section for section in (weeks, waiting) if section])
     return props

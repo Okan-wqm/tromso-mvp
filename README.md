@@ -5129,10 +5129,10 @@ recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks
 
 **People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
 that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
-("Do not see it"); so does booking a tank, starting a trial, replacing a tank or closing who may read it, for the tasks
-already there (`tasks.read.reaching`, `out_of_sight_at`). It is a warning, never a refusal. The list of recurring tasks and
-a task's drawer name them, and those who can no longer read tasks at all; "Nobody" is said when no one is left who does
-both.
+("Do not see it"); so does starting a trial, replacing a tank of it or closing who may read it, for the tasks already there
+(`tasks.read.reaching`, `out_of_sight_at`). Placing a draft's tanks says nothing, because a draft seals nothing (When sealing
+starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
+longer read tasks at all; "Nobody" is said when no one is left who does both.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
 wait for its tasks (owner decision 7): they keep the link (`DO_NOTHING`), stay in the lists showing "Place

@@ -110,12 +110,12 @@ class BookedTestCase(SealedPlaceTestCase):
         Member.objects.create(experiment=cls.trial, user=cls.lead, role='lead')
         cls.slot = Replicate.objects.create(group=ExperimentGroup.objects.create(experiment=cls.trial, name='A'), number=1)
 
-    def book(self, user=None):
+    def book(self, user=None, tank=None):
         self.trial.refresh_from_db()
         return self.save(user or self.lead, reverse('experiments:experiment_places', args=[self.trial.pk]), {
             'version': str(self.trial.version), 'seed': '1', 'note': 'as planned', 'action': 'save',
             'places-TOTAL_FORMS': '1', 'places-INITIAL_FORMS': '1', 'places-MIN_NUM_FORMS': '0', 'places-MAX_NUM_FORMS': '1000',
-            'places-0-replicate': str(self.slot.pk), 'places-0-tanks': [str(self.open_tank.pk)], 'places-0-system': '',
+            'places-0-replicate': str(self.slot.pk), 'places-0-tanks': [str((tank or self.open_tank).pk)], 'places-0-system': '',
             'places-0-first': '', 'places-0-last': ''})
 
     def start(self, user=None):
@@ -176,6 +176,19 @@ class BookedUnderARoutineTests(BookedTestCase):
         sharing = reverse('experiments:experiment_sharing', args=[self.trial.pk])
         page = self.save(self.lead, sharing, {'audience': 'sealed'})
         self.assertIn('are for people who do not see them: Oxygen round (staff).', page)
+        self.assertEqual(self.logged(series), [[None, 'staff']])
+
+    def test_a_draft_placed_where_another_trial_runs_says_and_logs_nothing_of_it_again(self):
+        """The routine is out of the staff's sight for the running trial's sake, said and logged when it was given; a later
+        draft on the tank, and who may read that draft, change nobody's sight."""
+        _page, series = self.add_series(self.lead, self.sealed_tank, [self.staff])
+        Experiment.objects.filter(pk=self.trial.pk).update(starts_on=self.today + timedelta(days=90))
+        page = self.book(tank=self.sealed_tank)
+        self.assertTrue(ReplicateUnit.objects.filter(replicate=self.slot, unit=self.sealed_tank).exists())
+        page += self.save(self.lead, reverse('experiments:experiment_sharing', args=[self.trial.pk]), {'audience': 'private'})
+        self.trial.refresh_from_db()
+        self.assertEqual(self.trial.audience, 'private')
+        self.assertNotIn('people who do not see them', page)
         self.assertEqual(self.logged(series), [[None, 'staff']])
 
 

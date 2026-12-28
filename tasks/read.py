@@ -189,7 +189,7 @@ def reaching(records):
 
 def out_of_sight_at(units, systems=()):
     """[(record, the people it is for who do not see it)]: the active recurring tasks and the open tasks made by hand at
-    these units and systems, as whoever is looking sees them (the page that books them for a trial says it)."""
+    these units and systems, as whoever is looking sees them (the pages that start a trial there, or change it, say it)."""
     here = Q(unit__in=units) | Q(system__in=systems)
     found = []
     for records in (TaskSeries.objects.filter(here, is_active=True),

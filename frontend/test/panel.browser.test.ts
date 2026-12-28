@@ -32,6 +32,7 @@ const CONTROLS = `<link rel="stylesheet" href="/static/css/messages.css"><div cl
 <ul class="chat-messages"><li class="msg msg-mine"><p class="msg-meta"><strong class="msg-author">Me</strong><a class="msg-delete" href="/delete/" title="Delete message"><svg class="icon" viewBox="0 0 24 24"></svg></a></p><p class="msg-body">Words</p></li></ul>
 <div class="field"><label class="check tick"><input type="checkbox" name="ok"> Ok</label></div><div class="field"><label for="go">The figures are right</label><input type="checkbox" name="go" id="go"><p class="help">Check them.</p></div><div class="ui-form-grid-rows"><input type="number" name="rows-0-count" aria-label="Count"></div>
 <fieldset class="field"><label class="tick"><input type="checkbox" name="unit"> T-01</label></fieldset>
+<link rel="stylesheet" href="/static/css/monitor.css"><div class="monitor-unit-list"><label class="tick" id="unit-choice"><input type="checkbox" name="units"> TT-01</label></div>
 <p><a class="ui-btn" id="save" href="/save/">Save</a><a class="ui-btn" data-size="coarse" data-variant="primary" id="record" href="/record/">Record</a><button type="button" class="ui-btn" data-variant="link">More</button></p>`;
 
 /** Two questions of a save as the forms draw them (registration/_field.html, ui/FormParts.tsx): the box, its help, what is asked. */
@@ -273,6 +274,12 @@ test('for a gloved thumb every control is 44 px each way, in both looks and all 
         assert.deepEqual(await tab.evaluate(() => ['save', 'record'].map((id) => Math.round(document.getElementById(id)?.getBoundingClientRect().height ?? 0) >= (id === 'record' ? 56 : 48))),
           [true, true], `${look} ${theme}: a button became smaller`);
       }
+      assert.ok(await tab.evaluate(() => {              // Monitoring's Choose units: the box beside its unit's code, not above it
+        const words = document.createRange();
+        words.selectNodeContents((document.getElementById('unit-choice') as HTMLElement).lastChild as Text);
+        const box = document.querySelector('#unit-choice input')?.getBoundingClientRect() as DOMRect;
+        return words.getBoundingClientRect().top < box.bottom && words.getBoundingClientRect().left >= box.right;
+      }), `${look}: a unit's box stands above its code`);
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${look}: nothing is wider than the phone`);
       await context.close();
     }

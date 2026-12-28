@@ -6,10 +6,10 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { Browser, Page } from 'playwright-core';
+import type { Browser, Page, Route } from 'playwright-core';
 
 import { BROWSERS, FIREFOXES, browser as launch, firefoxBrowser, skipWithout } from './browsers.js';
-import { axe, islandPage, serve, TEXTS, watchCsp } from './island-page.js';
+import { axe, fieldsOf, islandPage, serve, TEXTS, watchCsp } from './island-page.js';
 
 const skipWithoutFirefox = () => (skipWithout(FIREFOXES) === false ? false : 'no Firefox on this machine');
 
@@ -110,6 +110,8 @@ async function typed(tab: Page, selector: string, text: string) {
   await tab.locator(selector).selectText();
   await tab.keyboard.type(text);
 }
+/** No answer to a form comes any more: it stays on its way. */
+const hang = (tab: Page) => tab.route('**/*', (route) => (route.request().method() === 'POST' ? undefined : route.continue()));
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** Until the server has a draft's body (five seconds at most). */
 async function drafted(posted: string[]) {
@@ -371,9 +373,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       await tab.goto(`${origin}/page/industry/en`);
       await tab.waitForSelector('[data-mounted] form');
       await tab.selectOption('select[name="site"]', '1');
-      // the browser's own sending is held (a listener on the form runs before React's at the root, which still sees the
-      // submit), so the page stays to be looked at; what is sent is the first test's FormData
-      await tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
+      await hang(tab);
       await tab.click('button[type="submit"]');
       const state = () => tab.evaluate(() => {
         const button = document.querySelector('button[type="submit"]') as HTMLButtonElement;
@@ -532,7 +532,7 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       const stopped = 'The save was stopped; it may already be recorded: check the list before saving again.';
       const page = await opened(browser, weighing({ stopped }));
       try {
-        await page.tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
+        await hang(page.tab);
         await page.tab.click('button[type="submit"]');
         await page.tab.waitForFunction(() => (document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled, undefined, { polling: 50 });
         assert.equal(await page.tab.locator('[role="alert"]', { hasText: stopped }).count(), 0, 'not before Esc');
@@ -550,15 +550,111 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
       const stopped = 'The save was stopped; it may already be recorded: check the list before saving again.';
       const page = await opened(browser, { ...design(), stopped });       // the page's word only: the panel has none of its own
       try {
-        await page.tab.evaluate(() => {
-          for (const form of document.querySelectorAll('form')) form.addEventListener('submit', (event) => event.preventDefault());
-        });
+        await hang(page.tab);
         await page.tab.click('button[name="add"]');
         await page.tab.waitForFunction(() => (document.querySelector('button[name="add"]') as HTMLButtonElement).disabled, undefined, { polling: 50 });
         await page.tab.keyboard.press('Escape');
         await page.tab.waitForFunction(() => !(document.querySelector('button[name="add"]') as HTMLButtonElement).disabled, undefined, { timeout: 5000 });
         assert.equal(await page.tab.locator('form[action="/design"] [role="alert"]', { hasText: stopped }).count(), 1, 'said in the panel\'s form');
         assert.equal(await page.tab.locator('[role="alert"]', { hasText: stopped }).count(), 1, 'and only there');
+      } finally {
+        await page.close();
+      }
+    });
+
+    // FIELD, point 1: the network is cut before, during or after Save.
+    const answer = (tab: Page, how: (route: Route) => unknown) =>
+      tab.route('**/*', (route) => (route.request().method() === 'POST' ? how(route) : route.continue()));
+    const alert = (tab: Page, text: string) => tab.waitForSelector(`[data-form-notes] [role="alert"]:has-text("${text}")`, { timeout: 5000 });
+    const savable = (tab: Page) => tab.waitForSelector('button[type="submit"]:enabled:not([aria-busy])', { timeout: 5000 });
+    const weight = 'input[name="avg_weight_g"]';
+
+    await t.test('a save without an answer keeps the form as typed and says so; pressed again it is the same sending', async () => {
+      const page = await opened(browser, weighing());
+      try {
+        await answer(page.tab, (route) => route.abort());
+        await typed(page.tab, weight, '61');
+        await humanPress(page.tab, 'button[type="submit"]');
+        await alert(page.tab, TEXTS.resend);
+        await savable(page.tab);
+        assert.equal(await page.tab.inputValue(weight), '61');
+        assert.equal(await inert(page.tab, weight), false, 'open to go on');
+        await page.tab.unroute('**/*');
+        await humanPress(page.tab, 'button[type="submit"]');
+        await page.tab.waitForSelector('#posted', { timeout: 5000 });
+        // the draft the press had held back, then the save, once
+        assert.deepEqual(page.posted.map((body) => body.includes('_draft=')), [true, false], page.posted.join(' | '));
+        assert.match(page.posted[1] ?? '', new RegExp(`token=${TOKEN}.*avg_weight_g=61`));
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('with no network at all it says that nothing is saved', async () => {
+      const page = await opened(browser, weighing());
+      try {
+        await typed(page.tab, weight, '61');
+        await page.tab.context().setOffline(true);
+        await humanPress(page.tab, 'button[type="submit"]');
+        await alert(page.tab, TEXTS.offline);
+        assert.equal(await page.tab.inputValue(weight), '61');
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('signed out meanwhile: the form stays, and the sign-in opens beside it', async () => {
+      const page = await opened(browser, weighing());
+      try {
+        await answer(page.tab, (route) => route.fulfill({ status: 204, headers: { 'X-Go-To': '/accounts/login/?next=/weighing/' } }));
+        await typed(page.tab, weight, '61');
+        await humanPress(page.tab, 'button[type="submit"]');
+        await alert(page.tab, TEXTS.signedout);
+        const link = page.tab.locator('[data-form-notes] a');
+        assert.deepEqual([await link.textContent(), await link.getAttribute('href'), await link.getAttribute('target')],
+          [TEXTS.signin, '/accounts/login/', '_blank']);
+        assert.equal(await page.tab.inputValue(weight), '61');
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('someone signed in since: said in the server\'s words, never sent again by itself; the next press goes as them (COR-2)', async () => {
+      const page = await opened(browser, weighing());
+      try {
+        await answer(page.tab, (route) => route.fulfill({ status: 403, headers: { 'X-Not-Saved': '1', 'X-CSRFToken': 'token-of-now' },
+          contentType: 'text/html', body: '<main><h1>Not saved</h1><p class="flash flash-error" data-not-saved>Someone signed in since.</p></main>' }));
+        await typed(page.tab, weight, '61');
+        await humanPress(page.tab, 'button[type="submit"]');
+        await alert(page.tab, 'Someone signed in since.');
+        await page.tab.unroute('**/*');
+        await pause(300);
+        assert.equal(page.posted.length, 0, 'not by itself');
+        await humanPress(page.tab, 'button[type="submit"]');
+        await page.tab.waitForSelector('#posted', { timeout: 5000 });
+        assert.match(page.posted[0] ?? '', /csrfmiddlewaretoken=token-of-now.*avg_weight_g=61/);
+      } finally {
+        await page.close();
+      }
+    });
+
+    await t.test('a refused save is drawn in place: the wrong field has the focus, another form keeps what was typed', async () => {
+      const page = await opened(browser, design());
+      try {
+        const wrong = JSON.parse(JSON.stringify(weighing())) as ReturnType<typeof weighing>;
+        for (const tab of wrong.form.tabs) {
+          tab.hasErrors = true;
+          for (const each of tab.fieldsets.flatMap((fieldset) => fieldset.fields)) if (each.name === 'avg_weight_g') Object.assign(each, { errors: ['Too heavy.'] });
+        }
+        await answer(page.tab, (route) => route.fulfill({ status: 422, contentType: 'text/html',
+          body: echo(wrong, fieldsOf(route.request().postData() ?? '', route.request().headers()['content-type'] ?? '')) }));
+        await typed(page.tab, 'input[name="factors-0-name"]', 'Diet');
+        await typed(page.tab, weight, '99999');
+        await humanPress(page.tab, 'form:not([action="/design"]) button[type="submit"]');
+        await page.tab.waitForSelector('.errorlist:has-text("Too heavy.")', { timeout: 5000 });
+        await savable(page.tab);
+        assert.deepEqual([await page.tab.inputValue(weight), await page.tab.inputValue('input[name="factors-0-name"]')], ['99999', 'Diet']);
+        assert.equal(await page.tab.evaluate(() => document.activeElement?.getAttribute('name')), 'avg_weight_g');
       } finally {
         await page.close();
       }

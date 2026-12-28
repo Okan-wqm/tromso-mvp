@@ -27,6 +27,13 @@ UNSAVED_MINUTES = 30
 SIGNED_IN_AS = 'signed_in_as'
 
 
+STAY = 'X-Stay'                 # the header of a form the page sends itself and stays for (StayMiddleware)
+
+
+def stays(request):
+    return request.headers.get(STAY) == '1'
+
+
 def signed_in_as(user):
     """The browser's mark of `user` (SIGNED_IN_AS): a keyed hash of their id."""
     return salted_hmac('core.middleware.signed_in_as', str(user.pk), algorithm='sha256').hexdigest()
@@ -54,6 +61,25 @@ def polls_are_use(predicate):
         view.polls_are_use = predicate
         return view
     return mark
+
+
+class StayMiddleware:
+    """A form a page sends itself (frontend/save.ts, the header X-Stay: every Save of both looks) is told where to go next
+    instead of being sent there: a redirect becomes an empty answer with the address in X-Go-To. The page stays, with what
+    was typed, until that answer has come; a form the browser sends leaves it at once, and on a network that breaks off
+    the browser's own error page stood in its place (FIELD, point 1). The page it goes to is asked for once, by the
+    browser, so it still says the message the save left. Outside the session's middleware: cookies are kept."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if stays(request) and response.status_code in (301, 302, 303) and response.has_header('Location'):
+            response.headers['X-Go-To'] = response.headers['Location']
+            del response.headers['Location']
+            response.status_code = 204
+        return response
 
 
 class SessionTimeMiddleware:
@@ -197,6 +223,8 @@ class SignInRequiredMiddleware(LoginRequiredMiddleware):
         return response
 
     def saves_nothing(self, request):
+        if stays(request):          # the page the form stands on keeps what was entered, and says it is not saved
+            return True
         try:
             return resolve(request.path_info).url_name in self.SAVES_NOTHING
         except Resolver404:

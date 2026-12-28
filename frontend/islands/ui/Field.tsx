@@ -6,9 +6,10 @@
 import { createContext, type FormEvent, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-import { type Note, Redraw, redrawOf, word } from '../../redraw.js';
+import { Redraw, redrawOf } from '../../redraw.js';
+import { filesOf, go, type Note, noteOf, putFiles, send, showMessages, word } from '../../save.js';
 import { Icon } from './Icon.js';
-import { readProps } from './mount.js';
+import { drawIsland, readProps } from './mount.js';
 
 interface FieldBase {
   name: string;
@@ -182,9 +183,10 @@ export interface ServerFormProps {
   /** leave every check to the server, as the old page's novalidate (a form over several tabs: the browser cannot point at
    * a field on a hidden tab) */
   noValidate?: boolean | undefined;
-  /** draws the form from a draft's answer: the props of the page the server sent (this island's), nothing saved. False when
-   * they hold no such form. For a form with fields that change it (data-refresh). */
-  redrawn?: ((props: unknown) => boolean) | undefined;
+  /** draws the form from the props of the page the server answered with (this island's): a draft's, or with what a save was
+   * `refused` for. False when they hold no such form. Without it the whole island is drawn again, what is typed in another
+   * form of it gone. */
+  redrawn?: ((props: unknown, refused: boolean) => boolean) | undefined;
   /** what an alert says when Esc stopped a save (it may already be recorded); none given, the page's (`FormWords`) */
   stopped?: string | undefined;
 }
@@ -206,12 +208,13 @@ const CONTROLS = 'input:not([type="hidden"]), select, textarea, button:not([type
 function FormNotes({ notes }: { notes: Note[] }) {
   return (
     <div data-form-notes="" className="form-notes" tabIndex={-1}>
-      {notes.map(({ key, lines, again }) => (
+      {notes.map(({ key, text, lines, link, again }) => (
         <div key={key} className="ui-notice" data-tone={key === 'changed' ? 'warning' : 'critical'} role="alert">
           <Icon name={key === 'changed' ? 'alert' : 'octagon'} />
           <div className="ui-notice-body">
-            <p>{word(key)}</p>
+            <p>{text ?? word(key)}</p>
             {lines?.length ? <ul>{lines.map((line, index) => <li key={index}>{line}</li>)}</ul> : null}
+            {link ? <a className="ui-btn" href={link.href} target="_blank" rel="noopener">{word(link.key)}</a> : null}
             {again ? <button type="button" className="ui-btn" onClick={again}>{word('retry')}</button> : null}
           </div>
         </div>
@@ -220,14 +223,12 @@ function FormNotes({ notes }: { notes: Note[] }) {
   );
 }
 
-/** A form Django receives and validates. Comes the page back with errors, the focus goes to the first invalid field. While
- * it is posting, it is busy: its fields are closed (what is shown is what is saved), its submit buttons are switched off and
- * say so (aria-busy), and a second press sends nothing; the pressed button's name and value still go (a hidden copy: a
- * switched-off button is not sent, and the busy state switches it off before the browser reads the form), so a form with
- * several buttons (Randomise, Save places) says which.
- * Coming back to the page from the browser's history (bfcache, pageshow) makes it ready again and takes away that copy
- * (`data-sent`), so the next press sends only what it says; so does Esc, which stops the load (window.stop()), so a stopped
- * save is not busy for good.
+/** A form Django receives and validates, sent by the page, which stays until the answer has come (frontend/save.ts): then
+ * the page the server names is opened, or the form is drawn with what was refused, the focus on the first invalid field, or it
+ * says why it is not known to be saved, everything typed still in it. While it is out it is busy: its fields are closed (what
+ * is shown is what is saved), its submit buttons are switched off and say so (aria-busy), and a second press sends nothing.
+ * Coming back to the page from the browser's history (bfcache, pageshow) makes it ready again; so does Esc, which stops the
+ * sending, so a stopped save is not busy for good.
  * A field that changes the form itself asks for a draft (`sendDraft`; a button named with the marker too, Add factor): the
  * answer is drawn in place (`redrawn`), the fields stay open meanwhile, and a press waits for it (frontend/redraw.ts). */
 export function ServerForm({ action, csrfToken, formErrors, children, actions, method = 'post', label, multipart, noValidate = false,
@@ -238,45 +239,44 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
   const fields = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [halted, setHalted] = useState(false);
-  const [said, tell] = useState<{ notes: Note[]; updating: boolean }>({ notes: [], updating: false });
+  const [said, tell] = useState<{ notes: Note[]; waits: string }>({ notes: [], waits: '' });
   const latest = useRef(redrawn);
   latest.current = redrawn;
-  const draws = Boolean(redrawn);
-  useEffect(() => {
-    // the first invalid field; a group of boxes (a fieldset: a box group, the matrix, a link list) is not focusable, so its
-    // first control takes the focus and the group's legend and errors are read with it
+  const out = useRef<AbortController | null>(null);
+  // the first invalid field; a group of boxes (a fieldset: a box group, the matrix, a link list) is not focusable, so its
+  // first control takes the focus and the group's legend and errors are read with it
+  const toWrong = (): boolean => {
     const first = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     const target = first?.matches('fieldset') ? first.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, button') : first;
     target?.focus();
-  }, []);
-  // The form's redraw: a draft's answer is the same page, its props drawn in place.
+    return Boolean(target);
+  };
+  useEffect(() => { toWrong(); }, []);
+  /** This island's part of a page the server answered with, drawn in place. */
+  const draw = (page: Document, refused: boolean): boolean => {
+    const island = form.current?.closest<HTMLElement>('[data-island]');
+    const root = island && page.querySelector<HTMLElement>(`[data-island="${CSS.escape(island.dataset.island ?? '')}"]`);
+    if (!root) return false;
+    const props = readProps<object>(root);
+    if (latest.current) return latest.current(props, refused);
+    return refused && drawIsland(island, props);
+  };
+  // What the form asks and says between a press and its answer (redraw.ts).
   useEffect(() => {
     const element = form.current;
-    if (!element || !draws) return undefined;
+    if (!element || method !== 'post') return undefined;
     const redraw = new Redraw(element, {
-      draw: ({ response, text }, asked) => {
-        const island = element.closest<HTMLElement>('[data-island]')?.dataset.island ?? '';
-        const root = response.ok && !response.redirected
-          ? new DOMParser().parseFromString(text, 'text/html').querySelector<HTMLElement>(`[data-island="${CSS.escape(island)}"]`) : null;
-        if (root && latest.current?.(readProps(root))) return element;
-        // the server says something else than this form (signed out, no right to it any more): its page is shown
-        const marker = document.createElement('input');
-        marker.type = 'hidden';
-        marker.name = asked.marker;
-        marker.value = asked.name;
-        marker.dataset.sent = '';
-        element.append(marker);
-        element.submit();
-        return null;
-      },
-      tell: (notes, updating) => { tell({ notes, updating }); },
+      draw: ({ text }) => (draw(new DOMParser().parseFromString(text, 'text/html'), false) ? element : null),
+      tell: (notes, waits) => { tell({ notes, waits }); },
       now: (act) => { flushSync(act); },
-      saving: () => element.getAttribute('aria-busy') === 'true',
     });
-    return () => redraw.dispose();
-  }, [draws]);
+    return () => {
+      out.current?.abort();
+      redraw.dispose();
+    };
+  }, [method]);
   const settle = () => {
-    form.current?.querySelectorAll('input[data-sent]').forEach((input) => input.remove());
+    out.current = null;
     setBusy(false);
   };
   useEffect(() => {
@@ -284,13 +284,14 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
     window.addEventListener('pageshow', ready);
     return () => window.removeEventListener('pageshow', ready);
   }, []);
-  // Esc stops a save that is loading and makes the form ready again: it is never busy for good. A stopped save may have
-  // reached the server before it was stopped: the form says so (`stopped`), so the person checks before pressing again (a
-  // create's one-time token records it once anyway, review D4-4).
+  // Esc stops a save that is out and makes the form ready again: it is never busy for good. A stopped save may have reached
+  // the server before it was stopped: the form says so (`stopped`), so the person checks before pressing again (a create's
+  // one-time token records it once anyway, review D4-4).
   useEffect(() => {
     const stop = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !form.current?.getAttribute('aria-busy')) return;
-      window.stop();
+      out.current?.abort();
+      window.stop();            // the page that a saved form leads to, on its way
       settle();
       setHalted(true);
       redrawOf(form.current)?.unsent();
@@ -321,26 +322,40 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
       for (const button of form.current?.querySelectorAll<HTMLButtonElement>('button[aria-busy]') ?? []) button.removeAttribute('aria-busy');
     }
   }, [busy]);
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    if (busy) {
-      event.preventDefault();
-      return;
-    }
-    const pressed = (event.nativeEvent as SubmitEvent).submitter;
-    if (redrawOf(event.currentTarget)?.holds(pressed)) {
-      event.preventDefault();
-      return;
-    }
-    setHalted(false);
-    if ((pressed instanceof HTMLButtonElement || pressed instanceof HTMLInputElement) && pressed.name) {
-      const copy = document.createElement('input');
-      copy.type = 'hidden';
-      copy.name = pressed.name;
-      copy.value = pressed.value;
-      copy.dataset.sent = '';
-      event.currentTarget.append(copy);
-    }
+  const save = async (element: HTMLFormElement, pressed: HTMLElement | null) => {
+    const stop = out.current = new AbortController();
+    const body = new FormData(element, pressed);
+    const redraw = redrawOf(element);
     setBusy(true);
+    redraw?.sent();
+    const ended = await send(element, body, { signal: stop.signal });
+    if (out.current !== stop) return;        // stopped, or the page was left
+    if (ended.how === 'go') {
+      go(ended.url, element);                // busy until its page is gone
+      return;
+    }
+    flushSync(settle);
+    if (ended.how === 'page') {
+      const page = new DOMParser().parseFromString(ended.answer.text, 'text/html');
+      const files = filesOf(element);
+      if (draw(page, true)) {
+        showMessages(page);
+        redraw?.reset();
+        if (form.current) putFiles(files, form.current);
+        if (!toWrong()) (form.current?.querySelector('[role="alert"]') ?? document.querySelector('main'))?.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+    redraw?.unsent(noteOf(ended, element));
+  };
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    if (method !== 'post') return;
+    event.preventDefault();
+    const element = event.currentTarget;
+    const pressed = (event.nativeEvent as SubmitEvent).submitter;
+    if (busy || redrawOf(element)?.holds(pressed)) return;
+    setHalted(false);
+    void save(element, pressed);
   };
   return (
     <form ref={form} action={action} method={method} aria-label={label} aria-busy={busy || undefined} noValidate={noValidate}
@@ -359,11 +374,11 @@ export function ServerForm({ action, csrfToken, formErrors, children, actions, m
           <p className="ui-notice-body">{stopped}</p>
         </div>
       ) : null}
-      {draws ? <FormNotes notes={said.notes} /> : null}
+      {method === 'post' ? <FormNotes notes={said.notes} /> : null}
       <div className="ui-form-actions">
         {actions}
         {/* after the buttons: saying it never moves them under a finger on its way */}
-        {draws ? <p className="help" role="status">{said.updating ? word('updating') : ''}</p> : null}
+        {method === 'post' ? <p className="help" role="status">{said.waits ? word(said.waits) : ''}</p> : null}
       </div>
     </form>
   );

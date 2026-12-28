@@ -23,8 +23,9 @@
 // Everything is set up on the page and again on whatever the dialog loads.
 import { initDateInputs } from './date-input.js';
 import { initFieldNotes } from './field-note.js';
-import { label, required } from './dom.js';
-import { type Answer, DRAFT, type Note, Redraw, redrawOf } from './redraw.js';
+import { required } from './dom.js';
+import { Redraw, redrawOf } from './redraw.js';
+import { type Answer, filesOf, go, type Note, noteOf, putFiles, send, showMessages, shut, word } from './save.js';
 
 // ---- inner tabs ----------------------------------------------------------------------------
 function initTabs(root: ParentNode & Element | Document): void {
@@ -210,8 +211,9 @@ const tabsOf = (form: HTMLFormElement): HTMLElement | null =>
   (form.previousElementSibling instanceof HTMLElement && form.previousElementSibling.matches('[data-tabs]') ? form.previousElementSibling : null);
 
 /** Puts the same form of the server's `page` in `form`'s place (and its tabs), the rest of the page as it was: another form
- * beside it keeps what was typed in it. The tab in sight stays. Null when the page has no such form. */
-function swapForm(form: HTMLFormElement, page: Document): HTMLFormElement | null {
+ * beside it keeps what was typed in it. The tab in sight stays (`stay`), or the server says which one opens (the one with
+ * what it refused). Null when the page has no such form. */
+function swapForm(form: HTMLFormElement, page: Document, stay = true): HTMLFormElement | null {
   const same = (root: ParentNode): HTMLFormElement[] =>
     [...root.querySelectorAll('form')].filter((each) => each.getAttribute('action') === form.getAttribute('action'));
   const root = form.closest<HTMLElement>('[data-modal-content]') ?? document;
@@ -229,7 +231,7 @@ function swapForm(form: HTMLFormElement, page: Document): HTMLFormElement | null
     oldTabs?.remove();
     if (newTabs) {
       const tabs = document.importNode(newTabs, true);
-      if (open && tabs.querySelector(`[data-tab="${CSS.escape(open)}"]`)) tabs.dataset.open = open;
+      if (stay && open && tabs.querySelector(`[data-tab="${CSS.escape(open)}"]`)) tabs.dataset.open = open;
       next.before(tabs);
       initTabs(root);
     }
@@ -237,12 +239,12 @@ function swapForm(form: HTMLFormElement, page: Document): HTMLFormElement | null
   return next;
 }
 
-/** What a form says about itself, above its buttons, and that it is being drawn again, among them. */
-function tellNotes(form: HTMLFormElement, texts: HTMLElement, notes: Note[], updating: boolean): void {
+/** What a form says about itself, above its buttons, and what it waits for, among them. */
+function tellNotes(form: HTMLFormElement, notes: Note[], waits: string): void {
   let place = form.querySelector<HTMLElement>('[data-form-notes]');
   const actions = [...form.querySelectorAll<HTMLElement>('.form-actions')].at(-1);
   if (!place) {
-    if (!notes.length && !updating) return;
+    if (!notes.length && !waits) return;
     place = document.createElement('div');
     place.className = 'form-notes';
     place.dataset.formNotes = '';
@@ -250,7 +252,7 @@ function tellNotes(form: HTMLFormElement, texts: HTMLElement, notes: Note[], upd
     if (actions) actions.before(place);
     else form.append(place);
   }
-  place.replaceChildren(...notes.map((note) => noteOf(texts, note)));
+  place.replaceChildren(...notes.map(drawNote));
   let status = form.querySelector<HTMLElement>('[data-form-status]');
   if (!status) {
     status = document.createElement('p');
@@ -259,59 +261,82 @@ function tellNotes(form: HTMLFormElement, texts: HTMLElement, notes: Note[], upd
     status.setAttribute('role', 'status');
     (actions ?? form).append(status);
   }
-  status.textContent = updating ? label(texts, 'updating') : '';
+  status.textContent = waits ? word(waits) : '';
 }
 
-function noteOf(texts: HTMLElement, note: Note): HTMLElement {
+function drawNote({ key, text, lines, link, again }: Note): HTMLElement {
   const said = document.createElement('div');
   said.className = 'form-error';
   said.setAttribute('role', 'alert');
-  const text = document.createElement('p');
-  text.textContent = label(texts, note.key);
-  said.append(text);
-  if (note.lines?.length) {
+  said.append(Object.assign(document.createElement('p'), { textContent: text ?? word(key) }));
+  if (lines?.length) {
     const list = document.createElement('ul');
-    list.append(...note.lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+    list.append(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
     said.append(list);
   }
-  const { again } = note;
+  if (link) {
+    said.append(Object.assign(document.createElement('a'), { className: 'button button-ghost', href: link.href, target: '_blank', rel: 'noopener',
+      textContent: word(link.key) }));
+  }
   if (again) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'button button-ghost';
-    button.textContent = label(texts, 'retry');
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'button button-ghost', textContent: word('retry') });
     button.addEventListener('click', again);
     said.append(button);
   }
   return said;
 }
 
-/** The redraw of a form with a field that changes it; the dialog's own when the dialog holds the form. */
+/** What a form asks and says between a press and its answer (redraw.ts); the dialog's own when the dialog holds the form. */
 function redrawFor(form: HTMLFormElement): Redraw {
   const known = redrawOf(form);
   if (known) return known;
   if (modal?.holds(form)) return modal.redraw(form);
   let shown = form;
-  const redraw: Redraw = new Redraw(form, {
-    draw: ({ response, text }, asked) => {
-      const page = response.ok && !response.redirected ? new DOMParser().parseFromString(text, 'text/html') : null;
-      const next = page && swapForm(shown, page);
-      if (next) {
-        shown = next;
-        return next;
-      }
-      // the server says something else than this form (signed out, no right to it any more): its page is shown
-      const marker = document.createElement('input');
-      marker.type = 'hidden';
-      marker.name = asked.marker;
-      marker.value = asked.name;
-      shown.append(marker);
-      shown.submit();
-      return null;
+  return new Redraw(form, {
+    draw: ({ text }) => {
+      const next = swapForm(shown, new DOMParser().parseFromString(text, 'text/html'));
+      if (next) shown = next;
+      return next;
     },
-    tell: (notes, updating) => { tellNotes(shown, required<HTMLElement>(document, '#modal'), notes, updating); },
+    tell: (notes, waits) => { tellNotes(shown, notes, waits); },
   });
-  return redraw;
+}
+
+/** Sends a page's own form to be saved and stays until it is answered (save.ts): then the page the server names is opened,
+ * the form is drawn with what the server refused, or it says why it is not known to be saved. */
+async function savePage(form: HTMLFormElement, button: HTMLElement | null): Promise<void> {
+  if (form.dataset.saving !== undefined) return;
+  const redraw = redrawFor(form);
+  const body = new FormData(form, button);
+  const open = shut(form, button);
+  redraw.sent();
+  const ended = await send(form, body);
+  if (ended.how === 'go') {
+    go(ended.url, form);       // the form stays closed until its page is gone
+    return;
+  }
+  open();
+  if (ended.how === 'page') {
+    const page = new DOMParser().parseFromString(ended.answer.text, 'text/html');
+    const files = filesOf(form);
+    const next = swapForm(form, page, false);
+    if (next) {
+      redraw.dispose();
+      putFiles(files, next);
+      initRedraws(document);
+      showMessages(page);
+      focusWrong(next);
+      return;
+    }
+  }
+  redraw.unsent(noteOf(ended, form));
+}
+
+/** The first field the server says is wrong has the focus, else what it says of the whole form is brought into view. */
+function focusWrong(form: HTMLFormElement): void {
+  const field = form.querySelector<HTMLElement>('.has-error :is(input:not([type="hidden"]), select, textarea), [aria-invalid="true"]');
+  if (field) field.focus();
+  else (form.querySelector('.form-error, .errorlist') ?? document.querySelector('main > .flash-list') ?? form).scrollIntoView({ block: 'center' });
 }
 
 function initRefresh(root: ParentNode): void {
@@ -328,15 +353,18 @@ function initRedraws(root: ParentNode): void {
   root.querySelectorAll('form').forEach((form) => { if (form.querySelector('[data-refresh]')) redrawFor(form); });
 }
 
-/** The press of a page's own form (the dialog's is the dialog's, Modal): held while its draft is out; a button that asks for
- * a draft itself (Add factor) is one. The island's forms ask for themselves (islands/ui/Field.tsx). */
+/** The press of a page's own form (the dialog's is the dialog's, Modal): held while its draft is out (a button that asks for a
+ * draft itself, Add factor, is one), else sent by the page (`savePage`). The island's forms do the same for themselves
+ * (islands/ui/Field.tsx); the frame's (theme, language, sign out) save nothing that was typed and are left to the browser. */
 function initPresses(): void {
   document.addEventListener('submit', (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || modal?.holds(form) || form.closest('[data-island]')) return;
+    if (!(form instanceof HTMLFormElement) || event.defaultPrevented || modal?.holds(form) || form.closest('[data-island]')) return;
+    // the frame's texts (app_base.html): a page without them, the sign-in's, is left to the browser too
+    if (form.getAttribute('method')?.toLowerCase() !== 'post' || !form.closest('main') || !document.querySelector('#modal')) return;
+    event.preventDefault();
     const button = event.submitter;
-    const redraw = button instanceof HTMLButtonElement && button.name === DRAFT ? redrawFor(form) : redrawOf(form);
-    if (redraw?.holds(button)) event.preventDefault();
+    if (!redrawFor(form).holds(button)) void savePage(form, button);
   });
 }
 
@@ -406,8 +434,6 @@ function init(root: Element | Document): void {
 }
 
 // ---- dialog --------------------------------------------------------------------------------
-const SAVE_WAIT = 60_000;   // ms a save may take before the dialog says that no answer came
-
 class Modal {
   private readonly content: HTMLElement;
   private changed = false;   // something was saved while open: reload the page on close
@@ -432,7 +458,7 @@ class Modal {
     });
     this.content.addEventListener('submit', (event) => {
       const form = event.target as HTMLFormElement;
-      if (form.method.toLowerCase() !== 'post') return;
+      if (form.getAttribute('method')?.toLowerCase() !== 'post') return;     // the attribute: a field may be named "method"
       event.preventDefault();
       if (!this.redraw(form).holds(event.submitter)) void this.save(form, event.submitter);
     });
@@ -456,94 +482,75 @@ class Modal {
     let shown = form;
     return new Redraw(form, {
       headers: { 'X-Modal': '1' },
-      saving: () => this.saving,
-      draw: (answer) => {
-        const page = this.page(answer);
-        if (page === null) return null;
-        const next = swapForm(shown, new DOMParser().parseFromString(page, 'text/html'));
-        if (!next) {
-          this.content.innerHTML = page;     // the server says something else than this form now
-          this.show();
-          return null;
-        }
-        shown = next;
+      draw: ({ text }) => {
+        const next = swapForm(shown, new DOMParser().parseFromString(text, 'text/html'));
+        if (next) shown = next;
         return next;
       },
-      tell: (notes, updating) => { tellNotes(shown, this.dialog, notes, updating); },
+      tell: (notes, waits) => { tellNotes(shown, notes, waits); },
     });
   }
 
   // Sends the dialog's form to be saved, once: while it is out its fields are closed, so what is shown is what is saved.
-  // When no answer comes the form stays as typed and says that it may have been saved.
+  // When it comes to nothing the form stays as typed and says why (save.ts).
   private async save(form: HTMLFormElement, button: HTMLElement | null): Promise<void> {
     if (this.saving) return;
     this.saving = true;
-    const data = new FormData(form, button);
-    const closed = [...form.children].filter((part): part is HTMLElement => part instanceof HTMLElement && !part.inert && !part.matches('.form-actions'));
-    const buttons = [...form.querySelectorAll<HTMLButtonElement>('button:not([type="button"]):enabled')];
-    closed.forEach((part) => { part.inert = true; });
-    buttons.forEach((each) => { each.disabled = true; });
-    await this.load(form.action, { method: 'POST', body: data, signal: AbortSignal.timeout(SAVE_WAIT) }, () => {
-      this.saving = false;
-      if (!form.isConnected) {     // the dialog was closed meanwhile
-        this.say('unsaved');
-        return;
-      }
-      closed.forEach((part) => { part.inert = false; });
-      buttons.forEach((each) => { each.disabled = false; });
-      button?.focus({ preventScroll: true });
-      const redraw = this.redraw(form);
-      redraw.say('unsaved');
-      redraw.unsent();
-    });
-  }
-
-  // Draws the answer to a request in the dialog. When the server could not be reached or could not answer, `lost` says it (by
-  // default the dialog does); the answer to a request that is no longer the last is dropped.
-  async load(url: string, options: RequestInit = {}, lost = (): void => this.say('unanswered')): Promise<void> {
     const asked = ++this.asked;
-    let answer: Answer | null = null;
-    try {
-      const response = await fetch(url, { ...options, credentials: 'same-origin', headers: { 'X-Modal': '1' } });
-      answer = { response, text: await response.text() };
-    } catch {
-      answer = null;   // no connection, or its time is up
-    }
-    if (asked !== this.asked) return;
-    if (!answer || answer.response.status >= 500) {
-      lost();
+    const redraw = this.redraw(form);
+    const body = new FormData(form, button);
+    const open = shut(form, button);
+    redraw.sent();
+    const ended = await send(form, body, { headers: { 'X-Modal': '1' } });
+    const to = ended.how === 'go' ? ended.url : ended.how === 'page' ? ended.answer.response.headers.get('X-Modal-Redirect') : null;
+    if (to !== null) {
+      go(to, form);       // the form stays closed until its page is gone
       return;
     }
     this.saving = false;
-    const page = this.page(answer);
-    if (page === null) return;
-    this.content.innerHTML = page;
-    this.show();
+    open();
+    if (ended.how === 'page') {
+      if (asked === this.asked) this.draw(ended.answer, filesOf(form));
+      return;
+    }
+    const note = noteOf(ended, form);
+    if (form.isConnected) redraw.unsent(note);
+    else this.say(note);       // the dialog was closed meanwhile
   }
 
-  /** What an answer draws in the dialog; null when it does something else: a sign-in page, another page, another dialog, or a
-   * right the person does not have. */
-  private page({ response, text }: Answer): string | null {
-    if (response.redirected && new URL(response.url).pathname.startsWith('/accounts/login')) {
-      window.location.assign(response.url);   // signed out meanwhile
-      return null;
+  // Asks for a dialog and draws it. When the server could not be reached or could not answer, the dialog says so; the answer to
+  // a request that is no longer the last is dropped.
+  async load(url: string): Promise<void> {
+    const asked = ++this.asked;
+    let answer: Answer | null = null;
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', headers: { 'X-Modal': '1' } });
+      answer = { response, text: await response.text() };
+    } catch {
+      answer = null;   // no connection
     }
+    if (asked !== this.asked) return;
+    if (!answer || answer.response.status >= 500) this.say({ key: 'unanswered' });
+    else if (answer.response.redirected && new URL(answer.response.url).pathname.startsWith('/accounts/login')) {
+      window.location.assign(answer.response.url);   // signed out meanwhile, and nothing is typed yet
+    } else if (answer.response.status === 403) this.say({ key: 'forbidden' });
+    else this.draw(answer);
+  }
+
+  /** Draws an answer in the dialog, or does what it says instead: another page, or another dialog. */
+  private draw({ response, text }: Answer, files?: Map<string, FileList>): void {
     const redirectTo = response.headers.get('X-Modal-Redirect');
-    if (redirectTo) {
-      window.location.assign(redirectTo);
-      return null;
-    }
     const next = response.headers.get('X-Modal-Load');
-    if (next) {
+    if (redirectTo) window.location.assign(redirectTo);
+    else if (next) {
       this.changed = true;
       void this.load(next);
-      return null;
+    } else {
+      this.content.innerHTML = text;
+      const form = this.content.querySelector('form');
+      if (files && form) putFiles(files, form);
+      this.show();
     }
-    if (response.status === 403) {
-      this.say('forbidden');
-      return null;
-    }
-    return text;
   }
 
   private show(): void {
@@ -555,11 +562,11 @@ class Modal {
       ?.focus();
   }
 
-  /** One of the texts the server translated onto the dialog (app_base.html), as the dialog's whole content. */
-  private say(key: string): void {
+  /** A note as the dialog's whole content. */
+  private say(note: Note): void {
     const body = document.createElement('div');
     body.className = 'modal-body';
-    body.append(noteOf(this.dialog, { key }));
+    body.append(drawNote(note));
     this.content.replaceChildren(body);
     this.show();
   }

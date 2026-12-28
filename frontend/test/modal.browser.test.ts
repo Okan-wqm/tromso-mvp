@@ -29,7 +29,8 @@ import { policy } from './csp.js';
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 // The texts templates/app_base.html writes on the dialog. Written first here, so they are the ones the browser reads.
 const TEXTS = { unanswered: 'No answer.', unsaved: 'Perhaps not saved.', undrawn: 'Still the earlier choice.', retry: 'Try again',
-  changed: 'Look at it, then save.', unkept: 'Not in the form any more:', updating: 'Updating…' };
+  changed: 'Look at it, then save.', unkept: 'Not in the form any more:', updating: 'Updating…',
+  saving: 'Saving…', forbidden: 'Not permitted.', offline: 'No network.', resend: 'Save it again.', refused: 'Not accepted.', signedout: 'Signed out.', signin: 'Sign in' };
 const HEADERS = { 'Content-Security-Policy': policy('layout') };
 
 type Answer = { wait?: number; how?: 'drop' | 'error' };
@@ -300,6 +301,26 @@ test('the classic dialog over a slow, broken or missing connection', { skip: ski
       await said(tab, TEXTS.unsaved);
       assert.deepEqual(posts.map((post) => [post.draft, post.location]), [['', 'store'], ['location', 'silo']]);
     });
+    for (const [what, status, headers, html, text, link] of [
+      ['signed out meanwhile', 204, { 'X-Go-To': '/accounts/login/?next=/count/' }, '', TEXTS.signedout, ['/accounts/login/']],
+      ['someone signed in since (COR-2)', 403, { 'X-Not-Saved': '1', 'X-CSRFToken': 'new' }, '<p class="flash flash-error" data-not-saved>Check who is signed in.</p>',
+        'Check who is signed in.', []],
+      ['not permitted', 403, {}, '<h2>No</h2>', 'Not permitted.', []]] as const) {
+      await check(`${what}: the dialog keeps what was typed and says that it is not saved`, async (tab) => {
+        await tab.route('**/count/', (route) => (route.request().method() === 'POST'
+          ? route.fulfill({ status, headers, contentType: 'text/html', body: html }) : route.continue()));
+        await tab.click('#save');
+        await said(tab, text);
+        assert.equal(await tab.inputValue('[name="quantity"]'), '990');
+        assert.equal(await savable(tab), true);
+        assert.deepEqual(await tab.locator('dialog [data-form-notes] a').evaluateAll((links) => links.map((each) => each.getAttribute('href'))), [...link]);
+        sent(0);
+        await tab.unroute('**/count/');
+        await tab.click('#save');
+        await tab.waitForSelector('#saved', { timeout: 5000 });
+        sent(1);
+      });
+    }
     await check('a dialog closed while a draft is out stays closed and opens again', async (tab) => {
       answers = [{ wait: 400 }];
       await tab.selectOption('[name="location"]', 'silo');

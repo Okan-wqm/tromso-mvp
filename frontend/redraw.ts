@@ -16,30 +16,21 @@
 //     nothing is saved: the form shows what belongs to the earlier choice, and says so;
 //   - a row asked for while a draft is out is added to the new form.
 // Every word is the server's: the texts stand on the page's dialog element (templates/app_base.html), in both looks.
-import { label, required } from './dom.js';
+import { type Answer, type Ended, type Note, send } from './save.js';
 
 /** The marker of a draft (core.crud.DRAFT): the name of the hidden value, and of a button that asks for one (Add factor). */
 export const DRAFT = '_draft';
 const WAIT = 30_000;             // ms a draft may take before the form says it did not come
 const HELD = 10_000;             // ms a pointer may be down before its end counts as lost (let go outside the window)
 
-/** A text the server translated for both looks (templates/app_base.html). */
-export const word = (key: string): string => label(required<HTMLElement>(document, '#modal'), key);
-
-export interface Answer { response: Response; text: string }
-/** What the form says about itself: the text's key, the lines under it, and the way to ask once more. */
-export interface Note { key: string; lines?: string[]; again?: () => void }
-
 export interface Host {
-  /** Draws the answer in the form's place and gives the form as it stands now; null when the answer is not this form (the
-   * host has dealt with it: a sign-in page, a page that says something else). */
-  draw(answer: Answer, asked: { marker: string; name: string }): HTMLFormElement | null;
-  /** Shows what the form says, and whether it is waiting for its redraw. */
-  tell(notes: Note[], updating: boolean): void;
+  /** Draws the answer in the form's place and gives the form as it stands now; null when the answer is not this form. */
+  draw(answer: Answer): HTMLFormElement | null;
+  /** Shows what the form says, and what it is waiting for: its redraw ("updating"), the answer to a save ("saving"), or
+   * nothing (""). */
+  tell(notes: Note[], waits: '' | 'updating' | 'saving'): void;
   /** What a changed control or a pressed button sets off is done when this returns (React's updates flushed). */
   now?(act: () => void): void;
-  /** Whether a save of the form is out: a draft waits for its end. */
-  saving?(): boolean;
   headers?: Record<string, string>;
 }
 
@@ -300,6 +291,7 @@ export class Redraw {
   private rows: number[] = [];        // the Add row buttons pressed meanwhile, by their place in the form
   private notes = new Map<string, Note>();
   private passing = false;
+  private saving = false;             // a save of the form is out: a draft waits for its end
   private drawing = false;            // the form is being replaced: a browser says "changed" of a box taken away while typed in
 
   constructor(private form: HTMLFormElement, private readonly host: Host) {
@@ -329,6 +321,7 @@ export class Redraw {
     this.out = this.lost = this.waiting = this.kept = this.owed = null;
     this.rows = [];
     this.notes.clear();
+    this.saving = false;
     this.show();
   }
 
@@ -355,15 +348,24 @@ export class Redraw {
     this.ask(ask);
   }
 
-  /** A save of the form came to nothing (no answer): the draft it held back is asked for now. */
-  unsent(): void {
+  /** The form is out to be saved. */
+  sent(): void {
+    this.saving = true;
+    this.show();
+  }
+
+  /** The save came to nothing: `note` says why, until the next press, and the draft it held back is asked for now. */
+  unsent(note?: Note): void {
+    this.saving = false;
+    if (note) this.notes.set(note.key, note);
+    this.show();
+    if (note) this.reveal();
     this.released(false);
   }
 
-  /** Says one of the page's texts above the form's buttons, until the next press. */
-  say(key: string): void {
-    this.notes.set(key, { key });
-    this.show();
+  /** What answers a press is brought into sight: on a phone it may stand below the button, under the bottom bar. */
+  private reveal(): void {
+    window.requestAnimationFrame(() => { this.form.querySelector('[data-form-notes]')?.scrollIntoView({ block: 'nearest' }); });
   }
 
   /** Esc: a press that waits for a draft is taken back. */
@@ -413,7 +415,7 @@ export class Redraw {
   }
 
   private ask(ask: Ask): void {
-    if (hand.form === this.form || this.host.saving?.()) this.keep(ask);
+    if (hand.form === this.form || this.saving) this.keep(ask);
     else void this.send(ask);
   }
 
@@ -426,19 +428,9 @@ export class Redraw {
     this.out?.abort();
     const stop = this.out = new AbortController();
     this.lost = null;
-    this.notes.delete('undrawn');
-    this.notes.delete('changed');
+    for (const key of ['undrawn', 'changed', 'signedout', 'notsaved', 'refused', 'forbidden']) this.notes.delete(key);
     this.show();
-    const late = window.setTimeout(() => stop.abort(), WAIT);
-    let answer: Answer | null = null;
-    try {
-      const response = await fetch(new URL(this.form.getAttribute('action') ?? '', document.baseURI), { method: 'POST', body,
-        credentials: 'same-origin', headers: this.host.headers ?? {}, signal: stop.signal });
-      answer = { response, text: await response.text() };
-    } catch {
-      answer = null;                                        // no connection, or the draft's time is up
-    }
-    window.clearTimeout(late);
+    const ended = await send(this.form, body, { headers: this.host.headers ?? {}, signal: stop.signal, wait: WAIT });
     while (turn === this.turn && !free(this.form)) await pause(20);
     if (turn !== this.turn) return;
     this.out = null;
@@ -446,17 +438,23 @@ export class Redraw {
       this.dispose();
       return;
     }
-    if (!answer || answer.response.status >= 500) this.missed(ask);
-    else this.drawn(answer, sent, ask);
+    if (ended.how === 'page') this.drawn(ended.answer, sent, ask);
+    else this.missed(ask, ended);
   }
 
-  /** No answer: the form stays as typed and shows what belongs to the earlier choice, so nothing is saved until it is drawn. */
-  private missed(ask: Ask): void {
+  /** No answer, or one that is not the form (signed out): the form stays as typed and shows what belongs to the earlier
+   * choice, so nothing is saved until it is drawn. */
+  private missed(ask: Ask, ended: Ended): void {
+    const pressed = this.owed !== null;
     this.lost = ask;
     this.owed = null;
     this.rows = [];
-    this.notes.set('undrawn', { key: 'undrawn', again: () => { void this.send(ask); } });
+    const again = (): void => { void this.send(ask); };
+    if (ended.how === 'refused') this.notes.set(ended.note.key, { ...ended.note, again });
+    // a save that just got no answer has said so already, and the next press asks for the draft first
+    else if (!['resend', 'unsaved', 'offline'].some((key) => this.notes.has(key))) this.notes.set('undrawn', { key: 'undrawn', again });
     this.show();
+    if (pressed) this.reveal();
   }
 
   private drawn(answer: Answer, sent: Sent, ask: Ask): void {
@@ -470,12 +468,13 @@ export class Redraw {
     this.drawing = true;
     let form: HTMLFormElement | null = null;
     try {
-      form = this.host.draw(answer, ask);
+      form = this.host.draw(answer);
     } finally {
       this.drawing = false;
     }
     if (!form) {
-      this.reset();
+      if (this.form.isConnected) this.missed(ask, { how: 'lost', offline: false });
+      else this.reset();
       return;
     }
     this.adopt(form);
@@ -509,8 +508,10 @@ export class Redraw {
     }
     const press = this.owed;
     this.owed = null;
-    if (press && !(lost.length === 0 && sight(form) === press.sight && this.pass(press.button))) this.notes.set('changed', { key: 'changed' });
+    const passed = press === null || (lost.length === 0 && sight(form) === press.sight && this.pass(press.button));
+    if (!passed) this.notes.set('changed', { key: 'changed' });
     this.show();
+    if (!passed) this.reveal();
     if (place && !focus) form.querySelector<HTMLElement>('[data-form-notes]')?.focus();     // the box is gone: what is said of it
   }
 
@@ -558,8 +559,7 @@ export class Redraw {
   }
 
   private show(): void {
-    const updating = this.out !== null;
-    if (updating) this.form.dataset.drafting = '';
+    if (this.out) this.form.dataset.drafting = '';
     else delete this.form.dataset.drafting;
     for (const button of buttonsOf(this.form)) {
       const waits = this.owed !== null && (this.owed.button ? sameButton(button, this.owed.button) : button.type === 'submit');
@@ -571,7 +571,7 @@ export class Redraw {
         delete button.dataset.owed;
       }
     }
-    this.host.tell([...this.notes.values()], updating);
+    this.host.tell([...this.notes.values()], this.saving ? 'saving' : this.out ? 'updating' : '');
   }
 }
 

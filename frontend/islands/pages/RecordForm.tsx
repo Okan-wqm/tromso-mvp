@@ -274,10 +274,24 @@ export function QuestionBox({ question }: { question: Question }) {
   );
 }
 
+/** A block of the page's panels that is a form of its own: drawn again from the page the server answered with (`turn` counts
+ * them), the page's other forms left as they are. */
+function useBlock<B extends FormBlock | RowsBlock>(given: B): [{ block: B; turn: number }, (props: unknown) => boolean] {
+  const [state, draw] = useState({ block: given, turn: 0 });
+  const redrawn = (props: unknown): boolean => {
+    const next = ((props as RecordFormProps).panels ?? []).flatMap((panel) => panel.blocks)
+      .find((each): each is B => each.kind === given.kind && (each as B).action === given.action);
+    if (next) flushSync(() => draw((was) => ({ block: next, turn: was.turn + 1 })));
+    return Boolean(next);
+  };
+  return [state, redrawn];
+}
+
 /** A list of rows saved as a whole, its own form (crud/_row_list.html): the record's version travels with it, so a save
  * based on an outdated record is refused; one row of a list may be its primary one (a contact), ticking it unticks the
  * others, as on the old page. */
-function RowsForm({ block, label, csrfToken, optional }: { block: RowsBlock; label: string; csrfToken: string; optional: string }) {
+function RowsForm({ block: given, label, csrfToken, optional }: { block: RowsBlock; label: string; csrfToken: string; optional: string }) {
+  const [{ block, turn }, redrawn] = useBlock(given);
   const { grid } = block;
   const primary = (grid.empty?.cells.flat() ?? []).filter((field) => field.widget.attrs['data-primary'] !== undefined)
     .map((field) => field.widget.name.slice(field.widget.name.lastIndexOf('-')));
@@ -290,9 +304,9 @@ function RowsForm({ block, label, csrfToken, optional }: { block: RowsBlock; lab
     });
   };
   return (
-    <ServerForm action={block.action} csrfToken={csrfToken} label={label} noValidate
+    <ServerForm action={block.action} csrfToken={csrfToken} label={label} noValidate redrawn={redrawn}
       actions={<Button variant="primary" type="submit">{block.save}</Button>}>
-      <div className="ui-form-rows" data-wide="" onChange={ticked} onBlur={tidied}>
+      <div key={turn} className="ui-form-rows" data-wide="" onChange={ticked} onBlur={tidied}>
         {block.version !== null ? <input type="hidden" name="version" value={str(block.version)} /> : null}
         {block.question ? <QuestionBox question={block.question} /> : null}
         <GridOf optional={optional} part={grid} />
@@ -331,13 +345,7 @@ function GridOf({ part, optional }: { part: GridPart; optional: string }) {
  * nothing saved; only this form of the page is drawn again (its fields made anew by `turn`: what the server answered is what
  * they hold). */
 function OwnForm({ block: given, csrfToken, optional }: { block: FormBlock; csrfToken: string; optional: string }) {
-  const [{ block, turn }, draw] = useState({ block: given, turn: 0 });
-  const redrawn = (props: unknown): boolean => {
-    const next = ((props as RecordFormProps).panels ?? []).flatMap((panel) => panel.blocks)
-      .find((each): each is FormBlock => each.kind === 'form' && each.action === given.action);
-    if (next) flushSync(() => draw((was) => ({ block: next, turn: was.turn + 1 })));
-    return Boolean(next);
-  };
+  const [{ block, turn }, redrawn] = useBlock(given);
   // the fields that change the form itself, by name, with their marker (the widget's data-refresh: the field components
   // draw no data attribute of their own)
   const refresh = new Map(block.parts.flatMap((part) => (part.kind === 'fields' ? part.fields
@@ -436,23 +444,24 @@ function PanelBlocks({ panel, label, csrfToken, optional }: { panel: Panel; labe
   return <div className="ui-form-panel">{panel.blocks.map((block, index) => <BlockOf key={`${block.kind}-${index}`} block={block} label={label} csrfToken={csrfToken} optional={optional} />)}</div>;
 }
 
-/** The record's form page. A draft of the record's form draws that form again in place (`turn` counts them); the page's other
- * forms (its panels), its history and its delete link stay as they are, with what was typed in them. */
+/** The record's form page. The answer to a draft of the record's form, or to a save the server refused, draws that form again
+ * in place (`turn` counts them); the page's other forms (its panels), its history and its delete link stay as they are, with
+ * what was typed in them. */
 export function RecordForm(given: RecordFormProps) {
-  const [{ props, turn }, draw] = useState({ props: given, turn: 0 });
-  const redrawn = (next: unknown): boolean => {
+  const [{ props, turn, refused }, draw] = useState({ props: given, turn: 0, refused: 0 });
+  const redrawn = (next: unknown, wrong: boolean): boolean => {
     const answer = next as RecordFormProps;
     if (answer.form?.action !== props.form.action) return false;
-    flushSync(() => draw((was) => ({ turn: was.turn + 1, props: { ...answer, csrfToken: was.props.csrfToken, focus: null,
+    flushSync(() => draw((was) => ({ turn: was.turn + 1, refused: wrong ? was.turn + 1 : was.refused, props: { ...answer, csrfToken: was.props.csrfToken, focus: null,
       ...(was.props.panels ? { panels: was.props.panels } : {}), history: was.props.history, delete: was.props.delete } })));
     return true;
   };
-  return <FormPage {...props} turn={turn} redrawn={redrawn} />;
+  return <FormPage {...props} turn={turn} refused={refused} redrawn={redrawn} />;
 }
 
 function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErrors, openTab, delete: remove, history,
   question, panels = [], intro = [], danger = false, grid = null, last = [], after = [], focus = null, submitDisabled = false, stopped,
-  turn, redrawn }: RecordFormProps & { turn: number; redrawn: (props: unknown) => boolean }) {
+  turn, refused, redrawn }: RecordFormProps & { turn: number; refused: number; redrawn: (props: unknown, refused: boolean) => boolean }) {
   const fields = form.tabs.flatMap((tab) => tab.fieldsets.flatMap((fieldset) => fieldset.fields));
   const initialValues: Record<string, string> = {};
   for (const field of fields) {
@@ -541,8 +550,11 @@ function FormPage({ form, csrfToken, submit, cancel, optional, tabsLabel, hasErr
   const recordTabs = new Set(form.tabs.map((tab) => tab.key));
   const opened = (key: string | null | undefined) => (key && items.some((item) => item.id === key) ? key : undefined);
   const first = opened(openTab) ?? items[0]?.id ?? '';
-  const [wanted, select] = useState(form.tabs.find((tab) => tab.hasErrors)?.key ?? own.find((each) => each.hasErrors)?.key ?? first);
-  const selected = opened(wanted) ?? first;       // a form drawn again may have dropped the tab in sight
+  // the tab with what is wrong opens, of the page as it came and of every save refused since (`refused`)
+  const wrong = form.tabs.find((tab) => tab.hasErrors)?.key ?? own.find((each) => each.hasErrors)?.key;
+  const [wanted, want] = useState({ refused, key: wrong ?? first });
+  const select = (key: string) => want({ refused, key });
+  const selected = opened(wanted.refused === refused ? wanted.key : wrong ?? wanted.key) ?? first;   // or a tab the form has no more
   const tabbed = items.length > 1;
   const recordForm = (body: ReactNode) => (
     <ServerForm action={form.action} csrfToken={csrfToken} formErrors={form.errors} label={submit} multipart={form.multipart} noValidate

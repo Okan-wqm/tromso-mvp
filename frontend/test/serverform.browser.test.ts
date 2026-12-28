@@ -1,24 +1,26 @@
 // A server form in a real browser (Playwright; skipped where there is no Chrome or Edge, never under CI): the button
 // pressed reaches the server with its name and value, though the busy state switches every submit button off (review of
 // the custom forms, B1: a switched-off button is not sent, and Randomise and Add factor posted nothing); a button without
-// a name sends no extra field; back from the browser's history the copy is gone, so the next press sends only its own
-// (B2). The request body is read through Playwright's routing, the server never reached. Test code only.
+// a name sends no extra field. The request body is read through Playwright's routing, the server never reached. (A button
+// that asks for a draft, Add factor, is tested where its form draws itself: customforms.browser.test.ts.) Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { Page } from 'playwright-core';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
-import { islandPage, serve, watchCsp } from './island-page.js';
+import { fieldsOf, islandPage, serve, watchCsp } from './island-page.js';
 
-const PROPS = { buttons: [{ name: 'action', value: 'randomise', label: 'Randomise' }, { name: '_draft', value: 'add_factor', label: 'Add factor' }] };
+const PROPS = { buttons: [{ name: 'action', value: 'randomise', label: 'Randomise' }, { name: 'add', value: 'factor', label: 'Add one' }] };
 
 /** The bodies of the form's posts, each answered without reaching a server. */
 async function posts(tab: Page): Promise<string[]> {
   const sent: string[] = [];
   await tab.route('**/sent', async (route) => {
-    sent.push(route.request().postData() ?? '');
-    await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>sent</title>sent' });
+    if (route.request().method() === 'POST') {
+      sent.push(fieldsOf(route.request().postData() ?? '', route.request().headers()['content-type'] ?? '').toString());
+      await route.fulfill({ status: 204, headers: { 'X-Go-To': '/sent' } });       // core.middleware.StayMiddleware
+    } else await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>sent</title>sent' });
   });
   return sent;
 }
@@ -29,7 +31,7 @@ test('a server form in a browser', { skip: skipWithout(BROWSERS) }, async (t) =>
   const origin = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
   const browser = await launch();
   try {
-    for (const [label, expected] of [['Randomise', 'action=randomise'], ['Add factor', '_draft=add_factor']] as const) {
+    for (const [label, expected] of [['Randomise', 'action=randomise'], ['Add one', 'add=factor']] as const) {
       await t.test(`${label} posts ${expected}`, async () => {
         const tab = await browser.newPage();
         const violations = await watchCsp(tab);
@@ -48,19 +50,14 @@ test('a server form in a browser', { skip: skipWithout(BROWSERS) }, async (t) =>
       });
     }
 
-    await t.test('a button without a name adds nothing; a return from history takes the copy away', async () => {
+    await t.test('a button without a name adds nothing', async () => {
       const tab = await browser.newPage();
+      const sent = await posts(tab);
       await tab.goto(`${origin}/page/industry/en`);
       await tab.waitForSelector('[data-island="serverform"][data-mounted] form');
-      // the browser's own sending is held so the page stays: what it would send is read from the form
-      await tab.evaluate(() => { document.querySelector('form')?.addEventListener('submit', (event) => event.preventDefault()); });
-      await tab.click('button:has-text("Randomise")');
-      assert.equal(await tab.locator('input[type="hidden"][name="action"]').count(), 1);
-      await tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-      await tab.waitForFunction(() => !document.querySelector('input[name="action"][data-sent]'));
       await tab.click('button:has-text("Save")');
-      const keys = await tab.evaluate(() => [...new FormData(document.querySelector('form') as HTMLFormElement).keys()].sort());
-      assert.deepEqual(keys, ['csrfmiddlewaretoken', 'note']);
+      await tab.waitForFunction(() => document.title === 'sent');
+      assert.deepEqual([...new URLSearchParams(sent[0]).keys()].sort(), ['csrfmiddlewaretoken', 'note']);
       await tab.close();
     });
   } finally {

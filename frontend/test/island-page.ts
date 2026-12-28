@@ -25,7 +25,9 @@ function entry(name: string): { file: string; css: string[] } {
 
 /** What a form says about itself: the texts the server puts on the page's dialog element (templates/app_base.html). */
 export const TEXTS = { unsaved: 'No answer to the save.', undrawn: 'Still the earlier choice.', retry: 'Try again', updating: 'Updating…',
-  changed: 'Look at it, then save.', unkept: 'Not in the form any more:' };
+  changed: 'Look at it, then save.', unkept: 'Not in the form any more:', saving: 'Saving…', offline: 'No network, not saved.',
+  resend: 'No answer; save it again.', refused: 'The server did not accept this.', forbidden: 'Not permitted.',
+  signedout: 'Signed out, not saved.', signin: 'Sign in' };
 
 /** The page of island `name` with `props`, in `theme` and `language`. */
 export function islandPage(name: string, props: unknown, theme: string, language: string, heading: string): string {
@@ -52,7 +54,8 @@ export function fieldsOf(body: string, type: string): URLSearchParams {
 }
 
 /** A server of /page/<theme>/<language> (the page `page` gives) and the style sheets, fonts, gallery build and axe. With
- * `posts`, every POST's body is kept there, in the order the server read them, and answered with an empty page: what a
+ * `posts`, every POST's body is kept there, in the order the server read them, and answered with the way to /posted, as the
+ * product's server answers a form the page sends itself (X-Stay): what a
  * browser really sent, whatever the engine (a request the browser cancelled before sending is not there), a multipart body
  * written as a URL-encoded one. A draft (a body with the `_draft` marker) is answered two seconds late, as on a slow
  * floor network, with the page `drawn` makes of it. */
@@ -69,7 +72,11 @@ export function serve(page: (theme: string, language: string) => string, posts?:
         posts.push(fields.toString());
         const draft = fields.has('_draft');
         setTimeout(() => {
-          void Promise.resolve(draft && drawn ? drawn(fields) : '<!doctype html><title>posted</title><p id="posted">posted</p>').then((html) => {
+          if (!draft || !drawn) {
+            response.writeHead(204, { ...headers, 'X-Go-To': '/posted' }).end();
+            return;
+          }
+          void Promise.resolve(drawn(fields)).then((html) => {
             if (response.destroyed) return;
             response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
             response.end(html);
@@ -83,7 +90,10 @@ export function serve(page: (theme: string, language: string) => string, posts?:
     if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/img/')) file = resolve('static', `.${url.pathname}`);
     else if (url.pathname.startsWith('/gallery/')) file = join(GALLERY, url.pathname.slice('/gallery/'.length));
     else if (url.pathname === '/axe.js') file = resolve('node_modules/axe-core/axe.min.js');
-    if (asked) {
+    if (url.pathname === '/posted') {
+      response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><title>posted</title><p id="posted">posted</p>');
+    } else if (asked) {
       response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
       response.end(page(asked[1] ?? 'industry', asked[2] ?? 'en'));
     } else if (file && existsSync(file)) {

@@ -137,8 +137,9 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
         const body = fieldsOf(route.request().postData() ?? '', route.request().headers()['content-type'] ?? '');
         sent.push({ url: new URL(route.request().url()).pathname, body });
         if (body.has('_draft')) return route.fulfill({ response: await tab.request.get(tab.url()) });    // the form, drawn again
-        return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>sent</title>sent' });
+        return route.fulfill({ status: 204, headers: { 'X-Go-To': '/sent' } });      // core.middleware.StayMiddleware
       });
+      await tab.route('**/sent', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>sent</title>sent' }));
       return sent;
     };
     const press = async (tab: Page, panel: string | null, button: string) => {

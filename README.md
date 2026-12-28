@@ -7119,9 +7119,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   or a poll neither says nor takes it, and a mark older than 30 minutes (`UNSAVED_MINUTES`) is dropped. It is for the
   person whose form it was (NIT A): a sign-in tells the browser who signed in (the cookie `signed_in_as`, a keyed hash
   of their id, kept as long as a session may last), the mark names them, and anyone else signing in on that browser is
-  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). Open: the form itself is not kept across the sign-in (a short-lived copy
-  for the same person, redrawn filled and never saved by itself, is REVIEW-1 M6's before-go-live step) nor is a warning
-  given before the 14-day maximum.
+  never told and the mark goes (`farm/tests/test_unsaved_after_sign_out.py`). A form the page sends itself (`X-Stay`, every Save
+  of the pages) sets no mark: its page stays with what was entered, says that it is not saved and opens the sign-in beside
+  it (`frontend/save.ts`). Open: no warning is given before the 14-day maximum.
 - **A Content-Security-Policy on every response** (`config/settings.py` SECURE_CSP, Django's own middleware): a page loads
   only from its own address; scripts are the project's files plus what carries the response's nonce (the import map,
   `core/templatetags/assets.py`); no inline script, no inline style (a monitoring widget's cell is a class,
@@ -7911,11 +7911,29 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   (`data-omit-empty`, the database viewer's filters), choices and rows that belong to another field's
   value (`data-depends-on`; a choice cleared because it no longer fits is a change too, so a chain such as
   site → location → batch fits itself all the way down), fields that render the form again with what was
-  entered (`data-refresh`, sent once per change however many fields it cleared; the dialog saves nothing while such a
-  redraw is on its way or was lost, draws only the last one asked for, and says above its buttons when the server did not
-  answer, the form kept as typed: `Modal.send`, `frontend/test/modal.browser.test.ts`),
+  entered (`data-refresh`, sent once per change however many fields it cleared; `redraw.ts`), a form of a page or a
+  dialog sent by the page itself (`save.ts`),
   link lists with one primary mark (`data-links`), a print button (`data-print`), and a link to a field
   in a hidden tab opens the tab;
+- `save.ts` how a form is sent, in the dialog, on a page and in an island (`ServerForm`): the page sends it itself with the
+  header `X-Stay` and stays until the answer has come, so a network that breaks off before, during or after Save leaves
+  everything typed where it was. `core.middleware.StayMiddleware` answers such a form with the address to go to
+  (`X-Go-To`, 204) instead of a redirect, so the page it leads to is asked for once and still says its message. No
+  network, no answer (60 s; 10 minutes with a file), a server error, signed out, "not saved" because someone signed in
+  since (`X-Not-Saved`; the page's forms then carry the new `X-CSRFToken`) and any other refusal are said above the
+  form's buttons, and nothing is ever sent again by itself: the person presses Save again, and a form with the key of its
+  first sending or its record's version is recorded once. A refused form (422) is drawn in the form's place, another
+  form of the page and the chosen files kept. While it is out the form's fields are closed and "Saving…" stands beside
+  its buttons. Left to the browser: the frame's forms (theme, language, sign out) and the sign-in pages. The texts stand
+  on `dialog#modal` (`app_base.html`), in both looks (`core/tests_stay.py`, `frontend/test/savepage.browser.test.ts`,
+  `modal.browser.test.ts`, `recordform.browser.test.ts`);
+- `redraw.ts` a form that draws itself again when a field changes what it asks (`refresh_on`), one rule for both looks: the
+  form stays open while the draft is out; what is typed meanwhile goes into the same box of the new form (the same name and
+  words and, in a list, the row that holds what was sent for it), with the focus and the caret, or is said to be gone,
+  never put into another box; the last draft asked for is the one drawn, never under a finger or an open list of choices;
+  a press that ends the typing is the save and no draft starts under it; a press made while a draft is out waits and is
+  carried out once if the form still shows what was pressed for, else the form says to look and press again; after a
+  lost draft Save asks for the draft first;
 - `auth.ts` the show/hide password button;
 - `poll.ts` the parts of a page the server renders again while it is in view (`data-poll`: the open
   conversation, the list of conversations, a menu entry's number), a GET form whose results the server
@@ -8186,8 +8204,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (`core/tests_formpanels.py`). In a real browser (`frontend/test/customforms.browser.test.ts`), every such page in three
   languages at 1440 and 390, CSP and axe on every tab; what the browser itself posts: a list's own form (its rows,
   management form, version, nothing of the record's), a one-button form, the experiment's Randomise, Save places and Add
-  factor (the pressed button's name and value: `ServerForm` sends a copy, as a switched-off button is not sent,
-  `frontend/test/serverform.browser.test.ts`), a draft refresh's marker, gone after a return from history; a row added,
+  factor (the pressed button's name and value, `frontend/test/serverform.browser.test.ts`), a draft of a form of its own; a row added,
   one primary contact. The browser
   tests run on props recorded from the test world; the Python tests (`unsaid`) are what link those props to the real
   pages. In CI (CI=1 or CI=true) a missing browser fails the browser tests instead of skipping them.
@@ -8413,18 +8430,13 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   box, the withdrawal guard's question and a refused save (422, the reasons on their fields) are the form's. A weighing's
   estimate is drawn again as it is typed: the island posts a draft (`_draft`) and the view draws the page again with the
   estimate, saving nothing; the changed field has the focus again (`focus`, the draft marker's value when it names a
-  field, for every record form). No draft starts while a press is on its way (`ServerForm`, `sendDraft`): the primary
+  field, for a page that is loaded whole). No draft starts while a press is on its way (`redraw.ts`): the primary
   button or a finger pressed on a submit button (pointerdown, before the focus leaves the field) or Enter in a field
   (not while composing) marks the form until the press's own click (a tap's comes after the touch ends) or Enter's keyup,
   with fallbacks (a pointer cancelled, a pointer released with no click within 300 ms, an Enter with no keyup within a
-  second); a draft held meanwhile is sent only if the press sent nothing. A Save pressed while a draft started earlier is
-  still loading wins too: its submit takes the draft's marker away, and Chrome and Firefox both send the save (the
-  browser test's server answers a draft two seconds late). Review 3's premise, that Gecko refuses a second submission
-  while the first loads, did not show in Firefox as Playwright drives it (WebDriver BiDi), so the press mark is hardening
-  that keeps a press from racing a draft in any engine, not a fix of a measured Firefox loss. While a draft loads only the
-  body's controls take no typing, never a submit button or Cancel, the submit stays on, and a polite status line after
-  the buttons says "Updating…" (a dialog's `updating`); they open again only when no draft load is pending: a page back
-  from history, or Esc, which stops the load first. Esc also stops a save; then an alert says it may already be recorded
+  second); a draft held meanwhile is sent only if the press sent nothing. The draft's answer is drawn in place
+  (`redrawn`); the page's other forms keep what was typed in them, and "Updating…" stands after the buttons meanwhile.
+  Esc stops a save; then an alert says it may already be recorded
   and to check the list before saving again (`stopped`: a dialog's, a record page's, and through `FormWords` every form
   of the page's panels). A create's one-time token (the dialogs' `token`) records a second sending once, and the second
   sending is told what happened (`core.already`, one answer for every create service that raises `AlreadyRecorded`, and
@@ -8447,11 +8459,11 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   (`core.tests_noop_edits` walks every edit page with a record in the test world, the few it cannot reach named with why), and a person's placement saved alone is logged on the person too.
   Open: a version a service steps from another page (the roster's week, a leave's correction) may still step without an
   entry on the record; there an own resend can still read as someone else's change, the safe side. The browser tests type and press as people do (typed keys, not a script's value; held
-  150 ms, dragged off the button, a tap in a phone's order, Esc while a draft really loads), in Chrome and in Firefox,
+  150 ms, dragged off the button, a tap in a phone's order), in Chrome and in Firefox,
   where the harness first proves it drafts (Playwright's fill sets a value by script there, which Gecko never takes for
   the person's change, so a filled field sent no draft and the Firefox tests could not fail). The gate's edges (the press
   mark, a held draft sent, a pointer cancelled, Enter's keyup and its one-second fallback, an Enter that composes, the
-  primary button, a new press not ended by an old fallback, `window.stop()`, the 300 ms of a released pointer) are each
+  primary button, a new press not ended by an old fallback, the 300 ms of a released pointer) are each
   pinned by a mutation that turns its subtest red. The classic dialog stays for an X-Modal request, where the
   dialog has no form (a unit without fish to record, an experiment no longer a draft), and for a form or rows with a
   widget the island does not draw (one check in `core.dialogs.page`, before any builder). In the new look no link opens the classic dialog:

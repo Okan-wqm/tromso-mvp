@@ -97,6 +97,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Every response says where its page may load from (SECURE_CSP below).
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    # A form the page sends itself is told where to go next, so the page stays until the answer has come (frontend/save.ts).
+    'core.middleware.StayMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # The language comes from the cookie, then the browser's Accept-Language, then LANGUAGE_CODE.
     'django.middleware.locale.LocaleMiddleware',

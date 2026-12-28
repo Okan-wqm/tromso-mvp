@@ -64,6 +64,65 @@ class StartTestCase(DesignTestCase):
         return caught.exception.message_dict
 
 
+class ChangedAfterTheDealTests(StartTestCase):
+    """D-3: a diet or a role changed after the tanks were dealt kept "Randomised, seed N" without a word."""
+
+    CHANGED = 'The design changed after the tanks were dealt'
+
+    def deal(self, seed=2026):
+        self.trial.refresh_from_db()
+        services.randomise(self.user, self.trial, self.tanks[:4], seed, self.trial.version)
+
+    def change(self, **row):
+        groups = {group.name: group for group in design.load(self.trial).groups}
+        factor = design.load(self.trial).factors[0]
+        control = {'name': 'Control', 'role': 'control', 'cells': [services.Cell(protocol=self.low)], **row}
+        self.save([services.FactorRow(name=factor.name, kind=factor.kind, id=factor.pk)],
+                  [self.group_row(control['name'], control['role'], 2, control['cells'], id=groups['Control'].pk),
+                   self.group_row('High feed', 'test', 2, [services.Cell(protocol=self.high)], id=groups['High feed'].pk)])
+
+    def codes(self):
+        return {finding.code for finding in self.assess().warnings}
+
+    def test_a_role_changed_after_the_deal_is_a_warning_the_start_logs_and_never_refuses(self):
+        self.deal()
+        self.assertNotIn('design_after_deal', self.codes())
+        self.change(role='negative_control')
+        self.assertIn('design_after_deal', self.codes())
+        self.start()
+        entry = AuditLog.objects.get(entity_id=str(self.trial.pk), changes__has_key='Warnings acknowledged')
+        self.assertIn(self.CHANGED, entry.changes['Warnings acknowledged'][1])
+
+    def test_a_diet_changed_is_one_too_and_a_new_name_is_not(self):
+        self.deal()
+        self.change(cells=[services.Cell(protocol=self.high)])
+        self.assertIn('design_after_deal', self.codes())
+        self.change()                                                          # as it was dealt again: nothing to say
+        self.assertNotIn('design_after_deal', self.codes())
+        factor = design.load(self.trial).factors[0]
+        groups = {group.name: group for group in design.load(self.trial).groups}
+        self.save([services.FactorRow(name='The diet', kind=factor.kind, id=factor.pk)],
+                  [self.group_row('Low feed', 'control', 2, [services.Cell(protocol=self.low)], id=groups['Control'].pk),
+                   self.group_row('High feed', 'test', 2, [services.Cell(protocol=self.high)], id=groups['High feed'].pk)])
+        self.assertNotIn('design_after_deal', self.codes())
+
+    def test_dealing_again_takes_the_warning_away_also_when_every_tank_stays(self):
+        self.deal()
+        self.change(role='negative_control')
+        places = list(ReplicateUnit.objects.order_by('unit__code').values_list('replicate', 'unit'))
+        self.deal()                                                             # the same seed and pool: the same places
+        self.assertEqual(list(ReplicateUnit.objects.order_by('unit__code').values_list('replicate', 'unit')), places)
+        self.assertNotIn('design_after_deal', self.codes())
+        entry = AuditLog.objects.filter(entity_id=str(self.trial.pk), changes__has_key='Allocation').latest('created_at')
+        self.assertEqual(entry.changes, {'Allocation': ['Randomised, seed 2026', 'Randomised, seed 2026, dealt again']})
+
+    def test_a_deal_of_before_says_that_it_is_not_known_and_a_placing_by_hand_nothing(self):
+        self.assertFalse({'design_after_deal', 'deal_not_kept'} & self.codes())                     # by hand (setUp)
+        self.deal()
+        Experiment.objects.filter(pk=self.trial.pk).update(allocation_deal=None)
+        self.assertIn('deal_not_kept', self.codes())
+
+
 class StartTests(StartTestCase):
     def test_a_design_with_only_the_unassigned_protocols_to_read_starts_and_applies_the_diet(self):
         found = self.assess()

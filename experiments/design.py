@@ -239,6 +239,21 @@ def check_balance(design):
         yield Finding(WARNING, 'unequal_replicates', _('The groups have different numbers of replicates.'))
 
 
+def check_deal(design):
+    """A seeded deal is random only for the design it was made for: a diet, a role, a factor or a number of replicates
+    changed after the tanks were known is said, and the person goes on by acknowledging it (never refused)."""
+    experiment = design.experiment
+    if experiment.allocation_method != AllocationMethod.RANDOMISED:
+        return
+    if experiment.allocation_deal is None:
+        yield Finding(WARNING, 'deal_not_kept', _('The tanks were dealt before the design of a deal was kept: whether the '
+                                                  'design changed after it is not known (the activity log has both).'))
+    elif {row['replicate']: row['given'] for row in experiment.allocation_deal} != given(design):
+        yield Finding(WARNING, 'design_after_deal', _('The design changed after the tanks were dealt: whoever changed it '
+                                                      'could see which tanks each group had. Deal them again, or go on '
+                                                      'knowing it.'))
+
+
 def check_places(design):
     """The tanks: allocated, a tank in every replicate, on the experiment's site and inside its days; and the water they
     share (a system's water carries one tank's treatment to another)."""
@@ -363,7 +378,8 @@ def check_day_zero(design):
                               unit.code)
 
 
-CHECKS = [check_experiment, check_groups, check_protocols, check_balance, check_places, check_feeding, check_day_zero]
+CHECKS = [check_experiment, check_groups, check_protocols, check_balance, check_places, check_deal, check_feeding,
+          check_day_zero]
 # The checks whose errors stay errors once the experiment has started (`integrity`): the others ask about what can
 # still change, a protocol that may retire after its assignments ended, the stock of day 0.
 HOLDS_AFTER_START = [check_experiment, check_groups, check_places]

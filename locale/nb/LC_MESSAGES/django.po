@@ -6204,6 +6204,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"At this broker the topics of %(code)s (%(topic)s) and %(other)s (%(second)s) can name the same "
+"message, and the two devices publish with different credentials: one gateway could send the "
+"other’s values. Change one of the topics first, or give both the same credential."
+msgstr ""
+"På denne brokeren kan emnene til %(code)s (%(topic)s) og %(other)s (%(second)s) gjelde samme "
+"melding, og de to apparatene publiserer med ulik legitimasjon: den ene gatewayen kunne sende den "
+"andres verdier. Endre et av emnene først, eller gi begge den samme legitimasjonen."
+
+#, python-format
+msgid ""
 "At this pH the alkalinity is above %(floor)s mg/L as CaCO₃: the hydroxide and borate alone are "
 "that much."
 msgstr ""
@@ -10317,6 +10327,13 @@ msgstr "Fiskehelse"
 msgid "Fish held again by a withdrawal"
 msgstr "Fisk holdt tilbake igjen av en tilbakeholdelsestid"
 
+msgid ""
+"Fish held here are in confidential work: its team puts the sign up and leaves it until then, "
+"because people the work is not shared with are not told."
+msgstr ""
+"Fisk som holdes tilbake her, er i konfidensielt arbeid: teamet for arbeidet setter opp skiltet og"
+" lar det stå til da, fordi de som arbeidet ikke er delt med, ikke får vite det."
+
 msgid "Fish in one production unit at sea, at most"
 msgstr "Fisk i én produksjonsenhet i sjø, høyst"
 
@@ -12311,10 +12328,6 @@ msgid "Issue"
 msgstr "Uttak"
 
 #, python-format
-msgid "It can come down: no fish here is in a withdrawal since %(date)s."
-msgstr "Det kan tas ned: ingen fisk her er i en tilbakeholdelsestid siden %(date)s."
-
-#, python-format
 msgid "It cannot have been filed before its period began, %(day)s."
 msgstr "Den kan ikke være sendt inn før perioden begynte, %(day)s."
 
@@ -12474,13 +12487,6 @@ msgstr "Den kan regnes som fersk så lenge"
 #, python-format
 msgid "It must stand beside the site number, seen from the sea and the way in: %(end)s (%(units)s)."
 msgstr "Det skal stå ved lokalitetsnummeret, synlig fra sjøen og adkomsten: %(end)s (%(units)s)."
-
-msgid ""
-"It must stand beside the site number: fish here are in a withdrawal, some of them in confidential"
-" work that is not shared with you."
-msgstr ""
-"Det skal stå ved lokalitetsnummeret: fisk her er i en tilbakeholdelsestid, noe av den i "
-"konfidensielt arbeid som ikke er delt med deg."
 
 #, python-format
 msgid ""
@@ -14511,6 +14517,14 @@ msgstr "Ingen fisk av %(batch)s er i %(unit)s den %(date)s: en ny telling korrig
 
 msgid "No fish of the species have been in its tanks on their days."
 msgstr "Ingen fisk av arten har vært i karene på dagene deres."
+
+#, python-format
+msgid ""
+"No fish shown to you here is in a withdrawal since %(date)s: the sign can come down when that is "
+"so of every fish of the site."
+msgstr ""
+"Siden %(date)s er ingen fisk som vises for deg her, i en tilbakeholdelsestid: skiltet kan tas ned"
+" når det gjelder all fisk på lokaliteten."
 
 msgid "No fish were lost."
 msgstr "Ingen fisk gikk tapt."
@@ -21544,6 +21558,10 @@ msgstr[0] "Lenken virker én gang og utløper etter %(hours)s time."
 msgstr[1] "Lenken virker én gang og utløper etter %(hours)s timer."
 
 #, python-format
+msgid "The lists and named values stand in one another more than %(most)d levels deep."
+msgstr "Listene og de navngitte verdiene ligger inni hverandre i mer enn %(most)d nivåer."
+
+#, python-format
 msgid "The live delivery of %(date)s lies inside the medicine withdrawal of %(batch)s: %(end)s."
 msgstr "Den levende leveringen %(date)s ligger innenfor tilbakeholdelsestiden for %(batch)s: %(end)s."
 
@@ -23719,6 +23737,12 @@ msgstr "Denne duken er %(low)s til %(high)s mm tykk."
 msgid "This link no longer works"
 msgstr "Denne lenken fungerer ikke lenger"
 
+#, python-format
+msgid "This list has at most %(num)d row."
+msgid_plural "This list has at most %(num)d rows."
+msgstr[0] "Listen har høyst %(num)d rad."
+msgstr[1] "Listen har høyst %(num)d rader."
+
 msgid "This notice has already been started: open it from the list."
 msgstr "Dette varselet er allerede startet: åpne det fra listen."
 
@@ -23912,6 +23936,16 @@ msgid "This time happens twice on the site’s clock (the clocks go back): choos
 msgstr ""
 "Dette tidspunktet forekommer to ganger på lokalitetens klokke (klokken stilles tilbake): velg et "
 "annet."
+
+#, python-format
+msgid ""
+"This topic and that of %(code)s (%(topic)s) can name the same message, and the two devices "
+"publish with different credentials: one gateway could send the other’s values. Change the topic, "
+"or give both the same credential."
+msgstr ""
+"Dette emnet og emnet til %(code)s (%(topic)s) kan gjelde samme melding, og de to apparatene "
+"publiserer med ulik legitimasjon: den ene gatewayen kunne sende den andres verdier. Endre emnet, "
+"eller gi begge den samme legitimasjonen."
 
 msgid "This treatment is not shown to you."
 msgstr "Denne behandlingen vises ikke for deg."

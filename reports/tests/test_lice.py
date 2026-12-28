@@ -321,7 +321,11 @@ class TreatmentTests(LiceTestCase):
         self.assertEqual(self.cages(), ([(False, 1)], False))
         new = make_unit('M-04', self.bay, regulatory_unit_id='4')
         self.stock(new, 1000, '100', day(10, 29))
-        self.treat([new], day(10, 29), day(10, 29), method='freshwater')
+        # LAW-15 asks: the lice are counted in every cage with fish before some are treated, and the new one has no count. Not the
+        # emptied M-03, nor the counted M-01 and M-02.
+        asked = health.handling([new], day(10, 29), 'freshwater', reason='sea_lice', last_day=day(10, 29))
+        self.assertEqual([warning.units for warning in asked.warnings], [('M-04',)])
+        self.treat([new], day(10, 29), day(10, 29), method='freshwater', handling_ack=asked.fingerprint)
         self.assertEqual(self.cages(), ([(False, 1), (False, 1)], False))
 
     def test_a_medicinal_bath_with_its_substance_strength_and_amount_before_the_counts(self):

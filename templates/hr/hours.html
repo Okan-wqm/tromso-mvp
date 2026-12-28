@@ -21,7 +21,7 @@
 {% if hours.rows %}
 <p class="muted">{% blocktrans trimmed count total=hours.total %}{{ total }} person{% plural %}{{ total }} people{% endblocktrans %}{% if hours.pages > 1 %} · {% trans "Page" %} {{ hours.page }}/{{ hours.pages }}{% if hours.page > 1 %} <a href="{% querystring page=hours.page|add:'-1' %}">{% trans "Previous" %}</a>{% endif %}{% if hours.page < hours.pages %} <a href="{% querystring page=hours.page|add:'1' %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
 <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
-  <table class="ui-table">
+  <table class="ui-table" data-across>
     <thead><tr><th scope="col">{% trans "Employee" %}</th>{% for monday in hours.weeks %}<th scope="col" class="num">{% blocktrans trimmed with number=monday|date:"W" %}Week {{ number }}{% endblocktrans %}<span class="row-sub">{{ monday|date:"DATE_FORMAT" }}</span></th>{% endfor %}<th scope="col" class="num">{% trans "Total" %}</th></tr></thead>
     <tbody>
       {% for row in hours.rows %}

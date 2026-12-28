@@ -1323,6 +1323,7 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 .report-figures td.number, .report-figures th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .regulatory-print { max-width: 60rem; }
 .regulatory-print .data-table td:first-child { color: var(--text-2); }
+[data-ui="next"] .regulatory-print > :not(.panel-help) + .panel-help { margin-top: var(--space-4); }
 @media print {
   .regulatory-print .form-actions { display: none; }
 }
@@ -1348,3 +1349,15 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 /* the menu's count has no room for words: a question mark, the words as its title */
 .rail-badge[data-poll-note] { display: inline-flex; }
 .rail-badge[data-poll-note]::after { content: "?"; margin-left: 2px; }
+
+/* Paper: a panel or dialog that is open is what is printed, alone and whole. It lay over the list, and all after its first
+   screen was lost. */
+@media print {
+  main:has(.drawer) > :not(:has(.drawer)), main :has(> .drawer) > :not(.drawer) { display: none; }
+  .drawer { position: static; width: auto; overflow: visible; border: 0; box-shadow: none; }
+  .drawer-body { padding-bottom: 0; }
+  body:has(> .modal[open]) > :not(.modal[open]) { display: none; }
+  .modal[open] { position: static; width: auto; max-width: none; height: auto; max-height: none; margin: 0; overflow: visible; border: 0; box-shadow: none; }
+  .modal[open] > div { display: block; max-height: none; }
+  .modal[open] .modal-body { overflow: visible; }
+}

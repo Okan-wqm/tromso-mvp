@@ -3,8 +3,8 @@ own that is ended at the time limit, and before the save's transaction. Over a l
 import html
 import io
 import json
+import signal
 import subprocess
-import time
 from unittest import mock
 
 from django.conf import settings
@@ -37,12 +37,18 @@ class ReadingLimitTests(SimpleTestCase):
 
     def test_a_reading_that_takes_too_long_is_ended(self):
         """A long document (some seconds of reading) with half a second to read it in."""
-        began = time.monotonic()
-        with mock.patch.object(subprocess, 'Popen', wraps=subprocess.Popen) as started:
+        started, popen = [], subprocess.Popen
+
+        def start(*args, **kwargs):
+            started.append(popen(*args, **kwargs))
+            return started[-1]
+        with mock.patch.object(subprocess, 'Popen', side_effect=start), \
+                mock.patch.object(subprocess, 'run', wraps=subprocess.run) as run:
             reading = self.reading(*[LONG] * 1500, seconds=0.5)
         self.assertEqual((reading.status, reading.error), (extraction.FAILED, extraction.TOO_MUCH_WORK))
-        self.assertEqual(started.call_count, 1)
-        self.assertLess(time.monotonic() - began, 5)
+        self.assertEqual(run.call_args.kwargs['timeout'], 0.5)
+        # one process, ended by us at its limit and gone: it neither finished nor stopped by itself
+        self.assertEqual([process.returncode for process in started], [-signal.SIGKILL])
 
     def test_a_reading_that_needs_too_much_memory_is_ended(self):
         reading = self.reading('One', bytes=40 * 1024 * 1024)

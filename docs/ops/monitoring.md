@@ -32,7 +32,7 @@ It has up to three checks there:
   dead-man switch: a dead server, a dead network, a stopped Docker or a broken script all end them); something wrong,
   it requests `HEARTBEAT_FAIL_URL` at once, with the failing lines as the body and, last, a line naming every failing
   check (`heartbeat: failing: jobs close_probe_days, sensors silence`). Every check has a name of its own (the words
-  before the first ":" of its line: `service <name>`, `jobs <job>`, `jobs loop`, `alarms worker`, `alarms dead man`,
+  before the first ":" of its line: `service <name>`, `client address`, `jobs <job>`, `jobs loop`, `alarms worker`, `alarms dead man`,
   `sensors silence`, `too old`, `kept loss check`, ...).
 - **the kept loss's own check** (required from go-live): the messages lost while only the ingest held them are held
   on purpose until a person acknowledges them (above). With `HEARTBEAT_KEPT_LOSS_URL` and `HEARTBEAT_KEPT_LOSS_FAIL_URL`

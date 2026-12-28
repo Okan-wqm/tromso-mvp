@@ -8,7 +8,7 @@ REPO=$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })
 RUN=world-$$
 NET=balik-$RUN DB=balik-$RUN-db
 IMAGE=${IMAGE:-$(sh "$(dirname "$0")/testrunner/image.sh" | sed -n "s/^tag=//p")}
-PG_IMAGE=timescale/timescaledb:2.17.2-pg17
+PG_IMAGE=timescale/timescaledb:2.32.1-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c
 cleanup() { docker rm -f -v "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM HUP
 export MSYS_NO_PATHCONV=1

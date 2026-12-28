@@ -189,7 +189,7 @@ def props(request, context):
                         rows=[_plan_row(point) for point in forecast.weekly()], notices=notices,
                         lines=lines(context['unit'], context['batch'], context['target_g'], found),
                         empty=str(words.NO_DAY_IS_PLANNED), sections=[measured],
-                        charts=charts(found, context['unit'], context['batch'], context['target_g']))
+                        across=True, charts=charts(found, context['unit'], context['batch'], context['target_g']))
 
 
 # ---- the file -------------------------------------------------------------------------------------------

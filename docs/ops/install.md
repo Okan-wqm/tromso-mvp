@@ -32,6 +32,18 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   iptables -C DOCKER-USER -s <subnet> ! -d <subnet> -m conntrack --ctstate NEW -j DROP \
     || iptables -I DOCKER-USER -s <subnet> ! -d <subnet> -m conntrack --ctstate NEW -j DROP     # front, then mqtt-edge
   ```
+  The same script puts in a third rule, **how many connections one address may hold open to the proxy at once**
+  (`PROXY_CONNECTIONS_PER_ADDRESS` in `farm.env`, 500 unless it says otherwise). nginx counts a connection for its own
+  limits only once it has read the request's header; until then only the firewall can. The number: a browser here holds one
+  connection whatever its tabs (HTTP/2), an old one or one behind a filter that speaks HTTP/1.1 six (seven for a moment),
+  so 40 people with a console and a phone each hold 80, and 480 at the most, all behind the farm's one public address. The
+  proxy holds about 4,000 on a server of four processors (1,024 each). Over the number a new connection is not answered; the
+  browser tries again by itself and gets in when another has ended. A site with more people behind one address raises the
+  number and runs the script again: the new rule takes the old one's place. On the VPN every person has an address of their
+  own; behind Cloudflare's tunnel the connections come from the proxy's own network and are not counted (Cloudflare holds
+  them). Tried between network namespaces with a real nginx: with one address holding every connection it could get, a farm
+  of 480 at another lost most of them without the rule and none with it.
+
   Answers to connections coming in are not NEW, so the published ports keep working. `-C` before `-I`: a rule that is
   there is never put in twice, so the script runs at every Docker start. After step 2 (the code is on the server), as
   a unit that runs after Docker and again whenever Docker restarts:
@@ -50,13 +62,13 @@ From an empty server to the sign-in page of one farm. Each farm gets its own ser
   WantedBy=docker.service
   ```
   then `systemctl daemon-reload && systemctl enable --now balik-docker-user`, and
-  `sh scripts/docker-user-rules.sh --check farm.env` names both rules (it is in the reboot test, [upgrade.md](upgrade.md),
+  `sh scripts/docker-user-rules.sh --check farm.env` names each rule, the limit below among them (it is in the reboot test, [upgrade.md](upgrade.md),
   and the [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md)). Why not `iptables-persistent`: `netfilter-persistent save` stores
   the whole ruleset of that moment (`iptables-save`: ufw's chains, Docker's chains with that day's container addresses,
   and DOCKER-USER) in `/etc/iptables/rules.v4` and loads it at boot before ufw and Docker start, which then put their own
   chains in again over it; and installing it can remove ufw (Ubuntu may mark the two as conflicting: `apt-get -s install
   iptables-persistent` shows it first). The unit holds only
-  these two rules and needs neither. A Docker restart keeps DOCKER-USER (Docker never flushes it); a reboot empties it,
+  the stack's rules and needs neither. A Docker restart keeps DOCKER-USER (Docker never flushes it); a reboot empties it,
   and the unit puts the rules back. The networks have no IPv6. Their names: the proxy and the broker
   ask Docker's resolver, which answers the stack's own names and sends the rest to `dns: [192.0.2.1]`, an address that
   answers nobody, from their own network: no outside name resolves for them. The go-live stack workflow runs the script

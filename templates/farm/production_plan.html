@@ -25,7 +25,7 @@
 {% endfor %}
 <section class="panel" aria-labelledby="plan-title">
   <h3 class="panel-title" id="plan-title">{{ fw.growth_plan }}</h3>
-  {% if props.table.rows %}{% include "farm/_props_table.html" with columns=props.table.columns rows=props.table.rows label=props.table.label %}
+  {% if props.table.rows %}{% include "farm/_props_table.html" with columns=props.table.columns rows=props.table.rows label=props.table.label across=props.table.across %}
   {% else %}<p class="contact-empty">{{ props.empty.title }}</p>{% endif %}
 </section>
 {% endblock %}

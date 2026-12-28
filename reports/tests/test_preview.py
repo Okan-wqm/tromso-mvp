@@ -1,5 +1,6 @@
 """What the person is about to record as filed is shown first, with its hash, and exactly that is frozen (coverage review C06)."""
 from django.urls import reverse
+from django.utils.html import escape
 
 from farm.stock import services as stock_services
 
@@ -25,6 +26,33 @@ class PreviewTests(ReportPagesTestCase):
         self.assertContains(printed, digest)
         exported = self.client.get(reverse('reports:report_export', args=[self.report_.pk, 'csv']))
         self.assertEqual(exported['X-Content-SHA256'], digest)
+
+    def test_the_paper_says_how_the_report_stands_as_its_page_does(self):
+        """The printed form is what a person types from or hands to an inspector: it had the figures alone, a dash for what
+        is missing, and nothing of what keeps the report from being ready, of when it was filed and with what receipt, or of
+        records that no longer give what was filed."""
+        def said(name, look, *context):
+            page = self.client.get(reverse(f'reports:{name}', args=[self.report_.pk]), {'ui': look})
+            return page.content.decode(), page.context
+        contact = self.report_.contact_name
+        Report.objects.filter(pk=self.report_.pk).update(contact_name='')
+        for look in ('classic', 'next'):
+            page, context = said('report_detail', look)
+            self.assertTrue(context['problems'] and context['warnings'], 'the draft says something, or this proves nothing')
+            paper, _context = said('report_print', look)
+            for line in ['Not ready to file:', 'Worth checking:', 'Deadline',
+                         *map(escape, map(str, [*context['problems'], *context['warnings']]))]:
+                self.assertIn(line, page, look)
+                self.assertIn(line, paper, f'{look}: not on the paper')
+        Report.objects.filter(pk=self.report_.pk).update(contact_name=contact)
+        self.file(self.report_, reference='RECEIPT-7')
+        stock_services.record_mortality(self.user, unit=self.k1, batch=self.first, day=self.today_in_october(),
+                                        count=1, cause='unknown')
+        for look in ('classic', 'next'):
+            for name in ('report_detail', 'report_print'):
+                page, _context = said(name, look)
+                for line in ('RECEIPT-7', 'The records no longer give what was filed: a correction is needed.'):
+                    self.assertIn(line, page, f'{look}, {name}')
 
     def test_what_is_frozen_is_the_content_that_was_previewed(self):
         digest = previewed(self.report_)

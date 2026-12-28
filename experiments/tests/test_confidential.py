@@ -36,6 +36,7 @@ from core import sealing
 from core.crud import Resource
 from core.models import AuditLog
 from core.testing import CLOCK
+from farm.models import Site
 
 from . import world
 
@@ -607,6 +608,8 @@ class NonInterferenceTests(TestCase):
         world.build_open(self)
         world.build_feed(self)
         world.build_medicine_store(self)            # the farm's medicine cabinet, its delivery read before X
+        # a site whose health controls are counted against a number: X's fish and a vet's visit to X would move both
+        Site.objects.filter(pk=self.site.pk).update(production_form='stamfisk')
         without = self.read()
         rows = without[':inventory:feed_plan'].drawn['props']['table']['rows']
         self.assertEqual(len(rows), 2, 'the feed plan has its two rows')
@@ -615,6 +618,7 @@ class NonInterferenceTests(TestCase):
         # cabinet: what the locations list says the cabinet holds now is the one thing that moves (HELD_ONLY).
         world.build_sealed(self, mixed=False)       # (a mixed batch's open line is the open tank's history: shown)
         world.build_sealed_taking(self)
+        world.build_sealed_visit(self)
         stopped = self.read()
         with self.subTest('X eating nothing'):
             found = self.differences(without, stopped)

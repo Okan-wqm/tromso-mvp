@@ -178,6 +178,7 @@ loop would otherwise take only when the old one's 7 days are over.
    dc --profile ops run --rm -u root --entrypoint sh restore -c \
      'cp -a /backups/restore/media-ro/. /srv/media/ && chown -R 10002:10002 /srv/media'
    ```
+   The proxy sends them and reads them as another user: the release (step 6) makes them readable and names any it cannot.
 6. Start it: `dc up -d`. On **a throwaway server that tests the restore**, its `farm.env` first gets
    ```
    COMPOSE_FILE=compose.yml:restore-test.yml

@@ -4922,7 +4922,10 @@ reason is stored with the treatment (`partial_reason`) and shown on the list. Ca
 
 **The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
 whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
-that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept.
+that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept. It is said
+to whoever may read the withdrawal: that a confidential trial gives medicine is not told by the sign either. Nobody else at the site is
+then told by the program that a sign must stand for it, so the trial's team is told that it is theirs to put up, there, as the
+treatment is recorded and on the trial's own page; not when the sign stands as long for fish everybody may read.
 
 **Health controls** (LAW-16; akvakulturdriftsforskriften § 13, § 50, § 50a, § 62; `farm/health/controls.py`): how many controls by a
 vet or fish-health biologist a site has in a year is a row of Setup › Reference data › **Health controls** (`farm.models.HealthControlRule`,
@@ -4931,8 +4934,9 @@ vet or fish-health biologist a site has in a year is a row of Setup › Referenc
 should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
 production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
 whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
-the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
-of the farm does not say it yet.
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Counted from the visits and the fish the person may
+read: a confidential trial makes no difference to what others are told, and its team and the holders of Oversee read the whole. Notes,
+nothing is asked or refused; a transfer to another site of the farm does not say it yet.
 
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
 deleted): the site (chosen once) and some of its units or the whole site, the date, the kind (observation, vet or
@@ -5016,7 +5020,8 @@ of the withdrawal guard somebody ticked and went on past, newest first, with wha
 degree-days against the rule, the end of the withdrawal, the harvest it reached), who, when and the record it belongs to. The same
 words stand with the record itself, on Treatments, Stock records, Harvests and in the unit's drawer (`farm/handling/passed.py`, one
 wording). It is evidence: read, filtered and taken out as a file, never edited or deleted. Who may read treatments reads it; a
-record in confidential work not shared with the person is said to be that, not named.
+record in confidential work not shared with the person is said to be that, not named, and so is the course that held the fish
+(the words of `farm.health.withdrawal.describe`, its id left out of the file).
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and
@@ -6210,7 +6215,12 @@ storage under `MEDIA_ROOT` (`DJANGO_MEDIA_ROOT`, by default `media/` in the chec
 name of our own (`knowledge/documents/<random>.pdf`); the uploaded file's name is kept on the document for the
 person and the download. **There is no public address**: no `MEDIA_URL` route exists, and the file is sent only
 by `knowledge.views.document_file` (`/knowledge/library/<id>/file/`, `?download` for an attachment) to a
-signed-in person with the Library's read permission, for a live document, `private` for caches. Replacing or
+signed-in person with the Library's read permission, for a live document, `private` for caches. On a production server
+that view checks and names the file, and the proxy sends it (`core/sendfile.py`, `DJANGO_MEDIA_PROXY_PATH`, set by
+`deploy/compose.yml`): with the view's own headers, and by parts too, so a phone that lost its link goes on where it
+stopped, each part checked anew; the browser asks again at every opening and is sent nothing when it has the file. The
+proxy's own address of the files answers nobody. Without that setting (a development server, the tests) Django sends the
+file itself, whole. Replacing or
 removing the file (the File tab's **Remove the file**) deletes the old one from the storage once the change is
 committed (a rolled-back save keeps it); a deleted document keeps its file and text, for a restore. Django
 streams a large upload to a temporary file before the form can refuse it, so the web server in front must cap
@@ -7090,6 +7100,14 @@ on shift an alarm goes to, `hr.read.on_shift`): that day's plan, leave, placemen
 worker is on duty until the morning after a last day or into a holiday, and one on leave is not. A clock-in belongs to the
 planned shift that runs then, else to its day on the site's clock (`hr.read.presence_days_of`).
 
+**Who is on shift, now or at a coming moment, has one reader** (`hr.read.DutyRoster`; `hr.read.on_shift`, who an alarm for the people
+on shift reaches, is it asked for one moment). It is read once for a stretch of time and then says of each person, by site or
+department, what the plan says: *on shift*, *on approved leave*, *a shift at other hours*, *a day off*, or *nothing planned*, which is
+never taken for a day off; and of now or an earlier moment whether they are clocked in, not clocked in, or clocked in so long ago that
+nobody knows. `gaps` gives the stretches when none of some accounts is on shift, and says apart those for which nothing is planned
+yet. What it cannot know: that a person on shift came (only their clock-in says so), that one who did not clock in is not there, and
+how the plan of a coming day will be changed.
+
 **Who is where is read** (`hr.read.board`, `hr.rules.status`, pure): for each person of the viewer's team the planned shift today on the
 person's own site clock (or the night that began yesterday and is still running), their stretches from the punch window before the start
 (a setting) and their approved leave give one state: *upcoming* (before the start plus the grace), *not in yet* (until the later of the
@@ -7398,7 +7416,7 @@ from which device, how late) is logged. The server side is built; the push trans
   company-wide rules, and where no rule reaches it by site, every rule its severity reaches: it never reaches nobody (F8).
 - **Who is notified**: the alarm recipient rules (a tab: a site or every site, a production department or every one, the
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
-  board's own rule), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
+  board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
   A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
   anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
@@ -8307,7 +8325,8 @@ The database connection reads `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and
 defaults match the local container in `docker-compose.yml`. The mail settings (`EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, `PUBLIC_BASE_URL` and the rest) are listed under Email: a development server needs none and prints its mail in the `runserver` terminal. `COMPANY_TIME_ZONE` is the company's time zone, a new site's and the one migration farm/0028 gives a site without one
 (default `Europe/Oslo`; the server's own clock stays UTC; one of the zones a site may have, or the server refuses to start: `farm.E001`). `DB_CONN_MAX_AGE` keeps a connection open between requests for that many seconds (default 0, one per request) and is meant for a server with long-lived worker threads or processes (gunicorn); a kept connection is health-checked before reuse. Never set it for `manage.py runserver`: the development server starts a new thread for every request, so each request leaves its own connection open until the database refuses new clients ("too many clients"). Uploaded files (the library's PDFs) go to
 `MEDIA_ROOT`: `DJANGO_MEDIA_ROOT`, by default `media/` in the checkout (ignored by git); keep it outside the
-checkout anywhere but a developer's machine, and back it up with the database.
+checkout anywhere but a developer's machine, and back it up with the database. `DJANGO_MEDIA_PROXY_PATH` says that a proxy
+in front sends them; it is the stack's alone, and refused on a development server (`core.E013`).
 
 ## Water-chemistry core (`chemcore/`)
 
@@ -9656,7 +9675,23 @@ shows the current tab, the charts' text size):
   the table goes on past (none at an edge it ends at), so a table's last columns and its row actions are never out of
   view unseen. `.table-wrap-bare` is the frame without its border, in a card. A cell of words (a title over its lines)
   keeps at least 10 rem, so a table wider than its frame does not squeeze it to a word a line; on a phone the first
-  column's lines wrap so the next column shows beside it. A row's actions (`td.row-actions`) stand apart.
+  column's lines wrap so the next column shows beside it. A row's actions (`td.row-actions`) stand apart, and from 640 px
+  stay at the frame's right edge while the table scrolls.
+- **On a phone a list's row is a card** (under 640 px, both looks): its name, then each value under its column's name, two
+  on a line, its actions at the foot. A row's warning, the word behind its colour and its actions are mostly its last
+  columns, and stood past a sideways scroll on some 70 lists. One rule, ds.css `table[data-cards]`: `frontend/cards.ts`
+  sets it on every `.data-table` and `.ui-table` a template writes, the parts that come later included, and takes the names
+  from the table's own heads; the islands' `ui/Table.tsx` says it itself. A table that is **read across** (a week's days,
+  a trial's replicates, a growth plan) says `data-across` (`across` in `ui/Table.tsx` and `core/listprops.page_props`) and stays a
+  table; so do the role matrix, the shift plan, a report's figures and the database viewer's rows. On paper nothing changes.
+  `frontend/test/cards.browser.test.ts` holds it.
+- **On paper a page says what the screen says** (A4 across, both looks; ds.css, app.css and components.css `@media print`).
+  What can only be pressed is not printed (buttons, a row's actions: pinned at the edge, they lay over the row's last
+  values), nor the example in an empty box. A status keeps its fill, which its words need to be read. An open panel or
+  dialog is printed alone and whole. The night themes hold on the screen alone (`scripts/tokens.mjs`): on paper the day
+  colours of `:root` do. Nothing stands under the last line, or an empty sheet comes out after it. A report's printed form
+  says how the report stands as its page does (`templates/reports/_standing.html`: what is missing, what is worth checking,
+  when it was filed, how the records differ since). `frontend/test/paper.browser.test.ts` prints and measures.
 - **A form's buttons** (`.form-actions`): the others first, then at most one filled button, the primary (or a danger
   button), last, on one row, each as wide as its words. A tab saved on its own (a row list such as a medicine's
   withdrawal, the history) shows only its own buttons: the record form's buttons show with its own fields.
@@ -9970,8 +10005,10 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
   library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
   silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
   waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
-  Bodies, library downloads and pages wait in spaces of their own in the proxy's memory (160, 128 and 64 MB): with more than
-  about six downloads of a 20 MB PDF taken slowly at once, the next one is cut short and the browser says it failed;
+  Bodies and pages wait in spaces of their own in the proxy's memory (160 and 64 MB). A library file waits nowhere: the
+  proxy reads it from the uploads' volume, which it cannot write. How many connections one address may hold open at all is
+  the host's firewall's to say (500, `PROXY_CONNECTIONS_PER_ADDRESS`, `deploy/scripts/docker-user-rules.sh`,
+  docs/ops/install.md has the count);
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).

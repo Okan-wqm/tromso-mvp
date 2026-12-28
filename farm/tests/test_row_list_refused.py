@@ -56,10 +56,10 @@ class MedicineWithdrawalRowsTests(HealthTestCase):
         self.assertEqual(refused.status_code, 422)                           # the guard asks: the fish would be freed
         self.assertEqual(bath.withdrawals.get().days, 7)
         self.assertEqual(record_action(refused), edit)
-        saved = self.client.post(record_action(refused), edit_data(refused.context['form'],
-                                                                 active_substance='azamethiphos 50 %'))
+        # its notes: the substance of a medicine that was given is fixed (HLT-3, farm/tests/test_medicine_fixed.py)
+        saved = self.client.post(record_action(refused), edit_data(refused.context['form'], notes='Keep it in the dark.'))
         self.assertEqual(saved.status_code, 302)
-        self.assertEqual(Medicine.objects.get(pk=bath.pk).active_substance, 'azamethiphos 50 %')
+        self.assertEqual(Medicine.objects.get(pk=bath.pk).notes, 'Keep it in the dark.')
 
     def test_a_row_that_is_not_valid_leaves_the_medicines_form_on_its_own_address(self):
         bath = self.medicine(days=7)

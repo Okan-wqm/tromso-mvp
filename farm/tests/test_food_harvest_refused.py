@@ -80,7 +80,7 @@ class FoodHarvestRefusedTests(HealthTestCase):
         self.assertEqual(form.fields['purpose'].initial, 'food')
         seen = check.assess('harvest', self.t1, self.today, self.batch, operation='harvest').fingerprint
         data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(), 'count': '500',
-                'measured_weight_kg': '600', 'facility': str(self.facility.pk), 'transport': '', 'vessel': '',
+                'measured_weight_kg': '62', 'facility': str(self.facility.pk), 'transport': '', 'vessel': '',
                 'notes': '', 'handling_ack': seen, 'purpose': 'food'}
         refused = self.client.post(url, data, headers={'X-Modal': '1'})
         self.assertEqual(refused.status_code, 422)

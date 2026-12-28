@@ -293,14 +293,19 @@ class PagesTests(BeforeArrivalTestCase):
         url = reverse('farm:stock_batch', args=[batch.pk])
         drawer = self.client.get(reverse('farm:production_units'), {'unit': self.t2.pk})
         self.assertContains(drawer, 'not asked whether they were given medicine before they came')
-        year = {'year_class': '2025', 'provenance': 'farmed'}
-        self.assertEqual(self.post(url, {**year, 'medicine_before': ''}).status_code, 204)       # the year alone
-        self.assertEqual(Batch.objects.get(pk=batch.pk).medicine_before, '')
-        self.assertEqual(self.post(url, {**year, 'medicine_before': 'unknown'}).status_code, 204)
+
+        def answer(said, **fields):
+            # each dialog posts the version of the batch it was opened with (STK-8)
+            opened = self.client.get(url).context['form']
+            return self.post(url, {'year_class': '2025', 'provenance': 'farmed', 'version': str(opened['version'].value()),
+                                   'medicine_before': said, **fields})
+        self.assertEqual(answer('').status_code, 204)                                            # the year alone
+        batch.refresh_from_db()
+        self.assertEqual((batch.year_class, batch.medicine_before), (2025, ''))
+        self.assertEqual(answer('unknown').status_code, 204)
         self.assertEqual(len(self.held(self.t2)), 1)
-        asked = self.post(url, {**year, 'medicine_before': 'none'})
+        asked = answer('none')
         self.assertEqual(asked.status_code, 422)
         self.assertContains(asked, 'withdrawal_ack', status_code=422)
-        done = self.post(url, {**year, 'medicine_before': 'none',
-                               'withdrawal_ack': asked.context['form'].withdrawal_change.fingerprint})
+        done = answer('none', withdrawal_ack=asked.context['form'].withdrawal_change.fingerprint)
         self.assertEqual((done.status_code, self.held(self.t2)), (204, []))

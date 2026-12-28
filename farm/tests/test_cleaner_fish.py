@@ -103,16 +103,18 @@ class CleanerFishTestCase(FeedingTestCase):
         self.salmon_batch = self.stock(self.cage, count=2000, weight='125', days_ago=10)
         self.lump_batch = self.stock(self.cage, count=10000, weight='50', days_ago=10, species=self.lump)
 
+    def cage_stock(self, unit=None):
+        unit = unit or self.cage
+        return stock_read.stock_of([unit])[unit.pk]
+
+
+class OverviewTileTests(CleanerFishTestCase):
     def test_the_overviews_batches_are_those_of_the_fish_it_counts(self):
         """Audit STK-10: the production overview said "in 36 batches" of fish without the cleaner fish, and 37 once 500
         lumpfish were put beside them."""
         from ..stock.views import overview_tiles
         fish = next(tile for tile in overview_tiles(self.user) if tile['key'] == 'fish')
         self.assertEqual((fish['count'], fish['batches']), ('12,000', 2))        # T-01's 10,000 and the cage's 2,000
-
-    def cage_stock(self, unit=None):
-        unit = unit or self.cage
-        return stock_read.stock_of([unit])[unit.pk]
 
 
 class SpeciesRuleTests(CleanerFishTestCase):

@@ -404,7 +404,7 @@ class SentenceTests(CombinedTestCase):
 
     def test_the_combined_sentence_is_translated(self):
         change = self.change_of(self.transfer, self.a, self.t1, [(self.t2, 500)])
-        for language, words in (('nb', 'venter på slakt'), ('tr', 'hasat için')):
+        for language, words in (('nb', 'venter på høsting'), ('tr', 'hasat için')):
             with translation.override(language):
                 self.assertIn(words, change.messages()[0], language)
 

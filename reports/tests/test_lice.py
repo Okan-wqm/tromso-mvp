@@ -357,7 +357,12 @@ class TreatmentTests(LiceTestCase):
         other = Medicine.objects.create(name='Other', kind='antiparasitic', administration='bath',
                                         active_substance='x')
         self.medicine = other
-        self.treat([self.m1, self.m2], day(10, 26), day(10, 26), amount_value=None, amount_unit='')
+        # an amount not said is asked about, ticked and marked (LAW-6, farm/tests/test_treatment_record.py)
+        record = {**brought(), 'amount_value': None, 'amount_unit': ''}
+        checked = health.handling([self.m1, self.m2], day(10, 26), 'bath', other, 'sea_lice', record['medicine_source'],
+                                  record['outside_supplier'], last_day=day(10, 26),
+                                  prescribed_by=record['prescribed_by'], prescription_ref=record['prescription_ref'])
+        self.treat([self.m1, self.m2], day(10, 26), day(10, 26), **record, handling_ack=checked.fingerprint)
         self.assertEqual(self.result().problems, [
             'Other has no substance in the lice report (Reference data › Medicines): the treatment of 26.10.2026 '
             'cannot be reported.',
@@ -607,7 +612,8 @@ class LiceMedicineForAnotherReasonTests(LiceTestCase):
         values = {'units': [self.m1], 'method': 'bath', 'reason': 'parasites', 'start_date': day(10, 26),
                   'end_date': day(10, 26), 'medicine': self.medicine, 'amount_value': Decimal('12.5'),
                   'amount_unit': 'KILO'}
-        checked = health.handling(values['units'], values['start_date'], 'bath', self.medicine, reason='parasites')
+        checked = health.handling(values['units'], values['start_date'], 'bath', self.medicine, reason='parasites',
+                                  last_day=values['end_date'], amount=values['amount_value'])
         return health.record_treatment(self.user, handling_ack=checked.fingerprint, **values)
 
     def test_it_is_not_in_the_report_and_the_report_says_so(self):

@@ -98,7 +98,8 @@ class GivenToSomeoneWhoDoesNotSeeItTests(SealedPlaceTestCase):
 
 
 class BookedTestCase(SealedPlaceTestCase):
-    """An ordinary unit, which the lead then books for a confidential trial."""
+    """An ordinary unit, which the lead books for a confidential trial and then starts it. A draft seals nothing, however its
+    tanks are placed (README, When sealing starts; experiments 0007): the unit's tasks go out of sight with the start."""
 
     @classmethod
     def setUpTestData(cls):
@@ -109,23 +110,37 @@ class BookedTestCase(SealedPlaceTestCase):
         Member.objects.create(experiment=cls.trial, user=cls.lead, role='lead')
         cls.slot = Replicate.objects.create(group=ExperimentGroup.objects.create(experiment=cls.trial, name='A'), number=1)
 
-    def book(self, user=None):
+    def book(self, user=None, tank=None):
+        self.trial.refresh_from_db()
         return self.save(user or self.lead, reverse('experiments:experiment_places', args=[self.trial.pk]), {
             'version': str(self.trial.version), 'seed': '1', 'note': 'as planned', 'action': 'save',
             'places-TOTAL_FORMS': '1', 'places-INITIAL_FORMS': '1', 'places-MIN_NUM_FORMS': '0', 'places-MAX_NUM_FORMS': '1000',
-            'places-0-replicate': str(self.slot.pk), 'places-0-tanks': [str(self.open_tank.pk)], 'places-0-system': '',
+            'places-0-replicate': str(self.slot.pk), 'places-0-tanks': [str((tank or self.open_tank).pk)], 'places-0-system': '',
             'places-0-first': '', 'places-0-last': ''})
+
+    def start(self, user=None):
+        url = reverse('experiments:experiment_start', args=[self.trial.pk])
+        self.client.force_login(user or self.lead)
+        form = self.client.get(url).context['form']
+        page = self.save(user or self.lead, url, {'version': str(form['version'].value()),
+                                                  'start_ack': form.fields['start_ack'].widget.fingerprint})
+        self.trial.refresh_from_db()
+        self.assertEqual(self.trial.status, 'running')
+        return page
 
 
 class BookedUnderARoutineTests(BookedTestCase):
     """The staff's own routine at the unit."""
 
-    def test_who_books_the_unit_is_told_whose_routine_stops(self):
+    def test_who_starts_the_trial_is_told_whose_routine_stops(self):
         _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
-        self.client.force_login(self.staff)
-        self.assertIn('Oxygen round', self.said(self.client.get(LIST)))
         page = self.book()
         self.assertTrue(ReplicateUnit.objects.filter(replicate=self.slot, unit=self.open_tank).exists())
+        self.assertNotIn('people who do not see them', page)                      # a draft hides nothing from them
+        self.assertEqual(self.logged(series), [])
+        self.client.force_login(self.staff)
+        self.assertIn('Oxygen round', self.said(self.client.get(LIST)))
+        page = self.start()
         self.assertIn('are for people who do not see them: Oxygen round (staff).', page)
         self.assertEqual(self.logged(series), [[None, 'staff']])
         self.client.force_login(self.staff)
@@ -135,18 +150,51 @@ class BookedUnderARoutineTests(BookedTestCase):
         self.add_series(self.staff, self.open_tank, [self.staff])
         lead = world.person('lead2', *world.EXPERIMENT_RIGHTS, 'farm.view_tank', 'farm.view_system')
         Member.objects.filter(experiment=self.trial).update(user=lead)
-        page = self.book(lead)
+        self.book(lead)
+        page = self.start(lead)
         self.assertIn('There are tasks at the places of this experiment for people who do not see them', page)
         self.assertNotIn('Oxygen round', page)
 
     def test_nothing_is_said_when_nobody_loses_a_task(self):
         self.add_series(self.lead, self.open_tank, [self.lead])
-        self.assertNotIn('people who do not see them', self.book())
+        self.assertNotIn('people who do not see them', self.book() + self.start())
+
+    def test_a_trial_that_starts_before_its_first_day_is_said_too(self):
+        """A routine without an end meets the days to come: it goes out of sight with the start, not on day 0."""
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        Experiment.objects.filter(pk=self.trial.pk).update(starts_on=self.today + timedelta(days=30))
+        self.book()
+        self.assertIn('are for people who do not see them: Oxygen round (staff).', self.start())
+        self.client.force_login(self.staff)
+        self.assertNotIn('Oxygen round', self.said(self.client.get(LIST)))
+
+    def test_who_closes_a_running_trial_to_its_readers_is_told(self):
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='open')
+        self.assertNotIn('people who do not see them', self.book() + self.start())
+        self.assertEqual(self.logged(series), [])
+        sharing = reverse('experiments:experiment_sharing', args=[self.trial.pk])
+        page = self.save(self.lead, sharing, {'audience': 'sealed'})
+        self.assertIn('are for people who do not see them: Oxygen round (staff).', page)
+        self.assertEqual(self.logged(series), [[None, 'staff']])
+
+    def test_a_draft_placed_where_another_trial_runs_says_and_logs_nothing_of_it_again(self):
+        """The routine is out of the staff's sight for the running trial's sake, said and logged when it was given; a later
+        draft on the tank, and who may read that draft, change nobody's sight."""
+        _page, series = self.add_series(self.lead, self.sealed_tank, [self.staff])
+        Experiment.objects.filter(pk=self.trial.pk).update(starts_on=self.today + timedelta(days=90))
+        page = self.book(tank=self.sealed_tank)
+        self.assertTrue(ReplicateUnit.objects.filter(replicate=self.slot, unit=self.sealed_tank).exists())
+        page += self.save(self.lead, reverse('experiments:experiment_sharing', args=[self.trial.pk]), {'audience': 'private'})
+        self.trial.refresh_from_db()
+        self.assertEqual(self.trial.audience, 'private')
+        self.assertNotIn('people who do not see them', page)
+        self.assertEqual(self.logged(series), [[None, 'staff']])
 
 
 class LogOfAWithdrawnPlanTests(BookedTestCase):
-    """12b-G12: the entries that made the planned tasks were written before the booking; once the plan is withdrawn no row was
-    left to hide them, and the log showed who does what in the trial's tank on which day."""
+    """12b-G12: the entries that made the planned tasks were written before the trial started; once the plan is withdrawn no
+    row was left to hide them, and the log showed who does what in the trial's tank on which day."""
 
     def read_by(self, user):
         with world.as_person(user):
@@ -165,6 +213,8 @@ class LogOfAWithdrawnPlanTests(BookedTestCase):
         _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
         self.assertEqual(self.read_by(self.researcher), ['create'] * 15)
         self.book()
+        self.assertEqual(self.read_by(self.researcher), ['create'] * 15)         # a draft hides nothing
+        self.start()
         self.assertEqual(self.read_by(self.researcher), [])
         self.pause(self.lead, series)
         self.assertEqual(self.read_by(self.researcher), [])
@@ -201,6 +251,10 @@ class ReachingTests(SealedPlaceTestCase):
         for number in range(3):
             self.add_series(self.staff, self.open_tank, [self.staff, self.lead], title=f'Round {number}')
         series = list(TaskSeries.objects.prefetch_related('assignees'))
-        with self.assertNumQueries(2):
+        # who may read tasks, what is hidden from a viewer nobody has granted anything, and these records as that viewer:
+        # three however many the records and their people are
+        with self.assertNumQueries(3):
             found = read.reaching(series)
+        with self.assertNumQueries(3):
+            read.reaching(series[:1])
         self.assertEqual({(len(each.seen_by), len(each.lost), len(each.blind)) for each in found.values()}, {(2, 0, 0)})

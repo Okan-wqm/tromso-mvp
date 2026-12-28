@@ -36,8 +36,8 @@ from .forms import (
     CopyForm, EndForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
     place_rows, places_forms,
 )
-from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateSystem,
-                     ReplicateUnit, SharePart, Status)
+from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateUnit,
+                     SharePart, Status)
 
 EXPERIMENTS, MINE, TEMPLATES = '', 'mine', 'templates'
 VIEWS = (EXPERIMENTS, MINE, TEMPLATES)
@@ -507,13 +507,13 @@ class ExperimentDesignView(ResourceView):
 
 
 def say_tasks_out_of_sight(request, experiment):
-    """After units are booked for an experiment, or who may read it changes: the tasks at its places that are for people
-    who do not see them (tasks.read.out_of_sight_at). Such a routine vanishes from their list while it goes on being planned
-    for them, and an oxygen round nobody does is a danger to the fish (12b-G7). Said and logged on each task, never
-    blocked. Who may not read tasks is told that there are some, not which."""
-    placed = ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
-    booked = ReplicateSystem.objects.filter(replicate__group__experiment=experiment)
-    found = tasks_read.out_of_sight_at(placed.values('unit'), booked.values('system'))
+    """After an experiment starts, a tank of it is replaced or released, or who may read it changes: the tasks at the places
+    it seals that are for people who do not see them (tasks.read.out_of_sight_at). Such a routine vanishes from their list
+    while it goes on being planned for them, and an oxygen round nobody does is a danger to the fish (12b-G7). Said and
+    logged on each task, never blocked. Who may not read tasks is told that there are some, not which. An experiment that
+    seals nothing (a draft, or one open to everyone) takes no task out of anybody's sight: it has no cells."""
+    cells = sealing.cells().filter(work=experiment.pk)
+    found = tasks_read.out_of_sight_at(cells.values('unit'), cells.values('system'))
     if not found:
         return
     for record, people in found:
@@ -566,7 +566,6 @@ class ExperimentPlacesView(ResourceView):
                 done_ok = True
         if done_ok:
             messages.success(request, gettext('Places of “%(experiment)s” saved.') % {'experiment': experiment})
-            say_tasks_out_of_sight(request, experiment)
             return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
         response = page.page(r.form(request, instance=experiment), experiment, open_tab='places',
                              **r.edit_extras(request, experiment, places=posted))

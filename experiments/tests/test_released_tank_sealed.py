@@ -109,9 +109,9 @@ class ReleasedTankTests(TestCase):
     def edited(self, client, tank, **changes):
         url = reverse('farm:tank_edit', args=[tank.pk])
         form = client.get(url).context['form']
-        shown = {name: form[name].value() for name in form.fields}
-        return client.post(url, {**{name: '' if value is None else getattr(value, 'pk', value)
-                                    for name, value in shown.items()}, **changes})
+        with world.as_person(self.worker):
+            data = world.sent(form, **changes)
+        return client.post(url, data)
 
     def test_its_status_size_and_site_stay_while_the_fish_are_in_it(self):
         """EXP-V1: all three were "saved" by a person who saw no fish in it."""
@@ -125,7 +125,8 @@ class ReleasedTankTests(TestCase):
             for changes in ({'status': 'fallow', 'status_reason': 'x'}, {'depth': '9.5', 'water_depth': ''},
                             {'production_department': str(far.pk), 'system': ''}):
                 with self.subTest(tank=tank.code, **changes):
-                    self.assertEqual(self.edited(client, tank, **changes).status_code, 200)
+                    # the measures are shown and not asked while fish are in it, so what is sent of them is not read
+                    self.assertEqual(self.edited(client, tank, **changes).status_code, 302 if 'depth' in changes else 200)
                     self.assertEqual(before.get(), stored)
 
 

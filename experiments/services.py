@@ -1000,7 +1000,7 @@ def _end_bookings(user, row, reason):
     of = {booking.pk: top(system_id) for system_id, booking in bookings.items()}
     together = [booking for booking in bookings.values() if of[booking.pk] == of[row.booking_id]]
     last = max(ReplicateUnit.objects.filter(booking__in=together).values_list('until_on', flat=True), default=None)
-    now = {'left_reason': reason, 'updated_by': user, 'updated_at': timezone.now()}
+    said = {'left_reason': reason, 'updated_by': user, 'updated_at': timezone.now()}
     for booking in together:
         if last is None:
             left = {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user}
@@ -1008,7 +1008,7 @@ def _end_bookings(user, row, reason):
             left = {'until_on': max(last, booking.from_on)}
         else:
             continue
-        ReplicateSystem.objects.filter(pk=booking.pk).update(**left, **now, version=booking.version + 1)
+        ReplicateSystem.objects.filter(pk=booking.pk).update(**left, **said, version=booking.version + 1)
 
 
 def _leave(user, row, protocol, last_day, reason):

@@ -19,7 +19,7 @@ from farm.stock import services as stock_services
 from farm.tests.helpers import may_record
 
 from .. import read, services
-from ..models import Experiment, ReplicateUnit
+from ..models import Experiment, ExperimentShare, ReplicateUnit
 from . import world
 from .test_amend import AmendTestCase
 from .test_pages import person
@@ -145,12 +145,20 @@ class EndPageTests(DialogPages, AmendTestCase):
         page = self.client.get(url)
         self.assertContains(page, '4 tanks are still booked after today')
         self.assertContains(page, 'Fish that stay in the tank')
-        self.assertContains(page, f'T-01: 1000 fish of {self.batches[0].code}')
+        self.assertContains(page, f'T-01: 980 fish of {self.batches[0].code}')
         self.assertEqual(self.client.get(url + '?ui=next').status_code, 200)
-        reader = person('reader', 'view_experiment', 'change_experiment')
         client = Client()
-        client.force_login(reader)
+        client.force_login(person('reader', 'view_experiment'))
         self.assertNotContains(client.get(detail), url)
+        # Edit in their role and a share of a confidential one: not its team (EXP-12)
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='sealed')
+        grantee = person('grantee', 'view_experiment', 'change_experiment')
+        ExperimentShare.objects.create(experiment=self.trial, user=grantee, part='results', reason='The partner reads it',
+                                       valid_until=timezone.now() + timedelta(days=5))
+        client.force_login(grantee)
+        self.assertNotContains(client.get(detail), url)
+        self.assertEqual(client.get(url).status_code, 403)
+        Experiment.objects.filter(pk=self.trial.pk).update(audience='open')
         response = self.client.post(url, {'version': self.version(), 'last_day': self.today.isoformat(), 'reason': 'Done'})
         self.assertRedirects(response, detail)
         self.assertNotContains(self.client.get(detail), url)
@@ -185,7 +193,7 @@ class LeavingTests(TestCase):
                     self.assertIn('cannot record a death in it', text)
                     self.assertIn('Tasks: 1 (XQZ weigh the trial tank)', text)                       # due today
                     sampled = sealing.day_on(self.sample.measured_at, zone_of(self.site)) == self.today
-                    self.assertEqual('Water measurements: 1' in text, sampled)                # three hours ago
+                    self.assertEqual('Water samples: 1' in text, sampled)                     # three hours ago
                     self.assertNotIn('Feeding records', text)                                         # yesterday's stays sealed
                     self.assertNotIn('XQZ backwash the trial loop', text)               # the loop stays, with its other tank
 

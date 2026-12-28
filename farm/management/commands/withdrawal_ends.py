@@ -30,7 +30,8 @@ def dump():
     a closing where the code knows one; `until` otherwise), and the first fasting day of every open planned handling
     from today on."""
     units = list(Tank.objects.select_related('production_department__site').order_by('code'))
-    stocked = [unit for unit in units if unit.pk in read.stock_of(units)]
+    stock = read.stock_of(units)                         # one fold for every unit
+    stocked = [unit for unit in units if unit.pk in stock]
     withdrawals = {}
     for unit in stocked:
         for hold in withdrawal.of_units([unit]).get(unit.pk, []):
@@ -120,7 +121,18 @@ class Command(BaseCommand):
             raise CommandError('An end moved EARLIER: stop the landing, or run it again with --floor and --reason so '
                                'that each such withdrawal ends no earlier than it did.')
         floors = services.set_floors(moved, FloorOrigin.LANDING, options['reason'].strip())
+        # Counted as held is what the readers show as held now, never the rows written (HLT-V3): a floor cannot hold a
+        # course that no longer reaches these fish, and that needs a person before the landing goes on.
+        lost = []
+        for each in withdrawal.earlier({(floor.treatment_id, floor.batch_id): floor.not_before for floor in floors}):
+            row = before['withdrawals'][f'{each.treatment.pk}|{each.batch_id}']
+            why = ('the course no longer reaches these fish' if each.now is None
+                   else f'it ends {_day(each.now.settled)}')
+            lost.append(f'NOT HELD\t{row["unit"]}\t{row["medicine"]}\tlast day {row["last_day"]}\twas '
+                        f'{row["until"] or "unknown"}\t{why}')
         self.stdout.write(self.style.WARNING(
-            f'{len(floors)} floors set: each of those withdrawals ends no earlier than it did. Harvests a later end '
-            'brought inside a withdrawal: manage.py check_withdrawal.'))
-
+            f'{len(floors)} floors set, {len(floors) - len(lost)} of them hold: each of those withdrawals ends no '
+            'earlier than it did. Harvests a later end brought inside a withdrawal: manage.py check_withdrawal.'))
+        if lost:
+            raise CommandError('\n'.join([*lost, 'A floor cannot hold these: stop the landing, and enter the course '
+                                                  'so that it holds these fish, or stop their harvest by hand.']))

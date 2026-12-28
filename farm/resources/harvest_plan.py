@@ -23,7 +23,7 @@ from core.query import starting
 from ..feeding import read as feeding_read
 from ..forms.harvest import FROM_ADDRESS, HandlingPlanItemForm, ProductionPlanForm, planned_kg
 from ..handling import check, fasting
-from ..harvest import forecast, lists, views as harvest_views
+from ..harvest import forecast, lists, read as harvest_read, views as harvest_views
 from ..models import HandlingPlanItem, ProductionPlan, Site, StockMovement, Tank
 from ..models.harvest import PlanKind, PlanStatus
 from ..models.stock import MovementKind
@@ -69,10 +69,14 @@ class HandlingPlanItemResource(FromAddress, Resource):
 
     @classmethod
     def after_commit(cls, request, item, created):
-        """A harvest planned inside a medicine withdrawal, or where none is checked, is saved and said (11-G5)."""
-        said = check.plan_text(item.unit, item.date) if item.kind == PlanKind.HARVEST and item.is_open else ''
-        if said:
-            messages.warning(request, said)
+        """A harvest planned inside a medicine withdrawal, or where none is checked, is saved and said (11-G5), and
+        so is a day with more planned than the slaughter facility takes (XCK-12)."""
+        if item.kind != PlanKind.HARVEST or not item.is_open:
+            return
+        load = harvest_read.day_loads([item]).get(item.pk)
+        for said in (check.plan_text(item.unit, item.date), load.text() if load is not None else ''):
+            if said:
+                messages.warning(request, said)
 
     @classmethod
     def queryset(cls):
@@ -142,10 +146,11 @@ class PlanRows:
 
 def plan_rows(request, items):
     """The plan items as the list shows them: each one's status, the fast it asks for, the withdrawal on its day (open
-    items only), the earliest suitable day of a harvest, planned against actual, and the link that records it. What they
+    items only), the earliest suitable day of a harvest, whether its facility takes what is planned that
+    day, planned against actual, and the link that records it. What they
     read is read once for all of them (the withdrawals once per planned day), each by its own reader."""
     rows = [{'item': item, 'status': item.status_on(local_today(item.unit)), 'fast': None, 'withdrawal': None,
-             'earliest': None, 'record_url': ''} for item in items]
+             'earliest': None, 'load': None, 'record_url': ''} for item in items]
     still_open = [row for row in rows if row['item'].is_open]
     fasts = fasting.fasts_of([row['item'] for row in still_open])
     fasting.read_untimed([fast for fast in fasts.values() if fast is not None])
@@ -156,6 +161,7 @@ def plan_rows(request, items):
     # a transport moves live fish: no suitable date to a slaughter facility
     earliest = check.earliest_of([(row['item'].unit, row['item'].batch) for row in still_open
                                   if row['item'].kind == PlanKind.HARVEST])
+    loads = harvest_read.day_loads([row['item'] for row in still_open])
     records = request.user.has_perm(RECORD) and bool(still_open)
     here = {(found['unit_id'], found['batch_id']) for found in stock_read.present(
         'unit_id', 'batch_id', batch_id__in={row['item'].batch_id for row in still_open})} if records else set()
@@ -164,6 +170,7 @@ def plan_rows(request, items):
         row['fast'] = fasts[item.pk]
         row['withdrawal'] = None if holding[item.date] is None else holding[item.date][item.unit_id]
         row['earliest'] = earliest.get((item.unit_id, item.batch_id)) if item.kind == PlanKind.HARVEST else None
+        row['load'] = loads.get(item.pk)
         if (item.unit_id, item.batch_id) in here:
             operation = 'harvest' if item.kind == PlanKind.HARVEST else 'transfer'
             row['record_url'] = (reverse(f'farm:stock_{operation}', args=[item.unit_id]) + '?'

@@ -15,7 +15,6 @@ from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
 from farm.models.harvest import HarvestLossReason
 from farm.models.stock import AdjustmentReason, CullReason, MortalityCause, MovementKind
-from farm.stock.dates import titled
 
 from . import periods
 from .kinds import BY_FACILITY, EVENTS, KINDS, PERIODIC, ReportKind, info
@@ -34,12 +33,14 @@ class HarvestCondition(models.TextChoices):
 class Channel(models.TextChoices):
     """How the person filed the report: the system sends nothing (docs/regulatory-reports.md, 5.1)."""
     ALTINN = 'altinn', _('Altinn form')
+    FORM = 'form', _('The authority’s own web form')
     API = 'api', _('Reporting API, from another system')
     EMAIL = 'email', _('E-mail')
     TELEPHONE = 'telephone', _('Telephone')
     OTHER = 'other', _('Other')
 
 
+FORMS = (Channel.ALTINN, Channel.FORM)
 # A notice phoned in at once has no receipt; a filing through a form or an e-mail has one.
 WITHOUT_REFERENCE = (Channel.TELEPHONE, Channel.OTHER)
 
@@ -210,11 +211,6 @@ class Report(AuditedModel):
         where = self.site or self.facility
         when = self.period.label() if self.period else day_name(self.occurred_on)
         return ' · '.join(str(part) for part in (self.get_kind_display(), where, when) if part)
-
-    @property
-    def title(self):
-        """The report as its pages name it; `__str__`, with the day of a notice as ISO, is what the activity log keeps."""
-        return titled(self, self.occurred_on) if self.occurred_on else str(self)
 
     # ---- what it is -----------------------------------------------------------------------------------
     @property

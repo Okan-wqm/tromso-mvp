@@ -103,6 +103,13 @@ class CleanerFishTestCase(FeedingTestCase):
         self.salmon_batch = self.stock(self.cage, count=2000, weight='125', days_ago=10)
         self.lump_batch = self.stock(self.cage, count=10000, weight='50', days_ago=10, species=self.lump)
 
+    def test_the_overviews_batches_are_those_of_the_fish_it_counts(self):
+        """Audit STK-10: the production overview said "in 36 batches" of fish without the cleaner fish, and 37 once 500
+        lumpfish were put beside them."""
+        from ..stock.views import overview_tiles
+        fish = next(tile for tile in overview_tiles(self.user) if tile['key'] == 'fish')
+        self.assertEqual((fish['count'], fish['batches']), ('12,000', 2))        # T-01's 10,000 and the cage's 2,000
+
     def cage_stock(self, unit=None):
         unit = unit or self.cage
         return stock_read.stock_of([unit])[unit.pk]
@@ -348,6 +355,28 @@ class FeedingTargetTests(CleanerFishTestCase):
         self.feed_cage('4', FeedTarget.CLEANER_FISH, self.block, days_ago=1)
         last = read.last_fed_at(self.cage, self.today)
         self.assertEqual(last.record.date, self.day(3))
+
+    def test_lumpfish_put_in_beside_salmon_are_fed_the_same_day(self):
+        """FED-1: a day's feed is given to the fish of its own kind: those there that morning, else those that came that
+        day. The 10 % question divided by the kilos of the morning's lumpfish, 0, and the feeding could not be recorded."""
+        for unit, days_ago in ((self.cage2, 0), (make_unit('C-03', self.cage.production_department), 3)):
+            self.stock(unit, count=2000, weight='125', days_ago=10)
+            self.stock(unit, count=10000, weight='50', days_ago=days_ago, species=self.lump)                  # 500 kg
+            given = {'days_ago': days_ago, 'unit': unit, 'feed': self.block, 'target': FeedTarget.CLEANER_FISH}
+            errors = self.refused(self.record, kilos='60', **given)
+            self.assertIn(f'is 12.0 % of the 500.0 kg estimated in {unit.code}', errors['high_rate_ack'][0])
+            self.assertFalse(self.record(kilos='2', **given).high_rate_ack)
+            self.record(kilos='5', days_ago=days_ago, unit=unit)              # the salmon's own are not disturbed
+        self.assertEqual(FeedingRecord.objects.count(), 4)
+
+    def test_salmon_put_in_beside_lumpfish_are_fed_the_same_day(self):
+        self.stock(self.cage2, count=10000, weight='50', days_ago=10, species=self.lump)
+        self.stock(self.cage2, count=2000, weight='125', days_ago=0)                                          # 250 kg
+        errors = self.refused(self.record, kilos='30', days_ago=0, unit=self.cage2)
+        self.assertIn('is 12.0 % of the 250.0 kg estimated in C-02', errors['high_rate_ack'][0])
+        self.record(kilos='5', days_ago=0, unit=self.cage2)
+        self.record(kilos='2', days_ago=0, unit=self.cage2, feed=self.block, target=FeedTarget.CLEANER_FISH)
+        self.assertEqual(FeedingRecord.objects.count(), 2)
 
     def test_the_split_preview_names_the_batches_of_the_target(self):
         from ..feeding.views import _split

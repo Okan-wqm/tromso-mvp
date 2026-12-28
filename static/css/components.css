@@ -187,7 +187,7 @@ td.invitation form { margin-top: .375rem; }
 }
 .team-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 5.5rem; }
 .withdrawal-row {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .7fr) minmax(0, .8fr) minmax(0, 1.2fr) 5.5rem;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .6fr) minmax(0, .7fr) minmax(0, 1.4fr) minmax(0, 1fr) 5.5rem;
 }
 
 .check {
@@ -458,6 +458,14 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
    the dosing wedge, neutral 900 the cross, gray 400 the path, neutral 200 the grid). */
 .calc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .calc[aria-busy="true"] [data-live-part] { opacity: .65; transition: opacity .2s .15s; }
+/* The server has not answered the last change (frontend/poll.ts, data-live-state): what is drawn is of other values than
+   the form's. It is dimmed, the doses and the report of the old values are not shown, and the words stay in view. */
+.calc[data-live-state="late"] [data-live-part]:not([data-live-part="source"], [data-live-part="errors"]) { opacity: .3; filter: grayscale(1); }
+.calc[data-live-state="late"] :is(.calc-recipes, .calc-report, [data-layer="dosing"]) { display: none; }
+.calc-late { position: sticky; top: calc(var(--topbar-h, 0px) + .5rem); z-index: 3; }
+.calc-late:has(> [hidden]) { display: contents; }
+.calc-late .notice { margin: 0; }
+.calc-late [hidden] { display: none; }
 .calc-card { margin: 0; }
 .calc-card-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem;
   margin: 0 0 .5rem; font-size: 1rem; }
@@ -1290,13 +1298,11 @@ mark { padding: 0 .125rem; border-radius: var(--radius-chip); background: var(--
 .review-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .5rem; }
 
 /* Operations › Storage: its actions in a row under the tabs, the overview's warning lists, a delivery's line
-   (feed, lot, expiry, location, kilos, cost, currency) and a location's reorder levels (feed, level, remove). */
+   (product, lot, expiry, location, quantity; counted in, cost, currency, prescription, ordered for) and a location's reorder levels (feed, level, remove). */
 .storage-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
 .warning-list { margin: 0 0 .75rem; padding-left: 1.125rem; }
 .warning-list li + li { margin-top: .25rem; }
-.receipt-row {
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, .9fr) minmax(0, .9fr) 4.5rem;
-}
+.receipt-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .reorder-row, .monitor-board-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 5.5rem; }
 @media (max-width: 767px) {
   .receipt-row, .reorder-row, .monitor-board-row { grid-template-columns: minmax(0, 1fr); }

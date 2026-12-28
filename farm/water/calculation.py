@@ -37,6 +37,9 @@ from .evaluate import Status, judge as judge_bounds
 # The calculator's fields a unit or a loop measures, by the parameter they are.
 MEASURED_FIELDS = ['temperature_c', 'ph', 'salinity_ppt', 'alkalinity_mg_l', 'tan_mg_l', 'oxygen_mg_l',
                    'conductivity_25_us_cm', 'hardness_mg_l', 'phosphate_p_mg_l']
+# What the calculator counts with and a unit or a loop never gives it: kept as entered, and said beside the values taken
+# (WAT-6, 27.12.2026: the example's 2 µg/L of sulfide was judged, and a dose made for its 1 m³, as if they were the tank's).
+UNGIVEN_FIELDS = ['total_sulfide_ug_l', 'calcium_mg_l', 'volume_m3']
 # The pH bounds, the field each fills and how the strictest of several species' is picked.
 PH_BOUNDS = [('ph_critical_low', 'critical_low', max), ('ph_warning_low', 'warning_low', max),
              ('ph_warning_high', 'warning_high', min), ('ph_critical_high', 'critical_high', min)]
@@ -206,6 +209,7 @@ class Offer:
     reading: object = None             # read.Reading
     rows: tuple = ()                   # WaterLimit rows
     said: str = ''                     # where a value with no reading comes from (the salinity from the conductivity)
+    source: str = ''                   # a salinity's, by the read's rule (read.SalinityFound): what `origin_with` asks
 
 
 def _strictest(rows, bound, pick):
@@ -230,7 +234,8 @@ def offers(owner, now=None, point=None, water=None, limits=None):
     # never the system's salinity, an older one, or fresh water's 0 assumed.
     rule = getattr(water, 'salinity_rule', None)
     if rule is not None and rule[2] == read.CONDUCTIVITY_SAYS_SALT:
-        found['salinity_ppt'] = Offer('salinity_ppt', rule[0], said=str(messages.salinity_from_conductivity(rule[0])))
+        found['salinity_ppt'] = Offer('salinity_ppt', rule[0], said=str(messages.salinity_from_conductivity(rule[0])),
+                                      source=rule[2])
     elif rule is not None and rule[2] == read.BEYOND_PSS78:
         found.pop('salinity_ppt', None)
     site = site_of(owner)
@@ -249,9 +254,11 @@ def limit_offers(limits):
     """{field: Offer} of the limits of the fish in a unit or a loop (`limits`: {code: [WaterLimit]}, read.limits_now or
     one unit's of read.limits_of): the NH₃-N and CO₂ limits, the pH bounds, the alkalinity band."""
     found = {}
-    for name, code in (('nh3_n_limit_mg_l', 'nh3_n_mg_l'), ('co2_limit_mg_l', 'co2_mg_l')):
+    for code, name in parameters.BORDERS.items():
         value, rows = _strictest(limits.get(code, []), 'critical_high', min)
-        if value is not None:
+        if value == 0:                 # stored before WaterLimit.clean refused it: no border at 0, never a wider one
+            found[name] = Offer(name, None, rows=rows, said=str(messages.NO_BORDER_AT_0))
+        elif value is not None:
             found[name] = Offer(name, value, rows=rows)
     rows = limits.get('ph', [])
     if rows:                           # the fish's bounds are all of them: one they have none of is empty
@@ -273,6 +280,8 @@ REQUIRED = ['temperature_c', 'ph', 'alkalinity_mg_l', 'salinity_ppt']
 OPTIONAL = ['tan_mg_l', 'oxygen_mg_l', 'conductivity_25_us_cm', 'hardness_mg_l', 'phosphate_p_mg_l']
 # The limits a unit's chart takes from the fish, by the calculator field they fill.
 LIMIT_FIELDS = ['nh3_n_limit_mg_l', 'co2_limit_mg_l', 'alkalinity_low_mg_l', 'alkalinity_high_mg_l']
+# Every field the calculator takes from the fish's limits (`limit_offers`): these and the pH bounds.
+FISH_FIELDS = [*LIMIT_FIELDS, *(name for name, _bound, _pick in PH_BOUNDS)]
 
 
 @dataclass(frozen=True)
@@ -293,7 +302,7 @@ class ChartInput:
 class UnitChart:
     """A unit's Deffeyes chart for one of its sampling points: the inputs it was drawn from, the limits of its fish with
     the rows they come from, the calculation, and `absent`, the labels of the limits the fish do not have (so that
-    border is missing from the chart). The chart is drawn from the LATEST values received, old ones too (owner decision
+    border is missing from the chart), `undrawn` those they have at 0 (`limit_offers`). The chart is drawn from the LATEST values received, old ones too (owner decision
     1, 2026-11-12): `old` names the inputs that are no longer fresh, and whoever shows the chart says them (the window:
     "last known position"), never silently."""
     unit: object
@@ -306,6 +315,7 @@ class UnitChart:
     absent: tuple = ()
     points: tuple = ()                 # the unit's active points, middle first (the window's links)
     sensors_failed: bool = False       # the live values could not be read: the samples alone gave the inputs
+    undrawn: tuple = ()                # the labels of the limits stored as 0: no border can be drawn there
 
     @property
     def old(self):
@@ -398,7 +408,7 @@ def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=Non
     missing = [parameters.get(name).label for name in REQUIRED if name not in values]
     if missing:
         return Refusal(unit, point, missing, points, sensors_failed=failed)
-    values['water_origin'] = origin_of(unit)
+    values['water_origin'] = origin_offered(unit, found)
     why = deffeyes.why_impossible(values['temperature_c'], values['salinity_ppt'], values['ph'],
                                   values['alkalinity_mg_l'], **ions_of(values))
     if why:
@@ -409,10 +419,12 @@ def _chart(unit, point, points, water, now, limits=None, draw=True, water_of=Non
     limits = chart_limits(found)
     values.update({name: float(offer.value) for name, offer in limits.items()})
     made = calculate(**inputs_from(values), layers=deffeyes.ALL_LAYERS, plots=False, draw=draw)
-    absent = tuple(label for name, label in (('nh3_n_limit_mg_l', _('NH₃-N limit')), ('co2_limit_mg_l', _('CO₂ limit')))
-                   if name not in limits)
+    borders = (('nh3_n_limit_mg_l', _('NH₃-N limit')), ('co2_limit_mg_l', _('CO₂ limit')))
+    absent = tuple(label for name, label in borders if name not in found)
+    undrawn = tuple(label for name, label in borders if name in found and name not in limits)
     ordered = [inputs[name] for name in (*REQUIRED, *OPTIONAL, 'altitude_m') if name in inputs]
-    return UnitChart(unit, point, now, ordered, limits, made, assumed, absent, points, sensors_failed=failed)
+    return UnitChart(unit, point, now, ordered, limits, made, assumed, absent, points, sensors_failed=failed,
+                     undrawn=undrawn)
 
 
 def ions_of(values):
@@ -424,7 +436,7 @@ def ions_of(values):
 
 def chart_limits(offered):
     """{field: Offer} of the limits a unit's chart is drawn with (LIMIT_FIELDS), of those offered."""
-    return {name: offered[name] for name in LIMIT_FIELDS if name in offered}
+    return {name: offered[name] for name in LIMIT_FIELDS if name in offered and offered[name].value is not None}
 
 
 def points_for(owner):
@@ -439,6 +451,13 @@ def origin_of(owner):
     """Where the salt of a unit's, a system's or a sampling point's water comes from (read.common_origin of its units, a
     point's those it serves as its samples' NH3 takes them; '' not said)."""
     return read.common_origin(_units_of(owner))
+
+
+def origin_offered(owner, offered):
+    """The water origin a unit's, a system's or a point's values are worked out with (read.origin_with): `origin_of`, or
+    'salt added' where the salinity offered (`offers`) is the one its own conductivity proves."""
+    salinity = offered.get('salinity_ppt')
+    return read.origin_with(salinity.source if salinity is not None else '', origin_of(owner))
 
 
 def scale_origin_of(owner):

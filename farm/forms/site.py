@@ -21,12 +21,12 @@ SITE_FORM_TABS = [
     ]),
     ('contact', _('Contact'), ['site_manager', 'contact_email', 'contact_phone']),
     # What the regulatory reports need of the site (Production › Reports).
-    ('reports', _('Reports'), ['organisation_number', 'production_form', 'reports_from']),
+    ('reports', _('Reports'), ['organisation_number', 'production_form', 'reports_from', 'max_biomass_kg']),
 ]
 
 
 class OrganisationNumberField(forms.CharField):
-    """Nine digits, typed as printed (987 654 321) or plain, stored plain."""
+    """Nine digits, typed as printed (987 654 325) or plain, stored plain."""
 
     default_validators = [RegexValidator(r'^[0-9]{9}$', _('An organisation number is 9 digits.'))]
 
@@ -45,7 +45,7 @@ class SiteForm(CodedFormMixin, TabbedForm):
         fields = tab_fields(SITE_FORM_TABS)
         # Quantities are typed and shown the way the language writes them (50000,5 or 50000.5), so
         # they are text inputs: a number input would use the browser's own language instead.
-        localized_fields = ['area_m2', 'latitude', 'longitude', 'altitude']
+        localized_fields = ['area_m2', 'latitude', 'longitude', 'altitude', 'max_biomass_kg']
         field_classes = {'organisation_number': OrganisationNumberField}
         labels = {'state': _('State or province')}      # of the address; "State" alone is a record's condition
         help_texts = {
@@ -54,11 +54,13 @@ class SiteForm(CodedFormMixin, TabbedForm):
             'timezone': _('The site’s day and clock: feeding days, shifts, punches and plans are read in it. The '
                           'company’s is offered first.'),
             'organisation_number': _('The permit holder’s, which owns the fish: the reports to Mattilsynet and '
-                                     'Fiskeridirektoratet carry it. Nine digits.'),
+                                     'Fiskeridirektoratet carry it. Nine digits, e.g. 987 654 325.'),
             'production_form': _('Juveniles, food fish, broodstock, or research and other production: it decides the reports '
                                  'the site owes.'),
             'reports_from': _('Its reports are listed as due from this day; leave it empty while they are filed '
                               'elsewhere.'),
+            'max_biomass_kg': _('What the site’s permits allow it to hold at any time (MTB, maksimalt tillatt biomasse). Its card '
+                                'and the monthly biomass report warn above it; nothing is refused.'),
             'latitude': _('Required for a sea cage.'),
             'lice_area': _('For a sea site with salmonids: the lower sea-lice limit of spring runs in weeks 16–21 '
                            'from Nord-Trøndelag southwards and in weeks 21–26 in Nordland, Troms and Finnmark '
@@ -74,6 +76,7 @@ class SiteForm(CodedFormMixin, TabbedForm):
             'closed_on': DayInput(),
             'description': forms.Textarea(attrs={'rows': 3, 'placeholder': _('Brief description of the site')}),
             'area_m2': forms.TextInput(attrs={'placeholder': _('e.g. 50000'), 'inputmode': 'decimal'}),
+            'max_biomass_kg': forms.TextInput(attrs={'inputmode': 'decimal'}),
             'country': forms.TextInput(attrs={'placeholder': _('e.g. Norway')}),
             'region': forms.TextInput(attrs={'placeholder': _('e.g. Vestland')}),
             'latitude': forms.TextInput(attrs={'placeholder': _('e.g. 60.3913'), 'inputmode': 'decimal'}),

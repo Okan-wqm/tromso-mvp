@@ -414,16 +414,27 @@ def _fish_of(points, measured_at):
     system, from its day on, so a backdated or voided one can bring a harvest inside a withdrawal or free fish held today.
     Their batches and units are locked first, as a stock operation locks them (farm.stock.services.lock_fish); a point of
     equipment holds no fish."""
-    unit_ids = set()
-    for point in points:
-        if point.unit_id:
-            unit_ids.add(point.unit_id)
-        elif point.system_id:
-            # the system's units as stored: read as the person, a trial's tank on the loop was left out of the guard
-            with sealing.system('a water sample: the units of its system, as stored'):
-                unit_ids.update(Tank.all_objects.filter(system_id=point.system_id).values_list('pk', flat=True))
-    units, batch_ids = lock_fish(unit_ids, local_time(measured_at, points[0]).date())
+    units, batch_ids = lock_fish(units_reached((point, None) for point in points),
+                                 local_time(measured_at, points[0]).date())
     return batch_ids, dates.earliest_today(units.values())
+
+
+def units_reached(places):
+    """{unit id} whose fish a temperature at `places` ([(point or None, system or None)]) counts for: a unit's point its
+    unit's, a system's point or its own sensors every unit's on the system. THE one answer for the withdrawal guard of a
+    sample, a corrected and a backfilled probe day and a probe moved over its closed days: a backfill named for one tank
+    writes the loop's days too, so its loop neighbours are asked about as well (WAT-V2, 27.12.2026)."""
+    unit_ids, system_ids = set(), set()
+    for point, system in places:
+        if point is not None and point.unit_id:
+            unit_ids.add(point.unit_id)
+        elif system is not None or (point is not None and point.system_id):
+            system_ids.add(system.pk if system is not None else point.system_id)
+    if system_ids:
+        # the system's units as stored: read as the person, a trial's tank on the loop was left out of the guard
+        with sealing.system('a temperature: the units of its system, as stored'):
+            unit_ids.update(Tank.all_objects.filter(system_id__in=system_ids).values_list('pk', flat=True))
+    return unit_ids
 
 
 # ---- probe days: a temperature probe's closed days (farm.models.ProbeDay) --------------------------------------
@@ -718,7 +729,8 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
     """History, asked for by a person: the probe days of the places of `units` from `first` to `last` (days that are
     over), worked out from the readings and the bindings AS THEY STAND NOW, with today's hours and hold, each row
     marked backfilled with the reason; a place, day and channel that has a live row keeps it. Through the withdrawal
-    guard: a withdrawal it would end earlier, or a recorded harvest it would bring inside one, is asked about first.
+    guard, for the fish of every unit those places give a temperature (`units_reached`: a loop's probe days are its other
+    units' too): a withdrawal it would end earlier, or a recorded harvest it would bring inside one, is asked about first.
     Returns the rows written."""
     access.require(user, RECORD)
     reason = (reason or '').strip()
@@ -747,7 +759,8 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
                     str(_('Reason')): [None, reason]}, label=str(_('Probe days backfilled')))
         return rows
 
-    return withdrawal.guarded_units(user, [unit.pk for unit in units], first, write, seen=withdrawal_ack,
+    reached = {unit.pk for unit in units} | units_reached((point, system) for _target, point, system, _clock in places)
+    return withdrawal.guarded_units(user, reached, first, write, seen=withdrawal_ack,
                                     record_of=lambda rows: rows[0])
 
 
@@ -765,18 +778,15 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
                                               'system__site').get(pk=row.pk)
         if row.voided_at is not None:
             raise ValidationError({NON_FIELD_ERRORS: _('This probe day is already voided.')})
-        if row.point_id and row.point.unit_id:
-            unit_ids = [row.point.unit_id]
-        else:
-            system_id = row.system_id or row.point.system_id
-            # the system's units as stored, as a sample's (`_fish_of`): the guard's fish are every unit's on the loop
-            with sealing.system('a probe day corrected: the units of its system, as stored'):
-                unit_ids = list(Tank.all_objects.filter(system_id=system_id).values_list('pk', flat=True))
         target = (sources.POINT, row.point_id) if row.point_id else (sources.SYSTEM, row.system_id)
         clock = zone_key(site_of(row.point) if row.point_id else row.system.site)
         hours, hold, _cap, _tolerance = platform.degree_day_rules()
 
         def write():
+            # The row locked after the fish, as `void` locks a sample: of two corrections at once the second waits, then
+            # finds it voided and is told so, never the database's refusal of a second live row (WAT-C1).
+            if ProbeDay.objects.select_for_update().get(pk=row.pk).voided_at is not None:
+                raise ValidationError({NON_FIELD_ERRORS: _('This probe day is already voided.')})
             row.voided_at, row.voided_by, row.void_reason = timezone.now(), user, reason
             row.save(update_fields=['voided_at', 'voided_by', 'void_reason'])
             made = [each for each in _probe_rows([(target, row.point, row.system, clock)], [row.day], hours, hold,
@@ -789,5 +799,5 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
                     str(_('Mean (°C)')): [str(row.mean_c), str(made[0].mean_c) if made else None]}, label=str(row))
             return made[0] if made else None
 
-        return withdrawal.guarded_units(user, unit_ids, row.day, write, seen=withdrawal_ack,
+        return withdrawal.guarded_units(user, units_reached([(row.point, row.system)]), row.day, write, seen=withdrawal_ack,
                                         record_of=lambda _made: row)

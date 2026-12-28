@@ -19,6 +19,7 @@ from django.core.management import call_command
 from django.db import models
 from django.forms import BaseForm, ChoiceField, ModelChoiceField, ModelMultipleChoiceField
 from django.test import SimpleTestCase, override_settings
+from django.utils import translation
 from django.utils.functional import Promise
 from django.utils.module_loading import import_string
 
@@ -65,6 +66,15 @@ class CatalogCompletenessTests(SimpleTestCase):
                     self.assertEqual(len(strings), catalog.num_plurals if isinstance(message.id, tuple) else 1)
                     for text in strings:
                         self.assertTrue(text.strip(), 'empty translation')
+
+    def test_a_choice_fields_empty_choice_is_in_the_persons_language(self):
+        # Django's own text, which its Norwegian catalog lacks (the audit's WAT-C4: English on a Norwegian round's page).
+        from django.db.models.fields import BLANK_CHOICE_LABEL
+        said = {}
+        for language in ('en', 'nb', 'tr'):
+            with translation.override(language):
+                said[language] = str(BLANK_CHOICE_LABEL)
+        self.assertEqual(said, {'en': '- Select an option -', 'nb': '- Velg et alternativ -', 'tr': '- Bir seçenek seçin -'})
 
     def test_translations_keep_the_placeholders_and_markup_of_their_msgid(self):
         for language in catalogs.languages():

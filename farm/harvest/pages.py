@@ -50,6 +50,10 @@ def _harvest_row(row):
     if harvest.acknowledged:
         chips.append(L.chip('critical', str(words.HANDLING_WARNING_ACKNOWLEDGED)))
         notes.append(' '.join(str(ack.get_warning_display()) for ack in harvest.acknowledged))
+    if operation.listed_disease_ack:                    # LAW-3
+        chips.append(L.chip('critical', str(words.MOVED_LISTED_DISEASE)))
+        notes.append(_('Mattilsynet’s permission: %(permission)s') % {'permission': operation.mattilsynet_permission}
+                     if operation.mattilsynet_permission else str(words.NO_PERMISSION_GIVEN))
     if operation.is_deleted:
         notes.append(_('voided by %(name)s: %(reason)s') % {
             'reason': operation.void_reason,

@@ -13,6 +13,7 @@ from core.models import AuditLog
 from .. import withdrawal_gate
 from ..health import services
 from ..models import Treatment
+from .helpers import PRESCRIBED, brought_data
 from .test_health import HealthTestCase, treatment_data
 
 NOT_SAID = 'Where the medicine came from is not said: the treatment is saved and marked until it is completed.'
@@ -22,12 +23,21 @@ NO_SUPPLIER = 'Who supplied it is not said: the treatment is saved and marked un
 class SourceTestCase(HealthTestCase):
     def record(self, medicine, **fields):
         values = {'units': [self.t1], 'method': medicine.administration, 'reason': 'sea_lice',
-                  'start_date': self.day(2), 'end_date': self.day(1), 'medicine': medicine, **fields}
+                  'start_date': self.day(2), 'end_date': self.day(1), 'medicine': medicine,
+                  **self.record_said(fields), **fields}
         return services.record_treatment(self.user, **values)
+
+    @staticmethod
+    def record_said(fields):
+        """The rest of the medicine record, said, so that these tests ask about the source alone: the prescription, and the
+        amount unless it is what is taken from the store (test_treatment_record.py tests those two)."""
+        amount = {} if fields.get('medicine_source') == 'store' else {'amount_value': Decimal('0.4'), 'amount_unit': 'KILO'}
+        return {**PRESCRIBED, **amount}
 
     def warnings_of(self, medicine, **fields):
         return services.handling([self.t1], self.day(2), medicine.administration, medicine, 'sea_lice',
-                                 source=fields.get('medicine_source', ''), supplier=fields.get('outside_supplier'))
+                                 source=fields.get('medicine_source', ''), supplier=fields.get('outside_supplier'),
+                                 last_day=self.day(1), amount=fields.get('amount_value', Decimal('0.4')), **PRESCRIBED)
 
     def gone_past(self, medicine, **fields):
         """Recorded as the person does: refused on the box while its warnings are not gone past, then sent with them."""
@@ -154,7 +164,7 @@ class SourcePageTests(SourceTestCase):
         data = treatment_data([self.t1], method='bath', medicine=str(medicine.pk), start_date=self.day(2).isoformat(),
                               end_date=self.day(1).isoformat(), amount_value='0,4', amount_unit='KILO',
                               medicine_source='outside', outside_supplier=str(self.pharma.pk), outside_lots='S-77',
-                              outside_reference='4411')
+                              outside_reference='4411', **PRESCRIBED)
         back = reverse('farm:treatments')
         response = self.client.post(f"{reverse('farm:treatment_record')}?next={back}", data,
                                     headers={'Accept-Language': 'nb'})
@@ -167,7 +177,8 @@ class SourcePageTests(SourceTestCase):
     def test_a_source_not_said_is_asked_in_the_dialog_and_gone_past_with_its_box(self):
         medicine = self.medicine(days=7)
         data = treatment_data([self.t1], method='bath', medicine=str(medicine.pk), start_date=self.day(2).isoformat(),
-                              end_date=self.day(1).isoformat())
+                              end_date=self.day(1).isoformat(), **{**brought_data(), 'medicine_source': '',
+                                                                   'outside_supplier': ''})
         asked = self.client.post(reverse('farm:treatment_record'), data)
         self.assertEqual(asked.status_code, 422)
         self.assertContains(asked, NOT_SAID, status_code=422)

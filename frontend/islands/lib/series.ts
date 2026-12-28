@@ -41,8 +41,9 @@ export interface ChartData {
     role: string[]; origin: string[]; other: boolean[]; simulated: boolean[];
   };
   gaps: [number, number][];
-  /** a sample with its status as the history page judges it (Tank › Water; '' where it is not judged) */
-  samples: { at: number; value: number; source: string; status?: string; status_text?: string }[];
+  /** a sample with its status as the history page judges it (Tank › Water; '' where it is not judged) and the name of
+   *  its point when the chart holds samples of several */
+  samples: { at: number; value: number; source: string; status?: string; status_text?: string; point?: string }[];
   markers: { at: number; kind: string; channel: number; label: string }[];
   notes: string[];
   bands: Bands;
@@ -54,6 +55,8 @@ export interface Worked {
   value: number | null;
   status: string;
   status_text?: string;
+  /** the name of its sample's point when the values are of several */
+  point?: string;
   note: string;
 }
 
@@ -98,11 +101,26 @@ export function place(chart: ChartData, words: SeriesWords, locale: string, work
   const breaks = chart.gaps.map(([from, to]) => (from + to) / 2);
   const manual = chart.samples.filter((sample) => sample.source !== 'lab');
   const lab = chart.samples.filter((sample) => sample.source === 'lab');
-  const times = [...new Set([...mids, ...breaks, ...chart.samples.map((sample) => sample.at), ...worked.map((item) => item.at)])]
-    .sort((a, b) => a - b);
+  // A moment stands as many times as the series with the most values there: two samples of one minute are two dots, never
+  // one of them instead of the other (the audit's UI-3). The other series have no value (undefined) at the repeats.
+  const most = new Map<number, number>();
+  for (const moments of [mids, breaks, manual.map((sample) => sample.at), lab.map((sample) => sample.at), worked.map((item) => item.at)]) {
+    const here = new Map<number, number>();
+    for (const moment of moments) {
+      const count = (here.get(moment) ?? 0) + 1;
+      here.set(moment, count);
+      most.set(moment, Math.max(count, most.get(moment) ?? 0));
+    }
+  }
+  const times = [...most.keys()].sort((a, b) => a - b).flatMap((moment) => Array.from({ length: most.get(moment) ?? 1 }, () => moment));
   const at = (moments: number[], values: (number | null)[]) => {
-    const found = new Map(moments.map((moment, index) => [moment, values[index] ?? null]));
-    return times.map((time) => (found.has(time) ? found.get(time) : undefined));
+    const found = new Map<number, (number | null)[]>();
+    moments.forEach((moment, index) => found.set(moment, [...(found.get(moment) ?? []), values[index] ?? null]));
+    let nth = 0;
+    return times.map((time, index) => {
+      nth = index > 0 && times[index - 1] === time ? nth + 1 : 0;
+      return found.get(time)?.[nth];
+    });
   };
   const withBreaks = (values: (number | null | undefined)[]) => values.map((value, index) => {
     const time = times[index];
@@ -132,12 +150,14 @@ export function place(chart: ChartData, words: SeriesWords, locale: string, work
 }
 
 /** A judged value past a limit, in words ("Critical: 20.11.2026 13:42, 5.80 mg/L"): the samples of a chart (Tank › Water)
- *  or the values worked out per sample whose status is a warning or critical, said as the history page says it.
+ *  or the values worked out per sample whose status is a warning or critical, said as the history page says it, with
+ *  the sample's point where the chart holds several.
  *  `when` writes a moment on the site's clock. */
-export function flaggedText(items: { at: number; value: number | null; status?: string; status_text?: string }[],
+export function flaggedText(items: { at: number; value: number | null; status?: string; status_text?: string; point?: string }[],
   decimals: number, unit: string, locale: string, when: (seconds: number) => string): string[] {
   return items.filter((item) => (item.status === 'warning' || item.status === 'critical') && item.value !== null)
-    .map((item) => `${item.status_text ?? item.status}: ${when(item.at)}, ${formatNumber(item.value ?? 0, decimals, locale)} ${unit}`.trim());
+    .map((item) => `${item.status_text ?? item.status}: ${when(item.at)}, ${formatNumber(item.value ?? 0, decimals, locale)} ${unit}`.trim()
+      + (item.point ? ` (${item.point})` : ''));
 }
 
 /** The keys under a chart: only the series it draws. */

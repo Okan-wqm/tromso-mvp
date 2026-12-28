@@ -119,6 +119,7 @@ class PageTests(OpeningBalanceTestCase):
     def data(self, **values):
         data = {'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'smolt',
                 'origin': 'own_hatchery', 'input_date': self.stocked_on.isoformat(), 'day': self.day(2).isoformat(),
+                'medicine_before': 'none',
                 'count': '1500', 'avg_weight_g': '850', 'year_class': str(self.stocked_on.year),
                 'document': 'Count sheet 1 Nov', 'provenance': '', 'supplier': '', 'supplier_batch_ref': '',
                 'strain': '', 'name': '', 'expected_harvest_date': '', 'notes': '',

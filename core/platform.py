@@ -7,6 +7,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `plan_horizon_days()`: how many days ahead a production plan walks a batch's growth;
 - `feed_plan_rules()`: the feed plan's margin after a target, its days for a batch without a target, its warning days and
   its order margin (inventory/feed_plan.py);
+- `feeding_ack_percent()`: above which share of the biomass a day's feed is asked again (farm/feeding/services.py);
+  `weigh_days()`: when an estimated weight is old enough to say "weigh soon" and "weigh now" (farm/feeding/read.py);
 - `ration_default_temperature_c()`: the temperature a ration is read at without a measured one, a profile or the
   species' optimum; `ration_temperature_max_age_hours()`: how long a measured one gives the ration before a profile
   does;
@@ -67,8 +69,20 @@ def plan_batch_cells():
 
 
 def unknown_withdrawal_days():
-    """How many days after a course's last day a medicine withdrawal whose end is unknown holds fish."""
+    """How many days after a course's last day a medicine withdrawal whose end is unknown holds fish, at least."""
     return current().unknown_withdrawal_days
+
+
+def minimum_withdrawal_degree_days():
+    """The least degree-days a withdrawal holds that no product text gives: one the vet has set, and one whose end is
+    unknown (LAW-4; restkontrollforskriften § 9b: 500; 0: the farm has none)."""
+    return current().minimum_withdrawal_degree_days
+
+
+def unknown_withdrawal_rules():
+    """(the days, the degree-days) an unknown withdrawal end holds, whichever is later, in one read of the row."""
+    row = current()
+    return row.unknown_withdrawal_days, row.minimum_withdrawal_degree_days
 
 
 def plan_horizon_days():
@@ -85,6 +99,17 @@ def feed_plan_rules():
             row.feed_plan_order_margin_days)
 
 
+def feeding_ack_percent():
+    """Above which share (%) of the fish's biomass, estimated at the start of the day, the day's feed is asked again."""
+    return current().feeding_ack_percent
+
+
+def weigh_days():
+    """(the days since the last measured weight after which a page says "weigh soon", and "weigh now")."""
+    row = current()
+    return row.weigh_soon_days, row.weigh_now_days
+
+
 def expiry_warning_days():
     """How many days before a lot's expiry the Storage overview lists it as expiring (inventory/read.py)."""
     return current().expiry_warning_days
@@ -99,6 +124,16 @@ def signin_wait():
 def signin_log_days():
     """For how many days the record of sign-ins is kept (core/signin.py)."""
     return current().signin_log_days
+
+
+def unusual_loss_percent():
+    """Above how many percent of a batch's fish in a unit a loss, or a recount, is asked about (farm/stock/unusual.py)."""
+    return current().unusual_loss_percent
+
+
+def unusual_weight_percent():
+    """How many percent from the estimate a weight entered is asked about (farm/stock/unusual.py)."""
+    return current().unusual_weight_percent
 
 
 def ration_default_temperature_c():

@@ -18,8 +18,10 @@ from django.urls import reverse
 
 from core.testing import FrozenClock
 
-from ..handling import fasting
-from ..models import HandlingRule
+from .. import withdrawal_gate as gate
+from ..handling import check, fasting
+from ..models import HandlingRule, WaterMeasurement
+from .helpers import point_of
 from .test_plan_time import PlanTimeCase
 from .test_production_plan import PlanTestCase, shown
 
@@ -129,6 +131,25 @@ class ActualFastAboveTheMaximumTests(FrozenClock, PlanTimeCase):
         self.fed(3, at=time(12, 0))                      # 70 h before 10:00: too short, the minimum's warning
         handling = self.handling(self.plan(days_ahead=0, at='10:00'))
         self.assertFalse([note for note in handling.notes if 'maximum' in str(note)])
+
+
+class ColdPurgeAboveTheMaximumTests(FrozenClock, PlanTimeCase):
+    NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+
+    def test_a_purge_short_of_its_degree_days_and_past_its_hours_says_both(self):
+        """HLT-4: 50 degree-days, at most 96 h, water of 5 °C and the last meal 8 days ago: 35 degree-days and 198 hours.
+        Only the degree-days that lack were said, and the one advice of the dialog was to starve the fish longer."""
+        HandlingRule.objects.filter(kind='harvest').update(min_fasting_hours=None, min_fasting_degree_days=D(50),
+                                                           max_fasting_hours=96)
+        self.fed(8, at=time(6, 0))
+        with gate.opened('test fixture: water samples straight in the database'):
+            for ago in range(1, 8):
+                WaterMeasurement.objects.create(
+                    point=point_of(self.t1), source='manual', temperature_c=D(5), created_by=self.user,
+                    measured_at=datetime(2026, 12, 9 - ago, 12, tzinfo=UTC))
+        result = check.assess('harvest', self.t1, self.today, self.batch)
+        self.assertEqual([each.warning for each in result.warnings], ['fasting'])
+        self.assertIn('longer than the harvest rule’s maximum of 96 h.', ' '.join(map(str, result.notes)))
 
 
 class PlannedFastAboveTheMaximumTests(FrozenClock, PlanTestCase):

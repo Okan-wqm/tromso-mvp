@@ -94,6 +94,9 @@ class DateInputTests(SimpleTestCase):
         for stored, shown in (('2026-10-26', '26.10.2026'), ('Feeding · T-01 · 2026-10-26 · 12 kg', 'Feeding · T-01 · 26.10.2026 · 12 kg'),
                               ('Water sample · T-01 › Middle · 2026-10-26 21:04', 'Water sample · T-01 › Middle · 26.10.2026 21:04'),
                               ('2026-10-26T21:04:00+01:00', '26.10.2026 21:04:00 +01:00'),
+                              ('Treatment · T-01 · Lusalaks · 2026-10-26–2026-11-02',
+                               'Treatment · T-01 · Lusalaks · 26.10.2026–02.11.2026'),
+                              ('Away 2026-10-26–2026-11-02', 'Away 2026-10-26–2026-11-02'),
                               ('Old system export 2026-10-26', 'Old system export 2026-10-26'),      # a person's own words
                               ('B-2026-10-26', 'B-2026-10-26'), (12.5, 12.5), (None, None)):
             with self.subTest(stored=stored):

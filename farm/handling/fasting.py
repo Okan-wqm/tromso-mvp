@@ -68,6 +68,7 @@ from django.utils.translation import gettext as _, ngettext
 from core import elapsed, versions
 from core.dates import on_clock, on_clock_or_sooner
 from farm.models import HandlingPlanItem, HandlingRule
+from farm.models.feeding import FeedTarget
 from farm.models.handling import MAX_FASTING_HOURS, HandlingKind
 from farm.models.site import zone_of
 from farm.stock import read as stock_read
@@ -383,9 +384,15 @@ class Fast:
         maximum = rule.max_fasting_hours if rule is not None else None      # a requirement without its rule: none
         return maximum is not None and self.planned_hours is not None and self.planned_hours > maximum
 
+    @property
+    def target(self):
+        """The fish the fast is of (FeedTarget): the cleaner fish when the plan's batch is one of them, else the production
+        fish: whose feedings break it (the rule of the handling check, farm.feeding.fold.Day.target_of)."""
+        return FeedTarget.CLEANER_FISH if self.item.batch.species.is_cleaner_fish else FeedTarget.PRODUCTION
+
     @cached_property
     def untimed(self):
-        """The feedings of the unit's production fish without a time on the fast's first day, when it starts inside it
+        """The feedings of the fast's fish (`target`) without a time on the fast's first day, when it starts inside it
         (REVIEW-06-08 L7): each counts from the end of that day (farm.feeding.read.fed_moment), after the start. A list of
         fasts reads them together first (`read_untimed`)."""
         key = self._untimed_key()
@@ -395,11 +402,11 @@ class Fast:
         return feeding_read.untimed_on(*key)
 
     def _untimed_key(self):
-        """(unit id, the fast's first day) whose untimed feedings it says; None when it reads none."""
+        """(unit id, the fast's first day, its target) whose untimed feedings it says; None when it reads none."""
         first = self.first_day
         if not isinstance(self.item, HandlingPlanItem) or first is None or self.feeds_until(first) is None:
             return None
-        return self.item.unit_id, first
+        return self.item.unit_id, first, self.target
 
     def untimed_said(self):
         """What the feedings without a time on the fast's first day do to it, and what to do ('' without one): The feeding
@@ -533,14 +540,11 @@ def feed_until_text(until, unit):
     return _('Feed until %(time)s') % {'time': shown_clock(until, unit)}
 
 
-def time_needed(unit, day, target='production'):
-    """The refusal of a feeding of `unit` on `day` without a time, when `day` is the first day of a fast that starts
-    inside it: the fast is counted from the last meal's time (the owner's decision of 2026-12-06; the feeding service's
-    rule, every way in); None otherwise, and for a feeding of the cleaner fish (`target`), which the fast is not counted
-    from (farm.feeding.read.last_fed_of reads the production fish's; review 4 of core-fixes-2, L1)."""
-    if target != 'production':
-        return None
-    stops = feeding_stops(unit, day)
+def time_needed(unit, day, target=FeedTarget.PRODUCTION):
+    """The refusal of a feeding of `unit` on `day` without a time, when `day` is the first day of a fast of its fish
+    (`target`: the cleaner fish have their own, FED-3) that starts inside it: the fast is counted from the last meal's time
+    (the owner's decision of 2026-12-06; the feeding service's rule, every way in); None otherwise."""
+    stops = feeding_stops(unit, day, target)
     if stops is None:
         return None
     return _('Record the time of the last meal: feeding must stop at %(time)s.') % {'time': shown_clock(stops, unit)}
@@ -605,11 +609,12 @@ def planned_as_of(units, first, moment):
     return items
 
 
-def fasts(units, first, last, as_of=None):
+def fasts(units, first, last, as_of=None, target=None):
     """{(unit id, day): Fast} for the fasting days from `first` to `last` of these units; where the fasts of two
     plans overlap, the one that starts first wins. Loaded once for a page or a walk: the rules and, for the plans
     whose rule asks for degree-days, the water of their batches (one reading for the farm's today of each unit).
-    `as_of` (a moment): the fasts of the plans as they were recorded then (`planned_as_of`: the plan from a past start,
+    `target`: only the fasts of these fish (Fast.target; a feeding of the others breaks none of them). `as_of` (a moment):
+    the fasts of the plans as they were recorded then (`planned_as_of`: the plan from a past start,
     owner decision 12), sized by the handling rules as they were then (review 2, M4), their water read as on that
     moment's day on each unit's clock."""
     # A plan of any later day can have started its fast by `last` (a purge has no longest: it is the water's).
@@ -626,7 +631,7 @@ def fasts(units, first, last, as_of=None):
     asked, found = fasts_of(items, today_of, rules), {}
     for item in items:
         fast = asked[item.pk]
-        if fast is None or fast.starts_at is None:
+        if fast is None or fast.starts_at is None or target not in (None, fast.target):
             continue
         day = max(fast.first_day, first)
         while day <= min(fast.on, last):
@@ -645,18 +650,18 @@ def fasting_on(unit, day):
     return fast.why(day) if fast is not None else None
 
 
-def fast_broken(unit, day, moment):
-    """The fast of `unit` that a feeding at `moment` on `day` falls inside: one that reaches the day and had begun before
+def fast_broken(unit, day, moment, target=FeedTarget.PRODUCTION):
+    """The fast of the fish of `unit` (`target`) that a feeding of theirs at `moment` on `day` falls inside: one that reaches the day and had begun before
     it (a feeding at its very start leaves it whole); None otherwise. A feeding recorded so is kept, a late real entry
     must be, and the dialog says how short the fast now is (`Fast.broken_text`; review 3 of core-fixes-2, L4)."""
-    fast = fasts([unit], day, day).get((unit.pk, day))
+    fast = fasts([unit], day, day, target=target).get((unit.pk, day))
     if fast is None or fast.starts_at is None or elapsed.between(fast.starts_at, moment) <= timedelta(0):
         return None
     return fast
 
 
-def feeding_stops(unit, day):
-    """The moment feeding stops on `day` for the fish of `unit`: the start of a fast that starts inside that day
-    (`Fast.feeds_until`), or None (no fast reaches the day, or one covers it whole)."""
-    fast = fasts([unit], day, day).get((unit.pk, day))
+def feeding_stops(unit, day, target=None):
+    """The moment feeding stops on `day` for the fish of `unit` (`target`; None: any of them): the start of a fast that
+    starts inside that day (`Fast.feeds_until`), or None (no fast reaches the day, or one covers it whole)."""
+    fast = fasts([unit], day, day, target=target).get((unit.pk, day))
     return fast.feeds_until(day) if fast is not None else None

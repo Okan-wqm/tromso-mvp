@@ -2,6 +2,8 @@
 paragraph; coverage review R27): the trigger, what ends it, what it is not."""
 from datetime import date
 
+from django.urls import reverse
+
 from farm.models import HealthEvent
 
 from .. import due
@@ -30,6 +32,35 @@ class UnexplainedMortalityTests(DueTestCase):
         self.assertEqual(self.rows(), [])
         self.event(date(2026, 10, 20))                       # 14 days
         self.assertEqual(len(self.rows()), 1)
+
+    def test_from_its_first_day_the_site_line_says_what_is_asked_of_it(self):
+        """LAW-13: the notice is owed once the second assessment leaves the cause unclear, which can be day 3; the page was
+        silent until day 14."""
+        def line():
+            found, = [line for line in due.due(TODAY).lines_of(ReportKind.WELFARE) if line.place == self.sea]
+            return found
+        quiet = line().reason
+        event = self.event(date(2026, 11, 1))
+        said = line()
+        self.assertEqual((said.status, self.rows()), (due.NOT_DUE, []))
+        self.assertIn('The increased mortality of 01.11.2026 has no cause yet', said.reason)
+        self.assertIn('and again by 15.11.2026', said.reason)
+        self.assertIn('notify Mattilsynet at once, also before that day', said.reason)
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('reports:report_list'), {'kind': 'welfare', 'ui': look})
+            self.assertContains(page, 'has no cause yet: a vet or fish-health biologist assesses it', count=1, msg_prefix=look)
+        second = self.event(date(2026, 11, 2))
+        self.assertIn('of 02.11.2026 has no cause yet', line().reason)
+        for record, change in ((event, {'diagnosis': 'other', 'confirmation': 'confirmed'}), (second, {'closed_on': day(11, 3)})):
+            for name, value in change.items():
+                setattr(record, name, value)
+            record.save()
+        self.assertEqual(line().reason, quiet)
+        told = self.event(date(2026, 11, 2))
+        filed(ReportKind.WELFARE, self.sea, health_event=told, occurred_on=date(2026, 11, 2), **self.filed_by())
+        self.assertEqual(line().reason, quiet)
+        self.event(date(2026, 9, 20))                        # before the site's reports-from date
+        self.assertEqual(line().reason, quiet)
 
     def test_a_diagnosis_or_a_closing_says_the_cause_is_clear(self):
         self.event(diagnosis='sea_lice', confirmation='confirmed')

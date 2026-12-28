@@ -100,7 +100,12 @@ def storage(request):
 
 def _overview(request, context):
     found = read.overview()
-    return {'summary': found, 'feeding_url': ui.url_open(request.user, FEEDINGS), 'waiting': _waiting(request)}
+    here = request.get_full_path()
+    left = [{'row': row, 'url': f'{reverse("inventory:write_off")}?' + urlencode(
+        {'location': row.location.pk, 'lot': row.lot.pk, 'next': here}) if request.user.has_perm(RECORD) else ''}
+        for row in found.leftover]
+    return {'summary': found, 'feeding_url': ui.url_open(request.user, FEEDINGS), 'waiting': _waiting(request),
+            'leftover': left}
 
 
 def _waiting(request):

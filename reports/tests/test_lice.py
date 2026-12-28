@@ -446,7 +446,7 @@ class AnswersAndExportTests(LiceTestCase):
         body = exports.api_json(self.report_, result.content)
         self.assertEqual(errors(body, 'LakselusrapporteringDto'), [])
         self.assertEqual((body['rapporteringsår'], body['rapporteringsuke'], body['sjøtemperatur'],
-                          body['organisasjonsnummer'], body['lokalitetsnummer']), (2026, 44, 8.5, '987654321', 23456))
+                          body['organisasjonsnummer'], body['lokalitetsnummer']), (2026, 44, 8.5, '987654325', 23456))
         self.assertEqual(body['lusetelling'], {'voksneHunnlus': 0.2, 'bevegeligeLus': 0.5, 'fastsittendeLus': 1})
         self.assertEqual(body['ikkeMedikamentelleBehandlinger'], [{
             'type': 'TERMISK_BEHANDLING', 'beskrivelse': None, 'gjennomførtFørTelling': False, 'heleLokaliteten': False,

@@ -9632,7 +9632,9 @@ their own, see Alarms).
   and the sign-in page. Setting the password does not sign in. Between opening the link and saving the password the
   token is in the person's session row, and the link's address is in the access log of whatever stands in front of
   Django: Django's design. With DEBUG off the session cookie travels over https only (Starting a production server),
-  and the production proxy leaves the link's key out of its access log (`deploy/proxy`).
+  and the production proxy leaves the link's key out of its access log, as it does every query, so what a person searched
+  for is in none of its lines; its error log holds critical lines only, since nginx quotes the whole request in them
+  (`deploy/proxy`, `core/tests_deploy.py`).
 - **The link starts with `PUBLIC_BASE_URL`**, never with the Host header of the request that caused the mail.
 - **The text** is plain text (`templates/mail/`), in English, Norwegian bokmål and Turkish: in the language saved on
   the recipient's account (the admin chooses it on the user form), otherwise the language of whoever caused the mail.

@@ -46,7 +46,7 @@ max_requests = _number('GUNICORN_MAX_REQUESTS', 2000)
 max_requests_jitter = max(1, max_requests // 10)
 # The root file system is read-only (deploy/compose.yml): the workers' heartbeat files live in memory.
 worker_tmp_dir = '/dev/shm'
-# The proxy writes the access log (with the one-time link of a password mail cut out, deploy/proxy); gunicorn writes
+# The proxy writes the access log (without queries and the one-time key of a password mail, deploy/proxy); gunicorn writes
 # its own events and errors to stderr, which the container runtime keeps and rotates.
 accesslog = None
 errorlog = '-'

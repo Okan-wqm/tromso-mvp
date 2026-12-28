@@ -9,7 +9,8 @@
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
    page and from those pages answers without a server error, in one look (a link between the looks is not followed);
 6. Django's admin is refused from outside its allowed range; submitting the sign-in, password change and reset
-   forms is rate limited per client (429), reading them is not; a path with a dot segment is refused;
+   forms is rate limited per client (429), reading them is not; a path with a dot segment is refused. The words sent
+   here in queries and as the page before (LEFT_OUT) must be in no log: stack.sh looks for them after this;
 7. forms and uploads that are begun and not finished hold no thread of the web server: more of them than it has threads, and
    the sign-in page answers; past its share of them an address is told so (429, in words).
 Exit 1 on the first failure. Standard library only."""
@@ -26,6 +27,7 @@ import urllib.parse
 import urllib.request
 
 failures = []
+LEFT_OUT = 'smoke-words-no-log-keeps'
 
 
 def check(condition, what):
@@ -193,8 +195,11 @@ def main():
     for path in ('/x/../tasks/', '/x/%2E%2e/tasks/', '/tasks/./'):
         status = get(base + path)[0]
         check(status == 400, f'a path with a dot segment is refused ({status})')
-    status = get(f'{base}/knowledge/library/?q=a/../b')[0]
+    before = {'Referer': f'{base}/tasks/?q={LEFT_OUT}'}
+    status = get(f'{base}/knowledge/library/?q={LEFT_OUT}+a/../b', None, before)[0]
     check(status == 200, f'dots in what is searched for are not ({status})')
+    status = get(f'{base}/tasks/new/?q={LEFT_OUT}', b'x', {**before, 'Content-Length': '4000000'})[0]
+    check(status == 413, f'a form over 3 MB is refused ({status})')
 
     print('== 7. uploads that are not finished')
     unfinished_uploads(options.host, context, get)

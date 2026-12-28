@@ -211,6 +211,43 @@ class ProxyAddressTests(SimpleTestCase):
                 self.assertFalse(self.refused(address))
 
 
+class ProxyLogTests(SimpleTestCase):
+    """The proxy's logs say what was asked for, never what was searched for (SEC-7): a search box writes an employee's name
+    or a confidential trial's code into the address."""
+
+    def test_the_access_log_keeps_the_path_and_leaves_out_the_query_and_a_mails_key(self):
+        conf = proxy_conf()[0]
+        logged = re.search(r"(?s)log_format farm (.*?);", conf).group(1)
+        for name in ('$request_uri', '$request ', '$request"', '$args', '$query_string', '$http_referer', '$uri', '$arg_'):
+            self.assertNotIn(name, logged)
+        for name in ('$remote_addr', '$request_method', '$status', '$request_time', '$upstream_status'):
+            self.assertIn(name, logged)
+        self.assertEqual(set(re.findall(r'access_log (.+?);', conf)), {'/dev/stdout farm', 'off'})
+        rows = re.search(r'(?ms)^map \$request_uri \$loggable_path \{$(.*?)^\}$', conf).group(1)
+        rules = re.findall(r'(?m)^    "~(.+)" "(.+)";$', rows)
+        self.assertIn('default $request_uri;', rows)
+
+        def written(address):
+            for rule, value in rules:                     # the first that matches, as nginx takes them
+                found = re.search(rule.replace('(?<', '(?P<'), address)
+                if found:
+                    return re.sub(r'\$\{(\w+)\}', lambda name: found[name[1]], value)
+            return address
+        for address, line in (('/tasks/', '/tasks/'), ('/tasks/?q=Kari', '/tasks/?...'), ('/?a=1?b=2', '/?...'),
+                              ('/accounts/reset/MQ/key-1/', '/accounts/reset/MQ/removed/'),
+                              ('/accounts/reset/MQ/key-1/?q=Kari', '/accounts/reset/MQ/removed/'),
+                              ('/accounts/login/?next=/accounts/reset/MQ/key-1/', '/accounts/login/?...')):
+            with self.subTest(address=address):
+                self.assertEqual(written(address), line)
+
+    def test_the_error_log_holds_critical_lines_only(self):
+        """nginx writes the whole address, and that of the page before, into every line of it: a long answer, a form too
+        large, a refusal. Its form cannot be changed; the access log says the same without them."""
+        conf, _locations, outside = proxy_conf()
+        self.assertEqual(re.findall(r'(?m)^\s*error_log (.+);$', conf), ['/dev/stderr crit'])
+        self.assertLess(outside.index('error_log'), outside.index('server {'))
+
+
 class SecretsTests(SimpleTestCase):
     def test_the_secrets_and_the_farms_settings_stay_out_of_the_repository(self):
         ignored = (BASE / '.gitignore').read_text(encoding='utf-8').splitlines()

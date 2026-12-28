@@ -33,6 +33,8 @@ and the temporary admin deactivated. A break-glass key found in daily use is an 
 
 - [ ] `dc ps`: which service is not healthy? `dc logs --since 1h <service>`.
 - [ ] The proxy's access log (`dc logs proxy`): errors (5xx), refused sign-ins (429), unusual addresses.
+      An address stands there without its query (`?...`), so no log holds what a person searched for. After `web=` comes the
+      web server's own status and seconds: `502` it was not there, `504` it did not answer in time, `-` the proxy answered.
 - [ ] The web server's log (`dc logs web`): `ERROR`, `django.security` lines (a refused host, a bad signature).
 - [ ] The database: `dc exec db pg_isready`; disk space `df -h`; `docker system df` (never prune).
 - [ ] Sensors: the ingest's health (`dc exec ingest` has no shell: `docker inspect --format '{{json .State.Health}}'

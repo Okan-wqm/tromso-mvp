@@ -86,7 +86,9 @@ class HarvestTestCase(FeedingTestCase):
 
 
 # ---- the handling check ---------------------------------------------------------------------------------
-class FastingTests(HarvestTestCase):
+class FastingTests(FrozenClock, HarvestTestCase):
+    NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+
     def test_the_starting_rules_are_written_with_their_sources(self):
         self.assertEqual(sorted(HandlingRule.objects.filter(species__isnull=True).values_list('kind', 'min_fasting_hours')),
                          [('grading', 24), ('harvest', 72), ('transport', 24), ('treatment', 24)])

@@ -310,6 +310,9 @@ SYSTEM_CALLS = {
     'farm/feeding/read.py:_lineage_units': 'the feeding walk: the clock and site of a unit of a batch’s lineage hidden '
                                            'today, for its ration’s days; the unit is never shown (sealing-hotfix '
                                            'REVIEW-1 H-1)',
+    'farm/feeding/read.py:wasted_of': 'the stock fold: which harvests among its lines were destroyed or ensiled; the '
+                                      'economic feed conversion is one figure for everyone who may read the unit’s, and '
+                                      'nothing of the harvest is shown',
     'farm/feeding/read.py:estimated': 'the stock’s estimate (density, capacity, a unit’s room, the questions of fish '
                                       'arriving, the 10 % acknowledgement): a figure of the stock, the same whoever '
                                       'asks (the coordinator’s call of 2026-12-12); the feed behind it is printed as '

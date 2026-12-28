@@ -55,6 +55,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 MOMENT = datetime.fromisoformat('2026-11-23T12:42:00+00:00')
 
@@ -231,6 +232,15 @@ def channel_states(channels):
 def _days_back(tank, days):
     from farm.stock.dates import local_today
     return local_today(tank) - timedelta(days=days)
+
+
+def this_morning(tank, hour, minute):
+    """That time today on the clock of the tank's site, or midnight when it has not come yet: a feeding is entered once it is
+    given (farm.feeding.services, 8-G5), and the tests run at any hour."""
+    from farm.models.site import zone_of
+    at = time(hour, minute)
+    now = timezone.localtime(timezone.now(), zone_of(tank.production_department.site)).time()
+    return at if at <= now else time(0, 0)
 
 
 def _batch_of(tank):
@@ -1046,10 +1056,10 @@ def feeding_ops_world(admin):
         ProtocolRate.objects.create(band=band, temperature_c=D(column), sfr_pct=D(sfr))
     ProtocolAssignment.objects.create(protocol=protocol, unit=tank, valid_from=_days_back(tank, 10))
     ProtocolAssignment.objects.create(protocol=protocol, unit=stand_in, valid_from=_days_back(tank, 10))
-    services.record_feeding(admin, unit=tank, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.15'), time=time(7, 30),
-                            meals=1)
+    services.record_feeding(admin, unit=tank, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.15'),
+                            time=this_morning(tank, 7, 30), meals=1)
     services.record_feeding(admin, unit=stand_in, day=_days_back(tank, 0), feed=feed, amount_kg=D('0.025'),
-                            time=time(7, 45), meals=1)
+                            time=this_morning(tank, 7, 45), meals=1)
     twice = services.record_feeding(admin, unit=tank, day=_days_back(tank, 2), feed=feed, amount_kg=D('0.6'),
                                     time=time(9, 0), notes='Test entry')
     services.void_feeding(admin, twice, 'Entered twice')

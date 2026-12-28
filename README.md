@@ -1938,7 +1938,8 @@ exclusion constraints (`assignment_constraints`), the same dialog (`farm/forms/a
 (`farm/resources/assignment_tab.py`, `templates/farm/assignment_list.html`) and **the one resolver**
 (`farm/feeding/resolve.py`, which the protocols' rows are read by too): batch in unit, then unit, then whole batch, so
 after a grading or a split each part reads the row of its own place without anything entered again (decision 19). A
-profile is read for the days ahead only; the past keeps the temperatures measured.
+profile is read where no temperature is measured, for today's ration, a past day's and the days ahead; a day with a
+measured temperature keeps it.
 
 **The projection as a service** (decision 20): `farm.harvest.forecast.projection(unit id, batch id, start day=None,
 horizon days=None)` is the one read-only entry for planning tools and, later, the AI agents (they interpret and propose;
@@ -2039,12 +2040,27 @@ bound** (REVIEW-1 of core-fixes-4, L5): below the first column the nearest colum
 so the credit there is an upper bound; above the last column it is one only when the table reaches the species'
 optimum temperature (appetite falls above it). A table whose last column is below the optimum (a winter table used in
 summer, a trout table ending at 12 °C in 15 °C water) credits less than the fish grow there, and a 0 % nearest cell
-credits nothing though fed fish eat some. The estimate is marked "weigh soon" after `WEIGH_SOON_DAYS` (14) since its measured point
-and "weigh now: the estimate is unreliable" after `WEIGH_NOW_DAYS` (28) (owner decision Q6).
+credits nothing though fed fish eat some. The estimate is marked "weigh soon" after 14 days since its measured
+point and "weigh now: the estimate is unreliable" after 28 (owner decision Q6; Platform settings › Feeding, `core.platform.weigh_days`).
+Feeding days without an expected FCR are counted and dated ("(01.12.2026, 02.12.2026, 03.12.2026 and 2 more)", 8-G7).
+
+**Whose a day's feed was, when fish left the unit that day** (FED-2, FED-6, 11-G7; `farm/feeding/order.py`): a stock operation
+has a date and no time, so the ledger cannot say whether fish moved, graded out, harvested or delivered on a day had eaten
+before they left. One rule for every page: the feed recorded in a unit on a day counts first for the fish there at the end of
+the day, up to their day's ration; what is above it was eaten by the fish that left the unit that day, up to theirs and only
+as far as they have not had it where they are now, and goes with them (their weight, their ration left and the calculated
+ration of the unit that fed them); only what is above everybody's ration is over. All fish fed 10 kg and moved the same day:
+the new unit has 0 kg left of its ration, not 10 kg again, and says "10 kg eaten in T-01 before the move". A batch split in the
+morning and fed afterwards reads as before. Without a ration to go by the feed is shared by number. Fish that died, were culled
+or were found missing that day are gone before its meals, and a weighing is before them. What no such rule can see: half a
+day's ration fed and then half the fish moved reads as the meals of those that stayed.
 
 **The day's calculated ration** (Records) follows the same rule: each recorded meal counts R ÷ M at the estimate just
-before it (a record's meals, or one when it does not say, counted up to the band's M meals a day), and the meals
-still to come count R ÷ M at the current estimate. **What is left today and the next meal are one rule**
+before it (a record's meals, or one when it does not say, counted up to the whole day), and the share of the day still to
+come counts at the current R. What is counted is the **share of the day given**, 1 ÷ M a meal, never a number of meals: on
+the day fish grow into a band of another number of meals, two of four meals given are half the day whatever the new band
+plans. A fast that starts inside the day ends what is left of it, never the day's calculated ration: a meal not given
+before it stays a deviation in Records. **What is left today and the next meal are one rule**
 (REVIEW-06-08 M1, `projection.ShareDay.left_kg` and `next_meal_kg`): left is the day's calculated ration less the feed
 recorded that day, in kg, never below 0, and nothing once a fast that starts inside the day has begun; the next meal is
 R ÷ M at the current estimate, never more than what is left, and none when nothing is. The meal board's "left" and next
@@ -2069,7 +2085,7 @@ changes; the drawer shows it next to the weighing in its operations, and Records
 system), a line per batch: fish and estimated biomass, the estimated and the measured average (weighed when, drift
 mark), the temperature with its age and whether it is the unit's or a loop's (Record water sample), the protocol and
 which row applied ("via unit T-01", "via batch B-2026-001", "via B-2026-001 in T-01"), the band, feed and pellet,
-the expected FCR, the SFR (the two cells read, in its title), the ration and meals × kg, fed today, what is left and the
+the expected FCR, the SFR (in its title the values of the two temperature columns it lies between, at the fish's weight), the ration and meals × kg, fed today, what is left and the
 next meal (the one rule above); a unit without a ration says why in the row. Cleaner fish beside production fish without a feeding table
 of their own (no protocol row applies to them: they eat what the salmon leave, their own feed block and the lice) are
 no fault (cleaner fish alone in a unit, a hatchery's tank of lumpfish, are its production fish: no table is a gap, said
@@ -2088,7 +2104,8 @@ unchanged (`farm.feeding.services.record_feeding`) and comes back to the board. 
 The unit's drawer on Production units has the same per batch under Feeding (Today's ration).
 
 **Records** has two views: the feeding records (the list below) and **By unit and day** (`?view=days`; site, unit,
-batch, from and to, the last 7 days by default, at most 31 a page): per unit and day the batches with their estimated
+batch, from and to, the last 7 days by default, each unit's up to its own site's today, a unit deleted since marked as
+such, at most 31 a page): per unit and day the batches with their estimated
 weight and the basis of the ration (protocol, SFR at the temperature, meals) or why there is none, the calculated
 ration, the feed given to the production fish, the deviation (given − calculated, kg and %), and the weighings' correction
 lines; the feed given to the cleaner fish is not in that sum or the deviation, it has a line of its own under it.
@@ -2122,7 +2139,7 @@ the feeding records is not given the figures (`feeding.views.unit_figures`).
 
 Table `feeding_records`: feed given to one unit on one day, the farm's daily feeding record. A record is
 the unit, the day, the feed (an active feed of Reference data › Feeds) and the kilos given, to the gram,
-and optionally the time, the number of meals, the feeder and notes; several a day are fine (meals, a feed
+and optionally the time (not later than now on the unit's site's clock, 8-G5), the number of meals, the feeder and notes; several a day are fine (meals, a feed
 change mid-day). **No batch is stored**: the batches a record fed are the batches the stock ledger has in
 the unit that day, the feed split between them by their book biomass at the start of the day (at its
 end when the unit was empty that morning, the day it was stocked). A record is for the unit's production
@@ -2136,8 +2153,11 @@ units, or **Record feeding** on the list (it lists the units with fish). The dia
 farm's today), the feed (the active feeds; those whose suitability rows suit the fish's species and
 average weight first, the others under "Other active feeds": choosing one of those is allowed and
 noticed), the kilos (`0.035` for 35 g), meals, time, feeder (a feeder of the unit's site) and notes; in a unit
-that holds cleaner fish also **Fed to** (production fish, cleaner fish, or "as the feed suits": the cleaner
-fish's when the feed suits only them or the unit has no production fish). A unit with two batches of the
+that holds cleaner fish, or held them on a day that may still be dated, also **Fed to** (production fish, cleaner fish, or
+"as the feed suits": the only fish there on the feeding's day, else the cleaner fish's when the feed suits only them). Whose
+feed it is, which feeds suit and how it is split are asked of the fish of the feeding's own day, never of those there now
+(FED-4: yesterday's feed of lumpfish culled today was stored as the salmon's); "Enter again" of a voided feeding shows its
+day's (FED-10). A unit with two batches of the
 target says how the feed is split ("Split by the book biomass at the start of 2 Nov:
 B-2026-001 71 %, B-2026-004 29 %"). The rules, in one write path (`farm/feeding/services.py`), each with
 the server's reason on its field:
@@ -2147,7 +2167,7 @@ the server's reason on its field:
   reason is on the target when the unit holds the other kind); and the other way round, a stock operation (a backdated harvest or transfer, the void of the stocking that brought the
   fish) is refused while a recorded feeding would be left without fish, naming it;
 - a new record takes an active feed; a record keeps its feed whatever the feed's status becomes;
-- above `FEEDING_ACK_PERCENT` (10 %) of the biomass of the target's fish estimated at the start of the day (the owner's
+- above the platform owner's limit (Platform settings › Feeding, 10 % until they set another) of the biomass of the target's fish estimated at the start of the day (the owner's
   8-G2, 2026-12-06: the fish the day's feed was given to, those of the start of the day, never those left after a
   harvest or a move later that day nor those moved in later, which would hide a kilo typed for a gram (REVIEW-1 of
   core-fixes-4, M1), each batch's at its estimated average after the day's measured points, a weighing that day
@@ -2175,16 +2195,17 @@ notes, and **Void** while allowed.
 (`farm/feeding/read.py`; the walk is `farm/feeding/fold.py`, one pass over the stock fold):
 
 - **Last fed**: the latest day of a record in the current stay of the unit's fish (Today, Yesterday or
-  the date).
+  the date). A unit's figures are its production fish's, and its cleaner fish's when they are alone in it (last fed, fed
+  today, the last 7 days, the feed rate, the FCR: `read.own_shares`; FED-3).
 - **bFCR** (biological) = feed / biological gain, **eFCR** (economic) = feed / economic gain, over a
   window from the first measured point of the fish's stay in the unit (their stocking, or fish graded in)
   to its last weighing; the feed of the days from its start up to the weighing's day (the fish are weighed
   before the day's feeding); biological gain = biomass at the weighing − biomass at the start + biomass
   removed meanwhile (dead fish at their weighed kilos when weighed, a harvest at its weighed kilos, the
   rest at the book's average) − biomass added; economic gain leaves out the fish lost (dead, culled,
-  escaped, unaccounted). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
-  dash when the fish were not weighed since they came in, no feed was recorded or there was no growth
-  (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
+  escaped, unaccounted, and those of a harvest that was destroyed or sent to ensilage). eFCR ≥ bFCR. Per unit: Σ feed / Σ gain over its batches that have a window. A
+  dash when the fish were not weighed since they came in, were weighed once since (that weighing starts the window), no feed
+  was recorded or there was no growth (the dash's title says which). Fish moved in by a plain transfer arrive at book weight, so they start a
   window only at their first weighing. Known bias, said in the drawer: dead fish leave at the last
   weighed average, so their growth since is not credited (bFCR a little high when many die).
 - **A bounded window** (`read.window(stay, first, last)`, `read.windows_in(unit_ids, first, last)`): the same window
@@ -3743,7 +3764,8 @@ from the Storage overview and from Production plans. Computed on read, once per 
 
 - **The need** (`inventory/feed_plan.py`, `need()`: THE reader of "the need per site, feed and day", which the page, its
   file and its charts read, and `plain()` hands on as plain values to a later purchasing agent, which interprets and
-  proposes but never orders): every batch in stock in every unit (the unit's production fish) is walked ahead by the
+  proposes but never orders): every batch in stock in every unit (the unit's production fish, or its cleaner fish
+  when they are alone in it: FED-C1; those beside production fish are not counted yet, and the page says so) is walked ahead by the
   production plan's one projection (`farm/harvest/forecast.py` `forecasts`, the growth rule `farm/feeding/growth.py`),
   each day's ration attributed to the feed its protocol band names at that day's projected weight (`growth.Point.feed`;
   a fasting day before a planned harvest or transport gives none; the expected mortality lowers the fish and so the
@@ -4121,7 +4143,9 @@ happened).
   each source: "Last fed 3 Nov 2026, 02:52, 48.0 h and 36 degree-days before 6 Nov 2026: the harvest rule asks for 72 h
   and 60 degree-days. Days counted: 2 days measured by the sensors, 1 day from water samples." **The fast is of the fish in the unit
   handled** (the owner, 14.11.2026: fish of two batches in one unit are one group; flow fault S-01): one fast for the
-  unit, whichever batch a dialog names, counted from the latest feeding of production fish along the fish's own path
+  unit's production fish, whichever of their batches a dialog names, and one for its cleaner fish, when the dialog or the plan
+  names a batch of them or they are alone in the unit (FED-3, FED-V1: `farm.feeding.fold.Day.target_of`; lumpfish moved out of a
+  salmon cage had been said to have fasted as long as the salmon), counted from the latest feeding of those fish along their own path
   (`farm.feeding.read.last_fed_of`, `Paths`): this unit's feedings since each of its batches came into it, the
   feedings of the unit they came from up to and including the day of the move (a move has no time), and so on back;
   **a path is cut at a place in the ledger's own order** (the day, then the order the operations were entered: the
@@ -4230,9 +4254,9 @@ happened).
   unit's, cleaner fish's too: a line of cleaner fish without a feeding table of their own beside production fish has
   no ration worked out and does not repeat the fast, which the production fish's lines of the same unit and the
   feeding dialog (the unit's, whoever is fed) say; cleaner fish alone in a unit are its production fish and say it on
-  their own line, and cleaner fish with a table of their own as any batch. The fast is counted from the production
-  fish's feedings (`last_fed_of`, the handling check's, D-1): a feeding of the cleaner fish needs no time on a first day
-  and never says the fast is short. The feeding dialog
+  their own line, and cleaner fish with a table of their own as any batch. A fast is counted from
+  the feedings of the fish its plan is of (`fasting.Fast.target`, `last_fed_of`, the handling check's, D-1): a feeding of the
+  cleaner fish needs no time on the first day of the salmon's fast and never says it is short, nor the other way round. The feeding dialog
   says "… (72 h). Feed until 23:00." on that day, without the fasting day's "A feeding can still be recorded." until
   the fast starts, and a feeding of that day needs its time, the last meal's ("Record the time of the last meal:
   feeding must stop at 23:00."): the feeding service's rule (`services.record_feeding`, `fasting.time_needed`), so every
@@ -7303,6 +7327,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   production plans' horizon), how many days before an order-by day the plan warns (0 to 365, 7), and how many days before the stock runs
   out a delivery should arrive (0 to 365, 2; the owner's answer to the feed plan's REVIEW-1).
   `core.platform.feed_plan_rules()` is their one reader.
+- **Feeding**: the share of the biomass a day's feed is asked again above (1 to 100 %, 10), and the days since the last measured
+  weight after which the meal board and the cards say "Weigh soon" (1 to 364, 14) and "Weigh now" (up to 365, 28; always after
+  "soon", a database check). `core.platform.feeding_ack_percent()` and `weigh_days()` are their one reader.
 - **Default temperature for rations (°C)**, 0 to 40, 10.0 until the owner sets another (the owner, 2026-12-01): what a
   ration is read at where no temperature is measured, no temperature profile is in force and the species has no optimum
   temperature of its own (Species › Stocking); feed recorded above such a ration still counts as growth.

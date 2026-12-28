@@ -153,6 +153,10 @@ class AfterTheFastBeganTests(FrozenClock, FirstDayCase):
         self.assertEqual((share.portions_kg, share.fed_kg), (D('0.76'), D('0.5')))
         self.assertEqual((share.left_kg, share.next_meal_kg), (D(0), None))
         self.assertEqual((day.left_kg, day.next_meal_kg), (D(0), None))
+        # FED-5: the day's calculated ration stays what was due before the fast, 0.76 kg and three quarters of the ration
+        # now (0.5 kg × 0.8 grew 0.04 g: 3.042 kg), so the meals not given are seen; it said 0.76 kg once the fast began
+        self.assertEqual(share.calculated_kg, D('0.76') + share.ration_kg * 3 / 4)
+        self.assertAlmostEqual(day.deviation_kg, D('0.5') - D('3.0415'), places=4)
 
 
 class LessThanAGramLeftTests(LeftTodayCase):

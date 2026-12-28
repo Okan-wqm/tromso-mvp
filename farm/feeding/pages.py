@@ -75,6 +75,8 @@ def _today(line):
         sub.append(_('%(kilos)s left') % {'kilos': feed_kg(share.left_kg)})
         if share.over_kg > 0:
             sub.append(_('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)})
+        if share.elsewhere_said:               # fed before they were moved in: nothing of it is recorded here (FED-2)
+            sub.append(share.elsewhere_said)
     pips = L.pips(meals.pips, meals.words) if meals.pips else None
     return L.cell(sub[0] if sub else None, sub=sub[1:], pips=pips)
 
@@ -90,10 +92,11 @@ def _ration(line):
            f"{str(words.SFR)} {percent(sfr.value, 2)}"]
     if line['feed_until']:                # the day's ration is the share of the day before the fast's start
         sub.insert(1, str(line['feed_until']))
-    if sfr.interpolated:
+    if basis.sfr_columns:
+        low, high = basis.sfr_columns
         sub.append(_('%(low)s at %(low_t)s, %(high)s at %(high_t)s') % {
-            'low': percent(sfr.low.sfr_pct, 2), 'low_t': celsius(sfr.low.temperature_c),
-            'high': percent(sfr.high.sfr_pct, 2), 'high_t': celsius(sfr.high.temperature_c)})
+            'low': percent(low.sfr_pct, 2), 'low_t': celsius(low.temperature_c),
+            'high': percent(high.sfr_pct, 2), 'high_t': celsius(high.temperature_c)})
     return L.cell(feed_kg(share.ration_kg), sub=sub)       # its temperature and source: the Protocol column
 
 
@@ -117,10 +120,7 @@ def _weight(line):
                                                 'Weigh soon: %(days)s days since the last measured weight', days)
                             % {'days': days}))
     if share.blind_days:
-        chips.append(L.chip('warning', ngettext(
-            'Estimate incomplete: %(days)s feeding day without an expected FCR',
-            'Estimate incomplete: %(days)s feeding days without an expected FCR', share.blind_days)
-            % {'days': share.blind_days}))
+        chips.append(L.chip('warning', share.blind_said))
     if share.outside_days:                      # fed outside the table, counted at its nearest column (8-G1)
         chips.append(L.chip('warning', share.estimate_outside_said))
     return L.cell(grams(share.end_g), sub=[said], chips=chips)
@@ -325,6 +325,8 @@ def _shares(row):
             if share.over_kg > 0:
                 said += ' · ' + _('%(kilos)s over the ration') % {'kilos': feed_kg(share.over_kg)}
         lines += [head, said]
+        if share.elsewhere_said:
+            lines.append(share.elsewhere_said)               # eaten that day in the unit they came from (FED-2)
         if share.outside_kg:
             lines.append(share.outside_said)                 # fed outside the table, counted at its nearest column (8-G1)
         if item['fast']:
@@ -354,7 +356,8 @@ def days_props(request, context):
         warn = warn or bool(stand_in)
         rows.append(L.row(f'{unit.pk}-{row["day"].isoformat()}', {
             'date': L.cell(_day(row['day'])),
-            'unit': L.cell(unit.code, strong=True, sub=[_department(unit, ' · ')]),
+            'unit': L.cell(unit.code, strong=True, sub=[_department(unit, ' · ')],
+                           chips=[L.chip('neutral', str(words.DELETED))] if unit.is_deleted else ()),
             'batches': L.cell(lines[0], sub=[line for line in lines[1:] if line != stand_in],
                               alert=L.chip('warning', stand_in) if stand_in else None)
             if lines else L.cell(str(words.NO_FISH_AT_THE_END_OF_THE)),

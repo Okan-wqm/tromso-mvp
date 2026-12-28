@@ -615,7 +615,7 @@ class NextPagesTests(FrozenClock, TestCase):
     def test_a_fed_meal_is_said_against_its_own_words(self):
         """A day with a meal fed, so the ration, what was fed and what remains differ (REVIEW-1 M3 d): the design's line
         says each figure after its own term, the parity test binds each to it, and the meal board's pips count it."""
-        from datetime import time
+        from core.test_world import this_morning
         from decimal import Decimal
         from farm.feeding.services import record_feeding
         from farm.stock.dates import local_today
@@ -624,7 +624,7 @@ class NextPagesTests(FrozenClock, TestCase):
         unit = self.units['TW-01']
         line = read.cards([unit], self.admin, read.resolve.Choice(view=builtin.SIMPLE), read.ALL)[0].lines[0]
         record_feeding(self.admin, unit=unit, day=local_today(unit), feed=line['share'].end.band.feed,
-                       amount_kg=Decimal('0.15'), time=time(7, 30), meals=1)
+                       amount_kg=Decimal('0.15'), time=this_morning(unit, 7, 30), meals=1)
         for screen in ('simple', 'detailed'):
             with self.subTest(screen=screen):
                 classic, html = self.fragment(SCREENS[screen], look=''), self.fragment(SCREENS[screen])
@@ -646,12 +646,12 @@ class NextPagesTests(FrozenClock, TestCase):
         "5 meals done, 4 planned" (each clause kept whole on the card) beside the line's "5 meals", never "4 of 4
         meals done", and draws the plan's four
         pips, each fed."""
-        from datetime import time
+        from core.test_world import this_morning
         from farm.feeding.services import record_feeding
         from farm.stock.dates import local_today
         unit = self.units['TW-01']
         record_feeding(self.admin, unit=unit, day=local_today(unit), feed=self.lines('TW-01')[0]['share'].end.band.feed,
-                       amount_kg=Decimal('0.15'), time=time(7, 30), meals=5)
+                       amount_kg=Decimal('0.15'), time=this_morning(unit, 7, 30), meals=5)
         for screen in ('simple', 'detailed'):
             with self.subTest(screen=screen):
                 card = self.flowing(screen, 'TW-01')
@@ -849,7 +849,7 @@ class NextPagesTests(FrozenClock, TestCase):
         """REVIEW-3 R3-L7: TW-03 holding a second batch of salmon, fed two meals: each batch's line on the meal board,
         in both looks, says the meals ITS fish were fed (every feeding of the unit's production fish is split among its
         batches), "2 meals done, 4 planned"."""
-        from datetime import time
+        from core.test_world import this_morning
         from farm.feeding.services import record_feeding
         from farm.stock.dates import local_today
         from farm.tests.helpers import stock_fish
@@ -858,7 +858,7 @@ class NextPagesTests(FrozenClock, TestCase):
         first = self.lines('TW-03')[0]
         second = stock_fish(self.admin, tw03, 500, '50', 5, species=first['batch'].species)
         record_feeding(self.admin, unit=tw03, day=local_today(tw03), feed=first['share'].end.band.feed,
-                       amount_kg=Decimal('0.3'), time=time(7, 30), meals=2)
+                       amount_kg=Decimal('0.3'), time=this_morning(tw03, 7, 30), meals=2)
         codes = {first['batch'].code, second.code}
         classic = self.ask(reverse('farm:meal_board'), look='').content.decode()
         said = {}

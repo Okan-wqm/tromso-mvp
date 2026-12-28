@@ -315,7 +315,8 @@ class HarvestReportStory(WaterHealthStory):
         # g ÷ 480 = 55.37208 g. On 15.12 the day's stock lines come before its meals: the 100 fish harvested left at
         # 55.37208 g, and the morning's 0.094 kg (the board's 26.57860 kg × 1.42149 %, the profile's 10.21488 °C at that
         # weight, ÷ 4 meals = 0.0944529 kg, to the gram; it was 0.100 at the 11.0 °C held before core-fixes-5) grew the
-        # 380 that stayed by 89.3 g: (380 × 55.37208 + 89.3) ÷ 380 = 55.6071 g (11-G7). No target yet: the row plans
+        # 380 that stayed by 89.3 g: (380 × 55.37208 + 89.3) ÷ 380 = 55.6071 g (11-G7: one meal is under the 380's own
+        # day's ration, 0.2991 kg, so it is counted theirs, farm/feeding/order.py). No target yet: the row plans
         # nothing ahead.
         row = row_of(tank)
         t.assertEqual((row['share'].count, round(row['forecast'].now_g, 4), row['plan'], row['forecast'].planned),

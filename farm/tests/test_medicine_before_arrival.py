@@ -274,6 +274,16 @@ class PagesTests(BeforeArrivalTestCase):
         self.assertEqual([part.batch for part in row['batches']], [treatment.before_batch])
         self.assertTrue(row['batches'][0].held)
 
+    def test_the_question_calls_the_batch_being_stocked_the_new_one_and_takes_its_tick(self):
+        self.bring(medicine=self.medicine(days=7))
+        data = self.stocking(medicine_before='none', size_mix_ack='on')
+        asked = self.post(reverse('farm:stock_input'), data)
+        self.assertContains(asked, 'the new batch in T-02 will wait for the harvest with', status_code=422)
+        self.assertNotContains(asked, 'a restricted batch', status_code=422)
+        saved = self.post(reverse('farm:stock_input'), {
+            **data, 'withdrawal_ack': asked.context['form'].withdrawal_change.fingerprint})
+        self.assertEqual((saved.status_code, len(self.held(self.t2))), (204, 2))
+
     def test_the_batchs_details_answer_it_later(self):
         batch = self.bring('')
         url = reverse('farm:stock_batch', args=[batch.pk])

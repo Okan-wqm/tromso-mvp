@@ -45,13 +45,14 @@ from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.health import arrival, lice, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
-from farm.models import HealthEvent, LiceCount, Medicine, StockOperation, Tank, Treatment, WithdrawalFloor
+from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
 from farm.models.health import (
     MEDICINAL, OUTSIDE_FIELDS, PAPERWORK_FIELDS, PLANNED_DAYS, AmountUnit, MedicineSource, TreatmentMethod,
     TreatmentReason,
     source_errors,
 )
+from farm.stock import read as stock_read
 from farm.stock.dates import check_date, earliest, earliest_today, shown_date, sites_of
 from farm.stock.services import AlreadyRecorded, lock_fish, locked, locked_event, refuse_withheld, voided
 from farm.water.degree_days import MISSING
@@ -634,7 +635,7 @@ def void_event(user, event, reason):
         refuse_withheld(user, list(HealthEvent.units.through.objects.filter(healthevent_id=event.pk)
                                    .values_list('tank_id', flat=True)), [(HealthEvent, [event.pk])], message=WITHHELD)
         event = HealthEvent.all_objects.select_for_update(of=('self',)).select_related('site').get(pk=event.pk)
-        naming = (StockOperation.objects.filter(health_event=event), Treatment.objects.filter(health_event=event))
+        naming = (stock_read.naming_event(event), Treatment.objects.filter(health_event=event))
         with sealing.system('the void of a health event: every record that names it, as stored'):
             every = sum(rows.count() for rows in naming)
         if every:
@@ -656,10 +657,9 @@ def event_named(user, event):
     site only). Under the event's lock, after the write. Read as the system; a record the person may not read is not
     said, only that it is there."""
     earlier = (Treatment.objects.filter(health_event=event, start_date__lt=event.date).order_by('start_date'),
-               StockOperation.objects.filter(health_event=event, date__lt=event.date).order_by('date'))
+               stock_read.naming_event(event).filter(date__lt=event.date))
     covered = set(HealthEvent.units.through.objects.filter(healthevent_id=event.pk).values_list('tank_id', flat=True))
-    beside = (Tank.objects.filter(movements__operation__in=StockOperation.objects.filter(health_event=event))
-              .exclude(pk__in=covered).distinct().order_by('code'))
+    beside = stock_read.units_naming_event(event).exclude(pk__in=covered)
 
     def held(rows, field, say):
         with sealing.system('a health event against every record that names it, as stored'):

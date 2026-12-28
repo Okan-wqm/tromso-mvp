@@ -16,7 +16,7 @@ from django.db.models.functions import Coalesce, DenseRank, TruncWeek
 from django.utils.translation import gettext as _
 
 from core import sealing
-from farm.models import Batch, HealthEvent, LiceCount, StockMovement, Tank, Treatment
+from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
@@ -160,8 +160,7 @@ def count_stocked(weeks):
             'pk', 'production_department__site'):
         units[site_id].add(unit_id)
     presence = stock_read.Presence.of_units({unit_id for each in units.values() for unit_id in each})
-    cleaner = set(Batch.objects.filter(pk__in=presence.units).exclude(species__cleaner_fish_type='').values_list(
-        'pk', flat=True))
+    cleaner = {pk for pk, batch in stock_read.batches_of(presence.units).items() if batch.species.is_cleaner_fish}
     for week in weeks:
         if week.site is None:
             continue
@@ -278,6 +277,13 @@ def movement_warning(event):
             **params, 'disease': event.get_diagnosis_display()}
     return f'{what} ' + _('No fish may be taken out of the site or into it, nor slaughtered, until Mattilsynet has ruled the '
                           'disease out or allowed it (dyrehelseforskriften § 9 and § 12).')
+
+
+def ever_given(medicine):
+    """Whether any treatment names this medicine, a voided one too, as stored whoever asks: a trial's treatment the person
+    may not read was given with it all the same (the rule that keeps a used medicine what it was: Medicine.FIXED)."""
+    with sealing.system('the rule that fixes a used medicine: the treatments that name it, wherever they are'):
+        return Treatment.all_objects.filter(medicine=medicine).exists()
 
 
 def running(treatment):

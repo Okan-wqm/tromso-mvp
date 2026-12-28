@@ -1913,8 +1913,7 @@ def _shown(model, codes):
     other = _('a restricted unit') if model is Tank else _('a restricted batch')
     said = {code: code if code in seen else other for code in codes}
     if model is Batch and any(code not in seen for code in codes):
-        with sealing.system('whether a batch is a hidden one or the one being stocked'):
-            stored = set(Batch.all_objects.filter(code__in=codes).values_list('code', flat=True))
+        stored = stock_read.stored_codes(codes)
         said.update({code: _('the new batch') for code in codes if code not in stored and code not in seen})
     return said
 

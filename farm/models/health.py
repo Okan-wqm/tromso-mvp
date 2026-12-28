@@ -19,7 +19,6 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
-from core import sealing
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel, SealedManager
 
@@ -210,9 +209,8 @@ class Medicine(AuditedModel):
                    if stored.get(name) not in (None, '') and plain(stored[name]) != plain(getattr(self, name))]
         if not changed:
             return []
-        # as stored, whoever edits: a trial's treatment the person may not read was given with it all the same
-        with sealing.system('the rule that fixes a used medicine: the treatments that name it, wherever they are'):
-            return changed if Treatment.all_objects.filter(medicine=self).exists() else []
+        from ..health.read import ever_given                    # the reader reads this module's models
+        return changed if ever_given(self) else []
 
     @property
     def is_vaccine(self):

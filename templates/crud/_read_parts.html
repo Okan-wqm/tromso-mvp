@@ -1,0 +1,16 @@
+{% load readpage i18n %}{% comment %} The parts of a record as it is read (core.readable.parts): each a plate in the new look, its fields under their
+   labels and its row lists as tables. {% endcomment %}{% for part in parts %}{% plate part.title span=part.span %}
+  {% for block in part.blocks %}
+  {% if block.label %}<h3 class="drawer-subhead">{{ block.label }}</h3>{% endif %}
+  {% if block.facts %}<dl class="facts">
+    {% for fact in block.facts %}<div><dt>{{ fact.label }}</dt><dd>{% include "crud/_read_value.html" with value=fact.value %}</dd></div>
+    {% endfor %}</dl>{% endif %}
+  {% if block.table %}{% if block.table.rows %}<div class="ui-table-wrap"><table class="ui-table">
+    <thead><tr>{% for column in block.table.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in block.table.rows %}<tr>{% for cell in row %}<td{% if cell.numeric %} class="num"{% endif %}>{% include "crud/_read_value.html" with value=cell.value %}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>{% else %}<p class="muted">{% trans "Nothing recorded yet." %}</p>{% endif %}{% endif %}
+  {% if block.text %}<p>{{ block.text }}</p>{% endif %}
+  {% endfor %}
+{% endplate %}
+{% endfor %}

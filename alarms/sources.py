@@ -733,46 +733,49 @@ def _probe_history(units, start, end):
     `Context.moment_probe` takes it at a moment; review 11, R11-2: a system's probe is the unit's salinity sensor, the
     owner's R6-4). Read for all the units at once (review 12, R12-1): their tiers in one resolve, the conductivity
     channels bound to any of them in one query, each distinct channel's rollup once (a loop probe read once for every
-    unit of the loop), and whether a system's salinity serves each unit from one Context."""
+    unit of the loop), and whether a system's salinity serves each unit from one Context. A system's hours are a unit's
+    only while the unit was in it (`read.tiers_over`; FAC-1)."""
     from django.db.models import Q as Where
 
     from sensors.models import Binding
-    from sensors.read import HOUR, SENSOR, SYSTEM_SENSOR, Bound, place_rows, stay_of, tier_of, zone_for
+    from sensors.read import HOUR, SENSOR, SYSTEM_SENSOR, Bound, place_rows, stays_of, tier_of, zone_for
     units = list(units)
     if not units:
         return {}
-    tiered = water_read.tiers(units, nested=False, sites=False)
-    own_points = {unit.pk: [point for tier in tiered[unit.pk] if tier.via == water_read.UNIT for point in tier.points]
-                  for unit in units}
-    loop_points = {unit.pk: {point.pk for tier in tiered[unit.pk] if tier.via != water_read.UNIT for point in tier.points}
-                   for unit in units}
-    points = {point.pk for found in own_points.values() for point in found} | {
-        pk for found in loop_points.values() for pk in found}
-    systems = {unit.system_id for unit in units if unit.system_id}
+    spans = {pk: timeline.between(start, end)
+             for pk, timeline in water_read.tiers_over(units, start, nested=False, sites=False).items()}
+    every = [tier for found in spans.values() for span in found for tier in span.tiers]
+    points = {point.pk for tier in every for point in tier.points}
+    systems = {tier.owner.pk for tier in every if tier.via != water_read.UNIT}
     bindings = list(Binding.objects.visible().filter(Where(point_id__in=points) | Where(system_id__in=systems),
                                                      channel__quantity=water_read.CONDUCTIVITY_25, valid_from__lt=end)
                     .filter(Where(valid_to__isnull=True) | Where(valid_to__gt=start)).select_related('channel__device'))
-    rows, loop = {}, Bound(Where(), SYSTEM_SENSOR)
+    rows = {}
 
     def tier_hours(found, zone):
         """{hour: mean} of a tier's bindings [(rank, Bound, binding)] by the charts' one rule (sensors.read.place_rows),
         the same bindings read once a pass."""
-        stays = filter(None, (stay_of(binding, rank, bound, start, end) for rank, bound, binding in found))
+        stays = [stay for rank, bound, binding in found for stay in stays_of(binding, rank, bound, start, end)]
         key = (tuple(sorted(stays, key=lambda stay: (stay.order, stay.start, stay.channel_no))), str(zone))
         if key not in rows:
             rows[key] = {hour: total / n for hour, n, total, *_rest in place_rows(key[0], HOUR, tier_of(HOUR), zone)[0]}
         return rows[key]
 
-    serves = water_read.system_salinity_rules(units)
+    serves = water_read.system_salinity_rules(units, start)
     history = {}
     for unit in units:
-        zone = zone_for(unit)
-        waters = Bound(Where(), SENSOR, tuple(own_points[unit.pk]))
-        own_ids = {point.pk for point in waters.points}
-        own = tier_hours([(0, waters, each) for each in bindings if each.point_id in own_ids], zone)
-        system = tier_hours([(0 if each.system_id else 1, loop, each) for each in bindings
-                             if each.point_id in loop_points[unit.pk]
-                             or (unit.system_id and each.system_id == unit.system_id)], zone)
+        zone, own, system = zone_for(unit), [], []
+        for span in spans[unit.pk]:
+            for tier in span.tiers:
+                here, during = {point.pk for point in tier.points}, ((span.since, span.until),)
+                if tier.via == water_read.UNIT:
+                    waters = Bound(Where(), SENSOR, tier.points, during)
+                    own += [(0, waters, each) for each in bindings if each.point_id in here]
+                else:
+                    loop = Bound(Where(), SYSTEM_SENSOR, during=during)
+                    system += [(0 if each.system_id else 1, loop, each) for each in bindings
+                               if each.point_id in here or each.system_id == tier.owner.pk]
+        own, system = tier_hours(own, zone), tier_hours(system, zone)
         rule = serves.get(unit.pk)
         history[unit.pk] = {
             hour: picked for hour in sorted({*own, *system})
@@ -805,12 +808,10 @@ def _switched_to_fresh(units):
     review 11, R11-10): a unit switched back to fresh water counts its proofs from then. One query."""
     from django.db.models import Max
 
-    from core.models import AuditLog
     if not units:
         return {}
-    rows = (AuditLog.objects.filter(entity_type=audit.english(audit.entity_type_of(Tank)),     # its index (R12-4)
-                                    entity_id__in=[str(unit.pk) for unit in units],
-                                    changes__has_any_keys=list(WATER_ORIGIN_LABELS))
+    rows = (audit.about(audit.english(audit.entity_type_of(Tank)))     # its index (R12-4)
+            .filter(entity_id__in=[str(unit.pk) for unit in units], changes__has_any_keys=list(WATER_ORIGIN_LABELS))
             .values('entity_id').annotate(last=Max('created_at')).values_list('entity_id', 'last'))
     by_id = {str(unit.pk): unit.pk for unit in units}
     return {by_id[entity_id]: last for entity_id, last in rows if entity_id in by_id}

@@ -5,6 +5,7 @@
 {% block title %}{% if object %}{{ object }}{% else %}{% blocktrans trimmed %}New {{ name }}{% endblocktrans %}{% endif %}{% endblock %}
 {% block eyebrow %}{{ group }} · {{ title }}{% endblock %}
 {% block heading %}{% if object %}{{ object }}{% else %}{% blocktrans trimmed %}New {{ name }}{% endblocktrans %}{% endif %}{% endblock %}
+{% block head_actions %}{% if read_url %}<div class="ui-head-actions"><a class="ui-btn" data-variant="ghost" href="{{ read_url }}">{% blocktrans trimmed %}View {{ name }}{% endblocktrans %}</a></div>{% endif %}{% endblock %}
 {% block measure %}form{% endblock %}
 {% block content %}
 {% trans "Loading the form…" as loading %}{% island "record-form" props label=loading %}

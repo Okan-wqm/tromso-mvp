@@ -10,9 +10,10 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from core import sealing
 from core.models import AccessEvent
 from farm import withdrawal_gate
-from farm.models import Feed, FeedingRecord
+from farm.models import Feed, FeedingRecord, SamplingPoint, Tank, WaterMeasurement
 
 from .. import rawdata
 from ..models import ExperimentShare
@@ -55,9 +56,9 @@ class RawDataTests(TestCase):
 
     def test_a_name_is_no_formula_in_it(self):
         """HRP-C5: the names of its groups, feeds and sampling points are typed by a person; a number keeps its sign."""
-        Feed.objects.filter(code='GR-4').update(code='=1+1')
+        Feed.objects.filter(code='GR-4').update(code='-GR-4')             # a feed's code may begin with a hyphen (chk_feeds_code)
         rows = self.table(self.download(self.lead))[1:]
-        self.assertEqual({row[6] for row in rows if row[5] == 'feeding'}, {"'=1+1"})
+        self.assertEqual({row[6] for row in rows if row[5] == 'feeding'}, {"'-GR-4"})
         self.assertFalse([row for row in rows if row[8].startswith("'")])
 
     @withdrawal_gate.opened('test: a feeding voided straight in the database')
@@ -65,6 +66,23 @@ class RawDataTests(TestCase):
         FeedingRecord.objects.filter(pk=self.feeding.pk).update(is_deleted=True, void_reason='Typed twice')
         rows = self.table(self.download(self.lead))[1:]
         self.assertFalse([row for row in rows if row[5] == 'feeding'])
+
+    def test_a_loops_sample_is_a_tanks_while_the_tank_was_in_the_loop(self):
+        """FAC-1: a tank taken out of its loop keeps the loop's water of before, and gets none of after."""
+        def measured(moment, value):
+            WaterMeasurement.objects.create(point=loop, measured_at=moment, source='manual', temperature_c=value,
+                                            created_by=self.lead)
+        moved, stays = self.sealed_tanks[:2]
+        with sealing.system('test fixture'), withdrawal_gate.opened('test fixture'):
+            loop, _made = SamplingPoint.objects.get_or_create(system=self.sealed_system, kind='middle',
+                                                              defaults={'name': 'Loop'})
+            measured(timezone.now() - timedelta(days=1), '11.3')
+            Tank.objects.filter(pk=moved.pk).update(system=None)
+            measured(timezone.now(), '12.7')
+        rows = self.table(self.download(self.lead))[1:]
+        found = {(row[4], row[8]) for row in rows if row[5] == 'water' and row[7] == 'temperature_c'}
+        self.assertLessEqual({(moved.code, '11.3'), (stays.code, '11.3'), (stays.code, '12.7')}, found)
+        self.assertNotIn((moved.code, '12.7'), found)
 
     def test_every_download_is_in_the_read_log_the_teams_too(self):
         self.download(self.lead)

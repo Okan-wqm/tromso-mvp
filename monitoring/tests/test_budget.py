@@ -16,7 +16,7 @@ from farm.water import calculation
 from .. import read
 from ..cards import builtin
 from ..cards.resolve import Choice
-from . import ALL_RIGHTS, MonitoringCase, chosen
+from . import ALL_RIGHTS, MonitoringCase, chosen, settings_read_once
 
 # The ceilings, set at the first green run and never raised without a review: a card read costs this many queries
 # for a person who may read everything, whatever the number of units.
@@ -35,7 +35,7 @@ class Counting:
                   else Choice(view=builtin.BIG, scales=True) if mode == 'big-desk' else chosen(modes))
         user = self.as_person(f'budget-{mode}-{len(units)}-{next(PEOPLE)}', *ALL_RIGHTS)
         read.sections_for(user)                                   # the person's rights are cached on the user
-        with CaptureQueriesContext(connection) as log:
+        with CaptureQueriesContext(connection) as log, settings_read_once():
             found = read.cards(units, user, choice)
         self.assertEqual(len(found), len(units))
         for query in log:
@@ -188,7 +188,8 @@ class RecordedCountsTests(Counting, MonitoringCase):
         self.assertEqual(big, [BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES] * 3)
         # The pane of a unit gone into (Phase 1D) is ONE unit's Big card: the same reads, whatever the wall beside it.
         self.count(units[:1], 'big')
-        self.assertEqual(self.count(units[:1], 'big') - self.savepoints, BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES)
+        self.assertEqual(self.count(units[:1], 'big') - self.savepoints,
+                         BIG_READS + DEGREE_DAY_SENSOR_QUERIES + NEWEST_WORKED_QUERIES)
         self.assertEqual(savepoints, {mode: count + SENSOR_SAVEPOINTS + DEGREE_DAY_SENSOR_SAVEPOINTS for mode, count in
                                       {'simple': 4, 'detailed': 12, 'mixed': 12}.items()})
         # chips; + treatments, lice, tasks, and the task job's read (an optional source: its savepoint and release)

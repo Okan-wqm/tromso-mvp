@@ -2,7 +2,7 @@
 payload formats, devices, channels and their calibrations, credentials) is ordinary tabs and a row list. The other
 tables are written by the ingest service (sensors-ingest/, sensors/CONTRACT.md) or seeded by the migrations; Django
 reads them."""
-from core.datamap import Screen, computed, no, system
+from core.datamap import Screen, computed, given, no, system
 
 from .forms import DeviceMoveForm
 from .views import (alarm_events, dead_letter_payload, dead_letter_resolve, dead_letters, device_move, home, kept_loss,
@@ -42,10 +42,14 @@ SCREENS = {
         create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=no('read by the latest values (sensors/read.py)'),
         columns={'*': computed('the ingest service\'s memory of the channel, updated with every batch it writes')}),
     'DeviceState': Screen(
-        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=no('read by the device status (sensors/read.py)'),
+        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home, 'sensors:device_list'),
+        note='`last_seq` is shown in the database viewer only: it helps whoever looks for lost messages, and no rule reads '
+             'it.',
         columns={'*': computed('what the ingest service has seen of the device')}),
     'IngestStatus': Screen(
-        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home,),
+        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home, kept_loss, 'sensors:connection_list'),
+        note='Whether the ingest works is one function\'s answer (sensors/read.py ingest_state), the alarm worker\'s dead '
+             'man\'s too; what it holds and lost is the overview\'s.',
         columns={'*': computed('the ingest service\'s heartbeat per connection')}),
     'KeptLossAck': Screen(
         create=(kept_loss_ack,), edit=no('never changed: a later loss is a new acknowledgement'),
@@ -55,6 +59,7 @@ SCREENS = {
         columns={'total': computed('the total of the ingest the person saw on the page, or its total now for the command'),
                  'acknowledged_by': system('the person who acknowledged it')}),
     'DeadLetter': Screen(
+        unread={'resolved_by': given('XCK-11: Dead letters will say who resolved it')},
         create=no(INGEST), edit=(dead_letter_resolve,),
         delete=no('pruned after 90 days by manage.py sensors_housekeeping, but one refused as too old: it holds a '
                   'reading and is kept for ever'),

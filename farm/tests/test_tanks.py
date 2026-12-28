@@ -985,7 +985,7 @@ class TankPermissionTests(TankTestCase):
         unit = self.make()
         response = self.client.get(reverse('farm:tank_list'))
         self.assertContains(response, 'Tank')
-        self.assertNotContains(response, reverse('farm:tank_edit', args=[unit.pk]))
+        self.assertNotContains(response, reverse('farm:tank_edit', args=[unit.pk]) + '"')    # its read page's begins the same
         self.assertNotContains(response, reverse('farm:tank_create'))
         for url in (reverse('farm:tank_create'), reverse('farm:tank_edit', args=[unit.pk]),
                     reverse('farm:tank_delete', args=[unit.pk])):

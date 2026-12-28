@@ -46,7 +46,7 @@ BOOK_NAMES = ('_has_fish', 'share_on', 'book_on', 'lock_fish', '_lock_fish', '_l
 # Delegations that count as the guard: they ask it first (HELPERS).
 DELEGATES = ('_commit', '_input')
 EXEMPT = {
-    'farm/stock/services.py:correct_batch': 'a batch\'s year class and provenance: no day, no unit; the batch is '
+    'farm/stock/services.py:correct_batch': 'what a batch says of itself (its supplier, strain, year class): no day, no unit; it is '
                                             'asked of its sealed manager after its lock (a batch with no line the '
                                             'person reads does not exist for them)',
     'farm/health/services.py:lift_floor': 'a withdrawal floor read through its sealed manager first (one the person '

@@ -1,0 +1,45 @@
+{% extends base_template %}
+{% load i18n dates durations %}
+{% comment %} Hours worked in the new look (hr.views.hours_worked behind ?ui=next): the classic page's figures and words (hr/hours.html),
+   drawn by the server with the design system's classes. {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block head_actions %}<div class="ui-head-actions">
+    <a class="ui-btn" href="{% querystring format='csv' page=None %}">{% include "icons/_icon.html" with name="download" %}{% trans "Export CSV" %}</a>
+    <a class="ui-btn" href="{% querystring format='excel' page=None %}">{% include "icons/_icon.html" with name="download" %}{% trans "For Excel" %}</a>
+</div>{% endblock %}
+{% block content %}
+<div class="ui-toolbar">
+  <form method="get" role="search" aria-label="{% trans 'Search by name or number' %}">
+    <div class="ui-search">{% include "icons/_icon.html" with name="search" %}<label class="sr-only" for="list-search">{% trans "Search by name or number" %}</label><input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% trans 'Search by name or number' %}"></div>
+    <label for="from-filter"><span class="sr-only">{% trans "From" %}</span></label>{% day_input "from" first id="from-filter" %}
+    <label for="to-filter"><span class="sr-only">{% trans "To" %}</span></label>{% day_input "to" last id="to-filter" %}
+    <button type="submit" class="ui-btn" data-variant="ghost">{% include "icons/_icon.html" with name="search" %}{% trans "Filter" %}</button>
+  </form>
+</div>
+<p class="ui-cell-sub">{% trans "The time between clock-in and clock-out; breaks are not taken off. A night counts on the day it began. A stretch still open or with a forgotten clock-out is not in the hours: it is marked, so the sum is incomplete." %}</p>
+{% if shortened %}<div class="ui-notice" data-tone="warning"><div class="ui-notice-body">{% blocktrans trimmed %}Only the last {{ most }} weeks of these days are shown.{% endblocktrans %}</div></div>{% endif %}
+{% if hours.rows %}
+<p class="ui-cell-sub">{% blocktrans trimmed count total=hours.total %}{{ total }} person{% plural %}{{ total }} people{% endblocktrans %}{% if hours.pages > 1 %} · {% trans "Page" %} {{ hours.page }}/{{ hours.pages }}{% if hours.page > 1 %} <a href="{% querystring page=hours.page|add:'-1' %}">{% trans "Previous" %}</a>{% endif %}{% if hours.page < hours.pages %} <a href="{% querystring page=hours.page|add:'1' %}">{% trans "Next" %}</a>{% endif %}{% endif %}</p>
+<div class="ui-plates">
+<section class="ui-plate" data-span="12" aria-label="{{ title }}">
+  <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
+    <table class="ui-table">
+    <thead><tr><th scope="col">{% trans "Employee" %}</th>{% for monday in hours.weeks %}<th scope="col" class="num">{% blocktrans trimmed with number=monday|date:"W" %}Week {{ number }}{% endblocktrans %}<span class="ui-cell-sub">{{ monday|date:"DATE_FORMAT" }}</span></th>{% endfor %}<th scope="col" class="num">{% trans "Total" %}</th></tr></thead>
+    <tbody>
+      {% for row in hours.rows %}
+      <tr>
+        <th scope="row"><span class="ui-cell-strong">{{ row.employee.full_name }}</span><span class="ui-cell-sub">{{ row.employee.employee_number }}</span></th>
+        {% for week in row.weeks %}<td class="num">{{ week.minutes|minutes_said }}{% if week.forgotten %}<span class="ui-cell-sub" data-status="warning">{% blocktrans trimmed count n=week.forgotten %}incomplete: {{ n }} clock-out forgotten{% plural %}incomplete: {{ n }} clock-outs forgotten{% endblocktrans %}</span>{% endif %}{% if week.open %}<span class="ui-cell-sub">{% blocktrans trimmed count n=week.open %}{{ n }} still open{% plural %}{{ n }} still open{% endblocktrans %}</span>{% endif %}</td>{% endfor %}
+        {% with week=row.total %}<td class="num">{{ week.minutes|minutes_said }}{% if week.forgotten %}<span class="ui-cell-sub" data-status="warning">{% blocktrans trimmed count n=week.forgotten %}incomplete: {{ n }} clock-out forgotten{% plural %}incomplete: {{ n }} clock-outs forgotten{% endblocktrans %}</span>{% endif %}{% if week.open %}<span class="ui-cell-sub">{% blocktrans trimmed count n=week.open %}{{ n }} still open{% plural %}{{ n }} still open{% endblocktrans %}</span>{% endif %}</td>{% endwith %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    </table>
+  </div>
+</section>
+</div>
+{% else %}<p class="ui-empty-text">{% trans "Nobody you reach has clocked in in these weeks." %}</p>{% endif %}
+<p class="ui-cell-sub"><a href="{{ attendance_url }}">{% trans "The stretches these hours come from" %}</a></p>
+{% endblock %}

@@ -82,7 +82,6 @@ UNREACHED = {
     'inventory:take': ('Take from the store, linked from a treatment whose medicine comes from the store: the test '
                        'world has none (its bath’s source is not recorded)'),
     'core:ui_strip': FRAGMENT,
-    'experiments:experiment_end': RUNNING,
     'experiments:experiment_release': RUNNING,
     'experiments:experiment_replace': RUNNING,
     'experiments:experiment_revoke': POST_BACK,
@@ -111,6 +110,7 @@ UNREACHED = {
     'reports:report_correct': POST,
     'reports:report_submit': POST,
     'sensors:chart_csv': FILE,
+    'sensors:deffeyes_frames': FRAGMENT,
     'sensors:chart_data': FRAGMENT,
     'sensors:dead_letter_payload': FILE,
     'sensors:kept_loss_ack': POST,

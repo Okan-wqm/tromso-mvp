@@ -73,7 +73,10 @@ def stock_input(request, context):
 
 @register('farm/stock_batch.html')
 def batch_details(request, context):
-    """A batch's year class and whether its fish are farmed or wild-caught (farm/_batch_intro.html: the batch and why)."""
+    """What a batch says of itself (farm/_batch_intro.html: what the stocking fixed); no form to draw for who may only read
+    it: the classic dialog."""
+    if context['form'] is None:
+        return None
     return dialogs.props(request, context, said(request, 'farm/_batch_intro.html', context), submit=_('Save'))
 
 

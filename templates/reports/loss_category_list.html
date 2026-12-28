@@ -14,7 +14,7 @@
     <tbody>
       {% for category in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:losscategory_edit' category.pk %}" data-modal>{{ category }}</a>{% else %}<span class="row-title">{{ category }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'reports:losscategory_edit' category.pk %}" data-modal>{{ category }}</a>{% else %}<a class="row-title" href="{% url 'reports:losscategory_detail' category.pk %}" data-modal>{{ category }}</a>{% endif %}</td>
         <td>{{ category.get_kind_display }}</td>
         <td>{{ category.words|default:"—" }}</td>
         <td>{% for cause in category.causes.all %}{{ cause }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>

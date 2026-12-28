@@ -11,7 +11,7 @@
     <tbody>
       {% for format in objects %}
       <tr>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'sensors:payloadformat_edit' format.pk %}" data-modal>{{ format.name }}</a>{% else %}<span class="row-title">{{ format.name }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'sensors:payloadformat_edit' format.pk %}" data-modal>{{ format.name }}</a>{% else %}<a class="row-title" href="{% url 'sensors:payloadformat_detail' format.pk %}" data-modal>{{ format.name }}</a>{% endif %}</td>
         <td>{{ format.get_shape_display }}</td>
         <td>{% if format.time_path %}<span class="mono">{{ format.time_path }}</span> · {{ format.get_time_unit_display }}{% else %}{% trans "When received" %}{% endif %}</td>
         <td class="num">{{ format.device_count }}</td>

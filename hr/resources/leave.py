@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Case, Q, Value, When
 from django.utils.translation import gettext_lazy as _
 
@@ -12,9 +12,10 @@ from core.find import matching
 from farm.stock.dates import site_today
 
 from .. import leave, scope, services
-from ..forms.leave import LeaveRequestForm, LeaveTypeForm
-from ..models import LeaveRequest, LeaveType, SchedulingSettings
+from ..forms.leave import LeaveAllowanceForm, LeaveRequestForm, LeaveTypeForm
+from ..models import LeaveAllowance, LeaveRequest, LeaveType, SchedulingSettings
 from ..models.leave import LeaveStatus
+from ..names import by_name, person_match
 from ..placed import placements, site_of_day
 
 TABS = [('pending', _('Pending')), ('approved', _('Approved')), ('rejected', _('Rejected')), ('all', _('All'))]
@@ -43,6 +44,65 @@ class LeaveTypeResource(Resource):
                     'approval': L.cell(_('Yes') if kind.needs_approval else _('No')),
                     'status': L.cell(chip=L.chip(L.STATUS_CHIP.get(kind.status, 'neutral'), kind.get_status_display())),
                 }, L.edit_delete(view, context, kind, kind.name)) for kind in objects]}
+
+
+class LeaveAllowanceResource(services.PersonFirst, Resource):
+    """Extra leave days of a person in a year (a hidden menu entry, reached from Scheduling settings and the person's page):
+    what was carried over, or given on top. Whose leave of which type is the holders of Everyone's to read, so the tab is
+    theirs alone: anyone else finds no rows and no person to choose."""
+
+    model = LeaveAllowance
+    form_class = LeaveAllowanceForm
+    name, plural = _('extra leave'), _('extra leave')
+    url_prefix = 'hr/settings/extra-leave'
+    list_template = 'hr/leave_allowance_list.html'
+    icon = 'calendar-off'
+    page_size = 50
+    search_placeholder = _('Search by name or number')
+    empty_text = _('Days carried over from the year before, or given to one person on top of the days a year of a leave type.')
+
+    @classmethod
+    def queryset(cls):
+        return super().queryset().select_related('employee__user', 'leave_type')
+
+    @classmethod
+    def scoped(cls, request, objects):
+        return objects if request.user.has_perm(scope.ALL) else objects.none()
+
+    @classmethod
+    def form(cls, request, *args, **kwargs):
+        if not request.user.has_perm(scope.ALL):
+            raise PermissionDenied
+        return super().form(request, *args, **kwargs)
+
+    @classmethod
+    def search(cls, objects, query):
+        return objects.filter(person_match(query, 'employee__'))
+
+    @classmethod
+    def list_rows(cls, view, objects, context):
+        return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Leave type')),
+                            L.column('year', _('Year'), numeric=True), L.column('days', _('Extra days'), numeric=True),
+                            L.column('note', _('Why'))],
+                'rows': [L.row(item.pk, {
+                    'employee': L.title(view, context, item, item.employee.full_name, sub=[item.employee.employee_number]),
+                    'type': L.cell(item.leave_type.name), 'year': L.cell(str(item.year)),
+                    'days': L.cell(floatformat(item.days, '-2')), 'note': L.cell(item.note),
+                }, L.edit_delete(view, context, item, str(item))) for item in objects]}
+
+
+class OnePage:
+    """The rows of a list that is paged before they are worked out: `rows_of` is asked for the records of the page shown, not
+    for every record of the list."""
+
+    def __init__(self, records, rows_of):
+        self.records, self.rows_of = records, rows_of
+
+    def __len__(self):
+        return self.records.count()
+
+    def __getitem__(self, piece):
+        return self.rows_of(list(self.records[piece]))
 
 
 class LeaveRequestResource(services.PersonFirst, Resource):
@@ -98,10 +158,8 @@ class LeaveRequestResource(services.PersonFirst, Resource):
 
     @classmethod
     def sees_every_type(cls, user):
-        """Whether the user may read the type (sick, annual) of every request they reach: a holder of Everyone, or who may
-        decide them (Edit), to replace a shift. Anyone else reads only the type of their own requests: a type is health
-        data when it says sick, and a reader without the right to decide has no need of it."""
-        return user.has_perm(scope.ALL) or user.has_perm(cls.perm('change'))
+        """hr.scope.sees_every_type: who reads more than the type of their own requests."""
+        return scope.sees_every_type(user)
 
     @classmethod
     def form(cls, request, *args, **kwargs):
@@ -111,11 +169,10 @@ class LeaveRequestResource(services.PersonFirst, Resource):
 
     @classmethod
     def search(cls, objects, query):
-        return objects.filter(matching(query, 'employee__employee_number', 'employee__first_name', 'employee__last_name',
-                                       'employee__user__username')
+        return objects.filter(person_match(query, 'employee__')
                               | (matching(query, 'leave_type__name') & Q(type_shown=True)))
 
-    LIMIT = 200       # the requests of a tab shown at once; the page says how many there are
+    page_size = 50
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -125,12 +182,12 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         everything = objects
         if tab != 'all':
             objects = objects.filter(status=tab)
-        total = objects.count()
-        shown = list(objects.order_by('first_day', 'employee__last_name')[:cls.LIMIT])
+        # what waits for a decision: the one that starts first; what is decided: the newest first, page by page
+        objects = objects.order_by('first_day' if tab == 'pending' else '-first_day', *by_name('employee__'), 'pk')
         counts = {name: everything.filter(status=name).count() for name in ('pending', 'approved', 'rejected')}
-        return cls.shown(request, shown), {'tabs': TABS, 'tab': tab, 'counts': counts, 'total': total,
-                                           'limit': cls.LIMIT, 'all_count': sum(counts.values()) +
-                                           everything.filter(status='cancelled').count()}
+        return OnePage(objects, lambda requests: cls.shown(request, requests)), {
+            'tabs': TABS, 'tab': tab, 'counts': counts,
+            'all_count': sum(counts.values()) + everything.filter(status='cancelled').count()}
 
     @classmethod
     def shown(cls, request, requests):
@@ -148,24 +205,24 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         rows = []
         for item in requests:
             own = item.employee.user_id == request.user.pk
+            today = site_today(site_of_day(placed[item.employee_id], item.first_day))      # asked once, not by each question
             rows.append({
                 'request': item,
                 'days': leave.leave_days(item.first_day, item.last_day, placed[item.employee_id], weekdays, holidays),
                 'show_reason': scope.sees_reason(request.user, item.employee),
                 'show_type': own or sees_types,
                 'can_decide': services.can_decide(request.user, item, decider=item.pk in decided_here),
-                'can_cancel': services.can_cancel(
-                    request.user, item, decider=item.pk in decided_here,
-                    today=site_today(site_of_day(placed[item.employee_id], item.first_day))),
+                'can_cancel': services.can_cancel(request.user, item, decider=item.pk in decided_here, today=today),
                 'can_shorten': item.first_day < item.last_day and services.can_correct(
-                    request.user, item, decider=item.pk in decided_here),
+                    request.user, item, decider=item.pk in decided_here, today=today),
                 'shorten_to': item.last_day - timedelta(days=1),          # the latest new last day the service takes
             })
         return rows
 
     @classmethod
     def detail_extras(cls, request, item):
-        return {'row': cls.shown(request, [item])[0]}
+        row = cls.shown(request, [item])[0]
+        return {'row': row, 'left': leave.left_of(item) if row['show_type'] else []}
 
     # --- the list in the new look (core/listprops.py), the words of hr/leave_list.html ------------------------------
     search_placeholder = _('Search by name or type')
@@ -192,8 +249,7 @@ class LeaveRequestResource(services.PersonFirst, Resource):
                 actions += [L.link(route('approve', item.pk), _('Approve'), 'user-check'),
                             L.link(route('reject', item.pk), _('Reject'), 'x', danger=True)]
             if row['can_cancel']:
-                actions.append(L.post(route('cancel', item.pk), _('Cancel the request'), 'calendar-off',
-                                      [('next', request.get_full_path())], danger=True))
+                actions.append(L.link(route('cancel', item.pk), _('Cancel the request'), 'calendar-off', danger=True))
             rows.append(L.row(item.pk, {
                 'employee': L.cell(item.employee.full_name, href=route('detail', item.pk), strong=True,
                                    sub=[Truncator(item.reason).chars(80)] if row['show_reason'] and item.reason else []),
@@ -206,8 +262,6 @@ class LeaveRequestResource(services.PersonFirst, Resource):
         return {
             'tabs': L.tabs(_('Status'), [(f'?tab={key}', label, counts[key], context['tab'] == key)
                                          for key, label in context['tabs']]),
-            'lines': [_('Showing %(limit)s of %(total)s requests.') % {'limit': context['limit'], 'total': context['total']}]
-            if context['total'] > context['limit'] else [],
             'columns': [L.column('employee', _('Employee')), L.column('type', _('Leave type')), L.column('days', _('Days')),
                         L.column('charged', _('Charged'), numeric=True), L.column('status', _('Status')),
                         L.column('decided', _('Decided by'))],

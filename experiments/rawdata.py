@@ -3,7 +3,8 @@ clean data and keeps it confidential; the analysis is the experiment owner's, on
 
 One row per value recorded on a tank of the experiment on its days (each placement, read.cells): the feeding records
 fed to the experiment's fish (read.feed_target), the stock lines (counts and weights: stocked, died, weighed,
-moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's. Long format, so
+moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's; and a row for a tank
+that left before its last booked day, with the reason typed. Long format, so
 every kind of record fits the same columns: date (dd.mm.yyyy), time (HH:MM on the site's clock, or empty), group,
 replicate, tank, record, source (the feed, the operation, the sampling point), variable (the column's code, its unit in
 its name) and value (a dot for decimals, as analysis tools read it). Voided records are not there.
@@ -12,10 +13,13 @@ Who may download it: whoever reads the experiment's data (its team, a grantee of
 experiments.sealing.parts_of); every download goes to the read log (core.sealing.log_access, EXPORT), the team's too."""
 import csv
 import io
+from datetime import datetime, time
 from django.utils import timezone
 
 from core import csvfile, sealing
 from core.dates import company_zone
+from farm import loops
+from farm.models import Tank
 from farm.models.site import zone_of
 from farm.feeding import read as feeding_read
 from farm.health import read as health_read
@@ -50,6 +54,12 @@ def rows(experiment):
         return found
     zone = zone_of(experiment.site)       # the site's clock: its days, as the seal reads them (review 3, S4)
     target = read.feed_target(experiment)
+    # Why a tank left before its last booked day, on its last day: its values stop there (XCK-8; whoever reads the data reads
+    # the experiment's log, which says it too).
+    for cell in cells:
+        if cell.left:
+            found.append((cell.last, '', cell.group.name, f'R{cell.replicate.number}', cell.unit.code, 'left', '', 'reason',
+                          cell.left))
     units = {cell.unit.pk for cell in cells}
     first, last = min(cell.first for cell in cells), max(cell.last for cell in cells)
 
@@ -73,14 +83,18 @@ def rows(experiment):
     for count in health_read.lice_counts(units, first, last):
         for cell in places(count.unit_id, count.date):
             add(cell, count.date, '', 'lice', '', [(name, getattr(count, name)) for name in LICE_VALUES])
-    systems = {cell.unit.system_id for cell in cells if cell.unit.system_id}
+    # the systems the tanks were in on the days: a loop's sample is a tank's while the tank was in it (farm/loops.py)
+    since = datetime.combine(first, time.min, tzinfo=zone)
+    stays = loops.stays_of(Tank, units, since)
+    systems = {stay.within for found_in in stays.values() for stay in found_in if stay.within}
     for sample in water_read.live_samples_at(units, systems):
         moment = timezone.localtime(sample.measured_at, zone)
         day = sealing.day_on(sample.measured_at, zone)
         if not first <= day <= last:
             continue
         reached = ([sample.point.unit_id] if sample.point.unit_id else
-                   [cell.unit.pk for cell in cells if cell.unit.system_id == sample.point.system_id])
+                   [cell.unit.pk for cell in cells if any(
+                       stay.within == sample.point.system_id and stay.holds(sample.measured_at) for stay in stays[cell.unit.pk])])
         for unit_id in dict.fromkeys(reached):
             for cell in places(unit_id, day):
                 add(cell, day, _clock(moment), 'water', sample.point.name,

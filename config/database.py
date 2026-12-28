@@ -38,7 +38,7 @@ VIEWER = Viewer(
             # the database can also edit a contact, so a digest shown here could be compared with a typed guess. What
             # changed is read on the activity log page, in words and without digests (review R21).
             'audit_log': ('changes',),
-            'leave_requests': ('reason', 'decision_note'), 'attendance_records': ('note',),
+            'leave_requests': ('reason', 'decision_note'), 'leave_allowances': ('note',), 'attendance_records': ('note',),
             # A broker credential's hash, where the ingest's broker secret lies (a file name, masked as every column named
             # like a secret), and what a device sent that could not be stored (it may hold anything).
             'sensors_credential': ('password_hash',), 'sensors_connection': ('secret_file',),
@@ -60,10 +60,13 @@ VIEWER = Viewer(
                        'first and last day. No pay, bank or identity number is kept.'),
         'shifts': _('The shift patterns of the roster: a start and an end on the wall clock of the site, a break and a grace.'),
         'holidays': _('Days that are not working days, for every site or for one.'),
-        'scheduling_settings': _('The one row of scheduling limits and defaults (rest, weekly hours, days in a row, working '
-                                 'weekdays, punch window).'),
+        'scheduling_settings': _('The one row of scheduling limits and defaults (rest, breaks, daily and weekly hours, days in '
+                                 'a row, working weekdays, punch window).'),
+        'working_time_groups': _('The ordinary working time of a kind of work (its week, over how many weeks it is averaged, '
+                                 'its longest day), for the people who do not have the standard week.'),
         'shift_assignments': _('One person’s plan for one day: the shift they start that day, or none for planned off.'),
         'leave_types': _('The kinds of leave the company grants (annual, sick, parental), with the days a year and whether a request needs approval.'),
+        'leave_allowances': _('Extra days of leave for one person, type and year (carried over, or given on top), with why.'),
         'leave_requests': _('A person’s request to be away from a first to a last day, and how it was decided; its reason and note are masked.'),
         'attendance_records': _('One stretch of a person’s presence: from a clock-in to a clock-out, by the person or entered by hand; its note is masked.'),
         'postings': _('Where each person works from a day: one department, production or office, and the title.'),

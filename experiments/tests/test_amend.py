@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import date_format
 
+from core.dates import day_name
 from core.models import AuditLog, Profile
 from core.testing import DialogPages, NoMidnightInside, one_moment
 from farm.feeding import assignments
@@ -76,6 +77,21 @@ class ReleaseTests(AmendTestCase):
         ended = AuditLog.objects.get(entity_type='protocol assignment', action='update', entity_id=str(row.pk))
         self.assertEqual(ended.changes, {'Until': [self.end.isoformat(), self.day(1).isoformat()]})
 
+    def test_why_it_left_is_said_under_its_last_day_and_in_the_raw_data(self):
+        """XCK-8: the reason was asked, stored and shown nowhere but in the log."""
+        self.release(self.tanks[1], reason='=The pump failed')
+        with translation.override('en'):
+            said = f"Left {date_format(self.day(1), 'DATE_FORMAT')}: =The pump failed"
+        self.client.force_login(self.user)
+        for look in ('classic', 'next'):
+            for route, tab in (('experiment_detail', {'tab': 'data'}), ('experiment_edit', {})):
+                with self.subTest(look=look, route=route):
+                    page = self.client.get(reverse(f'experiments:{route}', args=[self.trial.pk]), {**tab, 'ui': look})
+                    self.assertContains(page, said, 1)                                     # the others stay, and say nothing
+        file = self.client.get(reverse('experiments:experiment_raw_data', args=[self.trial.pk])).content.decode('utf-8-sig')
+        self.assertEqual([line for line in file.splitlines() if ',left,' in line],
+                         [f"{self.day(1):%d.%m.%Y},,Control,R2,T-02,left,,reason,'=The pump failed"])
+
     def test_the_figures_of_what_the_tank_gave_stay_bounded_by_its_last_day(self):
         stock_services.record_weighing(self.user, unit=self.tanks[1], batch=self.batches[1], day=self.day(1),
                                        avg_weight_g=D(80))
@@ -103,10 +119,10 @@ class ReleaseTests(AmendTestCase):
             (dict(reason=' '), ['Say why: a tank that leaves, or is replaced, is registered with its reason.']),
             (dict(reason='x' * 501), ['The reason is too long.']),
             (dict(last_day=self.first - timedelta(days=1)), [f'The last day comes on or after the first day '
-                                                              f'({self.first.isoformat()}).']),
-            (dict(last_day=self.end), [f'The tank is booked until {self.end.isoformat()} already: a placement is only '
+                                                              f'({day_name(self.first)}).']),
+            (dict(last_day=self.end), [f'The tank is booked until {day_name(self.end)} already: a placement is only '
                                        'ever shortened.']),
-            (dict(last_day=self.end + timedelta(days=3)), [f'The tank is booked until {self.end.isoformat()} already: a '
+            (dict(last_day=self.end + timedelta(days=3)), [f'The tank is booked until {day_name(self.end)} already: a '
                                                            'placement is only ever shortened.']),
             (dict(last_day=self.day(2)), ['The days before yesterday keep what happened in them: a tank leaves '
                                           'yesterday at the earliest.']),
@@ -201,13 +217,13 @@ class ReplaceTests(AmendTestCase):
         cases = [
             (dict(new=self.tanks[0]), ['The new tank is the one that leaves.']),
             (dict(new=self.p1), ['P-01 is not on the site of the experiment (Bergen).']),
-            (dict(new=self.tanks[1]), [f'T-02 is booked by another experiment from {self.first.isoformat()} to '
-                                       f'{self.end.isoformat()}.']),
-            (dict(new=self.tanks[5]), [f'T-06 is booked by another experiment from {self.today.isoformat()} to '
-                                       f'{(self.today + timedelta(days=56)).isoformat()}.']),
+            (dict(new=self.tanks[1]), [f'T-02 is booked by another experiment from {day_name(self.first)} to '
+                                       f'{day_name(self.end)}.']),
+            (dict(new=self.tanks[5]), [f'T-06 is booked by another experiment from {day_name(self.today)} to '
+                                       f'{day_name(self.today + timedelta(days=56))}.']),
             (dict(new=self.tanks[4], from_day=self.day(1)), ['The new tank comes in today at the earliest.']),
             (dict(new=self.tanks[4], from_day=self.end + timedelta(days=1)),
-             [f'The new tank comes in on or before the last day of the placement ({self.end.isoformat()}).']),
+             [f'The new tank comes in on or before the last day of the placement ({day_name(self.end)}).']),
             (dict(new=self.tanks[4], reason=''), ['Say why: a tank that leaves, or is replaced, is registered with its '
                                                   'reason.']),
             (dict(new=self.tanks[4], version=99), ['Someone else changed this experiment while you were editing it. The '
@@ -240,7 +256,7 @@ class ReplaceTests(AmendTestCase):
         site = self.tanks[4].production_department.site_id
         Site.objects.filter(pk=site).update(status=Site.Status.CLOSED, closed_on=self.end)
         self.assertEqual(self.refused(self.replace, self.tanks[0], Tank.objects.get(pk=self.tanks[4].pk)),
-                         [f'T-05 is on Bergen, which is closed from {self.end.isoformat()}: nothing on it is booked '
+                         [f'T-05 is on Bergen, which is closed from {day_name(self.end)}: nothing on it is booked '
                           f'from that day.'])
         Site.objects.filter(pk=site).update(closed_on=self.end + timedelta(days=1))
         self.replace(self.tanks[0], Tank.objects.get(pk=self.tanks[4].pk))
@@ -255,9 +271,16 @@ class ReplaceTests(AmendTestCase):
                           if cell.replicate.number == 1 and cell.group.name == 'Control'],
                          [('T-01', self.first, self.day(1)), ('T-05', self.today, later - timedelta(days=1)),
                           ('T-06', later, self.end)])
-        self.assertEqual(self.refused(services.replace_unit, self.user, self.placed(self.tanks[5]), self.tanks[6],
-                                      later, 'x', self.version()),
-                         [f'The new tank comes in after the day the placement began ({later.isoformat()}).'])
+        # T-05 came in today: a day of it stays. T-06 has not come in: another tank may take its place from its first day
+        # (EXP-V3), and from no day before it.
+        self.assertEqual(self.refused(services.replace_unit, self.user, self.placed(self.tanks[4]), self.tanks[6],
+                                      self.today, 'x', self.version()),
+                         [f'The new tank comes in after the day the placement began ({day_name(self.today)}).'])
+        [said] = self.refused(services.replace_unit, self.user, self.placed(self.tanks[5]), self.tanks[6],
+                              later - timedelta(days=1), 'x', self.version())
+        self.assertIn('the new tank takes its place from that day', said)
+        services.replace_unit(self.user, self.placed(self.tanks[5]), self.tanks[6], later, 'x', self.version())
+        self.assertEqual((self.placed(self.tanks[6]).from_on, self.placed(self.tanks[6]).until_on), (later, self.end))
 
     def test_a_protocol_retired_since_is_said_by_the_assignment_rows_and_nothing_is_written(self):
         FeedingProtocol.objects.filter(pk=self.low.pk).update(status='retired')
@@ -388,7 +411,7 @@ class EndAssignmentTests(ProtocolTestCase):
         row = self.assign(self.protocol, unit=self.t1, days_ago=5, until=self.day(2))
         self.assertEqual(self.refused(row, self.day(6)), ['The last day comes on or after the first day.'])
         self.assertEqual(self.refused(row, self.day(1)),
-                         [f'The row ends on {self.day(2).isoformat()} already: it is only ever shortened.'])
+                         [f'The row ends on {day_name(self.day(2))} already: it is only ever shortened.'])
         open_row = self.assign(self.protocol, unit=self.t2, days_ago=5)
         self.assertEqual(self.refused(open_row, self.day(3)),
                          ['The days before yesterday keep their protocol: the last day is yesterday at the earliest.'])

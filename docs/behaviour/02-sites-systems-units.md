@@ -64,7 +64,9 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
     rules go with it, and office departments on it lose their site (SET_NULL, hr/models/office_department.py:28).
   Walked: Test Site North with its three units is not deleted, and the confirmation says why.
 - **Contacts** are a row list with at most one primary contact. Contact e-mail and phone are private in the log
-  (farm/resources/site.py:11-40).
+  (farm/resources/site.py:11-40), and shown, as links that call and write, at the top of the site's read page
+  (`/farm/sites/<id>/view/`: the site's name on the list, for who may read and not edit; "View" on its form) and on the
+  page of an alarm at the site, to who may read the site.
 
 ### Production departments
 - Code is unique among live departments; the name is unique per site. A live department is on a site (a database
@@ -101,6 +103,11 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
   into another loop or moved to another site since, or a medicine withdrawal its loop would change: it stays as it is,
   and the restore says why, in the reader's language and in the admin's Restore (core/softdelete.py `restore`,
   `_relink`; farm/tests/test_tanks.py `TankDeletePlanTests`).
+- **A system fish on the farm lived in is not deleted once their units were moved out of it** (FAC-1; farm/models/system.py
+  `_lived_in`): the water of that time is read from it. The refusal says to set it to Offline instead.
+- **Its parent is kept over time** (FAC-V1; farm/models/loop_period.py `SystemParentPeriod`): another parent on the form asks
+  "Moved on" and "It was entered wrongly", as a unit's system does (below). A parent gives the rations their temperature,
+  never a withdrawal.
 
 ### Tanks, ponds and cages (units)
 - **Kind** (tank, pond, cage) is chosen once (farm/forms/tank.py:100). Each kind has its own fields; the fields other
@@ -128,6 +135,14 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 - The system must be on the unit's site, and in its department when the system has one; a system with no department
   serves every department of its site (farm/models/tank.py:594-605; farm/forms/tank.py:177-184). Walked: a
   cage-department unit in a north loop is refused.
+- **The system it is in is kept over time** (FAC-1; farm/loops.py, farm/models/loop_period.py `UnitSystemPeriod`): the water of
+  a past day is read from the system the unit was in that day, for the withdrawal, the fasts, the rations, the water
+  history, the charts, the replay and the alarms' history. Choosing another system on the form asks (farm/forms/loop.py):
+  - **Moved on**: when, on the site's clock; empty is now. Not in the future, and not before its last move. On the day of the
+    move both systems count, the lower for the withdrawal.
+  - **It was entered wrongly**: it never was in the system it is taken out of; the days since that was entered are read from
+    the one chosen.
+  - A move now asks nothing of days gone by; the other two ask the withdrawal guard's question when they would free fish.
 - A unit's code is unique company-wide among live units (farm/models/tank.py:425-428).
 - **A new unit starts with its sampling points** (farm/water/points.py:23-29). Walked:
   - tank: inlet, middle, side outlet, bottom drain;

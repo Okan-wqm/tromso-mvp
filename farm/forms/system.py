@@ -5,15 +5,19 @@ from core.crud import CodedFormMixin, TabbedForm
 from core.widgets import DependentSelect
 
 from ..models import ProductionDepartment, Site, System
+from .loop import CORRECTED, MOVED_AT, MovesLoop, corrected_field, moved_at_field
 
 
-class SystemForm(CodedFormMixin, TabbedForm):
+class SystemForm(MovesLoop, CodedFormMixin, TabbedForm):
     tabs = [('details', _('Details'), [
-        'name', 'code', 'type', 'water_flow', 'status', 'site', 'production_department', 'parent', 'description',
-        'total_volume_m3', 'max_biomass_kg',
+        'name', 'code', 'type', 'water_flow', 'status', 'site', 'production_department', 'parent',
+        MOVED_AT, CORRECTED, 'description', 'total_volume_m3', 'max_biomass_kg',
     ])]
     fixed_after_creation = ('site',)
     refresh_on = ('type',)
+    loop_link = 'parent'
+
+    loop_moved_at, loop_corrected = moved_at_field(), corrected_field()
 
     class Meta:
         model = System
@@ -45,7 +49,7 @@ class SystemForm(CodedFormMixin, TabbedForm):
         self.fields['site'].required = True
         self.fields['site'].empty_label = _('Select a site')
 
-        departments = ProductionDepartment.objects.exclude(site=None)
+        departments = ProductionDepartment.offered(self.instance.production_department_id).exclude(site=None)
         self._depend_on_site('production_department', departments, _('No production department'))
 
         # A system cannot be nested under itself or under anything below it.
@@ -53,6 +57,9 @@ class SystemForm(CodedFormMixin, TabbedForm):
         if not self.instance._state.adding:
             parents = parents.exclude(pk__in=[self.instance.pk, *(s.pk for s in self.instance.descendants())])
         self._depend_on_site('parent', parents, _('No parent (top-level system)'))
+
+    def loop_site(self):
+        return self.instance.site
 
     def _depend_on_site(self, name, queryset, empty_label):
         field = self.fields[name]

@@ -1,11 +1,12 @@
 """What the data map (core.datamap) cannot read from the code, for the core tables."""
-from .datamap import Screen, no, system
+from .datamap import Screen, elsewhere, machine, no, system
 from .forms import UserForm
 from .resources import UserResource
 from .views import activity_log, set_language
 
 SCREENS = {
     'PlatformSettings': Screen(
+        unread={'singleton': machine('keeps the table to one row')},
         create=no('the migration makes the one row'),
         delete=no('there is always exactly one row (the database refuses a delete)'),
         note="The platform owner's rules, read by core.platform only.",
@@ -20,6 +21,7 @@ SCREENS = {
         columns={'*': system('written by core.audit when the change is saved')},
     ),
     'AccessEvent': Screen(
+        unread={'reason': elsewhere('the read log’s rows are listed in the admin and the database viewer')},
         create=no('written by the code: a read of a sealed experiment by someone outside its team (core.sealing.'
                   'log_access)'),
         edit=no('append-only: a database trigger refuses UPDATE and DELETE, even for the platform admin'),

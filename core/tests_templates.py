@@ -134,9 +134,10 @@ class StyleSheetTests(SimpleTestCase):
 
 # A date or a time on the page is said in the language's own formats (config/formats/<language>/formats.py, else Django's):
 # the date, the date and time, the time, a day and month, a weekday's name. A spelled format ("m/d/Y", "H:i") or a short one
-# (English's SHORT_DATE_FORMAT is 10/26/2026, its TIME_FORMAT 9:04 p.m.) is a second style; inside a tag, an attribute a
+# (English's SHORT_DATE_FORMAT is 10/26/2026, its TIME_FORMAT 9:04 p.m.) is a second style; the number of an ISO week (W) is
+# no date; inside a tag, an attribute a
 # machine reads (datetime=, a date input's value, an address) is ISO.
-SAID = {'DATE_FORMAT', 'DATETIME_FORMAT', 'TIME_FORMAT', 'MONTH_DAY_FORMAT', 'D', 'l'}
+SAID = {'DATE_FORMAT', 'DATETIME_FORMAT', 'TIME_FORMAT', 'MONTH_DAY_FORMAT', 'D', 'l', 'W'}
 MACHINE = {'c', 'Y-m-d', 'U'}
 DATE_FILTER = re.compile(r'\|(?:date|time):(["\'])(.*?)\1')
 

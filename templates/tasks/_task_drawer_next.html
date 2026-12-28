@@ -4,10 +4,10 @@
    table. Every button is the classic form posted to the task's own address, which comes back here (next); Complete, Edit,
    Cancel and Delete open their own pages, never the classic dialog. {% endcomment %}
 {% with task=drawer place=drawer_place %}
-<aside class="ui-plate" data-span="4" aria-labelledby="drawer-title">
+<aside class="ui-plate" data-span="4" aria-labelledby="drawer-title" data-panel="{{ task.pk }}" tabindex="-1">
   <div class="ui-plate-head">
     <h2 class="ui-plate-title" id="drawer-title">{{ task.title }}</h2>
-    <a class="icon-button" href="{{ close_url }}" aria-label="{% trans "Close" %}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}</a>
+    <a class="icon-button" data-panel-close href="{{ close_url }}" aria-label="{% trans "Close" %}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}</a>
   </div>
   <div class="ui-plate-body">
     <p>{% include "tasks/_status_chip.html" %}{% if task.overdue %} {% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="warning" text=overdue %}{% endif %} · {{ task.get_category_display }} · {% include "tasks/_priority_next.html" with item=task %}</p>

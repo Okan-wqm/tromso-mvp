@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %} The alarm worker's failures on its panel, for both looks (alarm_list.html, _list_above_next.html): how many of
+   its last passes failed whole, and the last error with no secret or value in it (alarms/watch.py error_said). {% endcomment %}<div><dt>{% trans "Failures in a row" %}</dt><dd>{{ worker.row.consecutive_failures }}</dd></div>
+    <div><dt>{% trans "Last error" %}</dt><dd>{{ worker.error|default:"—" }}{% if worker.error and not worker.row.consecutive_failures %} · {% trans "over: a pass has finished since" %}{% endif %}</dd></div>

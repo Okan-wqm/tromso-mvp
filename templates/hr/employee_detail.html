@@ -13,12 +13,13 @@
     <div><dt>{% trans "Account" %}</dt><dd>{% if object.user %}{{ object.user.get_username }}{% else %}–{% endif %}</dd></div>
     <div><dt>{% trans "Joined on" %}</dt><dd>{{ object.joined_on|date:"DATE_FORMAT" }}</dd></div>
     <div><dt>{% trans "Left on" %}</dt><dd>{% if object.left_on %}{{ object.left_on|date:"DATE_FORMAT" }}{% else %}–{% endif %}</dd></div>
+    <div><dt>{% trans "Working time group" %}</dt><dd>{% if object.working_time_group %}{{ object.working_time_group.name }}{% else %}{% trans "The company’s standard week" %}{% endif %}</dd></div>
   </dl>
 {% endplate %}
 {% trans "Placements" as part %}{% plate part %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Placements, scrolls sideways" %}">
     <table class="data-table">
-      <thead><tr><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th></tr></thead>
+      <thead><tr><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" context "job" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th></tr></thead>
       <tbody>
         {% for placement in placements %}
         <tr><td>{{ placement.department }}</td><td>{{ placement.title|default:"–" }}</td><td>{{ placement.valid_from|date:"DATE_FORMAT" }}</td><td>{% if placement.valid_until %}{{ placement.valid_until|date:"DATE_FORMAT" }}{% else %}{% trans "Open" %}{% endif %}</td></tr>
@@ -29,4 +30,10 @@
     </table>
   </div>
 {% endplate %}
+{% if left %}
+{% trans "Leave left this year" as part %}{% plate part %}
+  <ul class="plain-list">{% for item in left %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% if perms.hr.view_leaveallowance and perms.hr.all_employee %}<p><a href="{% url 'hr:leaveallowance_list' %}?q={{ object.employee_number|urlencode }}">{% trans "Extra leave of one person" %}</a></p>{% endif %}
+{% endplate %}
+{% endif %}
 {% endblock %}

@@ -19,9 +19,9 @@ const THEMES = ['industry', 'fjord', 'polarnatt', 'nordlys', 'tang', 'laks'];
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((weekday, index) => ({ key: `2026-11-${23 + index}`, weekday }));
 const WEEK_PROPS = { ...ROSTER_PROPS, days: WEEK.map((day) => ({ ...day, head: `${day.weekday} ${day.key.slice(8)}.11.2026`, sub: '' })),
   rows: ROSTER_PROPS.rows.map((row, n) => ({ ...row, cells: WEEK.map((day) => ({ key: `${n + 1}:${day.key}`, add: { href: '#', label: 'Plan this day' } })) })) };
-const CLASSIC = ['<table class="data-table roster" data-roster>', "data-weekday=\"{{ cell.day|date:'D' }}\"", 'class="roster-cell{%'];
+const CLASSIC = ['<table class="data-table roster" data-roster>', 'class="roster-paint" data-roster-paint', "data-weekday=\"{{ cell.day|date:'D' }}\"", 'class="roster-cell{%'];
 const classic = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>classic</title>${linksOf('app_base.html')}<link rel="stylesheet" href="/css/hr.css"></head><body><main class="content"><div class="table-wrap">${CLASSIC[0]}
+<title>classic</title>${linksOf('app_base.html')}<link rel="stylesheet" href="/css/hr.css"></head><body><main class="content"><form class="roster-paint" data-roster-paint></form><div class="table-wrap">${CLASSIC[0]}
 <thead><tr><th scope="col">Employee</th>${WEEK.map((day) => `<th scope="col" class="roster-day">${day.weekday}<span class="row-sub">${day.key.slice(8)}.11.</span></th>`).join('')}<th scope="col" class="num">Planned (h)</th></tr></thead>
 <tbody><tr><th scope="row"><span class="row-title">Test Divertechnician-Haugland</span><span class="row-sub">Test Hall A</span></th>${WEEK.map((day) =>
     `<td class="roster-cell" data-weekday="${day.weekday}" data-roster-cell><a class="roster-add" href="#">+</a></td>`).join('')}<td class="num">0</td></tr></tbody></table></div></main></body></html>`;
@@ -113,6 +113,15 @@ test('the roster grid in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
           assert.ok(seen.lines <= 2, `a day's date is not broken (${seen.lines} lines)`);
           assert.ok(seen.width <= 128, `a day is no wider than it needs (${seen.width})`);
           assert.deepEqual(seen.says, WEEK.map((day) => day.weekday), 'each day says its weekday');
+          // On paper the head stands over the days, and nothing is positioned: Chrome left the first sheet's people unpainted for
+          // the corner marks of the plate under the table ("What the marks say").
+          await tab.evaluate(() => document.querySelector('.ui-roster')?.insertAdjacentHTML('afterend', '<section class="ui-plate"></section>'));
+          await tab.emulateMedia({ media: 'print' });
+          assert.deepEqual(await tab.evaluate(() => [...document.querySelectorAll('.ui-roster ~ .ui-plate')].map((plate) =>
+            [getComputedStyle(plate).position, getComputedStyle(plate, '::before').display])), look === 'next' ? [['static', 'none']] : [], 'printed');
+          assert.deepEqual(await tab.evaluate(() => [getComputedStyle(document.querySelector('tbody th') as Element).position,
+            getComputedStyle(document.querySelector('td[data-roster-cell]') as Element, '::before').content,
+            ...[...document.querySelectorAll('.roster-paint, .ui-roster-paint')].map((bar) => getComputedStyle(bar).display)]), ['static', 'none', 'none'], 'printed');
         } finally {
           await tab.close();
           page.close();

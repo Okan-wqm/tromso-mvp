@@ -26,7 +26,7 @@ class ShiftAssignmentForm(TabbedForm):
         fields = tab_fields(TABS)
         help_texts = {
             'shift': _('The shift the person starts on this day; none means planned off.'),
-            'note': _('A remark for the lead’s own planning; it is not shown in the log.'),
+            'note': _('A remark for the person and their leads: the person reads it on their schedule. It is not shown in the log.'),
         }
         widgets = {
             'day': DayInput(),

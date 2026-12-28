@@ -30,10 +30,12 @@ of the first round, REVIEW-1: never an earlier end without a question).
   daily mean measured in the `assumption_cap_days` (7) days before the gap of unmeasured days began (the cap does not
   run out inside a gap: it lifts only when a measurement says so), and not above the first day measured after the
   gap when there is one, in the same water: once the unit was moved to another system, what is measured there says
-  nothing of the days before (so a move holds no fish a past day had freed). The gap is followed back however long before the walk it began, within CAP_HORIZON_DAYS of
-  the walk's first day (a bound of the walk, never of today: REVIEW-2, N-1; nothing within it, nothing caps, and the
-  text says so); a projection at the assumed temperature is capped the same way (N-9). **0 °C when the species has no
-  assumed temperature.**
+  nothing of the days before (so a move holds no fish a past day had freed). The days after a move are capped by the
+  water the unit left and by the coldest of the last days measured in the system it came into, before it came too
+  (`system_cap`): a colder loop nobody measured since never counts as warm as the one before it. The gap is followed back
+  however long before the walk it began, within CAP_HORIZON_DAYS of the walk's first day (a bound of the walk, never of
+  today: REVIEW-2, N-1; nothing within it, nothing caps, and the text says so); a projection at the assumed temperature is
+  capped the same way (N-9). **0 °C when the species has no assumed temperature.**
 - A batch in several units that day takes the lowest unit's (a unit not closed yet makes the batch's day not closed).
   **A unit with nothing measured that day is one of them**: it counts as a day with nothing measured does, at the
   assumed temperature under the batch's cap and under its own (its own water, before the gap of ITS days without a
@@ -171,6 +173,15 @@ class Temperatures:
         """The first day after `day` the unit was moved to another system on, or None."""
         return next((each for each in self.moves.get(unit_id, ()) if each > day), None)
 
+    def moved_into(self, unit_id, day):
+        """[Tier] of the systems the unit was in on `day`, when it was moved on that day or before: what was measured in
+        them before it came is not among its own days (`BatchWater.system_cap`). None for a unit that was not."""
+        if not any(each <= day for each in self.moves.get(unit_id, ())):
+            return []
+        unit = self.by_id[unit_id]
+        spans = self.timelines[unit_id].between(start_of(day, unit), end_of(day, unit))
+        return [tier for tier in dict.fromkeys(map(_system_tier, spans)) if tier is not None]
+
     def _read(self, first, last, closings=()):
         """Reads the samples and the closed probe days of `first` to `last` (and of the EXPECTED_DAYS last closed days
         of `closings`, what says whether a probe is still expected): `samples` {(point id, day): mean}, `probes`
@@ -214,7 +225,15 @@ class Temperatures:
         answers a later question as long as it covers it: from its lowest day, and for a place whose newest day lies
         before `before` (an older one may be behind a newer). A place counts on the unit's days there alone
         (`_stays_of`): the day answered is no later than the last of them, where the caller looks again."""
-        stays = self.stays.get(unit_id, {})
+        return self._last_measured(self.stays.get(unit_id, {}), floor, before)
+
+    def last_measured_of(self, tier, floor, before):
+        """`last_measured` of one system's Tier, on any day, whichever units were in it then."""
+        return self._last_measured(dict.fromkeys(_places_of(tier), [(date.min, date.max)]), floor, before)
+
+    def _last_measured(self, stays, floor, before):
+        """The latest day from `floor` to the day before `before` measured at one of the places of `stays` ({place: [(first
+        day, last day)]}) on its days there (`last_measured_in`)."""
         places = list(stays)
         if self._newest is None or not self._covers(places, floor, before):
             self._newest = floor, before, self._newest_of_places(floor, before)
@@ -324,10 +343,18 @@ class Temperatures:
         began, never the one it was moved into. As `of`."""
         return self._day(unit_id, day, slice(1))
 
-    def _day(self, unit_id, day, systems=slice(None)):
+    def of_system(self, tier, day):
+        """What was measured on `day` in one system's Tier, whichever units were in it: as `of`."""
+        self._was_read(day)
+        return self._measured(tier.points, [target for target, _origin in tier.targets], day)
+
+    def _was_read(self, day):
         if not self.first <= day <= self.last:
             raise LookupError(f'The water of {day:%Y-%m-%d} was not read ({self.first:%Y-%m-%d} to '
                               f'{self.last:%Y-%m-%d}): an unread day is not an unmeasured one.')
+
+    def _day(self, unit_id, day, systems=slice(None)):
+        self._was_read(day)
         timeline = self.timelines.get(unit_id)
         if timeline is None:
             return None
@@ -345,8 +372,7 @@ class Temperatures:
         moved), NOT_CLOSED when either is not closed, else the lowest measured of the two, saying when one of them, or
         the time it was in none, had nothing measured (`partly`: BatchWater.day counts that part as such a day)."""
         systems = dict.fromkeys(map(_system_tier, spans))
-        found = [None if tier is None else self._measured(tier.points, [target for target, _origin in tier.targets], day)
-                 for tier in systems]
+        found = [None if tier is None else self.of_system(tier, day) for tier in systems]
         if any(each is NOT_CLOSED for each in found):
             return NOT_CLOSED
         measured = [each for each in found if each is not None]
@@ -570,7 +596,16 @@ class BatchWater:
                          partial(self.temperatures.moved_after, unit_id),
                          lambda each: _lowest([self.temperatures.as_left(unit_id, each)]))
 
-    def _cap(self, whose, day, floor, value, last_measured, moved_after, as_left):
+    def system_cap(self, tier, day, floor):
+        """What caps the assumed temperature of `day` for fish whose unit was moved into this system: the coldest daily mean
+        measured in the system before the gap of ITS days without a measurement (`_cap`), before the unit came too, as a
+        unit fish are moved into gives them its own (`unit_cap`). What is measured in it after the gap counts for the days
+        the unit is in it (`unit_cap`), never once it has left."""
+        def value(each):
+            return _lowest([self.temperatures.of_system(tier, each)]) if each >= floor else None
+        return self._cap(('system', tier, floor), day, floor, value, partial(self.temperatures.last_measured_of, tier))
+
+    def _cap(self, whose, day, floor, value, last_measured, moved_after=lambda _day: None, as_left=None):
         """The cap of `day` in the series of days `value` answers (None: nothing measured): the coldest daily mean
         measured in the cap's days (calendar days) before the gap of unmeasured days it lies in began, and the first day
         measured after the gap, the lower of them; None when neither is there. The gap is followed back as far as it
@@ -580,8 +615,8 @@ class BatchWater:
         every day of it has the same cap (N-4). A `day` that is measured itself (another unit of the batch was) joins
         the gaps beside it for its own cap, which is kept for that day alone: they are two gaps, and it ends one. The gap
         ends on the day of a move to another system (`moved_after`), whose own measurement counts for it only as the water
-        was left (`as_left`): what is measured after it is another water (FAC-1). What was measured before a move still
-        caps the days after it: the safe side."""
+        was left (`as_left`; without it nothing after the gap counts): what is measured after it is another water (FAC-1).
+        What was measured before a move still caps the days after it: the safe side."""
         caps = self._caps[whose]
         if day not in caps:
             first = day
@@ -602,7 +637,7 @@ class BatchWater:
             if before >= floor:
                 self.temperatures.extend(before - (self.cap_days - 1) * DAY)
             found = [value(before - back * DAY) for back in range(self.cap_days)]
-            if last + DAY <= self.today:
+            if as_left is not None and last + DAY <= self.today:
                 found.append(as_left(last + DAY) if last + DAY == moved else value(last + DAY))
             cap = min((each for each in found if each is not None), default=None)
             gap, last = (first, last) if value(day) is None else (day, day)
@@ -636,12 +671,14 @@ class BatchWater:
 
     def _assumed_day(self, batch_id, day, floor, unit_ids, measured=None):
         """What the fish in `unit_ids`, the batch's units nothing was measured in on `day`, count at: the species'
-        assumed temperature under the batch's cap, each of the units' own and what was `measured` in the others that
-        day; 0 °C when the species has none."""
+        assumed temperature under the batch's cap, each of the units' own, that of a system one of them was moved into and
+        what was `measured` in the others that day; 0 °C when the species has none."""
         assumed = self.assumed(batch_id)
         if assumed is None:
             return Counted(ZERO, NOTHING)
         caps = [self.cap(batch_id, day, floor), *(self.unit_cap(unit_id, day, floor) for unit_id in unit_ids),
+                *(self.system_cap(tier, day, floor) for unit_id in unit_ids
+                  for tier in self.temperatures.moved_into(unit_id, day)),
                 measured.value if measured is not None else None]
         cap = min((each for each in caps if each is not None), default=None)
         if cap is not None and cap < assumed:

@@ -4746,8 +4746,10 @@ corrected temperature or a backdated transfer changes it at once:
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the
     first day measured after the gap when there is one, in the same water (what is measured after the unit was moved to
-    another system says nothing of the days before the move). The cap does not run out inside a gap: it lifts only when a measurement
-    says so ("9 days without a measured water temperature are counted below the species' assumed temperature: at the
+    another system says nothing of the days before the move). The days after a move are capped by the water the unit left
+    **and** by the coldest of the last days measured in the system it came into, those before it came too: a cold loop
+    nobody measured since never counts as warm as the one before it. The cap does not run out inside a gap: it lifts only
+    when a measurement says so ("9 days without a measured water temperature are counted below the species' assumed temperature: at the
     coldest daily mean measured in the 7 days before their gap began, or the first day measured after it when that is
     colder."). A gap is followed back as far as it goes, however long before the walk it began (one sample, then weeks without
     one: the cap is that sample's day and the 7 before it), within a horizon of 365 days before the walk's first day

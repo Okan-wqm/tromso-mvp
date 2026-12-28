@@ -418,17 +418,19 @@ def _fish_of(points, measured_at):
     Their batches and units are locked first, as a stock operation locks them (farm.stock.services.lock_fish); a point of
     equipment holds no fish."""
     day = local_time(measured_at, points[0]).date()
-    units, batch_ids = lock_fish(units_reached(((point, None) for point in points), day, day), day)
+    units, batch_ids = lock_fish(units_reached(((point, None) for point in points), day), day)
     return batch_ids, dates.earliest_today(units.values())
 
 
-def units_reached(places, first, last):
-    """{unit id} whose fish a temperature at `places` ([(point or None, system or None)]) on the days `first` to `last`
-    counts for: a unit's point its unit's, a system's point or its own sensors those of every unit in the system on one of
-    those days, in it still or moved out since (farm/loops.py; FAC-1: a unit that came later does not read them). THE one
-    answer for the withdrawal guard of a sample, a corrected and a backfilled probe day and a probe moved over its closed
-    days: a backfill named for one tank writes the loop's days too, so its loop neighbours are asked about as well
-    (WAT-V2, 27.12.2026). A day more on either side, whatever the clock: a unit too many is only asked about."""
+def units_reached(places, first):
+    """{unit id} whose fish a temperature at `places` ([(point or None, system or None)]) on the day `first` or later
+    counts for: a unit's point its unit's, a system's point or its own sensors those of every unit in the system on that day
+    or since, in it still or moved out again (farm/loops.py; FAC-1). One that came later does not read that day, but the
+    days nobody measured in the system after it came count no more than what was measured there before
+    (farm/water/degree_days.py `system_cap`). THE one answer for the withdrawal guard of a sample, a corrected and a
+    backfilled probe day and a probe moved over its closed days: a backfill named for one tank writes the loop's days too,
+    so its loop neighbours are asked about as well (WAT-V2, 27.12.2026). A day more before, whatever the clock: a unit too
+    many is only asked about."""
     unit_ids, system_ids = set(), set()
     for point, system in places:
         if point is not None and point.unit_id:
@@ -436,8 +438,7 @@ def units_reached(places, first, last):
         elif system is not None or (point is not None and point.system_id):
             system_ids.add(system.pk if system is not None else point.system_id)
     # as stored: read as the person, a trial's tank on the loop was left out of the guard
-    since, until = (datetime.combine(day, time.min, tzinfo=UTC) for day in (first - DAY, last + 2 * DAY))
-    return unit_ids | loops.units_ever_in(system_ids, since, until)
+    return unit_ids | loops.units_ever_in(system_ids, datetime.combine(first - DAY, time.min, tzinfo=UTC))
 
 
 # ---- probe days: a temperature probe's closed days (farm.models.ProbeDay) --------------------------------------
@@ -774,7 +775,7 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
         return rows
 
     reached = {unit.pk for unit in units} | units_reached(
-        ((point, system) for _target, point, system, _clock in places), first, last)
+        ((point, system) for _target, point, system, _clock in places), first)
     return withdrawal.guarded_units(user, reached, first, write, seen=withdrawal_ack,
                                     record_of=lambda rows: rows[0])
 
@@ -814,6 +815,6 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
                     str(_('Mean (°C)')): [str(row.mean_c), str(made[0].mean_c) if made else None]}, label=str(row))
             return made[0] if made else None
 
-        reached = units_reached([(row.point, row.system)], row.day, row.day)
+        reached = units_reached([(row.point, row.system)], row.day)
         return withdrawal.guarded_units(user, reached, row.day, write, seen=withdrawal_ack,
                                         record_of=lambda _made: row)

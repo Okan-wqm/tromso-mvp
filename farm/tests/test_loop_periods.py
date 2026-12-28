@@ -150,14 +150,51 @@ class MoveNowTests(MovesTestCase):
             Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
         self.assertEqual(self.held()[0].accrual.counted, D(28))                 # 7 days at 4 °C, never at the 10 assumed
 
+    def test_the_unmeasured_days_after_a_move_count_no_more_than_the_new_loop_last_measured(self):
+        """Fish moved out of a warm loop into a cold one that was measured until the day before and never since: the water
+        they left said nothing of how cold theirs is now, so the days counted the 10 °C assumed, more than twice what the
+        program knew of the loop, and the fish were free too early."""
+        self.world('16', None)
+        for ago in (9, 8, 7, 6, 5):
+            self.temperature(self.b, ago, '4')
+        self.treat(self.medicine(degree_days=100), 8, 8)
+        with gate.opened('test: a move four days ago'):
+            unit = self.unit()
+            loops.move(unit, self.b.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=4))
+            Tank.all_objects.filter(pk=unit.pk).update(system=self.b)
+        # days 7, 6 and 5 at 16 °C, then the day of the move and the three after it at 4 °C
+        [held] = self.held()
+        self.assertEqual((held.accrual.counted, held.accrual.days['capped']), (D(3 * 16 + 4 * 4), 4))
+
+    def test_what_is_measured_in_a_loop_after_the_unit_left_it_says_nothing_of_its_days_there(self):
+        """Three days in a loop nobody measured, then back: a cold sample taken there since would hold fish the past days
+        had freed, and the guard of the sample does not ask about a unit that had left."""
+        self.world('8', None)
+        self.treat(self.medicine(degree_days=100), 8, 8)
+        with gate.opened('test: into the other loop six days ago, back three days ago'):
+            for system, ago in ((self.b, 6), (self.a, 3)):
+                unit = self.unit()
+                loops.move(unit, system.pk, zone_of(self.bergen), at=timezone.now() - timedelta(days=ago))
+                Tank.all_objects.filter(pk=unit.pk).update(system=system)
+        before = self.held()[0].accrual.counted
+        self.temperature(self.b, 1, '1')
+        self.assertEqual((before, self.held()[0].accrual.counted), (D(7 * 8), D(7 * 8)))
+
     def test_a_sample_of_the_old_loop_asks_about_the_fish_that_were_in_it_that_day(self):
         self.world('4', '16')
         self.treat(self.medicine(degree_days=33), 8, 8)
         self.move(self.b)
         old, new = ([(point_of(system), None)] for system in (self.a, self.b))
-        self.assertIn(self.t1.pk, water_services.units_reached(old, self.day(4), self.day(4)))
-        self.assertNotIn(self.t1.pk, water_services.units_reached(new, self.day(4), self.day(4)))
-        self.assertIn(self.t1.pk, water_services.units_reached(new, self.today, self.today))
+        self.assertIn(self.t1.pk, water_services.units_reached(old, self.day(4)))
+        self.assertIn(self.t1.pk, water_services.units_reached(new, self.today))
+        # one of the new loop before the unit came is not its water, but caps its unmeasured days there: asked about too
+        self.assertIn(self.t1.pk, water_services.units_reached(new, self.day(4)))
+        # and one of the old loop after it left is nothing to it
+        Tank.objects.filter(pk=self.t2.pk).update(system=self.a)
+        with sealing.system('test: a move eight days ago'), gate.opened('test: a move eight days ago'):
+            UnitSystemPeriod.objects.filter(unit=self.t1, system=self.a).update(valid_to=timezone.now() - timedelta(days=8))
+            UnitSystemPeriod.objects.filter(unit=self.t1, system=self.b).update(valid_from=timezone.now() - timedelta(days=8))
+        self.assertEqual(water_services.units_reached(old, self.day(4)), {self.t2.pk})
 
     def test_a_system_fish_lived_in_is_not_deleted_after_their_unit_left_it(self):
         self.world('4', '16')

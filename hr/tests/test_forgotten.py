@@ -376,6 +376,23 @@ class ClosingTests(ForgottenTestCase):
         self.open.refresh_from_db()
         self.assertEqual((self.open.clock_out, AuditLog.objects.count()), (None, before))
 
+    def test_the_form_says_when_the_reason_is_needed(self):
+        """A leader read "Note (optional)", saved the corrected time and was refused."""
+        self.client.force_login(self.lead)
+        before = ago(4)
+        entered = punch(self.in_a, at(4, day=before), at(5, day=before), via='entered', note='Forgot')
+        clocked = punch(self.in_a, at(6, day=before), at(7, day=before))
+        needed = 'Needed when you change a time: why it was corrected. It is not shown in the log.'
+        for url, required in ((reverse('hr:production_attendancerecord_create'), True),
+                              (reverse('hr:production_attendancerecord_edit', args=[entered.pk]), True),
+                              (reverse('hr:production_attendancerecord_edit', args=[clocked.pk]), False)):
+            for ui in ('classic', 'next'):
+                with self.subTest(url=url, ui=ui):
+                    page = self.client.get(url, {'ui': ui})
+                    note = page.context['form'].fields['note']
+                    self.assertEqual((note.required, note.help_text == needed), (required, not required))
+                    self.assertEqual(needed in page.content.decode(), not required)
+
     def test_a_correction_that_changes_a_time_the_person_clocked_needs_its_reason_too(self):
         """Not only a forgotten one: a time typed by hand is an entered time (the table's own rule), whoever clocked in."""
         done = punch(self.in_b, at(6), at(14))

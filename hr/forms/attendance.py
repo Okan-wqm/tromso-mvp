@@ -45,6 +45,13 @@ class AttendanceRecordForm(TabbedForm):
         employees = scope.team(user, realm=chosen_in) if user is not None else Employee.objects.none()
         self.fields['employee'].queryset = employees.select_related('user')
         self.fields['employee'].label_from_instance = lambda employee: employee.full_name
+        # a time entered by hand always has its reason (hr.services._note), so the field does not say "optional"; the person's
+        # own clocking needs one once a time is changed, and says so
+        note = self.fields['note']
+        if self.instance._state.adding or self.instance.via == AttendanceRecord.Via.ENTERED:
+            note.required, note.error_messages['required'] = True, _('Say why the time was entered by hand.')
+        else:
+            note.help_text = _('Needed when you change a time: why it was corrected. It is not shown in the log.')
         if not self.instance._state.adding and not self.is_bound:
             for name in ('clock_in', 'clock_out'):
                 moment = getattr(self.instance, name)

@@ -768,20 +768,24 @@ def _leave_today(leave_request):
 
 
 def past_correction(leave_request, today=None):
-    """The refusal of a correction to a leave whose last day lies more than the platform's correction window behind
-    today (core.platform, the platform owner's setting), or None."""
+    """The refusal of a correction to a leave settled more than the platform's correction window before today
+    (core.platform, the platform owner's setting), or None. A leave is settled on its last day, or on the day it was
+    granted when that came later: a sick leave typed in March for January is a mistake just made, and it can be put right."""
     today = today or _leave_today(leave_request)
     window = correction_window_days()
-    if (today - leave_request.last_day).days > window:
-        return ValidationError(_('This leave ended on %(day)s, more than %(days)s days ago: it can no longer be '
-                                 'corrected.') % {'day': date_format(leave_request.last_day), 'days': window})
+    settled = max(leave_request.last_day, timezone.localdate(leave_request.decided_at, zone_of(None))
+                  if leave_request.decided_at is not None else leave_request.last_day)
+    if (today - settled).days > window:
+        return ValidationError(_('This leave ended on %(day)s, and its end and its approval are both more than %(days)s days '
+                                 'ago: it can no longer be corrected.')
+                               % {'day': date_format(leave_request.last_day), 'days': window})
     return None
 
 
 def can_correct(user, leave_request, today=None, decider=None):
     """Whether `user` may shorten or cancel an approved request that has begun: a decider only, never the person (the
     days are history now; a lead or HR puts them right when the person came back early or never went), and only within
-    the correction window after its last day."""
+    the correction window (`past_correction`)."""
     return (leave_request.status == LeaveStatus.APPROVED and _decider(user, leave_request, decider)
             and past_correction(leave_request, today) is None)
 

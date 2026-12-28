@@ -12,6 +12,7 @@ from core.crud import Resource, filter_by
 from farm.models import Species
 from farm.models.species import with_linked_species
 
+from .. import services
 from ..forms import DocumentForm
 from ..models import Document, KnowledgeEntry, TextStatus, Topic
 from ..search import matching_pages, plain, search_documents
@@ -144,8 +145,22 @@ class DocumentResource(Resource):
         return values
 
     @classmethod
+    def edited(cls, request, record, write, seen):
+        """The entries that cite it are locked before it is: an edit of its file or reference takes their reviews back."""
+        services.lock_cited(record)
+        return write()
+
+    @classmethod
     def after_save(cls, request, document, created):
-        """Says what reading a new file gave: a scan, or a file that could not be read, is worth knowing at once."""
+        """Takes back the reviews of the entries that cite it when it became another source, and says so; says what reading
+        a new file gave: a scan, or a file that could not be read, is worth knowing at once."""
+        changed = getattr(document, 'source_changes', [])
+        returned = services.source_changed(request.user, document, changed) if changed else 0
+        if returned:
+            messages.warning(request, ngettext(
+                '%(count)d reviewed entry that cites it is a draft again, until it is reviewed anew.',
+                '%(count)d reviewed entries that cite it are drafts again, until they are reviewed anew.',
+                returned) % {'count': returned})
         if not getattr(document, 'text_read', False):
             return
         say = messages.success if document.text_status == TextStatus.EXTRACTED else messages.warning

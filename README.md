@@ -6051,8 +6051,17 @@ for people who may read the library) and the quote.
 reviewer is the person signed in and the time is now, never typed, and a database check keeps the status, the
 reviewer and the time together. The review is refused when the entry changed since the reviewer opened it (its
 version), and **Back to draft** undoes it. Editing the statement, topics, species or source of a reviewed entry
-takes it back to draft and says so, so a review always covers the words as they are. AI agents will act on
-reviewed entries only.
+takes it back to draft and says so, so a review always covers the words as they are. **So does a change of the
+document it cites**: another file (or none), other authors, another year or DOI take its reviewed entries back to draft in
+the same save (`knowledge.services.source_changed`), deleted ones too, each logged with the reason and what changed; the
+document's form says beforehand how many, and the review is refused when the document changed while the reviewer read it.
+A corrected title, journal, volume, pages or abstract does not, nor does filling in an empty year, author or DOI. AI agents
+will act on reviewed entries only.
+
+**The page and the quote are compared with the PDF** when an entry is saved (`knowledge/checking.py`), and what is not
+found there is said, never refused: a page is known by its place in the file, by the PDF's own label or by the pages of the
+reference; a quote by its letters, whatever its line breaks, hyphens and quotation marks, in parts where it says "…".
+Nothing is said of a document without text. An observation cannot be dated after today (the latest day of the sites' clocks).
 
 **Who may do what:** the areas Library and Knowledge entries (Company · Knowledge) with read, create, edit and
 delete; for entries, Edit also reviews. Reading the PDF and its text needs the Library's read.

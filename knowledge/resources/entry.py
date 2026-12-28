@@ -52,10 +52,11 @@ class KnowledgeEntryResource(Resource):
         blocks = [state]
         if cls.allows('change') and view.request.user.has_perm(cls.perm('change')):
             action = reverse('knowledge:entry_review', args=[entry.pk])
+            source = [('source_version', entry.document.version)] if entry.document_id else []
             if reviewed:
                 blocks.append(formpanels.post(action, words.BACK_TO_DRAFT, [('version', entry.version), ('status', 'draft')]))
             blocks += [formpanels.post(action, words.REVIEW_IT_AGAIN if reviewed else words.MARK_AS_REVIEWED,
-                                       [('version', entry.version), ('status', 'reviewed')], primary=True),
+                                       [('version', entry.version), ('status', 'reviewed'), *source], primary=True),
                        formpanels.help_text(words.REVIEWING_SAYS_THE_STATEMENT_AND_ITS)]
         return [formpanels.panel('review', words.REVIEW, blocks)]
 

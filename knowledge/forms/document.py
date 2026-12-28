@@ -1,11 +1,12 @@
 from django import forms
 from django.conf import settings
 from django.template.defaultfilters import filesizeformat
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 
 from core.crud import TabbedForm, tab_fields
 
-from ..models import Document
+from .. import citation
+from ..models import Document, EntryStatus
 from ..models.document import normalise_authors, normalise_doi
 
 DOCUMENT_FORM_TABS = [
@@ -91,9 +92,36 @@ class DocumentForm(TabbedForm):
         if not self.instance._state.adding:
             self.tab_help['file'] = self.instance.text_summary()
             say_deleted_species(self)
+            reviewed = self.instance.entries.filter(status=EntryStatus.REVIEWED).count()
+            if reviewed:
+                warning = ngettext(
+                    '%(count)d reviewed entry cites this document: a change of its file, authors, year or DOI makes it a '
+                    'draft again, until it is reviewed anew.',
+                    '%(count)d reviewed entries cite this document: a change of its file, authors, year or DOI makes them '
+                    'drafts again, until they are reviewed anew.', reviewed) % {'count': reviewed}
+                for tab in ('reference', 'file'):
+                    self.tab_help[tab] = f'{self.tab_help[tab]} {warning}' if self.tab_help.get(tab) else warning
 
     def clean_authors(self):
         return normalise_authors(self.cleaned_data['authors'])
 
     def clean_doi(self):
         return normalise_doi(self.cleaned_data['doi'])
+
+    def source_changes(self):
+        """The fields whose change makes the document another source than the one its entries were reviewed on: its file, and
+        the authors, the year and the DOI of its reference. Filling in one that was empty completes the reference and is no
+        such change, except a file: the entries' pages and quotes point into it."""
+        found = ['file'] if 'file' in self.changed_data else []
+        for name in ('authors', 'year', 'doi'):
+            stored, typed = (str(value or '') for value in (self.initial.get(name), self.cleaned_data.get(name)))
+            if name == 'authors':
+                stored, typed = ('\n'.join(citation.names(value)) for value in (stored, typed))
+            if stored and (stored.lower() != typed.lower() if name == 'doi' else stored != typed):
+                found.append(name)
+        return found
+
+    def save(self, commit=True):
+        if not self.instance._state.adding:
+            self.instance.source_changes = self.source_changes()    # DocumentResource.after_save takes the reviews back
+        return super().save(commit)

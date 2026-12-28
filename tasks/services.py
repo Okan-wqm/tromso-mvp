@@ -280,8 +280,11 @@ def materialise(series):
         if first > last:
             return []
         days = list(series.dates(first, last))
-        taken = set(Task.all_objects.filter(series=series, occurrence_date__in=days)
-                    .values_list('occurrence_date', flat=True))
+        # Every day taken, whoever saves the recurring task: one of its tasks moved to a place they do not see has its day
+        # all the same, and making the day again was refused by the unique key, a server error (12b-G11).
+        with sealing.system('the days of a recurring task that have their task already'):
+            taken = set(Task.all_objects.filter(series=series, occurrence_date__in=days)
+                        .values_list('occurrence_date', flat=True))
         people = list(read.readers().filter(pk__in=series.assignees.values('pk')))
         lines = list(series.checklist.values_list('text', flat=True))
         made = []

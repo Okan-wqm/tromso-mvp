@@ -143,6 +143,26 @@ class BookedUnderARoutineTests(BookedTestCase):
         self.assertNotIn('people who do not see them', self.book())
 
 
+class PlannedAgainTests(SealedPlaceTestCase):
+    def test_a_day_whose_task_was_moved_out_of_sight_is_not_made_again(self):
+        """12b-G11: the staff renames the routine after the lead moved one of its tasks into the trial: a server error."""
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        moved = Task.objects.get(series=series, occurrence_date=self.today + timedelta(days=2))
+        self.save(self.lead, reverse('tasks:task_edit', args=[moved.pk]), form_data(
+            title=moved.title, category='other', site=places.site_key(self.sealed_tank),
+            location=places.token(self.sealed_tank), due_date=moved.due_date.isoformat(), assignees=[self.lead.pk],
+            version=str(moved.version)))
+        page = self.save(self.staff, reverse('tasks:taskseries_edit', args=[series.pk]), series_data(
+            self.open_tank, title='Oxygen round, twice', starts_on=self.today.isoformat(), assignees=[self.staff.pk],
+            version=str(series.version)))
+        self.assertIn('Oxygen round, twice', page)
+        self.assertNotIn('XQZ', page)
+        with sealing.system('the test reads what was stored'):
+            days = list(Task.all_objects.filter(series=series).values_list('occurrence_date', flat=True))
+        self.assertEqual(len(days), len(set(days)))
+        self.assertEqual(len(days), 15)
+
+
 class ReachingTests(SealedPlaceTestCase):
     def test_records_everyone_sees_cost_no_question_per_person(self):
         for number in range(3):

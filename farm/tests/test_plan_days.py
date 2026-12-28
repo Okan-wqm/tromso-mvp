@@ -96,11 +96,14 @@ class PlannedInsideAWithdrawalTests(HarvestTestCase):
         return provider(WithdrawalBlock(self.batch, until, False, '', None))
 
     def offered(self):
-        """(the day Production plans offers, the batch plan's, the day the form opens on and its note)."""
+        """(the day Production plans' link offers, the batch plan's, the day the form opens on and its note). The links write
+        the day as an address does; the form reads it as a day (core.query.starting), which its box writes the page's way."""
         row = self.client.get(reverse('farm:productionplan_list')).context['objects'][0]
         part, = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk}).context['parts']
         form = self.client.get(row['plan_harvest_url']).context['form']
-        return row['prefill'].get('date'), part.row['prefill'].get('date'), form['date'].value(), form['date'].help_text
+        opened = form['date'].value()
+        self.assertTrue(opened is None or shown_date(opened) in str(form['date']), str(form['date']))
+        return row['prefill'].get('date'), part.row['prefill'].get('date'), opened and opened.isoformat(), form['date'].help_text
 
     def test_plan_harvest_offers_the_later_of_the_target_and_the_withdrawals_end(self):
         target, later = self.day(-9).isoformat(), self.day(-20)

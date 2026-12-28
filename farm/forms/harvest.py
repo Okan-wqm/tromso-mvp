@@ -53,7 +53,7 @@ class SlaughterFacilityForm(TabbedForm):
                           'Suppliers).'),
             'status': _('Active: harvests can go to it. Inactive: kept for the harvests that went there.'),
             'species': _('The species it takes. None ticked: it takes every species.'),
-            'capacity_tonnes_per_day': _('Round weight it can take a day, in tonnes.'),
+            'capacity_tonnes_per_day': _('Round weight it can take a day, in tonnes. A harvest plan of a day with more is warned, never refused.'),
         }
         widgets = {
             'name': forms.TextInput(attrs={'placeholder': _('e.g. Fjord Slakteri')}),

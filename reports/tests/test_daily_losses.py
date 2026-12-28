@@ -180,7 +180,7 @@ class EarlierPeriodsTests(JanuaryTestCase):
         self.assertNotIn('days', result.content)
         row, = result.content['units'].values()
         self.assertEqual([(loss['cause'], loss['fish']) for loss in row['losses']], [('dead', 10), ('dead', 3)])
-        services.submit(self.user, report, submitted_at=timezone.now(), channel='altinn', reference='AR-1',
+        services.submit(self.user, report, submitted_at=timezone.now(), channel='api', reference='AR-1',
                         version=report.version, content_sha256=previewed(report))
         report.refresh_from_db()
         frozen = report.snapshot.content
@@ -229,7 +229,7 @@ class PagesAndFilesTests(JanuaryTestCase):
     def test_it_is_filed_only_when_every_loss_is_placed_and_the_open_question_is_confirmed(self):
         def file(**fields):
             self.kept.refresh_from_db()
-            return services.submit(self.user, self.kept, submitted_at=timezone.now(), channel='altinn', reference='AR-1',
+            return services.submit(self.user, self.kept, submitted_at=timezone.now(), channel='api', reference='AR-1',
                                    version=self.kept.version, content_sha256=previewed(self.kept), **fields)
         with self.assertRaises(ValidationError) as caught:
             file()

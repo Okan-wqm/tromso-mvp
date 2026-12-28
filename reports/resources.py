@@ -374,7 +374,7 @@ class ReportResource(Resource):
                                                                        status__in=ASKED_AT_FILING))
             extras['submit_form'] = SubmitForm(initial={
                 'submitted_at': timezone.localtime(timezone.now(), periods.OSLO).replace(
-                    tzinfo=None, second=0, microsecond=0), 'version': report.version,
+                    tzinfo=None, second=0, microsecond=0), 'version': report.version, 'channel': report.info.way or None,
                 'content_sha256': extras['preview_hash']})
             extras['submit_url'] = reverse('reports:report_submit', args=[report.pk])
         if extras['can_correct']:

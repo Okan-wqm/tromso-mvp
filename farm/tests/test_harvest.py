@@ -1148,7 +1148,8 @@ class ForecastTests(HarvestTestCase):
         self.assertContains(self.client.get(growth), 'Today at the unit’s measured 10.0 °C, as the meal board feeds it.')
         page = self.client.get(reverse('farm:batch_plan'), {'batch': self.batch.pk, 'ui': 'next'}).content.decode()
         self.assertIn('10.0 °C, measured', props_of(page, 'list-page')['table']['rows'][0]['cells']['feed']['sub'])
-        WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
+        with withdrawal_gate.opened('test fixture: the sample grows old'):
+            WaterMeasurement.objects.update(measured_at=timezone.now() - timedelta(days=9))
         said = self.row()['forecast_said']['lines']
         self.assertTrue(any('(9 days old)' in line for line in said), said)
 

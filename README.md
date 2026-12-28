@@ -111,9 +111,14 @@ delete is a soft delete. Differences from the source:
   which decides the weeks of the lower spring limit (see Operations › Health).
 - The Reports tab has what the regulatory reports need of the site (see Production › Reports): its **organisation
   number** (the permit holder's, which owns the fish: nine digits, typed with or without spaces and stored as
-  digits, a database check; it replaces the source's free-text override), its **production form** (juveniles,
-  food fish or broodstock, which decides the reports it owes) and **reports from**, the day its reports are listed
-  as due from (the periods before were filed elsewhere).
+  digits, a database check; one whose first or last digit cannot be right is refused with the reason, `farm/organisation.py`, the
+  one rule for a Norwegian supplier's number too; one stored before that is kept, asked at the next edit, and keeps the site's
+  reports from being ready; it replaces the source's free-text override), its **production form** (juveniles,
+  food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
+  as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
+  (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
+  capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
+  person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
 
 ### Production departments (`/production-departments/`)
 
@@ -574,7 +579,8 @@ Differences from the source:
 - Code (required, 2 to 20 capital letters, digits, `-` and `_`), name (whatever its case) and
   organisation number are unique among live suppliers, as database constraints; a deleted supplier
   frees them and a restore from the admin re-checks them (SUP-03, SUP-13).
-- The organisation number is on the form, without spaces, in capital letters (SUP-10); the website is a
+- The organisation number is on the form, without spaces, in capital letters (SUP-10); a Norwegian one (written with NO or MVA,
+  or nine digits while the address names no other country) is asked with its check digit (LAW-24); the website is a
   URL, `https://` added when left out (SUP-21); the rating is 1 to 5 or none (SUP-17).
 - The address is flat columns, each once (SUP-12); payment terms are text (SUP-11).
 - Not ported: the free list of product names (the products are records of their own tabs, the feeds,
@@ -3892,7 +3898,9 @@ operation to the item in the same transaction; it is refused for a deleted or ca
 already, another kind of operation or other fish. Voiding that operation plans the item again with nothing to
 change. Planned against actual: the fish and kilos of the linked operation (a harvest's round kilos, a
 transfer's book kilos). Each open item shows the fast it asks of its unit ("Fasting before the harvest of 15 Nov
-2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day. A plan names fish that are in the
+2026: from 12 Nov 2026, 00:00 (72 h)") and a medicine withdrawal on its day, and a harvest is warned, on the list and when it is
+saved, when more is planned for its slaughter day than its facility takes a day, or when plans without kilos keep that from being
+known (XCK-12, `farm.harvest.read.day_loads`; never refused, and only the plans the reader may see are added up). A plan names fish that are in the
 unit, a day inside the backdating window at the earliest, and, for a harvest, an active facility that takes the
 species; a done item cannot be cancelled (void its operation first). Nothing requires a plan: a harvest is
 never refused for lacking one (the source's HRV-05).
@@ -4020,7 +4028,7 @@ last feeding's read of every feeding since the fish came in.
 to 6 letters or digits, stored in capitals, unique among live facilities; the format is the source's and is not
 verified with Mattilsynet), the operator (a supplier of the new category **Slaughter and processing**, which
 keeps that category while it operates a facility), address, municipality, coordinates (both or neither), the
-species it takes (none: every species), capacity in tonnes a day, active or inactive, notes. There is no
+species it takes (none: every species), capacity in tonnes a day (round weight; the harvest plan warns of a day with more), active or inactive, notes. There is no
 "default" facility (HRV-09): every harvest names its own (HRV-08). A facility harvests went to is not deleted
 ("1 harvest record still belongs to it. Set it inactive instead."), and a supplier named as a harvest's transport
 keeps its category and is not deleted either (`Supplier.delete_blockers` asks every SupplierLink, and a link from
@@ -5629,7 +5637,8 @@ deadline: notify now, and expect Mattilsynet to ask why", and the filing is reco
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
-browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
+browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (from its first day the site's line on the welfare notices' tab says who
+assesses it, by when, and that the notice is owed as soon as the second assessment leaves the cause unclear, LAW-13; no diagnosis, not closed:
 dyrehelseforskriften § 7 second paragraph; a welfare notice), from their records since the site's reports-from date until a notice of each is filed (a
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose
@@ -5675,7 +5684,9 @@ is asked at every filing, with the answer beside it, until the report is changed
 **Filed late.** Recording a filing stores the deadline and whether it came after it (the day in Oslo); the report and the list say
 "Filed 2 days after its deadline" and a notice owed at once is late 24 hours after it was found (12a-G4: the time typed on
 the notice or on the escape; with no time, the end of the next day in Oslo; an unexplained mortality from the day its notice is
-owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report's harvest weights are the round kilos weighed at
+owed): it is then marked Overdue wherever it is listed, while the pages go on saying "at once" and name no later day. **Said, not assumed:** the biomass report
+warns when the site held more than its permits allow (LAW-8: the month's end, the highest day from January 2027 on;
+`farm/stock/permitted.py`) or when that figure is not entered on the site, and files nothing of it; its harvest weights are the round kilos weighed at
 harvest, the only kilos the farm holds, and say so (`slaktetilstand` round): it never asks, so round kilos cannot be filed as gutted
 (audit F-086; gutted kilos come with the slaughter result, OUR-18); a cleaner-fish
 month with no feed recorded is a problem unless the person says none was given. The cleaner-fish file for the API has one row per
@@ -5692,7 +5703,8 @@ notices still follow the fish, and the lines of the Reports page say it is unver
 
 **Duties outside this system.** The operating plan (driftsplan, due 1 October each year for every sea site of food fish or broodstock, idle
 ones too) and the lice coordination plan (§ 4, before 1 October each year, sea sites with salmonids) are listed as due lines with a
-reminder on the Reports page and the company overview; you file them in Altinn and record here when and with what reference. The page
+reminder on the Reports page and the company overview; you file them where the authority takes them (the operating plan in Mattilsynet's
+solution in Altinn) and record here when and with what reference. The page
 *Duties outside this system* lists them and the others (the land broodstock report of 15 July, recapture, executed slaughter, the county
 governor's report, the cleaner-fish broodstock report) with their deadline, channel, whom they bind by production form, a link to the text
 and what is not verified. Nothing is sent and no form is built for them. They are counted from the first 1 October on or after the
@@ -5703,7 +5715,16 @@ the content hash and a link to the print page (the exact values to type, each fi
 carries the same hash. The recording posts that hash, and if the records changed meanwhile (a backdated record) it is refused
 with "review it again": what is frozen is exactly what was previewed.
 
-**Recording the filing** (Edit): when, through what (Altinn, the reporting API from another system, e-mail, telephone, other)
+**Where to file it** is on each report's page and its print, as its own authority says (`reports/kinds.py`, read again on
+2026-12-28; LAW-23): Mattilsynet's reports in Altinn or through its reporting API; the escape in the form on Fiskeridirektoratet's
+own site; the **monthly biomass through Fiskeridirektoratet's API only**: its form closed in June 2026, so nobody can file it by hand,
+and the page says to have the system or the service provider that has the access send the figures. The recording starts on that way,
+or on none while it is not known (a land site's yearly stock, a site taken into use or emptied), and a biomass report cannot be
+recorded as filed through a form from July 2026 on.
+
+**Notes** are kept with the report and shown last on its page, filed or not; no print, export or authority gets them (XCK-9).
+
+**Recording the filing** (Edit): when, through what (Altinn, the authority's own web form, the reporting API from another system, e-mail, telephone, other)
 and the receipt or reference (none for a call). In one transaction the report is locked, its version checked, its content computed
 and stored with its hashes, and the filing logged with the hash. A report that is not ready is refused, except a **notice given
 by telephone**, which is recorded as it was told, what was missing kept in the log entry. A database trigger keeps a filed report,

@@ -14,7 +14,7 @@ from core.models import AuditLog
 from . import compute, due, labels, periods
 from .kinds import BY_FACILITY, EVENTS
 from .models import (
-    ASKED_AT_FILING, NARRATIVE, WITHOUT_REFERENCE, Channel, DueClosure, OpenQuestion, OutsideDutyDone, Report,
+    ASKED_AT_FILING, FORMS, NARRATIVE, WITHOUT_REFERENCE, Channel, DueClosure, OpenQuestion, OutsideDutyDone, Report,
     ReportSnapshot,
 )
 
@@ -59,8 +59,8 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
            authority_id=''):
     """Records that `report` was filed (when, how, the receipt) and freezes its content as it is computed now: the content
     the person was shown, named by its hash (`content_sha256`, what the page and the print gave before the filing). Refused
-    for a stale form, a report already filed, one not ready (its problems), a time in the future or before it could be filed, a channel with a
-    receipt but none given, when the records now give another content than the one that was shown (a backdated
+    for a stale form, a report already filed, one not ready (its problems), a time in the future or before it could be filed, a form
+    the authority had closed, a channel with a receipt but none given, when the records now give another content than the one that was shown (a backdated
     record in between): the person looks again, and what is frozen is always what was previewed, or when the content rests
     on a question for the authority that is still open or was answered differently from what the report does (`acknowledged`: the numbers the person confirmed by hand), which is
     logged with the question's text."""
@@ -75,6 +75,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
         if submitted_at > timezone.now():
             raise ValidationError({'submitted_at': [_('The time cannot be in the future.')]})
         _not_before_it_could_be(current, submitted_at)
+        _not_through_a_closed_form(current, submitted_at, channel)
         if not reference.strip() and channel not in WITHOUT_REFERENCE:
             raise ValidationError({'reference': [_('Give the receipt or reference the authority gave.')]})
         # The fingerprint of the rows is taken before they are read: a record somebody else commits in between is then in the
@@ -143,6 +144,17 @@ def _not_before_it_could_be(report, submitted_at):
         raise ValidationError({'submitted_at': [said % {'day': formats.date_format(opens, 'DATE_FORMAT')}]})
     if report.corrects_id and submitted_at < report.corrects.submitted_at.replace(second=0, microsecond=0):
         raise ValidationError({'submitted_at': [_('A correction cannot have been filed before the report it corrects.')]})
+
+
+def _not_through_a_closed_form(report, submitted_at, channel):
+    """Refuses a filing through a form the authority had closed by that day (kinds.KindInfo.no_form_from): nobody can have
+    filed it there, and the report would be listed as filed while the authority has nothing."""
+    closed = report.info.no_form_from
+    if closed and channel in FORMS and periods.oslo_today(submitted_at) >= closed:
+        raise ValidationError({'channel': [_(
+            'The monthly biomass report cannot be filed by hand: Fiskeridirektoratet takes it through its API only since its '
+            'form closed in June 2026. Have the system or the service provider that has access to the API send it, then '
+            'record it here as “%(channel)s” with its receipt.') % {'channel': Channel.API.label}]})
 
 
 def close_due(user, *, kind, place, period, reason):

@@ -353,7 +353,11 @@ class BudgetTests(Fixtures, FeedingTestCase):
     #      second time for its forecasts).
     # 63 + 6 - 1 = 68, each once a page whatever its rows (review 1 of the production plan, M2). Never raised without a
     # review.
-    CEILING = 68
+    # 69 since the fish open plans take out are not counted after their day (11-G6, 2026-12-27):
+    #   +1 handling_plan_items: the open plans of the rows' fish, of any day (forecast._Leaving), read before the walk,
+    #      which is given the units their transports go to. The fasts' read of that table is the walk's own: its units
+    #      (where the fish came from too), from its first day, done plans with them; neither holds the other's rows.
+    CEILING = 69
 
     def setUp(self):
         super().setUp()

@@ -146,3 +146,21 @@ test('a menu over the panel takes Escape first, and a page that says something i
     await tab.close();
   });
 });
+
+test('closed, the phone\'s menu takes no focus; open, it has it', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/`);
+    const railed = (): Promise<boolean> => tab.evaluate(() => document.activeElement?.closest('.rail') != null);
+    for (let press = 0; press < 6; press += 1) {
+      await tab.keyboard.press('Tab');
+      assert.equal(await railed(), false, `${look}: Tab ${press + 1} went to a link of the closed menu, off the screen`);
+    }
+    await tab.click('[data-nav-open]');
+    assert.equal(await railed(), true, `${look}: the menu that opened has the focus`);
+    await tab.keyboard.press('Escape');
+    assert.equal(await tab.evaluate(() => document.activeElement?.hasAttribute('data-nav-open')), true, look);
+    await tab.waitForFunction(() => getComputedStyle(document.querySelector('.rail') as Element).visibility === 'hidden');
+    await tab.close();
+  });
+});

@@ -8,7 +8,7 @@ average is the sum of the units' averages divided by the number of units counted
 same. The limit is § 8's for the site's area and that week (farm/health/lice.py)."""
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import F, OuterRef, Q, Subquery, Sum, Window

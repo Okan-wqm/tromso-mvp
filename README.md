@@ -6123,7 +6123,8 @@ What works:
   formats (how a kind of device writes its messages: one object with a value per channel, or a list of named items;
   where the device time and the sequence number are, as JSON pointers; no time: the receive time, flagged), Devices (one
   topic each, at a site (the site of where it is placed), optionally the instrument of a piece of equipment; offline after three intervals without a
-  message), Channels (what a value measures, from the quantity catalogue `sensors/quantities.py`; a pH channel's pH
+  message; its State counts its messages since the ingest first heard it: taken, of those late and sent again, and
+  refused, `sensors.words.counts_said`), Channels (what a value measures, from the quantity catalogue `sensors/quantities.py`; a pH channel's pH
   scale, NBS unless set, its values put on the NBS scale where the water is read and the ones from before a change of
   scale used nowhere (Water chemistry, after the water-chemistry audit of 2026-11-19); where it is in the
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
@@ -6144,7 +6145,8 @@ What works:
   age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
   "Nothing measured here yet"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
-  person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
+  person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with; under its last time when it first came, and
+  who resolved it when), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
   or a person it was sent to).
 - **A probe that stops sending** (owner decision of 2026-11-20, the second review of the water-chemistry audit,
@@ -7287,6 +7289,10 @@ from which device, how late) is logged. The server side is built; the push trans
     after its `stale_after` with the alarm naming the stretch (`deploy/ci/stack.sh alarms`).
     `core.tests_deploy.WatchedServicesTests` holds every running service of the stack to the heartbeat's and the stack
     proof's lists. A server that tests a restore runs without it (`docs/ops/backup-and-restore.md`).
+- **The worker's failures are shown** (XCK-11): the worker panel on Alarms says how many of its last passes failed whole in
+  a row and the last error, and that it is over once a pass has finished since. The error is one line without secrets
+  or values (`alarms.watch.error_said`: every secret the settings hold, every address, sign-in, quoted value and key is
+  left out), cleaned when it is written and again when it is shown; the whole of it is in the worker's log.
 - **The dead man: the farm is told when the worker stops** (owner decision of 2026-11-15, item H; `alarms/watch.py`, one
   query). Every Alarms page (the alarms, snoozes, recipients, severity rules, deadbands, the sensors' alarm rules and
   events), the water page, the monitoring wall and the Sensors overview say "The alarms are NOT being checked since

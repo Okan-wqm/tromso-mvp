@@ -84,3 +84,39 @@ def ingest_said(connections, now=None):
             lines.append(gettext('Messages waiting in the ingest: %(count)s') % {'count': row.queue_depth})
         said[connection.pk] = (*chips[reason], lines)
     return said
+
+
+def counts_said(devices):
+    """{device id: [line]} of `devices`: what the ingest has counted of each one's messages since it first heard it
+    (DeviceState): taken, and of those late and sent again (a value at the newest one's own time: written once), and
+    refused (kept as dead letters)."""
+    from django.utils.translation import gettext
+
+    from farm.templatetags.stock import number
+
+    from .models import DeviceState
+    states = DeviceState.objects.in_bulk([device.pk for device in devices])
+
+    def lines(state):
+        if state is None:
+            return [gettext('No message yet')]
+        count = {name: number(getattr(state, f'{name}_total')) for name in ('accepted', 'late', 'ignored', 'dead')}
+        return [gettext('Messages taken: %(accepted)s (late: %(late)s, sent again: %(ignored)s)') % count,
+                gettext('Messages refused: %(dead)s') % count]
+    return {device.pk: lines(states.get(device.pk)) for device in devices}
+
+
+def letter_said(letter):
+    """The lines under a dead letter's last time: when it first came, and once resolved, who said so and when (nobody
+    named when that person's account is gone)."""
+    from django.utils.translation import gettext
+
+    from core.people import person_name
+
+    from .lists import moment
+    lines = [gettext('First %(when)s') % {'when': moment(letter.first_at)}]
+    if letter.resolved_at:
+        said = {'when': moment(letter.resolved_at)}
+        lines.append(gettext('Resolved by %(who)s, %(when)s') % {**said, 'who': person_name(letter.resolved_by)}
+                     if letter.resolved_by else gettext('Resolved %(when)s') % said)
+    return lines

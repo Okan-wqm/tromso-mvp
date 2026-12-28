@@ -21,5 +21,10 @@ def with_ingest(connections):
 
 
 @register.simple_tag
+def letter_said(letter):
+    return words.letter_said(letter)
+
+
+@register.simple_tag
 def fresh_for(channel):
     return words.fresh_for(channel)

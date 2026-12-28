@@ -42,7 +42,9 @@ SCREENS = {
         create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=no('read by the latest values (sensors/read.py)'),
         columns={'*': computed('the ingest service\'s memory of the channel, updated with every batch it writes')}),
     'DeviceState': Screen(
-        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=no('read by the device status (sensors/read.py)'),
+        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home, 'sensors:device_list'),
+        note='`last_seq` is shown in the database viewer only: it helps whoever looks for lost messages, and no rule reads '
+             'it.',
         columns={'*': computed('what the ingest service has seen of the device')}),
     'IngestStatus': Screen(
         create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home, kept_loss, 'sensors:connection_list'),

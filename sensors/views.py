@@ -406,7 +406,7 @@ def dead_letters(request):
     payload shown as text and as hex, escaped (it is whatever a device sent), its first DEAD_SHOWN bytes, the whole one
     a download. A person who may change them resolves one. Only those first bytes leave the database: a page of a
     hundred too-old letters would otherwise fetch up to 6.4 MB (REVIEW-impl-4 I6)."""
-    letters = (DeadLetter.objects.defer('payload').order_by('-last_at')
+    letters = (DeadLetter.objects.defer('payload').select_related('resolved_by').order_by('-last_at')
                .annotate(shown=Substr('payload', 1, DEAD_SHOWN, output_field=BinaryField()), stored=Length('payload')))
     reason = request.GET.get('reason', '')
     if reason in DeadReason.values:

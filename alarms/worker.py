@@ -385,7 +385,7 @@ class Worker:
     def _failed(self, error):
         try:
             self._status(heartbeat_at=Now(), consecutive_failures=F('consecutive_failures') + 1,
-                         last_error=_fit('last_error', f'{type(error).__name__}: {error}'))
+                         last_error=_fit('last_error', watch.error_said(f'{type(error).__name__}: {error}')))
         except Exception:
             logger.warning('The alarm worker %r could not write its failure on its row.', self.name, exc_info=True)
 

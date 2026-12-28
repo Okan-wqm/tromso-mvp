@@ -6,7 +6,7 @@ import { Button, Chip, LinkButton, List, ListItem, Notice, ServerForm } from '..
 
 interface Group { kind: string; count: number; records: string[]; title: string; note: string | null }
 export interface ConfirmDeleteProps {
-  action: string; cancel: string; cancelLabel: string; csrfToken: string; question: string; heading: string; submit: string;
+  action: string; cancel: string; cancelLabel: string; csrfToken: string; question: string; submit: string;
   blocked: { title: string; reasons: string[] } | null; groups: Group[]; canDelete: boolean; outcome: string;
   // what the confirmation posts back (core.confirmed.confirmation): a record changed since, or one that takes other
   // records along by now, is not deleted

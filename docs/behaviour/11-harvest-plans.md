@@ -71,7 +71,9 @@ logistics (config/navigation.py:215-218).
 - Cleaner fish are not harvested: their cull says so (farm/stock/services.py:1164-1166).
 - **Where they went**: the facility is required (active, taking the species); the transport supplier and the wellboat
   are optional; and whether the fish go to food: For food (the default), Destroyed or Ensilage, not for food
-  (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm).
+  (HarvestRecord.purpose, farm 0065; farm/forms/stock.py HarvestForm). Not for food, the dialog requires **why** (sorted
+  out at the slaughterhouse, or a cull reason; `loss_reason`, farm 0068): from January 2027 they are reported as a loss
+  with its cause. The Harvested list says it under where they went.
 - **The handling check** (chapter 7's shared check, kind harvest): the medicine withdrawal of every batch in the unit
   ("Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from about 29.12.2026."), and the fast of the
   harvest rule from the fish's last feeding; one box for every warning, carrying their fingerprint; going on is stored
@@ -145,7 +147,7 @@ recorded.
   29.12.2026. …", 11-G4). Recorded as **Destroyed, not for food**: asked first in one box, the withdrawal and the fast
   ("Fed on the day of the handling itself …"); ticked, it goes, its log entry critical. The plan is done (**100** fish, **5.8 kg**); TT-01 holds **380**.
 - **Harvested**: the 100 fish left the book at 55 g, **5.5 kg**; weighed **5.8**, **0.3 kg** more, 0.3 ÷ 5.5 =
-  **5.45 %** of the book.
+  **5.45 %** of the book. They were destroyed, so the list adds them up as **not for food**, apart from any harvest for food.
 - **Rights**: the operator's role reaches neither Harvested nor the harvest plan (403).
 - **Both looks and three languages**: Harvested, the harvest plan, the slaughter facilities, the production plans,
   TT-01's growth plan and the feed plan drawn with what the walk left on them, and their menu words, in English,

@@ -1322,6 +1322,10 @@ msgid "%(kind)s form sections"
 msgstr "Seksjoner i skjemaet: %(kind)s"
 
 #, python-format
+msgid "%(kind)s is not reported under “%(category)s”."
+msgstr "%(kind)s rapporteres ikke under «%(category)s»."
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s «%(record)s» er slettet: %(field)s settes ikke tilbake."
 
@@ -1577,6 +1581,14 @@ msgstr "%(name)s har ingen e-postadresse: legg til en først."
 msgid "%(name)s is inactive: an inactive person cannot sign in."
 msgstr "%(name)s er inaktiv: en inaktiv person kan ikke logge inn."
 
+#, python-format
+msgid "%(name)s per day"
+msgstr "%(name)s per dag"
+
+#, python-format
+msgid "%(name)s per day, scrolls sideways"
+msgstr "%(name)s per dag, rulles sidelengs"
+
 #. Translators: %(name)s is the kind of record, capitalised (e.g. Site); %(object)s is the
 #. record; %(reasons)s are sentences saying what is in the way.
 #, python-format
@@ -1675,6 +1687,14 @@ msgstr "%(person)s sluttet %(day)s."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(place)s, %(low)s"
+msgstr "%(place)s, %(low)s"
+
+#, python-format
+msgid "%(place)s, %(low)s to %(high)s"
+msgstr "%(place)s, %(low)s til %(high)s"
 
 #, python-format
 msgid "%(planned)s planned"
@@ -2342,6 +2362,10 @@ msgid "%(volume)s m³"
 msgstr "%(volume)s m³"
 
 #, python-format
+msgid "%(weighed)s not for food"
+msgstr "%(weighed)s ikke til mat"
+
+#, python-format
 msgid "%(weighed)s round weight, %(book)s in the book"
 msgstr "%(weighed)s rund vekt, %(book)s i beholdningen"
 
@@ -2962,6 +2986,13 @@ msgstr "En flom fra (alarmer)"
 
 msgid "A flow can be stated for an inlet or an outlet only."
 msgstr "En vannføring kan bare oppgis for et innløp eller et utløp."
+
+msgid ""
+"A gateway signs in to the broker with this name (a sensor credential has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"En gateway logger inn på brokeren med dette navnet (en sensorlegitimasjon har det): brokeren "
+"ville avvist en av de to. Velg et annet."
 
 msgid ""
 "A group has fewer than two replicates: its variation within the group cannot be told from the "
@@ -3817,6 +3848,16 @@ msgstr "En vaksinasjon gis med en vaksine."
 msgid "A vaccine is given as a vaccination, and a vaccination with a vaccine."
 msgstr "En vaksine gis som vaksinasjon, og en vaksinasjon med en vaksine."
 
+#, python-format
+msgid ""
+"A value is fresh for %(seconds)s seconds only, and this device’s next one may come after "
+"%(enough)s: values that arrive in time will show as “no recent data”, and an alarm on it will "
+"come and go. More heartbeats (3 is the usual) or a longer heartbeat avoid it."
+msgstr ""
+"En verdi er fersk i bare %(seconds)s sekunder, og enhetens neste kan komme etter %(enough)s: "
+"verdier som kommer i tide, vises som «ingen ferske data», og en alarm på dem vil komme og gå. "
+"Flere hjerteslag (3 er det vanlige) eller et lengre hjerteslag unngår det."
+
 msgid ""
 "A value is fresh while both its own time on the device and its arrival here are no older than its"
 " channel’s own number of heartbeats (3 unless the channel is set otherwise). A stale value is not"
@@ -3854,6 +3895,14 @@ msgid ""
 msgstr ""
 "En verdi som ventet hos brokeren, eller her på databasen, uten eget tidspunkt, er utdatert: den "
 "kom nå, men ingen vet når den ble målt."
+
+#, python-format
+msgid ""
+"A value will count as fresh for %(new)s (until now %(old)s): for that long after the last value "
+"nothing says “no recent data” and no alarm tells that new ones stopped."
+msgstr ""
+"En verdi vil regnes som fersk i %(new)s (til nå %(old)s): så lenge etter den siste verdien sier "
+"ingenting «ingen ferske data», og ingen alarm sier at det ikke kommer nye."
 
 msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "En advarsel eller en kritisk verdi utløser en alarm (Selskap › Alarmer)."
@@ -4321,6 +4370,9 @@ msgstr "Alle fiskegrupper"
 
 msgid "All categories"
 msgstr "Alle kategorier"
+
+msgid "All causes"
+msgstr "Alle årsaker"
 
 msgid "All conversations"
 msgstr "Alle samtaler"
@@ -4993,6 +5045,9 @@ msgstr "Som nitrogen. Et sett som leser NO₃⁻: del på 4,43."
 
 msgid "As the SPC names it, e.g. azamethiphos."
 msgstr "Slik preparatomtalen kaller det, f.eks. azametifos."
+
+msgid "As the authority writes it, e.g. “Infeksjonssykdommer”."
+msgstr "Slik myndighetene skriver det, for eksempel «Infeksjonssykdommer»."
 
 msgid "As the board"
 msgstr "Som panelet"
@@ -5910,6 +5965,12 @@ msgctxt "mortality"
 msgid "Cause"
 msgstr "Dødsårsak"
 
+msgid "Causes of loss"
+msgstr "Tapsårsaker"
+
+msgid "Causes reported under it"
+msgstr "Årsaker som rapporteres under den"
+
 msgid "Centrifugal pump"
 msgstr "Sentrifugalpumpe"
 
@@ -6701,6 +6762,13 @@ msgstr "Antall korrigert"
 msgid "Count adjustment"
 msgstr "Antallskorrigering"
 
+msgid ""
+"Count adjustments are in the days’ fish but in no loss: the authority names no category for fish "
+"found missing or found by a count (question T2)."
+msgstr ""
+"Antallskorrigeringer er med i dagenes fisk, men ikke i noe tap: myndighetene nevner ingen "
+"kategori for fisk som mangler eller blir funnet ved en telling (spørsmål T2)."
+
 #, python-format
 msgid "Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s."
 msgstr "Antallet korrigert: %(count)s færre fisk av %(batch)s i %(unit)s."
@@ -7018,6 +7086,14 @@ msgstr ""
 "Dager dekning: beholdningen på lokaliteten delt på kiloene fôret der per dag de siste 7 dagene, "
 "eller siden fôret først ble gitt der når det er senere."
 
+#, python-format
+msgid ""
+"Days of the month with an old average weight of %(batch)s in unit %(unit)s: %(days)d. It was last"
+" measured on %(date)s and cannot be projected from its feeding."
+msgstr ""
+"Dager i måneden med gammel snittvekt for %(batch)s i enhet %(unit)s: %(days)d. Den ble sist målt "
+"%(date)s og kan ikke anslås ut fra fôringen."
+
 msgid "Days planned in one go on the shift schedule"
 msgstr "Dager planlagt på én gang i vaktplanen"
 
@@ -7107,6 +7183,9 @@ msgstr ""
 
 msgid "Deffeyes chart, drawn"
 msgstr "Deffeyes-diagram, tegnet"
+
+msgid "Deficiency disease"
+msgstr "Mangelsykdom"
 
 msgid "Definition"
 msgstr "Definisjon"
@@ -7350,6 +7429,9 @@ msgstr "Diameter (m)"
 msgid "Died"
 msgstr "Død"
 
+msgid "Died by themselves (dødelighet)"
+msgstr "Døde av seg selv (dødelighet)"
+
 msgid "Diesel"
 msgstr "Diesel"
 
@@ -7382,6 +7464,9 @@ msgstr "Deaktivert"
 
 msgid "Discard the draft"
 msgstr "Forkast utkastet"
+
+msgid "Discarded"
+msgstr "Kassert"
 
 msgid "Discontinued"
 msgstr "Avviklet"
@@ -7507,6 +7592,10 @@ msgstr ""
 
 msgid "Draw"
 msgstr "Tegn"
+
+#, python-format
+msgid "Drawn: %(drawn)s. Also measured, not drawn: %(others)s."
+msgstr "Tegnet: %(drawn)s. Også målt, ikke tegnet: %(others)s."
 
 msgid "Drum diameter"
 msgstr "Trommeldiameter"
@@ -7756,6 +7845,9 @@ msgstr "Rediger enheten"
 msgid "Efficiency"
 msgstr "Virkningsgrad"
 
+msgid "Egg or fry mortality"
+msgstr "Rogn- eller yngeldødelighet"
+
 msgid "Eggs"
 msgstr "Rogn"
 
@@ -7810,6 +7902,9 @@ msgstr "Tom: alle avdelinger på lokaliteten. En avdeling må ligge på lokalite
 
 msgid "Empty: from now."
 msgstr "Tom: fra nå."
+
+msgid "Empty: not placed. A month with a loss of this cause is then not ready to file."
+msgstr "Tom: ikke plassert. En måned med tap av denne årsaken er da ikke klar til innsending."
 
 msgid "Empty: the alarms of every site."
 msgstr "Tom: alarmene på alle lokaliteter."
@@ -7961,6 +8056,9 @@ msgstr "%(date)s: rømming av %(fish)d fisk fra %(unit)s"
 #, python-format
 msgid "Escape recorded: %(count)s fish of %(batch)s from %(unit)s."
 msgstr "Rømming registrert: %(count)s fisk av %(batch)s fra %(unit)s."
+
+msgid "Escaped (rømming)"
+msgstr "Rømt (rømming)"
 
 msgid "Established"
 msgstr "Etablert"
@@ -8376,6 +8474,9 @@ msgstr "Faktorer"
 
 msgid "Failed"
 msgstr "Mislyktes"
+
+msgid "Failed adaptation"
+msgstr "Manglende tilpasning"
 
 msgid "Failed steps of the last pass"
 msgstr "Mislykkede trinn i siste gjennomgang"
@@ -8837,8 +8938,14 @@ msgstr "Det er fisk i enheten, så den kan ikke være %(status)s: flytt eller h�
 msgid "Fish arriving"
 msgstr "Fisk som kommer"
 
+msgid "Fish at the day’s end"
+msgstr "Fisk ved dagens slutt"
+
 msgid "Fish at the month’s end"
 msgstr "Fisk ved månedsslutt"
+
+msgid "Fish by species and year class"
+msgstr "Fisk per art og årsklasse"
 
 msgid "Fish dead"
 msgstr "Døde fisk"
@@ -9270,6 +9377,27 @@ msgstr "Fra 1 sekund til 1 døgn (86400 sekunder)."
 msgid "From 5 to 600 seconds."
 msgstr "Fra 5 til 600 sekunder."
 
+msgid ""
+"From Fiskeridirektoratet’s list of loss categories (tapskategorier), which its reporting "
+"interface gives only to a system with a Maskinporten login. Leave it empty until you have the "
+"list: nothing here guesses a code."
+msgstr ""
+"Fra Fiskeridirektoratets liste over tapskategorier, som rapporteringsgrensesnittet bare gir til "
+"et system med Maskinporten-innlogging. La feltet stå tomt til du har listen: ingenting her "
+"gjetter en kode."
+
+msgid ""
+"From January 2027 every loss is reported to Fiskeridirektoratet per day, under one of its "
+"categories (Mattilsynet, “Nye krav til rapportering av tap i oppdrett fra januar 2027”)."
+msgstr ""
+"Fra januar 2027 rapporteres hvert tap til Fiskeridirektoratet per dag, under en av kategoriene "
+"(Mattilsynet, «Nye krav til rapportering av tap i oppdrett fra januar 2027»)."
+
+msgid ""
+"From January 2027 every loss is reported to Fiskeridirektoratet with its cause: choose the one "
+"you know."
+msgstr "Fra januar 2027 rapporteres hvert tap til Fiskeridirektoratet med årsaken: velg den du vet."
+
 msgid "From a blocked or suspended supplier, accepted"
 msgstr "Fra en sperret eller suspendert leverandør, godtatt"
 
@@ -9278,6 +9406,9 @@ msgstr "Fra et saturometer (total løst gass)."
 
 msgid "From and to"
 msgstr "Fra og til"
+
+msgid "From another point, the backup or the system’s channel"
+msgstr "Fra et annet punkt, reserven eller systemets kanal"
 
 msgid "From end to end; each end is a half circle as wide as the tank."
 msgstr "Fra ende til ende; hver ende er en halvsirkel like bred som karet."
@@ -9723,6 +9854,12 @@ msgstr "Skjedde"
 msgid "Hardness (mg/L)"
 msgstr "Hardhet (mg/L)"
 
+msgid "Harmed by handling or a treatment"
+msgstr "Skadet av håndtering eller behandling"
+
+msgid "Harmed by the environment"
+msgstr "Skadet av miljøet"
+
 msgid "Harvest"
 msgstr "Høsting"
 
@@ -9767,8 +9904,27 @@ msgctxt "page"
 msgid "Harvested"
 msgstr "Høstet"
 
+#, python-format
+msgid ""
+"Harvested from %(units)s (%(days)s): %(fish)d fish that did not go to food, and the harvest does "
+"not say why: void it and record it again with the reason."
+msgstr ""
+"Høstet fra %(units)s (%(days)s): %(fish)d fisk som ikke gikk til mat, og høstingen sier ikke "
+"hvorfor: annuller den og registrer den på nytt med årsaken."
+
+#, python-format
+msgid ""
+"Harvested in the month and then destroyed or sent to ensilage: %(fish)d fish. They are reported "
+"as lost, not as harvested (question T3)."
+msgstr ""
+"Høstet i måneden og deretter destruert eller sendt til ensilasje: %(fish)d fisk. De rapporteres "
+"som tap, ikke som høstet (spørsmål T3)."
+
 msgid "Harvested out"
 msgstr "Høstet ut"
+
+msgid "Harvested, not for food, no reason given"
+msgstr "Høstet, ikke til mat, ingen årsak oppgitt"
 
 msgid "Harvesting"
 msgstr "Høsting"
@@ -9823,6 +9979,9 @@ msgstr "Frisk, før laksen håndteres"
 
 msgid "Healthy, no longer to be used"
 msgstr "Frisk, skal ikke brukes mer"
+
+msgid "Healthy, to stop an infection spreading"
+msgstr "Frisk, for å hindre smittespredning"
 
 msgid "Heart and skeletal muscle inflammation (HSMI)"
 msgstr "Hjerte- og skjelettmuskelbetennelse (HSMB)"
@@ -10416,6 +10575,9 @@ msgstr "Indekser"
 msgid "Indexes, scrolls sideways"
 msgstr "Indekser, rulles sidelengs"
 
+msgid "Infectious disease"
+msgstr "Infeksjonssykdom"
+
 msgid "Infectious haematopoietic necrosis (IHN)"
 msgstr "Infeksiøs hematopoetisk nekrose (IHN)"
 
@@ -10436,6 +10598,9 @@ msgstr "Injeksjon"
 
 msgid "Injured"
 msgstr "Skadet"
+
+msgid "Injury"
+msgstr "Skade"
 
 msgid "Inlet"
 msgstr "Innløp"
@@ -10605,6 +10770,9 @@ msgstr "Den er ikke klar: %(problems)s"
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Den er kilden til en veiing som ikke oppgir noen: den beholdes."
+
+msgid "It may count as fresh for that long"
+msgstr "Den kan regnes som fersk så lenge"
 
 #, python-format
 msgid "It operates %(count)d slaughter facility: keep “%(category)s” ticked."
@@ -10817,11 +10985,17 @@ msgstr "Bevart siden"
 msgid "Key"
 msgstr "Nøkkel"
 
+msgid "Killed (avliving)"
+msgstr "Avlivet (avliving)"
+
 msgid "Kind"
 msgstr "Type"
 
 msgid "Kind of alarm"
 msgstr "Alarmslag"
+
+msgid "Kind of loss"
+msgstr "Type tap"
 
 msgid "Kinds of report"
 msgstr "Rapporttyper"
@@ -11262,14 +11436,33 @@ msgstr "Lengdegrad"
 msgid "Longitude is required for a sea cage."
 msgstr "Lengdegrad er påkrevd for en merd."
 
+msgid "Loss categories"
+msgstr "Tapskategorier"
+
 msgid "Losses"
 msgstr "Tap"
+
+msgid "Losses of the month by the authority’s category"
+msgstr "Månedens tap per kategori hos myndighetene"
 
 msgid "Lost"
 msgstr "Tap"
 
+#, python-format
+msgid ""
+"Lost in %(units)s (%(days)s): %(fish)d fish with the cause “%(cause)s”, which has no category of "
+"the authority. Give the cause its category under Reports › Causes of loss, or correct the "
+"records."
+msgstr ""
+"Tapt i %(units)s (%(days)s): %(fish)d fisk med årsaken «%(cause)s», som ikke har noen kategori "
+"hos myndighetene. Gi årsaken en kategori under Rapporter › Tapsårsaker, eller rett "
+"registreringene."
+
 msgid "Lost since the installation"
 msgstr "Tapt siden installasjonen"
+
+msgid "Lost, without a category"
+msgstr "Tapt, uten kategori"
 
 msgid "Lot"
 msgstr "Parti"
@@ -12162,6 +12355,9 @@ msgstr "Ingen kalibreringer: verdiene lagres slik apparatet sender dem (etter en
 msgid "No cards yet. Use “Add unit” to add a row."
 msgstr "Ingen kort ennå. Bruk «Legg til enhet» for å legge til en rad."
 
+msgid "No category"
+msgstr "Ingen kategori"
+
 msgid "No changes match these filters."
 msgstr "Ingen endringer samsvarer med filtrene."
 
@@ -12191,6 +12387,17 @@ msgstr "Ingen kontroll"
 
 msgid "No checklist."
 msgstr "Ingen sjekkliste."
+
+#, python-format
+msgid ""
+"No code of the authority is entered for: %(categories)s (Reports › Loss categories). The "
+"authority’s form names the category; its reporting interface needs the code."
+msgstr ""
+"Ingen kode fra myndighetene er lagt inn for: %(categories)s (Rapporter › Tapskategorier). "
+"Skjemaet til myndighetene navngir kategorien; rapporteringsgrensesnittet trenger koden."
+
+msgid "No code yet"
+msgstr "Ingen kode ennå"
 
 msgid "No contacts yet. Use “Add contact” to add a row."
 msgstr "Ingen kontaktpersoner ennå. Bruk «Legg til kontaktperson» for å legge til en rad."
@@ -12347,6 +12554,9 @@ msgstr "Det er ingen fisk av %(batch)s i %(unit)s %(date)s."
 #, python-format
 msgid "No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the fish that are there."
 msgstr "Ingen fisk av %(batch)s er i %(unit)s den %(date)s: en ny telling korrigerer fisken som er der."
+
+msgid "No fish were lost."
+msgstr "Ingen fisk gikk tapt."
 
 msgid "No fish: nothing to dose."
 msgstr "Ingen fisk: ingenting å dosere."
@@ -12921,6 +13131,9 @@ msgstr "Ikke aktuell"
 msgid "Not filed: as the records give it now."
 msgstr "Ikke sendt inn: slik registreringene gir den nå."
 
+msgid "Not for food (destroyed or ensilage)"
+msgstr "Ikke til mat (destruert eller ensilasje)"
+
 msgid "Not found"
 msgstr "Ikke funnet"
 
@@ -13158,6 +13371,9 @@ msgstr[1] ""
 "Ingenting målt for denne fisken begrenser %(count)d dager som telles med den antatte "
 "temperaturen: ingenting ble målt for den fra %(from)s, %(days)d dager før den første dagen som "
 "telles, til starten av hullene."
+
+msgid "Nothing measured here yet"
+msgstr "Ingenting målt her ennå"
 
 msgid "Nothing needs attention"
 msgstr "Ingenting trenger oppfølging"
@@ -13469,6 +13685,9 @@ msgstr "Ett bestillingspunkt per vare."
 msgid "One reorder level per product."
 msgstr "Ett bestillingspunkt per produkt."
 
+msgid "One row per cause is made by the platform; it is changed, never added or deleted."
+msgstr "Plattformen lager én rad per årsak; den endres, legges aldri til eller slettes."
+
 msgid ""
 "One row per fish weight (g) with the water temperature (°C) expected then. Between two points the"
 " profile’s rule applies (smooth or a step); before the first point its temperature, after the "
@@ -13593,6 +13812,9 @@ msgstr "Bare dager som er over, kan etterfylles."
 msgid "Only deleted rows"
 msgstr "Bare slettede rader"
 
+msgid "Only fish that do not go to food have a reason why."
+msgstr "Bare fisk som ikke går til mat, har en årsak til det."
+
 msgid ""
 "Only for a filing through the reporting API: the id its answer gave. A correction of the report "
 "is sent to that id."
@@ -13605,6 +13827,13 @@ msgstr "Bare for en person uten konto."
 
 msgid "Only for another screen: its diagonal, between 10 and 150 inches."
 msgstr "Bare for en annen skjerm: diagonalen, mellom 10 og 150 tommer."
+
+msgid ""
+"Only for fish destroyed or sent to ensilage: from January 2027 they are reported as a loss, with "
+"this cause."
+msgstr ""
+"Bare for fisk som destrueres eller sendes til ensilasje: fra januar 2027 rapporteres de som tap, "
+"med denne årsaken."
 
 msgid "Only one contact can be the primary contact."
 msgstr "Bare én kontaktperson kan være hovedkontakt."
@@ -14508,6 +14737,9 @@ msgstr "Punkter"
 
 msgid "Points of equipment"
 msgstr "Punkter på utstyr"
+
+msgid "Poisoning"
+msgstr "Forgiftning"
 
 msgid "Polyester (PET)"
 msgstr "Polyester (PET)"
@@ -15841,6 +16073,9 @@ msgstr ""
 msgid "Say why the time was entered by hand."
 msgstr "Si hvorfor tiden ble lagt inn for hånd."
 
+msgid "Say why they do not go to food: they are reported as a loss with its cause."
+msgstr "Si hvorfor de ikke går til mat: de rapporteres som tap med årsaken."
+
 msgid "Say why when it is another reason, and only then."
 msgstr "Si hvorfor når det er en annen grunn, og bare da."
 
@@ -15925,6 +16160,9 @@ msgstr "Søk"
 msgid "Search %(plural)s"
 msgstr "Søk i %(plural)s"
 
+msgid "Search by category or reason"
+msgstr "Søk etter kategori eller begrunnelse"
+
 msgid "Search by channel or quantity"
 msgstr "Søk etter kanal eller parameter"
 
@@ -15984,6 +16222,9 @@ msgstr "Søk på navn, virkestoff, MT-nummer eller produsent"
 
 msgid "Search by name, username or email"
 msgstr "Søk etter navn, brukernavn eller e-post"
+
+msgid "Search by name, words or code"
+msgstr "Søk etter navn, ordlyd eller kode"
 
 msgid "Search by number, name or hypothesis"
 msgstr "Søk etter nummer, navn eller hypotese"
@@ -16565,6 +16806,9 @@ msgstr "Små fisk"
 msgid "Smolt"
 msgstr "Smolt"
 
+msgid "Smoltification"
+msgstr "Smoltifisering"
+
 msgid "Smooth between bands"
 msgstr "Jevnt mellom båndene"
 
@@ -16672,6 +16916,12 @@ msgstr "Noe gikk galt"
 msgid "Sort by %(name)s"
 msgstr "Sorter etter %(name)s"
 
+msgid "Sorted out at slaughter (utkast slakteri)"
+msgstr "Sortert ut ved slakting (utkast slakteri)"
+
+msgid "Sorted out at the slaughterhouse"
+msgstr "Sortert ut på slakteriet"
+
 msgid "Source"
 msgstr "Kilde"
 
@@ -16722,6 +16972,9 @@ msgstr "Arter og kapasitet"
 
 msgid "Species and fish weights can be added once the feed is created."
 msgstr "Arter og fiskevekter kan legges til når fôret er opprettet."
+
+msgid "Species and year class"
+msgstr "Art og årsklasse"
 
 msgid "Species it takes"
 msgstr "Arter det tar imot"
@@ -17200,6 +17453,9 @@ msgstr "Tabellseksjoner"
 msgid "Take from the store"
 msgstr "Ta ut fra lageret"
 
+msgid "Taken as samples"
+msgstr "Tatt ut som prøver"
+
 msgid "Taken for confidential work"
 msgstr "Tatt ut til konfidensielt arbeid"
 
@@ -17599,6 +17855,18 @@ msgstr ""
 "Artskoden i rapportene til myndighetene, tre store bokstaver, f.eks. SAL for laks. Rapportene "
 "sender denne koden, aldri deres egen kode."
 
+msgid "The authority’s category"
+msgstr "Myndighetenes kategori"
+
+msgid "The authority’s code"
+msgstr "Myndighetenes kode"
+
+msgid "The authority’s own words for what belongs to the category."
+msgstr "Myndighetenes egne ord for hva som hører til kategorien."
+
+msgid "The authority’s words or its answer that the choice rests on."
+msgstr "Myndighetenes ord eller svar som valget bygger på."
+
 msgid "The average depth of the water when the pond is full."
 msgstr "Gjennomsnittlig vanndybde når dammen er full."
 
@@ -17701,6 +17969,9 @@ msgstr ""
 msgid "The card’s frame: the unit, its state and why, the withdrawal. Always shown."
 msgstr "Kortets ramme: enheten, tilstanden og hvorfor, tilbakeholdelsen. Vises alltid."
 
+msgid "The categories the authority takes a loss under."
+msgstr "Kategoriene myndighetene tar imot et tap under."
+
 #, python-format
 msgid "The change cannot start before the current placement did (%(day)s)."
 msgstr "Endringen kan ikke starte før den gjeldende plasseringen gjorde det (%(day)s)."
@@ -17723,6 +17994,10 @@ msgstr "Kanalen er knyttet siden %(moment)s: en flytting starter etter det."
 
 msgid "The channel is not bound anywhere now."
 msgstr "Kanalen er ikke knyttet noe sted nå."
+
+#, python-format
+msgid "The channel was at %(place)s until %(moment)s: a move starts then or later."
+msgstr "Kanalen var ved %(place)s til %(moment)s: en flytting starter da eller senere."
 
 msgid "The channel was in maintenance."
 msgstr "Kanalen var under vedlikehold."
@@ -18248,6 +18523,14 @@ msgstr "Fisken i %(tank)s er ikke veid på dag 0: grunnlaget for fôrutnyttelsen
 
 #, python-format
 msgid ""
+"The fish of the planned harvest of %(unit)s on %(date)s did not go to food (destroyed or "
+"ensilage): it is not in this report; correct the notice if it was filed."
+msgstr ""
+"Fisken fra den planlagte slaktingen fra %(unit)s %(date)s gikk ikke til mat (destruert eller "
+"ensilasje): den er ikke med i denne rapporten; rett meldingen hvis den er sendt."
+
+#, python-format
+msgid ""
 "The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule "
 "asks for %(asked)s."
 msgstr ""
@@ -18321,6 +18604,13 @@ msgstr ""
 "Mottaket erstatter en enhetstid som ligger mer enn %(seconds)d s fram (kontraktens fremtidsavvik)"
 " med tiden verdien ble mottatt: verdiene forblir riktige, og en enhetsklokke som går foran når "
 "høyst advarselen «mer enn %(seconds)d s foran». %(levels)s nås bare av en klokke som går etter."
+
+msgid ""
+"The ingest service signs in to the broker with this name (a connection has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"Innhentingstjenesten logger inn på brokeren med dette navnet (en tilkobling har det): brokeren "
+"ville avvist en av de to. Velg et annet."
 
 msgid ""
 "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
@@ -18565,6 +18855,10 @@ msgid ""
 msgstr ""
 "Malene for overvåkingskort: et navn, kortets elementer som et oppsett og malen byttelenken viser."
 " Tre er innebygd og endres aldri."
+
+#, python-format
+msgid "The month is not over: the days after %(day)s are not in the report yet."
+msgstr "Måneden er ikke over: dagene etter %(day)s er ikke med i rapporten ennå."
 
 msgid "The most days in a row one person is planned. Default 6."
 msgstr "Flest dager på rad én person planlegges. Standard 6."
@@ -20179,6 +20473,12 @@ msgstr "Denne fiskegruppen har allerede en produksjonsplan."
 msgid "This batch has been voided."
 msgstr "Denne gruppen er annullert."
 
+msgid "This board was deleted, so no unit is shown."
+msgstr "Dette panelet er slettet, så ingen enhet vises."
+
+msgid "This cause has a row already."
+msgstr "Denne årsaken har allerede en rad."
+
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Denne kopien ble laget ved første trykk på knappen; ingenting mer ble laget."
 
@@ -20264,6 +20564,9 @@ msgstr "Dette er %(days)s dager %(kind)s i %(year)s, og %(left)s er igjen."
 
 msgid "This item already has a lot with this number."
 msgstr "Denne varen har allerede et parti med dette nummeret."
+
+msgid "This kind of loss has a category of this name already."
+msgstr "Denne typen tap har allerede en kategori med dette navnet."
 
 #, python-format
 msgid ""
@@ -20553,6 +20856,9 @@ msgstr "Kryss av for minst ett vannmiljø."
 msgid "Tick at least one weekday."
 msgstr "Kryss av minst én ukedag."
 
+msgid "Tick it only when that is meant. The activity log marks it as critical."
+msgstr "Kryss av bare når det er ment. Aktivitetsloggen merker det som kritisk."
+
 msgid "Tick it only when the amount is right, e.g. for fry that are fed more."
 msgstr "Kryss av bare når mengden er riktig, f.eks. for yngel som fôres mer."
 
@@ -20806,6 +21112,9 @@ msgstr "Tirsdag"
 
 msgid "Tuesday of the next week"
 msgstr "Tirsdag i neste uke"
+
+msgid "Tumour"
+msgstr "Svulst"
 
 msgid "Turbidity"
 msgstr "Turbiditet"
@@ -21510,6 +21819,9 @@ msgstr "Våtfôr (kg)"
 msgid "What"
 msgstr "Hva"
 
+msgid "What belongs to it"
+msgstr "Hva som hører til"
+
 msgid "What caused it, or what is thought to have."
 msgstr "Hva som forårsaket det, eller hva som antas å ha gjort det."
 
@@ -21968,6 +22280,12 @@ msgid ""
 msgstr ""
 "Hvorfor enheten har nåværende status, f.eks. «notskifte». Når statusen endres, slettes en årsak "
 "som står uendret."
+
+msgid "Why they do not go to food"
+msgstr "Hvorfor de ikke går til mat"
+
+msgid "Why this category"
+msgstr "Hvorfor denne kategorien"
 
 msgid "Why you export it"
 msgstr "Hvorfor du eksporterer"
@@ -22737,6 +23055,12 @@ msgstr "innhenting av sondedager"
 
 msgid "catch-ups of probe days"
 msgstr "innhentinger av sondedager"
+
+msgid "cause of loss"
+msgstr "tapsårsak"
+
+msgid "causes of loss"
+msgstr "tapsårsaker"
 
 #, python-format
 msgid "changed %(moment)s"
@@ -23620,6 +23944,12 @@ msgstr ""
 msgid "loop %(system)s, %(age)s ago"
 msgstr "kretsløp %(system)s, %(age)s siden"
 
+msgid "loss categories"
+msgstr "tapskategorier"
+
+msgid "loss category"
+msgstr "tapskategori"
+
 msgid "lot"
 msgstr "parti"
 
@@ -23760,6 +24090,9 @@ msgstr "ingen alkalitetsbånd"
 
 msgid "no alkalinity band for these fish"
 msgstr "ingen alkalitetsgrense for denne fisken"
+
+msgid "no category"
+msgstr "ingen kategori"
 
 #, python-format
 msgid "no cleaner fish held at %(site)s since %(date)s"
@@ -24908,6 +25241,10 @@ msgstr "Ω kalsitt og aragonitt"
 
 msgid "Ω: needs the calcium and a salinity of 5 to 44 ‰, the range of Mucci (1983)."
 msgstr "Ω: trenger kalsium og en salinitet på 5 til 44 ‰, området til Mucci (1983)."
+
+#, python-format
+msgid "“%(cause)s” is reported under it: give that cause another category first."
+msgstr "«%(cause)s» rapporteres under den: gi den årsaken en annen kategori først."
 
 #, python-format
 msgid "“%(experiment)s” started."

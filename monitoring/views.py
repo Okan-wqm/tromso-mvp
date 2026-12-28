@@ -27,7 +27,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from core import audit, navigation, ui
+from core import access, audit, navigation, ui
 from core.dates import company_zone
 from core.middleware import polls_are_use
 from core.crud import ENTRY_KEY, render_page
@@ -104,6 +104,7 @@ def _grid(request, params, board, now=None):
         'openers': openers,
         'band': band, 'modes': _modes(params, board), 'screen_mode': _screen(params, board) or read.SIMPLE,
         'chart_views': _chart_views(params, found),
+        'board_gone': bool(params.board) and board is None, 'may_boards': request.user.has_perm('monitoring.view_monitorboard'),
         'params': params, 'card_width': board.card_width if board is not None else CardWidth.AUTO,
         'computed_at': timezone.make_naive(now, company_zone()),     # naive: a template shows an aware one in UTC
         'shown': len(found), 'on_farm': farm,
@@ -362,7 +363,6 @@ PREVIEW_BYTES = 65536
 
 
 @require_POST
-@permission_required('monitoring.change_cardtemplate', raise_exception=True)
 def preview(request):
     """The designer's preview: {layout, unit, name?, state?, measure?} as JSON; answers {html, problems}. The layout is
     checked by the validator first, with the measure the form has now ([width, height] in card units: a fitted
@@ -370,7 +370,9 @@ def preview(request):
     and the same _card.html as the desk draws it for that one unit (a full-height template in the new look: the design's
     Big card, as on the desk), with the previewer's own rights. Nothing is written
     and nothing is logged. `state` forces the frame's state for a look at it; it is accepted here only, and the card
-    says it is a preview."""
+    says it is a preview. For who may add or change a template (the pages that show the designer); a person who may not
+    read the fish is told so instead of a card, which would call a full unit empty."""
+    access.require_any(request.user, services.ADD, services.CHANGE)
     if len(request.body) > PREVIEW_BYTES:
         return JsonResponse({'error': 'too large'}, status=413)
     try:
@@ -391,6 +393,9 @@ def preview(request):
     found = [problem.as_data() for problem in problems]
     if any(problem.severity == validate.ERROR for problem in problems):
         return JsonResponse({'html': '', 'problems': found})
+    if read.STOCK not in read.sections_for(request.user):
+        return JsonResponse({'html': render_to_string('monitoring/_card_hidden.html', {'section': read.LABELS[read.STOCK]}, request),
+                             'problems': found})
     name = str(asked.get('name') or '').strip()[:100] or _('New template')
     chosen = resolve.Resolved(SimpleNamespace(pk='', shown_name=name, expanded_id=None, measure=measure),
                               validate.upgrade(layout), resolve.PREVIEW)

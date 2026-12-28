@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
@@ -6,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditedModel
 
-from .credential import USERNAME
+from .credential import USERNAME, Credential
 
 PORT_MIN, PORT_MAX = 1, 65535
 KEEPALIVE_MIN, KEEPALIVE_MAX = 5, 600
@@ -72,3 +73,10 @@ class Connection(AuditedModel):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        if self.username and Credential.objects.filter(username__iexact=self.username).exists():
+            raise ValidationError({'username': _(
+                'A gateway signs in to the broker with this name (a sensor credential has it): the broker would refuse '
+                'one of the two. Choose another.')})

@@ -639,7 +639,12 @@ for the own hatchery's fish and the farm's catch; bought fish say it, which a cl
 and its batch number, strain, year class, name, expected harvest, notes, and the units the fish go into, whose
 fish must add up to the fish arriving); mortality (fish, cause, the weighed kilos if known); cull (fish,
 reason: a cleaner fish's are the six causes of Mattilsynet's cleaner-fish report, a production fish's the
-others, each batch offered its own); a sampling
+others, each batch offered its own; none is chosen beforehand). **The causes name every case the authority asks for from
+1 January 2027** (LAW-1, farm 0068; `MortalityCause`, `PRODUCTION_CULL_REASONS`): a mortality also has infectious disease
+("Disease" does not say whether it was one), injury, poisoning, egg or fry mortality, smoltification, failed adaptation, deficiency disease and tumour; a cull also infectious disease, injured, harmed by
+handling or a treatment, harmed by the environment, healthy to stop an infection spreading, smoltification, failed
+adaptation, deficiency disease, tumour and taken as samples; a cause recorded before keeps its value and its name, and
+both dialogs say why the cause is asked: nobody can find it out when the report is due. Then a sampling
 weigh-in (fish weighed and their weight together, or a measured average); transfer / split (to one or
 several units, a reason); grading (per size class a unit, fish and measured average, and the average of
 the fish that stay); harvest (fish and their round kilos as weighed, the slaughter facility, the transport and
@@ -652,7 +657,7 @@ escape from several units is recorded for each); **count correction** (REVIEW-06
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
 correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, survival and
-mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error", fish
+mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error" (from January 2027 it is in the day's fish and in no loss, question T2), fish
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
 the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
 an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
@@ -1426,7 +1431,7 @@ board is refused) and one activity-log entry. Tables `monitor_boards` and `monit
 hold is a constraint (the name, the modes, the refresh range, one card per unit and board). A board holds only live units: the
 form offers live units, and a unit that is deleted keeps its row (a configuration, not history), its card hidden by the live join
 and back when the unit is restored; saving the list drops the row. There is no position: cards go in the farm's one order. A
-board is deleted and restored like any record (nothing depends on it). Its **Wall screen** tab says which screen the board is shown on (a
+board is deleted and restored like any record (nothing depends on it); a wall that still shows a deleted board says so. Its **Wall screen** tab says which screen the board is shown on (a
 standard screen: 24″, 27″, 32″, 34″ and 49″ monitors, 55″ and 65″ TVs, or another screen with its diagonal typed) and
 from how far it is read (0.5 to 20 m; the owner's presets 1, 2, 3, 5 m in the help) (frontend-redesign CONSENSUS §9). With
 both, a wall of fitted cards never sets its type smaller than can be read from there: a state's word subtends at least
@@ -1699,8 +1704,9 @@ system, system type, species, kind (none: every unit); the list is in the ladder
 cannot be deleted or narrowed. Role matrix areas **Card templates** and **Card template rules** (after Handling rules);
 reading Monitoring needs neither, and a reader of cards without them cannot open the designer. A template saved writes an
 activity-log entry, so every wall's change token moves. The designer's **preview** (`POST /card-templates/preview/`, JSON `{layout,
-unit, name, state}`, the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
-draws the same card the wall would for that one unit with the previewer's own rights, marked `data-preview`; it writes and
+unit, name, state}`, the add or the change right, at most 64 KB) checks the layout first (an error draws nothing and is listed), then
+draws the same card the wall would for that one unit with the previewer's own rights (one who may not
+read the fish is told so and sees no card), marked `data-preview`; it writes and
 logs nothing, and `state` (a forced state for a look at it) is accepted there only.
 
 **The frame says more** (owner decision 4: a unit in maintenance, cleaning or quarantine rolls up as before): the unit's status
@@ -2217,7 +2223,8 @@ bounds hold 10 digits, 4 of them decimals, so a conductivity's limit fits:
 | `phosphate_p_mg_l` | Phosphate (mg/L PO₄ as P) | 2 | 0 … 100 | 7 days |
 
 "Fresh" is the seeded default of Setup › Reference data › Water freshness, the user's rows (`farm/water/freshness.py`);
-a live value is fresh for its channel's heartbeats instead. **A worked-out value is never fresher than its oldest
+a live value is fresh for its channel's heartbeats instead. A row made longer is asked first with one box and logged as
+critical, never refused (9-G3; `farm/forms/freshness.py`, the channel's form too). **A worked-out value is never fresher than its oldest
 input** (the coordinator's decision of 2026-11-26). Each worked-out parameter declares the measured values it is worked
 out from (`farm/water/parameters.py` `inputs`; the NH₃-N and the NH₄-N: the TAN, the pH, the temperature and the
 salinity), and it stops being fresh at the first moment one of them does (`freshness.derived_until`), never later than
@@ -3775,7 +3782,9 @@ plan it fulfilled and a badge when a handling warning was acknowledged. Filters 
 production department, unit, batch, species, facility, from and to, and "Show voided" (struck through with
 the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
 book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
-difference). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
+difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
+kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one
+place it is asked, the reports to the authorities read it too). Everything is computed on read (`farm/harvest/read.py`): the totals from one fold of the live harvests the
 filters choose (`summary`), the page cut in the database and only its 50 rows built with their records, plans and
 acknowledgements (`harvests`; the data-layering audit, L-12).
 
@@ -3963,7 +3972,12 @@ unknown one) a harvest for food is refused before the box is asked, whatever is 
 for food: Not suitable for harvest — medicine withdrawal of B-2026-001: harvest from 25.11.2026. Choose "Destroyed" or
 "Ensilage" as where the fish go, or harvest them for food once the withdrawal has ended." A harvest not for food goes
 ahead past the box, stored and logged as critical, as every harvest inside a withdrawal did before; the Harvested list
-says it beside the facility in both looks. The blocks are the check's, worked out as the system (the registry's
+says it beside the facility in both looks. **A harvest not for food says why** (`HarvestRecord.loss_reason`, farm 0068:
+sorted out at the slaughterhouse, or one of a production fish's cull reasons; the dialog requires it, "Other" needs
+notes, fish for food have none, held by the database): from January 2027 the authority counts those fish as a loss with
+its cause. Fish sorted out of a harvest for food are recorded as a harvest of their own, Destroyed or Ensilage, "Sorted
+out at the slaughterhouse". A harvest recorded before it was asked has none: the monthly report says so, nobody guesses
+it. The blocks are the check's, worked out as the system (the registry's
 provider reads every unit), and the refusal names the held batches and their ends as every page does, never the
 treatment, the medicine or confidential work. A withdrawal's words are `farm.health.withdrawal.describe`'s alone
 (every registry block is the provider's, and the guard's warnings and the Treatments page call it), and they say what
@@ -5395,7 +5409,7 @@ says its zone.
 | Sea lice (lakselusforskriften § 10) | a sea site, an ISO week | Tuesday of the next week |
 | Smolt (akvakulturdriftsforskriften § 58) | a juvenile site, a month | the 7th of the next month |
 | Cleaner fish (§ 44, § 3 h) | every sea site, whatever its permit, a month in which it held cleaner fish | the 7th of the next month |
-| Monthly biomass (§ 44; Fiskeridirektoratet's form is to be confirmed) | a sea site of food fish or broodstock, a month | the 7th of the next month |
+| Monthly biomass (§ 44; Fiskeridirektoratet's form is to be confirmed), from January 2027 with the losses and the fish of every day | a sea site of food fish or broodstock, a month | the 7th of the next month (January 2027: 7 February 2027) |
 | Planned slaughter (restkontrollforskriften § 9a) | a slaughter facility, a week | Thursday 24:00 before, or when the fish start fasting if earlier |
 | A land site's yearly stock, a site taken into use, a site emptied (§ 44a) | a food-fish or broodstock site on land, and a hatchery of cleaner-fish juveniles (§ 3 i) | 7 January, when it happens |
 | Escape (§ 38), disease (dyrehelseforskriften § 7), welfare (§ 14) | a notice, started by a person from the escape or the health event | at once |
@@ -5407,7 +5421,8 @@ with its deadline and an **Overdue** mark. A site that holds fish and has no rep
 a salmonid) is listed as "Not set up for reports" with what is missing and a link to its form, never hidden. Planned slaughters
 are owed per facility and week from the first week the site reports, and the duty arises from the harvest, planned or done
 (restkontrollforskriften § 9a): a plan item that is not cancelled (still open or already recorded as a harvest) and a harvest
-recorded with no plan at all each owe their week, and a week that has passed stays owed, with its deadline and an Overdue
+recorded with no plan at all each owe their week (not one whose fish were destroyed or sent to ensilage: nothing of it is slaughtered
+to be eaten), and a week that has passed stays owed, with its deadline and an Overdue
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
@@ -5503,18 +5518,44 @@ the records now, and say which.
   reads what decides whether a cage was due a count: its earlier counts and the harvest plans (audit F-206).
 - *Smolt*: per tank and species that held fish, its number, species, the fish and average weight at the month's end (a tank
   emptied in the month reports the fish just before, less those moved to another tank of the site, which are in that tank's
-  count), and the fish dead, culled and moved out of the site, deliveries included. A tank that held two species one after the
+  count), and the fish dead, culled (with those harvested but destroyed or ensiled) and moved out of the site, deliveries included. A tank that held two species one after the
   other is listed once for each, with a warning.
 - *Cleaner fish*: per unit, species and origin the fish at the end of the month before, those stocked and moved in, those taken out
   by the six causes, dead and moved out, the month's count adjustments netted (an escape and a recount up in one month are
   warned about, so the netting does not hide the escape), and the dry and wet feed of the cleaner fish.
 - *Monthly biomass*: per production unit the fish stocked, the stock and its biomass at the month's end with how it was worked out
-  (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest, the live fish moved to another
-  site, the losses by cause and the feed; the day the site was left fallow. Broodstock at sea is warned that the season it was put
+  (the last weighing, the feeding projection where feed was credited since it, or the last weighing marked stale), the harvest for food, the live fish moved to another
+  site, the losses by cause and the feed; the day the site was left fallow. Fish harvested but destroyed or sent to ensilage are
+  lost ("Discarded", the form's *utkast*), never harvested, with a warning and question T3 (HRP-3). Broodstock at sea is warned that the season it was put
   out in and the permit it is reported for (§ 44 second paragraph) have no field yet.
+- *Monthly biomass from January 2027* (LAW-1; `DAILY_LOSSES_FROM` in `reports/kinds.py`, `reports/compute/daily.py`): instead of
+  the month's losses by cause, **every day** of the month per unit and cohort (species and year class): the fish at the day's end,
+  their average weight in whole grams (the month-end rule applied to that day) and the fish lost, each under the authority's
+  category of its recorded cause. See **Losses from January 2027** below. A period before it keeps the form it had, and a filed
+  report stays as it was filed.
 - *Planned slaughter*: per locality, species and weekday the whole kilos of the week's planned harvests to the facility (a
-  cancelled one is left out), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
+  cancelled one is left out, and one whose fish were destroyed or sent to ensilage is left out with a warning), filed by the company that operates the slaughterhouse (its nine-digit organisation number from
   Purchasing › Suppliers), never by a farm whose fish it slaughters.
+
+**Losses from January 2027** (LAW-1). Mattilsynet's page "Nye krav til rapportering av tap i oppdrett fra januar 2027" (reviewed
+09.11.2026, read 26.12.2026) asks for every loss per day, production unit and cohort, as one of four kinds (*dødelighet*, *avliving*,
+*rømming*, *utkast slakteri*) with its cause. What the system does with it:
+- **The cause is recorded on the day.** The mortality and cull dialogs hold every case the page names, and a harvest that does not go to
+  food says why.
+- **Production › Reports › Loss categories** (`reports.LossCategory`): the page's thirteen categories with its own words. *The authority's
+  code* is an empty field: the list is Fiskeridirektoratet's, behind a login, so the farm fills it in from there; the system invents none.
+- **Production › Reports › Causes of loss** (`reports.LossPlacement`): one row per cause recorded here and the category it is reported
+  under, with why. It is filled in only where the page itself names the case. The rest (Unknown, Stress, Disease, Grading, ...) is
+  **Not placed**, and a report with fish lost to such a cause is not ready until a person has placed it: it is never guessed. Changing a
+  row changes the drafts and shows a filed report as computed by another rule; what was filed stays.
+- **The days are the ledger's.** One fold of the month (`reports.compute.stock.each_day`) gives what `farm.stock.read.stock_on` gives for
+  each day, and the tests hold the two together on random histories. A count adjustment (a recount, fish found missing when a unit
+  was emptied) is in the day's fish and in no loss: it is shown and warned about (question T2), since the page names no category for it.
+- **Not ready** also when the month is not over, a batch has no year class or a harvest not for food does not say why. A weight not
+  measured in the last 30 days that cannot be projected is marked on its days and said once per batch and unit.
+- **Exports.** The CSV gives the days with the field names of Fiskeridirektoratet's reporting interface (`tap` and `beholdning`). No JSON
+  is offered: the interface needs its own category and species codes, and the farm's Maskinporten access; nothing is sent.
+- Open questions T1 to T6 of the register say what the page leaves unanswered.
 
 **`manage.py check_reports`** checks every report from scratch (a filed one has its content and the content its hash, a draft has
 none, a correction corrects a filed report of the same key, a notice is of its event's site); the tests run it after their writes.
@@ -5835,12 +5876,13 @@ What works:
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
-  limit bands for a person who may read the water, the channel's newest value with its freshness, whether the drawn
+  limit bands for a person who may read the water, the place's value now with its freshness (below), whether the drawn
   values come from the live demo's channels ("Simulated values", `sensors/demo.py` `demo_channels`), and with
   `compare=<place>` and `compare_quantity` a second chart read on exactly the same window; each bucket's sum adds its
   rows in time order, so the same chart and CSV are the same on every read), Live values (every channel listened to, its last value at its quantity's decimals, the water parameter's
   own, as the water pages say it: `sensors/templatetags/sensors.py` `measured`, also the alarm thresholds and peaks; its
-  age, fresh or stale, where it is bound),
+  age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
+  "Nothing measured here yet"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
   person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
@@ -6098,7 +6140,17 @@ the device.
   minutes (windows up to 10 hours at 600 buckets), the five-minute rollup up to an hour (up to 12.5 days), the hour
   rollup up to a day, and the site's local days from the hours (a day the clocks go back has 25 hours)
   (`read.tier_of`); a window's edge or a move inside a bucket is read from the raw readings for that part only
-  (`read.parts_of`). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
+  (`read.parts_of`). **A reading belongs to where the probe was at its time, and a place has one order of its probes**:
+  its tier (a unit's own points, then its system), the point (the middle first), primary before backup
+  (`read.order_of`). In each hour (five minutes on the finer tiers) the first probe in that order with a clean reading
+  speaks, every stay of it is merged, and the buckets drawn are made of those hours (`read.place_rows`, the one
+  statement the charts, their CSV, the Deffeyes trail and the alarms' salted-water history read), so a day in which a
+  probe was replaced, lifted or died keeps every reading of the rest of it. Values on two pH scales are never one mean.
+  A bucket that holds a reading of a backup, another point or the system is marked; what another place measured beside
+  the line is said under the chart with its lowest and highest ("Drawn: Middle. Also measured, not drawn: Bottom drain,
+  4.0 mg/L to 4.2 mg/L."), since a unit is judged by the worst fresh value of its places. "Now" is of the probe bound
+  there now, and only a value it took there (`read.now_of`). Within one hour a later probe does not fill the minutes
+  after the first one stopped: those are shaded as "No value" (a finer window draws them). Each rollup is real time, refreshes over the last 75 days (every five minutes, every hour), is
   compressed after 90 days and kept for ever; a daily job refreshes both over everything before those 75 days, so no
   reading stays out of a rollup for more than a day. A day with no change there costs it nothing (35 ms); a write
   there costs the whole time span the write touched, for every channel: the rollups log the span of a transaction's
@@ -6142,6 +6194,10 @@ the device.
   multi-row `INSERT ... ON CONFLICT` that met a compressed chunk; 2.32.1, the release everything runs on now, keeps
   them (`sensors/tests/test_timescale.py` pins it), and one row per statement stays the ingest's rule. Nothing in the
   application deletes readings.
+- A channel whose values would be fresh for longer than they were and than its quantity's default (its heartbeat, three
+  times) is asked first with one box and logged as critical, never refused; one fresh for less than two of its device's
+  intervals, or than its heartbeat and one interval, is saved and said: messages that come in time would show as "no
+  recent data". A gap of a chart is counted from the freshness and one interval of the device.
 - A value is fresh while both its device time and its receipt are within the channel's freshness (its fresh heartbeats): a
   gateway replaying an old backlog delivers values received now but measured long ago, which are not fresh. Of a value
   that waited at the broker without a device time nobody knows how old it is: it does not count as new, on the Sensors
@@ -6178,11 +6234,14 @@ the device.
 - `manage.py sensor_broker_sync [--passwd PATH] [--acl PATH] [--extra OPS_LINES] [--check]` writes Mosquitto's files from
   the credentials and devices (atomic replace; by default into `SENSORS_BROKER_AUTH_DIR`, `.sensors/broker-auth`), then
   `docker compose kill -s HUP mosquitto` makes the broker read them. Replacing a credential's secret (Credentials, Replace the secret)
-  shows the new secret once; the broker takes it at the next sync.
+  shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
+  a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
+  before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
-  or the system, a simulator credential with its secret shown once); it is idempotent, touches only what it made (found
+  or the system, a simulator credential with its secret shown once); a place with a probe of the farm's own is left out and
+  said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
@@ -9269,6 +9328,7 @@ runs the server:
 | `/research/experiments/` | Research › Experiments; `?view=mine` or `templates`, `new/`, `<id>/` the form, `<id>/view/` the read page, `<id>/design/` saves the design, `<id>/places/` places or randomises the tanks, `<id>/start/` the Start dialog, `<id>/copy/` the copy dialog, `<id>/release/<placement>/` and `<id>/replace/<placement>/` release or replace a tank of a running experiment, `<id>/team/` saves the team, `<id>/delete/` |
 | `/reports/` | Production › Reports › Regulatory reports: a tab for every kind (`?kind=`) with where it stands for each site, what is due, the filed reports whose records changed, the reports and notices; `site=`, `status=` filter, `new/?kind=&site=&period=2026-W45` (or `&facility=`, `&health_event=`, `&escape=`) starts one |
 | `/reports/<id>/view/`, `<id>/`, `<id>/delete/` | A report's page (the figures as filed, or as the records give them now, and the differences), its form, discarding a draft; `<id>/treatments/`, `resistance/`, `sensitivity/`, `units/` save the answers of its kind |
+| `/loss-categories/`, `/loss-causes/` | Production › Reports › Loss categories (`new/`, `<id>/`, `<id>/delete/`) and Causes of loss (`<id>/`: one row per cause, only edited) |
 | `/reports/<id>/submit/`, `correct/`, `export.<csv or json>`, `print/` | Records the filing (POST); starts a correction (POST); the exports; the printable page |
 | `/messages/` | Communication › Messages: the person's conversations |
 | `/messages/<id>/` | A conversation (`?before=<message>`: the messages before one); `post/` sends, `new/?after=<message>` is its poll |
@@ -9389,7 +9449,7 @@ under the wrong kind, fails.
   superuser, which a developer's machine and the scripts' and tests' throwaway databases are and a farm's server is not
   (its app and owner roles are no superusers), so a process started with `DEBUG` on and pointed at a farm's database is
   stopped as well (each command still has its own check besides: a confirmed database name, a flag, the seed's marker).
-  `sensors_demo_setup --remove` logs every row it takes away.
+  `sensors_demo_setup` logs every row it makes, and with `--remove` every row it takes away.
 - **stack**: the go-live stack's synthetic data (`deploy/ci/stack.sh`), written as a farm's server writes (the app
   role, `DEBUG` off, through the services) so that the backup, the restore and the point-in-time restore are proven on
   the product's own rows. No development tool: the stack is the production stack, not a developer's database, and the

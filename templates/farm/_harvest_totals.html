@@ -8,7 +8,7 @@
     <tbody>
       {% for total in totals %}
       <tr>
-        <th scope="row">{{ total.label }}</th>
+        <th scope="row">{{ total.label }}{% if not total.for_food %}<span class="row-sub">{{ fw.not_for_food }}</span>{% endif %}</th>
         <td class="num">{{ total.harvests }}</td>
         <td class="num">{{ total.fish|fish }}</td>
         <td class="num">{{ total.weighed_kg|kilos }}</td>

@@ -3898,6 +3898,7 @@
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lice_reason.py",
+        "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_opening_balance.py",
@@ -3923,6 +3924,7 @@
         "farm/tests/test_treatment_paperwork.py",
         "farm/tests/test_treatment_source.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_points.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
@@ -3950,6 +3952,7 @@
         "reports/tests/test_api_call.py",
         "reports/tests/test_duties.py",
         "reports/tests/test_gaps789.py",
+        "reports/tests/test_loss_categories.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_questions.py",
@@ -4000,6 +4003,7 @@
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_freshness_asks.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_ph_scale.py",
@@ -14238,6 +14242,7 @@
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_links.py",
+        "reports/tests/test_not_for_food.py",
         "reports/tests/test_pages.py",
         "reports/tests/test_probe_review.py",
         "reports/tests/test_slaughter_duty.py",
@@ -14704,11 +14709,49 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "loss_reason",
+          "field": "loss_reason",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "slaughter_reject",
+            "small_size",
+            "deformed",
+            "sick",
+            "infection",
+            "injured",
+            "treatment_harm",
+            "environment",
+            "infection_control",
+            "smoltification",
+            "failed_adaptation",
+            "deficiency",
+            "tumour",
+            "sampling",
+            "poor_growth",
+            "grading",
+            "quality",
+            "other"
+          ],
+          "link": null,
+          "on_form": [
+            "HarvestForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
         {
           "name": "chk_harvest_records_purpose",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_harvest_records_loss_reason",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -14795,7 +14838,8 @@
             "facility": "",
             "transport": "",
             "vessel": "",
-            "purpose": ""
+            "purpose": "",
+            "loss_reason": ""
           }
         }
       ],
@@ -14815,7 +14859,9 @@
         "core/tests_workspaces.py",
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_withdrawal_words.py",
+        "reports/tests/test_not_for_food.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_review.py",
         "experiments/tests/test_withdrawal_words_stored.py"
@@ -17937,6 +17983,7 @@
         "experiments/tests/test_review.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_templates_db.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_alarms.py",
@@ -19708,6 +19755,7 @@
         "reports/tests/test_duties.py",
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
+        "reports/tests/test_migration_losses.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_pages_next.py",
         "reports/tests/test_research.py",
@@ -19736,10 +19784,12 @@
         "experiments/tests/test_sealing_schema.py",
         "experiments/tests/test_start.py",
         "experiments/tests/world.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_templates_db.py",
         "sensors/tests/__init__.py",
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
@@ -21411,7 +21461,8 @@
             "facility": "",
             "transport": "",
             "vessel": "",
-            "purpose": ""
+            "purpose": "",
+            "loss_reason": ""
           }
         },
         {
@@ -21487,6 +21538,7 @@
         "farm/tests/test_escape_delivery.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
+        "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_second_approval_said_first.py",
@@ -21497,6 +21549,7 @@
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "reports/tests/test_cleaner.py",
+        "reports/tests/test_daily_losses.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_change_token.py",
         "experiments/tests/test_oversee.py",
@@ -21975,7 +22028,8 @@
             "facility": "",
             "transport": "",
             "vessel": "",
-            "purpose": ""
+            "purpose": "",
+            "loss_reason": ""
           }
         },
         {
@@ -26350,6 +26404,7 @@
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_loss_causes.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_treatment_paperwork.py",
@@ -26629,6 +26684,7 @@
         "farm/tests/story_ch04_05.py",
         "farm/tests/test_derived_fresh.py",
         "farm/tests/test_phosphate.py",
+        "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_ionic_inputs.py",
         "alarms/tests/test_freshness.py"
       ]
@@ -27055,6 +27111,7 @@
         "monitoring/tests/test_big.py",
         "monitoring/tests/test_extras.py",
         "monitoring/tests/test_going_in.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_small.py",
         "sensors/tests/test_chart_data.py",
         "sensors/tests/test_water_history.py",
@@ -38596,6 +38653,7 @@
         "monitoring/tests/test_golden.py",
         "monitoring/tests/test_next_pages.py",
         "monitoring/tests/test_resolve.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_shell.py",
         "monitoring/tests/test_small.py",
         "monitoring/tests/test_templates_db.py"
@@ -39360,6 +39418,7 @@
         "monitoring/tests/test_load.py",
         "monitoring/tests/test_render.py",
         "monitoring/tests/test_resolve.py",
+        "monitoring/tests/test_said.py",
         "monitoring/tests/test_template_pages.py",
         "monitoring/tests/test_templates_db.py"
       ]
@@ -40086,6 +40145,562 @@
     },
     {
       "app": "reports",
+      "model": "LossCategory",
+      "table": "regulatory_loss_categories",
+      "description": "A category the authority takes a loss under, from its code list (\"tapskategorier\"): its kind, its name and the words that say what belongs to it, as the authority writes them, and its code.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "kind",
+          "field": "kind",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "mortality",
+            "cull",
+            "escape",
+            "reject"
+          ],
+          "link": null,
+          "on_form": [
+            "LossCategoryForm › Category"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "name",
+          "field": "name",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LossCategoryForm › Category"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "words",
+          "field": "words",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LossCategoryForm › Category"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "official_code",
+          "field": "official_code",
+          "type": "varchar(50)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LossCategoryForm › Category"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_loss_categories_live",
+          "kind": "unique",
+          "fields": [
+            "kind",
+            "name"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_loss_categories_kind",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "loss categories tab",
+              "url_names": [
+                "reports:losscategory_create"
+              ],
+              "routes": [
+                "/loss-categories/new/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "loss categories tab",
+              "url_names": [
+                "reports:losscategory_edit"
+              ],
+              "routes": [
+                "/loss-categories/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "loss categories tab",
+              "url_names": [
+                "reports:losscategory_delete"
+              ],
+              "routes": [
+                "/loss-categories/<uuid:pk>/delete/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "loss categories tab",
+              "url_names": [
+                "reports:losscategory_list"
+              ],
+              "routes": [
+                "/loss-categories/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "LossCategoryForm",
+          "module": "reports.forms",
+          "fields": {
+            "kind": "Category",
+            "name": "Category",
+            "words": "Category",
+            "official_code": "Category",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "Reports",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_workspaces.py",
+        "reports/tests/test_daily_losses.py",
+        "reports/tests/test_loss_categories.py",
+        "reports/tests/test_migration_losses.py"
+      ]
+    },
+    {
+      "app": "reports",
+      "model": "LossPlacement",
+      "table": "regulatory_loss_placements",
+      "description": "A cause recorded here (the reason of a mortality, a cull, a harvest not for food or a count adjustment) and the authority's category it is reported under: one row per cause, seeded, changed only.",
+      "columns": [
+        {
+          "name": "id",
+          "field": "id",
+          "type": "uuid",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "primary key"
+        },
+        {
+          "name": "created_at",
+          "field": "created_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_at",
+          "field": "updated_at",
+          "type": "timestamp with time zone",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "created_by_id",
+          "field": "created_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "updated_by_id",
+          "field": "updated_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "version",
+          "field": "version",
+          "type": "integer",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "is_deleted",
+          "field": "is_deleted",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_at",
+          "field": "deleted_at",
+          "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "deleted_by_id",
+          "field": "deleted_by",
+          "type": "integer",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "auth_user",
+            "model": "auth.User",
+            "on_delete": "SET_NULL"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "author, time, version or delete mark"
+        },
+        {
+          "name": "kind",
+          "field": "kind",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "mortality",
+            "cull",
+            "harvest",
+            "adjustment"
+          ],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "the kind of ledger line the cause is recorded on (0015)"
+        },
+        {
+          "name": "cause",
+          "field": "cause",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "the cause, one row each (0015)"
+        },
+        {
+          "name": "category_id",
+          "field": "category",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "regulatory_loss_categories",
+            "model": "reports.LossCategory",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "LossPlacementForm › Category"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "basis",
+          "field": "basis",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "LossPlacementForm › Category"
+          ],
+          "how": "form",
+          "why": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "uq_loss_placements_live",
+          "kind": "unique",
+          "fields": [
+            "kind",
+            "cause"
+          ],
+          "conditional": true
+        },
+        {
+          "name": "chk_loss_placements_kind",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        }
+      ],
+      "screens": {
+        "create": {
+          "status": "none",
+          "paths": [],
+          "why": "the migrations make one row per cause (0015)"
+        },
+        "edit": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "causes of loss tab",
+              "url_names": [
+                "reports:lossplacement_edit"
+              ],
+              "routes": [
+                "/loss-causes/<uuid:pk>/"
+              ]
+            }
+          ],
+          "why": ""
+        },
+        "delete": {
+          "status": "none",
+          "paths": [],
+          "why": "there is one row per cause; one without a category is “not placed”"
+        },
+        "read": {
+          "status": "paths",
+          "paths": [
+            {
+              "how": "tab",
+              "label": "causes of loss tab",
+              "url_names": [
+                "reports:lossplacement_list"
+              ],
+              "routes": [
+                "/loss-causes/"
+              ]
+            }
+          ],
+          "why": ""
+        }
+      },
+      "note": "",
+      "forms": [
+        {
+          "form": "LossPlacementForm",
+          "module": "reports.forms",
+          "fields": {
+            "category": "Category",
+            "basis": "Category",
+            "version": ""
+          }
+        }
+      ],
+      "delete_kind": "soft delete through the delete plan",
+      "soft_delete": true,
+      "restore": {
+        "status": "admin",
+        "why": "the Restore action in the admin (platform admin)"
+      },
+      "viewer": {
+        "section": "Reports",
+        "masked": [],
+        "left_out": false
+      },
+      "tests": [
+        "core/tests_workspaces.py",
+        "reports/tests/test_daily_losses.py",
+        "reports/tests/test_loss_categories.py",
+        "reports/tests/test_migration_losses.py"
+      ]
+    },
+    {
+      "app": "reports",
       "model": "OpenQuestion",
       "table": "regulatory_open_questions",
       "description": "A question only the authority can answer, on which a rule of a report rests (docs/regulatory-reports.md, section 7): the owner's work list for Mattilsynet, Fiskeridirektoratet or the county.",
@@ -40450,6 +41065,8 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "reports/tests/test_ack.py",
+        "reports/tests/test_daily_losses.py",
+        "reports/tests/test_migration_losses.py",
         "reports/tests/test_questions.py"
       ]
     },
@@ -42435,6 +43052,7 @@
         "reports/tests/test_compute.py",
         "reports/tests/test_count_correction.py",
         "reports/tests/test_cross_review.py",
+        "reports/tests/test_daily_losses.py",
         "reports/tests/test_deadline.py",
         "reports/tests/test_delivery.py",
         "reports/tests/test_due.py",
@@ -42442,6 +43060,8 @@
         "reports/tests/test_labels.py",
         "reports/tests/test_lice.py",
         "reports/tests/test_links.py",
+        "reports/tests/test_migration_losses.py",
+        "reports/tests/test_not_for_food.py",
         "reports/tests/test_notices.py",
         "reports/tests/test_opening_balance.py",
         "reports/tests/test_outside_to_the_reader.py",
@@ -43511,11 +44131,13 @@
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
         "sensors/tests/test_alarms.py",
+        "sensors/tests/test_binding_words.py",
         "sensors/tests/test_bindings.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_history.py",
         "sensors/tests/test_pages_next.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "alarms/tests/test_migration_place.py"
       ]
@@ -44473,9 +45095,11 @@
         "sensors/tests/test_contract.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
+        "sensors/tests/test_freshness_asks.py",
         "sensors/tests/test_pages.py",
         "sensors/tests/test_pages_next.py",
         "sensors/tests/test_ph_scale.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_replay.py",
         "sensors/tests/test_schema.py",
@@ -44699,6 +45323,7 @@
         "sensors/tests/test_history.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_ph_scale.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
         "alarms/tests/test_clock.py",
@@ -45110,6 +45735,7 @@
         "core/test_world.py",
         "core/tests_workspaces.py",
         "sensors/tests/__init__.py",
+        "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
@@ -45521,6 +46147,7 @@
       "tests": [
         "core/test_world.py",
         "core/tests_workspaces.py",
+        "sensors/tests/test_broker_user_once.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_operations.py",
@@ -46354,6 +46981,7 @@
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_pages.py",
+        "sensors/tests/test_places.py",
         "sensors/tests/test_portable.py",
         "sensors/tests/test_read.py",
         "sensors/tests/test_schema.py",

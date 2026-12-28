@@ -12,6 +12,8 @@ from django.utils.translation import gettext, gettext_lazy as _
 
 from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
+from farm.models.harvest import HarvestLossReason
+from farm.models.stock import AdjustmentReason, CullReason, MortalityCause, MovementKind
 
 from . import periods
 from .kinds import BY_FACILITY, EVENTS, KINDS, PERIODIC, ReportKind, info
@@ -343,6 +345,111 @@ class OpenQuestion(AuditedModel):
 
     def __str__(self):
         return f'{self.code} · {self.question[:60]}'
+
+
+class LossKind(models.TextChoices):
+    """The authority's four kinds of loss from January 2027 (Mattilsynet, "Nye krav til rapportering av tap i oppdrett fra
+    januar 2027", reviewed 09.11.2026)."""
+    MORTALITY = 'mortality', _('Died by themselves (dødelighet)')
+    CULL = 'cull', _('Killed (avliving)')
+    ESCAPE = 'escape', _('Escaped (rømming)')
+    REJECT = 'reject', _('Sorted out at slaughter (utkast slakteri)')
+
+
+# How the authority writes them: a category is shown and filed under its Norwegian words, in every language.
+OFFICIAL_KINDS = {LossKind.MORTALITY.value: 'Dødelighet', LossKind.CULL.value: 'Avliving',
+                  LossKind.ESCAPE.value: 'Rømming', LossKind.REJECT.value: 'Utkast slakteri'}
+
+
+class LossCategory(AuditedModel):
+    """A category the authority takes a loss under, from its code list ("tapskategorier"): its kind, its name and the words
+    that say what belongs to it, as the authority writes them, and its code. Seeded with the thirteen the official page names
+    (migration 0015), without codes: the list of codes is Fiskeridirektoratet's, behind a login. The authorities review the
+    categories after about a year, so they are data, not code."""
+
+    kind = models.CharField(_('Kind of loss'), max_length=10, choices=LossKind.choices)
+    name = models.CharField(_('Name'), max_length=100)
+    words = models.CharField(_('What belongs to it'), max_length=500, blank=True)
+    official_code = models.CharField(_('The authority’s code'), max_length=50, blank=True)
+
+    class Meta:
+        db_table = 'regulatory_loss_categories'
+        ordering = ['kind', 'name']
+        verbose_name = _('loss category')
+        verbose_name_plural = _('loss categories')
+        constraints = [
+            models.UniqueConstraint(fields=['kind', 'name'], condition=Q(is_deleted=False), name='uq_loss_categories_live',
+                                    violation_error_message=_('This kind of loss has a category of this name already.')),
+            models.CheckConstraint(condition=Q(kind__in=LossKind.values), name='chk_loss_categories_kind'),
+        ]
+
+    def __str__(self):
+        official = OFFICIAL_KINDS.get(self.kind, self.kind)
+        return official if self.name == official else f'{official}: {self.name}'
+
+    def clean(self):
+        super().clean()
+        if not self._state.adding:
+            for cause in self.causes.filter(is_deleted=False):
+                if self.kind not in KINDS_OF_CAUSE[cause.kind]:
+                    raise ValidationError({'kind': _('“%(cause)s” is reported under it: give that cause another category '
+                                                     'first.') % {'cause': cause}})
+
+
+# What takes fish out of the book and is asked its cause (the ledger line's kind), the list its cause is from, and the kinds
+# of loss its category may be of. A harvest whose fish did not go to food has a cull's reasons beside its own.
+CAUSE_LISTS = {
+    MovementKind.MORTALITY.value: MortalityCause, MovementKind.CULL.value: CullReason,
+    MovementKind.HARVEST.value: HarvestLossReason, MovementKind.ADJUSTMENT.value: AdjustmentReason,
+}
+KINDS_OF_CAUSE = {
+    MovementKind.MORTALITY.value: (LossKind.MORTALITY.value,), MovementKind.CULL.value: (LossKind.CULL.value,),
+    MovementKind.HARVEST.value: (LossKind.REJECT.value, LossKind.CULL.value),
+    MovementKind.ADJUSTMENT.value: tuple(LossKind.values),
+}
+
+
+class LossPlacement(AuditedModel):
+    """A cause recorded here (the reason of a mortality, a cull, a harvest not for food or a count adjustment) and the
+    authority's category it is reported under: one row per cause, seeded, changed only. No category is "not placed": the
+    report of a month with such a loss says so and is not ready, and nothing guesses one. Seeded only where the official
+    page itself names the case (`basis`, its words)."""
+
+    kind = models.CharField(_('Recorded as'), max_length=10,
+                            choices=[(kind, MovementKind(kind).label) for kind in CAUSE_LISTS])
+    cause = models.CharField(_('Cause'), max_length=20)
+    category = models.ForeignKey(LossCategory, on_delete=models.PROTECT, null=True, blank=True, related_name='causes',
+                                 verbose_name=_('The authority’s category'))
+    basis = models.CharField(_('Why this category'), max_length=500, blank=True)
+
+    class Meta:
+        db_table = 'regulatory_loss_placements'
+        ordering = ['kind', 'cause']
+        verbose_name = _('cause of loss')
+        verbose_name_plural = _('causes of loss')
+        constraints = [
+            models.UniqueConstraint(fields=['kind', 'cause'], condition=Q(is_deleted=False), name='uq_loss_placements_live',
+                                    violation_error_message=_('This cause has a row already.')),
+            models.CheckConstraint(condition=Q(kind__in=list(CAUSE_LISTS)), name='chk_loss_placements_kind'),
+        ]
+
+    @staticmethod
+    def label_of(kind, cause):
+        """The cause as the person who recorded it chose it (a cause no list has any more by its value)."""
+        return dict(CAUSE_LISTS[kind].choices).get(cause, cause)
+
+    @property
+    def cause_label(self):
+        return self.label_of(self.kind, self.cause)
+
+    def __str__(self):
+        return f'{self.get_kind_display()}: {self.cause_label}'
+
+    def clean(self):
+        super().clean()
+        if self.category is not None and self.category.kind not in KINDS_OF_CAUSE[self.kind]:
+            raise ValidationError({'category': _('%(kind)s is not reported under “%(category)s”.') % {
+                'kind': self.get_kind_display(), 'category': self.category}})
 
 
 class OutsideDuty(models.TextChoices):

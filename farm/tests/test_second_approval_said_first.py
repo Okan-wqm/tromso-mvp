@@ -26,7 +26,8 @@ class HarvestDialogTests(HarvestInsideTestCase):
         self.url = reverse('farm:stock_harvest', args=[self.t1.pk])
         self.data = {'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.today.isoformat(),
                      'count': '100', 'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '',
-                     'purpose': 'destruction'}             # not for food: for food it is refused first (11-G4)
+                     # not for food: for food it is refused first (11-G4)
+                     'purpose': 'destruction', 'loss_reason': 'sick'}
 
     def test_with_the_setting_on_the_dialog_says_it_before_any_tick_and_shows_no_box(self):
         PlatformSettings.get()

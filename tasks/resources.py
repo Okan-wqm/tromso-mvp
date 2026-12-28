@@ -6,12 +6,14 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import formats
 from django.utils.html import strip_tags
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
-from core import formpanels, listprops as L, ui
+from core import formpanels, listprops as L, platform, ui
 from core.crud import Resource, RowList
 from core.dates import read_day
 from core.widgets import NONE
@@ -19,12 +21,25 @@ from farm.clocks import clocks
 from farm.stock.dates import site_today
 
 from . import places, read, services, words
-from .forms import SeriesChecklistLines, TaskChecklistLines, TaskForm, TaskSeriesForm
+from .forms import STARTED, SeriesChecklistLines, TaskChecklistLines, TaskForm, TaskSeriesForm
 from .models import Category, Priority, Status, Task, TaskSeries
 
 PRIORITY_CHIPS = {Priority.URGENT: 'critical', Priority.HIGH: 'warning'}   # the new look's marks of a priority
 FILTERS = ('view', 'q', 'site', 'location', 'assignee', 'priority', 'category', 'from', 'to')
 ME = 'me'
+
+
+def say_out_of_sight(request, record):
+    """After a task or a recurring task is saved: names the people it is for who do not see it, to the person who gave it
+    to them, and logs it (12b-G7). `read` as the person looking: who does not see the place is told nothing of it."""
+    record = type(record).objects.filter(pk=record.pk).prefetch_related('assignees').first()
+    blind = read.reaching([record])[record.pk].blind if record is not None else []
+    if blind:
+        services.note_out_of_sight(request.user, record, blind)
+        messages.warning(request, gettext(
+            'Confidential work is done at this place, and these people do not see it: %(names)s. They will not see “%(task)s” '
+            'either. Give it to someone who does, or have them given access to the work.') % {
+                'names': read.names(blind), 'task': record})
 
 
 class TaskChecklist(RowList):
@@ -44,6 +59,16 @@ class TaskChecklist(RowList):
     @classmethod
     def describe(cls, row):
         return services.checklist_text(row)
+
+    @classmethod
+    def save(cls, user, obj, rows, entity_type, seen=None):
+        """Asked again with the task locked (a tick locks it too): a line ticked since the list was checked
+        (forms.TaskChecklistFormSet) stays ticked, and the list is refused (COM-10)."""
+        if obj.checklist.filter(done_at__isnull=False).exists():
+            raise ValidationError(STARTED)
+        super().save(user, obj, rows, entity_type, seen=seen)
+        obj.touch()
+        obj.save(update_fields=['touched_at'])
 
 
 class SeriesChecklist(RowList):
@@ -110,6 +135,10 @@ class TaskResource(Resource):
     @classmethod
     def snapshot(cls, task):
         return services.snapshot(task)
+
+    @classmethod
+    def after_save(cls, request, task, created):
+        say_out_of_sight(request, task)
 
     @classmethod
     def edit_extras(cls, request, task):
@@ -223,6 +252,7 @@ def drawer_context(request, task, here, close_url):
         },
         'note_url': action('note'),
         'is_for_me': services.is_for(user, task),
+        'reached': read.reaching([task])[task.pk] if is_open else None,
     }
 
 
@@ -256,6 +286,7 @@ class TaskSeriesResource(Resource):
     @classmethod
     def after_save(cls, request, series, created):
         services.replan(request.user, series, created=created)
+        say_out_of_sight(request, series)
 
     @classmethod
     def filter_list(cls, request, objects):
@@ -270,8 +301,11 @@ class TaskSeriesResource(Resource):
         for series in objects:
             today = site_today(series.place_site)
             series.next_on = series.next_date(today - timedelta(days=1)) if series.is_active else None
+        reached = read.reaching(objects)
+        for series in objects:
+            series.reached = reached[series.pk]
         return objects, {'state': state, 'tasks_url': ui.url_open(request.user, 'tasks:task_list'),
-                         'unplanned': len(read.unplanned())}
+                         'ahead_days': platform.task_ahead_days(), 'unplanned': len(read.unplanned())}
 
     # The new look (core/listprops.py): the classic list's words (tasks/series_list.html), its rows as the island's.
     search_placeholder = _('Search recurring tasks')
@@ -284,11 +318,18 @@ class TaskSeriesResource(Resource):
 
     @classmethod
     def list_rows(cls, view, objects, context):
-        from .templatetags.tasks import people, place_context, place_label, rule_text
+        from .templatetags.tasks import out_of_reach, people, place_context, place_label, rule_text
         day = lambda value: formats.date_format(value, 'DATE_FORMAT')     # noqa: E731
         rows = []
+
+        def assignees(names, unreached, seen_by):
+            nobody = None if seen_by else L.chip('warning', gettext('Nobody'))
+            if not names:
+                return L.cell(chip=nobody)
+            return L.cell(names, sub=unreached, chips=[nobody] if nobody else [])
         for series in objects:
             place, names = series.place, people(series.assignees.all())
+            unreached = [str(line) for line in out_of_reach(series.reached)]
             span = [gettext('from %(first)s') % {'first': day(series.starts_on)}]
             if series.ends_on:
                 span.append(gettext('until %(last)s') % {'last': day(series.ends_on)})
@@ -305,16 +346,16 @@ class TaskSeriesResource(Resource):
                 'title': title,
                 'repeats': L.cell(rule_text(series), sub=[' · '.join(span)]),
                 'place': L.cell(place_label(place), sub=[place_context(place)]),
-                'assignees': L.cell(names) if names else L.cell(chip=L.chip('warning', gettext('Nobody'))),
+                'assignees': assignees(names, unreached, series.reached.seen_by),
                 'next': L.cell(day(series.next_on) if series.next_on else '—'),
                 'status': L.cell(chip=L.chip('ok', gettext('Active')) if series.is_active
                                  else L.chip('neutral', gettext('Paused'))),
             }, actions))
         # the classic page's note, its link to the Tasks page in the tabs above
         notice = strip_tags(gettext(
-            'A recurring task plans its tasks up to two weeks ahead; they are on the <a href="%(url)s">Tasks</a> page. '
+            'A recurring task plans its tasks up to %(days)s days ahead; they are on the <a href="%(url)s">Tasks</a> page. '
             'Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they '
-            'are.') % {'url': context['tasks_url']})
+            'are.') % {'url': context['tasks_url'], 'days': context['ahead_days']})
         notices = [L.notice('plan', 'neutral', notice)]
         if context.get('unplanned'):
             # the task job behind (tasks.read.unplanned), as the classic page's tasks/_unplanned.html says it

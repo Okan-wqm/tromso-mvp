@@ -1143,7 +1143,7 @@ links.
 1. **Location is required**: exactly one of site, production department, system, unit or equipment; "Whole
    site" is the broadest (an office job belongs to its site).
 2. **Many assignees, one completion**: user accounts only, offered as the active users who can read Tasks.
-3. **Recurring tasks** make real tasks up to `TASK_HORIZON_DAYS` (14) ahead; on the first run or after a gap,
+3. **Recurring tasks** make real tasks up to the platform owner's days (14) ahead; on the first run or after a gap,
    missed days are made back to at most `TASK_BACKFILL_DAYS` (7) and are overdue.
 4. **Statuses**: open, in progress (who started it and when), done, cancelled; overdue is worked out on read.
 5. **Categories**: feeding, cleaning, maintenance, fish health, water quality, harvest, transport,

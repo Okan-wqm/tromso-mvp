@@ -447,12 +447,6 @@ DATABASE_VIEWER = 'config.database.VIEWER'
 # Tests hash passwords quickly (config/test_runner.py).
 TEST_RUNNER = 'config.test_runner.FastPasswordRunner'
 
-# Regulatory reports (Production › Reports): a unit weighed within this many days before a month's end reports its
-# measured biomass; one weighed longer ago reports the feeding projection when it has no blind day, else its last
-# measured biomass marked stale (docs/regulatory-reports.md, D-7).
-REPORT_RECENT_WEIGHING_DAYS = 30
-
-
 # Seconds between two asks of a monitoring wall (a board may say its own, 10 to 600): the screen asks "has anything
 # changed?" and is answered without a body while nothing has (monitoring/read.py change_token).
 MONITOR_POLL_SECONDS = 15
@@ -462,9 +456,8 @@ MONITOR_POLL_SECONDS = 15
 MONITOR_BAND_CHIPS = 6
 MONITOR_BAND_CODES = 4
 
-# How far ahead a recurring task's tasks are made, and how many days back missed ones are made after a gap (they
-# are overdue): tasks/services.py, owner decision 3.
-TASK_HORIZON_DAYS = 14
+# How many days back missed tasks of a recurring task are made after a gap (they are overdue): tasks/services.py, owner
+# decision 3. How far ahead they are made is a platform setting (core.platform.task_ahead_days).
 TASK_BACKFILL_DAYS = 7
 
 # How long the key of a create form keeps what the form held (core.already, entry_keys.sent): long enough for the same form

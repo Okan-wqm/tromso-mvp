@@ -32,6 +32,15 @@ class ChoiceArrayField(ArrayField):
         return values
 
 
+class LinesField(forms.CharField):
+    """Text of several lines whose length is counted as the person's browser counts it: a browser sends each line break as
+    two characters (CR LF) and counts one, so a message of exactly the longest length was refused as too long (COM-15).
+    What is read, counted and stored has one (LF)."""
+
+    def to_python(self, value):
+        return super().to_python(value).replace('\r\n', '\n')
+
+
 def _stored(found):
     """Whether PostgreSQL's jsonb holds a value Python read as JSON: no NUL and no half of a surrogate pair in a text, and
     no NaN or Infinity, all of which Python takes."""

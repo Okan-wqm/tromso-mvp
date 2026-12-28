@@ -591,7 +591,7 @@ class SupplierPermissionTests(SupplierTestCase):
         self.assertContains(response, 'Fjord Feed AS')
         for url in (reverse('farm:supplier_create'), reverse('farm:supplier_edit', args=[supplier.pk]),
                     reverse('farm:supplier_delete', args=[supplier.pk])):
-            self.assertNotContains(response, url)
+            self.assertNotContains(response, f'"{url}"')         # its read page's address begins the same
             self.assertEqual(self.client.post(url, supplier_data()).status_code, 403, url)
         self.assertEqual(stored(supplier, 'is_deleted', 'version'), (False, 1))
 

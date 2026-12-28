@@ -29,8 +29,9 @@ class NoPayTests(SimpleTestCase):
                 name = getattr(field, 'name', '')
                 self.assertIsNone(FORBIDDEN.search(name), f'{model.__name__}.{name}')
                 if isinstance(field, MONEY_FIELDS):
-                    # a decimal is allowed for days (leave days a year), never for an amount
-                    self.assertIn(name, {'annual_days'}, f'{model.__name__}.{name} is a number that could be money')
+                    # a decimal is allowed for days (leave days a year, extra days of one), never for an amount
+                    self.assertIn((model.__name__, name), {('LeaveType', 'annual_days'), ('LeaveAllowance', 'days')},
+                                  f'{model.__name__}.{name} is a number that could be money')
 
     def test_no_hr_form_names_such_a_field(self):
         import importlib
@@ -83,10 +84,12 @@ class NoPayTests(SimpleTestCase):
             'Holiday': {'name': 'name'},
             'LeaveType': {'name': 'name', 'code': 'code'},
             'LeaveRequest': {'reason': 'words', 'decision_note': 'words'},
+            'LeaveAllowance': {'note': 'words'},
             'AttendanceRecord': {'note': 'words'},
             'ShiftAssignment': {'note': 'words'},
         }
-        words = {'LeaveRequest': {'reason', 'decision_note'}, 'AttendanceRecord': {'note'}, 'ShiftAssignment': {'note'}}
+        words = {'LeaveRequest': {'reason', 'decision_note'}, 'LeaveAllowance': {'note'}, 'AttendanceRecord': {'note'},
+                 'ShiftAssignment': {'note'}}
         for model in hr_models():
             columns = {f.name for f in model._meta.fields if isinstance(f, (models.CharField, models.TextField))
                        and not f.choices and f.name not in {'status', 'via', 'rest_rule', 'employment_type'}}

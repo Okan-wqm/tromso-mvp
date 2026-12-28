@@ -36,6 +36,7 @@ NOT_A_WRITER = {
     'tasks.services.withdraw': "replan's step, inside replan's checked call",
     'hr.services.can_plan': 'a question (may this person plan shifts), no write',
     'hr.services.own_record': "a question (is it this person's own record), no write",
+    'hr.services.may_read_note': "a question (may this person read an attendance record's or a plan's note), no write",
     'hr.services.can_decide': 'a question (may this person decide the request), no write',
     'hr.services.check_decidable': 'a question (can the request be decided now, or was it decided already), no write',
     'hr.services.can_correct': 'a question (may this person correct the request), no write',
@@ -56,6 +57,12 @@ NOT_A_WRITER = {
                                               'first)',
     'farm.health.withdrawal.guarded_units': "the withdrawal guard around a checked write (the caller's right asked "
                                             'first)',
+    'farm.health.arrival.write': "the stocking's step (and the batch's details'), inside their checked calls: the medicine "
+                                 'the fish came with',
+    'farm.health.arrival.answered': "the same step's answer on the batch, inside the same checked calls",
+    'farm.health.arrival.reopened': "a treatment's void's step, inside its checked call: the question is open again",
+    'farm.health.services.event_named': "a check inside crud's checked edit of a health event (the records that name it), no "
+                                        'write',
     'farm.feeding.assignments.write': "the rows' write, inside a checked call: the assignment page's save, an "
                                       "experiment's start, release or replacement",
     'farm.feeding.assignments.end': "an experiment's release step, inside its checked call",

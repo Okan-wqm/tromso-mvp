@@ -13,6 +13,7 @@
     <ul class="calc-offers">{% for row in source.rows %}{% if row.limit %}{% include "farm/calculator/_offer.html" %}{% endif %}{% endfor %}</ul>
   </details>{% endif %}
   {% if source.missing %}<p class="calc-source-note">{% trans "Not measured there in the last 30 days, as entered:" %} {{ source.missing|join:", " }}.</p>{% endif %}
+  <p class="calc-source-note">{% trans "Never taken from a unit or a loop, as entered:" %} {{ source.ungiven|join:", " }}.</p>
   {% elif point_gone %}
   <p class="form-error">{% trans "That unit or system is no longer there: the values are as entered." %}</p>
   {% endif %}

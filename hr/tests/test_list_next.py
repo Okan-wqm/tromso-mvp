@@ -156,7 +156,7 @@ class EveryListOnTheTestWorldTests(TestCase):
                     main = new[new.index('<main'):new.index('</main>')]
                     self.assertIsNone(re.search(r'\sdata-modal[\s>=]', main), 'nothing of the list opens the classic dialog')
 
-    def test_the_leave_lists_tabs_count_and_the_cancel_posts_with_the_token(self):
+    def test_the_leave_lists_tabs_count_and_the_cancel_opens_its_question(self):
         new = self.client.get(reverse('hr:leaverequest_list'), {'ui': 'next', 'tab': 'all'}).content.decode()
         props = props_of(new)
         tabs = {tab['href']: tab for tab in props['tabs']['tabs']}
@@ -166,16 +166,15 @@ class EveryListOnTheTestWorldTests(TestCase):
                          ('0', '1', '1'))
         production = props_of(self.client.get(reverse('hr:production_leaverequest_list'), {'ui': 'next'}).content.decode())
         [pending] = production['table']['rows']
-        self.assertEqual([action['kind'] for action in pending['actions']], ['link', 'link', 'post'])
+        self.assertEqual([action['kind'] for action in pending['actions']], ['link', 'link', 'link'])
         self.assertEqual(pending['actions'][2]['href'], reverse('hr:production_leaverequest_cancel', args=[pending['key']]))
         self.assertTrue(props['csrfToken'])
 
 
 @override_settings(ISLANDS_MANIFEST=MANIFEST)
 class AttendanceActionsTests(PeopleTestCase):
-    """A deliberate difference from the classic page (FIELD-MAP.md, Attendance): the new list offers Correct and Void on a
-    row only to a person who may do them there (Resource.allowed: a lead does not correct or void their own attendance).
-    The classic page draws them on one's own row too, and the server refuses them; the new page leaves them out."""
+    """Both looks offer Correct and Void on a row only to a person who may do them there (Resource.allowed: a lead does not
+    correct or void their own attendance, and the server refuses it)."""
 
     def setUp(self):
         super().setUp()
@@ -213,11 +212,13 @@ class AttendanceActionsTests(PeopleTestCase):
         # one's own row opens its read page, never the form the server refuses
         self.assertEqual(mine['cells']['employee']['href'],
                          reverse('hr:production_attendancerecord_detail', args=[self.mine.pk]))
-        # the server refuses them on one's own row: what the classic page offers there and the new page leaves out
+        # the server refuses them on one's own row, and neither look offers them there
         own_edit = reverse('hr:production_attendancerecord_edit', args=[self.mine.pk])
         own_void = reverse('hr:production_attendancerecord_delete', args=[self.mine.pk])
         self.assertEqual(self.client.get(own_edit).status_code, 403)
         self.assertEqual(self.client.get(own_void).status_code, 403)
         old = self.client.get(url, {'ui': 'classic'}).content.decode()
-        self.assertEqual(sorted(unsaid(old, props_of(new), new_html=new)),
-                         sorted([('href', own_edit), ('href', own_edit), ('href', own_void)]))
+        self.assertEqual(unsaid(old, props_of(new), new_html=new), [])
+        for offered in (own_edit, own_void):
+            self.assertNotIn(offered, old)
+        self.assertIn(edit, old)

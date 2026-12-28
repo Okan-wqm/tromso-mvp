@@ -118,7 +118,7 @@ class HistoryTabTests(StoredWordsWorld):
     def shortened_by(self, user):
         client = self.client_of(user)
         url = reverse('farm:medicine_withdrawals', args=[self.medicine.pk])
-        rows = [{'species': '', 'degree_days': '', 'days': '1', 'safety_margin_pct': '', 'note': ''}]
+        rows = [{'species': '', 'degree_days': '', 'days': '1', 'basis': 'label', 'safety_margin_pct': '', 'note': ''}]
         asked = client.post(url, rows_data('withdrawals', rows, record=self.medicine))
         self.assertEqual(asked.status_code, 422)
         fingerprint = asked.context['withdrawal_change'].fingerprint

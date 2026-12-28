@@ -5,10 +5,14 @@ A day is charged when its weekday is one of the company's working weekdays (a se
 it is not a holiday (for every site, or for the site the person is placed on that day). The days of a request that
 crosses New Year are split by the year they fall in."""
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
-from .models import Holiday, LeaveRequest, SchedulingSettings
+from django.template.defaultfilters import floatformat
+from django.utils.translation import gettext as _
+
+from .models import Holiday, LeaveAllowance, LeaveRequest, LeaveType, SchedulingSettings
 from .models.leave import HOLDING, LeaveStatus
 from .placed import placements, site_of_day
 
@@ -67,11 +71,56 @@ def used(employee, leave_type, year, exclude=None):
                 for item in requests), Decimal(0))
 
 
-def balance(employee, leave_type, year):
-    """The days left of the type's yearly allowance, or None when it has no limit."""
+def allowed(employee, leave_type, year):
+    """The days of `leave_type` the person may take in `year`, or None when the type has no limit: the one answer, for a
+    save and for every page that says what is left: the type's days a year and the person's own extra days of that year
+    (LeaveAllowance)."""
     if leave_type.annual_days is None:
         return None
-    return leave_type.annual_days - used(employee, leave_type, year)
+    extra = LeaveAllowance.objects.filter(employee=employee, leave_type=leave_type, year=year).values_list('days', flat=True).first()
+    return max(leave_type.annual_days + (extra or 0), Decimal(0))
+
+
+def balance(employee, leave_type, year):
+    """The days left of the person's allowance of the type in `year`, or None when it has no limit."""
+    most = allowed(employee, leave_type, year)
+    return None if most is None else most - used(employee, leave_type, year)
+
+
+@dataclass(frozen=True)
+class Left:
+    """What a person has left of a type in a year, of what they may take: every pending and approved request counted."""
+    leave_type: object
+    year: int
+    allowed: Decimal
+    left: Decimal
+
+    def __str__(self):
+        numbers = {'left': floatformat(self.left, '-2'), 'allowed': floatformat(self.allowed, '-2')}
+        return _('%(kind)s: %(left)s of %(allowed)s days left in %(year)s') % {
+            'kind': self.leave_type.name, 'year': self.year, **numbers}
+
+
+def left(employee, leave_types, years):
+    """[Left] of the types among `leave_types` that have a limit, for each year. Who may be told is the caller's to ask
+    (hr.scope.sees_type)."""
+    found = []
+    for year in years:
+        for kind in leave_types:
+            most = allowed(employee, kind, year)
+            if most is not None:
+                found.append(Left(kind, year, most, most - used(employee, kind, year)))
+    return found
+
+
+def left_this_year(employee, today):
+    """[Left] of the active types this year, for the person's page and the form of a request."""
+    return left(employee, LeaveType.objects.filter(status=LeaveType.Status.ACTIVE, annual_days__isnull=False), [today.year])
+
+
+def left_of(request):
+    """[Left] of a request's own type in each year its days fall in, itself counted while it holds them."""
+    return left(request.employee, [request.leave_type], range(request.first_day.year, request.last_day.year + 1))
 
 
 def away_on(day, user_ids):

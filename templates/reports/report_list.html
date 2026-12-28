@@ -67,7 +67,7 @@
 {% if changed %}
 <div class="notice notice-error" role="alert">
   <strong>{% trans "The records no longer give what was filed" %}</strong>
-  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report.title }}</a></li>{% endfor %}</ul>
+  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report }}</a></li>{% endfor %}</ul>
 </div>
 {% endif %}
 {% if due %}

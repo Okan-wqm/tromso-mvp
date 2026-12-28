@@ -91,9 +91,9 @@ class DataMapTests(SimpleTestCase):
         found = said(farm_Feed=Screen())
         self.assertTrue(any(line.startswith('farm.Feed.ash_pct is read by nothing') and 'farm/screens.py' in line
                             for line in found), found)
-        # `notes` is a column of many tables: what reads another table's proves nothing for a report's
-        found = said(reports_Report=replace(self.screens['reports.Report'], unread={}, unseen={}))
-        self.assertEqual({line.split(' is ')[0] for line in found}, {'reports.Report.notes'})
+        # `vessel` is a column of a planned harvest too: what reads the plan's proves nothing for the harvest's
+        found = said(farm_HarvestRecord=replace(self.screens['farm.HarvestRecord'], unread={}, unseen={}))
+        self.assertEqual({line.split(' is ')[0] for line in found}, {'farm.HarvestRecord.vessel'})
         self.assertEqual(len(found), 2)                 # it has no reader, and no page
         found = said(farm_Site=replace(self.screens['farm.Site'], unread={
             **self.screens['farm.Site'].unread, 'timezone': datamap.given('XCK-0: a reader is being built')}))

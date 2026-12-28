@@ -46,7 +46,7 @@ def plan_filters(view, context):
 
 def _before(row):
     """What a plan asks before its handling: the fast, a medicine withdrawal on its day (or that it was not checked),
-    the earliest suitable day when it decides, the plan's notes."""
+    the earliest suitable day when it decides, more planned that day than the slaughter facility takes, the plan's notes."""
     item, lines, chips, worry = row['item'], [], [], None
     if row['fast']:
         lines.append(str(row['fast'].why()))
@@ -62,6 +62,11 @@ def _before(row):
     if earliest is not None and earliest.decides:
         lines.append(str(earliest.text()))
         if earliest.day is None or item.date < earliest.day:
+            worry = worry or 'warning'
+    load = row['load']
+    if load is not None and load.text():
+        lines.append(load.text())
+        if load.over:
             worry = worry or 'warning'
     if item.notes:
         lines.append(item.notes)

@@ -61,7 +61,8 @@ exports the farm figures a report is computed from (config/access.py:76-80).
 
 ### Filing
 - Recording the filing freezes the content the person was shown, named by its hash; refused for a stale form, a report
-  filed already, a time in the future, a channel with a receipt but none given (checked before readiness), one not
+  filed already, a time in the future, a monthly biomass "filed" through a form after its form closed in June 2026 (it goes by
+  Fiskeridirektoratet's API only, LAW-23), a channel with a receipt but none given (checked before readiness), one not
   ready, records changed since the preview, or an open question for the authority not confirmed
   (reports/services.py:46-115).
 - **A notice given by telephone is recorded even when not ready**: its problems are kept in the log as "Not ready when

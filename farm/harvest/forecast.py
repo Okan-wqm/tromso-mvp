@@ -494,7 +494,8 @@ def plan_of(unit, batch_id, start_day=None, horizon_days=None, segments=False):
     from farm.models import ProductionPlan
     from farm.stock import read as stock_read
     stock = stock_read.stock_of([unit]).get(unit.pk)
-    share = next((each for each in (stock.counted if stock is not None else ()) if each.batch.pk == batch_id), None)
+    share = next((each for each in (feeding_read.own_shares(stock) if stock is not None else ())
+                  if each.batch.pk == batch_id), None)
     if share is None:
         return None
     target = ProductionPlan.objects.filter(batch=share.batch).first()

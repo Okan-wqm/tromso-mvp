@@ -2,13 +2,14 @@
 counted the batches that had left the unit as held; "Fed on the day of the handling itself" did not name the unit
 when the fish were fed in the unit they came out of that day; and the feeding, treatment and sea-lice dialogs of a unit
 that is empty now still offered today, a day the service refuses for it (the stock dialogs offered none)."""
-from datetime import time as clock
+from datetime import datetime, time as clock, timezone as dt_timezone
 from decimal import Decimal
 
 from django.urls import reverse
 from django.utils import translation
 
 from core.models import Profile
+from core.testing import FrozenClock
 
 from ..handling import check
 from ..stock import services as stock_services
@@ -58,8 +59,9 @@ class BatchChoiceTests(EmptiedUnitTestCase):
             self.assertEqual(self.help_text(), (2, text), language)
 
 
-class FedInTheUnitTheyCameFromTests(FastTestCase):
+class FedInTheUnitTheyCameFromTests(FrozenClock, FastTestCase):
     """RULES case 5: T-01 is fed today at 09:00, and 500 of its fish are moved into T-02 today."""
+    NOW = datetime(2026, 12, 2, 12, 0, tzinfo=dt_timezone.utc)
 
     def setUp(self):
         super().setUp()

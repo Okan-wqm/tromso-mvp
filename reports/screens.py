@@ -1,7 +1,7 @@
 """What the data map (core.datamap) cannot read from the code, for the report tables the Reports tab does not save:
 the filing freezes a snapshot, and a correction starts a new report. The rows a report owns (treatment answers,
 resistance suspicions, sensitivity tests, unit answers) are row lists of the tab and come from the code."""
-from core.datamap import Screen, elsewhere, given, machine, no, system
+from core.datamap import Screen, elsewhere, machine, no, system
 
 from . import views
 from .forms import CloseForm, DutyDoneForm, SubmitForm
@@ -56,8 +56,6 @@ SCREENS = {
                  'closed_by': system('the person who closed it')},
     ),
     'Report': Screen(
-        unread={'notes': given('XCK-9: the report’s page will end with its notes, kept here and never sent')},
-        unseen={'notes': given('XCK-9: the report’s page will end with its notes, kept here and never sent')},
         create=(views.correct,),
         edit=(views.submit,),
         read=(views.print_page, views.export),

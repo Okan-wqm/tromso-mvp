@@ -20,7 +20,7 @@
 </form>
 {% endblock %}
 {% block notice %}{% farm_words as fw %}<p class="panel-help">{{ fw.a_profile_gives }}</p>{% endblock %}
-{% block empty_text %}{% trans "The water temperature the fish are expected to be kept at as they grow, per species: read by the production plans for the days ahead." %}{% endblock %}
+{% block empty_text %}{% trans "The water temperature the fish are expected to be kept at as they grow, per species: read where no temperature is measured, for today’s ration, past days and the plans ahead." %}{% endblock %}
 {% block items %}{% farm_words as fw %}
 <div class="ui-table-wrap">
   <table class="ui-table">

@@ -20,6 +20,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from core.crud import Fieldset, TabbedForm, tab_fields
+from core.dates import on_clock, on_clock_or_earlier, on_clock_or_later
 from core.widgets import MomentInput
 
 from ..models import (Equipment, ProductionDepartment, SamplingPoint, Site, Species, System, Tank, WaterFreshness,
@@ -249,6 +250,20 @@ def with_oxygen_inputs(columns):
     return [parameter.code for parameter in MEASURED if parameter.code in wanted]
 
 
+def sampled_at(wall, zone):
+    """The moment a sample's typed time is on its site's clock (WAT-7, 27.12.2026: an autumn night's second hour was stored
+    an hour early, so an older value could show as the newest). A time the clocks skip is refused; one they show twice is
+    the later of the two, or the earlier while the later is still to come: refusing it would stop sampling for an hour.
+    Which was taken is said when it is saved (`messages.pass_taken`)."""
+    try:
+        return on_clock(wall, zone)
+    except forms.ValidationError as error:
+        if error.code != 'repeated':
+            raise
+    later = on_clock_or_later(wall, zone)
+    return later if later <= timezone.now() else on_clock_or_earlier(wall, zone)
+
+
 class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
     """One sample at one point. Opened from a unit, a loop or a piece of equipment (`owner`) it offers that owner's
     active points, with `point` (its middle one by default) chosen, so routine entry is not slower; one point is
@@ -304,7 +319,10 @@ class WaterSampleForm(OxygenInputs, ValuesMixin, ServiceErrors, forms.Form):
         cleaned = super().clean()
         point, moment = cleaned.get('point'), cleaned.get('measured_at')
         if point is not None and moment is not None:
-            cleaned['measured_at'] = timezone.make_aware(moment, zone_of(site_of(point)))
+            try:
+                cleaned['measured_at'] = sampled_at(moment, zone_of(site_of(point)))
+            except forms.ValidationError as error:
+                self.add_error('measured_at', error)
         if not self.entered() and not any(parameter.code in self.errors for parameter in MEASURED):
             self.add_error(None, _('Enter at least one value.'))
         return cleaned
@@ -415,7 +433,7 @@ class RoundForm(ServiceErrors, forms.Form):
         self.fields['measured_at'].initial = now_on(zone_of(site))
 
     def clean_measured_at(self):
-        return timezone.make_aware(self.cleaned_data['measured_at'], zone_of(self.site))
+        return sampled_at(self.cleaned_data['measured_at'], zone_of(self.site))
 
 
 class RoundRowForm(OxygenInputs, ValuesMixin, forms.Form):

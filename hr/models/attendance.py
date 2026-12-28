@@ -2,8 +2,10 @@ from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import AuditedModel
 from core.ranges import InstantRange
 
@@ -63,4 +65,6 @@ class AttendanceRecord(AuditedModel):
         indexes = [models.Index(fields=['clock_in'])]
 
     def __str__(self):
-        return f'{self.employee}: {self.clock_in:%Y-%m-%d %H:%M}'
+        """The person and the clock-in as the Attendance page shows it: on the clock of the site they were placed at."""
+        from ..read import governing
+        return f'{self.employee}: {moment_name(timezone.make_naive(self.clock_in, governing(self.employee, self.clock_in).zone))}'

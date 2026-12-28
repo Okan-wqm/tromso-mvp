@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import day_name
 from core.models import AuditedModel
 
 from .equipment import Equipment, EquipmentType
@@ -74,7 +75,7 @@ class FeedingRecord(AuditedModel):
         error_messages={'invalid': _('Choose a feeder: equipment of the Feeding category.')},
     )
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
-    # The person accepted a feeding above FEEDING_ACK_PERCENT of the estimated biomass a day (owner decision Q-F5; 8-G2).
+    # The person accepted a feeding above the platform owner's limit, % of the estimated biomass a day (owner decision Q-F5; 8-G2).
     high_rate_ack = models.BooleanField(_('Above the usual feed rate, accepted'), default=False)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
     # Entered again in place of a voided record (`replaces`, once): on its day in its unit it keeps that one's place in
@@ -111,7 +112,7 @@ class FeedingRecord(AuditedModel):
         indexes = [models.Index(fields=['unit', 'date']), models.Index(fields=['date'])]
 
     def __str__(self):
-        return f'{self.unit.code} {self.date.isoformat()} {self.amount_kg.normalize():f} kg'
+        return f'{self.unit.code} {day_name(self.date)} {self.amount_kg.normalize():f} kg'
 
     def clean(self):
         super().clean()

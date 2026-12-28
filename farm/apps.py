@@ -46,6 +46,6 @@ class FarmConfig(AppConfig):
             # the degree-days' facts and rules: a temperature probe's closed days and the days closed, the floors that
             # keep an end from moving earlier unasked, and the settings a probe day and the cap are worked out with
             ProbeDay: None, ProbeDayClosing: None, WithdrawalFloor: None,
-            PlatformSettings: ('unknown_withdrawal_days', 'sensor_day_hours', 'sensor_hold_seconds',
-                               'assumption_cap_days'),
+            PlatformSettings: ('unknown_withdrawal_days', 'minimum_withdrawal_degree_days', 'sensor_day_hours',
+                               'sensor_hold_seconds', 'assumption_cap_days'),
         }, conditional={System: deleted, Tank: {**deleted, **loop}, Species: deleted, SamplingPoint: deleted})

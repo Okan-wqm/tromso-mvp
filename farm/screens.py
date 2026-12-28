@@ -9,7 +9,7 @@ from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
 from .forms.health import LastDayForm
 from .forms.water import MEASURED, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
-from .models.water import BASIS_COLUMNS
+from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
@@ -52,10 +52,9 @@ SCREENS = {
     'Site': Screen(
         unread={name: information('where the site lies, for people and maps') for name in ('latitude', 'longitude')},
         columns={name: gap('no field on the Site form') for name in (
-        'is_active', 'water_capacity_m3', 'max_biomass_kg', 'established_date', 'facilities', 'settings', 'notes',
-        'metadata')}),
-    'ProductionDepartment': Screen(columns={name: gap('no field on the Production department form')
-                                            for name in ('status', 'description')}),
+            'is_active', 'water_capacity_m3', 'established_date', 'facilities', 'settings', 'notes', 'metadata')}),
+    'ProductionDepartment': Screen(columns={'description': gap('no field on the Production department form (its Notes hold '
+                                                               'what there is to say)')}),
     'Tank': Screen(
         unread={name: given('XCK-13: shown on the read page; the unit’s form will say that it is information only')
                 for name in ('material', 'water_source', 'liner_type', 'liner_thickness_mm', 'frame_type',
@@ -95,15 +94,23 @@ SCREENS = {
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
         read=(stock.production_units, harvest.harvests),
-        note='Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.',
+        note='Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given '
+             'medicine before they came can be corrected afterwards.',
         extra_fields={'token': TOKEN, 'count': 'the fish stocked: a line of the stocking operation',
                       'avg_weight_g': 'the average weight stocked: a line of the stocking operation',
                       'over_capacity_ack': "the person's acknowledgement of a unit over capacity: stored on the "
                                            'stocking operation',
                       'size_mix_ack': "the person's acknowledgement of batches of very different sizes in a unit: "
                                       'stored on the stocking operation',
+                      'listed_disease_ack': "the person's going on although a listed disease is suspected or confirmed "
+                                            'at the site: stored on the stocking operation',
+                      'mattilsynet_permission': "Mattilsynet's permission for it: stored on the stocking operation",
                       'day': "an opening balance's takeover day: the date of its stocking operation",
-                      'document': "an opening balance's source document: stored on its OpeningBalance"},
+                      'document': "an opening balance's source document: stored on its OpeningBalance",
+                      'medicine_given': 'the medicine given before the fish came: a Treatment of its own '
+                                        '(before_batch)',
+                      'medicine_last_day': 'its last day: the days of that Treatment',
+                      'medicine_prescription': 'its prescription number: on that Treatment'},
     ),
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),
@@ -128,6 +135,8 @@ SCREENS = {
             'operation': system('the operation the line belongs to'),
             'kind': computed('the kind of operation the line is part of'),
             'pair': system('ties the out line and the in line of a transfer'),
+            'status_before': computed('the status the operation moved its unit from, which a void puts back'),
+            'status_reason_before': computed('the reason of that status, put back with it'),
         },
     ),
     'EscapeRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_escape',),
@@ -138,9 +147,11 @@ SCREENS = {
     'DeliveryRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_delivery',),
                              read=(stock.production_units,), forms=(stock_forms.DeliveryForm,)),
     'HarvestRecord': Screen(
-        unseen={'vessel': elsewhere('under the transport of a harvest: Harvests and the unit’s drawer (record.vessel)')},
+        **{part: {'vessel': elsewhere('under the transport of a harvest: Harvests and the unit’s drawer (record.vessel)')}
+           for part in ('unread', 'unseen')},
         part_of='farm.StockOperation', create=('farm:stock_harvest',),
-                            read=(stock.production_units, harvest.harvests), forms=(stock_forms.HarvestForm,)),
+        read=(stock.production_units, harvest.harvests), forms=(stock_forms.HarvestForm,),
+        fills={'everything': 'emptied'}),
     'HandlingAcknowledgement': Screen(
         create=('farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_grading', 'farm:treatment_record'),
         edit=no('never edited: what the person was shown stays as it was'),
@@ -254,7 +265,7 @@ SCREENS = {
     # --- water ---
     'WaterMeasurement': Screen(
         unread={name: elsewhere('the oxygen’s conversion reads each by its parameter’s name (farm/water/read.py)')
-                for name in BASIS_COLUMNS},
+                for name in (*BASIS_COLUMNS, *BASIS_SAMPLE.values())},
         create=(water.record_sample, water.record_round),
         edit=no('a sample is voided and recorded again'),
         delete=(water.void_sample,),
@@ -265,7 +276,7 @@ SCREENS = {
                     for parameter in MEASURED},
                  **{column: computed('what an oxygen without its own temperature or salinity is worked out with, found '
                                      'by the server at the sample’s point and time (farm/water/read.oxygen_basis)')
-                    for column in BASIS_COLUMNS},
+                    for column in (*BASIS_COLUMNS, *BASIS_SAMPLE.values())},
                  **{column: computed('a pH measured on another scale than NBS: what was measured and the formula the '
                                      'server put it on the NBS scale by, with the scale chosen on the form '
                                      '(farm/water/services.on_nbs)')
@@ -277,14 +288,16 @@ SCREENS = {
 
     # --- health ---
     'Treatment': Screen(
-        create=(health.record_treatment,),
+        create=(health.record_treatment, stock.stock_input, opening.opening_balance_create, stock.batch_details),
         edit=(health.change_last_day,),
         delete=(health.void_treatment,),
         read=(health.treatments, stock.production_units),
         note='Only the last day of a course can be changed; anything else is a void and a new treatment.',
         forms=(LastDayForm,),
         extra_fields={'token': TOKEN},
-        columns={'void_reason': VOIDED},
+        columns={'void_reason': VOIDED,
+                 'before_batch': system("the batch whose stocking, opening balance or details said that it was given "
+                                        "medicine before it came")},
     ),
     'Treatment_units': Screen(
         edit=no('the units are chosen when the treatment is recorded; only its last day can be changed'),

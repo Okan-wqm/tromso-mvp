@@ -67,14 +67,14 @@ class SupplierTestCase(TestCase):
 class SupplierRoundTripTests(SupplierTestCase):
     def test_create_read_edit_delete(self):
         # Create: every field typed
-        self.create(name=' Fjord Feed AS ', code=' fjf-1 ', organisation_number=' no 923 456 789 mva ',
+        self.create(name=' Fjord Feed AS ', code=' fjf-1 ', organisation_number=' no 923 456 783 mva ',
                     supplies=['transport', 'feed'], status='suspended', rating='4', email='orders@fjordfeed.no',
                     phone='+47 55 00 00 00', website='www.fjordfeed.no', street='Kaien 1', postal_code='5003',
                     city='Bergen', country='Norway', sites=[str(self.bergen.pk), str(self.tromso.pk)],
                     payment_terms='30 days net', notes='Delivers on Tuesdays')
         supplier = Supplier.objects.get()
         self.assertEqual(stored(supplier, *FIELDS, 'created_by', 'version'), (
-            'Fjord Feed AS', 'FJF-1', 'NO923456789MVA', ['feed', 'transport'], 'suspended', 4, 'orders@fjordfeed.no',
+            'Fjord Feed AS', 'FJF-1', 'NO923456783MVA', ['feed', 'transport'], 'suspended', 4, 'orders@fjordfeed.no',
             '+47 55 00 00 00', 'https://www.fjordfeed.no', 'Kaien 1', '5003', 'Bergen', 'Norway', '30 days net',
             'Delivers on Tuesdays', self.user, 1))
         self.assertEqual(set(supplier.sites.all()), {self.bergen, self.tromso})
@@ -85,7 +85,7 @@ class SupplierRoundTripTests(SupplierTestCase):
         self.assertContains(response, '<td>Feed, Wellboat and transport</td>', html=True)
         form = self.client.get(reverse('farm:supplier_edit', args=[supplier.pk])).context['form']
         self.assertEqual({name: form[name].value() for name in FIELDS + ('version',)}, {
-            'name': 'Fjord Feed AS', 'code': 'FJF-1', 'organisation_number': 'NO923456789MVA',
+            'name': 'Fjord Feed AS', 'code': 'FJF-1', 'organisation_number': 'NO923456783MVA',
             'supplies': ['feed', 'transport'], 'status': 'suspended', 'rating': 4, 'email': 'orders@fjordfeed.no',
             'phone': '+47 55 00 00 00', 'website': 'https://www.fjordfeed.no', 'street': 'Kaien 1',
             'postal_code': '5003', 'city': 'Bergen', 'country': 'Norway', 'payment_terms': '30 days net',
@@ -93,13 +93,13 @@ class SupplierRoundTripTests(SupplierTestCase):
         self.assertEqual(set(form['sites'].value()), {self.bergen.pk, self.tromso.pk})
 
         # Edit: every field changed
-        self.edit(supplier, name='Fjord Aqua AS', code='FJA', organisation_number='987654321',
+        self.edit(supplier, name='Fjord Aqua AS', code='FJA', organisation_number='987654325',
                   supplies=['equipment', 'maintenance', 'diving'], status='active', rating='2',
                   email='post@fjordaqua.no', phone='+47 1', website='https://fjordaqua.no', street='Bryggen 2',
                   postal_code='5004', city='Ålesund', country='Norge', sites=[str(self.tromso.pk)],
                   payment_terms='Prepayment', notes='Divers on call')
         self.assertEqual(stored(supplier, *FIELDS, 'updated_by', 'version'), (
-            'Fjord Aqua AS', 'FJA', '987654321', ['equipment', 'diving', 'maintenance'], 'active', 2,
+            'Fjord Aqua AS', 'FJA', '987654325', ['equipment', 'diving', 'maintenance'], 'active', 2,
             'post@fjordaqua.no', '+47 1', 'https://fjordaqua.no', 'Bryggen 2', '5004', 'Ålesund', 'Norge',
             'Prepayment', 'Divers on call', self.user, 2))
         self.assertEqual(list(supplier.sites.all()), [self.tromso])
@@ -111,7 +111,7 @@ class SupplierRoundTripTests(SupplierTestCase):
         self.assertEqual(list(self.client.get(reverse('farm:supplier_list')).context['objects']), [])
 
     def test_every_optional_field_can_be_cleared_when_editing(self):
-        supplier = self.make(organisation_number='923456789', rating=5, email='a@b.no', phone='1',
+        supplier = self.make(organisation_number='923456783', rating=5, email='a@b.no', phone='1',
                              website='https://a.no', street='s', postal_code='p', city='c', country='n',
                              payment_terms='t', notes='x')
         supplier.sites.add(self.bergen)
@@ -122,7 +122,7 @@ class SupplierRoundTripTests(SupplierTestCase):
             ('', None, '', '', '', '', '', '', '', '', ''))
         self.assertEqual(list(supplier.sites.all()), [])
         self.assertEqual(AuditLog.objects.get().changes, {
-            'Organisation number': ['923456789', None], 'Rating': [message('5'), None], 'Email': [private('a@b.no'), None],
+            'Organisation number': ['923456783', None], 'Rating': [message('5'), None], 'Email': [private('a@b.no'), None],
             'Phone': [private('1'), None], 'Website': ['https://a.no', None], 'Street address': ['s', None],
             'Postal code': ['p', None], 'City': ['c', None], 'Country': ['n', None],
             'Sites served': ['Bergen (BG)', None], 'Payment terms': ['t', None], 'Notes': ['x', None],
@@ -180,27 +180,27 @@ class SupplierValidationTests(SupplierTestCase):
             Supplier.objects.update(code='fj f')
 
     def test_code_name_and_organisation_number_are_unique_among_live_suppliers(self):
-        supplier = self.make(organisation_number='923456789')
-        errors = self.errors(self.create(name='FJORD FEED as', code='fjf', organisation_number='923 456 789'))
+        supplier = self.make(organisation_number='923456783')
+        errors = self.errors(self.create(name='FJORD FEED as', code='fjf', organisation_number='923 456 783'))
         self.assertEqual(errors['name'], ['Another supplier already has this name.'])
         self.assertEqual(errors['code'], ['Another supplier already uses this code.'])
         self.assertEqual(errors['organisation_number'], ['Another supplier already has this organisation number.'])
-        for fields in ({'code': 'FJF'}, {'name': 'fjord feed as'}, {'organisation_number': '923456789'}):
+        for fields in ({'code': 'FJF'}, {'name': 'fjord feed as'}, {'organisation_number': '923456783'}):
             values = {'name': 'Other', 'code': 'OTH', **fields}
             with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
                 self.make(**values)
         # Two suppliers without an organisation number are fine; editing keeps its own values.
         self.create(name='Other', code='OTH')
-        self.edit(supplier, name='Fjord Feed AS', code='FJF', organisation_number='923456789', notes='same')
+        self.edit(supplier, name='Fjord Feed AS', code='FJF', organisation_number='923456783', notes='same')
         self.assertEqual(stored(supplier, 'notes'), ('same',))
         # A deleted supplier frees them.
         supplier.soft_delete(self.user)
-        self.create(name='Fjord feed AS', code='fjf', organisation_number='923456789')
+        self.create(name='Fjord feed AS', code='fjf', organisation_number='923456783')
         self.assertEqual(Supplier.objects.filter(code='FJF').count(), 1)
 
     def test_the_organisation_number_is_letters_digits_and_hyphens_without_spaces(self):
-        self.assertEqual(self.errors(self.create(organisation_number='923.456.789'))['organisation_number'],
-                         ['Use letters, digits and hyphens only, e.g. 923456789 or NO923456789MVA.'])
+        self.assertEqual(self.errors(self.create(organisation_number='923.456.783'))['organisation_number'],
+                         ['Use letters, digits and hyphens only, e.g. 987654325 or NO987654325MVA.'])
         supplier = self.make()
         with self.assertRaises(IntegrityError), transaction.atomic():
             Supplier.objects.filter(pk=supplier.pk).update(organisation_number='923 456')
@@ -309,7 +309,7 @@ class SupplierListTests(SupplierTestCase):
                               email='orders@fjordfeed.no', rating=4)
         self.feed.sites.add(self.bergen)
         self.vet = self.make('Havet Vet', 'HV', ['veterinary', 'medicines', 'laboratory'], status='suspended',
-                             organisation_number='998877665')
+                             organisation_number='998877660')
         self.vet.sites.add(self.bergen, self.tromso)
         self.parts = self.make('Pumpe Partner', 'PP', ['equipment'], status='blocked', country='Denmark')
 
@@ -324,7 +324,7 @@ class SupplierListTests(SupplierTestCase):
         # In the order of the categories, whatever order they were ticked in.
         self.assertContains(response, '<td>Medicines and vaccines, Veterinary and fish health, Laboratory analyses</td>',
                             html=True)
-        self.assertContains(response, '<span class="row-sub">HV · 998877665</span>', html=True)
+        self.assertContains(response, '<span class="row-sub">HV · 998877660</span>', html=True)
         self.assertContains(response, '<td>Bergen, Norway</td>', html=True)
         self.assertContains(response, '<td>Bergen, Tromso</td>', html=True)
         self.assertContains(response, '4/5')
@@ -508,13 +508,13 @@ class SupplierDeleteAndRestoreTests(SupplierTestCase):
             self.assertEqual(self.client.post(url, supplier_data()).status_code, 404, url)
 
     def test_restore_brings_it_back_unless_its_name_or_code_was_taken_meanwhile(self):
-        supplier = self.make(organisation_number='923456789')
+        supplier = self.make(organisation_number='923456783')
         supplier.soft_delete(self.user)
         other = self.make('FJORD FEED AS', 'OTH')
         with self.assertRaisesMessage(ValidationError, 'Another supplier already has this name.'):
             softdelete.restore(Supplier.all_objects.get(pk=supplier.pk), self.user)
         other.soft_delete(self.user)
-        self.make('Other', 'X2', organisation_number='923456789')
+        self.make('Other', 'X2', organisation_number='923456783')
         with self.assertRaisesMessage(ValidationError, 'Another supplier already has this organisation number.'):
             softdelete.restore(Supplier.all_objects.get(pk=supplier.pk), self.user)
         Supplier.objects.filter(code='X2').update(organisation_number='')

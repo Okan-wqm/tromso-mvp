@@ -284,11 +284,12 @@ def _records_said(row):
 
 
 def _unknown_end_said(row):
-    return ngettext('A medicine withdrawal whose end is unknown holds the fish for %(days)s day after the course’s last day; '
-                    'after that the course is listed as unresolved on the Treatments page.',
-                    'A medicine withdrawal whose end is unknown holds the fish for %(days)s days after the course’s last day; '
-                    'after that the course is listed as unresolved on the Treatments page.',
-                    row.unknown_withdrawal_days) % {'days': row.unknown_withdrawal_days}
+    return ngettext('A medicine withdrawal whose end is unknown holds the fish for %(days)s day after the course’s last day '
+                    'and for at least %(degrees)s degree-days; after that the course is listed as unresolved on the Treatments page.',
+                    'A medicine withdrawal whose end is unknown holds the fish for %(days)s days after the course’s last day '
+                    'and for at least %(degrees)s degree-days; after that the course is listed as unresolved on the Treatments page.',
+                    row.unknown_withdrawal_days) % {'days': row.unknown_withdrawal_days,
+                                                       'degrees': row.minimum_withdrawal_degree_days}
 
 
 class PlatformSettingsResource(Resource):

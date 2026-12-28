@@ -2,8 +2,9 @@
 
 The count of a batch in a unit is the sum of its lines; the biomass needs the order of events, so it is
 this one function over the lines, ordered by the operation's date, then by the order the operations
-were entered (the first line id of each), and inside an operation removals first, then weighings,
-then arrivals. Nothing here touches the database: the stock service, the page and check_stock all
+were entered (the first line id of each; one entered again in place of a voided one, on its day, keeps that
+one's: a correction never moves what was recorded after it, STK-3), and inside an operation removals first,
+then weighings, then arrivals. Nothing here touches the database: the stock service, the page and check_stock all
 fold the same way, and the feeding walk (farm/feeding/fold.py) reads the same fold through its hooks.
 
 The rules (the source got each of these wrong somewhere, STK-14, STK-24, STK-29):
@@ -14,7 +15,10 @@ The rules (the source got each of these wrong somewhere, STK-14, STK-24, STK-29)
 - a weighing sets the share's biomass to its count times the measured average;
 - fish moved between units arrive with exactly the grams that left the source;
 - a grading is a weighing of the whole lot: the graded fish carry their measured weight and the
-  fish that stay get their own measured average (a weighing line of the same operation);
+  fish that stay get their own measured average (a weighing line of the same operation). Fish it leaves
+  without one (it graded every fish, and a record before it was corrected since) were not weighed: they keep the
+  average the book had, never what the graded fish's weights leave over (STK-2: 10 fish of 100 g read 4,050 g each).
+  No write makes such a grading (`unsettled`);
 - an opening balance (fish the farm already had when it started using the platform) starts their stay on the real
   stocking date, and its average counts as measured on its own day, the takeover day;
 - the day the share's average was last measured (`last_weighed`) is kept for every way fish come into a unit where the
@@ -27,7 +31,7 @@ from datetime import date
 from decimal import Decimal
 from itertools import groupby
 
-from farm.models.stock import MovementKind, OperationKind
+from farm.models.stock import AdjustmentReason, MovementKind, OperationKind
 
 ZERO = Decimal(0)
 
@@ -38,8 +42,9 @@ class Op:
     id: object
     kind: str
     date: date
-    seq: int          # its first line id: the order of entry, which orders operations within a day
+    seq: object       # the order of entry, which orders operations within a day: (the place it keeps, its first line id)
     stocked_on: date = None   # an opening balance's: its batch's real stocking date, before the operation's own day
+    empties: bool = False     # a harvest that emptied its unit of the batch, as the person said (HarvestRecord.emptied)
 
 
 @dataclass(frozen=True)
@@ -55,7 +60,7 @@ class Line:
     # A weighed total beside the book (dead fish, a harvest's catch): never in the fold, read by the
     # feeding walk for the biomass removed.
     measured_weight_kg: Decimal = None
-    # The line's reason (a mortality's cause, a cull's reason): never in the fold, read by the reports.
+    # The line's reason (a mortality's cause, a cull's reason): read by the reports; the fold reads a recount's alone.
     reason: str = ''
     # Its batch is of a cleaner-fish species (D-1): never in the fold, read by the feeding walk, which feeds the
     # cleaner fish and the production fish of a unit apart.
@@ -69,7 +74,9 @@ class StockError(Exception):
     OVER_BOOK = 'over_book'                # selected fish weigh as much as the whole share or more
     NO_AVERAGE = 'no_average'              # fish added at the share's average where it has none
     UNPAIRED = 'unpaired'                  # a transfer in without its transfer out
-    NO_BIOMASS = 'no_biomass'              # fish left with no biomass (a grading without the remainder's weight)
+    NO_BIOMASS = 'no_biomass'              # fish left with no biomass
+    UNWEIGHED = 'unweighed'                # a grading leaves fish in its source it did not weigh (`unsettled`)
+    NOT_EMPTIED = 'not_emptied'            # a harvest that emptied its unit leaves fish in it (`unsettled`)
 
     def __init__(self, reason, line, available=0):
         super().__init__(reason)
@@ -110,13 +117,17 @@ def operations(lines):
     return [(op, list(group)) for op, group in groupby(ordered, key=lambda line: line.op)]
 
 
-def _take(share, k, line):
-    """Takes `k` fish out of the share; returns the grams that left."""
+def _take(share, k, line, weighed=frozenset()):
+    """Takes `k` fish out of the share; returns the grams that left. `weighed`: the shares the operation weighs too."""
     if k > share.count:
         raise StockError(StockError.SHORT, line, share.count)
     weight = line.avg_weight_g
     if weight is not None and line.op.kind == OperationKind.GRADING:
         out = k * weight                        # graded fish carry their measured weight
+        if (line.unit_id, line.batch_id) not in weighed:
+            kept = share.grams * (share.count - k) / share.count     # fish it did not weigh keep the average they had
+            share.count, share.grams = share.count - k, kept
+            return out
     elif k == share.count:
         out = share.grams                       # the last fish take what the book holds
     elif weight is None:
@@ -128,6 +139,31 @@ def _take(share, k, line):
     share.count -= k
     share.grams = share.grams - out if share.count else ZERO
     return out
+
+
+def _weighed(op_lines):
+    """{(unit id, batch id)} of the shares an operation weighs."""
+    return frozenset((line.unit_id, line.batch_id) for line in op_lines if line.kind == MovementKind.WEIGHING)
+
+
+def unsettled(op, op_lines, shares):
+    """What an operation said of the fish that stay and the ledger no longer bears out, as a StockError, or None:
+    `shares` as they are after it (fold's `observe`). A grading weighed the whole lot, so fish that stay in its source
+    have their own weight (its weighing line); a harvest that emptied its unit of the batch (`Op.empties`) leaves none of
+    it there. An operation cannot be entered so, but a record before it, corrected
+    since, can leave fish it never saw. The fold reads such a ledger all the same (a page never fails on it): the
+    writes refuse to make one (farm.stock.services `_validate`) and check_stock names one that is there."""
+    if op.kind == OperationKind.GRADING:
+        weighed = _weighed(op_lines)
+        for line in op_lines:
+            key = (line.unit_id, line.batch_id)
+            if line.kind == MovementKind.TRANSFER_OUT and key not in weighed and shares[key].count:
+                return StockError(StockError.UNWEIGHED, line, shares[key].count)
+    if op.empties:
+        for line in op_lines:
+            if line.kind == MovementKind.HARVEST and shares[(line.unit_id, line.batch_id)].count:
+                return StockError(StockError.NOT_EMPTIED, line, shares[(line.unit_id, line.batch_id)].count)
+    return None
 
 
 def _arriving(share, line, moved):
@@ -167,17 +203,20 @@ def fold(lines, observe=None, *, before=None, on_line=None):
         moved = {}
         measured = {}           # pair -> (the day the moved fish's average was measured, whether at their stocking)
         touched = []
+        weighed = _weighed(op_lines)
         for line in op_lines:
             share = shares.setdefault((line.unit_id, line.batch_id), Share())
             touched.append((share, line))
             k = line.count_delta
             grams = None
             if k < 0:
-                out = grams = _take(share, -k, line)
+                out = grams = _take(share, -k, line, weighed)
                 if line.kind == MovementKind.MORTALITY:
                     share.deaths -= k
                 elif line.kind == MovementKind.CULL:
                     share.culls -= k
+                elif line.reason == AdjustmentReason.COUNT_CORRECTION:
+                    share.fish_in += k          # a recount says how many fish came in, fewer as well as more (STK-9)
                 elif line.kind == MovementKind.TRANSFER_OUT:
                     moved[line.pair] = out
                     measured[line.pair] = ((op.date, False) if op.kind == OperationKind.GRADING
@@ -203,3 +242,18 @@ def fold(lines, observe=None, *, before=None, on_line=None):
         if observe:
             observe(op, shares)
     return shares
+
+
+def unsettled_of(lines):
+    """[(op, StockError)] of every operation of a ledger `unsettled` finds, in its order."""
+    lines_of = {}
+    for line in lines:
+        lines_of.setdefault(line.op.id, []).append(line)
+    found = []
+
+    def observe(op, shares):
+        if (problem := unsettled(op, lines_of[op.id], shares)) is not None:
+            found.append((op, problem))
+
+    fold(lines, observe)
+    return found

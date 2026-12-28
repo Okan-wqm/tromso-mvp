@@ -77,7 +77,7 @@ class FeedingProtocolResource(Resource):
     @staticmethod
     def table_read(protocol, terms):
         """The feeding table as it is read: a row a weight band (`terms`, band_terms), the ration at each temperature."""
-        from ..templatetags.feeding import celsius, fcr, weights
+        from ..templatetags.feeding import celsius, fcr, sfr_entered, weights
         from ..templatetags.stock import percent
         return formpanels.table(words.FEEDING_TABLE, [
             listprops.column('band', words.WEIGHT_BAND), listprops.column('feed', words.FEED),
@@ -95,7 +95,7 @@ class FeedingProtocolResource(Resource):
                 'uneaten': listprops.cell(percent(each['uneaten_pct'], 1)),
                 'economic': listprops.cell(fcr(each['fcr_on_feed_given'])),
                 'mortality': listprops.cell(percent(each['mortality_pct_month'], 2)),
-                **{f't{index}': listprops.cell(percent(cell.sfr_pct, 2)) for index, cell in enumerate(band.cells)}})
+                **{f't{index}': listprops.cell(sfr_entered(cell.sfr_pct)) for index, cell in enumerate(band.cells)}})
             for each in terms for band in [each['band']]])
 
     @classmethod
@@ -103,7 +103,7 @@ class FeedingProtocolResource(Resource):
         """The feeding table on the read page: what the fish are fed by is not in the form's own fields."""
         return [readable.part('table', words.FEEDING_TABLE, [
             {'table': readable.panel_table(cls.table_read(protocol, band_terms(protocol)))},
-            {'text': words.BETWEEN_TWO_BANDS_THE_FCR}])]
+            {'text': words.BETWEEN_TWO_BANDS_THE_FCR}, {'text': words.A_BAND_OF_ZERO_BESIDE_ANOTHER}])]
 
     @classmethod
     def next_panels(cls, view, form, protocol, extra):
@@ -118,11 +118,13 @@ class FeedingProtocolResource(Resource):
         table_form, bands = extra['table_form'], extra['bands']
         if extra.get('frozen'):
             blocks = [formpanels.notice(words.THE_PROTOCOL_IS_ASSIGNED_SO_ITS), cls.table_read(protocol, extra['band_terms']),
-                      formpanels.help_text(words.BETWEEN_TWO_BANDS_THE_FCR)]
+                      formpanels.help_text(words.BETWEEN_TWO_BANDS_THE_FCR),
+                      formpanels.help_text(words.A_BAND_OF_ZERO_BESIDE_ANOTHER)]
         else:
             columns = list(bands.columns)
             cells = {column_name(temperature) for temperature in columns}
             blocks = [formpanels.help_text(words.ONE_ROW_PER_WEIGHT_BAND_FROM),
+                formpanels.help_text(words.A_BAND_OF_ZERO_BESIDE_ANOTHER),
                 formpanels.form(extra['table_url'], title, [
                     formpanels.fields(table_form['temperatures']),
                     formpanels.grid(

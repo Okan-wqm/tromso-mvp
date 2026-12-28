@@ -11,7 +11,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
 from ..feeding.ration import band_range
-from .stock import DASH, number
+from .stock import DASH, number, percent
 
 register = template.Library()
 
@@ -32,6 +32,13 @@ def exact(value):
     never rounded, 4.125 units stay 4.125."""
     shown = Decimal(value).quantize(Decimal('0.001'), rounding=ROUND_HALF_UP)
     return number(shown, max(-shown.normalize().as_tuple().exponent, 0))
+
+
+@register.filter
+def sfr_entered(value):
+    """An SFR as it stands in a table: two decimals, the third where one was entered (FED-12: 2.105 % was shown as 2.11 %, and
+    the ration is worked out from 2.105)."""
+    return percent(value, 2 if value in (None, '') or value == round(value, 2) else 3)
 
 
 @register.filter

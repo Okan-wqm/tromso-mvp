@@ -96,7 +96,6 @@ class MonitorBoardResource(Resource):
     def list_rows(cls, view, objects, context):
         """Monitoring boards (monitoring/board_list.html): a board, how its cards are drawn, its cards, its refresh, its
         screen and the distance it is read from; Open (its wall), Edit and Delete."""
-        from django.urls import reverse
         from django.utils.formats import localize
         from django.utils.http import urlencode
         from django.utils.translation import gettext

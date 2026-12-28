@@ -37,7 +37,7 @@ class AmountTests(DrawFixtures):
         untaken = self.course()
         problems = []
         lice._kind(untaken, problems, read.amount_used([untaken])[untaken.pk])
-        self.assertIn(f'The treatment of {untaken.start_date.isoformat()} has taken nothing from the store yet '
+        self.assertIn(f'The treatment of {shown_date(untaken.start_date)} has taken nothing from the store yet '
                       '(Operations › Health): the report asks for the amount used.', problems)
 
 

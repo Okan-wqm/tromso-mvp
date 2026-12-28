@@ -17,7 +17,7 @@ from .dates import company_zone, read_day
 from . import accountmail, audit, sealing, signin
 from .find import matching
 from .language import account_language, is_supported, save_account_language
-from .middleware import sent_from
+from .middleware import sent_from, stays
 from .models import AuditLog
 
 
@@ -148,7 +148,7 @@ def not_saved(request, reason=''):
     except Resolver404:
         login = False
     response = render(request, '403_csrf.html', {
-        'signed_in_since': signed_in_since, 'dialog': is_modal(request),
+        'signed_in_since': signed_in_since, 'dialog': is_modal(request) or stays(request),
         'page': None if login else sent_from(request) or request.get_full_path()}, status=403)
     if signed_in_since:
         response.headers['X-Not-Saved'] = '1'

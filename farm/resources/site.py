@@ -5,6 +5,8 @@ from core.crud import Resource
 
 from ..forms import SiteContactFormSet, SiteForm
 from ..models import Site
+from ..stock import permitted
+from ..templatetags.stock import number
 from .contact import ContactList
 
 
@@ -42,6 +44,16 @@ class SiteResource(Resource):
     read_private, read_first = private_fields, 'contact'
 
     @classmethod
+    def filter_list(cls, request, objects):
+        """The sites, each with what it holds against its permitted biomass (LAW-8): `held` (farm/stock/permitted.py; None when
+        the person may not read the fish of all its units) and `held_known`, whether there is anything to say."""
+        sites = list(objects)
+        held = permitted.held_now(sites, request.user)
+        for site in sites:
+            site.held, site.held_known = held.get(site.pk), site.pk in held
+        return sites, {'withheld': permitted.WITHHELD}
+
+    @classmethod
     def next_panels(cls, view, form, obj, extra):
         """farm/site_form.html in the new look: its row lists."""
         return formpanels.row_list_panels(cls, view, obj, extra)
@@ -61,9 +73,17 @@ class SiteResource(Resource):
         def location(site):
             return ', '.join(part for part in (site.region, site.country) if part) or None
 
+        def biomass(site):
+            if site.max_biomass_kg is None:
+                return L.cell(_('not entered') if site.type == Site.Type.SEA_CAGE else None)
+            over = site.held is not None and site.held.over
+            return L.cell(_('%(kilos)s kg') % {'kilos': number(site.max_biomass_kg)},
+                          sub=[site.held.said() if site.held is not None else permitted.WITHHELD if site.held_known else None],
+                          chips=[L.chip('critical', _('Over MTB'))] if over else ())
+
         return {
             'columns': [L.column('site', _('Site')), L.column('status', _('Status')), L.column('type', _('Type')),
-                        L.column('location', _('Location')), L.column('area', _('Area')),
+                        L.column('location', _('Location')), L.column('area', _('Area')), L.column('biomass', _('Permitted biomass (MTB)')),
                         L.column('contact', _('Contact')), L.column('created', _('Created'))],
             'cards': L.cards(chip='status', foot=['created']),
             'rows': [L.row(site.pk, {
@@ -72,6 +92,7 @@ class SiteResource(Resource):
                 'type': L.cell(site.get_type_display()),
                 'location': L.cell(location(site)),
                 'area': L.cell(f"{floatformat(site.area_m2, '-2g')} m²" if site.area_m2 is not None else None),
+                'biomass': biomass(site),
                 'contact': L.cell(site.contact_email or None),
                 'created': L.cell(_('Created %(date)s') % {
                     'date': formats.date_format(site_clock(site.created_at, site), 'DATE_FORMAT')}),

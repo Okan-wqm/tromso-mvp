@@ -61,6 +61,28 @@ class CountCorrectionTests(StockTestCase):
         self.assertEqual(stock.deaths, 0)
         self.assertStockAddsUp()
 
+    def test_survival_is_of_the_fish_there_were_whichever_way_the_recounts_went(self):
+        """Audit STK-9: a recount up counted as fish that came in and one down did not, so +80 and -80 moved "Survival
+        here" (90.0 % to 90.7); and the batch's was of the fish stocked alone, so it could read below zero."""
+        def survival():
+            stock = read.stock_of([self.t1])[self.t1.pk]
+            return stock.survival, stock.shares[0].survival, stock.shares[0].batch_survival
+        self.mortality(self.batch, 200, days_ago=5)
+        self.assertEqual(survival(), (90, 90, 90))
+        self.correct(80)
+        self.correct(-80)
+        self.assertEqual(survival(), (90, 90, 90))
+        self.correct(-1000)                                          # there were 1,000 fish: 200 of them died
+        self.assertEqual(survival(), (80, 80, 80))
+
+    def test_a_batchs_survival_is_never_below_zero(self):
+        self.mortality(self.batch, 1900, days_ago=5)
+        self.correct(140, large_count_ack=True)                      # 240 there: 2,140 came in
+        self.mortality(self.batch, 160, days_ago=1)
+        share = read.stock_of([self.t1])[self.t1.pk].shares[0]
+        self.assertEqual((share.count, round(share.batch_survival, 2), round(share.survival, 2)),
+                         (80, Decimal('3.74'), Decimal('3.74')))     # 1 - 2,060 / 2,140; the batch's read -3.0 %
+
     def test_what_the_service_refuses(self):
         self.assertEqual(self.refused(self.correct, -60, reason='  '),
                          {'reason': ['Say why the count differs from the book: how and when the fish were counted.']})
@@ -150,7 +172,7 @@ class CountCorrectionGuardsTests(StockTestCase):
         operation = self.correct(201, large_count_ack=True)
         logged = AuditLog.objects.filter(entity_type='stock operation').latest('created_at')
         self.assertEqual((logged.entity_id, logged.severity), (str(operation.pk), AuditLog.Severity.CRITICAL))
-        self.assertIn('Count correction above a tenth of the book acknowledged', logged.changes)
+        self.assertIn('Count correction far above the book acknowledged', logged.changes)
 
     def test_a_tenth_of_the_book_or_fewer_fish_found_are_not_asked_again(self):
         operation = self.correct(200)

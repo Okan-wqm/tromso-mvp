@@ -37,7 +37,7 @@ SCREENS = {
     ),
     'InventoryOperation': Screen(
         unseen={name: elsewhere('the movement says what was accepted (InventoryOperation.accepted)')
-                for name in ('supplier_ack', 'expired_ack', 'no_lot_ack')},
+                for name in ('supplier_ack', 'expired_ack', 'no_lot_ack', 'medicine_ack')},
         create=DIALOGS,
         edit=no(LEDGER),
         delete=(views.void,),

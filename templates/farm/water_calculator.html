@@ -7,7 +7,8 @@
    It is a GET form: the address holds the values and nothing is stored. With the script the results follow
    the form: the form is data-live (frontend/poll.ts), every part that the server draws again is marked
    data-live-part and comes from its own include, which farm/calculator/_parts.html renders for the browser;
-   the fields, the layer boxes among them, are never in a part, so focus and caret stay. Choosing a unit or a
+   the fields, the layer boxes among them, are never in a part, so focus and caret stay. While the server has not
+   answered a change, the page says so and hides the doses ([data-live-late]; components.css). Choosing a unit or a
    loop sends the form (data-autosubmit) and the server puts its values in. Without the script the form is
    sent with its Calculate button (<noscript>) and the page is drawn again.{% endcomment %}
 {% block title %}{% trans "Calculator" %} · {{ title }}{% endblock %}
@@ -23,7 +24,7 @@
   {{ form.loaded }}{{ form.ph_loaded }}{{ form.phosphate_loaded }}
   <div class="calc-values-plate ui-marks">
   <section class="calc-source" aria-label="{% trans "Where the values come from" %}">
-    {% if UI_NEXT %}<h2 class="calc-plate-title">{% trans "Values" %}</h2>{% endif %}
+    <h2 class="{% if UI_NEXT %}calc-plate-title{% else %}sr-only{% endif %}">{% trans "Values" %}</h2>
     <div class="calc-source-pick field">
       <label for="{{ form.point.id_for_label }}">{{ form.point.label }}</label>
       {{ form.point }}
@@ -49,6 +50,7 @@
   </div>
   </div>
 
+  <div class="calc-late" role="status"><p class="notice notice-warning" data-live-late hidden>{% trans "These results are of the values before your last change: the server has not answered. It is asked again by itself, and the doses are hidden until it answers." %}</p></div>
   {% include "farm/calculator/_errors.html" %}
   {% include "farm/calculator/_simulator.html" %}
 

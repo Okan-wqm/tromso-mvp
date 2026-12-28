@@ -83,7 +83,6 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         hidden = {each['name']: each['value'] for each in props_of(drafted.content.decode(), 'record-form')['form']['hidden']}
         self.assertEqual(str(hidden['token']), data['token'])
         self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
-        self.assertEqual(props['updating'], 'Updating…')       # said while a draft loads (role status)
         self.assertEqual(props['stopped'], 'The save was stopped; it may already be recorded: check the list before saving '
                                            'again.')                # said when Esc stops a save (role alert)
         # a draft marker that names no field of the form (a button's, as an experiment's Add factor) says no focus
@@ -130,7 +129,8 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
     def test_a_batchs_details_save_through_the_new_page(self):
         batch = _batch_of(self.tank)
         url = reverse('farm:stock_batch', args=[batch.pk])
-        saved = self.client.post(f'{url}?ui=next&unit={self.tank.pk}', {'year_class': '2025', 'provenance': 'farmed'})
+        saved = self.client.post(f'{url}?ui=next&unit={self.tank.pk}', {
+            'version': batch.version, 'year_class': '2025', 'provenance': 'farmed'})
         if saved.status_code != 302:       # the reasons, to say why
             self.fail(props_of(saved.content.decode(), 'record-form')['form'])
         batch.refresh_from_db()

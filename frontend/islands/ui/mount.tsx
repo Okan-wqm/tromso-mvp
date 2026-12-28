@@ -3,6 +3,7 @@
 // JSON data block (never run, never evaluated: JSON.parse). The server reads, judges and words everything; an island
 // draws finished values and sends forms back to Django, which validates them.
 import { StrictMode, type ComponentType } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { I18nProvider } from 'react-aria-components';
 
@@ -12,11 +13,20 @@ import { I18nProvider } from 'react-aria-components';
 export const PRESSABLE_STYLE_ID = 'react-aria-pressable-style';
 
 export function readProps<P>(root: HTMLElement): P {
-  const block = root.dataset.props ? document.getElementById(root.dataset.props) : null;
+  const block = root.dataset.props ? root.ownerDocument.getElementById(root.dataset.props) : null;
   if (!block || block.getAttribute('type') !== 'application/json') {
     throw new Error(`island ${root.dataset.island ?? '?'}: its props block ${root.dataset.props ?? '(none)'} is missing`);
   }
   return JSON.parse(block.textContent || '{}') as P;
+}
+
+const drawn = new WeakMap<Element, (props: object) => void>();
+
+/** Draws a mounted island anew with the props of a page the server answered with. False when it is not one. */
+export function drawIsland(root: Element, props: object): boolean {
+  const draw = drawn.get(root);
+  if (draw) flushSync(() => draw(props));
+  return Boolean(draw);
 }
 
 export function mount<P extends object>(name: string, Component: ComponentType<P>, doc: Document = document): number {
@@ -30,13 +40,20 @@ export function mount<P extends object>(name: string, Component: ComponentType<P
     if (root.dataset.mounted) continue;
     const props = readProps<P>(root);
     root.dataset.mounted = 'true';
-    createRoot(root).render(
-      <StrictMode>
-        <I18nProvider locale={doc.documentElement.lang || 'en'}>
-          <Component {...props} />
-        </I18nProvider>
-      </StrictMode>,
-    );
+    const react = createRoot(root);
+    let turn = 0;
+    const draw = (given: P): void => {
+      react.render(
+        <StrictMode>
+          <I18nProvider locale={doc.documentElement.lang || 'en'}>
+            <Component key={turn} {...given} />
+          </I18nProvider>
+        </StrictMode>,
+      );
+      turn += 1;
+    };
+    drawn.set(root, (given) => draw(given as P));
+    draw(props);
     mounted += 1;
   }
   return mounted;

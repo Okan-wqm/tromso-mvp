@@ -51,7 +51,7 @@ class MedicineWithdrawalRowsTests(HealthTestCase):
         row = bath.withdrawals.get()
         edit = reverse('farm:medicine_edit', args=[bath.pk])
         refused = self.client.post(reverse('farm:medicine_withdrawals', args=[bath.pk]), rows_data('withdrawals', [
-            {'id': str(row.pk), 'species': '', 'degree_days': '', 'days': '1', 'safety_margin_pct': '', 'note': ''},
+            {'id': str(row.pk), 'species': '', 'degree_days': '', 'days': '1', 'basis': 'label', 'safety_margin_pct': '', 'note': ''},
         ], initial=1, record=bath))
         self.assertEqual(refused.status_code, 422)                           # the guard asks: the fish would be freed
         self.assertEqual(bath.withdrawals.get().days, 7)
@@ -64,7 +64,7 @@ class MedicineWithdrawalRowsTests(HealthTestCase):
     def test_a_row_that_is_not_valid_leaves_the_medicines_form_on_its_own_address(self):
         bath = self.medicine(days=7)
         refused = self.client.post(reverse('farm:medicine_withdrawals', args=[bath.pk]), rows_data('withdrawals', [
-            {'species': '', 'degree_days': 'many', 'days': '', 'safety_margin_pct': '', 'note': ''},
+            {'species': '', 'degree_days': 'many', 'days': '', 'basis': 'label', 'safety_margin_pct': '', 'note': ''},
         ], record=bath))
         self.assertEqual(refused.status_code, 200)
         self.assertEqual(record_action(refused), reverse('farm:medicine_edit', args=[bath.pk]))

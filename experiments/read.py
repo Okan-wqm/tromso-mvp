@@ -627,10 +627,12 @@ def _feed_off_band(placed, protocols, today, target):
                 off.setdefault(feed_id, []).append((day, kilos))
         for feed_id, rows in sorted(off.items(), key=lambda item: feeds[item[0]].name):
             days = sorted(day for day, _kilos in rows)
-            found.append(Deviation(FEED_OFF_BAND, cell, days[0], days[-1], _(
-                '%(tank)s was fed %(feed)s (%(count)s feedings, %(kilos)s kg), which is on no band of %(protocol)s.') % {
+            found.append(Deviation(FEED_OFF_BAND, cell, days[0], days[-1], ngettext(
+                '%(tank)s was fed %(feed)s (%(count)s feeding, %(kilos)s kg), which is on no band of %(protocol)s.',
+                '%(tank)s was fed %(feed)s (%(count)s feedings, %(kilos)s kg), which is on no band of %(protocol)s.',
+                len(rows)) % {
                 'tank': cell.unit.code, 'feed': feeds[feed_id].name, 'count': len(rows),
-                'kilos': number_format(sum((kilos for _day, kilos in rows), Decimal(0)), 1),
+                'kilos': amount(sum((kilos for _day, kilos in rows), Decimal(0))),          # 0.02, never 0.0 for a small tank
                 'protocol': protocol.name}, feeds[feed_id].name))
     return found
 

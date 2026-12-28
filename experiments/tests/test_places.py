@@ -396,6 +396,7 @@ class RandomiseTests(PlacesTestCase):
         cases = [
             (self.pool(3), ['The pool has 3 items for 4 replicates: choose as many tanks or systems as there are '
                             'replicates.']),
+            (self.pool(1), ['The pool has 1 item for 4 replicates: choose as many tanks or systems as there are replicates.']),
             (self.pool(5), ['The pool has 5 items for 4 replicates: choose as many tanks or systems as there are '
                             'replicates.']),
             ([self.tanks[1], self.tanks[2], self.tanks[3], empty], ['R2 has no tank.']),

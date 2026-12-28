@@ -669,8 +669,10 @@ def randomise(user, experiment, pool, seed, version):
         if not slots:
             raise _refused(_('The design has no replicate to place tanks in.'))
         if len(items) != len(slots):
-            raise _refused(_('The pool has %(items)d items for %(slots)d replicates: choose as many tanks or systems as '
-                             'there are replicates.') % {'items': len(items), 'slots': len(slots)})
+            raise _refused(ngettext(
+                'The pool has %(items)d item for %(slots)d replicates: choose as many tanks or systems as there are replicates.',
+                'The pool has %(items)d items for %(slots)d replicates: choose as many tanks or systems as there are replicates.',
+                len(items)) % {'items': len(items), 'slots': len(slots)})
         dealt = allocation.deal(list(items), [replicate for _group, replicate in slots], seed)
         by_code = {code: place for code, place in zip(tanks, places)}
         for replicate, code in dealt:

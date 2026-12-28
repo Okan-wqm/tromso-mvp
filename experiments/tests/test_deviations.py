@@ -170,7 +170,14 @@ class FeedTests(DeviationCase):
         found = self.found('feed_off_band')
         self.assertEqual([(item.cell.unit.code, item.first, item.last, item.about) for item in found],
                          [('T-02', self.day(3), self.day(2), 'Starter 2')])
-        self.assertEqual(found[0].text, 'T-02 was fed Starter 2 (2 feedings, 5.0 kg), which is on no band of Low protein.')
+        self.assertEqual(found[0].text, 'T-02 was fed Starter 2 (2 feedings, 5 kg), which is on no band of Low protein.')
+
+    def test_a_small_tanks_feed_is_said_to_the_gram_and_one_feeding_is_one(self):
+        # 12c-G4: "(1 feedings, 0.0 kg)" for 20 g
+        starter = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='starter', pellet_size_mm=D(2))
+        feeding_services.record_feeding(self.user, unit=self.tanks[1], day=self.day(2), feed=starter, amount_kg=Decimal('0.020'))
+        self.assertEqual(self.found('feed_off_band')[0].text,
+                         'T-02 was fed Starter 2 (1 feeding, 0.02 kg), which is on no band of Low protein.')
 
     def test_the_feed_of_a_band_is_never_one_and_neither_is_a_feed_before_or_after_the_days(self):
         starter = Feed.objects.create(name='Starter 2', code='ST-2', feed_type='starter', pellet_size_mm=D(2))

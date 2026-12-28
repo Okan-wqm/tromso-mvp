@@ -1,0 +1,186 @@
+// A list's side panel, the phone's menu and the phone's small links in a real browser (Playwright on the machine's own
+// Chrome or Edge; skipped where there is none), in both looks: the REAL shell (frontend/test/pages/shell-next.html, as Django
+// prints it) with the real scripts and sheets, its page's content replaced by a list with a panel as templates/tasks and
+// templates/farm write them. It holds: the panel has the focus when its page comes and gives it back to its row when it is
+// closed; Escape closes it, but not from a box that is typed in, nor when a menu over it takes the key (frontend/panel.ts);
+// closed, the phone's menu takes no focus (static/css/app.css); a link that stands by itself is 24 px high for a thumb, and
+// its line stands where it stood (static/css/ds.css). Test code only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { extname, join, resolve } from 'node:path';
+
+import type { Page } from 'playwright-core';
+
+import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
+import { policy } from './csp.js';
+
+const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const LOOKS = ['classic', 'next'] as const;
+type Look = typeof LOOKS[number];
+
+/** The panel's own opening tag and Close link, from the look's template: the test follows the templates' attributes. */
+function panel(look: Look, key: string): string {
+  const source = readFileSync(resolve(look === 'next' ? 'templates/tasks/_task_drawer_next.html' : 'templates/tasks/_task_drawer.html'), 'utf8');
+  const open = /<aside [^>]*>/.exec(source)?.[0].replace('{{ task.pk }}', key);
+  const close = /<a class="icon-button"[^>]*href="\{\{ close_url \}\}"/.exec(source)?.[0].replace('{{ close_url }}', '/?view=open');
+  assert.ok(open && close, 'the drawer template has its panel and its Close link');
+  return `${open}<h2 id="drawer-title">Check the net</h2>${close}>Close</a>
+<input type="text" id="note" value=""><input type="checkbox" id="tick"><button type="button" id="done">Done</button></aside>`;
+}
+
+function content(look: Look, url: URL): string {
+  const picked = url.searchParams.get('task');
+  const rows = Array.from({ length: 40 }, (_, index) => String((index + 1) * 11)).map((key) => `<tr><th scope="row"><span class="ui-cell-strong"><a id="row-${key}" href="/?view=open&amp;task=${key}">Task ${key}</a></span></th><td><a class="op-void" href="/void/${key}/">Void</a></td></tr>`).join('');
+  const list = `<table class="data-table"><tbody>${rows}</tbody></table>
+<p><a class="alone" href="/plan/">The harvest plan</a></p><div class="ui-list-main"><span><a class="alone" href="/entry/">An entry</a></span></div>`;
+  const late = url.searchParams.has('late');         // the rows an island draws, after the page
+  return `<h1>Tasks</h1>${url.searchParams.has('said') ? '<p class="flash flash-success" role="status">Saved.</p>' : ''}
+<div id="rows">${late ? '' : list}</div>${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked) : ''}`;
+}
+
+function serve(look: Look): Promise<{ server: Server; origin: string }> {
+  const shell = readFileSync(resolve('frontend/test/pages/shell-next.html'), 'utf8')
+    .replace('data-ui="next"', look === 'next' ? 'data-ui="next"' : '');
+  const start = shell.indexOf('>', shell.indexOf('<main ')) + 1;
+  const end = shell.indexOf('</main>');
+  assert.ok(start > 0 && end > start);
+  const server = createServer((request, response) => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const headers = { 'Content-Security-Policy': policy('layout') };
+    if (url.pathname === '/') {
+      response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+      response.end(shell.slice(0, start) + content(look, url) + shell.slice(end));
+      return;
+    }
+    const file = resolve(`.${url.pathname}`);
+    if (url.pathname.startsWith('/static/') && existsSync(file)) {
+      response.writeHead(200, { ...headers, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
+      response.end(readFileSync(file));
+      return;
+    }
+    response.writeHead(404, headers);
+    response.end();
+  });
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => {
+    const address = server.address();
+    done({ server, origin: `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}` });
+  }));
+}
+
+const focused = (tab: Page): Promise<string> => tab.evaluate(() => {
+  const at = document.activeElement;
+  return at?.id || at?.className || at?.tagName || '';
+});
+const panels = (tab: Page): Promise<number> => tab.locator('aside[aria-labelledby="drawer-title"]').count();
+
+async function each(run: (look: Look, origin: string, browser: Awaited<ReturnType<typeof launch>>) => Promise<void>): Promise<void> {
+  assert.ok(existsSync(join('static', 'js', 'shell.js')), 'npm run build first (static/js)');
+  const browser = await launch();
+  try {
+    for (const look of LOOKS) {
+      const { server, origin } = await serve(look);
+      try { await run(look, origin, browser); } finally { server.closeAllConnections(); server.close(); }
+    }
+  } finally { await browser.close(); }
+}
+
+test('a side panel has the focus when it opens, Escape closes it, and its row has the focus again', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      const said = `${look} ${viewport.width}`;
+      const tab = await browser.newPage({ viewport });
+      await tab.goto(`${origin}/?view=open`);
+      await tab.click('#row-22');
+      await tab.waitForURL('**task=22');
+      await tab.waitForFunction(() => document.activeElement !== document.body, undefined, { timeout: 5000 })
+        .catch(() => assert.fail(`${said}: the panel opened and the focus stayed at the top of the page`));
+      assert.equal(await tab.evaluate(() => document.activeElement?.getAttribute('aria-labelledby')), 'drawer-title', said);
+      const title = await tab.evaluate(() => {
+        const box = document.getElementById('drawer-title')?.getBoundingClientRect();
+        const at = box ? document.elementFromPoint(box.left + 4, box.top + box.height / 2) : null;
+        return at?.id ?? '';
+      });
+      assert.equal(title, 'drawer-title', `${said}: the panel's title is on the screen, not under the bar`);
+      await tab.keyboard.press('Tab');
+      assert.equal(await focused(tab), 'icon-button', `${said}: the next Tab is the panel's first control`);
+      await tab.focus('#note');
+      await tab.keyboard.press('Escape');
+      await tab.waitForTimeout(150);
+      assert.equal(await panels(tab), 1, `${said}: Escape in a box that is typed in keeps the panel`);
+      await tab.focus('#tick');
+      await tab.keyboard.press('Escape');
+      await tab.waitForURL((url) => !url.searchParams.has('task'), { timeout: 5000 })
+        .catch(() => assert.fail(`${said}: Escape did not close the panel`));
+      assert.equal(await panels(tab), 0, said);
+      await tab.waitForFunction(() => document.activeElement?.id === 'row-22', undefined, { timeout: 5000 })
+        .catch(() => assert.fail(`${said}: closed, the focus is not on the row it was opened from`));
+      await tab.close();
+    }
+  });
+});
+
+test('a menu over the panel takes Escape first, and a page that says something is not scrolled away', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await tab.goto(`${origin}/?task=11`);
+    await tab.waitForFunction(() => document.activeElement !== document.body, undefined, { timeout: 5000 });
+    await tab.evaluate(() => document.querySelector<HTMLElement>('.user-trigger')?.click());
+    await tab.keyboard.press('Escape');
+    await tab.waitForTimeout(150);
+    assert.equal(await panels(tab), 1, `${look}: the menu closed, the panel under it stays`);
+    await tab.keyboard.press('Escape');
+    await tab.waitForURL((url) => !url.searchParams.has('task'), { timeout: 5000 });
+    // the rows an island draws after the page: the focus waits for them, and gives up when the person goes on
+    await tab.goto(`${origin}/?task=33&late`);
+    await tab.evaluate(() => { document.querySelector<HTMLAnchorElement>('[data-panel-close]')?.setAttribute('href', '/?late'); });
+    await tab.focus('#done');
+    await tab.keyboard.press('Escape');
+    await tab.waitForURL('**/?late');
+    await tab.evaluate(() => { document.getElementById('rows')?.append((document.getElementById('late') as HTMLTemplateElement).content); });
+    await tab.waitForFunction(() => document.activeElement?.id === 'row-33', undefined, { timeout: 4000 });
+    await tab.setViewportSize({ width: 390, height: 300 });
+    await tab.goto(`${origin}/?task=11&said`);
+    await tab.waitForFunction(() => document.activeElement !== document.body, undefined, { timeout: 5000 });
+    assert.equal(await tab.evaluate(() => (document.querySelector('.flash-success')?.getBoundingClientRect().top ?? -1) >= 0), true, `${look}: what the save said is on the screen`);
+    await tab.close();
+  });
+});
+
+test('closed, the phone\'s menu takes no focus; open, it has it', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/`);
+    const railed = (): Promise<boolean> => tab.evaluate(() => document.activeElement?.closest('.rail') != null);
+    for (let press = 0; press < 6; press += 1) {
+      await tab.keyboard.press('Tab');
+      assert.equal(await railed(), false, `${look}: Tab ${press + 1} went to a link of the closed menu, off the screen`);
+    }
+    await tab.click('[data-nav-open]');
+    assert.equal(await railed(), true, `${look}: the menu that opened has the focus`);
+    await tab.keyboard.press('Escape');
+    assert.equal(await tab.evaluate(() => document.activeElement?.hasAttribute('data-nav-open')), true, look);
+    await tab.waitForFunction(() => getComputedStyle(document.querySelector('.rail') as Element).visibility === 'hidden');
+    await tab.close();
+  });
+});
+
+test('a link that stands by itself is 24 px high for a thumb, and its line stands where it stood', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const heights: Record<string, number[]> = {};
+    for (const touch of [true, false]) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
+      const tab = await context.newPage();
+      await tab.goto(`${origin}/`);
+      heights[String(touch)] = await tab.evaluate(() => [...document.querySelectorAll('tbody tr')].map((row) => Math.round(row.getBoundingClientRect().height)));
+      if (touch) {
+        const small = await tab.evaluate(() => [...document.querySelectorAll('.ui-cell-strong > a, .op-void, .alone')]
+          .map((link) => [link.textContent, link.getBoundingClientRect().height] as const).filter(([, height]) => height < 24));
+        assert.deepEqual(small, [], look);
+      }
+      await context.close();
+    }
+    assert.deepEqual(heights['true'], heights['false'], `${look}: the rows are as high as before`);
+  });
+});

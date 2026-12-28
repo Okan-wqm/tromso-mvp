@@ -3,13 +3,13 @@
    checklist with a tick per line, its notes, and what the person may do with it. Every button is a form posted
    to the task's own address, which comes back here (next).{% endcomment %}
 {% with task=drawer place=drawer_place %}
-<aside class="drawer" aria-labelledby="drawer-title">
+<aside class="drawer" aria-labelledby="drawer-title" data-panel="{{ task.pk }}" tabindex="-1">
   <div class="drawer-head">
     <div>
       <h2 class="drawer-title" id="drawer-title">{{ task.title }}</h2>
       <p class="drawer-sub"><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>{% if task.overdue %} <span class="badge badge-overdue">{% trans "Overdue" %}</span>{% endif %} · {{ task.get_category_display }} · <span class="priority-{{ task.priority }}">{{ task.get_priority_display }}</span></p>
     </div>
-    <a class="icon-button" href="{{ close_url }}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></a>
+    <a class="icon-button" data-panel-close href="{{ close_url }}" title="{% trans "Close" %}">{% include "icons/_icon.html" with name="x" %}<span class="sr-only">{% trans "Close" %}</span></a>
   </div>
 
   <div class="drawer-body">

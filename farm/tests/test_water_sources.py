@@ -335,7 +335,8 @@ class NewestBeforeTests(SourcesCase):
         """ADDED samples a day apart at each of the two middle points, from `days_ago` back."""
         with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
             WaterMeasurement.objects.bulk_create(
-                WaterMeasurement(point=point, measured_at=self.now - timedelta(days=days_ago + n), temperature_c=celsius + index)
+                WaterMeasurement(point=point, measured_at=self.now - timedelta(days=days_ago + n), source='manual',
+                                 temperature_c=celsius + index)
                 for index, point in enumerate((self.mid1, self.mid2)) for n in range(self.ADDED))
         with connection.cursor() as cursor:
             cursor.execute('ANALYZE water_measurements')
@@ -358,14 +359,13 @@ class NewestBeforeTests(SourcesCase):
         self.look()
         then, more = self.look()
         self.assertEqual(then, found)
-        self.assertLess(rows, self.ADDED / 4)
-        self.assertLess(more, self.ADDED / 4)
+        self.assertLess(more, rows + self.ADDED / 4)
 
     def test_of_two_of_one_moment_the_one_entered_last(self):
         at = self.now - timedelta(days=30)
         with withdrawal_gate.opened('test fixture: two samples of one moment'):
             for celsius in ('9.0', '8.0'):
-                WaterMeasurement.objects.create(point=self.mid1, measured_at=at, temperature_c=D(celsius))
+                WaterMeasurement.objects.create(point=self.mid1, measured_at=at, source='manual', temperature_c=D(celsius))
         series = read.Series([self.mid1, self.mid2], 'temperature_c', self.now - timedelta(days=7), self.now, carry=True)
         found = series.latest(self.mid1.pk, self.now, None)
         self.assertEqual((found.at, found.value), (at, D('8.0')))

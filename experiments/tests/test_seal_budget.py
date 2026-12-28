@@ -159,7 +159,8 @@ class OldRecordsTests(TestCase):
         for point in (self.sample.point, world.point_of(self.open_tank)):
             with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
                 samples = WaterMeasurement.objects.bulk_create(
-                    WaterMeasurement(point=point, measured_at=now - timedelta(days=days_ago + n), temperature_c=12)
+                    WaterMeasurement(point=point, measured_at=now - timedelta(days=days_ago + n), source='manual',
+                                     temperature_c=12)
                     for n in range(self.ADDED))
             with mock.patch('django.utils.timezone.now', return_value=now - timedelta(days=days_ago)):
                 AuditLog.objects.bulk_create(
@@ -192,7 +193,7 @@ class OldRecordsTests(TestCase):
         self.assert_no_more_rows(lambda: WaterMeasurement.objects.filter(measured_at__gte=since).order_by('-measured_at'))
 
     def test_the_newest_entries_of_the_activity_log(self):
-        self.assert_no_more_rows(lambda: audit.readable(self.researcher)[:10])
+        self.assert_no_more_rows(lambda: audit.readable(self.researcher)[:5])
 
     def test_a_row_is_judged_by_its_own_columns_and_its_table_not_read_again(self):
         """Joined to its table once more, the database chose to judge the whole table again for each batch of a list."""

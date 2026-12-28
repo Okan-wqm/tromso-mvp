@@ -6018,9 +6018,9 @@ a request's body too (e.g. nginx `client_max_body_size 25m`).
 **Its text** is read when a new file is saved (`Document.save`, `knowledge/extraction.py`, pypdf): page by page
 into `document_pages` (the page's number and, when the PDF labels its pages as the journal does, its printed
 number, so a citation can say "p. 237"), normalised to NFKC (the ligatures of PDFs, "ﬁ", read as "fi"; "CO₂" as
-"CO2") and without control characters. The outcome is on the document: **Text found** (with the page count),
-**No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet), or
-**Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
+"CO2") but for raised digits and fractions ("10⁶ cells" is not "106 cells"), and without control characters. The outcome is on the document: **Text found** (with the page count),
+**No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet;
+(a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
 password is read, with `cryptography`). The PDF is kept whatever the outcome. The reading runs in the request
 (fine for the MVP's articles; a worker with a time limit is the place for it when books and scans come).
 

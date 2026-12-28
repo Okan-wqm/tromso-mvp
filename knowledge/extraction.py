@@ -14,10 +14,12 @@ error of the reader becomes `FAILED` with its type and message, recorded on the 
 swallowed.
 
 Each page's text is normalised to NFKC, so the ligatures a PDF stores (ﬁ, ﬂ, ﬃ) read as the letters people
-type and a subscript ₂ as 2 ("CO₂" is found by "CO2"), and control characters are removed: PostgreSQL text
-cannot hold NUL, and the search's highlight markers (knowledge.search) can then never occur in a text. Line
-breaks, tabs and form feeds stay.
+type and a subscript ₂ as 2 ("CO₂" reads "CO2"). A raised digit or sign and a fraction stay as they are: 10⁶ is not 106,
+nor 1½ 11⁄2; the search finds them typed either way (core.find). Control characters are removed: PostgreSQL text
+cannot hold NUL, and the search's highlight markers (knowledge.search) can then never occur in a text; so is half a
+character (a lone surrogate, from a broken font map), which no text can hold. Line breaks, tabs and form feeds stay.
 """
+import re
 import unicodedata
 from dataclasses import dataclass, field
 
@@ -27,6 +29,7 @@ TEXT_FOUND, NO_TEXT, FAILED = 'extracted', 'no_text', 'failed'
 ERROR_LENGTH = 500          # Document.text_error
 LABEL_LENGTH = 30           # DocumentPage.label
 KEPT_CONTROLS = {'\n', '\t', '\f'}
+RAISED = re.compile('([\u2070\u00b9\u00b2\u00b3\u2074-\u207b\u00bc-\u00be\u2150-\u215f\u2189]+)')    # ⁰¹²³⁴…⁹⁺⁻ and ¼½¾⅐…⅟↉
 
 
 @dataclass(frozen=True)
@@ -48,8 +51,9 @@ class Extraction:
 
 
 def clean(text):
-    """A page's text as it is stored and searched: NFKC, without control characters, trimmed."""
-    text = unicodedata.normalize('NFKC', text or '')
+    """A page's text as it is stored: NFKC but for raised digits and fractions, without control characters, trimmed."""
+    text = (text or '').encode('utf-16-le', 'surrogatepass').decode('utf-16-le', 'ignore')     # halves of a pair joined
+    text = ''.join(part if RAISED.match(part) else unicodedata.normalize('NFKC', part) for part in RAISED.split(text))
     return ''.join(ch for ch in text if ch in KEPT_CONTROLS or unicodedata.category(ch) != 'Cc').strip()
 
 

@@ -16,14 +16,15 @@ Definitions (stock-db §4), for a unit u today:
 FCR, the last feeding and the feed rate are read from the feeding records with the same ledger
 (farm/feeding/read.py)."""
 from bisect import bisect_right
-from contextvars import ContextVar
 from collections import Counter, defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import Count, F, IntegerField, Max, Min, Prefetch, Q, Sum, Value
+from django.db.models import Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
 from core import sealing
@@ -50,10 +51,50 @@ def _column(migration, column):
     return column if migration not in PENDING.get() else Value(None, output_field=IntegerField())
 
 
+# What was read while a page that only reads is made (`read_once`; None: nothing is kept): {batch id: [Line]}, and the answers of
+# `fish_now` by their question.
+_KEPT = ContextVar('ledger_kept', default=None)
+
+
+@contextmanager
+def read_once():
+    """Inside it the lines of a batch are read from the database once, however many readers fold them (`ledger`), and where
+    fish are now is asked once (`fish_now`): a page's stock, its feeding figures and its estimates fold the same fish. For what
+    only reads: a page's GET (ReadOnceMiddleware), the alarms' snapshot. Never around a write, which must see the lines as they
+    are after its locks and after itself (`services.lock_fish` ends it)."""
+    if _KEPT.get() is not None:
+        yield
+        return
+    token = _KEPT.set({})
+    try:
+        yield
+    finally:
+        _KEPT.reset(token)
+
+
+def read_anew():
+    """From here on every read of the ledger is the database's again (`read_once` ends): the fish are about to be written."""
+    _KEPT.set(None)
+
+
 def ledger(batch_ids, include_op=None):
     """The live lines of these batches, as the fold reads them. Every operation belongs to one batch,
     so the lines of an operation all come with its batch. `include_op`: an operation whose lines count although it is
     voided (the timeline before its void, farm/stock/services.py)."""
+    kept = _KEPT.get()
+    if kept is None or include_op is not None or PENDING.get():
+        return _read_lines(batch_ids, include_op)
+    batch_ids = set(batch_ids)
+    if missing := batch_ids - kept.keys():
+        found = {batch_id: [] for batch_id in missing}
+        for line in _read_lines(missing):
+            found[line.batch_id].append(line)
+        kept.update(found)
+    return [line for batch_id in batch_ids for line in kept[batch_id]]
+
+
+def _read_lines(batch_ids, include_op=None):
+    """`ledger`, from the database."""
     live = Q(operation__is_deleted=False) | Q(operation_id=include_op) if include_op else Q(operation__is_deleted=False)
     # Every line of the batches, as the system: a fold over part of a batch's lines is a wrong figure; what a person sees
     # of it is narrowed where it is shown (the units they may see, core.sealing).
@@ -149,16 +190,28 @@ def present(*by, **where):
     lines as `fish`, only the groups that hold fish (more than 0). A queryset of dicts, usable as a subquery
     (`.values('batch_id')`). The stock service keeps every batch's share of a unit at 0 or more on every day, so a
     positive sum is fish there. Every reader of "has fish", "the batches in stock", "the units a batch is in" asks this;
-    a change of its meaning (a quarantine state, a date cut) is made here once."""
-    return live_lines().filter(**where).order_by().values(*by).annotate(fish=Sum('count_delta')).filter(fish__gt=0)
+    a change of its meaning (a quarantine state, a date cut) is made here once. The live lines are asked for as "not of a
+    voided operation": few operations are voided, and joining every line to its own made this read a second on a ten-year
+    ledger."""
+    voided_op = sealing.unsealed(StockOperation).filter(pk=OuterRef('operation'), is_deleted=True)
+    return (StockMovement.objects.filter(~Exists(voided_op), **where).order_by().values(*by)
+            .annotate(fish=Sum('count_delta')).filter(fish__gt=0))
 
 
 def fish_now(*by, **where):
     """[`present`], as stored whoever looks: where fish are is a fact a rule or a page starts from, and the lines a person
     may not read (those of a trial's days, on a tank it has left) still put fish there. What is told of them is judged after:
-    `withheld`, `batches_in_stock`, the managers of the units and the batches."""
+    `withheld`, `batches_in_stock`, the managers of the units and the batches. The same question is asked once a page
+    (`read_once`): it sums every line there ever was in the units."""
+    kept = _KEPT.get()
+    key = by, frozenset((name, frozenset(value) if isinstance(value, (list, set, tuple)) else value) for name, value in where.items())
+    if kept is not None and key in kept:
+        return list(kept[key])
     with sealing.system('where fish are now, as stored'):
-        return list(present(*by, **where))
+        found = list(present(*by, **where))
+    if kept is not None:
+        kept[key] = found
+    return list(found)
 
 
 def holds_fish(unit_id):
@@ -269,6 +322,26 @@ def batches_ever_in(unit_ids):
     return found - sealing.hidden_among(Batch, found)
 
 
+def there_since(unit_ids, day):
+    """{(unit id, batch id)} of the batches with fish in these units at any moment of a day from `day` on, as stored. Their
+    fish are there now, or they have a live line there dated `day` or later: fish leave by a line, so a batch that is not
+    there now was last there on the day of its last line. Nothing of the batches gone before is read, so a reader of the
+    days from `day` on costs the same however many years of emptied batches the units have behind them."""
+    unit_ids = list(unit_ids)
+    found = {(row['unit_id'], row['batch_id']) for row in fish_now('unit_id', 'batch_id', unit_id__in=unit_ids)}
+    with sealing.system('the batches that were in a unit, as stored'):
+        return found | set(live_lines().filter(unit_id__in=unit_ids, operation__date__gte=day).order_by()
+                           .values_list('unit_id', 'batch_id').distinct())
+
+
+def batches_since(unit_ids, day):
+    """The ids of the batches of `there_since`, less those the person looking may not read (as `batches_ever_in`, whose
+    answer it is part of): what a fold for the days from `day` on reads. A batch gone from the units before has no fish in
+    them on any of those days, and a batch's fold is of its own lines, so leaving it out changes nothing they say."""
+    found = {batch_id for _unit_id, batch_id in there_since(unit_ids, day)}
+    return found - sealing.hidden_among(Batch, found)
+
+
 def spans():
     """{(unit id, batch id): (the day of its first live line, the day of its last; None while fish of the batch are
     in the unit)}: when each batch was in each unit, roughly (a gap between two stays is not seen), for the whole live
@@ -356,8 +429,8 @@ class Presence:
     The medicine withdrawal asks that (which fish a course reached, which batches held a unit on a harvest's day:
     review F-03 of the flow faults); `present` keeps its meaning for everything else.
 
-    Build it with `of_units` (every batch that was in these units) or `of_batches` (every unit these
-    batches were in)."""
+    Build it with `of_units` (every batch that was in these units, or with `since` those with fish there on a day from it on:
+    `there_since`; it then answers for those days only) or `of_batches` (every unit these batches were in)."""
 
     def __init__(self, rows):
         """`rows`: (unit id, batch id, date, count delta) of live lines."""
@@ -387,8 +460,11 @@ class Presence:
         return cls(lines.values_list('unit_id', 'batch_id', 'operation__date', 'count_delta'))
 
     @classmethod
-    def of_units(cls, unit_ids):
-        return cls._of(live_lines().filter(unit_id__in=unit_ids))
+    def of_units(cls, unit_ids, since=None):
+        lines = live_lines().filter(unit_id__in=unit_ids)
+        if since is not None:
+            lines = lines.filter(batch_id__in={batch_id for _unit_id, batch_id in there_since(unit_ids, since)})
+        return cls._of(lines)
 
     @classmethod
     def of_batches(cls, batch_ids, moves=False):
@@ -667,10 +743,14 @@ def left_within(units, first_of, production=False):
     `first_of(unit)` on (the first day a record of the unit may be dated: farm.stock.dates.earliest), by code; a unit
     with none is left out. With `production`, production fish only. THE gate of a dialog that records something of a
     past day: fish that were there on a day that may still be dated, not fish there today."""
-    presence = Presence.of_units([unit.pk for unit in units])
+    units = list(units)
+    from_day = {unit.pk: first_of(unit) for unit in units}
+    if not units:
+        return {}
+    presence = Presence.of_units(list(from_day), since=min(from_day.values()))
     gone = defaultdict(list)
     for unit in units:
-        first = first_of(unit)
+        first = from_day[unit.pk]
         for batch_id in presence.batches.get(unit.pk, ()):
             days, counts = presence.timelines[(unit.pk, batch_id)]
             if counts[-1] <= 0 and days[-1] >= first:
@@ -967,9 +1047,9 @@ def stock_of(units):
 
 def stock_on(units, day):
     """{unit id: UnitStock} of the units that held fish at the end of `day` (after every operation dated that day
-    or before): the fold of every batch ever in them, cut at `day`. A month's last day gives its closing stock, the
+    or before): the fold of the batches in them from `day` on, cut at `day`. A month's last day gives its closing stock, the
     day before it its opening stock. A unit without fish then is left out."""
-    batch_ids = batches_ever_in([unit.pk for unit in units])
+    batch_ids = batches_since([unit.pk for unit in units], day)
     lines = [line for line in ledger(batch_ids) if line.op.date <= day]
     lots = Lots()
     return _unit_stocks(units, fold(lines, before=lots.before, on_line=lots.line), batch_ids, lots) if lines else {}
@@ -1039,10 +1119,10 @@ class Movement:
 
 def movements(units, first, last):
     """[Movement] of the live lines in `units` dated from `first` to `last` (both included), in the fold's order. The
-    grams come from folding every line of the batches ever in the units up to `last`, so a line moves exactly what
+    grams come from folding every line up to `last` of the batches in the units from `first` on, so a line moves exactly what
     the stock says it moved; a transfer's other end is the line of the same operation with the same pair."""
     unit_ids = {unit.pk for unit in units}
-    lines = [line for line in ledger(batches_ever_in(unit_ids)) if line.op.date <= last]
+    lines = [line for line in ledger(batches_since(unit_ids, first)) if line.op.date <= last]
     grams = {}
     fold(lines, on_line=lambda line, share, moved: grams.__setitem__(line.id, moved))
     ends = {}

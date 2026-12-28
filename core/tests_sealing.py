@@ -322,8 +322,8 @@ SYSTEM_CALLS = {
     'farm/stock/loops.py:over': 'every batch in the units of a system or a site: its kilos without some of its fish are a wrong '
                                 'figure; the question names none of them to a person who may not read one '
                                 '(services._loop_questions)',
-    'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
-                                 'shown of it is narrowed where it is shown',
+    'farm/stock/read.py:_read_lines': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
+                                      'shown of it is narrowed where it is shown',
     'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '
                                    'a batch hidden from the person says only that its fish data is not shared '
                                    '(read.withheld), never empty (EXP-17)',
@@ -332,6 +332,8 @@ SYSTEM_CALLS = {
     'farm/water/read.py:has_records': 'whether a unit or a piece of equipment has water records: it stays on its site whoever '
                                       'moves it',
     'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
+    'farm/stock/read.py:there_since': 'the batches in a unit from a day on: batches_since leaves out those hidden from the person, '
+                                      'a Presence reads their lines through the person\'s own manager',
     'farm/stock/read.py:stored_codes': 'whether a code the person may not see is a hidden batch’s or no batch’s at all (the one '
                                        'being stocked): said as "a restricted batch" or "the new batch"',
     'farm/stock/read.py:arrivals': 'the day and the units a batch came into, for the question of what its fish were given '
@@ -790,7 +792,7 @@ SEALED_JOINS = {
              f'an operation\'s lines, read as the person: {SAME_SEAL}'),
     **_joins('farm/stock/views.py:void_operation', ('escape_record', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
-    **_joins('farm/stock/read.py:ledger', ('operation__harvest_record__emptied', 'operation__opening_balance'),
+    **_joins('farm/stock/read.py:_read_lines', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/read.py:production_changes', ('operation__opening_balance',),
              'the days a site held production fish, read as the system (SYSTEM_CALLS)'),

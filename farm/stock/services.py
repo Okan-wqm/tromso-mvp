@@ -181,10 +181,11 @@ def lock_fish(unit_ids, first=None, also=()):
     hidden from them were neither locked nor asked of the withdrawal guard (the 6a fix-round check; core-fixes-6a-2)."""
     def present():
         with sealing.system('the fish a write reaches: locked and asked of the withdrawal guard as stored'):
-            presence = read.Presence.of_units(unit_ids)
+            presence = read.Presence.of_units(unit_ids, since=first)
         return {batch_id for unit_id in unit_ids for batch_id in presence.batches.get(unit_id, ())
                 if first is None or presence.during_between(unit_id, batch_id, first, date.max)}
 
+    read.read_anew()
     here = present() | set(also)
     batch_ids = _reach(unit_ids, here, first)
     locked(Batch, batch_ids)
@@ -730,7 +731,7 @@ def _check_event(event, day, units):
 
 
 def _check_timeline(user, operation, batches, units, entries):
-    """Folds every batch of the operation and every batch ever in its units (step 4); returns (the capacity
+    """Folds every batch of the operation and every batch in its units from its day on (step 4); returns (the capacity
     messages, the size messages) of step 5 as said to `user`, each empty when none is asked. Only an operation that
     brings fish in is asked, read from its own lines (a line that adds fish, `entering`'s rule; REVIEW-1 of core-fixes-4,
     L9), never from a list of the kinds that may: the others leave less (a weighing that shows a mix is warned about on
@@ -742,11 +743,11 @@ def _check_timeline(user, operation, batches, units, entries):
 
 
 def _validate(user, batch_ids, unit_ids, day, new_op_id=None, removed_op_id=None, asked=False):
-    """Folds the batches and every batch ever in the units, with the live feedings of the units dated
+    """Folds the batches and every batch in the units from `day` on, with the live feedings of the units dated
     `day` or later: only the counts of these units change, and only from that day. With `asked`, returns step 5's
     (capacity messages, size messages) of the new operation (`new_op_id`) or of the void of `removed_op_id`, as said to
     `user`, the person writing (their counts of feeding days: farm.feeding.read.counts_shown); else ([], [])."""
-    batch_ids = batch_ids | read.batches_ever_in(unit_ids)
+    batch_ids = batch_ids | read.batches_since(unit_ids, day)
     lines = read.ledger(batch_ids)
     species = dict(Batch.all_objects.filter(pk__in=batch_ids).values_list('pk', 'species_id'))
     cleaner = {line.batch_id for line in lines if line.cleaner}

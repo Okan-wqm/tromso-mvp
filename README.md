@@ -774,7 +774,9 @@ book had. `check_stock` names such an operation; it stops no other record of its
 loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
 (10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
 further from that day's estimate than the farm's limit (50 %: a weighing, the kilos of a harvest or a delivery; dead fish
-only when heavier; the lots of a grading together, as its large lot is above the mean, and one alone when lighter), the same fish recorded already by someone (the same kind, day, units, batch and
+only when heavier; the lots of a grading together, as its large lot is above the mean, one alone when lighter, and one heavier than the
+largest so many of the fish average where weights spread by that limit: truncation selection of a normal spread, Falconer &
+Mackay 1996, ch. 11, so a few large fish sorted out are not asked about and a small lot ten times too heavy is), the same fish recorded already by someone (the same kind, day, units, batch and
 numbers, with who and when; a stocking by its species), and a dialog opened on an earlier day and still dated that day.
 Nothing is refused: the box "The figures are right" appears with what was typed kept, its tick is the fingerprint of the
 questions shown (another figure asks again), and the operation's log entry keeps their words ("Unusual figures confirmed")

@@ -11,7 +11,8 @@ Asked, in this order:
 - a sample of more fish than the unit holds (STK-12);
 - a weight further from the estimate of that day than the farm's limit (core.platform.unusual_weight_percent): a weighing,
   the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the small ones (STK-V2). A
-  grading sorts by size, so its large lot is above the mean: its lots are compared together, and one alone only when lighter;
+  grading sorts by size, so its large lot is above the mean: its lots are compared together, one alone when lighter, and a
+  heavy one with what the largest so many of the fish can average at the farm's limit (`_too_large`);
 - the same fish recorded already: the same kind, day, units, batch (a stocking's species) and numbers (STK-V4), with who
   recorded it and when. A weighing recorded twice changes no figure and is not asked about.
 
@@ -22,6 +23,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from statistics import NormalDist
 
 from django.utils import formats
 from django.utils.translation import gettext as _
@@ -137,6 +139,8 @@ def _weights(kind, day, entries, book):
             percent = 100 * (together - expected) / expected
             if abs(percent) > limit:
                 found.append(_weight(entry, day, together, expected, percent, limit, graded=True))
+            else:
+                found.extend(_too_large(weighed, day, book[_key(entry)], max(together, expected), expected, limit))
         percent = 100 * (_entered(entry) - expected) / expected
         if (percent > limit and kind != OperationKind.GRADING) or (percent < -limit and entry.kind not in LOSSES):
             found.append(_weight(entry, day, _entered(entry), expected, percent, limit))
@@ -148,6 +152,33 @@ def _together(lots, book):
     stay = book + sum(lot.count_delta for lot in lots)
     fish = [(-lot.count_delta or stay, _entered(lot)) for lot in lots]
     return sum(count * grams for count, grams in fish) / sum(count for count, _grams in fish)
+
+
+def _too_large(lots, day, book, mean, expected, limit):
+    """The lots of a grading heavier than the largest so many of the unit's fish can be: a small lot typed ten times too
+    heavy hardly moves the average of them all. The mean of the largest share p of fish whose weights are normally spread
+    lies i spreads above the mean of all, i = φ(z)/p (the selection intensity: Falconer & Mackay, Introduction to
+    Quantitative Genetics, 4th ed. 1996, ch. 11). The spread is the farm's limit, wider than the 20 to 30 % farmed fish of
+    one batch have; under the limit itself nothing is asked. `mean`: the heavier of the estimate and what the lots average
+    together; a batch put together of size classes is measured from its heaviest one (farm/stock/sizes.py)."""
+    def most(mean, lot):
+        share, normal = -lot.count_delta / book, NormalDist()
+        return mean * (1 + Decimal(limit * max(1, normal.pdf(normal.inv_cdf(1 - share)) / share)) / 100)
+    heavy = [lot for lot in lots if 0 < -lot.count_delta < book and _entered(lot) > most(mean, lot)]
+    if heavy:
+        stock = read.stock_on([heavy[0].unit], day).get(heavy[0].unit.pk)
+        share = next((each for each in stock.shares if each.batch.pk == heavy[0].batch.pk), None) if stock else None
+        if share is not None and len(share.lots) > 1:
+            mean = max(mean, max(lot.avg_g for lot in share.lots) * expected / share.avg_weight_g)
+    return [_too_large_said(lot, mean, most(mean, lot), book, limit) for lot in heavy if _entered(lot) > most(mean, lot)]
+
+
+def _too_large_said(lot, mean, most, book, limit):
+    return lambda: _('A lot of %(count)s fish of %(batch)s was entered at %(grams)s g. The largest %(count)s of %(book)s fish '
+                     'that average %(mean)s g would average %(most)s g at most, where weights spread by %(limit)s %%. Check '
+                     'the weight and the number of fish of that lot.') % {
+        'count': number(-lot.count_delta), 'batch': lot.batch.code, 'grams': number(_entered(lot), 1),
+        'book': number(book), 'mean': number(mean, 1), 'most': number(most, 1), 'limit': limit}
 
 
 def _weight(entry, day, grams, expected, percent, limit, graded=False):

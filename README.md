@@ -8473,6 +8473,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
   typed for the server to refuse (docs/i18n.md). A date in an address (`?date=2026-11-06`) stands in the box the same way
   (`core.dates.read_iso`), and one in a record's name (`__str__`) is written with `core.dates.day_name` and `moment_name`:
   the activity log stores its labels with ISO dates and shows them dd.mm.yyyy (`AuditLog.shown_label`).
+  A sentence says a day with `date_format(day, 'DATE_FORMAT')`; `core/tests_date_inputs.py` refuses ISO in one.
 - `announce.ts` what the monitoring wall says aloud: after each merge of the grid poll.ts sends `poll:merged` (what it replaced,
   inserted and removed); a card whose `data-state` got worse (ok, note, no recent data, warning, critical) is said in one of two
   live regions beside the grid (`#monitor-announce`, never inside the polled grid): a critical one assertively, the others

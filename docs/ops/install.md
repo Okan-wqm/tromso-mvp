@@ -168,4 +168,6 @@ Then open `https://<SITE_HOST>` in a browser: the sign-in page.
    pages: host `mosquitto`, port `1883`, no TLS (inside the stack), user `ingest` (`MQTT_INGEST_USER`), secret file
    `mqtt_ingest`. Each device gets its own credential there; the broker's users and topics follow within a minute.
 3. A restore test into a throwaway server ([backup-and-restore.md](backup-and-restore.md)) before real data arrives.
-4. The [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), ticked and kept with the farm's record.
+4. `sh scripts/go-live.sh`: what is still missing, in about a minute. It answers the points of the checklist that a command
+   can answer and names the ones left for a person.
+5. The [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md), ticked and kept with the farm's record.

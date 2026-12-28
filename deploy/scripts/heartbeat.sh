@@ -16,6 +16,7 @@
 #     F4-2). None for the kept loss is said, a failure once HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 (set at go-live).
 # Which monitors take which addresses: docs/ops/monitoring.md. The ping goes from the server straight to the monitor,
 # past neither the proxy nor Cloudflare. Exit 1 on a failure of the main check.
+#   heartbeat.sh --say    the same lines, no monitor asked (scripts/go-live.sh)
 #
 # Checks (each threshold from farm.env), each line named by the words before its first ":", a name of its own per check
 # (REVIEW-followups-3 F3-2: `service <name>`, `jobs <job>` and `jobs loop`, `alarms worker`, `alarms dead man`, ...):
@@ -52,6 +53,8 @@
 #               message is kept whole as a dead letter, but its readings are not stored (manage.py sensors_storage
 #               --too-old names the devices); on its own monitor check when one is set
 set -u
+say_only=0
+[ "${1:-}" != --say ] || say_only=1
 cd "$(dirname "$0")/.." || exit 1
 ENV_FILE=${ENV_FILE:-farm.env}
 COMPOSE=${COMPOSE:-docker compose --env-file $ENV_FILE}
@@ -419,6 +422,7 @@ fi
 # The checks of their own (when set): each one's failure, or its success, every run, before the main check's ping, so
 # a ping its monitor refuses is the main check's failure. Nothing here pings up and then down to alert again: a monitor
 # can deliver the two out of order, or resolve an incident someone works on (REVIEW-followups-3 F3-1).
+if [ "$say_only" = 1 ]; then kept_check=0 too_old_check=0 URL='' FAIL_URL=''; fi
 [ "$kept_check" = 0 ] || own_ping "kept loss check" "$KEPT_URL" "$KEPT_FAIL_URL" "$kept_line"
 [ "$too_old_check" = 0 ] || own_ping "too old check" "$TOO_OLD_URL" "$TOO_OLD_FAIL_URL" "$too_old_line"
 # The main check. Its last line names every failing check (the words before the first ":" of each FAIL line, a name of

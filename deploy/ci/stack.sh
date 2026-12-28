@@ -31,7 +31,8 @@
 #   backup   a dump whose tables stay locked gives up within its wait and leaves no holder behind; a dump, a base
 #            backup and a ship now while a writer adds readings and every service runs (the dump's row counts are its
 #            own snapshot's, which the restore compares); then a marker row, its WAL archived and shipped (for the PITR
-#            step)
+#            step); then scripts/go-live.sh: every point of the checklist
+#            answered or left for a person, and what this stack lacks (no farm: no monitor, no channel) named, no more
 #   restore  a second, empty installation (project farm-restore): the latest snapshot fetched from the repository,
 #            the dump restored, every table's row count equal to the backup's, the application's migrations all applied,
 #            the stack's mark not carried (its seeder refused there); its alarm worker, named to `run` or to `up -d`,
@@ -766,6 +767,38 @@ backup() {
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh snapshots
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh health
+  go_live
+}
+
+go_live() {
+  # The one command before going live, on a stack that is no farm's: what it lacks must be named, each once and nothing
+  # else. The runner's own host (its clock, updates, ssh and Docker) is asked and shown, and may be whatever it is.
+  say "what is missing before going live (scripts/go-live.sh): this stack's own gaps, by name, and no other"
+  local out=$T/go-live.out begun
+  begun=$(date +%s)
+  if sudo env COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/go-live.sh > "$out" 2>&1; then
+    cat "$out"; echo "FAIL: nothing missing on a stack without a monitor and a channel"; exit 1
+  fi
+  sed 's/^FAIL  /expected: missing: /' "$out"
+  echo "answered in $(( $(date +%s) - begun )) s"
+  sed '/^== Missing/,$d' "$out" | grep '^FAIL  ' \
+    | grep -vE '^FAIL  (the clock is|unattended security|sshd? |ssh lets|Docker Engine )' | cut -c7- \
+    | sed 's/ is not enabled (.*/ is not enabled/' | sort > "$T/go-live.missing"
+  sort > "$T/go-live.expected" <<EOF
+$ENV_FILE is readable for others: chmod 600 $ENV_FILE
+DJANGO_HSTS_SECONDS is 3600: 31536000 once https is confirmed
+HEARTBEAT_URL is not set in $ENV_FILE
+HEARTBEAT_FAIL_URL is not set in $ENV_FILE
+HEARTBEAT_REQUIRE_DEADMAN=1 is not in $ENV_FILE
+HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 is not in $ENV_FILE
+alarms dead man: none (ALARM_DEADMAN_URL unset): nobody is called when the server or the worker dies
+kept loss check: none (HEARTBEAT_KEPT_LOSS_URL and HEARTBEAT_KEPT_LOSS_FAIL_URL unset): a loss not acknowledged is said on the main check, and holds it down
+no notification channel is connected: the console tells nobody of an alarm
+the MQTT CA's ca.key is still on this server: move it off
+balik-docker-user is not enabled
+balik-heartbeat.timer is not enabled
+EOF
+  diff "$T/go-live.expected" "$T/go-live.missing" || { echo "FAIL: not what this stack lacks (< expected, > said)"; exit 1; }
 }
 
 backup_locked() {

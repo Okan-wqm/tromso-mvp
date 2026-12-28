@@ -15,7 +15,7 @@ Each farm has **its own server, its own installation and its own database**; not
 | [incident.md](incident.md) | Something is wrong: the checklist |
 | [access.md](access.md) | How people reach the console (Cloudflare Zero Trust or VPN) and how sensors reach the broker |
 | [database-roles.md](database-roles.md) | The four database roles and what each may do |
-| [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md) | Ticked by a person before a real deployment |
+| [GO-LIVE-CHECKLIST.md](GO-LIVE-CHECKLIST.md) | Ticked by a person before a real deployment; `sh scripts/go-live.sh` says in a minute what is missing |
 
 ## The pieces
 
@@ -47,7 +47,8 @@ Each farm has **its own server, its own installation and its own database**; not
 - The proof: `.github/workflows/go-live-stack.yml` builds and starts this stack on a throwaway runner and checks it
   from outside (`deploy/ci/stack.sh`): health, database roles, HTTPS and headers, the pages, the heartbeat red for
   real failures and green again, the alarm worker as the app role (stopped and started again), MQTT over TLS, a backup
-  shipped and restored with every table's row count, a point-in-time restore. Run it before every release:
+  shipped and restored with every table's row count, what is missing before going live by
+  name, a point-in-time restore. Run it before every release:
   `gh workflow run ci.yml --ref <branch> -f stack=true` (or `gh workflow run go-live-stack.yml` once that file is on
   `main`).
 - The commands below run from the `deploy/` folder of the checkout on the server, with `--env-file farm.env`; for

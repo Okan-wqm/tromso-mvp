@@ -31,7 +31,8 @@ const CONTROLS = `<link rel="stylesheet" href="/static/css/messages.css"><div cl
 <dl class="facts"><dt>Telephone</dt><dd><a href="tel:+4700000000">+47 00 00 00 00</a></dd></dl><p class="in-a-sentence">See <a href="/plan/">the plan</a> for the day.</p>
 <ul class="chat-messages"><li class="msg msg-mine"><p class="msg-meta"><strong class="msg-author">Me</strong><a class="msg-delete" href="/delete/" title="Delete message"><svg class="icon" viewBox="0 0 24 24"></svg></a></p><p class="msg-body">Words</p></li></ul>
 <div class="field"><label class="check tick"><input type="checkbox" name="ok"> Ok</label></div><div class="field"><label for="go">The figures are right</label><input type="checkbox" name="go" id="go"><p class="help">Check them.</p></div><div class="ui-form-grid-rows"><input type="number" name="rows-0-count" aria-label="Count"></div>
-<fieldset class="field"><label class="tick"><input type="checkbox" name="unit"> T-01</label></fieldset>`;
+<fieldset class="field"><label class="tick"><input type="checkbox" name="unit"> T-01</label></fieldset>
+<p><a class="ui-btn" id="save" href="/save/">Save</a><a class="ui-btn" data-size="coarse" data-variant="primary" id="record" href="/record/">Record</a><button type="button" class="ui-btn" data-variant="link">More</button></p>`;
 
 /** Two questions of a save as the forms draw them (registration/_field.html, ui/FormParts.tsx): the box, its help, what is asked. */
 function questions(look: Look): string {
@@ -268,6 +269,9 @@ test('for a gloved thumb every control is 44 px each way, in both looks and all 
             }).filter(([, width, height]) => width < 44 || height < 44);
         }, theme);
         assert.deepEqual(small, [], `${look} ${theme}`);
+        // the page's own buttons keep the size they had: 48 px, and 56 for the first thing to do in the field
+        assert.deepEqual(await tab.evaluate(() => ['save', 'record'].map((id) => Math.round(document.getElementById(id)?.getBoundingClientRect().height ?? 0) >= (id === 'record' ? 56 : 48))),
+          [true, true], `${look} ${theme}: a button became smaller`);
       }
       assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${look}: nothing is wider than the phone`);
       await context.close();

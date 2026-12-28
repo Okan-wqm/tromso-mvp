@@ -132,3 +132,82 @@ class TheReadsStayFewTests(PlanCase):
         self.assertEqual(read.on_shift(at(WED, 9)) & {mover.user_id}, {mover.user_id})
         self.assertEqual(read.on_shift(at(WED, 9)) & {mover.user_id}, {mover.user_id})
         self.assertEqual(read.on_shift(at(WED, 10) + timedelta(minutes=1)) & {mover.user_id}, set())
+
+
+class TheAttendanceOfALastNightTests(PlanCase):
+    """HR-3: a stretch belongs to the day it starts, so the night of a last day can be entered, corrected and clocked in to
+    late; a stretch that starts after it is refused as before."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan(TUE, self.night)
+        services.leave_company(self.lead, self.person, TUE)
+
+    def test_a_lead_and_hr_enter_the_night_with_its_real_end(self):
+        for who in (self.lead, self.boss):
+            with self.subTest(who=who.username), transaction.atomic():
+                record = services.enter_presence(who, self.person, at(TUE, 22), at(WED, 6), 'The reader was broken')
+                self.assertEqual((record.clock_in, record.clock_out), (at(TUE, 22), at(WED, 6)))
+                transaction.set_rollback(True)
+
+    def test_a_forgotten_clock_out_is_closed_with_the_real_time(self):
+        for who in (self.lead, self.boss):
+            with self.subTest(who=who.username), transaction.atomic():
+                left_open = AttendanceRecord.objects.create(employee=self.person, clock_in=at(TUE, 22), via='self')
+                closed = services.correct_presence(who, left_open, at(TUE, 22), at(WED, 6), 'Forgot to clock out')
+                self.assertEqual(closed.clock_out, at(WED, 6))
+                transaction.set_rollback(True)
+
+    def test_late_for_the_last_night_the_person_clocks_in_after_midnight_and_out_at_six(self):
+        with clock(at(WED, 0, 10)):
+            services.clock_in(self.ola)
+        with clock(at(WED, 6)):
+            services.clock_out(self.ola)
+        with connection.cursor() as cursor:                       # the database's own rule, asked at the commit
+            cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
+        self.assertIsNone(services.employment_conflicts(self.person, self.person.joined_on, TUE))
+
+    def test_what_starts_after_the_night_is_refused(self):
+        with clock(at(WED, 6)), self.assertRaisesMessage(ValidationError, 'left on'):
+            services.clock_in(self.ola)
+        with self.assertRaisesMessage(ValidationError, 'left on'):
+            services.enter_presence(self.boss, self.person, at(WED, 7), at(WED, 11), 'Came back')
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_without_a_plan_the_clock_gives_the_day(self):
+        with clock(at(d(5), 0, 10)), self.assertRaisesMessage(ValidationError, 'left on'):
+            services.clock_in(self.ola)
+
+
+class TheDayOfAClockInTests(PlanCase):
+    """hr.read.presence_days, the day of the employment rule: held to `governing` for a clock-in no night claims."""
+
+    def test_all_at_once_is_each_asked_alone(self):
+        self.raw(TUE, self.night)
+        Site.objects.filter(pk=self.site.pk).update(timezone='Asia/Tokyo')
+        moments = [at(TUE, hour) for hour in range(0, 24, 3)] + [at(WED, hour) for hour in range(0, 24, 3)]
+        found = read.presence_days(self.person, moments)
+        self.assertEqual(found, {moment: services.punch_day(self.person, moment) for moment in moments})
+        for moment in moments:
+            night = at(TUE, 13) <= moment < at(TUE, 21)                           # 22:00 to 06:00 in Tokyo
+            with self.subTest(moment=moment):
+                self.assertEqual(found[moment], TUE if night else read.governing(self.person, moment).day)
+
+    def test_a_last_day_costs_the_same_however_long_the_person_worked(self):
+        """HR-24: it read the placement once for every stretch the person ever worked."""
+        def cost(number, stretches):
+            person = employee(f'E-{number}', f'Long{number}', on=d(1, 1, 2025))
+            place(person, self.dept_a, d(1, 1, 2025))
+            AttendanceRecord.objects.bulk_create([AttendanceRecord(
+                employee=person, via='self', clock_in=at(d(1, 1, 2025) + timedelta(days=n), 6),
+                clock_out=at(d(1, 1, 2025) + timedelta(days=n), 14)) for n in range(stretches)])
+            with CaptureQueriesContext(connection) as queries:
+                services.leave_company(self.lead, person, WED)
+            return len(queries)
+        self.assertEqual(cost(500, 5), cost(501, 200))
+
+    def test_a_stretch_past_either_end_is_still_found(self):
+        AttendanceRecord.objects.create(employee=self.person, clock_in=at(WED, 0, 5), clock_out=at(WED, 4), via='self')
+        self.assertIsNone(services.employment_conflicts(self.person, WED, WED))
+        self.assertIsNotNone(services.employment_conflicts(self.person, d(5), None))
+        self.assertIsNotNone(services.employment_conflicts(self.person, d(1, 1), TUE))

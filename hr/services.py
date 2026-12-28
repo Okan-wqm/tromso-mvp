@@ -9,10 +9,11 @@ demonstration's seed calls these functions, and the admin has no restore of such
 and every page, command or later caller runs the same one. Rule S of core/tests_data_access.py reads every production
 module for another writer. The person's form, the attendance form, the
 leave form and the plan's dialog only read what was typed."""
-from datetime import timedelta
+from datetime import timedelta, timezone as utc
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -22,9 +23,10 @@ from core import audit, softdelete
 from core.confirmed import as_confirmed
 from core.models import AuditLog
 from core.platform import correction_window_days, plan_batch_cells
+from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
-from . import leave, read, rules, scope, units
+from . import clock, leave, read, rules, scope, units
 from .models import (AttendanceRecord, Employee, LeaveRequest, LeaveType, Posting, SchedulingSettings,
                      ShiftAssignment)
 from .models.leave import LeaveStatus
@@ -118,8 +120,20 @@ class PersonFirst:
 
 
 def punch_day(employee, moment):
-    """The day of a punch on the clock that governs it (hr.read.governing): the day the employment rule reads."""
-    return read.governing(employee, moment).day
+    """The day a clock-in belongs to for the employment rule (hr.read.presence_days). A stretch belongs to the day it starts,
+    so a clock-out is asked nothing: the night of a last day ends the morning after it, whoever writes the time."""
+    return read.presence_days(employee, [moment])[moment]
+
+
+def _punches_outside(employee, joined_on, left_on):
+    """Whether a clock-in of the person lies outside the employment (`punch_day`, asked of all of them at once). Only those
+    within two days of an end, or past it, can."""
+    near = Q(clock_in__lt=clock.start_of_day(joined_on + timedelta(days=2), utc.utc))
+    if left_on is not None:
+        near |= Q(clock_in__gte=clock.start_of_day(left_on - timedelta(days=1), utc.utc))
+    moments = AttendanceRecord.objects.filter(near, employee=employee).values_list('clock_in', flat=True)
+    return any(day < joined_on or (left_on is not None and day > left_on)
+               for day in read.presence_days(employee, moments).values())
 
 
 def employment_conflicts(employee, joined_on, left_on):
@@ -136,9 +150,7 @@ def employment_conflicts(employee, joined_on, left_on):
         if left_on is not None else held.none()
     if held.filter(first_day__lt=joined_on).exists() or late.exists():
         found.append(_('leave outside these days'))
-    punches = AttendanceRecord.objects.filter(employee=employee)
-    if any(punch_day(employee, record.clock_in) < joined_on
-           or (left_on is not None and punch_day(employee, record.clock_in) > left_on) for record in punches):
+    if _punches_outside(employee, joined_on, left_on):
         found.append(_('attendance outside these days'))
     if found:
         return ValidationError(_('%(person)s has %(records)s: correct them first.')
@@ -937,8 +949,7 @@ def enter_presence(user, employee, clock_in_at, clock_out_at, note):
     check_times(clock_in_at, clock_out_at)
     note = _note(note, True)
     with transaction.atomic():
-        employee = lock_employed(employee, punch_day(employee, clock_in_at),
-                                 punch_day(employee, clock_out_at) if clock_out_at is not None else None)
+        employee = lock_employed(employee, punch_day(employee, clock_in_at))
         record = AttendanceRecord(employee=employee, clock_in=clock_in_at, clock_out=clock_out_at,
                                   via=AttendanceRecord.Via.ENTERED, note=note, created_by=user, updated_by=user)
         _save_punch(user, record, True)
@@ -960,8 +971,7 @@ def correct_presence(user, record, clock_in_at, clock_out_at, note):
         check_times(clock_in_at, clock_out_at)
         typed = clock_in_at != current.clock_in or clock_out_at != current.clock_out
         note = _note(note, typed or current.via == AttendanceRecord.Via.ENTERED)
-        check_employed(employee, punch_day(employee, clock_in_at),
-                       punch_day(employee, clock_out_at) if clock_out_at is not None else None)
+        check_employed(employee, punch_day(employee, clock_in_at))
         before = _punch_values(current)
         current.clock_in, current.clock_out, current.note = clock_in_at, clock_out_at, note
         if typed:

@@ -148,6 +148,30 @@ def governing(employee, moment):
     return governing_of([posting] if posting is not None else [], moment)
 
 
+def presence_days(employee, moments):
+    """{moment: the day it is a day's work of} for clock-ins of one person: the day of the planned shift running at that
+    moment (a night shift is its first day's past midnight too, `person_now`), else the day on the clock that governs it
+    (`governing_of`). THE day of the employment rule, of one clock-in and of all a person has: their placements and their
+    plan are read once."""
+    moments = list(moments)
+    if not moments:
+        return {}
+    company = [timezone.localdate(moment, zone_of(None)) for moment in moments]
+    first, last = min(company) - timedelta(days=2), max(company) + timedelta(days=1)
+    placed = placements([employee.pk], first, last)[employee.pk]
+    plan = {row.day: row.shift for row in ShiftAssignment.objects.filter(
+        employee=employee, day__range=(first, last), shift__isnull=False).select_related('shift')}
+    days = {}
+    for moment in moments:
+        day = governing_of(placed, moment).day
+        before = day - timedelta(days=1)
+        if before in plan:
+            start, end = clock.span(before, plan[before], zone_of(site_of_day(placed, before)))
+            day = before if start <= moment < end else day
+        days[moment] = day
+    return days
+
+
 def governed(objects, moment='clock_in', employee='employee'):
     """`objects` (a person's records at a moment) with `governing` in SQL, for a query of many: `company_day`, the day
     the placement is chosen on (whose the record is: hr.scope.stretches reads the reach on it) and `zone_name`, the time

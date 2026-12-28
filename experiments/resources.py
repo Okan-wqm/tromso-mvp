@@ -803,9 +803,14 @@ class ExperimentSharingView(ResourceView):
     def post_audience(self, request, experiment):
         form = AudienceForm(request.POST)
         if form.is_valid():
-            services.set_audience(request.user, experiment, form.cleaned_data['audience'])
-            messages.success(request, gettext('Saved.'))
-            return done(request, reverse('experiments:experiment_sharing', args=[experiment.pk]))
+            try:
+                services.set_audience(request.user, experiment, form.cleaned_data['audience'])
+            except ValidationError as error:
+                for message in error.messages:
+                    form.add_error(None, message)
+            else:
+                messages.success(request, gettext('Saved.'))
+                return done(request, reverse('experiments:experiment_sharing', args=[experiment.pk]))
         return self.page(ShareForm(), experiment, status=422, audience_form=form)
 
 

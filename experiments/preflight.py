@@ -15,12 +15,13 @@ from the stored rows and changing nothing. `manage.py experiments_sealing_prefli
 Its lines are for the owner, in English."""
 import re
 from collections import Counter, defaultdict
+from datetime import datetime, time
 
 from django.db.models import F, Min, Q, TextField
 from django.db.models.functions import Cast
 
 from core import sealing
-from core.dates import company_today
+from core.dates import company_today, company_zone
 from core.models import AuditLog
 from farm.models import System, Tank
 
@@ -74,7 +75,8 @@ def _named_in_the_log():
     with sealing.as_nobody():
         for code, first in since.items():
             word = rf'(^|\W){re.escape(code)}(\W|$)'
-            found.update(AuditLog.objects.filter(created_at__date__gte=first).annotate(
+            began = datetime.combine(first, time.min, tzinfo=company_zone())
+            found.update(AuditLog.objects.filter(created_at__gte=began).annotate(
                 said=Cast(F('changes'), TextField())).filter(Q(said__regex=word) | Q(entity_label__regex=word))
                 .values_list('pk', 'entity_type'))
     if not found:

@@ -118,7 +118,8 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
   abstract, a language, topics and species (knowledge/models/document.py:26-49, 97-170, 212-219).
 - **Its PDF** (checked by its first bytes, at most the configured size) is stored under a name of our own; its text is read at
   once, page by page, and what the reading gave is on the document (text found on N of M pages, no text: a scan, could not be
-  read); a replaced file is removed once committed; the file is sent only to who may read the library
+  read, with the reason: over a limit of pages, text, time or memory the PDF is kept without its text; config/settings.py
+  `KNOWLEDGE_READ_*`); a replaced file is removed once committed; the file is sent only to who may read the library
   (knowledge/models/document.py:52-80, 217-242, 244-255; knowledge/views.py:24-39).
 - **An entry** is a statement with exactly one kind of source (a database check per kind) and at least one topic; a draft
   until reviewed (who and when kept); an edit of a reviewed entry's statement, topics, species or source takes it back to

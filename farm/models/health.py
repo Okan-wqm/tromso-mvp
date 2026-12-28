@@ -17,7 +17,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
 
 from core.dates import day_name
 from core.fields import ChoiceArrayField
@@ -255,7 +255,7 @@ class MedicineWithdrawal(models.Model):
     # PROTECT: a species' withdrawals are the farm's food-safety data; a hard delete of the species is refused.
     species = models.ForeignKey(Species, null=True, blank=True, on_delete=models.PROTECT,
                                 related_name='medicine_withdrawals', limit_choices_to={'is_deleted': False},
-                                verbose_name=_('Species'))
+                                verbose_name=pgettext_lazy('singular', 'Species'))
     degree_days = models.DecimalField(_('Withdrawal (degree-days)'), max_digits=7, decimal_places=1, null=True,
                                       blank=True, validators=[MinValueValidator(0),
                                                               MaxValueValidator(MAX_WITHDRAWAL_DEGREE_DAYS)])

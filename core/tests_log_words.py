@@ -3,6 +3,7 @@ with it and shown with it, so one English word that is two in Norwegian or Turki
 import re
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase
 from django.utils import translation
@@ -10,7 +11,7 @@ from django.utils.translation import gettext_lazy, pgettext_lazy
 
 from core import audit
 from core.models import AuditLog
-from farm.models import Site
+from farm.models import Site, Species
 from hr.models.leave import LeaveStatus
 from tasks.models import Category
 
@@ -101,3 +102,17 @@ class OneEnglishWordTwoMeaningsTests(SimpleTestCase):
                     SiteContact._meta.get_field('is_primary').verbose_name,
                     EquipmentSystem._meta.get_field('is_primary').verbose_name,
                     ClearCause.RESTORED.label, LineKind.COUNT.label)), expected)
+
+    def test_a_field_for_one_species_says_one(self):
+        """Every field that points at one species reads "Art" (Species is one word in English for one and many): a batch's
+        form said "Arter". A document's list of species keeps the plural."""
+        from farm.forms.stock import BatchInputForm
+        one, many = {}, {}
+        with translation.override('nb'):
+            for model in apps.get_models():
+                for field in (*model._meta.fields, *model._meta.many_to_many):
+                    if field.related_model is Species and str(field.verbose_name) in ('Art', 'Arter'):
+                        (many if field.many_to_many else one)[f'{model.__name__}.{field.name}'] = str(field.verbose_name)
+            self.assertIn('Batch.species', one)
+            self.assertEqual((set(one.values()), set(many.values())), ({'Art'}, {'Arter'}))
+            self.assertEqual(str(BatchInputForm.base_fields['species'].label), 'Art')

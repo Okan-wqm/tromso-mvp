@@ -94,7 +94,7 @@ class Experiment(AuditedModel):
     status = models.CharField(_('Status'), max_length=10, choices=Status.choices, default=Status.DRAFT)
     site = models.ForeignKey(Site, on_delete=models.PROTECT, related_name='experiments', verbose_name=_('Site'))
     species = models.ForeignKey(Species, on_delete=models.PROTECT, related_name='experiments',
-                                verbose_name=_('Species'))
+                                verbose_name=pgettext_lazy('singular', 'Species'))
     hypothesis = models.CharField(_('Hypothesis'), max_length=4000, blank=True)
     primary_endpoint = models.CharField(_('Primary endpoint'), max_length=40, choices=ENDPOINTS, blank=True)
     # Day 0 is the baseline weighing; the last day (starts_on + duration_days) is the final weighing. Days are the

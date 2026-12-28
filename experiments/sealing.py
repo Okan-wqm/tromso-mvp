@@ -181,6 +181,23 @@ def load(user):
                           team=team, granted=granted, barred=barred)
 
 
+def kept_out(experiment, model, users):
+    """The `users` who do not see a record of `model` that lies in a cell of `experiment`: whether it has started or not, so
+    it can be said before it starts. The rule is the one the activity log's stamps are read by (core.audit): the work is
+    hidden from them for a part the record is sealed with, and they are no overseer reading a farm fact."""
+    if experiment.audience not in barred_audiences(False):
+        return []
+    parts, shown_to_overseers = sealing.stamp_parts(model), sealing.stamp_shows_overseer(model)
+    found = []
+    for user in users:
+        with sealing.as_viewer(user):
+            reached = sealing.reach()
+        if (not (reached.oversee and shown_to_overseers)
+                and any(str(experiment.pk) in reached.hidden.get(part, ()) for part in parts)):
+            found.append(user)
+    return found
+
+
 def _uuid(value):
     try:
         uuid.UUID(str(value))
@@ -318,12 +335,16 @@ class Provider:
 
 
 def register():
-    """The provider, and the seals of the experiments' own records: the experiment itself is shown to anyone granted any
-    part of it; its design (factors, levels, groups, replicates) with the design; its placements and bookings with the
-    systems; its team and shares with the shell (the lead's page says who may read it)."""
-    from . import models as m
+    """What a sealed cell is and who is granted what, from this app's ready."""
     Provider.grant_tables = _grant_tables()
     sealing.register_provider(Provider)
+
+
+def declare_all():
+    """The seals of the experiments' own records: the experiment itself is shown to anyone granted any part of it; its
+    design (factors, levels, groups, replicates) with the design; its placements and bookings with the systems; its team
+    and shares with the shell (the lead's page says who may read it)."""
+    from . import models as m
     # Its own log entries hold its design (the factors, the hypothesis, the allocation) and its places (the tanks): shown
     # to whoever reads both (review L6), never on the shell alone.
     sealing.declare(m.Experiment, part=SHELL, cls=sealing.SCIENCE, work='', log_parts=('design', 'systems'))

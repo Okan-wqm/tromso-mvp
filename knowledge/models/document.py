@@ -86,7 +86,7 @@ class Document(SpeciesLinked, AuditedModel):
 
     The file is stored by Django's storage under MEDIA_ROOT with a name of our own; it is sent only by
     knowledge.views.document_file, to people who may read the library. When a new file is saved its text is read
-    at once (knowledge.extraction), page by page into DocumentPage, and the outcome is on the document
+    at once, within limits (knowledge.extraction), page by page into DocumentPage, and the outcome is on the document
     (`text_status`, `page_count`, `text_error`); a file that is replaced or cleared is removed from the storage
     once the change is committed, its pages with it. A deleted document keeps its file and pages, for a restore.
 
@@ -221,7 +221,7 @@ class Document(SpeciesLinked, AuditedModel):
         upload = self.file if self.file and not self.file._committed else None
         reading = None
         if upload is not None:
-            reading = extraction.read_pdf(upload.file)
+            reading = extraction.reading_of(upload.file)
             self.file_name = _file_name(upload.name)
             self.file_size = upload.size
             self.text_status, self.page_count, self.text_error = reading.status, reading.page_count, reading.error
@@ -253,7 +253,7 @@ class Document(SpeciesLinked, AuditedModel):
             return gettext('No text found: the pages are images, as in a scan. Its text needs OCR, which the '
                            'library does not do yet.')
         if self.text_status == TextStatus.FAILED:
-            return gettext('The text could not be read: %(reason)s') % {'reason': self.text_error}
+            return gettext('The text could not be read: %(reason)s') % {'reason': extraction.said(self.text_error)}
         return gettext('No file.')
 
 

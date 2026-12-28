@@ -2,6 +2,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _, ngettext, ngettext_lazy
 
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
+from core.formsets import inlineformset_factory
 
 from ..models import Feed, FeedSuitability, Supplier
 from ..models.feed import ENERGIES, PERCENTAGES, SAME_STAGE_MESSAGE
@@ -116,7 +117,7 @@ class BaseFeedSuitabilityFormSet(RowFormSet):
         return str(SAME_STAGE_MESSAGE)
 
 
-FeedSuitabilityFormSet = forms.inlineformset_factory(
+FeedSuitabilityFormSet = inlineformset_factory(
     Feed, FeedSuitability, form=FeedSuitabilityForm, formset=BaseFeedSuitabilityFormSet,
-    extra=0, can_delete=True, max_num=50, validate_max=True,
+    can_delete=True, max_num=50,
 )

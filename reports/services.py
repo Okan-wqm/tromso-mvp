@@ -91,6 +91,7 @@ def submit(user, report, *, submitted_at, channel, reference, version, content_s
         if logged:
             with audit.source_language():      # the log is English at rest, whoever records the filing
                 logged = compute.compute(current).problems
+                audit.names(current, ' '.join(logged))      # what is missing, of the event the report is about
         unconfirmed = OpenQuestion.objects.filter(code__in=result.questions, status__in=ASKED_AT_FILING)
         missing = [question for question in unconfirmed if question.code not in acknowledged]
         if missing:

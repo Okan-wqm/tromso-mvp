@@ -104,11 +104,17 @@ def end_text(until, approximate, kind=WITHDRAWAL_KIND):
 
 
 def withdrawal_text(block, kind=WITHDRAWAL_KIND):
-    """The withdrawal as a sentence, starting "Not suitable for harvest" (owner's words) for a harvest, and "Not
-    suitable for a live delivery" for the other handling it is asked of (`WITHDRAWAL_OPERATIONS`: fish sold alive),
-    each with its end in its own words (`end_text`): "… medicine withdrawal of B-2026-001: harvest from 25.11.2026.";
-    "… of B-2026-001: the fish may leave the farm from 25.11.2026. Fish sold alive may be eaten."."""
-    params = {'batch': block.batch.code, 'end': end_text(block.until, block.approximate, kind)}
+    """The withdrawal of a block as a sentence (`unsuitable_text`)."""
+    return unsuitable_text(block.batch.code, block.until, block.approximate, kind)
+
+
+def unsuitable_text(batch, until, approximate, kind=WITHDRAWAL_KIND):
+    """The withdrawal of a batch (its code) and its end as a sentence, starting "Not suitable for harvest" (owner's words) for
+    a harvest, and "Not suitable for a live delivery" for the other handling it is asked of (`WITHDRAWAL_OPERATIONS`: fish
+    sold alive): of today's withdrawal, and of the one a person was shown (farm.handling.passed); each with its end in its own
+    words (`end_text`): "… medicine withdrawal of B-2026-001: harvest from 25.11.2026."; "… of B-2026-001: the fish may leave
+    the farm from 25.11.2026. Fish sold alive may be eaten."."""
+    params = {'batch': batch, 'end': end_text(until, approximate, kind)}
     if kind != WITHDRAWAL_KIND:
         return _('Not suitable for a live delivery — medicine withdrawal of %(batch)s: %(end)s. Fish sold alive may '
                  'be eaten.') % params

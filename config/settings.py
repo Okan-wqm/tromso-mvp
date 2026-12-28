@@ -275,15 +275,33 @@ STORAGES = {
 }
 
 
+# How many fields a request may hold (Django's own default is 1000): the longest list of a form at its limit, with every row's
+# fields, fits (core/tests_formsets.py holds it to the lists); a probe's 142nd calibration did not, and was answered "bad request".
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000
+
 # Uploaded files (a library document's PDF), kept by Django's default storage under MEDIA_ROOT. There is
 # no MEDIA_URL route: a file is never a public static file, it is sent by the view that checks who asks
 # (knowledge.views.document_file). Set DJANGO_MEDIA_ROOT to a folder outside the checkout anywhere else.
 MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
+# Where the proxy in front finds MEDIA_ROOT, for its own use: with it a view's answer names the file and nginx sends it
+# (core/sendfile.py; deploy/compose.yml sets it, deploy/proxy has the place). Unset, as on a development server and in the
+# tests, Django sends the file itself. A value no proxy can answer is refused (core.E013).
+MEDIA_PROXY_PATH = os.environ.get('DJANGO_MEDIA_PROXY_PATH', '')
+# The proxy reads them as a user of its own: said here, not left to the process's umask.
+FILE_UPLOAD_PERMISSIONS = 0o644
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 
 # The largest PDF the library takes (knowledge.models.document). The web server in front of Django must cap a
 # request's body too (e.g. nginx client_max_body_size 25m): Django streams a large upload to a temporary
 # file before the form can refuse it.
 KNOWLEDGE_MAX_FILE_BYTES = 20 * 1024 * 1024
+# How much of a PDF the library reads the text of (knowledge.extraction): how much work a file is cannot be told from its
+# size, and the person's request waits for it. Over any of them the PDF is kept, without its text, and the document says why.
+# A book of 1,000 full pages is some 4.5 million characters and takes seconds; the memory is the reading process's own.
+KNOWLEDGE_READ_PAGES = 2000
+KNOWLEDGE_READ_CHARACTERS = 10_000_000
+KNOWLEDGE_READ_SECONDS = 60
+KNOWLEDGE_READ_BYTES = 512 * 1024 * 1024
 
 
 # Email

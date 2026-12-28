@@ -901,7 +901,9 @@ time: the fold reads a day's in the order they were entered. A correction, void 
 and was read after what had happened since: fish moved at 11:00 kept the weight from before a weighing of 08:00 that was
 put right at 16:00. The voided operation in the drawer has **Enter again**: its dialog opens with everything it said
 (every operation of the unit, a stocking and an opening balance too; a plan it had fulfilled is offered again), and on
-its day the new record keeps its place (`StockOperation.replaces`, once, and `place`). On another day it is a new entry.
+its day the new record keeps its place (`StockOperation.replaces`, once, and `place`), and what is counted and asked of it
+reads the book as it stood there (`read.share_on`, `place`): the fish that stay after a grading, a harvest of every fish, a
+recount and a loss, whatever moved later that day. On another day it is a new entry.
 The voided one stays in the history with who and why; the activity log says "Entered again in place of".
 
 **A void puts the unit's status back** (audit STK-7): an operation keeps the status it moved its unit from, with that
@@ -4920,7 +4922,10 @@ reason is stored with the treatment (`partial_reason`) and shown on the list. Ca
 
 **The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
 whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
-that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept.
+that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept. It is said
+to whoever may read the withdrawal: that a confidential trial gives medicine is not told by the sign either. Nobody else at the site is
+then told by the program that a sign must stand for it, so the trial's team is told that it is theirs to put up, there, as the
+treatment is recorded and on the trial's own page; not when the sign stands as long for fish everybody may read.
 
 **Health controls** (LAW-16; akvakulturdriftsforskriften § 13, § 50, § 50a, § 62; `farm/health/controls.py`): how many controls by a
 vet or fish-health biologist a site has in a year is a row of Setup › Reference data › **Health controls** (`farm.models.HealthControlRule`,
@@ -4929,8 +4934,9 @@ vet or fish-health biologist a site has in a year is a row of Setup › Referenc
 should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
 production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
 whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
-the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
-of the farm does not say it yet.
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Counted from the visits and the fish the person may
+read: a confidential trial makes no difference to what others are told, and its team and the holders of Oversee read the whole. Notes,
+nothing is asked or refused; a transfer to another site of the farm does not say it yet.
 
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
 deleted): the site (chosen once) and some of its units or the whole site, the date, the kind (observation, vet or
@@ -5014,7 +5020,8 @@ of the withdrawal guard somebody ticked and went on past, newest first, with wha
 degree-days against the rule, the end of the withdrawal, the harvest it reached), who, when and the record it belongs to. The same
 words stand with the record itself, on Treatments, Stock records, Harvests and in the unit's drawer (`farm/handling/passed.py`, one
 wording). It is evidence: read, filtered and taken out as a file, never edited or deleted. Who may read treatments reads it; a
-record in confidential work not shared with the person is said to be that, not named.
+record in confidential work not shared with the person is said to be that, not named, and so is the course that held the fish
+(the words of `farm.health.withdrawal.describe`, its id left out of the file).
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and
@@ -5194,8 +5201,9 @@ recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks
 **People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
 that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
 ("Do not see it"); so does starting a trial, replacing a tank of it or closing who may read it, for the tasks already there
-(`tasks.read.reaching`, `out_of_sight_at`). Placing a draft's tanks says nothing, because a draft seals nothing (When sealing
-starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
+(`tasks.read.reaching`, `out_of_sight_at`). The Start dialog says it ahead as well, before the start that cannot be taken
+back, and logs nothing (`tasks.read.lying_on`, `experiments.sealing.kept_out`). Placing a draft's tanks says nothing, because
+a draft seals nothing (When sealing starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
 longer read tasks at all; "Nobody" is said when no one is left who does both.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
@@ -5527,7 +5535,10 @@ past an Oslo site's midnight and let tanks go on a site west of UTC on the booki
 by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour). The rule is applied in one
 place: every manager of a sealed model narrows its rows for the person looking, with what they are granted read inside
 the same SQL statement (no query of its own). Every model that reaches a unit, a system or another sealed record
-declares its seal in its app's `sealing.py`; a new one that does not fails the system check (`core.E101`, `core.E102`).
+declares its seal in its app's `sealing.py` (`declare_all`); a new one that does not fails the system check (`core.E101`,
+`core.E102`). All of them are declared first of all, before anything imports a form (`core.sealing.declare_every_app`, in
+core's `ready`): a form's choices are made once, when its module is imported, and 27 of 54 had been made without the seal
+(SEC-5). A read of such a model before its seal is declared raises `NotDeclared`.
 A few named reads see everything (`sealing.system(reason)`: the stock fold, the booking check, the delete plan, the
 oversee card, the preflight report) and every place that reads with SQL of its own is named with why
 (`core/tests_sealing.py`). Management commands but `runserver` read as the system; a read with nobody looking fails.
@@ -5566,9 +5577,18 @@ its code with its stock, feed, treatments and deaths, a confidential experiment'
 read reports; the Sharing page and the role matrix say so. Every read of a sealed experiment by someone outside its team (its pages, the list, the
 activity log, the database viewer, the admin, the Oversee card) is in the read log (the Oversee cards of a wall in one
 statement, one row per experiment); the monitoring screens' change token moves only with what the person may read,
-at the cost it had before: each activity-log entry is stamped when it is written with the works its record lies in
-(`core.audit.stamp`, `core.sealing.works_of`: the seal read from the row to the works, its parents and children
-included; `*` when the row is gone), and the token leaves out the entries stamped with a work hidden from the person,
+at the cost it had before: each activity-log entry is stamped when it is written with the works of every sealed record it
+names: those its own record lies in (`core.audit.stamp`, `core.sealing.works_of`: the seal read from the row to the works,
+its parents and children included; `*` when the row is gone), those the record lay in before the change (noted by the save
+itself, `core.audit.before_a_save`: a task moved out of a trial's tank says "from X to T-01"; a queryset's update of such a
+column says it through `before_an_update`, and `core/tests_sealing.py` `PLACE_UPDATES` names the ones that need not), and
+those of the other sealed records its words name (a sensor device placed at a trial's tank, a pump that serves its system, a
+wall with a card of it: records no seal hides). A sealed record is heard when it says its name while the log's words are
+built (`core.sealing.hearing`, inside `core.audit.source_language`), and counts for the entries of that transaction that
+hold those words; words that say a record's unit by its code alone say so with `core.audit.names` (`core.crud.RowList`
+does). So such an entry, a regulatory report's included, is read by those who may read the trial, on the log's page and in
+the record's History; a holder of Oversee reads the ones about plant. Entries written before this (SEC-1) stay as they are:
+the preflight report counts them. The token leaves out the entries stamped with a work hidden from the person,
 read from one statement a request (`core.sealing.reach`: per part the experiments hidden from them, Oversee, and a
 digest of what they read, added to the token so a grant, a share's end or an audience change moves it). The seal
 itself is never read on a poll. Each of the seal's rules has one owner: the audience rule (who reads an experiment only as team or grantee: for the platform admin the private ones, for anyone else all but open) is `experiments.sealing.barred_audiences`, read by the seal's statement, the token, the viewer and the read log; Oversee is `holders` (SQL) and `holds_oversee` (Python); the channels that can leave are `alarms.transports.connected_channels`; a subject key's unit is made and read in `alarms/place.py` (`water_key`, `unit_subject`; `unit_of_key`, `water_key_parts`); a moment's day on a cell's clock is `core.sealing.day_on` / `_cell_day`, and a cell's today is `core.sealing.cell_today` (`experiments.sealing.today`), one function on one clock, the code's, for the seal's statement (the moment written into it when it is compiled) and for every rule about a trial's cells: a tank's last day on its release ("yesterday at the earliest"), a replacement's first, the days passed a seal would take, day 0 come, the overview, the deviations and the tanks' cards. The seal had read it on the database's clock while the release rule read the code's, so with a midnight between them a tank released yesterday was still hidden as in its cell; the code's clock because a release also ends the diet's farm assignment, judged on it like every daily record, and because the tests hold it. `experiments.tests.test_one_clock` holds the code's clock past the database's midnight, and refuses any other day made in the cells' modules (`OneDayTests`). The booking guard's trigger (experiments 0010) still reads the database's clock, the one a trigger has: a backstop that may judge a system's booking a day apart from the code near a midnight. Recorded as the decision (H2-9 of REVIEW-2 of core-fixes-3): a cell's day is the code's clock; a team place's and a share's window (`experiments.sealing.live`, `Now()`) and the booking trigger are the database's. They agree on one host: the production stack runs the database in the same compose project on the same machine as the web, the jobs and the alarms (deploy/compose.yml), and a container reads its host's kernel clock, so the two are one clock read milliseconds apart (the trigger's moment always after the code's reading; a release's last day is the code's yesterday, so the trigger never sees the cell still booked). On two hosts they would differ by the clocks' skew around a site's midnight: keep the database on the app's host, or both clocks synchronised (the go-live checklist). The midnight test legs hold the code's clock past the database's on purpose, so they are the place a test that crosses the two would show it. `OneDayTests` reads every module of the experiments app, the seal's core and `farm.feeding.assignments`, and refuses a day made there of the database's clock (`_cell_day(Now())`, `TruncDate(Now())`, `Cast(Now(), DateField())`, `current_date` in SQL) or of now by hand (`day_on(timezone.now(), zone)`, `now().astimezone(zone).date()`), besides `site_today`, `localdate` and the rest; the days that are not a cell's (an experiment's code year, the raw-data file's name, the preflight report) are listed with why. `core/tests_sealing.py` (`RULE_OWNERS`) fails when another place states one of them (a comparison with an audience, in words or as a literal; a key or name that begins `unit:`; a `localtime(...).date()` in the experiments or the alarms; a read of `ALARM_TRANSPORTS`); the view `experiment_cells` states the audience rule in SQL, and a test holds it to the owner. The activity log's pages and the database viewer's audit_log decide from the seals
@@ -6195,20 +6215,33 @@ storage under `MEDIA_ROOT` (`DJANGO_MEDIA_ROOT`, by default `media/` in the chec
 name of our own (`knowledge/documents/<random>.pdf`); the uploaded file's name is kept on the document for the
 person and the download. **There is no public address**: no `MEDIA_URL` route exists, and the file is sent only
 by `knowledge.views.document_file` (`/knowledge/library/<id>/file/`, `?download` for an attachment) to a
-signed-in person with the Library's read permission, for a live document, `private` for caches. Replacing or
+signed-in person with the Library's read permission, for a live document, `private` for caches. On a production server
+that view checks and names the file, and the proxy sends it (`core/sendfile.py`, `DJANGO_MEDIA_PROXY_PATH`, set by
+`deploy/compose.yml`): with the view's own headers, and by parts too, so a phone that lost its link goes on where it
+stopped, each part checked anew; the browser asks again at every opening and is sent nothing when it has the file. The
+proxy's own address of the files answers nobody. Without that setting (a development server, the tests) Django sends the
+file itself, whole. Replacing or
 removing the file (the File tab's **Remove the file**) deletes the old one from the storage once the change is
 committed (a rolled-back save keeps it); a deleted document keeps its file and text, for a restore. Django
 streams a large upload to a temporary file before the form can refuse it, so the web server in front must cap
-a request's body too (e.g. nginx `client_max_body_size 25m`).
+a request's body too (the stack's does, `deploy/proxy`: 25 MB for the library, 3 MB for every other form).
 
-**Its text** is read when a new file is saved (`Document.save`, `knowledge/extraction.py`, pypdf): page by page
+**Its text** is read when a new file is saved (`knowledge/extraction.py`, pypdf in `knowledge/pdftext.py`): page by page
 into `document_pages` (the page's number and, when the PDF labels its pages as the journal does, its printed
 number, so a citation can say "p. 237"), normalised to NFKC (the ligatures of PDFs, "ﬁ", read as "fi"; "CO₂" as
 "CO2") but for raised digits and fractions ("10⁶ cells" is not "106 cells"), and without control characters. The outcome is on the document: **Text found** (with the page count),
 **No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet;
 (a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
-password is read, with `cryptography`). The PDF is kept whatever the outcome. The reading runs in the request
-(fine for the MVP's articles; a worker with a time limit is the place for it when books and scans come).
+password is read, with `cryptography`; one over a limit). The PDF is kept whatever the outcome.
+
+*Limits of the reading* (`KNOWLEDGE_READ_*` in `config/settings.py`): 2,000 pages, 10 million characters, 60 seconds, 512 MB.
+How much work a PDF is cannot be told from its size, and the person's request waits for it. It is read in a process of its
+own, which is ended when its time is up, knows none of the server's settings or secrets, and gives way to the server's own
+work (`nice`; the first to go when memory runs out). It is read once, when nothing else in the form is wrong and before the
+save's transaction opens. Over a limit nothing of the text is kept, never a part of it, and the document says which limit it
+was and that smaller files can be read, in the reader's language (`extraction.said`). Measured on one processor: a book of
+2,000 full pages (8.8 million characters) read in 9 s and saved in 5 s more; the largest text the limits allow, every word
+a new one, saved in 10 s.
 
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
@@ -6749,6 +6782,12 @@ the device.
   shows the new secret once; the broker takes it at the next sync. The ingest service's own user name (a connection's) is never
   a credential's: both forms say it, the database refuses it whatever the case (trigger `trg_sensors_broker_user_once`), and while such a pair from
   before is there, or a credential named as a line of `--extra`, nothing is written and both are named.
+- A gateway sends its own devices' values only. A device's topic may hold one “+”, and the broker lets the device's credential
+  write whatever it stands for, so two devices of one broker (one host and port, over whichever connections) whose topics can
+  name the same message have one credential: the form says it on the topic and names the other device, a connection's on its
+  host, and the database refuses it (trigger `trg_sensors_gateways_apart`, also for a device brought back). A pair from
+  before is kept, named by the migration and by the check `sensors.W003`. A device without a credential has no gateway and
+  is not compared: to move such a pair to another credential, take it from one, change the other, then the first.
 - `manage.py sensors_demo_setup --confirm [--secret-file FILE]` makes the live demo's sensors for the existing tanks and
   systems (one connection, one JSON payload format, a device per tank with a middle point and per system on topic
   `demo/<code>`, eight water channels each covering every measured parameter together, bound to the tank's middle point
@@ -6756,8 +6795,8 @@ the device.
   said; it is idempotent, touches only what it made (found
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
-  a judged water quantity without an active "No fresh value" rule (`sensors.W001`) and of the sensor data's storage
-  (`sensors.W002`, Storage); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
+  (`sensors.W002`, Storage) and of devices of two gateways whose topics can name the same message (`sensors.W003`); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
   one refused as too old (it holds a reading, kept for ever like the readings).
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
@@ -6829,6 +6868,15 @@ built by reading the source platform's HR service and listing what was wrong wit
 
 The team lead is the **Manager** of a production department (chosen on the production department's form, shown in its
 list and logged) or of an office department, plus a role with the HR areas. The Manager field has no other effect.
+
+**Who names a manager** (`hr.scope.names_managers`): only a holder of Everyone on Employees, for both kinds of department,
+because whoever is named sees the department's people, their leave and their attendance. The same for what an existing office
+department stands under. Anyone else who may write departments creates them without a manager and edits them with the manager
+left as it is; the field says why, and the role matrix says it under both areas. A department they bring back in the admin
+(with its site too) comes without its manager, logged and said (`AuditedModel.withheld_on_restore`). So the job of setting up
+departments whole takes Production departments (or Departments) with Create and Edit **and** Everyone on Employees. On a new
+farm that is the platform admin (`createsuperuser`); neither starting role of `hr_roles` writes departments. The order: the
+site, the departments, the accounts with their roles, the manager on each department, then the people and their placement.
 
 ### Departments (`/hr/departments/`)
 
@@ -7158,9 +7206,8 @@ the team list filtered on Not placed.
 on the record's own day (`hr.scope.by_day`: a plan, a punch, a leave request), so a person who moved leaves their old records with
 the old manager on every verb; the week names the department and the clock of the first day the viewer reaches, and its findings
 are worked out from the days the viewer reaches only. A lead does not plan or write their own attendance (Everyone may). The
-Manager of a production department is chosen by those who administer HR (`hr.change_officedepartment` or Everyone); the manager
-of an office department, the parent of an existing one and the account of an employee by holders of Everyone only, because they
-decide whose rows and whose private words a person reaches. A pending request carries no decider and a
+manager of a department, production or office, the parent of an existing office department and the account of an employee are chosen
+by holders of Everyone only, because they decide whose rows and whose private words a person reaches. A pending request carries no decider and a
 hand-entered note has words, as database checks; a decision note over 500 characters is an error on the page.
 
 ### Production › Team (`/production/team/`): the production people, and Company › HR left with the office's
@@ -7753,6 +7800,13 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   with the same template (`templates/django/forms/`). Markup reaches a page only from the few places that build it with
   every piece of text escaped (a reference, a found passage, a sensor chart, the import map);
   `core/tests_escaping.py` names them and fails when a new one appears.
+- **A request never decides how much the server builds.** A list of rows (a delivery's lines, a board's units, a site's
+  contacts) builds its own limit and 50 rows more, whatever count was sent, and is refused over the limit with the rows
+  still shown (`core/formsets.py`; `core/tests_formsets.py` finds a list made any other way). A request may hold 2000
+  fields (`DATA_UPLOAD_MAX_NUMBER_FIELDS`), which the same test holds to the longest list at its limit. A card's layout
+  over a limit of its own (40 widgets, 32 kB, 20 levels of nesting) is refused by that alone, its widgets not looked at
+  (`monitoring/cards/validate.py`); JSON typed into any form and nested deeper than 20 levels is refused in words
+  (`core/fields.py`, `StoredJSONField`).
 - **Every page asks for a right.** `core/tests_routes.py` walks every route of the project: someone not signed in is
   sent to sign in everywhere but the sign-in and password-reset pages and the language switch, and a signed-in person
   with no role is refused (403, a record page too: it asks for the right before it looks the record up) everywhere but a
@@ -8243,7 +8297,8 @@ The database connection reads `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` and
 defaults match the local container in `docker-compose.yml`. The mail settings (`EMAIL_HOST`, `DEFAULT_FROM_EMAIL`, `PUBLIC_BASE_URL` and the rest) are listed under Email: a development server needs none and prints its mail in the `runserver` terminal. `COMPANY_TIME_ZONE` is the company's time zone, a new site's and the one migration farm/0028 gives a site without one
 (default `Europe/Oslo`; the server's own clock stays UTC; one of the zones a site may have, or the server refuses to start: `farm.E001`). `DB_CONN_MAX_AGE` keeps a connection open between requests for that many seconds (default 0, one per request) and is meant for a server with long-lived worker threads or processes (gunicorn); a kept connection is health-checked before reuse. Never set it for `manage.py runserver`: the development server starts a new thread for every request, so each request leaves its own connection open until the database refuses new clients ("too many clients"). Uploaded files (the library's PDFs) go to
 `MEDIA_ROOT`: `DJANGO_MEDIA_ROOT`, by default `media/` in the checkout (ignored by git); keep it outside the
-checkout anywhere but a developer's machine, and back it up with the database.
+checkout anywhere but a developer's machine, and back it up with the database. `DJANGO_MEDIA_PROXY_PATH` says that a proxy
+in front sends them; it is the stack's alone, and refused on a development server (`core.E013`).
 
 ## Water-chemistry core (`chemcore/`)
 
@@ -9476,6 +9531,8 @@ along.
 
 What one tab needed and the next ones will too lives in `core/`:
 
+- `formset_factory` and `inlineformset_factory` (`core/formsets.py`): the only way a list of rows is made, with its limit
+  (`max_num`), what it says over it, and the ceiling of what a request may make the server build (Security in the pages);
 - `TabbedForm` (`core/crud.py`): inner tabs, fields grouped under a heading (`Fieldset`), a word per
   tab (`tab_help`), fields chosen once (`fixed_after_creation`; the department form opens its site again for a department a
   deleted site left without one) and fields that change the form itself
@@ -9703,7 +9760,9 @@ their own, see Alarms).
   and the sign-in page. Setting the password does not sign in. Between opening the link and saving the password the
   token is in the person's session row, and the link's address is in the access log of whatever stands in front of
   Django: Django's design. With DEBUG off the session cookie travels over https only (Starting a production server),
-  and the production proxy leaves the link's key out of its access log (`deploy/proxy`).
+  and the production proxy leaves the link's key out of its access log, as it does every query, so what a person searched
+  for is in none of its lines; its error log holds critical lines only, since nginx quotes the whole request in them
+  (`deploy/proxy`, `core/tests_deploy.py`).
 - **The link starts with `PUBLIC_BASE_URL`**, never with the Host header of the request that caused the mail.
 - **The text** is plain text (`templates/mail/`), in English, Norwegian bokmål and Turkish: in the language saved on
   the recipient's account (the admin chooses it on the user form), otherwise the language of whoever caused the mail.
@@ -9908,6 +9967,16 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - `CSRF_TRUSTED_ORIGINS` from `DJANGO_CSRF_TRUSTED_ORIGINS` (comma separated) or the public address; each https
   (core.E008);
 - the Content-Security-Policy is the same as a development server's;
+- a slow or unfinished connection holds no thread of the web server, which has twelve (`deploy/proxy`, held by
+  `core/tests_deploy.py` and the stack's smoke test): the proxy takes every form and upload in whole before gunicorn sees
+  any of it, and takes an answer off gunicorn whole however slowly its reader takes it. One address may have 20 forms and 4
+  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
+  silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
+  waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
+  Bodies and pages wait in spaces of their own in the proxy's memory (160 and 64 MB). A library file waits nowhere: the
+  proxy reads it from the uploads' volume, which it cannot write. How many connections one address may hold open at all is
+  the host's firewall's to say (500, `PROXY_CONNECTIONS_PER_ADDRESS`, `deploy/scripts/docker-user-rules.sh`,
+  docs/ops/install.md has the count);
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).
@@ -10106,7 +10175,7 @@ runs the server:
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
 | `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
 | `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; lower case in the person's language |
-| `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
+| `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`, its process `pdftext.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
 | `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
@@ -10197,7 +10266,7 @@ under the wrong kind, fails.
 | `check_reports` | reports | product | Every report against its frozen content and its key; changes nothing | An operator |
 | `check_experiments` | experiments | product | Every started experiment against the rules the database cannot hold; changes nothing | An operator |
 | `experiments_roles` | experiments | product | Creates the Research collaborator role (Experiments: read, nothing else) when no role has its name, in the language given; never overwrites a role | The platform admin |
-| `experiments_sealing_preflight` | experiments | product | Before confidentiality goes live: the audiences, experiments without a lead, whole systems held without a booking, ended approvals, shares to inactive accounts, bookings without a tank; `--announcement` prints the text for the people; changes nothing | The owner |
+| `experiments_sealing_preflight` | experiments | product | Before confidentiality goes live: the audiences, experiments without a lead, whole systems held without a booking, ended approvals, shares to inactive accounts, bookings without a tank, how many of the log's old entries name a trial's place to everyone; `--announcement` prints the text for the people; changes nothing | The owner |
 | `experiments_take_lead` | experiments | product | The platform admin takes over an experiment with no live lead: the account named leads it, with a reason, logged on the experiment; refused while it has a lead | The platform admin |
 | `check_hr` | hr | product | What disagrees in the HR records; changes nothing | An operator |
 | `compile_catalogs` | core | build | Builds the `.mo` files from the `.po` files (Babel) | Landing, CI, the tests |
@@ -10779,7 +10848,7 @@ most that fit in 64 KiB, on a thread with a small stack.
   that removes it.
 
 **One adapter per library.** A library other than the framework is called from one module, so an upgrade or a replacement
-touches one place and its tests: `pypdf` only in `knowledge/extraction.py` (reading a PDF's text), Babel only in
+touches one place and its tests: `pypdf` only in `knowledge/pdftext.py` (reading a PDF's text), Babel only in
 `core/catalogs.py` (the translation catalogs), `psycopg` directly (beyond Django's database backend) only in
 `sensors/management/commands/sensors_ingest_role.py` (the ingest role's SQL, quoted by `psycopg.sql`); `cryptography` is
 imported by nothing of ours (pypdf uses it for encrypted PDFs). Tests may import a library to build their inputs (a PDF, a

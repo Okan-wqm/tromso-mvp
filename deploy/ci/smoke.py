@@ -9,7 +9,13 @@
 5. the first admin signs in (CSRF over https, a Secure HttpOnly session cookie), and every page linked from the home
    page and from those pages answers without a server error, in one look (a link between the looks is not followed);
 6. Django's admin is refused from outside its allowed range; submitting the sign-in, password change and reset
-   forms is rate limited per client (429), reading them is not.
+   forms is rate limited per client (429), reading them is not; a path with a dot segment is refused. The words sent
+   here in queries and as the page before (LEFT_OUT) must be in no log: stack.sh looks for them after this;
+7. forms and uploads that are begun and not finished hold no thread of the web server: more of them than it has threads, and
+   the sign-in page answers; past its share of them an address is told so (429, in words);
+8. a file of the library goes in through its form and comes out whole, with the application's headers, a part of it by Range
+   and nothing when the browser has it already; without a session it does not. The proxy's own address of the uploads
+   answers nobody: stack.sh asks for the very file there after this.
 Exit 1 on the first failure. Standard library only."""
 import argparse
 import http.client
@@ -18,11 +24,13 @@ import re
 import socket
 import ssl
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 failures = []
+LEFT_OUT = 'smoke-words-no-log-keeps'
 
 
 def check(condition, what):
@@ -34,6 +42,72 @@ def check(condition, what):
 class Keep(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None                         # a redirect is a result to look at, not to follow
+
+
+def unfinished_uploads(host, context, get):
+    """Section 7: a phone that lost its link in the middle of an upload, many times over."""
+    def begin(path):
+        connection = context.wrap_socket(socket.create_connection((host, 443), timeout=10), server_hostname=host)
+        connection.sendall((f'POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/x-www-form-urlencoded\r\n'
+                            'Content-Length: 1000000\r\n\r\ntitle=').encode())
+        return connection
+
+    def answer(connection):
+        connection.settimeout(2)
+        try:
+            return connection.recv(4096).decode('utf-8', 'replace')
+        except TimeoutError:
+            return ''                       # the proxy waits for the rest
+
+    for path, allowed in (('/knowledge/library/new/', 4), ('/tasks/new/', 20)):
+        begun = [begin(path) for _ in range(allowed + 4)]
+        try:
+            answers = [answer(connection) for connection in begun]
+            refused = [text for text in answers if text.startswith('HTTP/1.1 429')]
+            check(answers.count('') == allowed and len(refused) == 4 and all('<h1>' in text for text in refused),
+                  f'{path}: of {len(begun)} begun and not finished {allowed} are waited for, 4 are refused in words '
+                  f'({answers.count("")} and {len(refused)})')
+            started = time.monotonic()
+            status = get(f'https://{host}/accounts/login/')[0]
+            took = time.monotonic() - started
+            check(status == 200 and took < 10, f'the sign-in page answers meanwhile ({status} in {took:.1f} s)')
+        finally:
+            for connection in begun:
+                connection.close()
+
+
+def library_file(base, get, token, stranger):
+    """Section 8: the proxy sends what the application names (core/sendfile.py). `stranger`: an opener without the session."""
+    text = '%PDF-1.4\n' + 'smoke test\n' * 5000 + '%%EOF\n'
+    fields = {'csrfmiddlewaretoken': token, 'title': 'Smoke test file', 'language': '', 'year': ''}
+    body = ''.join(f'--smoke\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'
+                   for name, value in fields.items())
+    body += ('--smoke\r\nContent-Disposition: form-data; name="file"; filename="smoke.pdf"\r\n'
+             f'Content-Type: application/pdf\r\n\r\n{text}\r\n--smoke--\r\n')
+    form = f'{base}/knowledge/library/new/'
+    status = get(form, body.encode(), {'Referer': form, 'Content-Type': 'multipart/form-data; boundary=smoke'})[0]
+    check(status == 302, f'a PDF is saved in the library ({status})')
+    found = re.search(r'/knowledge/library/[0-9a-f-]{36}/', get(f'{base}/knowledge/library/?q=Smoke+test+file')[2])
+    check(found is not None, 'the library lists it')
+    if not found:
+        return
+    address = f'{base}{found.group(0)}file/'
+    status, headers, sent = get(address)
+    check(status == 200 and sent == text, f'its file comes out whole ({status}, {len(sent)} of {len(text)} bytes)')
+    for name, wanted in (('Content-Type', 'application/pdf'), ('Content-Disposition', 'inline; filename="smoke.pdf"'),
+                         ('Cache-Control', 'private, no-cache'), ('X-Content-Type-Options', 'nosniff'),
+                         ('X-Frame-Options', 'DENY')):
+        check(headers.get(name) == wanted, f'{name}: {headers.get(name)}')
+    for name in ('Content-Security-Policy', 'Strict-Transport-Security', 'Referrer-Policy', 'Vary'):
+        check(bool(headers.get(name)), f'{name}: {headers.get(name)}')
+    check('X-Accel-Redirect' not in headers, 'where it is stored is not told')
+    tag = headers.get('ETag') or ''
+    status, headers, rest = get(address, None, {'Range': 'bytes=20000-', 'If-Range': tag})
+    check(status == 206 and rest == text[20000:],
+          f'the rest of it after a lost link ({status}, {headers.get("Content-Range")})')
+    check(get(address, None, {'If-None-Match': tag})[0] == 304, 'opened again it is not sent again')
+    status = get(address, None, {'Range': 'bytes=0-4'}, stranger)[0]
+    check(status == 302, f'without a session it is not sent, nor a part of it ({status})')
 
 
 def main():
@@ -50,7 +124,7 @@ def main():
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context),
                                          urllib.request.HTTPCookieProcessor(jar), Keep())
 
-    def get(url, data=None, headers=None):
+    def get(url, data=None, headers=None, opener=opener):
         request = urllib.request.Request(url, data=data, headers=headers or {})
         try:
             with opener.open(request, timeout=60) as response:
@@ -154,6 +228,22 @@ def main():
     for path in ('login', 'password_change'):
         status = get(f'{base}/accounts/{path}/', b'x=1', {'Content-Type': 'application/x-www-form-urlencoded'})[0]
         check(status == 429, f'/accounts/{path}/ counts on the same allowance ({status})')
+
+    for path in ('/x/../tasks/', '/x/%2E%2e/tasks/', '/tasks/./'):
+        status = get(base + path)[0]
+        check(status == 400, f'a path with a dot segment is refused ({status})')
+    before = {'Referer': f'{base}/tasks/?q={LEFT_OUT}'}
+    status = get(f'{base}/knowledge/library/?q={LEFT_OUT}+a/../b', None, before)[0]
+    check(status == 200, f'dots in what is searched for are not ({status})')
+    status = get(f'{base}/tasks/new/?q={LEFT_OUT}', b'x', {**before, 'Content-Length': '4000000'})[0]
+    check(status == 413, f'a form over 3 MB is refused ({status})')
+
+    print('== 7. uploads that are not finished')
+    unfinished_uploads(options.host, context, get)
+
+    print('== 8. a file of the library')
+    library_file(base, get, next((cookie.value for cookie in jar if cookie.name == 'csrftoken'), ''),
+                 urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), Keep()))
 
     if failures:
         print(f'smoke: {len(failures)} check(s) failed')

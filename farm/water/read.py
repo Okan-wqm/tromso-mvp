@@ -1425,6 +1425,13 @@ class PointWater:
 
 
 # ---- the fish in a unit on a day ----------------------------------------------------------------------------
+def samples_named(pks):
+    """{str(sample id): WaterMeasurement, with its point} of these samples, voided ones too, as whoever is looking may read them:
+    for a record that names a sample (a warning gone past). None of its values is read for a unit's water: `tiers_over` is."""
+    return {str(each.pk): each for each in WaterMeasurement.all_objects.filter(pk__in=list(pks)).select_related(
+        'point__unit', 'point__system', 'point__equipment')}
+
+
 def holds(presence, unit_id, day):
     """Whether the unit holds fish after the operations of `day` (farm.stock.read.Presence): SpeciesBook.holds."""
     return any(presence.count_at_end(unit_id, batch_id, day) > 0 for batch_id in presence.batches.get(unit_id, ()))

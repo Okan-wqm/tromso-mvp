@@ -1,6 +1,4 @@
 from django import forms
-from django.contrib.auth import get_user_model
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import CodedFormMixin, TabbedForm
@@ -43,12 +41,5 @@ class ProductionDepartmentForm(CodedFormMixin, TabbedForm):
             site.disabled, site.required = False, True
         if self.is_bound and self.add_prefix('status') not in self.data:
             self.fields['status'].disabled = True                   # a page opened before the field came: kept as it is
-        # Anyone who can sign in; the person already chosen stays offered after their account is deactivated.
-        self.fields['manager'].queryset = get_user_model().objects.filter(
-            Q(is_active=True) | Q(pk=self.instance.manager_id)).order_by('username')
-        self.fields['manager'].empty_label = _('No manager')
-        # The Manager decides whose people a person reaches in HR, so only those who administer HR choose it: someone who
-        # edits production departments cannot make themselves the manager of a team.
-        if editor is None or not (editor.has_perm('hr.all_employee') or editor.has_perm('hr.change_officedepartment')):
-            self.fields['manager'].disabled = True
-            self.fields['manager'].help_text = _('Chosen by the people who administer HR.')
+        from hr.forms.department_manager import offer_manager       # hr reads farm: never imported at farm's import
+        offer_manager(self, editor)

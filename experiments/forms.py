@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.codes import next_code
 from core.crud import DRAFT, BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.formsets import formset_factory, inlineformset_factory
 from core.people import person_name, who_can
 from farm.forms.stock import AcknowledgeInput
 from farm.models import FeedingProtocol, Site, Species, System, Tank
@@ -167,10 +168,8 @@ class BaseMemberFormSet(RowFormSet):
             raise ValidationError(_('An experiment has one lead.'))
 
 
-MemberFormSet = forms.inlineformset_factory(
-    Experiment, Member, form=MemberForm, formset=BaseMemberFormSet, extra=0, can_delete=True, max_num=50,
-    validate_max=True,
-)
+MemberFormSet = inlineformset_factory(
+    Experiment, Member, form=MemberForm, formset=BaseMemberFormSet, can_delete=True, max_num=50)
 
 
 # ---- the design: a grid of factors and a grid of groups, saved as a whole (experiments/services.py) ------------------
@@ -209,8 +208,7 @@ class BaseFactorFormSet(forms.BaseFormSet):
             raise ValidationError(_('An experiment has one diet factor.'))
 
 
-FactorFormSet = forms.formset_factory(FactorRowForm, formset=BaseFactorFormSet, extra=0, can_delete=True,
-                                      max_num=MAX_FACTORS, validate_max=True)
+FactorFormSet = formset_factory(FactorRowForm, formset=BaseFactorFormSet, can_delete=True, max_num=MAX_FACTORS)
 
 
 class ProtocolChoice(forms.ModelChoiceField):
@@ -258,8 +256,7 @@ class BaseGroupFormSet(forms.BaseFormSet):
         return [form.cleaned_data for form in self.forms if form.cleaned_data and not form.cleaned_data.get('DELETE')]
 
 
-GroupFormSet = forms.formset_factory(GroupRowForm, formset=BaseGroupFormSet, extra=0, can_delete=True,
-                                     max_num=MAX_GROUPS, validate_max=True)
+GroupFormSet = formset_factory(GroupRowForm, formset=BaseGroupFormSet, can_delete=True, max_num=MAX_GROUPS)
 
 
 def _posted_total(data, prefix, limit):
@@ -463,7 +460,10 @@ class BasePlaceFormSet(forms.BaseFormSet):
         return [form.cleaned_data for form in self.forms if form.cleaned_data]
 
 
-PlaceFormSet = forms.formset_factory(PlaceRowForm, formset=BasePlaceFormSet, extra=0)
+# A row for each replicate. The design would allow 60 groups of 99, but a request never carried 250 of these rows (its fields
+# are counted: settings.DATA_UPLOAD_MAX_NUMBER_FIELDS), and each names a tank of the farm.
+MAX_PLACES = 250
+PlaceFormSet = formset_factory(PlaceRowForm, formset=BasePlaceFormSet, max_num=MAX_PLACES)
 
 
 def place_rows(experiment, places):

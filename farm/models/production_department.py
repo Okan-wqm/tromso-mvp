@@ -132,6 +132,10 @@ class ProductionDepartment(CodedMixin, AuditedModel):
                 raise ValidationError({'site': _('The site has units numbered %(numbers)s already.') % {
                     'numbers': ', '.join(dict.fromkeys(taken))}})
 
+    def withheld_on_restore(self, user):
+        from hr import scope                    # hr reads farm: never imported at farm's import
+        return scope.withheld_from(user, self)
+
     def former_site(self):
         """The site this department was on before a deleted site left it without one (the source cleared the link and
         logged it, {"Site": ["Name (CODE)", None]}): the one site, deleted or not, that log names; None when the log

@@ -1573,6 +1573,10 @@ msgid "%(kind)s · %(place)s · weeks %(first)s–%(last)s"
 msgstr "%(kind)s · %(place)s · %(first)s–%(last)s. haftalar"
 
 #, python-format
+msgid "%(kind)s “%(record)s” came back without its %(field)s “%(was)s”. %(why)s"
+msgstr "%(kind)s “%(record)s”, %(field)s “%(was)s” olmadan geri geldi. %(why)s"
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s “%(record)s” silinmiş: %(field)s geri konmaz."
 
@@ -3475,6 +3479,16 @@ msgstr "Bir departman kendi üst departmanı olamaz."
 msgid "A department cannot be nested under itself or under one of its own departments."
 msgstr "Bir departman kendi altına ya da kendi alt departmanlarından birinin altına yerleştirilemez."
 
+msgid ""
+"A department’s manager sees its people in HR, so naming one, or putting an office department "
+"under another, also takes Everyone on Employees. Without it a new department has no manager yet, "
+"and an edit leaves the manager as it is."
+msgstr ""
+"Bir departmanın yöneticisi, o departmanın çalışanlarını İK’da görür. Bu yüzden yönetici seçmek "
+"veya bir ofis departmanını başka birinin altına koymak için Çalışanlar için Herkes izni de "
+"gerekir. Bu izin yoksa yeni departmanın henüz yöneticisi olmaz, düzenleme de yöneticiyi olduğu "
+"gibi bırakır."
+
 msgid "A depth point has a depth, and no other point does."
 msgstr "Derinlik noktasının bir derinliği vardır, başka hiçbir noktanın yoktur."
 
@@ -4185,8 +4199,10 @@ msgstr ""
 "href=\"%(url)s\">Görevler</a> sayfasındadır. Onu değiştirmek veya duraklatmak, bugünden itibaren "
 "kimsenin dokunmadığı görevleri yeniden planlar; diğerleri olduğu gibi kalır."
 
-msgid "A remark for the lead’s own planning; it is not shown in the log."
-msgstr "Ekip liderinin kendi planlaması için bir not; günlükte gösterilmez."
+msgid ""
+"A remark for the person and their leads: the person reads it on their schedule. It is not shown "
+"in the log."
+msgstr "Kişiye ve yöneticilerine bir not: kişi bunu vardiya çizelgesinde okur. Günlükte gösterilmez."
 
 msgid "A replicate was removed meanwhile: reload the page."
 msgstr "Bir tekrar bu arada kaldırıldı: sayfayı yeniden yükleyin."
@@ -6215,6 +6231,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"At this broker the topics of %(code)s (%(topic)s) and %(other)s (%(second)s) can name the same "
+"message, and the two devices publish with different credentials: one gateway could send the "
+"other’s values. Change one of the topics first, or give both the same credential."
+msgstr ""
+"Bu broker’da %(code)s (%(topic)s) ile %(other)s (%(second)s) konuları aynı mesajı gösterebilir ve"
+" iki cihaz farklı kimlik bilgileriyle yayın yapıyor: bir ağ geçidi diğerinin değerlerini "
+"gönderebilir. Önce konulardan birini değiştirin ya da ikisine de aynı kimlik bilgisini verin."
+
+#, python-format
+msgid ""
 "At this pH the alkalinity is above %(floor)s mg/L as CaCO₃: the hydroxide and borate alone are "
 "that much."
 msgstr "Bu pH'de alkalinite %(floor)s mg/L CaCO₃'ün üstündedir: yalnızca hidroksit ve borat bu kadardır."
@@ -7433,9 +7459,6 @@ msgstr "Birimler, bir parti ya da bir parti ve birimler seçin."
 
 msgid "Choose who may read it."
 msgstr "Kimin okuyabileceğini seçin."
-
-msgid "Chosen by the people who administer HR."
-msgstr "İK’yı yönetenler tarafından seçilir."
 
 msgid "Circular"
 msgstr "Dairesel"
@@ -10347,6 +10370,13 @@ msgstr "Balık sağlığı"
 msgid "Fish held again by a withdrawal"
 msgstr "Arınma süresiyle yeniden tutulan balık"
 
+msgid ""
+"Fish held here are in confidential work: its team puts the sign up and leaves it until then, "
+"because people the work is not shared with are not told."
+msgstr ""
+"Burada bekletilen balıklar gizli bir çalışmada: tabelayı çalışmanın ekibi asar ve o zamana kadar "
+"bırakır, çünkü çalışmanın paylaşılmadığı kişilere bildirilmez."
+
 msgid "Fish in one production unit at sea, at most"
 msgstr "Denizdeki bir üretim biriminde en çok balık"
 
@@ -12356,10 +12386,6 @@ msgid "Issue"
 msgstr "Çıkış"
 
 #, python-format
-msgid "It can come down: no fish here is in a withdrawal since %(date)s."
-msgstr "İndirilebilir: %(date)s tarihinden beri burada arınma süresinde olan balık yok."
-
-#, python-format
 msgid "It cannot have been filed before its period began, %(day)s."
 msgstr "Dönemi başlamadan (%(day)s) önce sunulmuş olamaz."
 
@@ -12372,6 +12398,11 @@ msgid "It carried %(count)d harvest: keep “%(category)s” ticked."
 msgid_plural "It carried %(count)d harvests: keep “%(category)s” ticked."
 msgstr[0] "%(count)d hasadı taşıdı: “%(category)s” işaretli kalsın."
 msgstr[1] "%(count)d hasadı taşıdı: “%(category)s” işaretli kalsın."
+
+msgid "It decides whose people a person sees: those whose role has Everyone on Employees choose it."
+msgstr ""
+"Bu, bir kişinin kimlerin çalışanlarını göreceğini belirler: rolünde Çalışanlar için Herkes izni "
+"olanlar seçer."
 
 msgid ""
 "It disappears from every list but is not erased: the record stays in the database and the "
@@ -12518,13 +12549,6 @@ msgid "It must stand beside the site number, seen from the sea and the way in: %
 msgstr ""
 "Saha numarasının yanında, denizden ve giriş yolundan görülecek şekilde durmalıdır: %(end)s "
 "(%(units)s)."
-
-msgid ""
-"It must stand beside the site number: fish here are in a withdrawal, some of them in confidential"
-" work that is not shared with you."
-msgstr ""
-"Saha numarasının yanında durmalıdır: buradaki balıklar arınma süresinde, bir kısmı sizinle "
-"paylaşılmayan gizli bir çalışmada."
 
 #, python-format
 msgid ""
@@ -14129,8 +14153,10 @@ msgstr ""
 "Varsayılan kuralı kapatmak için gereklidir: bu parametrenin bir sondasının veri göndermeyi "
 "bıraktığını o zaman neyin bildireceği. Günlüğe yazılır."
 
-msgid "Needed when you change a time: why it was corrected. It is not shown in the log."
-msgstr "Bir saati değiştirdiğinizde gereklidir: neden düzeltildiği. Günlükte gösterilmez."
+msgid ""
+"Needed when you change a time: why it was corrected. The person reads it; it is not shown in the "
+"log."
+msgstr "Bir saati değiştirdiğinizde gereklidir: neden düzeltildiği. Kişi bunu okur; günlükte gösterilmez."
 
 msgid ""
 "Needed with a pH on another scale than NBS: the conversion takes the temperature and the salinity"
@@ -14551,6 +14577,14 @@ msgstr ""
 
 msgid "No fish of the species have been in its tanks on their days."
 msgstr "Tanklarında, kendi günlerinde bu türden balık bulunmadı."
+
+#, python-format
+msgid ""
+"No fish shown to you here is in a withdrawal since %(date)s: the sign can come down when that is "
+"so of every fish of the site."
+msgstr ""
+"%(date)s tarihinden beri burada size gösterilen hiçbir balık arınma süresinde değil: sahadaki "
+"bütün balıklar için durum böyle olduğunda tabela indirilebilir."
 
 msgid "No fish were lost."
 msgstr "Hiç balık kaybedilmedi."
@@ -15783,6 +15817,21 @@ msgstr ""
 
 msgid "On-call phone"
 msgstr "Nöbet telefonu"
+
+msgid ""
+"Once it starts, tasks at its places go out of sight of the people they are for. First ask whoever"
+" plans the tasks to give them to someone who will see them."
+msgstr ""
+"Başladığında, yerlerindeki bazı görevler verildikleri kişilere görünmez olur. Önce görevleri "
+"planlayan kişiden bunları görecek birine vermesini isteyin."
+
+#, python-format
+msgid ""
+"Once it starts, these tasks at its places go out of sight of the people they are for: %(tasks)s. "
+"First give them to someone who will see them."
+msgstr ""
+"Başladığında, yerlerindeki şu görevler verildikleri kişilere görünmez olur: %(tasks)s. Önce "
+"onları görecek birine verin."
 
 msgid ""
 "One author per line, in the order of the document, family name first: “Olsen, Bjørn Erik”. An "
@@ -17458,6 +17507,9 @@ msgstr "Metni sayfa sayfa oku"
 
 msgid "Reading order"
 msgstr "Okuma sırası"
+
+msgid "Reading the PDF takes more time or memory than the library gives one file."
+msgstr "PDF'yi okumak, kütüphanenin tek dosyaya ayırdığından daha fazla süre veya bellek gerektiriyor."
 
 msgid "Reading the alarms…"
 msgstr "Alarmlar okunuyor…"
@@ -20197,6 +20249,15 @@ msgstr "Veri alım servisinin bağlandığı MQTT istemci kimliği; bağlantıla
 msgid "The MT number, when the medicine has one."
 msgstr "İlacın varsa ruhsat (MT) numarası."
 
+msgid "The PDF has more pages than the library reads from one file."
+msgstr "PDF'de, kütüphanenin tek dosyadan okuduğundan daha fazla sayfa var."
+
+msgid "The PDF holds more text than the library reads from one file."
+msgstr "PDF'de, kütüphanenin tek dosyadan okuduğundan daha fazla metin var."
+
+msgid "The PDF is protected by a password."
+msgstr "PDF bir parolayla korunuyor."
+
 msgid ""
 "The Storage overview lists a lot, a medicine’s or a feed’s, as expiring from this many days "
 "before its expiry date. 1 to 366; 30 until you set another."
@@ -21110,6 +21171,13 @@ msgstr "Dosyada hiç sayfa yok: doğru ve eksiksiz dosya olduğunu kontrol edin.
 msgid "The file is %(size)s; the library takes PDFs of up to %(limit)s."
 msgstr "Dosya %(size)s; kütüphane en fazla %(limit)s büyüklüğünde PDF alır."
 
+msgid ""
+"The file is kept and can be opened, but the search does not find its words. Split into smaller "
+"files, it can be read."
+msgstr ""
+"Dosya saklandı ve açılabilir, ancak arama içindeki sözcükleri bulmaz. Daha küçük dosyalara "
+"bölünürse okunabilir."
+
 #, python-format
 msgid "The final weighing was %(days)s day ago"
 msgid_plural "The final weighing was %(days)s days ago"
@@ -21557,6 +21625,10 @@ msgid "The link works once and expires after %(hours)s hour."
 msgid_plural "The link works once and expires after %(hours)s hours."
 msgstr[0] "Bağlantı bir kez kullanılabilir ve %(hours)s saat sonra geçerliliğini yitirir."
 msgstr[1] "Bağlantı bir kez kullanılabilir ve %(hours)s saat sonra geçerliliğini yitirir."
+
+#, python-format
+msgid "The lists and named values stand in one another more than %(most)d levels deep."
+msgstr "Listeler ve adlandırılmış değerler %(most)d düzeyden daha derin iç içe geçmiş."
 
 #, python-format
 msgid "The live delivery of %(date)s lies inside the medicine withdrawal of %(batch)s: %(end)s."
@@ -23742,6 +23814,12 @@ msgstr "Bu kaplama %(low)s ile %(high)s mm kalınlığındadır."
 msgid "This link no longer works"
 msgstr "Bu bağlantı artık çalışmıyor"
 
+#, python-format
+msgid "This list has at most %(num)d row."
+msgid_plural "This list has at most %(num)d rows."
+msgstr[0] "Bu listede en fazla %(num)d satır olabilir."
+msgstr[1] "Bu listede en fazla %(num)d satır olabilir."
+
 msgid "This notice has already been started: open it from the list."
 msgstr "Bu bildirim zaten başlatılmış: listeden açın."
 
@@ -23932,6 +24010,16 @@ msgstr "Bu saat, sahanın saatinde yok (saatler ileri alınıyor): başka bir za
 
 msgid "This time happens twice on the site’s clock (the clocks go back): choose another."
 msgstr "Bu saat, sahanın saatinde iki kez yaşanıyor (saatler geri alınıyor): başka bir zaman seçin."
+
+#, python-format
+msgid ""
+"This topic and that of %(code)s (%(topic)s) can name the same message, and the two devices "
+"publish with different credentials: one gateway could send the other’s values. Change the topic, "
+"or give both the same credential."
+msgstr ""
+"Bu konu ile %(code)s cihazının konusu (%(topic)s) aynı mesajı gösterebilir ve iki cihaz farklı "
+"kimlik bilgileriyle yayın yapıyor: bir ağ geçidi diğerinin değerlerini gönderebilir. Konuyu "
+"değiştirin ya da ikisine de aynı kimlik bilgisini verin."
 
 msgid "This treatment is not shown to you."
 msgstr "Bu tedavi size gösterilmiyor."
@@ -25770,8 +25858,8 @@ msgstr "Sayım neden farklı"
 msgid "Why the text could not be read"
 msgstr "Metnin neden okunamadığı"
 
-msgid "Why the time was entered or corrected: it is not shown in the log."
-msgstr "Saatin neden girildiği ya da düzeltildiği: günlükte gösterilmez."
+msgid "Why the time was entered or corrected. The person reads it; it is not shown in the log."
+msgstr "Saatin neden girildiği veya düzeltildiği. Kişi bunu okur; günlükte gösterilmez."
 
 msgid ""
 "Why the unit has its current status, e.g. “net change”. When the status changes, a reason left as"

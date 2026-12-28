@@ -105,10 +105,12 @@ def moved_grams(batch_ids):
     return moved
 
 
-def share_on(unit_id, batch_id, day, without=None):
+def share_on(unit_id, batch_id, day, without=None, place=None):
     """The batch in the unit at the end of `day` (after every operation dated that day or before); `without`: an
-    operation left out (one just written, whose own checks read the book before it)."""
-    lines = [line for line in ledger([batch_id]) if line.op.date <= day and line.op.id != without]
+    operation left out (one just written, whose own checks read the book before it); `place`: as an operation that keeps
+    this place in the order of the day finds it (one entered again, services `place_kept`), before what came after it."""
+    lines = [line for line in ledger([batch_id]) if line.op.id != without and (
+        line.op.date < day or line.op.date == day and (place is None or line.op.seq[0] < place))]
     return fold(lines).get((unit_id, batch_id)) or Share()
 
 
@@ -205,14 +207,32 @@ def arrivals(batch_ids):
     return found
 
 
-def production_changes(site_ids):
+def partly_hidden(site_ids):
+    """The ids of the units of these sites with a live line the person looking may not read: the fish of such a unit, summed from the
+    lines they may read, would be a wrong number (fish that died or left inside a trial's days would still be there). Empty, with no
+    statement, when no confidential work is hidden from them."""
+    if not any(sealing.reach().hidden.values()):
+        return set()
+
+    def by_unit():
+        return dict(live_lines().filter(unit__production_department__site__in=list(site_ids)).order_by().values('unit_id')
+                    .annotate(counted=Count('id')).values_list('unit_id', 'counted'))
+    seen = by_unit()
+    with sealing.system('the stock: which units have a line the person looking may not read'):
+        return {unit_id for unit_id, count in by_unit().items() if seen.get(unit_id) != count}
+
+
+def production_changes(site_ids, shown=False):
     """{site id: [(day, order, operation id, production fish more or fewer)]} of the live operations that changed how many
     production fish a site holds, in the ledger's order (the day, then the place in it, as `ledger` reads it): every line, as
     stored, since a day worked out from some of them is a wrong day. Fish taken over with an opening balance are there from
-    the day they were stocked. What a site's fallow is worked out from (farm/stock/at_sea.py)."""
+    the day they were stocked. What a site's fallow is worked out from (farm/stock/at_sea.py). `shown`: without the units the
+    person looking may not read every line of (`partly_hidden`), for a number that is said to them (farm/health/controls.py)."""
     site, found = 'unit__production_department__site', {}
+    left_out = partly_hidden(site_ids) if shown else ()
     with sealing.system('the stock: when a site held production fish, as stored'):
-        rows = list(live_lines().filter(**{f'{site}__in': list(site_ids)}, batch__species__cleaner_fish_type='').order_by()
+        rows = list(live_lines().filter(**{f'{site}__in': list(site_ids)}, batch__species__cleaner_fish_type='')
+                    .exclude(unit__in=left_out).order_by()
                     .values_list(site, 'operation', 'operation__date', 'operation__opening_balance', 'batch__input_date')
                     .annotate(fish=Sum('count_delta'),
                               order=Coalesce('operation__place', Min('pk'), output_field=IntegerField())).exclude(fish=0))
@@ -869,6 +889,12 @@ def every_batch():
 def operations_of(batch):
     """The ids of the operations with a line of this batch: a queryset, for the records that name an operation."""
     return StockMovement.objects.filter(batch=batch).values('operation')
+
+
+def operations_named(pks):
+    """{str(operation id): StockOperation, with its lines and their units} of these operations, voided ones too, as whoever is
+    looking may read them: for a record that names an operation."""
+    return {str(each.pk): each for each in StockOperation.all_objects.filter(pk__in=list(pks)).prefetch_related(lines_with_units())}
 
 
 def lines_with_units(path='movements'):

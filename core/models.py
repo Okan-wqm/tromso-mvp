@@ -111,6 +111,8 @@ class AuditedModel(models.Model):
         self._write(user, **{link: target})
 
     def _write(self, user, **values):
+        from .audit import before_an_update
+        before_an_update(type(self), [self.pk], values)
         values.update(updated_by=user, updated_at=timezone.now())
         type(self).all_objects.filter(pk=self.pk).update(version=models.F('version') + 1, **values)
         for name, value in values.items():
@@ -125,6 +127,12 @@ class AuditedModel(models.Model):
         """Why `link`, which a delete cleared, cannot point at `target` again when a restore brings `target` back, beyond
         the model's own rules (clean): none by default (a unit's loop asks the medicine withdrawals)."""
         return []
+
+    def withheld_on_restore(self, user):
+        """The links of this record that do not come back with it when `user` restores it, as {field name: why, a
+        sentence}: none by default. For a link that gives a person a right its editor's form would not let `user` give (the
+        manager of a department, hr.scope.withheld_from). The restore clears each, logs it and says it."""
+        return {}
 
     @classmethod
     def deleted_with(cls, link, target):

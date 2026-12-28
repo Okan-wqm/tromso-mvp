@@ -1,4 +1,6 @@
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.db import connection as database
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -25,6 +27,31 @@ TOPIC_RULES = (
     (~Q(topic__regex=r'[[:space:][:cntrl:]]'), 'chk_sensors_device_topic_plain',
      _('A topic has no spaces, tabs or line breaks.')),
 )
+
+
+def topics_meet(one, other):
+    """Whether one message's topic can fit both: as many levels, and at each the same word or a "+" on either side. The
+    database's `sensors_topics_meet` says the same (migration 0027)."""
+    one, other = one.split('/'), other.split('/')
+    return len(one) == len(other) and all(a == b or '+' in (a, b) for a, b in zip(one, other, strict=True))
+
+
+def others_at(broker, credential, topic, without):
+    """[(code, topic)] of the live devices at a connection's broker (one access list for all of its connections) that publish
+    with another credential, not those `without`, whose topics can name a message of this one."""
+    if not credential:                          # no gateway yet
+        return []
+    others = Device.objects.filter(connection__host__iexact=broker.host, connection__port=broker.port,
+                                   credential__isnull=False).exclude(credential_id=credential).exclude(without)
+    return [(code, other) for code, other in others.order_by('code').values_list('code', 'topic') if topics_meet(other, topic)]
+
+
+def gateways_that_meet():
+    """The pairs of live devices of one broker whose topics can name the same message while they publish with different
+    credentials, [(code, topic, other code, its topic)]: kept from before the rule, for the check sensors.W003."""
+    with database.cursor() as cursor:
+        cursor.execute('SELECT * FROM sensors_gateways_that_meet(NULL, NULL)')
+        return cursor.fetchall()
 
 
 class Device(CodedMixin, AuditedModel):
@@ -84,3 +111,20 @@ class Device(CodedMixin, AuditedModel):
 
     def __str__(self):
         return f'{self.name} ({self.code})'
+
+    def clean(self):
+        """A gateway may write the topics of its own devices, "+" included: a topic that can also name a message of another
+        gateway's device at the same broker is refused (the database: trg_sensors_gateways_apart). A device saved for
+        something else keeps what it had."""
+        super().clean()
+        if not self.topic or not self.connection_id:
+            return
+        given = (self.topic, self.connection_id, self.credential_id)
+        if not self._state.adding and given == type(self).objects.filter(pk=self.pk).values_list(
+                'topic', 'connection_id', 'credential_id').first():
+            return
+        for code, topic in others_at(self.connection, self.credential_id, self.topic, Q(pk=self.pk))[:1]:
+            raise ValidationError({'topic': _(
+                'This topic and that of %(code)s (%(topic)s) can name the same message, and the two devices publish with '
+                'different credentials: one gateway could send the other’s values. Change the topic, or give both '
+                'the same credential.') % {'code': code, 'topic': topic}})

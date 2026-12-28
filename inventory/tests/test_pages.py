@@ -4,6 +4,7 @@ overview's warnings; permissions; the delete plan; the activity log; the menu, t
 viewer and the three languages."""
 import uuid
 from datetime import time
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
@@ -16,6 +17,7 @@ from farm.models import Equipment, EquipmentType, ProductionDepartment, Supplier
 from farm.tests.helpers import role, rows_data
 
 from .. import read, services
+from ..forms import CountLineFormSet, ReceiptLineFormSet
 from ..models import (
     InventoryItem, InventoryLot, InventoryOperation, ReorderLevel, StorageLocation,
 )
@@ -30,6 +32,19 @@ def setUpModule():
 
 
 class DialogTests(StoreTestCase):
+    def test_a_delivery_of_as_many_lines_as_the_dialog_takes_is_stored(self):
+        """core.formsets bounds what a request may make the server build: the longest real delivery stays inside it."""
+        most = ReceiptLineFormSet.max_num
+        rows = [receipt_row(self, lot_number=f'L{number}', quantity='10') for number in range(most)]
+        response = self.client.post(reverse('inventory:receive'), receipt_data(self, rows), headers=MODAL)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(InventoryOperation.objects.get().lines.count(), most)
+        refused = self.client.post(reverse('inventory:receive'), receipt_data(self, [*rows, receipt_row(self, lot_number='ONE-MORE')]),
+                                   headers=MODAL)
+        self.assertContains(refused, f'This list has at most {most} rows.', status_code=422)
+        self.assertContains(refused, 'ONE-MORE', status_code=422)          # what was typed is still there
+        self.assertEqual(InventoryOperation.objects.count(), 1)
+
     def test_a_delivery_through_its_dialog_is_stored_shown_and_voided(self):
         url = reverse('inventory:receive')
         Supplier.objects.create(name='Pump shop AS', code='PS', supplies=['equipment'])
@@ -234,6 +249,19 @@ class DialogTests(StoreTestCase):
                                           headers=MODAL).status_code, 204)
         self.assertEqual(self.on_hand(self.store, 'L2'), 40)
         self.assertStoreAddsUp()
+
+    def test_a_count_of_more_lots_than_one_takes_says_so_with_every_lot_still_shown(self):
+        for number in ('L1', 'L2', 'L3'):
+            self.receive('100', number=number)
+        rows = [{'lot': str(lot.pk), 'quantity': '90'} for lot in InventoryLot.objects.order_by('number')]
+        data = {'token': str(uuid.uuid4()), 'location': str(self.store.pk), 'date': self.day(0).isoformat(), 'at': '',
+                'notes': '', **rows_data('lots', rows, initial=3), **rows_data('found', [])}
+        with patch.multiple(CountLineFormSet, max_num=1, absolute_max=2):
+            refused = self.client.post(reverse('inventory:count'), data, headers=MODAL)
+        self.assertContains(refused, 'This list has at most 1 row.', status_code=422)
+        self.assertEqual([(str(lot), line['quantity'].value()) for line, lot, _book in refused.context['pairs']],
+                         [('L1', '90'), ('L2', '90'), ('L3', '90')])
+        self.assertFalse(InventoryOperation.objects.filter(kind='count').exists())
 
     def test_the_count_dialog_shows_the_book_at_the_counts_time_and_what_comes_after_it(self):
         # the coordinator on REVIEW-2 of core-fixes-3: the prefill is the book at the time the count gives, not at the

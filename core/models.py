@@ -7,6 +7,7 @@ from django.contrib.postgres.fields import ArrayField, RangeOperators
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
+from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
@@ -491,6 +492,7 @@ OXYGEN_TOLERANCE_PCT = (1, 100)
 SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
 DEVICE_OFFLINE_INTERVALS = (1, 100)
+SERVER_SILENT_MINUTES = (10, 1440)   # two runs of the server's heartbeat at least (it comes every five minutes), a day at most
 SEA_UNIT_MAX_FISH = (1, 10_000_000)
 CAGE_MAX_DENSITY = (1, 300)
 FALLOW_MONTHS = (1, 24)
@@ -545,6 +547,8 @@ class PlatformSettings(AuditedModel):
       unit marked fresh water looks salted (the owner's decision of 2026-12-02): conductivities that prove salt within the
       last days (7), the first and the last more than some hours apart (24).
     - Sensors: how many of its expected intervals a device may miss before it is offline (3).
+    - The server (core/server.py): how many minutes after its heartbeat's last word the Server page says that it is silent and
+      no longer how it is (20: four runs missed in a row).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
     parameter (alarms.SeverityPolicy, alarms.ParameterDeadband)."""
 
@@ -660,6 +664,9 @@ class PlatformSettings(AuditedModel):
     device_offline_intervals = models.PositiveSmallIntegerField(
         _('A device is offline after (missed intervals)'), default=3,
         validators=[MinValueValidator(DEVICE_OFFLINE_INTERVALS[0]), MaxValueValidator(DEVICE_OFFLINE_INTERVALS[1])])
+    server_silent_minutes = models.PositiveSmallIntegerField(
+        _('The server is silent after (minutes)'), default=20,
+        validators=[MinValueValidator(SERVER_SILENT_MINUTES[0]), MaxValueValidator(SERVER_SILENT_MINUTES[1])])
     # akvakulturdriftsforskriften § 47a and § 40 fifth paragraph (LAW-9, LAW-10; farm/stock/at_sea.py)
     sea_unit_max_fish = models.PositiveIntegerField(
         _('Fish in one production unit at sea, at most'), default=200_000,
@@ -749,6 +756,7 @@ class PlatformSettings(AuditedModel):
                                         ('salted_window_days', SALTED_WINDOW_DAYS),
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),
                                         ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
+                                        ('server_silent_minutes', SERVER_SILENT_MINUTES),
                                         ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS),
                                         ('cage_max_density', CAGE_MAX_DENSITY), ('chitin_months', CHITIN_MONTHS))],
             models.CheckConstraint(
@@ -971,3 +979,43 @@ class AccessEvent(models.Model):
 
     def __str__(self):
         return f'{self.user_name} {self.get_kind_display().lower()} {self.entity_type} {self.entity_id}'
+
+
+class ServerLineState(models.TextChoices):
+    """A check of the farm server's heartbeat at its last run."""
+    OK = 'ok', _('In order')
+    NONE = 'none', _('Not yet')
+    WARNING = 'warning', _('Warning')
+    FAILING = 'failing', _('Not in order')
+
+
+class ServerLine(models.Model):
+    """What the farm server's heartbeat found at its last run (deploy/scripts/heartbeat.sh, every five minutes): each check by
+    its name with its state, never the words of its line, which may name the server's folders and addresses; and the facts
+    no check judges, without a state: a moment (the last backup) or an amount (how full the disk is, in %). Written whole at
+    every run by the database's backup role, which may write this table and no other; the app reads it and may not write it
+    (deploy/db/sql/grants.sql). `said_at` is the database's own: the writer may not give it. Read by core.server."""
+
+    State = ServerLineState
+
+    name = models.CharField(_('Name'), max_length=80, primary_key=True)
+    state = models.CharField(_('State'), max_length=8, blank=True, choices=ServerLineState.choices)
+    moment = models.DateTimeField(_('Moment'), null=True, blank=True)
+    amount = models.PositiveSmallIntegerField(_('Amount'), null=True, blank=True)
+    said_at = models.DateTimeField(_('Said'), db_default=Now(), editable=False)
+
+    class Meta:
+        db_table = 'core_server_lines'
+        verbose_name = _('line of the server')
+        verbose_name_plural = _('lines of the server')
+        default_permissions = ('view',)
+        constraints = [
+            models.CheckConstraint(condition=models.Q(state__in=ServerLineState.values, moment=None, amount=None)
+                                   | models.Q(state='', moment__isnull=False, amount=None)
+                                   | models.Q(state='', moment=None, amount__isnull=False),
+                                   name='chk_core_server_lines_one_thing'),
+            models.CheckConstraint(condition=models.Q(name__regex=r'^[A-Za-z0-9 ._?/-]+$'), name='chk_core_server_lines_name'),
+        ]
+
+    def __str__(self):
+        return self.name

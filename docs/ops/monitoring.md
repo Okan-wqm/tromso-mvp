@@ -56,6 +56,14 @@ It has up to three checks there:
   back) fail until a technician fixes the device, so they too may have a check of their own, `HEARTBEAT_TOO_OLD_URL`
   and `HEARTBEAT_TOO_OLD_FAIL_URL`, set up and checked as the kept loss's is (`too old check:`; none is an ok line).
 
+**The console shows it too.** Every run writes each check's name and state (in order, a warning, not in order, not yet), when
+the last dump, the last ship and the last proof were made, and how full the disk is, to the table behind the console's Server
+page (Company › Administration › Server; README, Server page): for the person at the farm who does not sign in here. The words of
+the lines stay on the server and at the monitor, they may name its folders and addresses. The page says itself when it has
+heard nothing for 20 minutes (Platform settings). It calls nobody: the monitor does. `--say` writes nothing. A write that fails is the line `server page:`, a
+failure of the main check: `check-roles.sh` tells whether the backup role has its right on the table (`grants.sql`, made again at
+every release).
+
 Each check of its own is pinged before the main check. A ping its monitor does not take (a check deleted or paused
 there answers 404) is a failure of the main check, `kept loss check: its monitor did not take the ping (...)`, so a
 check removed at the monitor is not silent (REVIEW-followups-4 F4-2). An answer the heartbeat cannot read (the

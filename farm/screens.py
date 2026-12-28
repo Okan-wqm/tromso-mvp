@@ -320,7 +320,8 @@ SCREENS = {
         edit=(health.change_last_day,),
         delete=(health.void_treatment,),
         read=(health.treatments, stock.production_units),
-        note='Only the last day of a course can be changed; anything else is a void and a new treatment.',
+        note='Only the last day of a course can be changed; anything else is a void and a new treatment in its place '
+             '(Correct in the Void dialog, Enter again of a voided one).',
         forms=(LastDayForm,),
         extra_fields={'token': TOKEN},
         columns={'void_reason': VOIDED,

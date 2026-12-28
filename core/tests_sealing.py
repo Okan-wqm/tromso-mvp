@@ -263,6 +263,8 @@ SYSTEM_CALLS = {
                                    'medicine and day',
     'farm/health/partial.py:asked': 'the cages of a site with salmonids no lice were counted in, or left out of a treatment: a duty '
                                     'of the site; a unit the person may not read is said as “units of confidential work”',
+    'farm/health/services.py:_carry_floors': 'the withdrawal’s facts: the floors of a treatment entered again in its place go on '
+                                             'holding the fish, whoever may see them',
     'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '
                                               'are said to wait for one',
     'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
@@ -591,6 +593,8 @@ SEALED_PAST_THE_SEAL = {
     'core/versions.py:as_of': 'a kept row as it was, by its id: of a sealed model only the rows its sealed manager’s '
                               'own query returns, over the version then and over the row now',
     'experiments/sealing.py:holders': 'the people who hold Oversee (a user model, not a sealed one)',
+    'farm/health/read.py:entered_again': 'the ids of treatments the caller holds that are entered again already, once '
+                                         '(a column of the new one, nothing else of it)',
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',

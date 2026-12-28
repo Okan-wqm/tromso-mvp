@@ -423,15 +423,19 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
 
     await t.test('while a draft is out the fields stay open, it is said, and what is typed stays in its box with the focus and the caret (UI-2)', async () => {
       const page = await opened(browser, weighing());
+      let answer = () => {};                          // the draft is out until the test lets the server answer it, however slow or fast the machine
+      const held = new Promise<void>((done) => { answer = done; });
       try {
+        await page.tab.route('**/*', async (route) => { if (route.request().method() === 'POST') await held; await route.continue(); });
         await typed(page.tab, 'input[name="sample_count"]', '20');
         await page.tab.keyboard.press('Tab');
-        await drafted(page.posted);
+        await page.tab.waitForSelector('[role="status"]:has-text("Updating…")', { timeout: 5000 });     // said, politely, while it loads
         assert.equal(await inert(page.tab, 'input[name="avg_weight_g"]'), false, 'the next box is open');
-        assert.equal(await page.tab.locator('[role="status"]:has-text("Updating…")').count(), 1, 'said, politely, while it loads');
         await page.tab.locator('input[name="avg_weight_g"]').selectText();
         await page.tab.keyboard.type('195');
         await page.tab.keyboard.press('ArrowLeft');
+        assert.equal(await page.tab.locator('form[data-drafting]').count(), 1, 'the draft was out all the while');
+        answer();
         await page.tab.waitForSelector('form:not([data-drafting])', { timeout: 5000 });
         await page.tab.keyboard.type('.');
         assert.deepEqual([await page.tab.inputValue('[name="sample_count"]'), await page.tab.inputValue('[name="avg_weight_g"]')], ['20', '19.5']);

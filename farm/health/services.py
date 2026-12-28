@@ -112,7 +112,7 @@ def _check_last_day(start_date, end_date, units):
             'days': PLANNED_DAYS}})
 
 
-def _check_medicine(method, reason, medicine):
+def _check_medicine(method, reason, medicine, replaced=None):
     medicinal = method in MEDICINAL
     if medicinal and medicine is None:
         raise ValidationError({'medicine': _('A bath, medicated feed, injection or dip names its medicine.')})
@@ -124,7 +124,8 @@ def _check_medicine(method, reason, medicine):
             raise ValidationError({'reason': _('A vaccination is given with a vaccine.')})
         return
     medicine = Medicine.all_objects.get(pk=medicine.pk)
-    if medicine.is_deleted or medicine.status != Medicine.Status.ACTIVE:
+    given = replaced is not None and replaced.medicine_id == medicine.pk      # it was given: its correction may say so
+    if (medicine.is_deleted or medicine.status != Medicine.Status.ACTIVE) and not given:
         raise ValidationError({'medicine': _('%(medicine)s is inactive: a new treatment takes an active medicine.')
                                % {'medicine': medicine}})
     if method != medicine.administration:
@@ -258,21 +259,23 @@ def paperwork(units, last_day, medicine, source, supplier, amount=None, prescrib
 
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
-             prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit=''):
+             prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit='',
+             without=None):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
     (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
     `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
     cannot compare), and what its medicine record does not say (`paperwork`: where the medicine came from, the amount, the
-    prescription); no fast before a day is chosen."""
+    prescription); no fast before a day is chosen. `without`: the id of the treatment it is entered in place of, which counts
+    no more among the site's."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
     if method in MEDICINAL:
-        reported += chitin.asked(units, day, last_day, medicine)
-    reported += partial.asked(units, day, reason, medicine, partial_reason)
+        reported += chitin.asked(units, day, last_day, medicine, without)
+    reported += partial.asked(units, day, reason, medicine, partial_reason, without)
     missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
                         prescribed_by, prescription_ref)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
@@ -304,6 +307,9 @@ WITHHELD = gettext_lazy('A unit of this record is in confidential work whose fis
                         'cannot record or void its health records.')
 
 
+ENTERED_ONCE = gettext_lazy('A treatment is entered again in place of one recorded here, once.')
+
+
 def _units_of(treatment_id):
     """The ids of the units of a stored treatment, as stored (the guard reads them as stored: refuse_withheld)."""
     return list(Treatment.units.through.objects.filter(treatment_id=treatment_id).values_list('tank_id', flat=True))
@@ -321,13 +327,16 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      dose_unit='', amount_value=None, amount_unit='', bath_minutes=None, prescribed_by='',
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
-                     outside_reference='', partial_reason=''):
+                     outside_reference='', partial_reason='', replaces=None, void_reason=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
     `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
     the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment
     `outside_supplier`, `outside_lots`, `outside_reference`; sea lice treated in some of the site's cages only:
     `partial_reason`). The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
-    are asked about)."""
+    are asked about).
+    `replaces`: the treatment it is entered again in place of, corrected, once (the suggestions, C5). A voided one is only
+    named. A live one is voided here, for `void_reason`, in the same write: the guard sees the two as one change, so the fish
+    are held without a gap and only what the correction itself does to a withdrawal is asked about."""
     access.require(user, TREATMENTS['add'])
     if not units:
         raise ValidationError({'units': _('Choose the units that were treated.')})
@@ -339,8 +348,9 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         # `own`: the seal's other parent, the batch a medicine came with, is of a record with no units (HLT-2)
         refuse_withheld(user, [unit.pk for unit in units], dated=(Treatment, (start_date, end_date)), message=WITHHELD,
                         own=True)
-        locked_units, batch_ids = _lock_fish([unit.pk for unit in units], start_date)
+        replaced, locked_units, every, batch_ids = _in_place_of(user, replaces, [unit.pk for unit in units], start_date)
         _already(Treatment, token)
+        _enterable(replaced)
         for unit in locked_units:
             if unit.is_deleted:
                 raise ValidationError({'units': _('%(unit)s is deleted.') % {'unit': unit.code}})
@@ -348,7 +358,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             raise ValidationError({'units': _('A treatment is of the units of one site: record one for each site.')})
         check_date(start_date, locked_units)
         _check_last_day(start_date, end_date, locked_units)
-        _check_medicine(method, reason, medicine)
+        _check_medicine(method, reason, medicine, replaced)
         if method == TreatmentMethod.OTHER or reason == TreatmentReason.OTHER:
             if not notes.strip():
                 raise ValidationError({'notes': _('Say what it was: the method or the reason is “other”.')})
@@ -367,33 +377,72 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
         checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
                            last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
                            prescription_ref=prescription_ref, partial_reason=partial_reason, amount_unit=amount_unit,
-                           dose_value=dose_value, dose_unit=dose_unit)
+                           dose_value=dose_value, dose_unit=dose_unit, without=replaced.pk if replaced else None)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
+            if replaced is not None and not replaced.is_deleted:
+                _void_for(user, replaced, void_reason)
             treatment = Treatment(
                 method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
                 dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
                 vet=vet, health_event=health_event, medicine_source=medicine_source, **outside,
-                partial_reason=partial_reason.strip(), notes=notes.strip(),
+                partial_reason=partial_reason.strip(), notes=notes.strip(), replaces=replaced,
                 created_by=user, updated_by=user)
             treatment.full_clean()
             treatment.save()
             if token is not None:
                 EntryKey.note(token, treatment)
             treatment.units.set(locked_units)
+            if replaced is not None:
+                _carry_floors(user, replaced, treatment)
             for assessment in checked.assessments:
                 if assessment.warnings:
                     check.acknowledge(treatment, assessment)
             with audit.source_language():
                 values = audit.snapshot(treatment, TREATMENT_FIELDS)
                 critical = _acknowledged(values, checked)
+                if replaced is not None:
+                    values[str(_('Entered again in place of'))] = treatment_label(replaced)
                 audit.record_create(user, treatment, values, label=treatment_label(treatment, locked_units),
                                     severity=AuditLog.Severity.CRITICAL if critical else AuditLog.Severity.NORMAL)
             return treatment
 
-        return withdrawal.guarded(user, batch_ids, _today(locked_units), write, seen=withdrawal_ack)
+        return withdrawal.guarded(user, batch_ids, _today(every), write, seen=withdrawal_ack)
+
+
+def _in_place_of(user, replaces, unit_ids, first):
+    """(the treatment `replaces` names, locked, or None; the units of `unit_ids`; those and the units of the replaced one; the
+    batches): the fish of both treatments are locked together, batches, units and then the treatment, and a treatment the person
+    may not read is refused first."""
+    if replaces is None:
+        units, batch_ids = _lock_fish(unit_ids, first)
+        return None, units, units, batch_ids
+    refuse_withheld(user, _units_of(replaces.pk), [(Treatment, [replaces.pk])], message=WITHHELD, own=True)
+    began = Treatment.all_objects.filter(pk=replaces.pk).values_list('start_date', flat=True).first()
+    units, batch_ids = _lock_fish(sorted({*unit_ids, *_units_of(replaces.pk)}), min(first, began or first))
+    replaced = (Treatment.all_objects.select_for_update(of=('self',)).select_related('medicine').filter(pk=replaces.pk).first())
+    if replaced is None:
+        raise ValidationError({NON_FIELD_ERRORS: ENTERED_ONCE})
+    return replaced, [unit for unit in units if unit.pk in set(unit_ids)], units, batch_ids
+
+
+def _enterable(replaced):
+    if replaced is not None and (replaced.before_batch_id is not None
+                                 or health_read.entered_again([replaced.pk]).exists()):
+        raise ValidationError({NON_FIELD_ERRORS: ENTERED_ONCE})
+
+
+def _void_for(user, treatment, reason):
+    """The void of a live treatment that is entered again corrected in the same write: by the rules of a void of its own (its
+    right, its reason, the farm's window, the takings that hold it)."""
+    access.require(user, TREATMENTS['delete'])
+    if not reason.strip():
+        raise ValidationError({'void_reason': _('Say what was wrong: the treatment recorded before is voided with it.')})
+    _takings_hold(treatment)
+    units = list(treatment.units.select_related('production_department__site'))
+    voided(user, treatment, reason, sites_of(units), treatment_label(treatment, units))
 
 
 def _acknowledged(values, checked):
@@ -717,6 +766,36 @@ def floor_label(floor):
     return f'{treatment_label(floor.treatment)} · {floor.batch.code}'
 
 
+def _floor(user, treatment, batch_id, not_before, origin, reason, said):
+    """One floor, logged as critical with its day, what is `said` beside it and its reason. Inside the withdrawal gate."""
+    floor = WithdrawalFloor.objects.create(treatment=treatment, batch_id=batch_id, not_before=not_before, origin=origin,
+                                           reason=reason[:500], created_by=user)
+    with audit.source_language():
+        audit.record(user, AuditLog.Action.CREATE, floor, {
+            str(_('Not before')): [None, not_before.isoformat() if not_before else str(_('unknown'))],
+            **{str(label): [None, value] for label, value in said.items()},
+            str(_('Reason')): [None, reason]}, label=floor_label(floor), severity=AuditLog.Severity.CRITICAL)
+    return floor
+
+
+def _carry_floors(user, replaced, treatment):
+    """The live floors of the treatment one is entered in place of go with it, for the batches the new one reaches: a floor is a
+    decision about the course (its end is not moved earlier unasked), and only `lift_floor` ends it, never a corrected number.
+    Not one whose day has passed (it holds nobody: `set_floors`), nor of a treatment without a medicine (nothing to hold). Read
+    as the system: a batch the person may not see keeps its floor too."""
+    if treatment.medicine_id is None:
+        return
+    with sealing.system('the floors of a treatment entered again in its place: each goes on holding its fish'):
+        today = _today(list(treatment.units.all()))
+        floors = [floor for floor in WithdrawalFloor.objects.filter(treatment=replaced, lifted_at__isnull=True)
+                  if floor.not_before is None or floor.not_before > today]
+        reached = {part.batch.pk for part in withdrawal.of_treatments([treatment])[treatment.pk]} if floors else set()
+        for floor in floors:
+            if floor.batch_id in reached:
+                _floor(user, treatment, floor.batch_id, floor.not_before, floor.origin, floor.reason,
+                       {_('Entered again in place of'): treatment_label(replaced)})
+
+
 def set_floors(moved, origin, reason):
     """A WithdrawalFloor for each Moved of `moved` (farm.health.withdrawal.earlier): the end the withdrawal had (none:
     unknown) stays the earliest day its fish go to food, whatever the days add up to now. Not a write of a person:
@@ -729,16 +808,9 @@ def set_floors(moved, origin, reason):
             if each.was is not None and each.was <= _today(list(each.treatment.units.all())):
                 continue
             why = f'{reason} {each.why}'.strip()
-            floor = WithdrawalFloor.objects.create(treatment=each.treatment, batch_id=each.batch_id,
-                                                   not_before=each.was, origin=origin, reason=why[:500])
             now = (str(_('no withdrawal of these fish any more')) if each.now is None
                    else each.now.settled.isoformat() if each.now.settled else str(_('unknown')))
-            with audit.source_language():
-                audit.record(None, AuditLog.Action.CREATE, floor, {
-                    str(_('Not before')): [None, each.was.isoformat() if each.was else str(_('unknown'))],
-                    str(_('The days counted give')): [None, now],
-                    str(_('Reason')): [None, why]}, label=floor_label(floor), severity=AuditLog.Severity.CRITICAL)
-            found.append(floor)
+            found.append(_floor(None, each.treatment, each.batch_id, each.was, origin, why, {_('The days counted give'): now}))
     return found
 
 

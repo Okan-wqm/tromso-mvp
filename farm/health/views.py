@@ -185,6 +185,7 @@ def treatments(request):
     withdrawal.withheld([part.withdrawal for parts in batches.values() for part in parts if part.withdrawal])
     here = request.get_full_path()
     can_void, can_change = request.user.has_perm(TREATMENTS['delete']), request.user.has_perm(TREATMENTS['change'])
+    can_add, again = request.user.has_perm(TREATMENTS['add']), set(read.entered_again(row.pk for row in rows if row.is_deleted))
     kept = {key: value for key, value in params.items() if value}
 
     try:
@@ -215,6 +216,8 @@ def treatments(request):
                'void_url': dialog_url('farm:treatment_void', here, args=[treatment.pk]) if can_void else '',
                'last_day_url': dialog_url('farm:treatment_last_day', here, args=[treatment.pk])
                if can_change and not treatment.is_deleted and treatment.before_batch_id is None else '',
+               'again_url': _again_url(treatment, here)
+               if can_add and treatment.is_deleted and treatment.pk not in again else '',
                'last_day_open': read.last_day_open(treatment), 'confirmed': pages.confirmed(treatment),
                'source': source_said(treatment, None if taken is None else taken.get(treatment.pk, [])),
                'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
@@ -236,6 +239,14 @@ def treatments(request):
     ), pages.treatments_props)
 
 
+def _again_url(treatment, back):
+    """The dialog that enters a treatment again in its place, corrected, or '' (what fish were given before they came is answered
+    in the batch's details, and one from before the farm's window is not dated again)."""
+    if treatment.before_batch_id is not None or any(treatment.start_date < earliest(unit) for unit in treatment.units.all()):
+        return ''
+    return f"{reverse('farm:treatment_record')}?{urlencode({'replaces': str(treatment.pk), 'next': back})}"
+
+
 def _say_sign(request, treatment):
     """The withdrawal sign of the site after a treatment is saved (LAW-12): that it must stand, and until when."""
     site = treatment.units.select_related('production_department__site').first().production_department.site
@@ -251,17 +262,31 @@ def _say_dose(request, treatment):
         messages.info(request, unchecked)
 
 
+def _replaced(request):
+    """The treatment `?replaces=` names (Correct in its Void dialog, and Enter again of a voided one), not entered again yet, or None: a
+    live one only for whoever may void it."""
+    value = request.GET.get('replaces', '')
+    if not stock_views._is_uuid(value):
+        return None
+    treatment = read.enterable_again().select_related('medicine').prefetch_related('units__production_department__site').filter(
+        pk=value).first()
+    if treatment is None or not (treatment.is_deleted or request.user.has_perm(TREATMENTS['delete'])):
+        return None
+    return treatment
+
+
 @permission_required(TREATMENTS['add'], raise_exception=True)
 def record_treatment(request):
     """Record treatment: from the list (the units with fish), or from a unit's drawer (that unit ticked, the
-    units of its site offered)."""
-    unit = _chosen_unit(request)
+    units of its site offered); or one entered again in place of another, corrected (`?replaces=`)."""
+    unit, replaced = _chosen_unit(request), _replaced(request)
     units = _units_with_fish(unit.production_department.site if unit is not None and
                              unit.production_department.site else None)
     back = _back(request, reverse('farm:treatments'))
-    context = _context(TREATMENTS['view'], heading=_('Record treatment'), back_url=back, unit=unit)
+    context = _context(TREATMENTS['view'], heading=_('Correct the treatment') if replaced is not None and not replaced.is_deleted
+                       else _('Record treatment'), back_url=back, unit=unit, replaced=replaced)
     if request.method == 'POST':
-        form = TreatmentForm(request.POST, units=units, unit=unit)
+        form = TreatmentForm(request.POST, units=units, unit=unit, replaced=replaced)
         if form.is_valid():
             try:
                 with already.sending(form):
@@ -284,7 +309,8 @@ def record_treatment(request):
                     return done(request, take, stay=True)
                 return done(request, back)
         return dialogs.page(request, 'farm/treatment_form.html', {**context, 'form': form}, refused=True)
-    return dialogs.page(request, 'farm/treatment_form.html', {**context, 'form': TreatmentForm(units=units, unit=unit)})
+    return dialogs.page(request, 'farm/treatment_form.html', {
+        **context, 'form': TreatmentForm(units=units, unit=unit, replaced=replaced)})
 
 
 @permission_required(TREATMENTS['change'], raise_exception=True)
@@ -341,7 +367,8 @@ def void_treatment(request, pk):
     """Voids a treatment, with the reason: its withdrawal is lifted."""
     treatment = get_object_or_404(Treatment.objects.select_related('medicine'), pk=pk)
     back = _back(request, reverse('farm:treatments'))
-    context = _context(TREATMENTS['view'], heading=_('Void treatment'), back_url=back, treatment=treatment)
+    context = _context(TREATMENTS['view'], heading=_('Void treatment'), back_url=back, treatment=treatment,
+                       again_url=_again_url(treatment, back) if request.user.has_perm(TREATMENTS['add']) else '')
     if request.method == 'POST':
         form = VoidForm(request.POST)
         if form.is_valid():

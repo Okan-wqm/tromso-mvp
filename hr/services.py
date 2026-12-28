@@ -397,24 +397,65 @@ PRIVATE_PLAN = ['note']
 
 def evaluate(employee, changes):
     """The findings of the rules for `employee` if `changes` ({day: Shift, None (off) or CLEAR}) were applied to the
-    plan: for the weeks the changed days fall in, with the neighbouring days read for the rest across a border. Nothing is
-    written."""
+    plan: about the changed days, in the weeks they fall in, with the neighbouring days read for the rest across a border.
+    Nothing is written."""
+    return evaluate_all({employee.pk: changes})[employee.pk]
+
+
+def evaluate_all(changes_of):
+    """`evaluate` for several people, {employee id: changes}: {employee id: findings}, in a fixed number of queries."""
     settings = SchedulingSettings.get()
-    first, last = min(changes) - timedelta(days=MARGIN), max(changes) + timedelta(days=MARGIN)
-    plan = {row.day: row.shift for row in ShiftAssignment.objects.filter(
-        employee=employee, day__range=(first, last)).select_related('shift')}
-    for day, shift in changes.items():
-        if shift is CLEAR:
-            plan.pop(day, None)
-        else:
-            plan[day] = shift
-    # each day on the clock, and with the holidays, of the site the person is placed on that day (read.planned_shifts)
-    placed = placements([employee.pk], first, last)[employee.pk]
-    planned = read.planned_shifts({day: shift for day, shift in plan.items() if shift is not None}, placed)
-    holidays = set(leave.holidays_on(leave.holiday_table([first], [last]), placed))
-    away = leave.approved_days([employee.pk], first, last).get(employee.pk, set())
-    weeks = {rules.monday(day) for day in changes}
-    return rules.findings(planned, away, holidays, settings, weeks, only=set(changes))
+    days = {day for changes in changes_of.values() for day in changes}
+    first, last = min(days) - timedelta(days=MARGIN), max(days) + timedelta(days=MARGIN)
+    plans = {pk: {} for pk in changes_of}
+    for row in ShiftAssignment.objects.filter(employee__in=list(plans), day__range=(first, last)).select_related('shift'):
+        plans[row.employee_id][row.day] = row.shift
+    all_placed = placements(list(plans), first, last)
+    all_away = leave.approved_days(list(plans), first, last)
+    table = leave.holiday_table([first], [last])
+    found = {}
+    for pk, changes in changes_of.items():
+        plan = plans[pk]
+        for day, shift in changes.items():
+            if shift is CLEAR:
+                plan.pop(day, None)
+            else:
+                plan[day] = shift
+        # each day on the clock, and with the holidays, of the site the person is placed on that day (read.planned_shifts)
+        placed = all_placed[pk]
+        planned = read.planned_shifts({day: shift for day, shift in plan.items() if shift is not None}, placed)
+        found[pk] = rules.findings(planned, all_away.get(pk, set()), set(leave.holidays_on(table, placed)), settings,
+                                   {rules.monday(day) for day in changes}, only=set(changes))
+    return found
+
+
+SHIFT_TIMES = ('starts_at', 'ends_at', 'break_minutes')      # what a plan's hours, rest and overlaps are read from
+
+
+def shift_changed(before, shift):
+    """What a change of `shift` (as saved now; `before`: as it was) does to the plans that use it. A plan keeps no hours of
+    its own, so a new start, end or break would rewrite the hours of days already worked: refused, in words that give the
+    way, once a plan with the shift lies behind today. Otherwise the new rules the coming plans break by it, as (how many
+    planned days, the codes): said after the save, as a plan's own warnings are. The name, code, colour, grace and status
+    stay free. Asked inside the save's transaction (hr.resources.scheduling.ShiftResource)."""
+    changed = [name for name in SHIFT_TIMES if getattr(before, name) != getattr(shift, name)]
+    if not changed:
+        return 0, []
+    plans = ShiftAssignment.objects.filter(shift=shift)
+    today = site_today(None)
+    if plans.filter(day__lt=today).exists():
+        raise ValidationError({changed[0]: _(
+            'People have worked this shift: new times would change the hours of those days. Set this shift inactive, add a '
+            'new one with its own code and the new times, and plan the coming days on it.')})
+    was, now = {}, {}
+    for employee_id, day in plans.values_list('employee', 'day'):
+        was.setdefault(employee_id, {})[day] = before
+        now.setdefault(employee_id, {})[day] = shift
+    if not now:
+        return 0, []
+    earlier = {(pk, item.day, item.code) for pk, items in evaluate_all(was).items() for item in items}
+    broken = {(pk, item.day, item.code) for pk, items in evaluate_all(now).items() for item in items} - earlier
+    return len({(pk, day) for pk, day, _code in broken}), sorted({code for _pk, _day, code in broken})
 
 
 # The rights that write a cell of the schedule: setting a new one, changing one, clearing one.
@@ -502,10 +543,11 @@ def _plan(user, cells, shift, note=KEEP, expected=WHATEVER, most=None, seen=None
                 changes = {day: value for day, value in changes.items() if day in existing}
                 if not changes:
                     continue
-            found = evaluate(employee, changes)
-            blocking += [(employee, item) for item in found if item.blocks]
-            warnings += [(employee, item) for item in found if not item.blocks]
             writes.append((employee, changes, existing))
+        judged = evaluate_all({employee.pk: changes for employee, changes, _existing in writes}) if writes else {}
+        for employee, _changes, _existing in writes:
+            blocking += [(employee, item) for item in judged[employee.pk] if item.blocks]
+            warnings += [(employee, item) for item in judged[employee.pk] if not item.blocks]
         if blocking:
             # One cell (its own dialog) is told the rule; several name the person and the day of each.
             raise ValidationError([rules.text(item) for _employee, item in blocking] if len(cells) == 1 else [

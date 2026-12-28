@@ -155,3 +155,68 @@ class DaysOnLeaveTests(PlanCase):
         self.leave(TUE, TUE)
         with self.assertRaisesMessage(ValidationError, 'overlaps'):
             self.plan(WED, small_hours)
+
+
+class AShiftsOwnTimesTests(PlanCase):
+    """HR-8: a plan keeps no hours of its own, so a shift that was worked keeps its times; one that is only planned may
+    change, and the save says which coming days break a rule by it."""
+
+    def edit(self, shift, **changes):
+        self.client.force_login(self.shift_editor)
+        data = {'name': shift.name, 'code': shift.code, 'starts_at': shift.starts_at.strftime('%H:%M'),
+                'ends_at': shift.ends_at.strftime('%H:%M'), 'break_minutes': str(shift.break_minutes),
+                'grace_minutes': str(shift.grace_minutes), 'tone': str(shift.tone), 'status': 'active', 'version': '1', **changes}
+        response = self.client.post(reverse('hr:shift_edit', args=[shift.pk]), data, follow=True)
+        form = response.context.get('form')
+        return [str(message) for message in response.context['messages']], dict(form.errors) if form is not None else {}
+
+    def setUp(self):
+        super().setUp()
+        self.shift_editor = user('shiftadmin', 'view_shift', 'change_shift', group='Shift role')
+
+    def test_a_worked_shift_keeps_its_times_and_the_refusal_says_the_way(self):
+        for n in range(16, 21):
+            self.raw(d(n, 2), self.early)
+        for name, value in (('starts_at', '05:00'), ('ends_at', '18:00'), ('break_minutes', '0')):
+            with self.subTest(field=name):
+                _said, errors = self.edit(self.early, **{name: value})
+                self.assertIn('with its own code', ' '.join(errors[name]))
+        self.assertEqual(self.week_row(d(16, 2)).planned_minutes, 5 * 450)
+        self.early.refresh_from_db()
+        self.assertEqual((self.early.ends_at.hour, self.early.version), (14, 1))
+
+    def test_its_name_grace_colour_and_status_stay_free(self):
+        self.raw(d(16, 2), self.early)
+        _said, errors = self.edit(self.early, name='Morning', grace_minutes='10', tone='3', status='inactive')
+        self.assertEqual(errors, {})
+        self.early.refresh_from_db()
+        self.assertEqual((self.early.name, self.early.status), ('Morning', 'inactive'))
+
+    def test_the_overlaps_a_change_makes_in_the_coming_plans_are_said(self):
+        self.raw(d(9), self.night)
+        self.raw(d(10), self.late)
+        said, errors = self.edit(self.late, starts_at='05:00', ends_at='13:00')
+        self.assertEqual(errors, {})
+        self.assertIn('1 coming day planned on this shift now breaks a rule: This shift overlaps another shift of the '
+                      'person. Look at it on the Shift schedule.', said)
+        self.assertNotIn('Haugland', ' '.join(said))                     # who edits shifts need not be shown the people
+
+    def test_a_change_that_breaks_nothing_new_says_nothing_new(self):
+        self.raw(TUE, self.night)
+        self.raw(WED, self.late)                                         # 9 hours of rest: short already
+        said, errors = self.edit(self.late, starts_at='15:30', ends_at='23:30')
+        self.assertEqual((errors, [text for text in said if 'rule' in text]), ({}, []))
+
+    def test_the_check_costs_the_same_for_few_and_many_people(self):
+        def cost(number, code):
+            shift = Shift.objects.create(name=code, code=code, starts_at='07:00', ends_at='15:00')
+            for n in range(number):
+                person = employee(f'E-{code}{n}', f'{code}{n}')
+                place(person, self.dept_a)
+                self.raw(d(9), shift, person)
+            before = Shift.objects.get(pk=shift.pk)
+            shift.ends_at = before.ends_at.replace(hour=16)
+            with CaptureQueriesContext(connection) as queries:
+                services.shift_changed(before, shift)
+            return len(queries)
+        self.assertEqual(cost(2, 'FEW'), cost(25, 'MANY'))

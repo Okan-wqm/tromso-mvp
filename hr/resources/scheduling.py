@@ -1,9 +1,11 @@
+from django.contrib import messages
 from django.utils import dateformat, formats
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, ngettext
 
 from core import listprops as L
 from core.crud import Resource
 
+from .. import rules, services
 from ..forms.scheduling import HolidayForm, SchedulingSettingsForm, ShiftForm
 from ..models import Holiday, LeaveType, SchedulingSettings, Shift
 
@@ -20,6 +22,19 @@ class ShiftResource(Resource):
     icon = 'timer'
     search_placeholder = _('Search by name or code')
     empty_text = _('A shift is a start and an end on the wall clock of the site, with a break. Add the shifts the roster uses.')
+
+    @classmethod
+    def edited(cls, request, record, write, seen):
+        """An edit of the times is asked what it does to the plans on the shift (hr.services.shift_changed): refused once
+        days with it are behind, else saved and the rules the coming plans now break are said."""
+        saved = write()
+        count, codes = services.shift_changed(record, saved)
+        if count:
+            messages.warning(request, ngettext(
+                '%(count)d coming day planned on this shift now breaks a rule: %(rules)s Look at it on the Shift schedule.',
+                '%(count)d coming days planned on this shift now break a rule: %(rules)s Look at them on the Shift schedule.',
+                count) % {'count': count, 'rules': ' '.join(rules.text_of(code) for code in codes)})
+        return saved
 
     @classmethod
     def list_rows(cls, view, objects, context):

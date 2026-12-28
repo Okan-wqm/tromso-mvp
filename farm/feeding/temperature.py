@@ -79,11 +79,13 @@ class TemperatureBook:
     newest before them); `at(unit, moment)` is the lookup."""
 
     def __init__(self, units, since, until):
-        # Where each unit's water is read (owner rule A9's tiers): farm.water.read.tiers, the one resolver.
-        self.places = read.tiers(units, nested=True)
-        points = {point.pk: point for found in self.places.values() for tier in found for point in tier.points}
+        # Where each unit's water is read (owner rule A9's tiers) at each moment: farm.water.read.tiers_over, the one
+        # resolver, by the system the unit was in then (FAC-1: a ration of last week keeps the water it was read at).
+        self.timelines = read.tiers_over(units, since, nested=True)
+        everywhere = [tier for found in self.timelines.values() for tier in found.everywhere]
+        points = {point.pk: point for tier in everywhere for point in tier.points}
         # A system without a loop point stands in through its own sensors, as on the water page (read._places).
-        bare = {tier.owner.pk for found in self.places.values() for tier in found if not tier.points}
+        bare = {tier.owner.pk for tier in everywhere if not tier.points}
         self.series = Series(points.values(), TEMPERATURE.code, since - READ_DAYS, until, live=True, carry=True,
                              systems=list(bare))
 
@@ -91,15 +93,17 @@ class TemperatureBook:
         """Reads the sensors at every moment of `moments` at once (Series.prefetch): the moments `at` will be asked."""
         self.series.prefetch(moments)
 
-    def tiers(self, unit):
-        """[[(key, owner, via)]]: the unit's own points, then its system (its loop, or its own sensors without one),
-        then each parent system's loop, nearest first: the tiers `choose` reads (farm.water.read.tiers)."""
-        return [[(key, tier.owner, tier.via) for key in tier.keys] for tier in self.places.get(unit.pk, [])]
+    def tiers(self, unit, moment):
+        """[[(key, owner, via)]] at `moment`: the unit's own points, then the system it was in (its loop, or its own
+        sensors without one), then each parent system's loop, nearest first: the tiers `choose` reads
+        (farm.water.read.tiers_over)."""
+        timeline = self.timelines.get(unit.pk)
+        return [[(key, tier.owner, tier.via) for key in tier.keys] for tier in (timeline.at(moment) if timeline else ())]
 
     def at(self, unit, moment):
         """The Temperature the unit's ration reads at `moment`, or None when none was ever recorded there."""
         where, candidates = {}, []
-        for tier in self.tiers(unit):
+        for tier in self.tiers(unit, moment):
             candidates.append([])
             for key, owner, via in tier:
                 for found in self.series.candidates(key, moment, None):

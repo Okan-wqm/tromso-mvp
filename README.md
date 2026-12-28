@@ -205,6 +205,32 @@ Differences from the source:
   another site, or one a medicine withdrawal would change) stays as it is, and the restore says so (see Restoring).
   A restore that would put back a unit the person may not see (a sealed experiment's) is refused to them, unnamed,
   and the link is kept for someone who sees it.
+- **A move changes no day before it** (FAC-1, FAC-V1; `farm/loops.py`, tables `unit_system_periods` and
+  `system_parent_periods`, migration farm 0081). A unit without water of its own reads its system's, so which system it
+  was in is kept over time, and so is what a system was nested in: from when until when, without a gap or an overlap
+  (an exclusion constraint). Before, moving a unit from a loop at 4 °C to one at 16 °C reread its past days at 16 °C: a
+  withdrawal with 18 days left was over at once, and the rations, the water and the growth of the days gone by changed
+  with it. Every reader of a past moment asks for the system of that moment (`farm/water/read.py` `tiers_over`,
+  `PastWaters`: the withdrawal, the fasts, the ration, the water history, the charts, the replay, the trail, the alarms'
+  probe history, an experiment's raw data); a reader of now reads `Tank.system`, as before.
+  - **Moving a unit** is what it was: choose another system on its form. The form then asks two things more. **Moved on**:
+    when it happened, on the site's clock (empty: now). **It was entered wrongly**: it never was in the system it is taken
+    out of, so the days since that was entered are read from the one chosen instead. Both change days gone by, so they ask
+    the withdrawal guard's question first; a move now asks nothing of days gone by. A system's form asks the same of its
+    parent (which gives the rations their temperature, never a withdrawal).
+  - **On the day of a move both systems count**, the lower for the withdrawal; a part of that day with nothing measured
+    counts as such a day does. Nothing measured in the new system: "no temperature", never the old one's value.
+  - The database writes a move now itself (triggers), whatever changed the link: the form, a delete that takes the unit
+    out of its system, a queryset update, SQL. `farm/loops.py` writes only a move on an earlier moment, a correction and
+    what a restore puts back (the stay the delete ended goes on, as though it had not been deleted).
+  - A system fish on the farm lived in is not deleted after their units were moved out of it either, as the water of that
+    time is read from it: "Set its status to Offline instead."
+  - The migration gave every unit and system, deleted ones too, one row since always in what it was in that day, so no
+    figure changed as it landed. Earlier moves are not guessed: `manage.py loop_changes` lists those the activity log has
+    for fish on the farm now, to be put right on the form (first the earlier system with "It was entered wrongly", then the
+    present one with "Moved on").
+  - Not kept over time: which systems a piece of equipment serves, and a sampling point's kind and owner (both are read as
+    they are now).
 
 ### Facility › Equipment (`/equipment/`)
 
@@ -1986,7 +2012,8 @@ runs only SELECTs. The numbers come from one pure function, `growth.curve`.
 
 **The ration** of a batch in a unit on a day (`farm/feeding/ration.py`): the protocol by the rule above; the band
 by the fish's **estimated** average (owner decision Q7); the **temperature** of the unit, else of its system's loop,
-then of the systems that system is nested in (`farm/feeding/temperature.py`, the water samples' series of
+then of the systems that system is nested in, each as they were at that moment (a move changes no past ration: Facility ›
+Systems) (`farm/feeding/temperature.py`, the water samples' series of
 `farm/water/read.py`, picked by A9's `read.choose`): the unit's own fresh value wins (its own-water points), else
 the nearest system's fresh value (its loop, or its own sensors when it has no loop point), else the newest stale one;
 fresh is the temperature parameter's 24 h. **However old, the newest temperature gives the ration** (owner amendment
@@ -3430,7 +3457,10 @@ reported: nothing is claimed about it.
 message that says so: they stay in the history, so it is made inactive instead, which keeps them and takes no new
 sample (the sample dialog does not offer it, the service refuses it). A point without samples is deleted like any
 record (soft, logged, its name freed). Inactive points are left out of the water rounds, the dialog and the sources
-of a unit's water; the history shows them.
+of a unit's water; the history shows them. **They still give the days before they were made inactive**
+(`inactive_since`, stamped by the database, farm 0081; FAC-V2): replacing a loop's middle point changes no past ration
+or withdrawal. A point made inactive before that was kept has no date and gives no day; one made active again counts for
+every day, as it did.
 
 **The default points** (`farm/water/points.py`: the one template and the one service, `create_defaults`): a tank an
 inlet, a middle, a side outlet and a bottom drain; a pond an inlet, a middle and an outlet; a cage its middle; a
@@ -4591,7 +4621,8 @@ corrected temperature or a backdated transfer changes it at once:
     chart, Tank › Water, take their places from too: the chart's samples are its nearest tier's with points, REVIEW-4,
     R4-4): the unit's OWN places (its own-water points, never the
     inlet), and only when the day has nothing there, its SYSTEM's (the loop point, or the system's own sensors when it
-    has no loop point).
+    has no loop point): **the system it was in that day** (`tiers_over`; FAC-1, Facility › Systems), and on the day it was
+    moved the lower of the two.
   - **A day counts at the lowest of everything measured in that tier**, the closed probe days and the water samples
     together. A probe is never believed over lower evidence of the same day, and a system's probe never over the
     unit's own sample. When a probe's day and the samples differ by more than the tolerance (Platform settings, 1.0 °C)
@@ -4673,7 +4704,8 @@ corrected temperature or a backdated transfer changes it at once:
   - **A past day with nothing measured** counts at **the batch species' assumed water temperature** (Reference data ›
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the
-    first day measured after the gap when there is one. The cap does not run out inside a gap: it lifts only when a measurement
+    first day measured after the gap when there is one, in the same water (what is measured after the unit was moved to
+    another system says nothing of the days before the move). The cap does not run out inside a gap: it lifts only when a measurement
     says so ("9 days without a measured water temperature are counted below the species' assumed temperature: at the
     coldest daily mean measured in the 7 days before their gap began, or the first day measured after it when that is
     colder."). A gap is followed back as far as it goes, however long before the walk it began (one sample, then weeks without
@@ -6168,8 +6200,10 @@ What works:
 - **Setup**: Connections (the MQTT brokers; the ingest's own sign-in is a secret *file* name, never a secret), Payload
   formats (how a kind of device writes its messages: one object with a value per channel, or a list of named items;
   where the device time and the sequence number are, as JSON pointers; no time: the receive time, flagged), Devices (one
-  topic each, at a site (the site of where it is placed), optionally the instrument of a piece of equipment; offline after the intervals Platform settings › Sensors
-  says, three, without a message), Channels (what a value measures, from the quantity catalogue `sensors/quantities.py`; a pH channel's pH
+  topic each, at a site (the site of where it is placed), optionally the instrument of a piece of equipment; offline after the
+  intervals Platform settings › Sensors says, three, without a message; its State counts its messages since the ingest first
+  heard it: taken, of those late and sent again, and refused, `sensors.words.counts_said`), Channels (what a value measures,
+  from the quantity catalogue `sensors/quantities.py`; a pH channel's pH
   scale, NBS unless set, its values put on the NBS scale where the water is read and the ones from before a change of
   scale used nowhere (Water chemistry, after the water-chemistry audit of 2026-11-19); where it is in the
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
@@ -6190,7 +6224,8 @@ What works:
   age, fresh or stale, where it is bound; a value taken before the channel came to that place is not shown beside it:
   "Nothing measured here yet"),
   Dead letters (what the ingest could not store, counted, the payload shown escaped as text and hex; resolved by a
-  person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
+  person, logged; the same message received after it was resolved opens it again, since its cause is not dealt with; under its last time when it first came, and
+  who resolved it when), Alarm rules and Alarm events (each event is an alarm of Company › Alarms, which notifies its recipients and keeps
   who acknowledged it; the Acknowledge button here writes that record, for who may acknowledge the alarm: Alarms: Edit,
   or a person it was sent to).
 - **A probe that stops sending** (owner decision of 2026-11-20, the second review of the water-chemistry audit,
@@ -6238,8 +6273,13 @@ What works:
 - **Administration**: Credentials (a publisher's sign-in at the broker; the secret is made on the server, shown once
   when made or replaced, stored only as Mosquitto's `$7$` PBKDF2-SHA512 hash, masked in the database viewer and never in
   the activity log).
-- **Overview**: the ingest alive or down (a heartbeat within 90 s), devices online, channels without a fresh value, dead
-  letters of the last day, open alarms, devices not placed; each tile for the right that may read it.
+- **Overview**: the ingest alive, down (no heartbeat within 90 s) or not connected to its broker
+  ("Not connected to the broker", critical, however fresh the heartbeat), devices online, channels without a fresh value,
+  dead letters of the last day, open alarms, devices not placed; each tile for the right that may read it. One function
+  answers whether the ingest works (`sensors.read.ingest_state`): the tile, the State of each connection on Connections
+  (with its last heartbeat, the service's version and the messages waiting, `sensors.words.ingest_said`) and the alarm
+  worker's dead man read it. Since when a connection is cut is stored nowhere: its row says when its last message was
+  stored.
 
 ### The water's latest value (owner rule A9, 2026-11-07; it replaced A1)
 
@@ -7372,6 +7412,10 @@ from which device, how late) is logged. The server side is built; the push trans
     after its `stale_after` with the alarm naming the stretch (`deploy/ci/stack.sh alarms`).
     `core.tests_deploy.WatchedServicesTests` holds every running service of the stack to the heartbeat's and the stack
     proof's lists. A server that tests a restore runs without it (`docs/ops/backup-and-restore.md`).
+- **The worker's failures are shown** (XCK-11): the worker panel on Alarms says how many of its last passes failed whole in
+  a row and the last error, and that it is over once a pass has finished since. The error is one line without secrets
+  or values (`alarms.watch.error_said`: every secret the settings hold, every address, sign-in, quoted value and key is
+  left out), cleaned when it is written and again when it is shown; the whole of it is in the worker's log.
 - **The dead man: the farm is told when the worker stops** (owner decision of 2026-11-15, item H; `alarms/watch.py`, one
   query). Every Alarms page (the alarms, snoozes, recipients, severity rules, deadbands, the sensors' alarm rules and
   events), the water page, the monitoring wall and the Sensors overview say "The alarms are NOT being checked since
@@ -7385,8 +7429,9 @@ from which device, how late) is logged. The server side is built; the push trans
   stretch raises a critical alarm of the alarm system naming it ("The alarms were not checked from … to …"), notified
   like any other and cleared after its off-delay; it is kept for the next pass until a supervision step passes (F7). Off the server (go-live): with `ALARM_DEADMAN_URL` (https) the worker
   asks that address after each good pass, at most every `ALARM_DEADMAN_EVERY` seconds, on a thread a hang cannot hold,
-  and only while all it vouches for holds: the alarms checked and sent, no critical undeliverable, and the ingest alive
-  where there is one (F3, F11);
+  and only while all it vouches for holds: the alarms checked and sent, no critical undeliverable, and the ingest working
+  where there is one (F3, F11): a heartbeat within 90 s, and connected to its broker or not for no longer than those 90 s
+  and the critical alarms' "Raise after" together, so a reconnect of seconds stops no ask;
   a heartbeat service on another network calls the on-call phone when the asks stop (owner decision Q6: a commercial
   one; none is chosen yet, so it is off).
 - **The server is not a safety layer** (alarm plan §5). The platform's alarms tell people; they do not keep fish alive.
@@ -7857,7 +7902,7 @@ history (`dirty_from` 0001-01-01).
 | `water_point` | sampling point | `water_measurements` | the samples: a value written, changed, moved to another point, voided or restored |
 | `unit_stock` | unit | `stock_movements`, `stock_operations` (date, void), `batches` (species) | the fish in a unit on a day decide which species, so which limits, a value is judged for (`SpeciesBook`) |
 | `batch` | batch | the same three | the stock fold's own key (ported from the performance work; no reader yet) |
-| the table's name | `0` | `water_sampling_points`, `water_limits`, `species`, `water_freshness`, `tanks`, `systems`, `sites`, `production_departments`, `equipment`, `equipment_systems`, `platform_settings`, `sensors_binding`, `sensors_channel` | the points and their owners, the limits and the live species they belong to, the freshness rules and the clock tolerance, the places (a unit's water type, its system, its site's clock and altitude), the equipment and the systems it serves (whose units an equipment point is judged for), which channel counts where with its state, pH scale and freshness |
+| the table's name | `0` | `water_sampling_points`, `water_limits`, `species`, `water_freshness`, `tanks`, `systems`, `unit_system_periods`, `system_parent_periods`, `sites`, `production_departments`, `equipment`, `equipment_systems`, `platform_settings`, `sensors_binding`, `sensors_channel` | the points and their owners, the limits and the live species they belong to, the freshness rules and the clock tolerance, the places (a unit's water type, its system now and over time, its site's clock and altitude), the equipment and the systems it serves (whose units an equipment point is judged for), which channel counts where with its state, pH scale and freshness |
 
 A ledger line moves its batch and its unit with its operation's day; an operation re-dated or voided or restored moves
 every batch and unit it has lines of, with the earlier of its two days; a batch given another species moves itself and

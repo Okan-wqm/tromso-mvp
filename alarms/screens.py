@@ -25,7 +25,8 @@ SCREENS = {
               'sensors:home', 'alarms:recipientrule_list', 'alarms:severitypolicy_list',
               'alarms:parameterdeadband_list', 'sensors:alarmrule_list', 'sensors:alarm_events'),
         columns={'*': system('the alarm worker, on the database clock')},
-        note='Read through alarms/watch.py: {% alarm_watch %} on these pages, and manage.py alarm_worker_health.'),
+        note='Read through alarms/watch.py: {% alarm_watch %} on these pages, and manage.py alarm_worker_health. `pid` is '
+             'shown in the database viewer only: it helps whoever is on the server.'),
     'OutboxEntry': Screen(
         create=no('written with each notification (alarms/services.py queue_many)'),
         edit=no('a row is the notification itself, never changed'),

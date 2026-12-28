@@ -22,7 +22,7 @@ import logging
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from time import monotonic, perf_counter
 from zoneinfo import ZoneInfo
@@ -33,8 +33,9 @@ from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
-from core import access, audit, platform, sealing
+from core import access, audit, platform
 from core.models import AuditLog, EntryKey
+from farm import loops
 from farm.health import withdrawal
 from farm.models import (ClosingBaseline, ClosingCatchUp, Equipment, ProbeDay, ProbeDayClosing, SamplingPoint, System,
                          Tank, WaterMeasurement)
@@ -47,8 +48,8 @@ from farm.stock.services import AlreadyRecorded, lock_fish
 
 from . import messages, parameters, sources
 from .degree_days import zone_key
-from .read import (POINT_RELATED, Context, gives_value, late_results_of, middle_points, oxygen_basis, ph_on_nbs,
-                   salted_in_waters, scale_origin, tiers)
+from .read import (POINT_RELATED, WINDOW, Context, counts_at, gives_value, late_results_of, middles_over, oxygen_basis,
+                   ph_on_nbs, salted_in_waters, tiers, tiers_over)
 
 DAY = timedelta(days=1)
 logger = logging.getLogger(__name__)
@@ -132,7 +133,7 @@ def _sample(user, point, measured_at, source, values, notes, basis=None, measure
                             updated_by=user, **values, **provenance, **(measured or {}))
 
 
-def on_nbs(point, values, scale):
+def on_nbs(point, values, scale, measured_at=None):
     """(the values with their pH on the NBS scale, the sample's provenance of it) for a pH measured on `scale` (NBS, or
     a PhScale). Every pH is stored on the NBS scale (the one scale every page, limit and calculation reads): one
     measured on the total, the seawater or the free scale is put on it here by the core (chemcore/core/src/scale.rs),
@@ -150,7 +151,9 @@ def on_nbs(point, values, scale):
                if values.get(code) is None}
     if missing:
         raise ValidationError(missing)
-    origin = scale_origin(Context._served([point])[point.pk])       # salt added as soon as one unit of its water says so
+    # salt added as soon as one unit of its water, at the sample's time (None: now), says so
+    measured_at = measured_at or timezone.now()
+    origin = Context([point], measured_at - WINDOW, at=measured_at).scale_origin_at(point)
     # The one conversion, a sensor's too (read.ph_on_nbs): refused where the core takes no pH on that scale, or with the
     # core's own reason where it cannot work the water out at all (the review of the audit, C5).
     found = ph_on_nbs(values[parameters.PH], scale, values[parameters.TEMPERATURE], values[parameters.SALINITY], origin)
@@ -206,7 +209,7 @@ def _basis(rows, measured_at, by_row=False, required=False):
     if missing and required:
         keys = (lambda index, code: f'{index}-{code}') if by_row else (lambda index, code: code)
         salted = salted_in_waters([rows[index][0] for index, codes in missing.items()
-                                   if parameters.SALINITY in codes])
+                                   if parameters.SALINITY in codes], measured_at)
         raise ValidationError({keys(index, code): str(messages.salinity_needed(salted[rows[index][0].pk])
                                                       if code == parameters.SALINITY else BASIS_NEEDED[code])
                                for index, codes in missing.items() for code in codes})
@@ -303,7 +306,7 @@ def record(user, *, point, measured_at, source, values, notes='', token=None, re
         errors = value_errors(values)
         if errors:
             raise ValidationError(errors)
-        values, measured = on_nbs(point, values, ph_scale)
+        values, measured = on_nbs(point, values, ph_scale, measured_at)
         errors = value_errors({parameters.PH: values[parameters.PH]}) if measured else {}
         if errors:
             raise ValidationError(errors)
@@ -360,7 +363,7 @@ def record_round(user, *, measured_at, source, rows, token=None, require_basis=F
         measured = {}
         for index, (point, (_point, values, notes)) in enumerate(zip(points, rows)):
             try:
-                values, measured[index] = on_nbs(point, values, ph_scale)
+                values, measured[index] = on_nbs(point, values, ph_scale, measured_at)
             except ValidationError as refused:
                 errors.update({f'{index}-{code}': reasons for code, reasons in refused.message_dict.items()})
                 continue
@@ -411,30 +414,30 @@ def void(user, sample, reason, withdrawal_ack=None):
 def _fish_of(points, measured_at):
     """(batch ids, the farm's today) of a sample's write for the withdrawal guard (farm.health.withdrawal.guarded): a
     temperature counts in the degree-days of the withdrawals of the fish of the point's unit, or of the units of its
-    system, from its day on, so a backdated or voided one can bring a harvest inside a withdrawal or free fish held today.
+    system on its day, from that day on, so a backdated or voided one can bring a harvest inside a withdrawal or free fish held today.
     Their batches and units are locked first, as a stock operation locks them (farm.stock.services.lock_fish); a point of
     equipment holds no fish."""
-    units, batch_ids = lock_fish(units_reached((point, None) for point in points),
-                                 local_time(measured_at, points[0]).date())
+    day = local_time(measured_at, points[0]).date()
+    units, batch_ids = lock_fish(units_reached(((point, None) for point in points), day, day), day)
     return batch_ids, dates.earliest_today(units.values())
 
 
-def units_reached(places):
-    """{unit id} whose fish a temperature at `places` ([(point or None, system or None)]) counts for: a unit's point its
-    unit's, a system's point or its own sensors every unit's on the system. THE one answer for the withdrawal guard of a
-    sample, a corrected and a backfilled probe day and a probe moved over its closed days: a backfill named for one tank
-    writes the loop's days too, so its loop neighbours are asked about as well (WAT-V2, 27.12.2026)."""
+def units_reached(places, first, last):
+    """{unit id} whose fish a temperature at `places` ([(point or None, system or None)]) on the days `first` to `last`
+    counts for: a unit's point its unit's, a system's point or its own sensors those of every unit in the system on one of
+    those days, in it still or moved out since (farm/loops.py; FAC-1: a unit that came later does not read them). THE one
+    answer for the withdrawal guard of a sample, a corrected and a backfilled probe day and a probe moved over its closed
+    days: a backfill named for one tank writes the loop's days too, so its loop neighbours are asked about as well
+    (WAT-V2, 27.12.2026). A day more on either side, whatever the clock: a unit too many is only asked about."""
     unit_ids, system_ids = set(), set()
     for point, system in places:
         if point is not None and point.unit_id:
             unit_ids.add(point.unit_id)
         elif system is not None or (point is not None and point.system_id):
             system_ids.add(system.pk if system is not None else point.system_id)
-    if system_ids:
-        # the system's units as stored: read as the person, a trial's tank on the loop was left out of the guard
-        with sealing.system('a temperature: the units of its system, as stored'):
-            unit_ids.update(Tank.all_objects.filter(system_id__in=system_ids).values_list('pk', flat=True))
-    return unit_ids
+    # as stored: read as the person, a trial's tank on the loop was left out of the guard
+    since, until = (datetime.combine(day, time.min, tzinfo=UTC) for day in (first - DAY, last + 2 * DAY))
+    return unit_ids | loops.units_ever_in(system_ids, since, until)
 
 
 # ---- probe days: a temperature probe's closed days (farm.models.ProbeDay) --------------------------------------
@@ -452,21 +455,25 @@ class SensorsUnread(Exception):
     """The sensors could not be read: no probe day is written and no day closed (the days stay not closed)."""
 
 
-def probe_places():
+def probe_places(first=None):
     """[(target, point or None, system or None, clock)] of every place a probe day is closed for: the places of every
     live unit's tiers (`_places_of`, the one resolver: its own-water points, never an inlet, and its system's loop
     point or own sensors), and every live system's loop point and own sensors; `clock`: the time zone its days are
-    counted on."""
-    found = {place[0]: place for place in _places_of(Tank.objects.select_related('production_department__site'))}
-    systems = list(System.objects.select_related('site'))
-    loops = middle_points(systems)
-    for system in systems:
+    counted on. With `first`, those of any day from it on: a point made inactive since too (`_pending`)."""
+    found = {place[0]: place
+             for place in _places_of(Tank.objects.select_related('production_department__site'), first)}
+    systems = {system.pk: system for system in System.objects.select_related('site')}
+    for system in systems.values():
         target = (sources.SYSTEM, system.pk)
         found.setdefault(target, (target, None, system, zone_key(system.site)))
-        loop = loops.get(owner_key(system))
-        if loop is not None:
-            found.setdefault((sources.POINT, loop.pk), ((sources.POINT, loop.pk), loop, None, zone_key(site_of(loop))))
+    for loop in middles_over(systems.values(), since=_before(first)):
+        found.setdefault((sources.POINT, loop.pk), ((sources.POINT, loop.pk), loop, None, zone_key(site_of(loop))))
     return list(found.values())
+
+
+def _before(first):
+    """A moment before the day `first` begins on any clock; None for no day (now)."""
+    return None if first is None else datetime.combine(first, time.min, tzinfo=UTC) - DAY
 
 
 def _probe_rows(places, days, hours, hold, how, user=None, note=''):
@@ -673,15 +680,17 @@ def _keep_baseline(before):
 def _pending(now):
     """[(clock, day, places)] of the days over and not closed yet, oldest first, each clock's in turn on a day."""
     by_clock = defaultdict(list)
-    for place in probe_places():
-        by_clock[place[3]].append(place)
     last = dict(ProbeDayClosing.objects.values('timezone').annotate(last=Max('day')).values_list('timezone', 'last'))
+    # a point made inactive since a day not closed yet still counted on it (FAC-V2), on none after
+    for place in probe_places(min([day + DAY for day in last.values()], default=now.date() - 2 * DAY)):
+        by_clock[place[3]].append(place)
     todo = []
     for clock, places in sorted(by_clock.items()):
         yesterday = now.astimezone(ZoneInfo(clock)).date() - DAY
         day = last[clock] + DAY if clock in last else yesterday
         while day <= yesterday:
-            todo.append((clock, day, places))
+            midnight = datetime.combine(day, time.min, tzinfo=ZoneInfo(clock))
+            todo.append((clock, day, [place for place in places if place[1] is None or counts_at(place[1], midnight)]))
             day += DAY
     return sorted(todo, key=lambda each: (each[1], each[0]))
 
@@ -712,10 +721,15 @@ def _close(todo, health_services, before):
     return written, closings, floors
 
 
-def _places_of(units):
-    """The probe places of some units (`probe_places`'s shape): the places of their tiers (farm.water.read.tiers)."""
-    found = {}
-    for unit_tiers in tiers(units, nested=False).values():
+def _places_of(units, first=None):
+    """The probe places of some units (`probe_places`'s shape): the places of their tiers now, or, with `first`, on any day
+    from it on (farm.water.read.tiers_over: a unit moved since had its loop's of then)."""
+    units, found = list(units), {}
+    if first is None:
+        tiered = tiers(units, nested=False)
+    else:
+        tiered = {pk: timeline.everywhere for pk, timeline in tiers_over(units, _before(first), nested=False).items()}
+    for unit_tiers in tiered.values():
         for tier in unit_tiers:
             points = {(sources.POINT, point.pk): point for point in tier.points}
             for target, _origin in tier.targets:
@@ -739,7 +753,7 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
     units = list(units or ())
     if not units or first is None or last is None or first > last:
         raise ValidationError({NON_FIELD_ERRORS: _('Name the units and a first and a last day.')})
-    places = _places_of(units)
+    places = _places_of(units, first)
     now = timezone.now()
     if any(last >= now.astimezone(ZoneInfo(clock)).date() for _target, _point, _system, clock in places):
         raise ValidationError({'last': _('Only days that are over can be backfilled.')})
@@ -759,7 +773,8 @@ def backfill_probe_days(user, *, units, first, last, reason, withdrawal_ack=None
                     str(_('Reason')): [None, reason]}, label=str(_('Probe days backfilled')))
         return rows
 
-    reached = {unit.pk for unit in units} | units_reached((point, system) for _target, point, system, _clock in places)
+    reached = {unit.pk for unit in units} | units_reached(
+        ((point, system) for _target, point, system, _clock in places), first, last)
     return withdrawal.guarded_units(user, reached, first, write, seen=withdrawal_ack,
                                     record_of=lambda rows: rows[0])
 
@@ -799,5 +814,6 @@ def correct_probe_day(user, row, reason, withdrawal_ack=None):
                     str(_('Mean (°C)')): [str(row.mean_c), str(made[0].mean_c) if made else None]}, label=str(row))
             return made[0] if made else None
 
-        return withdrawal.guarded_units(user, units_reached([(row.point, row.system)]), row.day, write, seen=withdrawal_ack,
+        reached = units_reached([(row.point, row.system)], row.day, row.day)
+        return withdrawal.guarded_units(user, reached, row.day, write, seen=withdrawal_ack,
                                         record_of=lambda _made: row)

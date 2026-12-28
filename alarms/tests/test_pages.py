@@ -6,8 +6,10 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
+from core.dates import company_zone
 from core.models import AuditLog
 from farm.tests.helpers import role
 from sensors import bindings
@@ -51,6 +53,17 @@ class PageTests(AlarmsCase):
         self.assertContains(page, 'Nothing is sent yet')
         self.assertContains(page, 'T-01')
         self.assertContains(page, reverse('alarms:alarm_detail', args=[self.alarm.pk]))
+
+    def test_the_list_says_from_when_it_is_and_keeps_asking_whether_the_worker_runs(self):
+        """UI-C3 (FIELD 5): an alarm list left open does not follow new alarms, and nothing on it said so."""
+        self.client.force_login(self.desk)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('alarms:alarm_list'), {'ui': look, 'state': 'all'})
+                self.assertContains(page, f'The alarms as they were at {timezone.localtime(timezone=company_zone()):%d.%m.%Y}')
+                self.assertContains(page, f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
+        self.assertContains(self.client.get(reverse('alarms:alarm_detail', args=[self.alarm.pk])),
+                            f'data-poll="{reverse("alarms:alarm_watch_notice")}"')
 
     def test_an_alarms_page_shows_its_history(self):
         self.client.force_login(self.desk)

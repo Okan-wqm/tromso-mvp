@@ -6866,6 +6866,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Append-only**: alarms, clearances, notifications, delivery attempts, escalations and acknowledgements are never changed
   or deleted (a database trigger, as for the activity log), and each is written with its activity-log entry (critical for
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
+  The list does not follow new alarms by itself: it says as of when it is and offers to load it again, and like an
+  alarm's page it keeps asking whether the alarms are checked (`{% alarm_watch live=True %}`).
   Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
   water alarm at their own points (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm

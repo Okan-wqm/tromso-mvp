@@ -66,7 +66,7 @@ def alarm_list(request):
     page = Paginator(read.listing(state), PAGE_SIZE).get_page(request.GET.get('page'))
     context = _context(page=page, alarms=page.object_list, state=state, pager_query=f'state={state}',
                        units_note=units_note(request.user), floods=floods.open_floods(current_rules()),
-                       worker=watch.state(), timings=settings.ALARM_WORKER)
+                       worker=watch.state(), timings=settings.ALARM_WORKER, as_of=timezone.now())
     from core import ui
     if ui.is_next(request):
         # the shared list page (alarms/pages.py), its safety lines first and the server's (alarms/_list_above_next.html)

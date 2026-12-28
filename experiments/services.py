@@ -1045,11 +1045,14 @@ def release_unit(user, placement, last_day, reason, version):
         stock_locked(Tank, {placement.unit_id})
         locked = _locked_running(experiment, version)
         row, reason, protocol = _the_placement(locked, placement, reason)
-        yesterday = sealing.today(locked.site) - timedelta(days=1)
+        today = sealing.today(locked.site)
+        yesterday = today - timedelta(days=1)
         if last_day < row.from_on:
-            raise _refused(_('The tank comes into the experiment on %(day)s: give that day as its last and it is free from '
-                             'the day after, or replace it with another tank from its first day.') % {
-                'day': date_format(row.from_on, 'DATE_FORMAT')})
+            if row.from_on > today:
+                raise _refused(_('The tank comes into the experiment on %(day)s: give that day as its last and it is free from '
+                                 'the day after, or replace it with another tank from its first day.') % {
+                    'day': date_format(row.from_on, 'DATE_FORMAT')})
+            raise _refused(_('The last day comes on or after the first day (%(day)s).') % {'day': row.from_on.isoformat()})
         if last_day >= row.until_on:
             raise _refused(_('The tank is booked until %(day)s already: a placement is only ever shortened.') % {
                 'day': row.until_on.isoformat()})

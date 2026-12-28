@@ -255,9 +255,16 @@ class ReplaceTests(AmendTestCase):
                           if cell.replicate.number == 1 and cell.group.name == 'Control'],
                          [('T-01', self.first, self.day(1)), ('T-05', self.today, later - timedelta(days=1)),
                           ('T-06', later, self.end)])
-        self.assertEqual(self.refused(services.replace_unit, self.user, self.placed(self.tanks[5]), self.tanks[6],
-                                      later, 'x', self.version()),
-                         [f'The new tank comes in after the day the placement began ({later.isoformat()}).'])
+        # T-05 came in today: a day of it stays. T-06 has not come in: another tank may take its place from its first day
+        # (EXP-V3), and from no day before it.
+        self.assertEqual(self.refused(services.replace_unit, self.user, self.placed(self.tanks[4]), self.tanks[6],
+                                      self.today, 'x', self.version()),
+                         [f'The new tank comes in after the day the placement began ({self.today.isoformat()}).'])
+        [said] = self.refused(services.replace_unit, self.user, self.placed(self.tanks[5]), self.tanks[6],
+                              later - timedelta(days=1), 'x', self.version())
+        self.assertIn('the new tank takes its place from that day', said)
+        services.replace_unit(self.user, self.placed(self.tanks[5]), self.tanks[6], later, 'x', self.version())
+        self.assertEqual((self.placed(self.tanks[6]).from_on, self.placed(self.tanks[6]).until_on), (later, self.end))
 
     def test_a_protocol_retired_since_is_said_by_the_assignment_rows_and_nothing_is_written(self):
         FeedingProtocol.objects.filter(pk=self.low.pk).update(status='retired')

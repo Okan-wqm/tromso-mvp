@@ -106,6 +106,24 @@ class ReadPageTests(FrozenClock, TestCase):
         self.client.force_login(self.stranger)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_a_value_nothing_works_with_says_information_only_beside_it(self):
+        noted = {}
+        for resource, record, mount in self.tabs():
+            url = reverse(resource.url_name('detail', mount), args=[record.pk])
+            for look in ('classic', 'next'):
+                page = self.client.get(url, {'ui': look})
+                facts = [fact for part in page.context['parts'] for block in part['blocks'] for fact in block.get('facts', ())]
+                notes = [fact for fact in facts if fact['note']]
+                with self.subTest(tab=resource.__name__, look=look):
+                    self.assertEqual(said(page).count('<span class="muted">Information only</span>'), len(notes))
+                    self.assertFalse([fact for fact in notes if fact['value']['empty']])
+                noted[resource.__name__] = {fact['label'] for fact in notes}
+        self.assertLessEqual({'Status'}, noted['SystemResource'])
+        self.assertLessEqual({'Status'}, noted['EquipmentResource'])
+        self.assertLessEqual({'Material'}, noted['TankResource'])
+        self.assertLessEqual({'Protocol'}, noted['ChannelResource'])
+        self.assertNotIn('Max biomass (kg)', noted['SystemResource'])       # a rule follows it
+
     def test_the_lists_title_leads_there_who_may_not_edit_and_to_the_form_who_may(self):
         for resource, record, mount in self.tabs():
             if resource.__name__ in READ_ON_ITS_LIST:

@@ -7841,14 +7841,18 @@ every field of its form (The read page); words (a note, a street) need no other 
 there, a number, a choice, a date or a tick does. What is missing is said in `Screen`:
 
 - `information(why)`: it looks like a rule or a figure and nothing works with it. The form then says "Information only:
-  nothing is worked out from it." beside the box, by itself (`core.crud.INFORMATION`): the declaration is the one place;
+  nothing is worked out from it." beside the box, by itself (`core.crud.INFORMATION`), and the read page "Information only"
+  beside the value: the declaration is the one place;
 - `machine(why)`: for the code or for whoever runs the server. `private(why)`: words only some may read;
 - `elsewhere(why)`: read or shown by a name made when the code runs, which no reading of the files finds: say where;
 - `given('XCK-7: ...')`: its reader is being built, with the item. The test asks for the entry to be removed as soon as
   the reader is there, so none stays behind.
 
 What it cannot see: a column whose only use is to be drawn in a list counts as read (a system's status), and in a file that
-names two tables a shared name proves both.
+names two tables a shared name proves both. A box of that sort is named by its form with its sentence
+(`TabbedForm.words_only`), which the read page follows too: a system's and a piece of equipment's status ("nothing stops
+or warns by it"), a sampling point's share of the outflow, a sensor channel's protocol and address ("for whoever sets up
+the gateway"); a system's links to its equipment say it of their role and criticality.
 
 `core.test_datamap.DataMapTests` enforces it: a model with no create, edit, delete or read path, a column on no form
 with no reason, a form field that is no column, a declaration for what is not there or already covered, a declared

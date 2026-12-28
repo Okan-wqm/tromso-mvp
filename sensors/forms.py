@@ -189,6 +189,8 @@ CHANNEL_TABS = [
     ('reduction', gettext_lazy('Storing'), ['reduction', 'deadband', 'heartbeat_s', 'fresh_heartbeats', 'range_min',
                                             'range_max', 'state']),
 ]
+# Said of the address: the ingest reads MQTT alone, and nothing reads a PLC by it.
+GATEWAY = gettext_lazy('Information only, for whoever sets up the gateway: messages are read over MQTT alone.')
 # The fields a new channel takes from its quantity when they are left empty.
 DEFAULTED = ('unit', 'reduction', 'deadband', 'heartbeat_s', 'range_min', 'range_max')
 
@@ -224,6 +226,7 @@ class ChannelForm(AsksLongerFresh, CodedFormMixin, TabbedForm):
     longer_fresh_tab = 'reduction'
     fixed_after_creation = ('device', 'quantity')
     refresh_on = ('quantity',)
+    words_only = dict.fromkeys(('address_protocol', 'address'), GATEWAY)
 
     class Meta:
         model = Channel

@@ -62,12 +62,18 @@ SCREENS = {
     'ProductionDepartment': Screen(columns={'description': gap('no field on the Production department form (its Notes hold '
                                                                'what there is to say)')}),
     'Tank': Screen(
-        unread={name: given('XCK-13: shown on the read page; the unit’s form will say that it is information only')
+        unread={name: information('what the unit is made of, for people: a mesh is not compared with the smallest fish')
                 for name in ('material', 'water_source', 'liner_type', 'liner_thickness_mm', 'frame_type',
                              'net_material', 'mesh_size_mm', 'installation_date')},
         extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions', **MOVED}),
-    'System': Screen(extra_fields=MOVED),
-    'SamplingPoint': Screen(extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
+    'System': Screen(
+        unread={'total_volume_m3': information('as typed: the units’ water is worked out from the units')},
+        extra_fields=MOVED),
+    'EquipmentSystem': Screen(unread={name: information('how a system depends on it, for people')
+                                      for name in ('role', 'criticality')}),
+    'SamplingPoint': Screen(
+        unread={'flow_m3_h': information('typed, not measured: for a mass balance that is not built')},
+        extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
     'HandlingRule': Screen(extra_fields={
         'fasting_amount': 'typed with its unit and stored as hours (min_fasting_hours)',
         'fasting_unit': 'typed with the amount and stored as hours (min_fasting_hours)'}),

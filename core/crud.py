@@ -177,6 +177,8 @@ class BoundedModelForm(forms.ModelForm):
 
 # What the form says of a column nothing works with (the data map's `information`, `information_columns`).
 INFORMATION = gettext_lazy('Information only: nothing is worked out from it.')
+# What a form says of a column a list shows or a check reads, and that no rule follows (`TabbedForm.words_only`).
+NO_RULE = gettext_lazy('Information only: nothing stops or warns by it.')
 
 
 def information_columns(model):
@@ -207,12 +209,17 @@ class TabbedForm(BoundedModelForm):
     A new record's form gets a hidden key (ENTRY_KEY); `note_sent()` stores it with the record it created
     (core.models.EntryKey) and `sent_before()` finds the record a form with the same key already created (CreateView).
 
+    A box that looks like a rule and is only words says so: a column nothing works with (the data map's `information`), and
+    one its tab lists or checks and nothing stops or warns by, named here with its sentence (`words_only`). The read page
+    notes both (`is_words_only`).
+
     An edit form carries the record's version; a record that has none (Django's own accounts and roles) carries the
     `mark()` of what the form showed instead (SHOWN)."""
 
     tabs = []
     fixed_after_creation = ()
     refresh_on = ()
+    words_only = {}
     version = forms.IntegerField(widget=forms.HiddenInput, required=False)
 
     def __init__(self, *args, draft=None, **kwargs):
@@ -225,9 +232,8 @@ class TabbedForm(BoundedModelForm):
             for name in self.fixed_after_creation:
                 self.fields[name].disabled = True
                 self.fields[name].required = False
-        for name in information_columns(self._meta.model) & self.fields.keys():
-            field = self.fields[name]
-            field.help_text = format_lazy('{} {}', field.help_text, INFORMATION) if field.help_text else INFORMATION
+        for name, field in self.fields.items():
+            field.help_text = self.informed(name, field.help_text)
         if not any(f.name == 'version' for f in self._meta.model._meta.fields):
             del self.fields['version']
         elif not self.instance._state.adding and not self.is_bound:
@@ -263,6 +269,18 @@ class TabbedForm(BoundedModelForm):
             return self.fields[name].clean(self[name].value())
         except ValidationError:
             return None
+
+    def informed(self, name, text):
+        """A field's help, with "Information only" after it when it is only words; also for a form that words its help itself
+        (a unit's measures)."""
+        if not self.is_words_only(name):
+            return text
+        said = self.words_only.get(name, INFORMATION)
+        return format_lazy('{} {}', text, said) if text else said
+
+    @classmethod
+    def is_words_only(cls, name):
+        return name in cls.words_only or name in information_columns(cls._meta.model)
 
     def clean(self):
         cleaned = super().clean()

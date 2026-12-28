@@ -614,6 +614,42 @@ class SealedModelReadSiteTests(SimpleTestCase):
         self.assertEqual(sorted(found), sorted(SEALED_PAST_THE_SEAL))
 
 
+# ---- a row taken out of its place without a save (SEC-1) ---------------------------------------------------------------
+def place_columns():
+    """The names of every column some seal reads (core.sealing.places_of)."""
+    return {name for seal in sealing.registry() for pair in sealing.places_of(seal.model).items() for name in pair}
+
+
+def updates_a_place(node, imported, columns):
+    """`Model.objects.filter(...).update(unit=...)`, or a bulk_update of a list of names: a queryset's update of a column some
+    seal reads."""
+    import ast
+    called = _called(node)
+    if called is None or called[1] not in ('update', 'bulk_update') or not isinstance(node.func, ast.Attribute):
+        return False
+    if called[1] == 'update' and not isinstance(node.func.value, ast.Call):          # a dictionary's, a form's initial's
+        return False
+    return bool({keyword.arg for keyword in node.keywords} & columns or {
+        each.value for arg in node.args if isinstance(arg, (ast.List, ast.Tuple)) for each in arg.elts
+        if isinstance(each, ast.Constant)} & columns)
+
+
+# A queryset's update sends no signal, so the works its rows lay in are not noted for the entry of the change
+# (core.audit.before_a_save) unless its writer does (core.audit.before_an_update; AuditedModel._write does): each named.
+PLACE_UPDATES = {
+    'farm/loops.py:put_back': 'a unit’s system: a unit is sealed by itself, wherever it stands, and the entry names the '
+                              'system (core.softdelete), which is heard',
+}
+
+
+class PlaceUpdateSiteTests(SimpleTestCase):
+    def test_only_the_named_places_update_a_place_without_a_save(self):
+        columns = place_columns()
+        self.assertLessEqual({'unit', 'system', 'due_date', 'batch'}, columns)
+        found = call_sites(lambda node, imported: updates_a_place(node, imported, columns))
+        self.assertEqual(sorted(found), sorted(PLACE_UPDATES))
+
+
 # ---- joins into a sealed relation (feed-plan REVIEW-4, §4) -------------------------------------------------------------
 def sealed_relation_names():
     """The lookup names a query follows from a record into the rows of a model whose seal filters them: a reverse foreign

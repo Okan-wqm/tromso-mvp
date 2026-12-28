@@ -111,6 +111,8 @@ class AuditedModel(models.Model):
         self._write(user, **{link: target})
 
     def _write(self, user, **values):
+        from .audit import before_an_update
+        before_an_update(type(self), [self.pk], values)
         values.update(updated_by=user, updated_at=timezone.now())
         type(self).all_objects.filter(pk=self.pk).update(version=models.F('version') + 1, **values)
         for name, value in values.items():

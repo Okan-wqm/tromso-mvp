@@ -42,6 +42,8 @@ class CoreConfig(AppConfig):
         from .models import AccessEvent, AuditLog, DetachedLink, EntryKey
         for model in (AuditLog, AccessEvent, EntryKey, DetachedLink):
             sealing.declare(model, mode=sealing.ABOUT, rows=audit.sealed_out)
+        # And an entry about a record taken out of a place is hidden with the place it was in.
+        audit.watch_places()
         # The versions of a kept row are hidden with it, and with any version of it the viewer may not see (core.versions).
         from . import versions
         from .models import RowVersion

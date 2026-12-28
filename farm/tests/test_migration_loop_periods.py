@@ -1,4 +1,4 @@
-"""Migration farm/0079 (the system a unit was in and the parent of a system, over time; since when a point is inactive) on a
+"""Migration farm/0081 (the system a unit was in and the parent of a system, over time; since when a point is inactive) on a
 database that already has them: each unit and each system, a deleted one too, has one row since always in what it was in,
 the triggers keep every change after, a point inactive by then has no date, and the migration goes back."""
 from decimal import Decimal
@@ -9,8 +9,8 @@ from django.utils import timezone
 
 from core.testing import MigrationTestCase
 
-BEFORE = [('farm', '0078_supplier_number_example')]
-AFTER = [('farm', '0079_loop_periods')]
+BEFORE = [('farm', '0080_water_type_ack')]
+AFTER = [('farm', '0081_loop_periods')]
 
 
 class LoopPeriodsMigrationTests(MigrationTestCase):

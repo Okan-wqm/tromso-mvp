@@ -6,7 +6,7 @@ withdrawals, the rations and the growth of every day before the move. A row says
 to but not including `valid_to` (empty: still) the unit was in `system` (empty: in none)". The rows of one unit never
 overlap and have no gap: one open row, whose system is the unit's own.
 
-A move now is written by the database, whatever changed the link (migration 0079's triggers); a move on an earlier moment
+A move now is written by the database, whatever changed the link (migration 0081's triggers); a move on an earlier moment
 and a correction by farm/loops.py, before the link is. Read through farm/loops.py alone. The rows are no part of a delete
 plan (core/softdelete.py): a deleted unit's or system's stay with it, and a system one still names is not hard-deleted.
 Every write of a unit's is a write of a withdrawal input (farm/withdrawal_gate.py)."""

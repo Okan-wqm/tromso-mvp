@@ -58,7 +58,7 @@
         <td class="nowrap"><a href="{{ row.batch_plan_url }}">{{ share.batch.code }}</a><span class="row-sub">{{ share.batch.species.common_name }}</span></td>
         <td class="num">{{ share.count|fish }}</td>
         <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{{ share|weighed_said }}</span></td>
-        <td class="num">{% if plan %}{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}{{ plan.target_weight_g|grams }}{% endif %}{% elif can_add %}<a href="{% url 'farm:productionplan_create' %}?batch={{ share.batch.pk }}" data-modal>{{ fw.set_target }}</a>{% else %}—{% endif %}</td>
+        <td class="num">{% if plan %}{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}<a href="{% url 'farm:productionplan_detail' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% endif %}{% elif can_add %}<a href="{% url 'farm:productionplan_create' %}?batch={{ share.batch.pk }}" data-modal>{{ fw.set_target }}</a>{% else %}—{% endif %}</td>
         <td>{% with forecast=row.forecast said=row.forecast_said %}{% if forecast %}{{ forecast.now_g|grams }}{% if said.reached_already %}<span class="row-sub">{{ fw.target_reached }}</span>{% endif %}{% for line in said.lines %}<span class="row-sub{% if said.warn %} warn-text{% endif %}">{{ line }}</span>{% endfor %}{% else %}—{% endif %}{% endwith %}</td>
         <td class="nowrap">{{ row.expected|date:"DATE_FORMAT"|default:"—" }}</td>
         <td class="nowrap">{{ row.last_fed|fed_on:row.today }}</td>
@@ -72,7 +72,7 @@
         <td>—</td>
         <td class="nowrap">{{ plan.batch.code }}<span class="row-sub">{{ plan.batch.species.common_name }}</span></td>
         <td colspan="2"><span class="muted">{{ fw.no_longer_in_stock }}</span></td>
-        <td class="num">{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}{{ plan.target_weight_g|grams }}{% endif %}</td>
+        <td class="num">{% if can_change %}<a href="{% url 'farm:productionplan_edit' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% else %}<a href="{% url 'farm:productionplan_detail' plan.pk %}" data-modal>{{ plan.target_weight_g|grams }}</a>{% endif %}</td>
         <td colspan="4"></td>
         <td class="row-actions">{% if can_delete %}<a class="icon-button icon-button-danger" href="{% url 'farm:productionplan_delete' plan.pk %}" data-modal title="{{ fw.delete }}">{% include "icons/_icon.html" with name="trash" %}<span class="sr-only">{{ fw.delete }}</span></a>{% endif %}</td>
         {% endif %}

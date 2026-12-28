@@ -33,7 +33,7 @@
       {% for supplier in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title" href="{% url 'farm:supplier_edit' supplier.pk %}" data-modal>{{ supplier.name }}</a>{% else %}<span class="row-title">{{ supplier.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title" href="{% url 'farm:supplier_edit' supplier.pk %}" data-modal>{{ supplier.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:supplier_detail' supplier.pk %}" data-modal>{{ supplier.name }}</a>{% endif %}
           <span class="row-sub">{{ supplier.code }}{% if supplier.organisation_number %} · {{ supplier.organisation_number }}{% endif %}</span>
         </td>
         <td>{{ supplier.supplies_labels|join:", " }}</td>

@@ -1,5 +1,5 @@
 """manage.py loop_changes: the moves to another system, and the changes of a system's parent, that the activity log holds from
-before the application kept them (migration farm.0079), for fish on the farm now. Reads only.
+before the application kept them (migration farm.0081), for fish on the farm now. Reads only.
 
 The migration gave every unit and every system one stay, in what it was in that day, since always; it guessed nothing from
 the log. Where fish on the farm now lived in a unit before such a move, the days before it are still read from the loop of

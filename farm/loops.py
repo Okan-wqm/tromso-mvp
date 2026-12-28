@@ -5,7 +5,7 @@ one writer of the kept periods (farm/models/loop_period.py).
 reader of a past moment asks here what held THEN: a move changes no day before it.
 
 A change of the link is
-- **a move now**: the database writes it, by the triggers of migration 0079, whatever changed the link (the form, a
+- **a move now**: the database writes it, by the triggers of migration 0081, whatever changed the link (the form, a
   delete that takes a unit out of its system, a queryset update, SQL): the open period ends at that moment, the next
   begins;
 - **a move on an earlier moment** (`move(at=)`), or **a correction** of what was entered wrongly (`move(correct=True)`: the

@@ -124,7 +124,7 @@ try:
                                               f"{reverse(resource.url_name(rows.key), args=[record.pk])}?ui=classic",
                                               refused_rows_data(rows, record)))
                         # the read pages that include the same partials (a design's table, an entry's review)
-                        if resource.detail_template:
+                        if resource.detail_template != Resource.detail_template:
                             pages += [(f'detail-{index}-{tab}', 'get', f"{reverse(resource.url_name('detail'), args=[record.pk])}"
                                        f"{'?tab=' + tab if tab else ''}", None)
                                       for tab in ('', 'data', 'team')]

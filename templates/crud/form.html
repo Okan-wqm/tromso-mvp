@@ -39,6 +39,7 @@
   </section>
   {% endfor %}
   <div class="form-actions">
+    {% if read_url %}<a class="ui-btn" data-variant="ghost" href="{{ read_url }}" data-modal>{% blocktrans trimmed %}View {{ name }}{% endblocktrans %}</a>{% endif %}
     <a class="button button-ghost" href="{{ list_url }}" data-modal-close>{% trans "Cancel" %}</a>
     <button type="submit" class="button button-inline">{% if object %}{% blocktrans trimmed %}Save {{ name }}{% endblocktrans %}{% else %}{% blocktrans trimmed %}Create {{ name }}{% endblocktrans %}{% endif %}</button>
   </div>

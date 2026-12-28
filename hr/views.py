@@ -2,6 +2,7 @@
 team overview and the organisation chart. Each is served in Company › HR and again under Production › Team (core.crud.Mount):
 the request carries the mount, the reads take its realm, and every link and return stays in it."""
 import uuid
+from datetime import timedelta
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -9,17 +10,18 @@ from django.db import IntegrityError
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_POST
 
-from core import dialogs, navigation, query, stack
+from core import csvfile, dialogs, navigation, query, stack
 from core.crud import done, mount_of, mounted_name
 from core.dates import read_day
 from core.ui import is_next
+from core.widgets import NONE
 from farm.stock.dates import site_today
 
-from . import read, rules, scope, services, units
+from . import leave, read, rules, scope, services, units
 from .models import Employee, Shift
 
 OFF, CLEAR = 'off', 'clear'
@@ -82,8 +84,12 @@ def plan(request):
     if any(pk not in reachable for pk, _day in cells):
         raise Http404
     target = _return(request, _here(request, 'hr:shiftassignment_list'))
+    chosen, warnings, cleared = [(reachable[pk], day) for pk, day in cells], [], 0
     try:
-        warnings = services.plan_shifts(request.user, [(reachable[pk], day) for pk, day in cells], shift)
+        if shift is services.CLEAR:
+            cleared = services.clear_shifts(request.user, chosen)
+        else:
+            warnings = services.plan_shifts(request.user, chosen, shift)
     except services.NotReached:
         raise Http404 from None
     except PermissionDenied:
@@ -95,8 +101,14 @@ def plan(request):
     except IntegrityError:
         messages.error(request, _('Someone planned one of these days at the same time. Look at the week again.'))
         return redirect(target)
-    messages.success(request, ngettext('%(count)d day planned.', '%(count)d days planned.', len(cells))
-                     % {'count': len(cells)})
+    if shift is not services.CLEAR:
+        messages.success(request, ngettext('%(count)d day planned.', '%(count)d days planned.', len(cells))
+                         % {'count': len(cells)})
+    elif cleared:
+        messages.success(request, ngettext('The plan of %(count)d day was cleared.', 'The plans of %(count)d days were '
+                                           'cleared.', cleared) % {'count': cleared})
+    else:
+        messages.info(request, _('The days you selected had no plan: nothing was cleared.'))
     for employee, finding in warnings:
         messages.warning(request, f'{employee}: {rules.text(finding)}')
     return redirect(target)
@@ -135,11 +147,17 @@ def _run(request, call, done_message):
 
 
 def _decision(request, template, item, decision, title, **extra):
-    """The dialog of an approval or a rejection: classic, or drawn by the record-form island in the new look (hr/dialogs.py)."""
-    from .forms.leave import LeaveDecisionForm
+    """The dialog of an approval, a rejection or a cancellation: classic, or drawn by the record-form island in the new look (hr/dialogs.py)."""
+    from .forms.leave import LeaveCancelForm, LeaveDecisionForm
+    form = (LeaveCancelForm if decision == 'cancel' else LeaveDecisionForm)(initial={'version': item.version})
     return dialogs.page(request, template, {
         'object': item, 'title': title, 'group': _('Leave requests'), 'heading': title, 'eyebrow': _('Leave requests'),
-        'decision': decision, 'form': LeaveDecisionForm(), 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
+        'decision': decision, 'form': form, 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
+
+
+def _decided(request):
+    """What the dialog posted: the note, and the version of the request it showed (None when none was sent)."""
+    return request.POST.get('note', ''), request.POST.get('version') or None
 
 
 def _undecidable(request, item, approve):
@@ -158,20 +176,20 @@ def approve(request, pk):
     POST: approves the request. The shifts never block the approval."""
     item = leave_request(request, pk)
     if request.method == 'POST':
-        return _run(request, lambda: services.decide_leave(request.user, item, True, request.POST.get('note', '')),
+        return _run(request, lambda: services.decide_leave(request.user, item, True, *_decided(request)),
                     _('The request was approved.'))
     refused = _undecidable(request, item, True)
     if refused is not None:
         return refused
     return _decision(request, 'hr/leave_approve.html', item, 'approve', _('Approve the request'),
-                     impact=read.leave_impact(request.user, item))
+                     impact=read.leave_impact(request.user, item), left=leave.left_of(item))
 
 
 def reject(request, pk):
     """GET: the dialog asking for a note; POST: rejects the request with it."""
     item = leave_request(request, pk)
     if request.method == 'POST':
-        return _run(request, lambda: services.decide_leave(request.user, item, False, request.POST.get('note', '')),
+        return _run(request, lambda: services.decide_leave(request.user, item, False, *_decided(request)),
                     _('The request was rejected.'))
     refused = _undecidable(request, item, False)
     if refused is not None:
@@ -190,10 +208,15 @@ def shorten(request, pk):
     return _run(request, lambda: services.shorten_leave(request.user, item, last_day), _('The leave was shortened.'))
 
 
-@require_POST
 def cancel(request, pk):
+    """GET: the dialog that asks, with what it does (there is no way back: the person files again); POST: cancels."""
     item = leave_request(request, pk)
-    return _run(request, lambda: services.cancel_leave(request.user, item), _('The request was cancelled.'))
+    if request.method == 'POST':
+        return _run(request, lambda: services.cancel_leave(request.user, item, seen=_decided(request)[1]),
+                    _('The request was cancelled.'))
+    if not services.can_cancel(request.user, item):
+        raise PermissionDenied
+    return _decision(request, 'hr/leave_cancel.html', item, 'cancel', _('Cancel the request'))
 
 
 # ---- today & attendance -------------------------------------------------------------------------------------------
@@ -293,12 +316,52 @@ def team_overview(request):
     place = navigation.page(mounted_name('hr:overview', mount_of(request)))
     found = read.overview(request.user, start, department, page, query=searched, realm=scope.realm_for(request))
     context = {'title': place.entry.label, 'eyebrow': place.heading, 'base_template': 'app_base.html', 'query': searched,
-               'overview': found, 'departments': units.choices(kinds=[scope.realm_for(request)]),
+               'overview': found, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                'chosen_department': units.token(department)}
     if is_next(request):
-        return render(request, 'hr/overview_next.html', {**context, 'rows_next': [(row, _meter(row, found.standard_minutes))
+        return render(request, 'hr/overview_next.html', {**context, 'rows_next': [(row, _meter(row, row.standard_minutes))
                                                                                   for row in found.rows]})
     return render(request, 'hr/overview.html', context)
+
+
+HOURS_WEEKS = 4            # the weeks the page opens with, the running one the last
+HOURS_MOST = 53            # the most weeks one page or file holds (a year), so a mistyped year reads no more
+
+
+def hours_worked(request):
+    """Hours worked: the presence of the viewer's people, week by week (`?from=`, `?to=`, `?q=`, `?page=`), and the same
+    as a file (`?format=csv` for a program, `?format=excel` for a spreadsheet), of every person the search finds."""
+    if not request.user.has_perm('hr.view_attendancerecord'):
+        raise PermissionDenied
+    today = site_today(None)
+    last = read_day(request.GET.get('to', ''), request) or today
+    first = read_day(request.GET.get('from', ''), request) or last - timedelta(weeks=HOURS_WEEKS - 1)
+    first = min(first, last)
+    cut = rules.monday(last) - timedelta(weeks=HOURS_MOST - 1)
+    shortened, first = first < cut, max(first, cut)
+    searched, realm = request.GET.get('q', '').strip(), scope.realm_for(request)
+    wanted = request.GET.get('format', '')
+    if wanted in ('csv', 'excel'):
+        found = read.hours_worked(request.user, first, last, searched, per_page=None, realm=realm)
+        return csvfile.answer(_hours_rows(found), f'hours-{found.weeks[0].isoformat()}-{found.last.isoformat()}', wanted == 'excel')
+    found = read.hours_worked(request.user, first, last, searched, query.number(request.GET.get('page', ''), least=1) or 1,
+                              realm=realm)
+    place = navigation.page(mounted_name('hr:attendancerecord_list', mount_of(request)))
+    return render(request, 'hr/hours_next.html' if is_next(request) else 'hr/hours.html', {
+        'title': _('Hours worked'), 'eyebrow': f'{place.heading} · {place.entry.label}', 'base_template': 'app_base.html',
+        'hours': found, 'first': found.weeks[0], 'last': found.last, 'query': searched, 'shortened': shortened,
+        'most': HOURS_MOST, 'attendance_url': reverse(mounted_name('hr:attendancerecord_list', mount_of(request)))})
+
+
+def _hours_rows(found):
+    """The file: one line per person and week, a person's empty weeks too. The hours are the closed stretches'; the open
+    and the forgotten ones stand in columns of their own, so a sum over the file is never taken for a complete one."""
+    yield ('employee_number', 'employee', 'week', 'week_start', 'hours', 'stretches', 'still_open', 'forgotten_clock_out')
+    for row in found.rows:
+        for week in row.weeks:
+            year, number, _day = week.start.isocalendar()
+            yield (csvfile.Name(row.employee.employee_number), csvfile.Name(row.employee.full_name), f'{year}-W{number:02}',
+                   week.start.isoformat(), round(week.hours, 2), week.stretches, week.open, week.forgotten)
 
 
 def _meter(row, standard):
@@ -320,9 +383,11 @@ def organisation_chart(request):
     root = read.org_tree(request.user, scope.realm_for(request))
     production_chart = request.user.has_perm(navigation.page('hr:production_orgchart').entry.perm)
     context = {'title': place.entry.label, 'eyebrow': place.heading, 'base_template': 'app_base.html', 'root': root,
-               'production_chart': production_chart}
+               'production_chart': production_chart,
+               'unplaced_url': f"{_here(request, 'hr:employee_list')}?{urlencode({'department': NONE, 'status': 'current'})}"}
     if is_next(request):
-        return render(request, 'hr/orgchart_next.html', {**context, 'props': _org_props(root, production_chart)})
+        return render(request, 'hr/orgchart_next.html', {
+            **context, 'props': _org_props(root, production_chart, context['unplaced_url'])})
     return render(request, 'hr/orgchart.html', context)
 
 
@@ -353,10 +418,14 @@ def _org_node(node, production_chart, path):
     }
 
 
-def _org_props(root, production_chart):
+def _org_props(root, production_chart, unplaced_url):
     """The organisation chart's island props (frontend/islands/pages/OrgChart.tsx): the classic page's words."""
     return {
         'summary': _('%(total)s people you may see in the company.') % {'total': root.total},
+        'unplaced': {'text': ngettext('%(people)s person is placed in no department, so is not on the chart.',
+                                      '%(people)s people are placed in no department, so are not on the chart.', root.unplaced)
+                     % {'people': root.unplaced}, 'link': {'href': unplaced_url, 'label': _('Show them')}}
+        if root.unplaced else None,
         'print': _('Print'), 'cue': _('A wide chart scrolls sideways inside its frame.'), 'label': _('Organization chart'),
         'nodes': [_org_node(node, production_chart, '') for node in root.children],
         'empty': None if root.children else {'title': _('Nothing to show yet'),

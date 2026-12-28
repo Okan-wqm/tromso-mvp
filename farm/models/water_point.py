@@ -242,7 +242,7 @@ class SamplingPoint(AuditedModel):
     flow_share_pct = models.DecimalField(_('Share of the outflow (%)'), max_digits=5, decimal_places=2, null=True,
                                          blank=True, validators=[MinValueValidator(0), MaxValueValidator(100)])
     is_active = models.BooleanField(_('Active'), default=True)
-    # When it was made inactive, stamped by the database as the flag changes (migration 0079, whatever writes it) and
+    # When it was made inactive, stamped by the database as the flag changes (migration 0081, whatever writes it) and
     # emptied when it is made active again: before that moment it counts for its owner's past water as it did then
     # (FAC-V2; farm/water/read.py). Empty for one inactive since before this was kept: it counts for no past day.
     inactive_since = models.DateTimeField(_('Inactive since'), null=True, blank=True, editable=False)

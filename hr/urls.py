@@ -22,6 +22,7 @@ def pages(root, mount=None):
         route('today/board/', views.today_board, 'today_board'),
         route('organization/', views.organisation_chart, 'orgchart'),
         route('overview/', views.team_overview, 'overview'),
+        route('hours/', views.hours_worked, 'hours'),
         route('today/clock-<str:direction>/', views.punch, 'punch'),
         route('schedule/plan/', views.plan, 'roster_plan'),
         route('leave/<uuid:pk>/approve/', views.approve, 'leaverequest_approve'),

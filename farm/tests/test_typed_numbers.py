@@ -11,6 +11,7 @@ from core.models import Profile
 from core.tests_typed_numbers import shown
 
 from ..models import HandlingPlanItem, StockMovement
+from .helpers import figures_right
 from .test_harvest import HarvestTestCase
 
 
@@ -23,7 +24,7 @@ class TypedNumberPagesTests(HarvestTestCase):
         Profile.objects.update_or_create(user=self.user, defaults={'language': language})
 
     def record(self, kind, **fields):
-        return self.client.post(reverse(f'farm:stock_{kind}', args=[self.t1.pk]), {
+        return figures_right(self.client, reverse(f'farm:stock_{kind}', args=[self.t1.pk]), {
             'token': str(uuid.uuid4()), 'batch': str(self.batch.pk), 'date': self.day(1).isoformat(), 'notes': '', **fields})
 
     def test_a_thousand_typed_as_the_page_writes_it_is_a_thousand(self):

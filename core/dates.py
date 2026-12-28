@@ -125,6 +125,11 @@ def stored_moment(text):
     return moment if inside(moment.date()) else None
 
 
+def week_start(year, week):
+    """The Monday of an ISO week, by the year the week is numbered in; ValueError for a week that year has not."""
+    return date.fromisocalendar(year, week, 1)
+
+
 PERIOD_KEY = re.compile(r'^([0-9]{4})(?:-W([0-9]{2})|-([0-9]{2}))?$')          # ASCII digits only
 
 
@@ -137,7 +142,7 @@ def read_period(key):
     year, week, month = int(found[1]), found[2], found[3]
     try:
         if week is not None:
-            grain, start = 'week', date.fromisocalendar(year, int(week), 1)
+            grain, start = 'week', week_start(year, int(week))
         elif month is not None:
             grain, start = 'month', date(year, int(month), 1)
         else:
@@ -173,6 +178,18 @@ def on_clock_or_earlier(wall, zone):
         if error.code != 'repeated':
             raise
         return wall.replace(fold=0, tzinfo=zone)
+
+
+def first_taken(wall, zone):
+    """What a person is told of a time they typed that the clocks show twice (`on_clock_or_earlier` read it as the first of
+    the two); '' for any other time."""
+    try:
+        on_clock(wall, zone)
+    except ValidationError as error:
+        if error.code == 'repeated':
+            return gettext('%(moment)s happened twice that night (the clocks go back). The first of the two was taken.') % {
+                'moment': formats.date_format(wall, 'DATETIME_FORMAT')}
+    return ''
 
 
 def on_clock_or_later(wall, zone):

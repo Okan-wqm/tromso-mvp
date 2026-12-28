@@ -3,8 +3,10 @@
 each site's own today)."""
 from datetime import datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
+from pathlib import Path
 from unittest import mock
 
+from django.test import override_settings
 from django.urls import reverse
 
 from ..feeding.services import record_feeding
@@ -18,6 +20,7 @@ from .test_feeding import FeedingTestCase
 
 D, UTC = Decimal, dt_timezone.utc
 CLEANER, PRODUCTION = FeedTarget.CLEANER_FISH, FeedTarget.PRODUCTION
+MANIFEST = str(Path(__file__).resolve().parents[2] / 'core' / 'testdata' / 'islands-prodrest-manifest.json')
 
 
 class TheFishOfTheDayTests(CleanerFishTestCase):
@@ -45,7 +48,7 @@ class TheFishOfTheDayTests(CleanerFishTestCase):
 
     def test_a_target_not_said_is_asked_of_that_days_fish(self):
         self.cull()
-        FeedSuitability.objects.create(feed=self.block, species=self.lump)
+        FeedSuitability.objects.create(feed=self.block, species=self.lump, growth_stage='all')
         self.assertEqual(self.post().status_code, 204)                        # the feed suits only them
         other = Feed.objects.create(name='Any pellet', code='AP', feed_type='grower')
         answer = self.post(feed=str(other.pk))
@@ -83,9 +86,9 @@ class TheFishOfTheDayTests(CleanerFishTestCase):
 
     def test_the_feeds_that_suit_and_the_notice_are_of_that_days_fish(self):
         """The salmon weighed 125 g until today, 300 g since: yesterday's feed is compared with 125 g."""
-        FeedSuitability.objects.create(feed=self.feed, species=self.salmon, max_weight_g=D(200))
+        FeedSuitability.objects.create(feed=self.feed, species=self.salmon, growth_stage='all', max_weight_g=D(200))
         bigger = Feed.objects.create(name='Grower 6', code='GR-6', feed_type='grower')
-        FeedSuitability.objects.create(feed=bigger, species=self.salmon, min_weight_g=D(200))
+        FeedSuitability.objects.create(feed=bigger, species=self.salmon, growth_stage='all', min_weight_g=D(200))
         stock_services.record_weighing(self.user, unit=self.cage, batch=self.salmon_batch, day=self.today, avg_weight_g=D(300))
         said = 'is not listed as suitable for'
         page = self.client.post(self.address, {**self.data(), 'feed': str(self.feed.pk), 'amount_kg': '1', 'target': PRODUCTION},
@@ -93,8 +96,7 @@ class TheFishOfTheDayTests(CleanerFishTestCase):
         self.assertNotContains(page, said)
         page = self.client.post(self.address, {**self.data(), 'feed': str(bigger.pk), 'amount_kg': '1', 'target': PRODUCTION},
                                 follow=True)
-        self.assertContains(page, said)
-        self.assertContains(page, '125.0 g')
+        self.assertContains(page, f'{said} Atlantic salmon (SAL) at 125 g')      # not the 300 g of today
 
 
 class EnterAgainTests(FeedingTestCase):
@@ -141,6 +143,7 @@ class AFeedingIsGivenTests(FeedingTestCase):
             self.assertIn('time', self.refused(record_feeding, self.user, time=time(2, 45), **given))
 
 
+@override_settings(ISLANDS_MANIFEST=MANIFEST)
 class RecordsByDayTests(FeedingTestCase):
     def rows(self, **asked):
         page = self.client.get(reverse('farm:feeding_records'), {'view': 'days', **asked})
@@ -157,7 +160,8 @@ class RecordsByDayTests(FeedingTestCase):
         later, rows = self.rows(**{'from': self.today.isoformat()})                 # gone before the days asked
         self.assertEqual(rows, {})
         chosen, rows = self.rows(unit=str(self.t1.pk))
-        self.assertEqual((set(code for code, _day in rows), chosen.context['choices']['unit'][0].pk), ({'T-01'}, self.t1.pk))
+        self.assertEqual({code for code, _day in rows}, {'T-01'})
+        self.assertIn(self.t1.pk, [unit.pk for unit in chosen.context['choices']['unit']])
         nxt = self.client.get(reverse('farm:feeding_records'), {'view': 'days', 'ui': 'next'}).content.decode()
         self.assertIn('Deleted', nxt)
 

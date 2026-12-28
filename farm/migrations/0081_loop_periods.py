@@ -110,7 +110,7 @@ def _columns():
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0078_supplier_number_example'),
+        ('farm', '0080_water_type_ack'),
         ('core', '0014_rev'),
     ]
 

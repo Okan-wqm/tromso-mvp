@@ -298,11 +298,16 @@ def list_props(view, objects, context):
     }
 
 
+def opens(view, context, obj, may=True):
+    """Where a record's name in its list leads: its edit page for who may edit it (`may`: the list's own rule about the
+    record, a built-in template), else its read page (core.crud.DetailView)."""
+    editable = may and context.get('can_change') and view.resource.allowed(view.request, obj, 'change')
+    return view.url('edit' if editable else 'detail', obj.pk)
+
+
 def title(view, context, obj, text, sub=()):
-    """The first cell of a tab's row: the record's name, a link to its edit page when the person may edit it (its own
-    page in the new look), and its sub-lines."""
-    editable = context.get('can_change') and view.resource.allowed(view.request, obj, 'change')
-    return cell(text, href=view.url('edit', obj.pk) if editable else None, strong=True, sub=sub)
+    """The first cell of a tab's row: the record's name, a link to its page (`opens`), and its sub-lines."""
+    return cell(text, href=opens(view, context, obj), strong=True, sub=sub)
 
 
 def edit_delete(view, context, obj, name):

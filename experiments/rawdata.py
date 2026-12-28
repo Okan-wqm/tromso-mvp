@@ -3,7 +3,8 @@ clean data and keeps it confidential; the analysis is the experiment owner's, on
 
 One row per value recorded on a tank of the experiment on its days (each placement, read.cells): the feeding records
 fed to the experiment's fish (read.feed_target), the stock lines (counts and weights: stocked, died, weighed,
-moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's. Long format, so
+moved), the sea-lice counts and the water measured at the tank's own sampling points or its system's; and a row for a tank
+that left before its last booked day, with the reason typed. Long format, so
 every kind of record fits the same columns: date (dd.mm.yyyy), time (HH:MM on the site's clock, or empty), group,
 replicate, tank, record, source (the feed, the operation, the sampling point), variable (the column's code, its unit in
 its name) and value (a dot for decimals, as analysis tools read it). Voided records are not there.
@@ -53,6 +54,12 @@ def rows(experiment):
         return found
     zone = zone_of(experiment.site)       # the site's clock: its days, as the seal reads them (review 3, S4)
     target = read.feed_target(experiment)
+    # Why a tank left before its last booked day, on its last day: its values stop there (XCK-8; whoever reads the data reads
+    # the experiment's log, which says it too).
+    for cell in cells:
+        if cell.left:
+            found.append((cell.last, '', cell.group.name, f'R{cell.replicate.number}', cell.unit.code, 'left', '', 'reason',
+                          cell.left))
     units = {cell.unit.pk for cell in cells}
     first, last = min(cell.first for cell in cells), max(cell.last for cell in cells)
 

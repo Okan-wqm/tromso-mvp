@@ -74,7 +74,7 @@ TRACKED = (
 NEVER_TRACKED = ('sensors_reading', 'sensors_channel_state', 'sensors_device_state', 'sensors_ingest_status',
                  'sensors_dead_letter')
 # The migrations that make the triggers (core.operations.TrackRev): `operations()` reads them, `repair()` replays them.
-MIGRATIONS = ('core.migrations.0014_rev', 'farm.migrations.0050_rev_triggers', 'farm.migrations.0079_loop_periods',
+MIGRATIONS = ('core.migrations.0014_rev', 'farm.migrations.0050_rev_triggers', 'farm.migrations.0081_loop_periods',
               'sensors.migrations.0014_rev_triggers')
 # SQL giving the largest revision a stored figure was stamped with, one per table of stored figures (a checkpoint's
 # built_rev); a rebuild moves every revision past all of them.

@@ -3,7 +3,8 @@
 // product's sheets and policy on the template's markup. It holds: after a cut connection, a server error or an answer
 // that takes more than 2 s, the page says the results are of the values before, dims them and hides the doses and the
 // report; the server is asked again by itself, and the answer to the values in the form puts the page right; an answer
-// in time says nothing, and a request dropped for a newer one is no failure. Test code only.
+// in time says nothing, and a request dropped for a newer one is no failure; a field named "action" does not lead the
+// page's address astray (UI-9). Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ const parts = (ph: string): string => `<span class="calc-report" data-live-part=
 
 const page = (look: string): string => `<!doctype html><html lang="en" data-theme="industry"${look === 'next' ? ' data-ui="next"' : ''}><head><meta charset="utf-8"><title>live</title>
 ${linksOf('app_base.html')}</head><body><main class="content">
-<form method="get" action="/page/${look}" class="calc" data-live="/parts/" novalidate><div class="field"><input name="ph" value="7.0"></div>
+<form method="get" action="/page/${look}" class="calc" data-live="/parts/" novalidate><input type="hidden" name="action" value="ask"><div class="field"><input name="ph" value="7.0"></div>
 <div class="calc-late" role="status"><p class="notice notice-warning" data-live-late hidden>These results are of the values before.</p></div>
 ${parts('7.0')}</form></main><script type="module" src="/static/js/poll.js"></script></body></html>`;
 
@@ -110,6 +111,13 @@ test('the live form without an answer', { skip: skipWithout(BROWSERS) }, async (
       assert.equal((await at.state()).doses, false);
       await at.of('9.2');
       assert.equal((await at.state()).words, false);
+      await at.tab.close();
+    });
+    await t.test('the page\'s address says what is typed, though a field is named "action" (UI-9)', async () => {
+      const at = await open('next');
+      await at.type('8.0');
+      await at.of('8.0');
+      assert.equal(at.tab.url(), `${origin}/page/next?action=ask&ph=8.0`);
       await at.tab.close();
     });
     await t.test('a request dropped for a newer one is no failure', async () => {

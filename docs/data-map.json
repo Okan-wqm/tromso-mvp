@@ -62618,6 +62618,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "core/test_world.py",
         "core/tests_data_access.py",
         "core/tests_newlook_reads.py",

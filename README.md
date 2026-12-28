@@ -7099,6 +7099,14 @@ on shift an alarm goes to, `hr.read.on_shift`): that day's plan, leave, placemen
 worker is on duty until the morning after a last day or into a holiday, and one on leave is not. A clock-in belongs to the
 planned shift that runs then, else to its day on the site's clock (`hr.read.presence_days_of`).
 
+**Who is on shift, now or at a coming moment, has one reader** (`hr.read.DutyRoster`; `hr.read.on_shift`, who an alarm for the people
+on shift reaches, is it asked for one moment). It is read once for a stretch of time and then says of each person, by site or
+department, what the plan says: *on shift*, *on approved leave*, *a shift at other hours*, *a day off*, or *nothing planned*, which is
+never taken for a day off; and of now or an earlier moment whether they are clocked in, not clocked in, or clocked in so long ago that
+nobody knows. `gaps` gives the stretches when none of some accounts is on shift, and says apart those for which nothing is planned
+yet. What it cannot know: that a person on shift came (only their clock-in says so), that one who did not clock in is not there, and
+how the plan of a coming day will be changed.
+
 **Who is where is read** (`hr.read.board`, `hr.rules.status`, pure): for each person of the viewer's team the planned shift today on the
 person's own site clock (or the night that began yesterday and is still running), their stretches from the punch window before the start
 (a setting) and their approved leave give one state: *upcoming* (before the start plus the grace), *not in yet* (until the later of the
@@ -7408,7 +7416,7 @@ from which device, how late) is logged. The server side is built; the push trans
   company-wide rules, and where no rule reaches it by site, every rule its severity reaches: it never reaches nobody (F8).
 - **Who is notified**: the alarm recipient rules (a tab: a site or every site, a production department or every one, the
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
-  board's own rule), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
+  board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
   A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
   anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,

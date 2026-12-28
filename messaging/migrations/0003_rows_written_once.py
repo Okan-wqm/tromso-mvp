@@ -13,5 +13,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        WrittenOnce('messages', once=('is_deleted', 'deleted_at', 'deleted_by_id')),
+        WrittenOnce('messages', once=('is_deleted', 'deleted_at', 'deleted_by_id'), people=('deleted_by_id',)),
     ]

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase, override_settings
+from django.utils.module_loading import import_string
 
 from . import checks
 
@@ -87,7 +88,7 @@ class MailSettingsTests(SimpleTestCase):
                          ('INFO', False, False))
         handler = logging['handlers'][logger['handlers'][0]]
         self.assertEqual(handler['class'], 'logging.StreamHandler')
-        layout = logging['formatters'][handler['formatter']]['format']
+        layout = import_string(logging['formatters'][handler['formatter']]['()'])()._fmt          # core.logs.Dated
         for part in ('%(asctime)s', '%(levelname)s', '%(name)s', '%(message)s'):
             self.assertIn(part, layout)
 

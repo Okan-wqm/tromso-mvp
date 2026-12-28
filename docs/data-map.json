@@ -58,7 +58,9 @@
           "read_by": [
             "alarms"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "alarms"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -241,6 +243,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "experiments/tests/test_alarm_note_sealed.py",
         "alarms/tests/test_acknowledge_note.py"
       ]
@@ -1736,7 +1739,8 @@
         "alarms/tests/test_review_size.py",
         "alarms/tests/test_review_transports.py",
         "alarms/tests/test_snooze.py",
-        "alarms/tests/test_told_again.py"
+        "alarms/tests/test_told_again.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -2530,6 +2534,7 @@
         "experiments/tests/test_viewer_without_id.py",
         "alarms/tests/__init__.py",
         "alarms/tests/test_alarms.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_pages.py",
         "alarms/tests/test_snooze.py"
@@ -2801,6 +2806,28 @@
           "unseen": ""
         },
         {
+          "name": "shift_ahead_days",
+          "field": "shift_ahead_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "SeverityPolicyForm › Rule"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "alarms"
+          ],
+          "shown_at": [
+            "the read page of alarm severity rules",
+            "alarms"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "delivery_attempts",
           "field": "delivery_attempts",
           "type": "integer",
@@ -3039,6 +3066,12 @@
           "conditional": false
         },
         {
+          "name": "chk_alarm_severity_policies_shift_ahead",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_alarm_severity_policies_attempts",
           "kind": "check",
           "fields": [],
@@ -3149,6 +3182,7 @@
             "off_delay_seconds": "Rule",
             "escalation_minutes": "Rule",
             "repeat_minutes": "Rule",
+            "shift_ahead_days": "Rule",
             "delivery_attempts": "Rule",
             "retry_seconds": "Rule",
             "shelve_max_minutes": "Rule",
@@ -3182,6 +3216,7 @@
         "alarms/tests/test_clock_set_back.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_defects.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_ingest_dead_man.py",
         "alarms/tests/test_outbox.py",
@@ -4749,6 +4784,7 @@
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_deadman.py",
         "alarms/tests/test_derived_fresh.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_floods.py",
         "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_night_worker.py",
@@ -4769,6 +4805,7 @@
         "alarms/tests/test_said.py",
         "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
+        "alarms/tests/test_told_now.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
       ]
@@ -5325,6 +5362,7 @@
             "experiments",
             "farm/management/commands",
             "farm/models",
+            "hr",
             "sensors-ingest/src"
           ],
           "shown_at": [
@@ -5581,6 +5619,7 @@
         "tasks/tests/test_reopen_keeps.py",
         "tasks/tests/test_series.py",
         "hr/tests/test_attendance.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_departments.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_first_and_last_day.py",
@@ -8406,6 +8445,7 @@
         "reports/tests/test_duties.py",
         "reports/tests/test_filed_settings.py",
         "tasks/tests/test_series.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_one_path.py",
         "hr/tests/test_review_two.py",
         "experiments/tests/world.py",
@@ -10109,7 +10149,8 @@
         "experiments/tests/test_migration_copied_words.py",
         "experiments/tests/test_pages.py",
         "experiments/tests/test_triggers.py",
-        "experiments/tests/world.py"
+        "experiments/tests/world.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -14799,11 +14840,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "farm",
             "farm/models",
             "farm/resources"
           ],
           "shown_at": [
             "the read page of equipment",
+            "farm",
             "farm/resources"
           ],
           "unread": "",
@@ -26594,6 +26637,7 @@
           ],
           "shown_at": [
             "the read page of production departments",
+            "alarms",
             "crud",
             "farm",
             "farm/harvest",
@@ -26702,6 +26746,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "config",
             "farm",
             "farm/models",
@@ -26712,6 +26757,7 @@
           ],
           "shown_at": [
             "the read page of production departments",
+            "alarms",
             "config",
             "farm",
             "farm/resources",
@@ -26803,10 +26849,12 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "farm/resources"
           ],
           "shown_at": [
             "the read page of production departments",
+            "alarms",
             "farm/resources"
           ],
           "unread": "",
@@ -29042,12 +29090,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "farm",
             "farm/models",
             "hr"
           ],
           "shown_at": [
             "the read page of sites",
+            "alarms",
             "farm",
             "hr"
           ],
@@ -31469,6 +31519,7 @@
             "reports"
           ],
           "shown_at": [
+            "farm",
             "farm/feeding",
             "farm/harvest",
             "farm/health",
@@ -31510,6 +31561,7 @@
             "reports"
           ],
           "shown_at": [
+            "farm",
             "farm/feeding",
             "farm/harvest",
             "farm/health",
@@ -35663,6 +35715,7 @@
           ],
           "shown_at": [
             "the read page of units",
+            "alarms",
             "config",
             "crud",
             "experiments",
@@ -36086,6 +36139,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "core",
             "core/database",
             "core/widgets",
@@ -36107,6 +36161,7 @@
           ],
           "shown_at": [
             "the read page of units",
+            "alarms",
             "core",
             "core/database",
             "core/widgets",
@@ -44660,11 +44715,13 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
+            "alarms",
             "hr",
             "hr/resources"
           ],
@@ -48618,12 +48675,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "hr",
             "hr/models",
             "hr/resources"
           ],
           "shown_at": [
             "the read page of plans",
+            "alarms",
             "hr",
             "hr/resources"
           ],
@@ -48689,6 +48748,18 @@
               "routes": [
                 "/production/team/schedule/plan/",
                 "/hr/schedule/plan/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "hr.views.copy_week",
+              "url_names": [
+                "hr:production_roster_copy",
+                "hr:roster_copy"
+              ],
+              "routes": [
+                "/production/team/schedule/copy/",
+                "/hr/schedule/copy/"
               ]
             }
           ],
@@ -48769,7 +48840,7 @@
           "why": ""
         }
       },
-      "note": "A cell is planned on its own dialog (hr.services.plan_day) or in a batch (hr.services.plan_shifts): all cells or none, by the same rules.",
+      "note": "A cell is planned on its own dialog (hr.services.plan_day), in a batch (hr.services.plan_shifts) or by copying a week to empty days (hr.services.copy_week): all cells or none, by the same rules.",
       "forms": [
         {
           "form": "ShiftAssignmentForm",
@@ -48806,6 +48877,7 @@
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_crew.py",
         "hr/tests/test_employment_bounds.py",
         "hr/tests/test_forgotten.py",
@@ -48831,8 +48903,10 @@
         "hr/tests/test_scope.py",
         "hr/tests/test_team_today.py",
         "hr/tests/test_today_next.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_night_worker.py",
-        "alarms/tests/test_reached_nobody.py"
+        "alarms/tests/test_reached_nobody.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -49363,6 +49437,7 @@
         "hr/tests/helpers_plan.py",
         "hr/tests/test_attendance.py",
         "hr/tests/test_boundary.py",
+        "hr/tests/test_copy_week.py",
         "hr/tests/test_crew.py",
         "hr/tests/test_employees.py",
         "hr/tests/test_employment_bounds.py",
@@ -49391,8 +49466,10 @@
         "hr/tests/test_today_next.py",
         "hr/tests/test_working_time.py",
         "experiments/tests/test_oversee.py",
+        "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_night_worker.py",
-        "alarms/tests/test_reached_nobody.py"
+        "alarms/tests/test_reached_nobody.py",
+        "alarms/tests/test_told_now.py"
       ]
     },
     {
@@ -60267,6 +60344,7 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "experiments",
             "farm/feeding",
             "farm/handling",
@@ -60281,6 +60359,7 @@
           ],
           "shown_at": [
             "the read page of open questions",
+            "alarms",
             "experiments",
             "farm/feeding",
             "farm/handling",
@@ -65318,6 +65397,7 @@
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "core",
             "crud",
             "messaging",
@@ -70782,7 +70862,9 @@
           "read_by": [
             "tasks"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "tasks"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -70801,7 +70883,9 @@
           "read_by": [
             "tasks"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "tasks"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -70819,8 +70903,12 @@
           "on_form": [],
           "how": "system",
           "why": "note for a note added in the drawer; completion_note or cancel_reason for the words a reopening took off the task and kept here (tasks.services.reopen)",
-          "read_by": [],
-          "shown_at": [],
+          "read_by": [
+            "tasks"
+          ],
+          "shown_at": [
+            "tasks"
+          ],
           "unread": "",
           "unseen": ""
         },
@@ -70924,6 +71012,7 @@
         "left_out": false
       },
       "tests": [
+        "core/test_datamap.py",
         "farm/tests/story_ch12b.py",
         "tasks/tests/test_erased_words.py",
         "tasks/tests/test_models.py",

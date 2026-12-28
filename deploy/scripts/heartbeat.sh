@@ -33,6 +33,8 @@
 #   backup      the backup service healthy: its last dump, base backup and ship done and none overdue, its archiver ok
 #   backup proof  the last backup really restored and counted, within BACKUP_PROOF_DAYS (7) and two days (agent.sh proof,
 #               the compose service `proof`): what it showed, and how long ago
+#   upgrade     no upgrade of the farm half done with nobody running it (deploy/scripts/upgrade.sh state: the server was
+#               restarted in the middle of it, or it stopped and was left): the console may be down until somebody goes on
 #   timescaledb the database's own jobs (compression, the rollups' refresh): none whose last run failed, none
 #               switched off, none more than HEARTBEAT_JOB_LATE_MINUTES (60) past its start (the scheduler not
 #               running, or out of background workers: docs/ops/upgrade.md), none running for longer than that (a run
@@ -280,6 +282,13 @@ case "$proof" in
   ok*) ok "backup proof: ${proof#ok }" ;;
   *) bad "backup proof: $(echo "$proof" | tail -n 1)" ;;
 esac
+
+# The upgrade's own record, read by the script that wrote it (its copy beside the record: the checkout may be half-way).
+UPGRADE_DIR=${UPGRADE_DIR:-/var/lib/balik/upgrade}
+if [ -d "$UPGRADE_DIR" ] && [ ! -x "$UPGRADE_DIR" ]; then bad "upgrade: $UPGRADE_DIR cannot be read"
+elif [ ! -e "$UPGRADE_DIR/record" ]; then ok "upgrade: none recorded"
+elif upgrade=$(call sh "$UPGRADE_DIR/upgrade.sh" state); then ok "upgrade: $(echo "$upgrade" | head -n 1)"
+else bad "upgrade: $(echo "$upgrade" | head -n 1) (what to do: sh $UPGRADE_DIR/upgrade.sh state)"; fi
 
 # Every job of the database's scheduler but the usage report (off: timescaledb.telemetry_level, deploy/compose.yml).
 # A failed one is tried again by the scheduler and clears with its next success. A job running now has its next start

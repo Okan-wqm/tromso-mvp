@@ -84,6 +84,14 @@ class HeartbeatCase(SimpleTestCase):
         return subprocess.run(['sh', str(HEARTBEAT)], env={**self.env, **env}, capture_output=True, text=True,
                               timeout=120)
 
+    def upgrade_left(self, status):
+        """The folder of an upgrade whose script, asked for its state, ends with this status."""
+        folder = self.dir / 'upgrade'
+        folder.mkdir(exist_ok=True)
+        (folder / 'record').write_text('step=5 stop\n', encoding='utf-8')
+        (folder / 'upgrade.sh').write_text(f'echo "the first line"; echo "the second"; exit {status}\n', encoding='utf-8')
+        return str(folder)
+
     def kept_lines(self, answer, **env):
         done = self.run_heartbeat(KEPT_ANSWER=answer, **env)
         return [line for line in done.stdout.splitlines() if line[6:].startswith(('kept loss:', 'kept waiting:'))]
@@ -512,12 +520,23 @@ class TimeLimitTests(SimpleTestCase):
         self.assertEqual(bare, [])
 
 
+class UpgradeTests(HeartbeatCase):
+    """An upgrade of the farm half done and left (deploy/scripts/upgrade.sh): its own script says it, from its record."""
+
+    def test_one_half_done_is_a_failure_and_one_under_way_or_none_is_not(self):
+        self.assertEqual(self.named('upgrade', self.run_heartbeat(UPGRADE_DIR=str(self.dir / 'none'))), ['ok    upgrade: none recorded'])
+        self.assertEqual(self.named('upgrade', self.run_heartbeat(UPGRADE_DIR=self.upgrade_left(0))), ['ok    upgrade: the first line'])
+        left = self.upgrade_left(1)
+        self.assertEqual(self.named('upgrade', self.run_heartbeat(UPGRADE_DIR=left)),
+                         [f'FAIL  upgrade: the first line (what to do: sh {left}/upgrade.sh state)'])
+
+
 class CheckNameTests(HeartbeatCase):
     """REVIEW-followups-3 F3-2: every check has a name of its own (the words before the first ":" of its line), and the
     last line names every failing check, so one held failure is told apart from the next."""
 
     def test_with_every_check_failing_no_two_lines_share_a_name(self):
-        done = self.run_heartbeat(ALL_BAD='1', KEPT_ANSWER='psql: error', KEPT_STATUS='2',
+        done = self.run_heartbeat(ALL_BAD='1', KEPT_ANSWER='psql: error', KEPT_STATUS='2', UPGRADE_DIR=self.upgrade_left(1),
                                   CATCHUP_ANSWER='2026-11-30 05:00 UTC late', HEARTBEAT_REQUIRE_DEADMAN='1',
                                   HEARTBEAT_KEPT_LOSS_URL=KEPT, HEARTBEAT_TOO_OLD_URL=TOO, HEARTBEAT_URL=MAIN,
                                   HEARTBEAT_FAIL_URL=MAIN)
@@ -526,7 +545,7 @@ class CheckNameTests(HeartbeatCase):
         for name in ('service db', 'service web', 'client address', 'release', 'jobs loop', 'jobs generate_tasks', 'jobs close_probe_days',
                      'alarms worker', 'alarms dead man', 'docker', 'disk', 'backup', 'backup proof', 'timescaledb', 'probe days',
                      'sensors silence', 'kept loss check', 'kept loss', 'sensors storage', 'too old check', 'too old',
-                     'main check'):
+                     'main check', 'upgrade'):
             with self.subTest(name=name):
                 self.assertIn(name, names)
         last = done.stdout.splitlines()[-1]

@@ -221,6 +221,14 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                                          'reader': (reader, 403), 'keeper': (keeper, 200)}.items():
             self.assertEqual(self.status(actor, 'get', 'hr:holiday_norway'), expected, label)
 
+    def test_the_routes_of_copying_a_week(self):
+        stranger, reader = user('copystranger'), user('copyreader', 'view_shiftassignment', 'change_shiftassignment')
+        planner = user('copyplanner', 'view_shiftassignment', 'add_shiftassignment')
+        for name in ('hr:roster_copy', 'hr:production_roster_copy'):
+            for label, (actor, expected) in {'anonymous': (None, 302), 'stranger': (stranger, 403), 'reader': (reader, 403),
+                                             'planner': (planner, 200)}.items():
+                self.assertEqual(self.status(actor, 'get', name), expected, (name, label))
+
     def test_every_route_of_the_hr_resources_has_an_expectation(self):
         from django.urls import get_resolver
         names = sorted(name for name in get_resolver().namespace_dict['hr'][1].reverse_dict if isinstance(name, str))
@@ -229,7 +237,7 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                  'officedepartment_delete', 'shift_list', 'shift_create', 'shift_edit', 'shift_delete', 'holiday_list',
                  'holiday_create', 'holiday_edit', 'holiday_delete', 'holiday_norway', 'schedulingsettings_list',
                  'schedulingsettings_edit', 'shiftassignment_list', 'shiftassignment_create', 'shiftassignment_edit',
-                 'shiftassignment_delete', 'roster_plan', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
+                 'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list', 'leaverequest_create', 'leaverequest_edit',
                  'leaverequest_detail', 'leaverequest_approve', 'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten',
                  'leavetype_list', 'leavetype_create', 'leavetype_edit', 'leavetype_delete', 'attendancerecord_list',
                  'attendancerecord_create', 'attendancerecord_edit', 'attendancerecord_delete', 'today', 'today_board', 'punch', 'orgchart', 'overview', 'hours',
@@ -242,7 +250,7 @@ class EmployeeUrlMatrixTests(PeopleTestCase):
                  'workingtimegroup_detail', 'leaveallowance_detail'}
         # Production › Team serves the people pages again (core.crud.Mount): the same routes named with its key
         mounted = {'employee_list', 'employee_create', 'employee_edit', 'employee_detail', 'shiftassignment_list',
-                   'shiftassignment_create', 'shiftassignment_edit', 'shiftassignment_delete', 'roster_plan', 'leaverequest_list',
+                   'shiftassignment_create', 'shiftassignment_edit', 'shiftassignment_delete', 'roster_plan', 'roster_copy', 'leaverequest_list',
                    'leaverequest_create', 'leaverequest_edit', 'leaverequest_detail', 'leaverequest_approve',
                    'leaverequest_reject', 'leaverequest_cancel', 'leaverequest_shorten', 'attendancerecord_list', 'attendancerecord_create',
                    'attendancerecord_edit', 'attendancerecord_delete', 'attendancerecord_detail', 'shiftassignment_detail',

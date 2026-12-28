@@ -397,6 +397,24 @@ msgstr[0] "%(count)d dag fra vannprøver"
 msgstr[1] "%(count)d dager fra vannprøver"
 
 #, python-format
+msgid "%(count)d day has a plan in that week already and stays as it is."
+msgid_plural "%(count)d days have a plan in that week already and stay as they are."
+msgstr[0] "%(count)d dag har alt en plan den uken og blir stående som den er."
+msgstr[1] "%(count)d dager har alt en plan den uken og blir stående som de er."
+
+#, python-format
+msgid "%(count)d day has a shift that is no longer in use."
+msgid_plural "%(count)d days have a shift that is no longer in use."
+msgstr[0] "%(count)d dag har et skift som ikke er i bruk lenger."
+msgstr[1] "%(count)d dager har et skift som ikke er i bruk lenger."
+
+#, python-format
+msgid "%(count)d day is of a person who is not yours to plan, or not employed, in that week."
+msgid_plural "%(count)d days are of people who are not yours to plan, or not employed, in that week."
+msgstr[0] "%(count)d dag gjelder en person du ikke planlegger, eller som ikke er ansatt, den uken."
+msgstr[1] "%(count)d dager gjelder personer du ikke planlegger, eller som ikke er ansatt, den uken."
+
+#, python-format
 msgid "%(count)d day measured by the sensors"
 msgid_plural "%(count)d days measured by the sensors"
 msgstr[0] "%(count)d dag målt av sensorene"
@@ -937,6 +955,12 @@ msgid "%(count)s part"
 msgid_plural "%(count)s parts"
 msgstr[0] "%(count)s del"
 msgstr[1] "%(count)s deler"
+
+#, python-format
+msgid "%(count)s person on shift, named only to who may read their schedule"
+msgid_plural "%(count)s people on shift, named only to who may read their schedule"
+msgstr[0] "%(count)s person på vakt, navngis bare for den som kan se vaktplanen"
+msgstr[1] "%(count)s personer på vakt, navngis bare for den som kan se vaktplanen"
 
 #, python-format
 msgid "%(count)s piece of equipment is not linked to any system."
@@ -5175,6 +5199,10 @@ msgstr ""
 "Etter %(formula)s er CO₂ under de %(air)s mg/L et vann holder i likevekt med luften: lufting kan "
 "ikke få det dit."
 
+#, python-format
+msgid "After %(time)s:"
+msgstr "Etter %(time)s:"
+
 msgid "After this count"
 msgstr "Etter denne tellingen"
 
@@ -5583,6 +5611,12 @@ msgid ""
 " as they should."
 msgstr "En alarm om alarmsystemets egen helse slumres aldri: den sier at alarmene ikke virker som de skal."
 
+msgid "An alarm then goes past this level at once, to the people of the others."
+msgstr "En alarm går da straks forbi dette nivået, til dem på de andre nivåene."
+
+msgid "An alarm then reaches nobody by these rules."
+msgstr "En alarm når da ingen etter disse reglene."
+
 msgid "An amount needs its unit, and a unit its amount."
 msgstr "En mengde trenger sin enhet, og en enhet sin mengde."
 
@@ -5742,6 +5776,12 @@ msgid "And %(count)d more late critical or warning result: see the history."
 msgid_plural "And %(count)d more late critical or warning results: see the history."
 msgstr[0] "Og %(count)d sent kritisk resultat eller varselresultat til: se historikken."
 msgstr[1] "Og %(count)d sene kritiske resultater eller varselresultater til: se historikken."
+
+#, python-format
+msgid "And %(count)s more time in the next %(days)s days."
+msgid_plural "And %(count)s more times in the next %(days)s days."
+msgstr[0] "Og %(count)s gang til de neste %(days)s dagene."
+msgstr[1] "Og %(count)s ganger til de neste %(days)s dagene."
 
 msgid ""
 "And only when the first and the last of those proofs are more than this many hours apart, so one "
@@ -6257,6 +6297,9 @@ msgstr "Høyst 720 timer (30 dager)."
 
 msgid "At most two years; renew it when it ends."
 msgstr "Høyst to år; forny den når den slutter."
+
+msgid "At once:"
+msgstr "Straks:"
 
 msgid "At sea-level pressure: the site has no altitude."
 msgstr "Ved trykket ved havnivå: lokaliteten har ingen høyde over havet."
@@ -7978,12 +8021,24 @@ msgstr "Kopier som"
 msgid "Copy as a new experiment"
 msgstr "Kopier som nytt forsøk"
 
+msgid "Copy the plan"
+msgstr "Kopier planen"
+
+msgid "Copy the plan of a week"
+msgstr "Kopier planen for en uke"
+
 msgid ""
 "Copy the secret now: it is shown only this once and is not stored. The broker takes it when its "
 "files are written again (manage.py sensor_broker_sync)."
 msgstr ""
 "Kopier hemmeligheten nå: den vises bare denne ene gangen og lagres ikke. Brokeren tar den i bruk "
 "når filene dens skrives på nytt (manage.py sensor_broker_sync)."
+
+msgid "Copy this week"
+msgstr "Kopier denne uken"
+
+msgid "Copy to"
+msgstr "Kopier til"
 
 msgid "Corona discharge"
 msgstr "Koronautladning"
@@ -11976,6 +12031,13 @@ msgstr ""
 "tilbakeholdelsestid, spør først."
 
 msgid ""
+"How many days ahead Alarm recipients and the Shift schedule say that nobody is on shift whom a "
+"rule that tells only the people on shift counts on. 0 (never) to 28."
+msgstr ""
+"Hvor mange dager i forveien Alarmmottakere og Vaktplanen sier at ingen er på vakt av dem en regel"
+" som bare varsler folk på vakt, regner med. 0 (aldri) til 28."
+
+msgid ""
 "How many days ahead a production plan walks a batch’s growth. A target weight not reached within "
 "them is said as not reached. 7 to 3650; 730 until you set another."
 msgstr ""
@@ -13237,6 +13299,10 @@ msgstr "Bare bokstaver, sifre og . _ @ -."
 
 msgid "Level"
 msgstr "Nivå"
+
+#, python-format
+msgid "Level %(level)s: nobody now"
+msgstr "Nivå %(level)s: ingen nå"
 
 msgid "Level (mm)"
 msgstr "Nivå (mm)"
@@ -15242,6 +15308,10 @@ msgstr ""
 msgid "Nobody is planned today."
 msgstr "Ingen er planlagt i dag."
 
+#, python-format
+msgid "Nobody the alarm recipient rules name is on shift from %(start)s to %(end)s."
+msgstr "Ingen av dem reglene for alarmmottakere nevner, er på vakt fra %(start)s til %(end)s."
+
 msgid "Nobody to notify"
 msgstr "Ingen å varsle"
 
@@ -15558,6 +15628,9 @@ msgstr "Ikke egnet for høsting — tilbakeholdelsestid for %(batch)s: %(end)s."
 msgid "Not taken from the store yet"
 msgstr "Ikke tatt ut fra lageret ennå"
 
+msgid "Not ticked: this stops the copy"
+msgstr "Ikke krysset av: dette stopper kopieringen"
+
 #, python-format
 msgid ""
 "Not treated: %(units)s, and why is not said. A medicine against sea lice is given in every unit "
@@ -15840,6 +15913,14 @@ msgstr "Observert"
 msgid "Of a site with fish all year. With fish part of the year, the number is reduced in proportion."
 msgstr "For en lokalitet med fisk hele året. Med fisk deler av året reduseres antallet tilsvarende."
 
+#, python-format
+msgid ""
+"Of an alarm opened at %(at)s: whom the rules below name first, and whom after them while nobody "
+"acknowledges it. As it was when the page was loaded."
+msgstr ""
+"Ved en alarm som åpnes %(at)s: hvem reglene nedenfor varsler først, og hvem etter dem så lenge "
+"ingen kvitterer. Slik det var da siden ble lastet."
+
 msgid "Of the fish of the batch since it was stocked, in every unit: dead fish only"
 msgstr "Av fiskegruppens fisk siden utsett, i alle enheter: bare død fisk"
 
@@ -16034,6 +16115,9 @@ msgstr "Ett objekt per melding: en JSON pointer til denne kanalens verdi, f.eks.
 msgid "One object, a value per channel at its own path"
 msgstr "Ett objekt, én verdi per kanal på sin egen sti"
 
+msgid "One of these people has nothing to copy to this week any more. Look at the list again."
+msgstr "En av disse personene har ikke lenger noe å kopiere til denne uken. Se på listen igjen."
+
 msgid "One person’s plan for one day: the shift they start that day, or none for planned off."
 msgstr "Én persons plan for én dag: skiftet de starter den dagen, eller ingen for planlagt fri."
 
@@ -16189,6 +16273,13 @@ msgstr "Bare kjøpt fisk har en leverandør."
 
 msgid "Only days that are over can be backfilled."
 msgstr "Bare dager som er over, kan etterfylles."
+
+msgid ""
+"Only days without a plan are filled, and the notes are not copied. Everything ticked is copied, "
+"or nothing."
+msgstr ""
+"Bare dager uten plan fylles, og merknadene kopieres ikke. Alt som er krysset av kopieres, eller "
+"ingenting."
 
 msgid "Only deleted rows"
 msgstr "Bare slettede rader"
@@ -16973,6 +17064,9 @@ msgid ""
 msgstr ""
 "Noen har arbeidet dette skiftet: nye tider ville endre timene for de dagene. Sett dette skiftet "
 "inaktivt, legg til et nytt med egen kode og de nye tidene, og planlegg de kommende dagene på det."
+
+msgid "People to copy"
+msgstr "Personer å kopiere"
 
 msgid "People who can sign in: account details and a hash of the password."
 msgstr "Personer som kan logge inn: kontoopplysninger og en hash av passordet."
@@ -20489,6 +20583,13 @@ msgstr ""
 "gått uvarslet siden forrige kontroll: se på alarmene fra den tiden, og finn hva som skrev forbi "
 "databasens triggere (aktivitetsloggen har reparasjonen)."
 
+msgid ""
+"The alarm recipient rules tell only people on shift and name nobody who can be: no active person "
+"with an employee record."
+msgstr ""
+"Reglene for alarmmottakere varsler bare folk på vakt, og nevner ingen som kan være det: ingen "
+"aktiv person med ansattkort."
+
 #, python-format
 msgid ""
 "The alarm rules are incomplete (no rule row for: %(severities)s): the safest values are used "
@@ -22332,6 +22433,14 @@ msgstr[0] "Planen for %(count)d dag ble tømt."
 msgstr[1] "Planene for %(count)d dager ble tømt."
 
 #, python-format
+msgid "The plan of %(week)s, %(department)s: the shifts and the days off."
+msgstr "Planen for %(week)s, %(department)s: skiftene og fridagene."
+
+#, python-format
+msgid "The plan of %(week)s: the shifts and the days off."
+msgstr "Planen for %(week)s: skiftene og fridagene."
+
+#, python-format
 msgid "The planned fast is %(hours)s, longer than the rule’s maximum of %(max)s."
 msgstr "Den planlagte sultingen er %(hours)s, lengre enn regelens maksimum på %(max)s."
 
@@ -22606,6 +22715,12 @@ msgstr ""
 "Reglene hver daglig registrering følger. Hver endring står i aktivitetsloggen med gammel og ny "
 "verdi."
 
+#, python-format
+msgid "The rules mark %(count)d thing in what was copied: read it under the schedule."
+msgid_plural "The rules mark %(count)d things in what was copied: read them under the schedule."
+msgstr[0] "Reglene merker %(count)d ting i det som ble kopiert: les det under vaktplanen."
+msgstr[1] "Reglene merker %(count)d ting i det som ble kopiert: les dem under vaktplanen."
+
 msgid "The safe zone lies in this band."
 msgstr "Den trygge sonen ligger i dette båndet."
 
@@ -22796,6 +22911,10 @@ msgid ""
 msgstr ""
 "Skiftmønstrene i vaktplanen: en start og en slutt etter lokalitetens veggklokke, en pause og en "
 "toleranse."
+
+#, python-format
+msgid "The shift schedule has no plan yet for the people they name from %(start)s to %(end)s."
+msgstr "Vaktplanen har ennå ingen plan for dem reglene nevner, fra %(start)s til %(end)s."
 
 msgid "The shift the person starts on this day; none means planned off."
 msgstr "Skiftet personen starter denne dagen; ingen betyr planlagt fri."
@@ -23658,6 +23777,9 @@ msgstr ""
 "Det er ikke noe nettverk, så dette er ikke lagret. Det du skrev inn, står her fortsatt. Lagre på "
 "nytt når nettverket er tilbake."
 
+msgid "There is nothing to copy to this week. Choose another week."
+msgstr "Det er ingenting å kopiere til denne uken. Velg en annen uke."
+
 msgid "Thermal delousing"
 msgstr "Termisk avlusing"
 
@@ -24344,6 +24466,9 @@ msgstr "Torsdag 24:00 uken før, eller når fisken begynner å sulte hvis det er
 
 msgid "Tick at least one day."
 msgstr "Kryss av minst én dag."
+
+msgid "Tick at least one person."
+msgstr "Kryss av minst én person."
 
 msgid "Tick at least one thing it supplies."
 msgstr "Kryss av for minst én ting den leverer."
@@ -25228,6 +25353,9 @@ msgstr "Lagerbygning"
 msgid "Warn"
 msgstr "Advar"
 
+msgid "Warn of an empty shift ahead (days)"
+msgstr "Varsle om tom vakt (dager i forveien)"
+
 msgid ""
 "Warn: a plan with a rest shorter than the minimum is saved with a notice. Block: it is refused. "
 "Two shifts that overlap are always refused; the hours, the weekly rest, the days in a row and "
@@ -25646,6 +25774,9 @@ msgstr ""
 msgid "What the report is filed under has changed since it was filed."
 msgstr "Det rapporten er sendt inn under, har endret seg siden den ble sendt inn."
 
+msgid "What the rules say of the copied days"
+msgstr "Hva reglene sier om de kopierte dagene"
+
 msgid ""
 "What the site’s permits allow it to hold at any time (MTB, maksimalt tillatt biomasse). Its card "
 "and the monthly biomass report warn above it; nothing is refused."
@@ -26043,6 +26174,9 @@ msgstr "Hvem solgte fisken?"
 
 msgid "Who supplied it is not said: the treatment is saved and marked until it is completed."
 msgstr "Hvem som leverte det er ikke oppgitt: behandlingen lagres og merkes til det er fullført."
+
+msgid "Who would be told now"
+msgstr "Hvem som ville fått varsel nå"
 
 msgid "Whole batch"
 msgstr "Hele fiskegruppen"

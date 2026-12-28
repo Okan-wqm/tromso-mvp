@@ -453,7 +453,7 @@ class AppendOnlyRightsTests(TestCase):
         """A row that is closed later keeps UPDATE (the trigger holds which columns); one that goes with its parent,
         whose trigger lets a DELETE through, keeps both."""
         rights = self.rights('_written_once$')
-        self.assertGreaterEqual(len(rights), 9)
+        self.assertGreaterEqual(len(rights), 10)
         self.assertEqual({table: kept for table, (deleted, kept) in rights.items() if deleted and kept != ['UPDATE']}, {})
         self.assertEqual({table for table, (deleted, _kept) in rights.items() if not deleted},
                          {'document_pages', 'probe_day_baselines', 'probe_day_catch_ups', 'sensors_binding'})

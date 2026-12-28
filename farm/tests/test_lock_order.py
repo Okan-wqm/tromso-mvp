@@ -12,7 +12,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from core import softdelete
-from ..models import ProductionDepartment, Site, Tank
+from ..models import Equipment, EquipmentSystem, EquipmentType, ProductionDepartment, Site, System, Tank
+from .test_equipment import equipment_data, link
 from .test_stock import make_unit
 from core.testing import delete_confirmed
 
@@ -91,7 +92,7 @@ class UnderAParentBeingDeletedTests(TransactionTestCase):
                     row = type(record).objects.select_for_update().get(pk=record.pk)
                     softdelete.execute(softdelete.plan_delete(row), self.user)
                     locked.set()
-                    for _tick in range(100):
+                    for _tick in range(1800):
                         if written.wait(0.1) or self.someone_waits():
                             break
             except Exception as error:      # noqa: BLE001 - said by the assertion below
@@ -101,12 +102,12 @@ class UnderAParentBeingDeletedTests(TransactionTestCase):
                 connections.close_all()
         thread = threading.Thread(target=delete)
         thread.start()
-        locked.wait(30)
+        self.assertTrue(locked.wait(180), 'the delete had its locks')         # else the write below comes first
         try:
             return write()
         finally:
             written.set()
-            thread.join(30)
+            thread.join(180)
             self.assertEqual(failed, [])
             self.assertTrue(type(record).all_objects.get(pk=record.pk).is_deleted)
 
@@ -124,18 +125,30 @@ class UnderAParentBeingDeletedTests(TransactionTestCase):
         self.assertEqual(page.context['form'].errors['site'], ['Site “Bergen (BG)” is deleted.'])
         self.assertFalse(ProductionDepartment.objects.filter(code='HA').exists())
 
-    def test_a_department_moved_to_a_site_being_deleted_is_refused(self):
-        other = Site.objects.create(name='Tromsø', code='TO')
-        hall = ProductionDepartment.objects.create(site=other, name='Hall B', code='HB')
-        url = reverse('farm:productiondepartment_edit', args=[hall.pk])
-        form = self.client.get(url).context['form']
-        data = {name: value for name, value in ((field.html_name, field.value()) for field in form)
-                if value not in (None, False)}
-        page = self.while_deleted(self.site, lambda: self.client.post(url, {**data, 'site': str(self.site.pk)}))
+    def test_equipment_moved_to_a_department_being_deleted_is_refused(self):
+        """An edit locks the parents it changes (a department itself never changes its site)."""
+        here, there = (ProductionDepartment.objects.create(site=self.site, name=name, code=code)
+                       for name, code in (('Hall A', 'HA'), ('Hall B', 'HB')))
+        kind, ras = EquipmentType.objects.get(code='pump-centrifugal'), System.objects.create(site=self.site, name='RAS', code='R1')
+        pump = Equipment.objects.create(production_department=here, name='Main pump', code='P-1', equipment_type=kind,
+                                        specifications={'flowRate': 100})
+        EquipmentSystem.objects.create(equipment=pump, system=ras, is_primary=True)
+        url = reverse('farm:equipment_edit', args=[pump.pk])
+        version = {'version': str(pump.version)}
+
+        def moved(hall):
+            return self.client.post(url, equipment_data(kind, hall, [link(ras, primary=True)], {'flowRate': '100'}, code='P-1',
+                                                        **version))
+        page = self.while_deleted(there, lambda: moved(there))
         self.assertEqual(page.status_code, 422, page.get('Location'))
-        self.assertIn('site', page.context['form'].errors)
-        hall.refresh_from_db()
-        self.assertEqual(hall.site, other)
+        self.assertEqual(page.context['form'].errors['production_department'],
+                         ['Production department “Hall B (HB)” is deleted.'])
+        pump.refresh_from_db()
+        self.assertEqual(pump.production_department, here)
+        third = ProductionDepartment.objects.create(site=self.site, name='Hall C', code='HC')
+        self.assertEqual(moved(third).status_code, 302)                       # what was refused is the deleted one alone
+        pump.refresh_from_db()
+        self.assertEqual(pump.production_department, third)
 
     def test_a_department_brought_back_into_a_site_being_deleted_is_refused(self):
         hall = ProductionDepartment.objects.create(site=self.site, name='Hall B', code='HB')

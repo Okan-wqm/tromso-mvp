@@ -17,8 +17,9 @@ read, so a rule that depends on one cannot read it its own way.
   `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
-- `sea_unit_max_fish()`, `fallow_months()`: the fish one unit at sea may hold and the fallow of a site at sea, both the
-  law's figures until the owner sets another (farm/stock/at_sea.py);
+- `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
+  rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
+  (farm/stock/at_sea.py);
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
@@ -145,6 +146,12 @@ def sea_unit_max_fish():
     """The most production fish one unit at sea holds without a question (farm/stock/at_sea.py; akvakulturdriftsforskriften
     § 47a: 200 000)."""
     return current().sea_unit_max_fish
+
+
+def cage_max_density():
+    """The most kilos of salmon or rainbow trout a cubic metre of an open cage holds without a question
+    (farm/stock/at_sea.py; akvakulturdriftsforskriften § 25 second paragraph: 25)."""
+    return current().cage_max_density
 
 
 def fallow_months():

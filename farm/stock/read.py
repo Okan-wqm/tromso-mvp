@@ -127,6 +127,15 @@ def sea_units(unit_ids):
                .values_list('pk', flat=True))
 
 
+def open_cages(unit_ids):
+    """The ids of these units that are cages of a site which grows food fish or broodstock, or does not say what it grows
+    (akvakulturdriftsforskriften § 25), deleted units included."""
+    form = Site.ProductionForm
+    return set(Tank.all_objects.filter(pk__in=list(unit_ids), kind=Tank.Kind.CAGE)
+               .exclude(production_department__site__production_form__in=[form.SETTEFISK, form.OTHER])
+               .values_list('pk', flat=True))
+
+
 def live_lines():
     """The stock ledger's live lines (their operation not voided): what every count of fish is summed from."""
     return StockMovement.objects.filter(operation__is_deleted=False)

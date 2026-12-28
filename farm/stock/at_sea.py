@@ -1,10 +1,17 @@
-"""Two rules of the law for a site at sea (Site type sea cage), asked about where the stock is written and never refused, as a
+"""Three rules of the law for a site at sea (Site type sea cage), asked about where the stock is written and never refused, as a
 unit's max density is; each number is the platform owner's, seeded with the law's (core.platform):
 
 - **Fish in one unit** (LAW-9; akvakulturdriftsforskriften § 47a: "Antall fisk per produksjonsenhet i sjø skal ikke overstige
   200 000"): `most_fish`, asked by services `_questions` of a write that brings production fish into the unit (a stocking,
   an opening balance, a transfer, a grading, a recount up, the void of a loss) on the tick of its capacity. `room` is what
   the unit's drawer says. Cleaner fish are not counted, as they are not in the biomass (D-2): the law's text does not say.
+- **Density in an open cage** (LAW-7; § 25 second paragraph: food fish and broodstock of salmon and rainbow trout, "unntatt i
+  slaktemerder og lukkede produksjonsenheter, skal uansett ikke overstige 25 kg/m3"): `cage_kilos`, asked beside the unit's
+  own max density, which can be set higher, on the same tick and at the same estimate. An open cage is a unit of the kind
+  cage, wherever it lies (a closed unit has an inlet and an outlet, § 4: a tank, a pond), of a site that does not say it grows
+  juveniles or does research; the species are told by
+  their scientific name. A slaughter cage is not kept as
+  such: the question says that it is not bound.
 - **Fallow** (LAW-10; § 40 fifth paragraph: a site at sea is emptied and stands fallow for at least two months after every
   production cycle, cleaner fish may stay): worked out from the ledger. The site's last production fish left on a day; the
   first production fish to come to the empty site after it (`too_early`) are asked about while the months are not over.
@@ -21,12 +28,15 @@ Mattilsynet can count a coordinated fallow from: the day said is the earliest.""
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
+from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import platform, sealing
 
 from ..models import Site, StockMovement, Tank
+from ..models.species import CAGE_DENSITY_SPECIES
 from ..templatetags.stock import number, percent
 from . import read
 from .dates import shown_date
@@ -39,6 +49,44 @@ def most_fish(units):
     """{unit id: the most production fish it holds without a question} of those of `units` ({id: unit}) at sea."""
     sea = read.sea_units(units)
     return dict.fromkeys(sea, platform.sea_unit_max_fish()) if sea else {}
+
+
+def cage_kilos(units):
+    """{unit id: the kilos of salmon or rainbow trout it holds at § 25's density} of the open cages among `units` ({id:
+    unit}), in the volume the fish live in, as their density is read."""
+    cages = read.open_cages(pk for pk, unit in units.items() if unit.kind == Tank.Kind.CAGE)
+    most = platform.cage_max_density() if cages else None
+    volumes = {pk: units[pk].water_volume_m3 or units[pk].volume_m3 for pk in cages}
+    return {pk: volume * most for pk, volume in volumes.items() if volume}
+
+
+def held_to_it(species):
+    """Whether § 25's density is this species' rule."""
+    return species.scientific_name.startswith(CAGE_DENSITY_SPECIES)
+
+
+@dataclass(frozen=True)
+class Density:
+    """What an open cage holds now, in kg/m³, of what § 25 lets it."""
+    density: Decimal
+    most: Decimal
+
+    @property
+    def is_over(self):
+        return self.density > self.most
+
+    @property
+    def said(self):
+        return _('%(density)s of at most %(most)s kg/m³ (akvakulturdriftsforskriften § 25)') % {
+            'density': number(self.density, 1), 'most': floatformat(self.most, '-2g')}
+
+
+def density(unit, stock):
+    """The `Density` of an open cage with salmon or rainbow trout the person may read (`stock`: its read.UnitStock at the
+    estimate now); None of another unit."""
+    if stock is None or not stock.density or not any(held_to_it(batch.species) for batch in stock.batches):
+        return None
+    return Density(stock.density, platform.cage_max_density()) if cage_kilos({unit.pk: unit}) else None
 
 
 @dataclass(frozen=True)

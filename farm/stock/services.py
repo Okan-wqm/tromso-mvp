@@ -71,6 +71,7 @@ from functools import partial
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
 from django.db.models import Q
+from django.template.defaultfilters import floatformat
 from django.utils.translation import gettext as _, gettext_lazy, gettext_noop
 
 from core import access, atomic, audit, platform, sealing
@@ -895,7 +896,8 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
          for batch_id in state[2]})
     held, outside, anchors, feedings = _held_estimates(with_states, units, batches)
     most = at_sea.most_fish({unit_id: units[unit_id] for unit_id in unit_ids})
-    over, crowded, mixed = {}, {}, {}
+    lawful = at_sea.cage_kilos({unit_id: units[unit_id] for unit_id in unit_ids})
+    over, dense, crowded, mixed = {}, {}, {}, {}
     for key in sorted(moments, key=lambda moment: (moment[0], moment[1], moment[2] or ())):     # START has no order
         for unit_id in sorted(unit_ids, key=lambda pk: units[pk].code):
             unit = units[unit_id]
@@ -910,6 +912,10 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
                 estimated = grams_with != sum(production_with.values(), Decimal(0))
                 over[unit_id] = (key[0], grams_with / 1000, anchors.get((unit_id, key[0]), '') if estimated else '',
                                  outside.get((unit_id, key[0]), 0))
+            if unit_id in lawful and unit_id not in dense and grams_with / 1000 > lawful[unit_id] and any(
+                    at_sea.held_to_it(batches[batch_id].species) for batch_id in production_with) and (
+                    (at_own and unit_id in arriving_production) or (not at_own and grams_base / 1000 <= lawful[unit_id])):
+                dense[unit_id] = (key[0], grams_with / 1000 / lawful[unit_id], grams_with != sum(production_with.values(), Decimal(0)))
             if unit_id in most and unit_id not in crowded and fish_with > most[unit_id] and (
                     (at_own and unit_id in arriving_production) or (not at_own and fish_base <= most[unit_id])):
                 crowded[unit_id] = (key[0], fish_with)
@@ -926,6 +932,9 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
     # core-fixes-4, L3), counted only where the person may read the count (REVIEW-2 M1 and M2)
     capacity = [(partial(_capacity_message, units[unit_id], when, kilos, anchor), days, (unit_id, when))
                 for unit_id, (when, kilos, anchor, days) in sorted(over.items(), key=lambda item: units[item[0]].code)]
+    densities = [Question(partial(_density_message, units[unit_id], when, times_over, estimated), HIDDEN_DENSITY,
+                          partial(_place_shut, (unit_id, when)))
+                 for unit_id, (when, times_over, estimated) in sorted(dense.items(), key=lambda item: units[item[0]].code)]
     crowds = [Question(partial(_crowd_message, units[unit_id], when, fish, most[unit_id]), HIDDEN_CROWD,
                        partial(_place_shut, (unit_id, when)))
               for unit_id, (when, fish) in sorted(crowded.items(), key=lambda item: units[item[0]].code)]
@@ -935,7 +944,7 @@ def _questions(user, lines, baseline, unit_ids, day, cleaner, change):
     counting = sorted({key for _say, days, key in (*capacity, *sizes) if days}, key=str)
     counted = dict(zip(counting, feeding_read.counts_shown(user, *(feedings.get(key, ()) for key in counting))))
     return ([*(Question(say, HIDDEN_CAPACITY, partial(_place_shut, key), partial(outside_said, days, counted.get(key, True)))
-               for say, days, key in capacity), *crowds],
+               for say, days, key in capacity), *densities, *crowds],
             [Question(say, HIDDEN_SIZES, partial(_place_shut, key), partial(outside_said, days, counted.get(key, True)))
              for say, days, key in sizes])
 
@@ -1055,6 +1064,19 @@ def _capacity_message(unit, day, kilos, anchor=None):
         'density': number(unit.max_density_kg_m3, 2)}
 
 
+def _density_message(unit, day, share, estimated):
+    """The question of an open cage denser with salmon or rainbow trout than § 25 lets it (at_sea.cage_kilos; LAW-7), `share`
+    times that density, on the capacity's tick: the unit's own max density can be set higher."""
+    most = platform.cage_max_density()
+    text = (_('%(unit)s would hold an estimated %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow trout may '
+              'stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). Tick the box '
+              'below to go on anyway.') if estimated else
+            _('%(unit)s would hold %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow trout may stand at in '
+              'an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not bound by it). Tick the box below to go on '
+              'anyway.'))
+    return text % {'unit': unit.code, 'density': _above(share * most, most), 'date': shown_date(day), 'max': floatformat(most, '-2g')}
+
+
 def _crowd_message(unit, day, fish, most):
     """The question of a unit at sea with more production fish than one may hold (at_sea.most_fish; LAW-9), on the
     capacity's tick: both say that the unit would hold too many fish, and the person answers for the unit once."""
@@ -1126,6 +1148,8 @@ HIDDEN_MIX = gettext_lazy('A unit would hold two species at once on a day in con
                           'this cannot be recorded as it is.')
 HIDDEN_CAPACITY = gettext_lazy('A unit would be over its max biomass on a day in confidential work that is not shared with you. '
                                'Tick the box below to go on anyway.')
+HIDDEN_DENSITY = gettext_lazy('A cage would hold more salmon or rainbow trout per m³ than the law allows, on a day in confidential '
+                              'work that is not shared with you. Tick the box below to go on anyway.')
 HIDDEN_CROWD = gettext_lazy('A unit at sea would hold more fish than one unit may, on a day in confidential work that is not '
                             'shared with you. Tick the box below to go on anyway.')
 HIDDEN_FALLOW = gettext_lazy('The site has not stood fallow long enough since its last production fish left. The days are not '

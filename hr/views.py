@@ -9,7 +9,7 @@ from django.db import IntegrityError
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.http import require_POST
 
@@ -17,6 +17,7 @@ from core import dialogs, navigation, query, stack
 from core.crud import done, mount_of, mounted_name
 from core.dates import read_day
 from core.ui import is_next
+from core.widgets import NONE
 from farm.stock.dates import site_today
 
 from . import read, rules, scope, services, units
@@ -325,9 +326,11 @@ def organisation_chart(request):
     root = read.org_tree(request.user, scope.realm_for(request))
     production_chart = request.user.has_perm(navigation.page('hr:production_orgchart').entry.perm)
     context = {'title': place.entry.label, 'eyebrow': place.heading, 'base_template': 'app_base.html', 'root': root,
-               'production_chart': production_chart}
+               'production_chart': production_chart,
+               'unplaced_url': f"{_here(request, 'hr:employee_list')}?{urlencode({'department': NONE, 'status': 'current'})}"}
     if is_next(request):
-        return render(request, 'hr/orgchart_next.html', {**context, 'props': _org_props(root, production_chart)})
+        return render(request, 'hr/orgchart_next.html', {
+            **context, 'props': _org_props(root, production_chart, context['unplaced_url'])})
     return render(request, 'hr/orgchart.html', context)
 
 
@@ -358,10 +361,14 @@ def _org_node(node, production_chart, path):
     }
 
 
-def _org_props(root, production_chart):
+def _org_props(root, production_chart, unplaced_url):
     """The organisation chart's island props (frontend/islands/pages/OrgChart.tsx): the classic page's words."""
     return {
         'summary': _('%(total)s people you may see in the company.') % {'total': root.total},
+        'unplaced': {'text': ngettext('%(people)s person is placed in no department, so is not on the chart.',
+                                      '%(people)s people are placed in no department, so are not on the chart.', root.unplaced)
+                     % {'people': root.unplaced}, 'link': {'href': unplaced_url, 'label': _('Show them')}}
+        if root.unplaced else None,
         'print': _('Print'), 'cue': _('A wide chart scrolls sideways inside its frame.'), 'label': _('Organization chart'),
         'nodes': [_org_node(node, production_chart, '') for node in root.children],
         'empty': None if root.children else {'title': _('Nothing to show yet'),

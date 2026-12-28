@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core import listprops
 from core.crud import Mount, Resource
+from core.widgets import NONE
 from farm.stock.dates import site_today
 
 from .. import scope, services, units
@@ -81,7 +82,12 @@ class EmployeeResource(Resource):
         if department is not None:
             members = Posting.objects.filter(scope.covering(today), **{units.field_of(department): department})
             objects = objects.filter(pk__in=members.values('employee'))
-        return objects.order_by(*Employee._meta.ordering), {
+        # who is in no department (the organisation chart leads here): an office matter, hr.scope
+        unplaced = scope.realm_for(request) == scope.OFFICE
+        if unplaced and request.GET.get('department') == NONE:
+            objects = objects.exclude(pk__in=Posting.objects.filter(scope.covering(today)).values('employee'))
+        return objects.order_by(*by_name()), {
+            'none_value': NONE if unplaced else '',
             'types': EmploymentType.choices, 'chosen_type': chosen_type, 'statuses': STATUSES,
             'chosen_status': chosen_status, 'departments': units.choices(kinds=[scope.realm_for(request)]),
             'chosen_department': units.token(department),
@@ -115,8 +121,9 @@ class EmployeeResource(Resource):
     @classmethod
     def list_filters(cls, view, context):
         return [
-            listprops.choice('department', _('Department'), context['chosen_department'], [('', _('All departments'))],
-                             groups=context['departments']),
+            listprops.choice('department', _('Department'), context['chosen_department'], [
+                ('', _('All departments')), *([(NONE, _('Not placed'))] if context['none_value'] else [])],
+                groups=context['departments']),
             listprops.choice('type', _('Employment type'), context['chosen_type'], [('', _('All types')), *context['types']]),
             listprops.choice('status', _('Status'), context['chosen_status'], [('', _('Any status')), *context['statuses']]),
         ]

@@ -8,6 +8,7 @@
   <label class="sr-only" for="department-filter">{% trans "Department" %}</label>
   <select id="department-filter" name="department" data-autosubmit>
     <option value="">{% trans "All departments" %}</option>
+    {% if none_value %}<option value="{{ none_value }}"{% if chosen_department == none_value %} selected{% endif %}>{% trans "Not placed" %}</option>{% endif %}
     {% for group, options in departments %}{% if options %}<optgroup label="{{ group }}">{% for value, label in options %}<option value="{{ value }}"{% if chosen_department == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
   </select>
   <label class="sr-only" for="type-filter">{% trans "Employment type" %}</label>

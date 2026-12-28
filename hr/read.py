@@ -724,6 +724,7 @@ class Node:
     direct: int = 0
     total: int = 0
     children: list = field(default_factory=list)
+    unplaced: int = 0          # of the company (the root): people placed in no department, in no box (`unplaced`)
     people: list = field(default_factory=list)     # [Person], a department's only; empty for who may not read people
     manager_title: str = ''                         # the manager's placement title today, for who may read people
 
@@ -808,7 +809,17 @@ def org_tree(user, realm):
         else:                                # several tops, or none: Production stands beside them
             root.children.append(box)
     root.total = sum(child.total for child in root.children)
+    root.unplaced = unplaced(user, realm).count() if user.has_perm(PEOPLE_READER) else 0
     return root
+
+
+def unplaced(user, realm, day=None):
+    """The people `user` may reach who work here on `day` (today) and are placed in no department: on no chart and in no
+    department's figures, so the chart says how many they are. An unplaced person is the office's (hr.scope)."""
+    day = day or site_today(None)
+    return scope.team(user, day, realm).filter(joined_on__lte=day).filter(
+        Q(left_on__isnull=True) | Q(left_on__gte=day)).exclude(
+        pk__in=Posting.objects.filter(scope.covering(day)).values('employee'))
 
 
 # ---- deciding leave ------------------------------------------------------------------------------------------------

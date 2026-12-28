@@ -37,3 +37,40 @@ class YesterdaysWorkTests(PlanCase):
     def test_a_night_that_ended_this_morning_is_of_today(self):
         AttendanceRecord.objects.create(employee=self.person, clock_in=at(TUE, 22), clock_out=at(WED, 6), via='self')
         self.assertEqual(self.state(at(WED, 8)), 'done')
+
+
+class NotOnTheChartTests(PlanCase):
+    """HR-19: the chart draws departments, so it says who is in none, and where they are."""
+
+    def setUp(self):
+        super().setUp()
+        self.boss.groups.add(self._chart_role())
+        self.loose = [employee('E-L1', 'Loose1'), employee('E-L2', 'Loose2')]
+        employee('E-JUN', 'June', joined_on=d(1, 6))                      # not here yet
+        Employee.objects.filter(pk=employee('E-GON', 'Gone').pk).update(left_on=TUE)
+
+    def _chart_role(self):
+        from farm.tests.helpers import role
+        return role('Chart', 'view_officedepartment')
+
+    def test_the_office_chart_counts_them_and_leads_to_them(self):
+        self.assertEqual(set(read.unplaced(self.boss, OFFICE)), set(self.loose))
+        self.client.force_login(self.boss)
+        for ui in LOOKS:
+            with self.subTest(ui=ui):
+                page = self.client.get(reverse('hr:orgchart'), {'ui': ui})
+                self.assertContains(page, '2 people are placed in no department, so are not on the chart.')
+                url = page.context['unplaced_url']
+                self.assertEqual(set(self.client.get(url).context['objects']), set(self.loose))
+
+    def test_a_chart_with_everybody_on_it_says_nothing(self):
+        for person in self.loose:
+            place(person, self.dept_a)
+        self.client.force_login(self.boss)
+        for ui in LOOKS:
+            self.assertNotContains(self.client.get(reverse('hr:orgchart'), {'ui': ui}), 'placed in no department')
+
+    def test_who_may_not_read_people_is_told_no_number(self):
+        reader = user('reader', 'view_officedepartment')
+        self.client.force_login(reader)
+        self.assertNotContains(self.client.get(reverse('hr:orgchart')), 'placed in no department')

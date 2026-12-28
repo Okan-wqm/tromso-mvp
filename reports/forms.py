@@ -239,7 +239,8 @@ class SubmitForm(forms.Form):
     """Recording that a person filed the report: when, how, and the receipt or reference the authority gave."""
 
     submitted_at = SiteClockField(label=_('Filed at'), help_text=_('Oslo time, as the authority keeps it.'))
-    channel = forms.ChoiceField(label=_('Filed through'), choices=Channel.choices)
+    # No way is chosen for the person: the page starts it on the one the authority takes (kinds.KindInfo.way), if that is known.
+    channel = forms.ChoiceField(label=_('Filed through'), choices=[('', '---------'), *Channel.choices])
     reference = forms.CharField(label=_('Receipt or reference'), max_length=200, required=False,
                                 help_text=_('Not needed for a notice given by telephone.'))
     authority_id = forms.CharField(label=_('Id returned by the authority’s API'), max_length=100, required=False,

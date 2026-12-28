@@ -8,7 +8,7 @@ source and on our side, and the design. No app code is written in this phase.
 **The owner's brief.** Reports are made from the site and its production units, automatically or
 semi-automatically: the cleaner-fish report's mortality, and the cage each count belongs to, come from the
 units. Most of what the reports ask is already recorded (stock, mortality, feed, moves, harvest). **Sending is
-not automatic**: people file the reports themselves (Altinn, Mattilsynet's forms, e-mail, telephone), then
+not automatic**: people file the reports themselves (Altinn, the authority's own forms, another system's API, e-mail, telephone), then
 record here that, when and with which receipt they did. What was filed is frozen; if the records behind it
 change afterwards, the page says the filed report no longer matches and a correction is needed. Reports that
 fall due are listed per site and period with their deadlines without anyone creating them. Event reports
@@ -64,10 +64,10 @@ The official sources, read 2026-11-03:
 | Sea lice | Mattilsynet | lakselusforskriften § 10; counting § 6, Vedlegg 1 ✔ | every site with salmonids in the sea (§ 2: "akvakulturanlegg med laksefisk i sjø" ✔) | ISO week | "senest i løpet av tirsdag i nærmeste påfølgende uke" (§ 10 ✔) | Altinn "Ukentlig rapportering av lakselus", or the API (E1) |
 | Smolt (settefisk) | Mattilsynet | akvakulturdriftsforskriften § 58 ✔ | a hatchery, "for hver produksjonsenhet som er i drift med startfôringsyngel eller eldre fisk" | calendar month | "den 7. i påfølgende måned" (§ 58 ✔) | Altinn "Månedsrapport settefisk" (role Daglig leder), or the API (E1) |
 | Cleaner fish (rensefisk) | Mattilsynet (copy to Fiskeridirektoratet) | akvakulturdriftsforskriften § 44 first paragraph a, b, f, g, h, applied to cleaner fish by § 3 first paragraph h (Altinn page, E1) | "Innehavere av akvakulturtillatelser som bruker rensefisk for lusebekjempelse på matfisklokalitet" (E1) | calendar month, from January 2026 (before: in Fiskeridirektoratet's biomass report, E1) | "Månedlig, med frist til den 7. i påfølgende måned" (Altinn, E1; the API: "senest 7 dager etter måneden" ✔) | Altinn "Månedlig rapportering for bruk av rensefisk", or the API (E1) |
-| Monthly biomass | Fiskeridirektoratet | akvakulturdriftsforskriften § 44 ✔ | "akvakulturanlegg i sjø med fisk": every production unit in operation; one joint report under samdrift | calendar month | "den 7. i påfølgende måned" (§ 44 ✔) | Altinn, "enten via et rapporteringsskjema i Altinn eller direkte fra fagsystemene" (Fiskeridirektoratet's statistics page, E1); the old Altinn page ("FD-0001") now answers 404 and a move to API-only from Q2 2026 is reported only by the trade press: **current channel unverified** |
+| Monthly biomass | Fiskeridirektoratet | akvakulturdriftsforskriften § 44 ✔ | "akvakulturanlegg i sjø med fisk": every production unit in operation; one joint report under samdrift | calendar month | "den 7. i påfølgende måned" (§ 44 ✔) | **Fiskeridirektoratet's API only**: "Altinn II avvikles i juni 2026, og etter dette vil det ikke lenger være mulig å sende inn biomasserapporter manuelt via skjema" (its Årsrapport 2025), "Rapporteringen foregår via API til Fiskeridirektoratet" (its page Biomasse, read 2026-12-28); its page Skjema has no biomass form (LAW-23) |
 | Planned slaughter | Mattilsynet | restkontrollforskriften § 9a ✔: "Oppdretter plikter å underrette Mattilsynet om slakting ... senest når fisken er satt til sulting" | the **farmer** (§ 9a); the Altinn form says "Slakterier/pakkerier av oppdrettsfisk skal levere skjema" (E1), i.e. the slaughterhouse files under its approval number, per slaughter week, listing the farmers' localities | ISO week of the slaughter | "torsdag kl. 24.00 i uken før slakting skal skje" ✔; correctable until Tuesday 09:00 of the slaughter week (Mattilsynet guidance, E1) | Altinn "Planlagt slakting av oppdrettsfisk", or the API |
 | Executed slaughter | Mattilsynet | not cited on the Altinn page (E1, unverified) | the slaughterhouse (Altinn, E1): kg **gutted** per quality class per locality | ISO week | "Alle slakteuker som avsluttes i en kalendermåned, skal være rapportert senest den 7. i påfølgende måned" (E1) | Altinn "Gjennomført slakting av oppdrettsfisk", or the API |
-| Escape | Fiskeridirektoratet | akvakulturdriftsforskriften § 38 ✔ | the permit holder, and suppliers under the Aquaculture Act (who must also tell the permit holder, § 38 second paragraph ✔), on knowledge **or suspicion** of an escape from own or others' units, installations or transport units (Altinn: "Innehavere, leverandører som omfattes av akvakulturloven", E1) | event | "straks" (§ 38 ✔) | Altinn "Rømt oppdrettsfisk eller avvik" (links to the form on fiskeridir.no), "skal meldes med én gang" (E1) |
+| Escape | Fiskeridirektoratet | akvakulturdriftsforskriften § 38 ✔ | the permit holder, and suppliers under the Aquaculture Act (who must also tell the permit holder, § 38 second paragraph ✔), on knowledge **or suspicion** of an escape from own or others' units, installations or transport units (Altinn: "Innehavere, leverandører som omfattes av akvakulturloven", E1) | event | "straks" (§ 38 ✔) | the form on Fiskeridirektoratet's own site, "Rømt eller mistanke om rømt fisk - oppdretter" (FD-1019, on Min side; a supplier's is FD-73), kept up to date underway, "og gjenfangst skal rapporteres" (fiskeridir.no/skjema/romming-oppdretter, read 2026-12-28) |
 | Disease | Mattilsynet | dyrehelseforskriften § 7 (E1; quoted in `farm/health/diseases.py:21-23`, health) | on reason to suspect, or a finding of, a listed disease (except sea lice); raised mortality still unexplained after the vet's reassessment within 14 days | event | "umiddelbart" (listed disease); "så snart som praktisk mulig" (unexplained mortality after the reassessment) | Altinn "Varsel om velferdshendelse og listeført sykdom på oppdrettsfisk" (E1) |
 | Welfare | Mattilsynet | akvakulturdriftsforskriften § 14 ✔ | "forhold som har medført alvorlige velferdsmessige konsekvenser for fisken, herunder om sykdom, skade eller svikt" | event | "umiddelbart" (§ 14 ✔) | the same Altinn form for events on a site; e-mail to varsling.akvakultur@mattilsynet.no for transport and slaughterhouse events (Mattilsynet, reviewed 30.03.2026, E1) |
 
@@ -581,7 +581,8 @@ says why (the filing itself has no reason field).
 - `corrects` (self, PROTECT, related name `corrections`): a correction is a new report of the same key that
   replaces a submitted one;
 - `submitted_at` (when the person says they filed), `submitted_by` (who recorded it, PROTECT), `channel` (Altinn
-  form, API from another system, e-mail, telephone, other; checked against its values) and `reference` (the
+  form, the authority's own web form, API from another system, e-mail, telephone, other; checked against its values; a form the
+  authority has closed is refused, `kinds.KindInfo.no_form_from`) and `reference` (the
   receipt or case number): `submitted_at`, `submitted_by` and `channel` all set or all empty; `reference` required
   unless the channel is telephone or other (a notice phoned in at once has no receipt, E4);
 - the status is derived, never stored: **draft** (no submission), **submitted**, **superseded** (a submitted
@@ -675,7 +676,7 @@ that take the fish out of the units (OUR-03; the stock stays the only writer of 
   not caught by it. The OpenAPI lists `unknownProperties` as required on several objects, a Java artefact (E1): the export
   leaves it out, the copy keeps it in `required` and the validator skips that one name (whether Mattilsynet's server wants
   `{}` is unverified, R02).
-- The biomass report: print and CSV only (Fiskeridirektoratet's current form is unverified, 1.5).
+- The biomass report: print and CSV only (Fiskeridirektoratet takes it through its API only, 1.1; its JSON is not built).
 
 ### 5.6 Menu and pages
 
@@ -904,7 +905,7 @@ override one; the change is then recorded here). Taken as recommended unless the
 | D-9 | Count adjustments in the cleaner-fish report? | The month's adjustments are netted per unit, species and origin: a net loss (escape, unaccounted loss, a downward recount) is "kan ikke gjøres rede for" (the API's definition includes escaped fish, E1); a net gain is shown with its explanation and the person files with a warning (a negative value if Mattilsynet accepts one, unverified, or the form by hand with a remark): never unfileable (E3). |
 | D-10 | Fish delivered alive out of the company (smolt sold): a new stock operation? | **Yes**, a live delivery out of the company with its destination (a customer, its site's lokalitetsnummer); it is the smolt report's "flyttet eksternt" and § 44 f. |
 | D-11 | Which species make a site owe the lice report? | An explicit code set: **SAL, TRS, TRR** (salmon, trout, rainbow trout), Mattilsynet's own "Laks, Ørret, Regnbueørret" in its API (E1); the family Salmonidae is too wide (char, whitefish), and Arctic char in the sea is unverified. |
-| D-12 | Fiskeridirektoratet's monthly biomass form: its current channel and fields are unverified (the old Altinn page answers 404; an API from Q2 2026 is reported only by the trade press). | Built as § 44 reads (print and CSV), marked on the page and the export "confirm the form with Fiskeridirektoratet". |
+| D-12 | Fiskeridirektoratet's monthly biomass: by API only since June 2026 (section 1.1; LAW-23). Its fields as the API takes them are not built here. | Built as § 44 reads (print and CSV). The page and the print say it goes by the API only, from the system or the service provider that has the access; a filing through a form is refused from July 2026 on. Sending it from here is a task of its own. |
 | D-13 | A site's production form (settefisk, matfisk, stamfisk), which decides its reports (5.2): and the § 44a notices of matfisk and stamfisk sites on land or in fresh water (taken into use, emptied, yearly stock by 7 January), build them? | The production form is needed (a land grow-out site is not a hatchery, E1, E3). The § 44a notices: **yes** (the MVP goes to a university that may run a land site), as a yearly report and two event notices. |
 | D-14 | What is a batch's year class (årsklasse): the hatch year, or the year it went to sea, and how do spring and autumn stockings (§ 44 second paragraph) show? | Entered per batch, **no default**; the definition (hatch year or sea year) and the spring/autumn rule are **unverified**, noted on the field. |
 | D-15 | How our loss reasons map to Fiskeridirektoratet's causes (Dødfisk, Utkast fra slakteri, Rømming, Annet, Tellefeil) | Mortality and culls → Dødfisk; escape → Rømming; count corrections → Tellefeil; unaccounted loss → Annet; Utkast from the slaughter result only. As proposed, **unverified** until the form is confirmed (D-12). |
@@ -929,7 +930,7 @@ area in the role matrix). A report rule that rests on an open question is **unve
 value it says so to the person at filing (see 5.13). The questions: Q1 `virkestoff.mengde`, product or active substance; Q2 the
 three treatment types; Q3 a unit emptied in the month and two species in one tank; Q4 cleaner fish delivered out, and the feed;
 Q5 who reports a planned slaughter, the kilo basis; Q6 the driftsplan and lice plan channels and the consequence of lateness;
-Q7 Fiskeridirektoratet's channels (biomass, land stock, escape); Q8 the cleaner-fish broodstock annual report; Q9 the county
+Q7 Fiskeridirektoratet's channels (land stock, a site taken into use or emptied; the biomass and the escape are answered, 1.1); Q8 the cleaner-fish broodstock annual report; Q9 the county
 report; Q10 a land research site; Q11 Arctic char and the lice duty; Q12 weekend deadlines and the week-year. From January 2027
 (reports migration 0015): T1 the category of an unknown or unnamed cause and of fish culled at grading; T2 count corrections and
 unaccounted fish; T3 fish harvested and then destroyed or ensiled; T4 whether the earlier monthly form is still filed beside the daily
@@ -938,8 +939,8 @@ losses and holdings; T5 land sites, hatcheries and cleaner fish; T6 an estimated
 ### 7.2 The transport contract (not built: the system sends nothing)
 
 What the authority's published definitions say about sending, kept so that an API sender can be built on facts (coverage review C01 to
-C05; the live and test definitions read 2026-11-04). None of it is required: the entry page says reports may always be filed manually in
-Altinn.
+C05; the live and test definitions read 2026-11-04). None of it is required: the entry page says Mattilsynet's reports may always be filed manually in
+Altinn (read again 2026-12-28; Fiskeridirektoratet's monthly biomass may not, section 1.1).
 
 - **Scopes.** Five Maskinporten scopes, one per area, one scope per token: the entry page names four (lice, juveniles, cleaner fish, slaughter,
   which carries both planned and executed), the definition adds one for the driftsplan; the automatic lice-count endpoint rides on the lice

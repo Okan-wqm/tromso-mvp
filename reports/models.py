@@ -33,12 +33,14 @@ class HarvestCondition(models.TextChoices):
 class Channel(models.TextChoices):
     """How the person filed the report: the system sends nothing (docs/regulatory-reports.md, 5.1)."""
     ALTINN = 'altinn', _('Altinn form')
+    FORM = 'form', _('The authority’s own web form')
     API = 'api', _('Reporting API, from another system')
     EMAIL = 'email', _('E-mail')
     TELEPHONE = 'telephone', _('Telephone')
     OTHER = 'other', _('Other')
 
 
+FORMS = (Channel.ALTINN, Channel.FORM)
 # A notice phoned in at once has no receipt; a filing through a form or an e-mail has one.
 WITHOUT_REFERENCE = (Channel.TELEPHONE, Channel.OTHER)
 

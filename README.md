@@ -5562,7 +5562,8 @@ notices still follow the fish, and the lines of the Reports page say it is unver
 
 **Duties outside this system.** The operating plan (driftsplan, due 1 October each year for every sea site of food fish or broodstock, idle
 ones too) and the lice coordination plan (§ 4, before 1 October each year, sea sites with salmonids) are listed as due lines with a
-reminder on the Reports page and the company overview; you file them in Altinn and record here when and with what reference. The page
+reminder on the Reports page and the company overview; you file them where the authority takes them (the operating plan in Mattilsynet's
+solution in Altinn) and record here when and with what reference. The page
 *Duties outside this system* lists them and the others (the land broodstock report of 15 July, recapture, executed slaughter, the county
 governor's report, the cleaner-fish broodstock report) with their deadline, channel, whom they bind by production form, a link to the text
 and what is not verified. Nothing is sent and no form is built for them. They are counted from the first 1 October on or after the
@@ -5573,7 +5574,14 @@ the content hash and a link to the print page (the exact values to type, each fi
 carries the same hash. The recording posts that hash, and if the records changed meanwhile (a backdated record) it is refused
 with "review it again": what is frozen is exactly what was previewed.
 
-**Recording the filing** (Edit): when, through what (Altinn, the reporting API from another system, e-mail, telephone, other)
+**Where to file it** is on each report's page and its print, as its own authority says (`reports/kinds.py`, read again on
+2026-12-28; LAW-23): Mattilsynet's reports in Altinn or through its reporting API; the escape in the form on Fiskeridirektoratet's
+own site; the **monthly biomass through Fiskeridirektoratet's API only**: its form closed in June 2026, so nobody can file it by hand,
+and the page says to have the system or the service provider that has the access send the figures. The recording starts on that way,
+or on none while it is not known (a land site's yearly stock, a site taken into use or emptied), and a biomass report cannot be
+recorded as filed through a form from July 2026 on.
+
+**Recording the filing** (Edit): when, through what (Altinn, the authority's own web form, the reporting API from another system, e-mail, telephone, other)
 and the receipt or reference (none for a call). In one transaction the report is locked, its version checked, its content computed
 and stored with its hashes, and the filing logged with the hash. A report that is not ready is refused, except a **notice given
 by telephone**, which is recorded as it was told, what was missing kept in the log entry. A database trigger keeps a filed report,

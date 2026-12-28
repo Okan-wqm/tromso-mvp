@@ -70,9 +70,10 @@ class LinesTests(DueTestCase):
         self.assertContains(self.client.get(reverse('reports:outside_duties')), 'Not counted: no reports-from date')
 
     def test_the_recapture_says_whom_it_is_told_to(self):
-        """LAW-22: § 39 names Fiskeridirektoratet and the county governor; only the form is unknown."""
+        """LAW-22: § 39 names Fiskeridirektoratet and the county governor; the first is told in its escape message (LAW-23)."""
         recapture = duties.BY_CODE['recapture']
         self.assertIn('Fiskeridirektoratet', str(recapture.channel))
+        self.assertIn('FD-1019', str(recapture.channel))
         self.assertIn('Statsforvalteren', str(recapture.channel))
         self.assertIn('§ 40', str(duties.BY_CODE['driftsplan'].basis))
 

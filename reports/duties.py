@@ -70,7 +70,8 @@ DUTIES = (
          _('Not built. The form and the channel are unverified.')),
     Duty('recapture', _('Recapture after an escape (akvakulturdriftsforskriften § 39 third paragraph)'),
          _('When a recapture starts and when it ends'),
-         _('To Fiskeridirektoratet and the county governor (Statsforvalteren); the form is not known'),
+         _('To Fiskeridirektoratet, in the escape message on its own site (form FD-1019), which is kept up to date with the recapture, '
+           'and to the county governor (Statsforvalteren)'),
          _('Akvakulturdriftsforskriften § 39'),
          'https://lovdata.no/forskrift/2008-06-17-822/§39',
          {FORM.MATFISK: _('every site where fish escape'), FORM.STAMFISK: _('every site where fish escape'),

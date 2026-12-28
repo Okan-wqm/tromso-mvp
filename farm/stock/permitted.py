@@ -34,8 +34,10 @@ class Held:
         return self.kilos > self.permitted
 
     def said(self):
-        """The site's card: what it holds now, of what it may."""
-        return _('%(kilos)s kg now (%(percent)s %%)') % {'kilos': number(self.kilos), 'percent': number(self.percent)}
+        """The site's card: what it holds now, of what it may, and what to do above it."""
+        text = (_('%(kilos)s kg now (%(percent)s %%): harvest or move fish, and check the permits') if self.over
+                else _('%(kilos)s kg now (%(percent)s %%)'))
+        return text % {'kilos': number(self.kilos), 'percent': number(self.percent)}
 
     def warning(self, day):
         """Over it on `day`, in the words of the monthly report."""

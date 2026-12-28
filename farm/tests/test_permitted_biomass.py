@@ -16,7 +16,8 @@ from .test_sites import site_data
 from .test_stock import StockTestCase
 
 LIST = 'farm:site_list'
-OVER = 'Over the permitted biomass'
+OVER = 'Over MTB'
+TO_DO = ': harvest or move fish, and check the permits'
 
 
 class PermittedBiomassTests(StockTestCase):
@@ -47,8 +48,9 @@ class PermittedBiomassTests(StockTestCase):
         self.assertEqual(self.said()[0]['Bergen'], ('750 kg', ['750 kg now (100 %)'], []))
         self.permit(600)
         cells, classic = self.said()
-        self.assertEqual(cells['Bergen'], ('600 kg', ['750 kg now (125 %)'], [OVER]))
+        self.assertEqual(cells['Bergen'], ('600 kg', [f'750 kg now (125 %){TO_DO}'], [OVER]))
         self.assertContains(classic, OVER, count=1)
+        self.assertContains(classic, TO_DO, count=1)
 
     def test_a_sea_site_without_one_says_so_and_no_other(self):
         Site.objects.filter(pk=self.tromso.pk).update(type='sea_cage', latitude=69, longitude=19)

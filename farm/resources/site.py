@@ -77,7 +77,7 @@ class SiteResource(Resource):
             over = site.held is not None and site.held.over
             return L.cell(_('%(kilos)s kg') % {'kilos': number(site.max_biomass_kg)},
                           sub=[site.held.said() if site.held is not None else permitted.WITHHELD if site.held_known else None],
-                          chips=[L.chip('critical', _('Over the permitted biomass'))] if over else ())
+                          chips=[L.chip('critical', _('Over MTB'))] if over else ())
 
         return {
             'columns': [L.column('site', _('Site')), L.column('status', _('Status')), L.column('type', _('Type')),

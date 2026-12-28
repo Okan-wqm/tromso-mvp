@@ -28,6 +28,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import access, audit
+from core.models import EntryKey
 
 from . import events
 from .models import CHANNEL_NAME_TAKEN, MAX_BODY, Conversation, Message, Participant, person_name
@@ -238,10 +239,12 @@ def set_role(user, conversation_id, participant_id, role):
 
 # ---- messages --------------------------------------------------------------------------------------------
 @transaction.atomic
-def post(author, body):
+def post(author, body, key=None):
     """A message by `author`, a participant: a person's (`post_as`), or later an assistant's. The conversation
     is locked so that its messages are numbered in the order they are committed. `events.message_posted` is
-    sent once the message is committed."""
+    sent once the message is committed. `key`: the one-time key of the form it was written in (core.models.EntryKey): the
+    same words sent again with it, because the answer to the first sending was lost on the way, are the message that is
+    there; other words are a message of their own."""
     Conversation.objects.select_for_update().get(pk=author.conversation_id)
     author = Participant.objects.filter(pk=author.pk).first()
     if author is None:
@@ -251,15 +254,20 @@ def post(author, body):
         raise ValidationError({'body': _('Write a message first.')})
     if len(text) > MAX_BODY:
         raise ValidationError({'body': _('A message has at most %(count)d characters.') % {'count': MAX_BODY}})
+    first = EntryKey.record_of(key, Message) if key is not None else None
+    if first is not None and (first.author_id, first.body, first.is_deleted) == (author.pk, text, False):
+        return first
     message = Message.objects.create(conversation_id=author.conversation_id, author=author, body=text)
+    if key is not None and first is None:
+        EntryKey.note(key, message)
     transaction.on_commit(lambda: events.message_posted.send(
         sender=Message, message_id=message.pk, conversation_id=message.conversation_id))
     return message
 
 
-def post_as(user, conversation_id, body):
+def post_as(user, conversation_id, body, key=None):
     """A message by the person, in a conversation they are a member of."""
-    return post(member(user, conversation_id), body)
+    return post(member(user, conversation_id), body, key)
 
 
 def own_message(user, conversation_id, message_id, lock=False):

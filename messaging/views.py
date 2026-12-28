@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 
 from core import dialogs, navigation, query
 from core.crud import done, render_page
+from core.models import EntryKey
 from core.ui import is_next
 
 from . import read, services
@@ -101,7 +102,7 @@ def post(request, pk):
     form = MessageForm(request.POST)
     if form.is_valid():
         try:
-            services.post_as(request.user, pk, form.cleaned_data['body'])
+            services.post_as(request.user, pk, form.cleaned_data['body'], EntryKey.posted(request.POST))
         except ValidationError as error:
             form.refused(error)
         else:

@@ -20,8 +20,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from core import access, atomic, audit
-from core.models import AuditLog
+from core import access, atomic, audit, sealing
+from core.models import AuditLog, EntryKey
 from farm.clocks import clocks
 from farm.stock.dates import site_today
 
@@ -219,10 +219,12 @@ def tick(user, item, done):
         return item
 
 
-def add_note(user, task, body):
+def add_note(user, task, body, key=None):
     """A note on the task, kept on it for good (never edited or removed: task notes are part of the work record). The
     activity log says that a note was added, by whom and when, with the keyed digest of its text and never the text
-    (core.audit.private): the words are read on the task, and the log, which nobody can erase from, holds none."""
+    (core.audit.private): the words are read on the task, and the log, which nobody can erase from, holds none. `key`: the
+    one-time key of the form it was written in (core.models.EntryKey): the same words sent again with it are the note that is
+    there, since a note cannot be taken back; other words are a note of their own."""
     access.require(user, VIEW)
     body = body.strip()
     if not body:
@@ -231,7 +233,12 @@ def add_note(user, task, body):
         raise ValidationError({'body': _('A note is at most %(count)d characters.') % {'count': TaskNote.MAX_LENGTH}})
     with transaction.atomic():
         task = _locked(task)
+        first = EntryKey.record_of(key, TaskNote) if key is not None else None
+        if first is not None and (first.task_id, first.author_id, first.body) == (task.pk, user.pk, body):
+            return first
         note = TaskNote.objects.create(task=task, author=user, body=body)
+        if key is not None and first is None:
+            EntryKey.note(key, note)
         with audit.source_language():
             audit.record(user, AuditLog.Action.UPDATE, task, {str(NOTE): [None, audit.private(body)]})
         return note

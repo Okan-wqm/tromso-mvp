@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets %}
+{% load i18n assets crud %}
 {% comment %} Messages in the new look (messaging.views.inbox and conversation behind ?ui=next): the classic page's two panes
    (messaging/inbox.html, the same context) as two plates, the conversations beside the open one. The list and the open
    conversation's new messages are the classic fragments the poll renders again (_conversation_list.html, _messages.html,
@@ -36,7 +36,7 @@
     {% if latest_url %}<div class="ui-plate-body"><a href="{{ latest_url }}">{% trans "Back to the latest messages" %}</a></div>{% endif %}
     <div class="ui-plate-body">
       <form method="post" action="{% url 'messaging:post' conversation.pk %}" id="latest" novalidate>
-        {% csrf_token %}
+        {% csrf_token %}{% entry_key %}
         {% if form.non_field_errors %}<div class="ui-notice" data-tone="critical" role="alert">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body">{{ form.non_field_errors }}</div></div>{% endif %}
         <div class="field{% if form.body.errors %} has-error{% endif %}">
           <label class="sr-only" for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>

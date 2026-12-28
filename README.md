@@ -4963,7 +4963,8 @@ optionally a due time, and:
   who can no longer be chosen (deactivated, or the role taken away) stays on the tasks they had, marked so.
 - a **checklist**, once the task exists: its lines, at most 30, edited as a list on the dialog's Checklist
   tab until the first line is ticked; then each tick is the only change, with who and when.
-- **notes**: anyone who can read Tasks adds one in the drawer; a note is never edited or removed there (task
+- **notes**: anyone who can read Tasks adds one in the drawer; the same form sent again (a network cut before the answer)
+  writes it once, by the form's one-time key; a note is never edited or removed there (task
   notes are part of the work record; Messages are not, see below). The activity log says that a note was added,
   by whom and when, never its words; a description (a task's and a recurring task's), a completion note and a
   reason for cancelling are logged the same way (a person's free text is private in the log, which nobody can
@@ -5867,6 +5868,9 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
   remain. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
   it, and the admin's restore brings it back with that member), so its name is free again (F-110, cross review F5).
   Channel names are unique among live channels, whatever their case.
+- The same form sent again, because the network was cut before its answer came, writes its message once: the form carries
+  a one-time key (`core.models.EntryKey`), and the same words with it are the message that is there. Other words sent from
+  that form (a page come back to) are a message of their own, never taken for the first ones.
 - Messages are never edited: a correction is a new message, as a void and a new entry is for the records.
   The author deletes a message: the row stays with who deleted it and when, and everyone sees "Message
   deleted", never the text again (in the conversation, the list, the polls).
@@ -9163,7 +9167,8 @@ What one tab needed and the next ones will too lives in `core/`:
   kind of record (`entry_keys`, `core.models.EntryKey`, F-232): the same form sent twice (a double click, a retried
   request, two at once) creates one record and the second sending opens it. The write paths of their own (a stock
   operation, a feeding, a treatment, a sea-lice count, a storage operation, a water sample, an experiment's copy) and
-  the dialogs that write their own way (feeding assignments, a sensor's Move) keep and read their key in the same table
+  the dialogs that write their own way (feeding assignments, a sensor's Move), a message and a task's note keep and read
+  their key in the same table
   (`EntryKey.note` / `record_of`, cross review F7): one mechanism. A key that already stands for a record of another
   kind (tampering, a broken client) is refused with a reason on the form, never a server error (F7c).
 - `Output` (`core/widgets.py`): a value the form shows but nobody types (a unit's volume), on a

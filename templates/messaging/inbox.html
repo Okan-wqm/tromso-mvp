@@ -1,5 +1,5 @@
 {% extends base_template %}
-{% load i18n assets %}
+{% load i18n assets crud %}
 {% comment %} Production › Communication › Messages (messaging.views.inbox and conversation): the person's conversations
    beside the open one, its messages and the compose form. While the page is in view the list, the open
    conversation's new messages and the menu's badge are polled (frontend/poll.ts); the server renders every
@@ -35,7 +35,7 @@
     </ol>
     {% if latest_url %}<p class="chat-latest"><a href="{{ latest_url }}">{% trans "Back to the latest messages" %}</a></p>{% endif %}
     <form method="post" action="{% url 'messaging:post' conversation.pk %}" class="chat-compose" id="latest" novalidate>
-      {% csrf_token %}
+      {% csrf_token %}{% entry_key %}
       {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       <div class="field{% if form.body.errors %} has-error{% endif %}">
         <label class="sr-only" for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>

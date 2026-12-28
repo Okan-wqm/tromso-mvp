@@ -1,5 +1,7 @@
 """Messages through the pages, checked against the stored rows: the menu and its badge, the role matrix, the
 conversation page and its polled fragments, the dialogs, who is refused, the languages and the database viewer."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -7,7 +9,7 @@ from core import access, navigation
 from core.models import Profile
 
 from .. import read, services
-from ..models import Conversation, Message, Participant
+from ..models import MAX_BODY, Conversation, Message, Participant
 from . import CHANNELS, MessagingTestCase, person
 
 MODAL = {'X-Modal': '1'}
@@ -24,8 +26,8 @@ class PageTestCase(MessagingTestCase):
     def as_user(self, user):
         self.client.force_login(user)
 
-    def post_message(self, conversation, body):
-        return self.client.post(reverse('messaging:post', args=[conversation.pk]), {'body': body})
+    def post_message(self, conversation, body, **fields):
+        return self.client.post(reverse('messaging:post', args=[conversation.pk]), {'body': body, **fields})
 
 
 class MenuAndAccessTests(PageTestCase):
@@ -177,6 +179,24 @@ class ConversationPageTests(PageTestCase):
         self.assertEqual([m.body for m in earlier.context['shown']], [f'Message {n}' for n in range(5)])
         self.assertEqual(earlier.context['poll_url'], '')               # an older page does not poll
         self.assertContains(earlier, 'Back to the latest messages')
+
+    def test_the_same_form_sent_again_writes_its_message_once(self):
+        """The network is cut after the message was stored, and the person presses Send again (FIELD, point 1)."""
+        written = []
+        for look in ('classic', 'next'):
+            page = self.client.get(f'{conversation_url(self.direct)}?ui={look}').content.decode()
+            found = re.search(r'name="entry_key" value="([^"]+)"', page)
+            for _again in range(2):
+                self.assertEqual(self.post_message(self.direct, 'Tank 4 is low', entry_key=found and found[1] or '').status_code, 302)
+            written.append('Tank 4 is low')
+            self.assertEqual([message.body for message in Message.objects.order_by('pk')], written)
+            # other words in that form (a page come back to) are never taken for the first ones
+            self.assertEqual(self.post_message(self.direct, 'Tank 5 too', entry_key=found[1]).status_code, 302)
+            written.append('Tank 5 too')
+        for key in ({}, {'entry_key': 'no key'}):
+            self.post_message(self.direct, 'Tank 5 too', **key)
+            written.append('Tank 5 too')
+        self.assertEqual([message.body for message in Message.objects.order_by('pk')], written)
 
 
 class DialogTests(PageTestCase):

@@ -1,4 +1,4 @@
-{% load i18n tasks dates %}
+{% load i18n tasks dates crud %}
 {% comment %} The drawer of the task picked on Operations › Tasks in the new look (?task=): the classic drawer's facts, checklist,
    notes and actions (tasks/_task_drawer.html, the same context from tasks.resources.drawer_context) as a plate beside the
    table. Every button is the classic form posted to the task's own address, which comes back here (next); Complete, Edit,
@@ -66,7 +66,7 @@
   {% endif %}
   <div class="ui-plate-body">
     <form method="post" action="{{ note_url }}" class="ui-form-grid">
-      {% csrf_token %}
+      {% csrf_token %}{% entry_key %}
       <div class="field" data-wide><label for="note-body">{% trans "Add a note" %}</label>
       <textarea id="note-body" name="body" rows="2" maxlength="4000" required></textarea></div>
       <div class="ui-form-actions"><button type="submit" class="ui-btn">{% trans "Add note" %}</button></div>

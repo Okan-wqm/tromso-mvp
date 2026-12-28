@@ -1,7 +1,6 @@
 """The sea-lice page's weekly table (Operations › Sea-lice counts): which weeks and units it shows and how it writes a
 figure beside its limit (HLT-5), and a site that is not at sea (10-G5): in no average, said, and never refused."""
 import uuid
-from datetime import timedelta
 from decimal import Decimal
 
 from django.urls import reverse
@@ -18,7 +17,8 @@ from .test_stock import make_species, make_unit
 class LiceWeeksTestCase(HealthTestCase):
     def setUp(self):
         super().setUp()
-        Site.objects.filter(pk__in=[self.bergen.pk, self.tromso.pk]).update(type=Site.Type.SEA_CAGE, lice_area='south')
+        Site.objects.filter(pk__in=[self.bergen.pk, self.tromso.pk]).update(
+            type=Site.Type.SEA_CAGE, lice_area='south', latitude=Decimal('60.1'), longitude=Decimal('5.2'))
         self.north_cage = make_unit('M-01', self.sea)
 
     def counted(self, unit, days_ago, females=2, fish=20):

@@ -810,7 +810,7 @@ class TreatmentServiceTests(HealthTestCase):
             ({'medicine': bath, 'units': [self.t1, self.p1]}, 'units'),
             ({'medicine': bath, 'units': [self.t2]}, 'units'),             # no fish in T-02
             ({'medicine': bath, 'dose_value': Decimal('1')}, 'dose_unit'),
-            ({'medicine': bath, 'amount_unit': 'KILO'}, 'amount_value'),
+            ({'medicine': bath, 'amount_value': None, 'amount_unit': 'KILO'}, 'amount_value'),
         ]
         for fields, field in cases:
             with self.subTest(fields=fields):

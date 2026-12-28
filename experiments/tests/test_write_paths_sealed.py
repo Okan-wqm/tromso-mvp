@@ -163,9 +163,11 @@ class PastCellWritesTests(PastCellWorld):
         ReplicateUnit.objects.create(replicate=self.replicates[1], unit=self.open_tank, from_on=ahead,
                                      until_on=ahead + timedelta(days=7))
         span = (today, today + timedelta(days=5))
-        stock_services.refuse_withheld(self.writer, [self.open_tank.pk], dated=(Treatment, span))       # not refused
+        stock_services.refuse_withheld(self.writer, [self.open_tank.pk], dated=(Treatment, span),
+                                       own=True)                                                    # not refused
         with sealing.as_viewer(self.writer):
-            self.assertEqual(sealing.hidden_places(Treatment, [(self.open_tank.pk, span)]), {(self.open_tank.pk, span)})
+            self.assertEqual(sealing.hidden_places(Treatment, [(self.open_tank.pk, span)], own=True),
+                             {(self.open_tank.pk, span)})
 
 
 class PastCellDialogsTests(PastCellWorld):
@@ -321,7 +323,7 @@ class HiddenPlacesTests(PastCellWorld):
             with self.subTest(model=model.__name__), sealing.as_viewer(self.writer), self.assertRaises(ValueError):
                 sealing.hidden_places(model, [(self.tank.pk, self.yesterday)])
         with sealing.as_viewer(self.writer), self.assertRaises(ValueError):
-            sealing.hidden_places(Treatment, [(self.tank.pk, self.yesterday)])          # a span is asked as one
+            sealing.hidden_places(Treatment, [(self.tank.pk, self.yesterday)], own=True)          # a span is asked as one
 
 
 def build_pre_cell(cls):

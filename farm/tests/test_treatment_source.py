@@ -37,7 +37,7 @@ class SourceTestCase(HealthTestCase):
     def warnings_of(self, medicine, **fields):
         return services.handling([self.t1], self.day(2), medicine.administration, medicine, 'sea_lice',
                                  source=fields.get('medicine_source', ''), supplier=fields.get('outside_supplier'),
-                                 last_day=self.day(1), amount=Decimal('0.4'), **PRESCRIBED)
+                                 last_day=self.day(1), amount=fields.get('amount_value', Decimal('0.4')), **PRESCRIBED)
 
     def gone_past(self, medicine, **fields):
         """Recorded as the person does: refused on the box while its warnings are not gone past, then sent with them."""

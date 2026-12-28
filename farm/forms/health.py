@@ -329,8 +329,9 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             if units is None:
                 chosen = {str(pk) for pk in (self['units'].value() or [])}
                 units = [unit for unit in self.fields['units'].queryset if str(unit.pk) in chosen]
-            # nothing of a day a treatment of these units would be hidden on (core-fixes-6 A1: the service's guard)
-            day = day_shown(units, data.get('start_date') or self.current('start_date'), Treatment)
+            # nothing of a day a treatment of these units would be hidden on (core-fixes-6 A1: the service's guard);
+            # `own`: the seal's other parent, the batch it came with, is of a record with no units
+            day = day_shown(units, data.get('start_date') or self.current('start_date'), Treatment, own=True)
             method = data.get('method') or self['method'].value()
             medicine = data.get('medicine') if 'medicine' in data else self.current('medicine')
             reason = data.get('reason') or self['reason'].value()

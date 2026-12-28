@@ -61,7 +61,7 @@ class EventEditTests(HealthTestCase):
         self.assertEqual(list(event.units.all()), [self.t1])
         self.assertEqual(self.edit(event, units=[str(self.t1.pk), str(self.t2.pk)]).status_code, 302)
         self.assertEqual(self.edit(event, units=[]).status_code, 302)                           # the whole site covers it
-        stock_services.void_operation(self.user, operation, 'the wrong day')
+        stock_services.void(self.user, operation, 'the wrong day')
         self.assertEqual(self.edit(event, units=[str(self.t2.pk)], date=self.day(2).isoformat()).status_code, 302)
 
     def test_an_edit_that_leaves_the_day_and_the_units_asks_nothing_of_older_records(self):

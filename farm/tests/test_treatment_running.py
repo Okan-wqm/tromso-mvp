@@ -3,11 +3,10 @@ looks: neither ever did, as the page was given no today to compare with."""
 from unittest import mock
 
 from django.urls import reverse
-from django.utils import timezone
 
 from core.island_props import props_of
-from ..health import read
-from ..models import Treatment
+from ..health import read, services
+from .helpers import going_on
 from .test_health import HealthTestCase
 
 
@@ -29,7 +28,7 @@ class RunningTests(HealthTestCase):
 
     def test_a_voided_course_runs_no_more(self):
         course = self.treat(self.medicine(degree_days=5), 1, -5)
-        Treatment.all_objects.filter(pk=course.pk).update(is_deleted=True, deleted_at=timezone.now(), void_reason='Wrong')
+        going_on(services.void_treatment, self.user, course, 'Wrong')
         self.assertEqual(self.rows(voided='1'), {str(course.pk): False})
 
     def test_by_the_clock_of_the_treated_units_site(self):

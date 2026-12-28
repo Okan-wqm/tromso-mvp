@@ -324,7 +324,9 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
     with transaction.atomic():
         # first, before anything of its days is read: "… holds no fish on …" and the fast of a day inside a cell the
         # person may not read are the cell's (core-fixes-6 A1)
-        refuse_withheld(user, [unit.pk for unit in units], dated=(Treatment, (start_date, end_date)), message=WITHHELD)
+        # `own`: the seal's other parent, the batch a medicine came with, is of a record with no units (HLT-2)
+        refuse_withheld(user, [unit.pk for unit in units], dated=(Treatment, (start_date, end_date)), message=WITHHELD,
+                        own=True)
         locked_units, batch_ids = _lock_fish([unit.pk for unit in units], start_date)
         _already(Treatment, token)
         for unit in locked_units:
@@ -461,7 +463,7 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
         refuse_withheld(user, _units_of(treatment.pk), [(Treatment, [treatment.pk])], message=WITHHELD,
-                        dated=(Treatment, (start or end_date, end_date)))
+                        dated=(Treatment, (start or end_date, end_date)), own=True)
         _units, batch_ids = _treatment_fish(treatment.pk, start or end_date)
         treatment = Treatment.all_objects.select_for_update(of=('self',)).get(pk=treatment.pk)
         units = list(treatment.units.select_related('production_department__site'))

@@ -14,7 +14,7 @@ class AssumedTemperatureTests(HealthTestCase):
     def saved(self, **temperatures):
         """Saves the salmon's page with these temperatures and returns what the page then says."""
         address = reverse('farm:species_edit', args=[self.salmon.pk])
-        data = {**form_on(self.client.get(address), 'scientific_name'), **temperatures}
+        data = {**form_on(self.client.get(address, {'ui': 'classic'}), 'scientific_name'), **temperatures}
         answer = self.client.post(address, data, follow=True)
         self.salmon.refresh_from_db()
         return [str(message) for message in answer.context['messages']]

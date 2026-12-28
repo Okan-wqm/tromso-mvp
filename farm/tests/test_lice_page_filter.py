@@ -14,7 +14,8 @@ from .test_health import HealthTestCase
 class LicePageFilterTests(HealthTestCase):
     def setUp(self):
         super().setUp()
-        Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE)       # the average is of a site at sea
+        Site.objects.filter(pk=self.bergen.pk).update(type=Site.Type.SEA_CAGE, latitude=Decimal('60.1'),
+                                                            longitude=Decimal('5.2'))     # the average is of a site at sea
         self.stock(unit=self.t2)
         recent = self.day(3)
         self.monday = recent - timedelta(days=recent.weekday())

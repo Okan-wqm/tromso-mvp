@@ -66,6 +66,12 @@ class ProductionDepartment(CodedMixin, AuditedModel):
     )
     notes = models.TextField(_('Notes'), blank=True)
 
+    @classmethod
+    def offered(cls, keep=None):
+        """The live departments a chooser offers for something new: the active ones, and `keep` (a department's id: the one
+        the record is in now), whatever its status. HR's chooser has the same rule (hr.units.choices)."""
+        return cls.objects.filter(Q(status=cls.Status.ACTIVE) | Q(pk=keep))
+
     class Meta:
         db_table = 'production_departments'
         ordering = ['name']

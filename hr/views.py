@@ -299,7 +299,7 @@ def team_overview(request):
     place = navigation.page(mounted_name('hr:overview', mount_of(request)))
     found = read.overview(request.user, start, department, page, query=searched, realm=scope.realm_for(request))
     context = {'title': place.entry.label, 'eyebrow': place.heading, 'base_template': 'app_base.html', 'query': searched,
-               'overview': found, 'departments': units.choices(kinds=[scope.realm_for(request)]),
+               'overview': found, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                'chosen_department': units.token(department)}
     if is_next(request):
         return render(request, 'hr/overview_next.html', {**context, 'rows_next': [(row, _meter(row, found.standard_minutes))

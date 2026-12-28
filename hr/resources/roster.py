@@ -66,7 +66,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         week = objects
         for row in week.rows:
             row.may_change = cls.allowed(request, row, 'change')      # nobody edits their own plan (allowed)
-        return week.rows, {'week': week, 'departments': units.choices(kinds=[scope.realm_for(request)]),
+        return week.rows, {'week': week, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                            'chosen_department': request.GET.get('department', ''),
                            'shifts': cls.shifts(), 'crew': cls.crew(request, week)}
 

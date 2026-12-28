@@ -89,8 +89,8 @@ class EmployeeResource(Resource):
         return objects.order_by(*by_name()), {
             'none_value': NONE if unplaced else '',
             'types': EmploymentType.choices, 'chosen_type': chosen_type, 'statuses': STATUSES,
-            'chosen_status': chosen_status, 'departments': units.choices(kinds=[scope.realm_for(request)]),
-            'chosen_department': units.token(department),
+            'chosen_status': chosen_status, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
+            'chosen_department': NONE if unplaced and request.GET.get('department') == NONE else units.token(department),
             'today': today, 'own': next((employee.pk for employee in Employee.objects.filter(user=request.user)
                                          if services.own_record(request.user, employee)), None),
         }

@@ -8,6 +8,7 @@ from core import softdelete
 from core.models import AuditLog
 from core.softdelete import plan_delete
 from farm.models import ProductionDepartment, Site
+from farm.tests.helpers import role
 
 from ..models import OfficeDepartment
 from ..units import token
@@ -290,3 +291,23 @@ class SiteLinkTests(OfficeDepartmentTestCase):
         softdelete.execute(plan, self.user)
         department.refresh_from_db()
         self.assertIsNone(department.site)
+
+
+class InactiveProductionDepartmentTests(OfficeDepartmentTestCase):
+    """XCK-12: a production department set inactive takes no new people; those in it are still found by it."""
+
+    def test_offered_in_the_lists_filters_and_not_for_a_new_person(self):
+        self.user.groups.add(role('People', 'view_employee', 'add_employee', 'view_shiftassignment'))
+        hall = ProductionDepartment.objects.create(site=self.bergen, name='Hall B', code='HB')
+
+        def offered(groups):
+            return token(hall) in [value for _group, options in groups for value, _label in options]
+
+        def seen():
+            choices = self.client.get(reverse('hr:production_employee_create')).context['form'].fields['department'].choices
+            return (offered([group for group in choices if isinstance(group[1], list)]),
+                    offered(self.client.get(reverse('hr:production_employee_list')).context['departments']),
+                    offered(self.client.get(reverse('hr:production_shiftassignment_list')).context['departments']))
+        self.assertEqual(seen(), (True, True, True))
+        ProductionDepartment.objects.filter(pk=hall.pk).update(status='inactive')
+        self.assertEqual(seen(), (False, True, True))

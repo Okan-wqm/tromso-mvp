@@ -38,8 +38,8 @@ SCREENS = {
     'Site': Screen(columns={name: gap('no field on the Site form') for name in (
         'is_active', 'water_capacity_m3', 'max_biomass_kg', 'established_date', 'facilities', 'settings', 'notes',
         'metadata')}),
-    'ProductionDepartment': Screen(columns={name: gap('no field on the Production department form')
-                                            for name in ('status', 'description')}),
+    'ProductionDepartment': Screen(columns={'description': gap('no field on the Production department form (its Notes hold '
+                                                               'what there is to say)')}),
     'Tank': Screen(extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions'}),
     'SamplingPoint': Screen(extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
     'HandlingRule': Screen(extra_fields={

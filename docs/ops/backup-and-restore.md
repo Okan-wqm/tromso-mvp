@@ -1,7 +1,8 @@
 # Backup and restore
 
 `dc` is `docker compose --env-file farm.env` in `deploy/`. The agent is `deploy/backup/agent.sh` (its head lists
-every command); it runs in the `backup` service as the read-only role `balik_backup`.
+every command); it runs in the `backup` service as the role `balik_backup`, which reads
+every table and writes none of the farm's ([database-roles.md](database-roles.md)).
 
 ## What is backed up, how often, how long
 

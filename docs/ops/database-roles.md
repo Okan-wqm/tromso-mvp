@@ -10,7 +10,7 @@ farm's server after install and after every upgrade; on every run of the go-live
 | `balik_owner` | the `release` step | own the database, the schema and every table: migrate | create roles or databases; it is no superuser |
 | `balik_app` | `web`, `jobs`, `alarms` (the alarm worker) | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on the tables (but `UPDATE`/`DELETE` on the append-only ones, below), use the sequences | `TRUNCATE`, `CREATE` (tables, indexes, schemas), `ALTER`, `DROP`, `REFERENCES`, `TRIGGER`, disable a trigger, grant |
 | `sensors_ingest` | `ingest` | what migrations `sensors/0001`, `0002`, `0006` grant: read its contract (`sensors_ingest_config`, `sensors_contract`, `sensors_quality_flag`), insert readings, read and write its runtime tables | read any other table, delete or update readings, any DDL |
-| `balik_backup` | `backup` | read every row (`pg_read_all_data`), stream the WAL (`REPLICATION`) | write anything, any DDL. It can read the roles' password verifiers (`pg_authid`): a physical backup copies the whole server, them included, so whoever holds this role or the backups holds them too; the repository is encrypted and append-only for the farm |
+| `balik_backup` | `backup`, the server's heartbeat | read every row (`pg_read_all_data`), stream the WAL (`REPLICATION`), replace the rows of `core_server_lines` (below) | write any other table, date those rows itself, any DDL. It can read the roles' password verifiers (`pg_authid`): a physical backup copies the whole server, them included, so whoever holds this role or the backups holds them too; the repository is encrypted and append-only for the farm |
 
 What follows from it:
 
@@ -36,6 +36,10 @@ What follows from it:
   written once that a few columns are added to later (who voided a water sample, when and why) keep `UPDATE`, which
   their trigger holds to those columns, and lose `DELETE`. `django_migrations` and `core_kept_tables` are the
   migrations' to write, not the app's. `check-roles.sh` tries them.
+- **What the Server page shows** (`core_server_lines`: the state of each of the heartbeat's checks, README, Server page) is
+  written by the heartbeat alone, as `balik_backup`: `INSERT` on four columns and `DELETE` (the moment of a row is the
+  database's own), its one right to write. The app reads the table and may not write it. `check-roles.sh` tries both, and
+  that this is the only table the role writes and the role the only one that writes it.
 - **Nothing that goes on without a session**: a job of TimescaleDB's (`add_job`, `alter_job`, `delete_job`, `run_job`) and a large
   object (`lo_create` and its like) are open to every role by default, and would stay after the program that made them was
   put right. `deploy/db/sql/functions.sql` takes them from every role and gives the jobs to `balik_owner`, whose migrations

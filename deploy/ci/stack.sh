@@ -436,9 +436,26 @@ smoke() {
   if "${DC[@]}" exec -T proxy sh -c 'touch /srv/media/x' 2> /dev/null; then echo "FAIL: the proxy may write the uploads"; exit 1; fi
 }
 
+server_lines() {  # what the heartbeat's last run wrote for the console's Server page: name|state|the kind of fact
+  psql_as balik_app db_app_password "SELECT name, state, CASE WHEN moment IS NOT NULL THEN 'a moment'
+    WHEN amount IS NOT NULL THEN 'an amount' ELSE '' END FROM core_server_lines ORDER BY name"
+}
+
 heartbeat() {
   say "the heartbeat's checks (scripts/heartbeat.sh): services, disk, certificates, backup, sensors"
   COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh
+  say "what it found is in the table of the console's Server page, a run by hand (--say) writes nothing there"
+  local lines said_at name
+  lines=$(server_lines); echo "$lines"
+  if echo "$lines" | grep -E '\|(failing)\|'; then echo "FAIL: a green heartbeat wrote a failing line"; exit 1; fi
+  for name in 'service web|ok' 'service proof|ok' 'jobs|ok' 'backup|ok' 'upgrade|ok' 'disk|ok' 'certificate mqtt/server.crt|ok' \
+      'last dump||a moment' 'last ship||a moment' 'disk used||an amount'; do
+    echo "$lines" | grep -q "^$name" || { echo "FAIL: no line '$name' for the Server page"; exit 1; }
+  done
+  said_at=$(psql_as balik_app db_app_password "SELECT max(said_at) FROM core_server_lines")
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh --say > /dev/null
+  [ "$(psql_as balik_app db_app_password "SELECT max(said_at) FROM core_server_lines")" = "$said_at" ] \
+    || { echo "FAIL: --say wrote the Server page's lines"; exit 1; }
   say "a WAL segment that cannot be archived turns the backup unhealthy and the heartbeat red"
   "${DC[@]}" exec -T -u root db chmod 0500 /wal-archive
   "${DC[@]}" exec -T db sh -c 'PGPASSWORD=$(head -n 1 /run/secrets/postgres_password) psql -X -h 127.0.0.1 -U postgres -d "$POSTGRES_DB" -At -c "CREATE TEMP TABLE heartbeat_wal AS SELECT 1" -c "SELECT pg_switch_wal()"' > /dev/null
@@ -451,6 +468,7 @@ heartbeat() {
   echo "backup health: $out"
   case "$out" in *"archiver is failing"*) ;; *) echo "FAIL: a failing archiver was not seen"; exit 1 ;; esac
   heartbeat_red "^FAIL  backup: the WAL archiver is failing" "the archiver"
+  server_lines | grep -q '^backup|failing|' || { echo "FAIL: the Server page's line of the backup is not failing"; exit 1; }
   say "the archive writable again: the archiver catches up and the heartbeat is green"
   "${DC[@]}" exec -T -u root db chmod 0700 /wal-archive
   for _ in $(seq 1 60); do

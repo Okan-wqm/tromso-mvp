@@ -58,6 +58,8 @@ WORKSPACES = [
                 Entry(_('Roles'), 'core:group_list', 'shield', 'auth.view_group'),
                 Entry(_('Users'), 'core:user_list', 'users', 'auth.view_user'),
                 Entry(_('Database'), 'core:database', 'database', 'core.browse_database'),
+                # What the farm's server says of itself: the last backups, the disk, the jobs, the alarm worker (core/server.py).
+                Entry(_('Server'), 'core:server', 'cpu', 'core.view_serverline'),
                 # The platform owner's rules for the whole company: the correction window, second approvals, alarm escalation.
                 Entry(_('Platform settings'), 'core:platformsettings_list', 'settings', 'core.view_platformsettings'),
                 # The fish already on the farm when it started using the platform, registered by the platform owner.

@@ -38,6 +38,16 @@ REVOKE INSERT, UPDATE, DELETE ON alarm_unmirrored_events FROM balik_app;
 -- The repairs of those queues (alarms 0027): the app writes one, whose trigger repairs the queues as their owner, and
 -- never changes or removes one: they are the history of what passed the triggers by.
 REVOKE UPDATE, DELETE ON alarm_queue_repairs FROM balik_app;
+-- What the server's heartbeat found last (core 0043, the Server page) is written by the heartbeat alone, which signs in as
+-- the backup role: that role writes this one table and no other, never the moment of a line (the database's own), and
+-- the app only reads it, so no page or script can make a server look well. The role is there on every farm (roles.sql);
+-- where the tests run this file it may not be, and check-roles.sh proves the right on a farm.
+REVOKE INSERT, UPDATE, DELETE ON core_server_lines FROM balik_app;
+DO $$ BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'balik_backup') THEN
+        GRANT DELETE, INSERT (name, state, moment, amount) ON core_server_lines TO balik_backup;
+    END IF;
+END $$;
 -- No temporary tables for the app (roles.sql; a farm made before it was granted TEMPORARY, taken back here): no code
 -- makes one, and a trigger of its own on one could hand a SECURITY DEFINER trigger function a table of its choosing
 -- (core.operations.DefinerTrigger, which also takes each such function's EXECUTE from PUBLIC).
@@ -45,6 +55,5 @@ DO $$ BEGIN
     EXECUTE 'REVOKE TEMPORARY ON DATABASE ' || quote_ident(current_database()) || ' FROM balik_app';
 END $$;
 -- The app role's transaction limits (idle in a transaction 5 minutes, a transaction an hour: review 3 of
--- production-plan, M1) are role settings, which only a superuser may give another role: they are in roles.sql, and a
--- farm made before them runs those two ALTER ROLE lines once as postgres (docs/ops/database-roles.md). This step runs as
--- the owner and cannot; check-roles.sh fails on a farm without them.
+-- production-plan, M1) are role settings, which only a superuser may give another role: limits.sql, run by roles.sql and
+-- by every upgrade (scripts/upgrade.sh). This step runs as the owner and cannot; check-roles.sh fails on a farm without them.

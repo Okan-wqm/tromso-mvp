@@ -7789,8 +7789,36 @@ The rules the platform owner (the customer the platform is given to) sets for th
     would turn the warning off without a word).
   - **Sensors**: how many of its expected intervals a device may miss before it is offline (1 to 100, 3;
     `device_offline_intervals`, `sensors/read.py`).
+- **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
+  `core/server.py`): Server page.
 
 The page lists every setting the form has (`core.readable`), so a new one is on it the day it is on the form.
+
+## Server page (Company › Administration, `/administration/server/`)
+
+What the farm's server says of itself, for the person at the farm who answers for the platform and does not sign in to the
+server: when it was last heard, the last backup, the last copy off the server, the last backup that was restored and
+counted, how full the disk is, and every check of its heartbeat with what it means for the farm when it is not in order (the
+services, the scheduled jobs, the alarm worker, the certificates, an upgrade left half done). `core/server.py`, one
+server-drawn body for both looks (`templates/core/_server.html`), asked for again every minute while the page is in view. An
+access area of its own (**Server**, Read only): whoever a role gives it, nobody by default but the platform admin.
+
+- **One set of checks.** The page checks nothing. The server's heartbeat (`deploy/scripts/heartbeat.sh`, every five minutes,
+  docs/ops/monitoring.md) judges, tells its outside monitor, and writes each check's name and state to `core_server_lines`
+  (`core.models.ServerLine`), the rows of the run before replaced in one transaction. The page is no monitor: a server that is down shows
+  no page, and the outside monitor calls somebody.
+- **A silent server is not known.** With no word for longer than **The server is silent after (minutes)** (Platform settings ›
+  Server, 10 to 1440, 20 until the owner sets another: four runs missed in a row; `core.platform.server_silent_minutes()`)
+  the page says so, how long, and that how the server is now is not known: every check and every figure reads "Not known",
+  with what it said last named as that. A word dated ahead of the clock counts as silent too (`core.elapsed.since`), and a
+  server never heard is said as that. A run by hand (`heartbeat.sh --say`) writes nothing, so it cannot make a stopped timer
+  look alive.
+- **Never a line's words.** The heartbeat's own lines may name the server's folders, addresses and devices; they stay on the
+  server and with its monitor. What the page says of a check is its own words (`core.server.CHECKS`), true of every way the
+  check fails, "could not be asked" included. A check without words here fails `core/tests_server_page.py`.
+- **One role writes the table.** The heartbeat signs in as the database's backup role, which may replace these rows and
+  write nothing else, and not date them (`said_at` is the database's own clock). The app may only read them, so no page or
+  script can make a server look well (`deploy/db/sql/grants.sql`; `check-roles.sh` tries it on a farm).
 
 ## Roles and users
 
@@ -7816,7 +7844,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
-  right) and Activity log (read).
+  right), Activity log (read) and Server (read).
   A new tab appears in the matrix by
   adding its line there. The matrix groups the areas where the menu puts their pages (e.g.
   `Production · Setup · Facility structure`); the grouping is not written a second time. Roles and
@@ -10225,6 +10253,7 @@ runs the server:
 | `/knowledge/entries/new/?document=<id>` | A new entry whose source is that document |
 | `/knowledge/entries/<id>/review/` | Marks an entry reviewed, or takes it back to draft (POST) |
 | `/activity/` | Activity log |
+| `/administration/server/` | Administration › Server: what the farm's server said of itself last, and how long ago; `now/` its body again, for the poll |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
 | `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
@@ -10288,6 +10317,7 @@ runs the server:
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
 | `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
 | `core/dbgrid.py`, `core/dbview.py`, `templates/core/database/` | The viewer's grid (search, filters, sort, cells, export) and its three pages |
+| `core/server.py`, `templates/core/server.html`, `templates/core/_server.html` | The Server page: the heartbeat's last word (`core_server_lines`), its age, and what each check means (README, Server page) |
 | `core/softdelete.py` | The delete plan: what deleting a record does to the records that point at it |
 | `core/crud.py`, `templates/crud/`, `templates/modal_base.html`, `frontend/components.ts` | One format for every tab: list, form, delete, dialog, permissions, audit |
 | `core/navigation.py`, `config/navigation.py`, `core/middleware.py` | The menu as data: panels (workspaces) with main headings, groups and entries, filtered by permission; the panel in use is remembered; where a page sits (`place`) for the role matrix and page headings |

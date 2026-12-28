@@ -1,0 +1,10 @@
+{% extends base_template %}
+{% load i18n %}
+{% comment %} Company › Administration › Server (core.server): what the farm's server said of itself last, drawn by the server in
+   both looks and drawn again while the page is in view (frontend/poll.ts). {% endcomment %}
+{% block title %}{{ title }}{% endblock %}
+{% block eyebrow %}{{ eyebrow }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<div data-poll="{% url 'core:server_now' %}" data-poll-every="{{ poll_seconds }}" data-poll-stale-after="1">{% include "core/_server.html" %}</div>
+{% endblock %}

@@ -16,7 +16,8 @@ from core import access, database, dbgrid, navigation, softdelete
 from core.audit import message
 from core.models import AuditLog, Profile
 
-from ..models import ProductionDepartment, Site, System, Tank
+from .. import withdrawal_gate as gate
+from ..models import ProductionDepartment, SamplingPoint, Site, System, Tank
 from ..models.tank import NEEDS_FISH, STARTING_STATUSES, TRANSITIONS
 from ..stock import services
 from .helpers import always_in, leave_without_site, role, stock_fish
@@ -412,6 +413,34 @@ class MeasureValidationTests(TankTestCase):
         self.assertEqual((tank.surface_area_m2, tank.cage_type, tank.length), (None, '', None))
 
 
+class ShallowerTests(TankTestCase):
+    """FAC-7 through the unit's page, for each kind: each has other depths (a pond its deepest point, a cage how deep it is
+    lowered), and the stored ones are read for every one of them."""
+
+    # kind -> what is posted: (as made, shallower, how deep the point is that is then too deep)
+    DEPTHS = {'tank': ({'depth': '3'}, {'depth': '2'}, '2.5'),
+              'pond': ({'depth': '1.5', 'max_depth': '3'}, {'depth': '1.5', 'max_depth': '2'}, '2.5'),
+              'cage': ({'cage_type': 'submersible', 'depth': '20', 'max_submersion_depth': '30'},
+                       {'cage_type': 'submersible', 'depth': '20', 'max_submersion_depth': '10'}, '25')}
+
+    def test_a_unit_of_each_kind_is_made_shallower_unless_an_active_point_is_deeper(self):
+        for number, (kind, (made, shallower, below)) in enumerate(self.DEPTHS.items(), 1):
+            with self.subTest(kind=kind):
+                department = self.sea if kind == 'cage' else self.hall
+                data = unit_data(department, kind, name=f'Unit {number}', code=f'U-{number}', **made)
+                self.post(data)
+                unit = Tank.objects.get(code=f'U-{number}')
+                point = SamplingPoint.objects.create(unit=unit, name='Deep', kind='depth', depth_m=Decimal(below))
+                errors = self.errors({**data, **shallower, 'version': '1'}, unit)
+                self.assertEqual(list(errors), ['depth'])
+                self.assertIn('Its sampling points are deeper: Deep (', errors['depth'][0])
+                point.soft_delete(self.user)
+                self.post({**data, **shallower, 'version': '1'}, unit)
+                unit.refresh_from_db()
+                deepest = max(Decimal(value) for name, value in shallower.items() if 'depth' in name)
+                self.assertEqual((unit.version, unit.deepest()), (2, deepest))
+
+
 class DraftTests(TankTestCase):
     """The kind, the shape, the pond type and the cage type render the form again (TabbedForm.refresh_on)."""
 
@@ -764,7 +793,7 @@ class TankDeletePlanTests(TankTestCase):
         self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived, holds_fish['en']])
         # moved out, their water of the days before is read from it still (FAC-1); with fish that never were in it, it can go
         Tank.objects.filter(pk=unit.pk).update(system=None)
-        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived, lived])       # the nested one's too
+        self.assertEqual(softdelete.plan_delete(self.ras).blockers, [lived])       # the nested one's too, said once
         always_in(None, unit)
         self.assertTrue(softdelete.plan_delete(self.ras).can_delete)
 
@@ -822,7 +851,8 @@ class TankDeletePlanTests(TankTestCase):
             notes = softdelete.restore(System.all_objects.get(pk=self.ras.pk), self.user)
         stored, write, units = weighed.call_args.args
         self.assertEqual((stored.pk, units), (unit.pk, [unit.pk]))
-        with transaction.atomic():                                     # what is weighed is the unit back in the loop
+        # what is weighed is the unit back in the loop, as though it had not left it (`weighed` opens the gate itself)
+        with transaction.atomic(), gate.opened('test: the write weighed'):
             write()
             self.assertEqual(Tank.objects.get(pk=unit.pk).system, self.ras)
             transaction.set_rollback(True)

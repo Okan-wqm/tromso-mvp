@@ -180,6 +180,14 @@ KIND_FIELDS = (
 # The fields the volume is calculated from: they cannot change while fish are in the unit.
 VOLUME_FIELDS = ('shape', 'diameter', 'length', 'width', 'stated_volume_m3', 'depth', 'water_depth',
                  'surface_area_m2')
+# The measures that say how far down the water goes: a sampling point is no deeper than the greatest of them.
+DEPTHS = ('depth', 'max_depth', 'max_submersion_depth')
+
+
+def deepest_of(measures):
+    """The greatest of the DEPTHS in `measures`, in m; None while none is given."""
+    return max((measures[name] for name in DEPTHS if measures[name] is not None), default=None)
+
 
 # The status machine, as the source has it (tank-status.policy.ts): from each status, the ones a unit
 # can move to. Harvesting, cleaning and quarantine follow from an earlier status, so a new unit starts
@@ -569,7 +577,7 @@ class Tank(CodedMixin, AuditedModel):
         if self._state.adding:
             return None
         return type(self).all_objects.filter(pk=self.pk).values(
-            'status', 'status_reason', 'system_id', *VOLUME_FIELDS).first()
+            'status', 'status_reason', 'system_id', *{*VOLUME_FIELDS, *DEPTHS}).first()
 
     def status_blocker(self, status):
         """Why the unit cannot be given `status` now, for its fish; None when it can."""
@@ -658,8 +666,7 @@ class Tank(CodedMixin, AuditedModel):
 
     def deepest(self):
         """How far down its water can be sampled, in m: the greatest of the depths it has; None while it has none."""
-        return max((depth for depth in (self.depth, self.max_depth, self.max_submersion_depth) if depth is not None),
-                   default=None)
+        return deepest_of({name: getattr(self, name) for name in DEPTHS})
 
     def _check_points(self, stored, errors):
         """A unit is not made shallower than an active depth point of it (FAC-7: saved, and the point could then not be
@@ -667,8 +674,7 @@ class Tank(CodedMixin, AuditedModel):
         deepest = self.deepest()
         if stored is None or deepest is None or 'depth' in errors:
             return
-        was = max(stored[name] for name in ('depth', 'max_depth', 'max_submersion_depth') if stored[name] is not None)
-        if deepest >= was:
+        if deepest >= deepest_of(stored):
             return
         points = list(self.sampling_points.filter(is_active=True, depth_m__gt=deepest).order_by('depth_m', 'name'))
         if points:

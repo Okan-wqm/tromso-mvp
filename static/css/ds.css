@@ -912,4 +912,12 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
    sheet: every control's size, in both looks. */
 @media (pointer: coarse) {
   :is([data-ui="next"] .content, .content, .modal) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: var(--fs-body-coarse); }
+
+  /* A link that stands by itself (a row's title, a plate's link, the way back, a message's bin) was 18 to 22 px high for a
+     thumb: it reaches over the room round it, and its line stands where it stood. */
+  .content :is(.ui-cell-strong > a, td > a:first-child, th > a:first-child, td > span > a:first-child, p > a:only-child, .ui-list-main > span > a:first-child, .ui-plate-link, .ui-plate-body > a:only-of-type, .op-void, .chat-back, .chat-more > a, .msg-delete):not(.ui-btn, .button, .icon-button) {
+    padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3));
+  }
+  .content .msg-delete { padding-right: var(--space-3); margin-right: calc(-1 * var(--space-3)); }
+  .content summary { padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3)); }
 }

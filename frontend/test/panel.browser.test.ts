@@ -33,7 +33,8 @@ function panel(look: Look, key: string): string {
 function content(look: Look, url: URL): string {
   const picked = url.searchParams.get('task');
   const rows = Array.from({ length: 40 }, (_, index) => String((index + 1) * 11)).map((key) => `<tr><th scope="row"><span class="ui-cell-strong"><a id="row-${key}" href="/?view=open&amp;task=${key}">Task ${key}</a></span></th><td><a class="op-void" href="/void/${key}/">Void</a></td></tr>`).join('');
-  const list = `<table class="data-table"><tbody>${rows}</tbody></table>`;
+  const list = `<table class="data-table"><tbody>${rows}</tbody></table>
+<p><a class="alone" href="/plan/">The harvest plan</a></p><div class="ui-list-main"><span><a class="alone" href="/entry/">An entry</a></span></div>`;
   const late = url.searchParams.has('late');         // the rows an island draws, after the page
   return `<h1>Tasks</h1>${url.searchParams.has('said') ? '<p class="flash flash-success" role="status">Saved.</p>' : ''}
 <div id="rows">${late ? '' : list}</div>${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked) : ''}`;
@@ -162,5 +163,24 @@ test('closed, the phone\'s menu takes no focus; open, it has it', { skip: skipWi
     assert.equal(await tab.evaluate(() => document.activeElement?.hasAttribute('data-nav-open')), true, look);
     await tab.waitForFunction(() => getComputedStyle(document.querySelector('.rail') as Element).visibility === 'hidden');
     await tab.close();
+  });
+});
+
+test('a link that stands by itself is 24 px high for a thumb, and its line stands where it stood', { skip: skipWithout(BROWSERS) }, async () => {
+  await each(async (look, origin, browser) => {
+    const heights: Record<string, number[]> = {};
+    for (const touch of [true, false]) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
+      const tab = await context.newPage();
+      await tab.goto(`${origin}/`);
+      heights[String(touch)] = await tab.evaluate(() => [...document.querySelectorAll('tbody tr')].map((row) => Math.round(row.getBoundingClientRect().height)));
+      if (touch) {
+        const small = await tab.evaluate(() => [...document.querySelectorAll('.ui-cell-strong > a, .op-void, .alone')]
+          .map((link) => [link.textContent, link.getBoundingClientRect().height] as const).filter(([, height]) => height < 24));
+        assert.deepEqual(small, [], look);
+      }
+      await context.close();
+    }
+    assert.deepEqual(heights['true'], heights['false'], `${look}: the rows are as high as before`);
   });
 });

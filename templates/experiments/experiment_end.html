@@ -19,8 +19,8 @@
       {% for field in form.visible_fields %}{% include "registration/_field.html" %}{% endfor %}
     </div>
     <div class="form-actions">
-      <a class="button button-ghost" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
-      <button type="submit" class="button button-inline">{{ heading_text }}</button>
+      <a class="ui-btn" href="{{ back_url }}" data-modal-close>{% trans "Cancel" %}</a>
+      <button type="submit" class="ui-btn" data-variant="primary">{{ heading_text }}</button>
     </div>
   </form>
   {% endif %}

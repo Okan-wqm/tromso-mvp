@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from core import listprops as L, navigation
 from core.crud import Mount, Resource
 from core.dates import read_day
+from core.find import matching
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
@@ -77,8 +78,8 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
 
     @classmethod
     def search(cls, objects, query):
-        return objects.filter(Q(employee__employee_number__icontains=query) | Q(employee__first_name__icontains=query)
-                              | Q(employee__last_name__icontains=query) | Q(employee__user__username__icontains=query))
+        return objects.filter(matching(query, 'employee__employee_number', 'employee__first_name', 'employee__last_name',
+                                       'employee__user__username'))
 
     @classmethod
     def filter_list(cls, request, objects):

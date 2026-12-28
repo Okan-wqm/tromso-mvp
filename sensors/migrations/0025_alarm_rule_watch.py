@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('sensors', '0023_conversion_sizes'),
+        ('sensors', '0024_broker_user_once'),
     ]
 
     operations = [

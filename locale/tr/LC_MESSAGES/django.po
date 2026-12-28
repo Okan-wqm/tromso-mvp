@@ -1335,6 +1335,10 @@ msgid "%(kind)s form sections"
 msgstr "%(kind)s formu bölümleri"
 
 #, python-format
+msgid "%(kind)s is not reported under “%(category)s”."
+msgstr "%(kind)s, “%(category)s” altında bildirilmez."
+
+#, python-format
 msgid "%(kind)s “%(record)s” is deleted: its %(field)s is not put back."
 msgstr "%(kind)s “%(record)s” silinmiş: %(field)s geri konmaz."
 
@@ -1591,6 +1595,18 @@ msgstr "%(name)s için e-posta adresi yok: önce bir adres ekleyin."
 msgid "%(name)s is inactive: an inactive person cannot sign in."
 msgstr "%(name)s pasif: pasif bir kişi giriş yapamaz."
 
+#, python-format
+msgid "%(name)s is this name already: capital and small letters make no other name."
+msgstr "%(name)s zaten bu ad: büyük ve küçük harf başka bir ad yapmaz."
+
+#, python-format
+msgid "%(name)s per day"
+msgstr "Gün gün %(name)s"
+
+#, python-format
+msgid "%(name)s per day, scrolls sideways"
+msgstr "Gün gün %(name)s, yana kayar"
+
 #. Translators: %(name)s is the kind of record, capitalised (e.g. Site); %(object)s is the
 #. record; %(reasons)s are sentences saying what is in the way.
 #, python-format
@@ -1689,6 +1705,14 @@ msgstr "%(person)s %(day)s tarihinde ayrıldı."
 #, python-format
 msgid "%(person)s, %(day)s: %(what)s"
 msgstr "%(person)s, %(day)s: %(what)s"
+
+#, python-format
+msgid "%(place)s, %(low)s"
+msgstr "%(place)s, %(low)s"
+
+#, python-format
+msgid "%(place)s, %(low)s to %(high)s"
+msgstr "%(place)s, %(low)s ile %(high)s arası"
 
 #, python-format
 msgid "%(planned)s planned"
@@ -2364,6 +2388,10 @@ msgid "%(volume)s m³"
 msgstr "%(volume)s m³"
 
 #, python-format
+msgid "%(weighed)s not for food"
+msgstr "%(weighed)s gıda için değil"
+
+#, python-format
 msgid "%(weighed)s round weight, %(book)s in the book"
 msgstr "%(weighed)s canlı ağırlık, kayıtta %(book)s"
 
@@ -2986,6 +3014,13 @@ msgstr "Şu kadar alarmdan sel sayılır"
 
 msgid "A flow can be stated for an inlet or an outlet only."
 msgstr "Debi yalnızca bir giriş veya çıkış için belirtilebilir."
+
+msgid ""
+"A gateway signs in to the broker with this name (a sensor credential has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"Bir ağ geçidi broker’a bu adla giriş yapıyor (bir sensör kimlik bilgisi bu adı kullanıyor): "
+"broker ikisinden birini reddederdi. Başka bir ad seçin."
 
 msgid ""
 "A group has fewer than two replicates: its variation within the group cannot be told from the "
@@ -3835,6 +3870,17 @@ msgstr "Aşılama bir aşıyla yapılır."
 msgid "A vaccine is given as a vaccination, and a vaccination with a vaccine."
 msgstr "Aşı aşılama olarak verilir, aşılama da aşıyla."
 
+#, python-format
+msgid ""
+"A value is fresh for %(seconds)s seconds only, and this device’s next one may come after "
+"%(enough)s: values that arrive in time will show as “no recent data”, and an alarm on it will "
+"come and go. More heartbeats (3 is the usual) or a longer heartbeat avoid it."
+msgstr ""
+"Bir değer yalnızca %(seconds)s saniye taze kalıyor, bu cihazın bir sonraki değeri ise %(enough)s "
+"saniye sonra gelebilir: zamanında gelen değerler “güncel veri yok” diye görünür ve buna bağlı bir"
+" alarm gelip gider. Daha çok kalp atışı (olağanı 3) veya daha uzun bir kalp atışı aralığı bunu "
+"önler."
+
 msgid ""
 "A value is fresh while both its own time on the device and its arrival here are no older than its"
 " channel’s own number of heartbeats (3 unless the channel is set otherwise). A stale value is not"
@@ -3872,6 +3918,14 @@ msgid ""
 msgstr ""
 "Broker’da ya da burada veritabanı için beklemiş, kendi zamanı olmayan bir değer eskidir: şimdi "
 "geldi, ama ne zaman ölçüldüğünü kimse bilmiyor."
+
+#, python-format
+msgid ""
+"A value will count as fresh for %(new)s (until now %(old)s): for that long after the last value "
+"nothing says “no recent data” and no alarm tells that new ones stopped."
+msgstr ""
+"Bir değer %(new)s boyunca taze sayılacak (şimdiye kadar %(old)s): son değerden sonra bu süre "
+"boyunca hiçbir yerde “güncel veri yok” yazmaz ve yenilerinin kesildiğini hiçbir alarm bildirmez."
 
 msgid "A warning or a critical value raises an alarm (Company › Alarms)."
 msgstr "Uyarı ya da kritik bir değer alarm açar (Şirket › Alarmlar)."
@@ -4206,6 +4260,15 @@ msgstr ""
 msgid "After this count"
 msgstr "Bu sayımdan sonra"
 
+msgid ""
+"After this many wrong passwords for one username the next try has to wait. A browser the person "
+"has signed in on before counts its own tries, so nobody else can keep them out of it. 1 to 20; 5 "
+"until you set another."
+msgstr ""
+"Bir kullanıcı adı için bu kadar yanlış paroladan sonra bir sonraki deneme bekletilir. Kişinin "
+"daha önce oturum açtığı tarayıcı kendi denemelerini sayar; böylece başka kimse onu o tarayıcının "
+"dışında bırakamaz. 1–20; siz değiştirene kadar 5."
+
 msgid "Against its limits"
 msgstr "Sınırlara göre"
 
@@ -4338,6 +4401,9 @@ msgstr "Tüm partiler"
 
 msgid "All categories"
 msgstr "Tüm kategoriler"
+
+msgid "All causes"
+msgstr "Tüm nedenler"
 
 msgid "All conversations"
 msgstr "Tüm konuşmalar"
@@ -5014,6 +5080,9 @@ msgstr "Azot olarak. NO₃⁻ okuyan bir kit: 4,43'e bölün."
 msgid "As the SPC names it, e.g. azamethiphos."
 msgstr "KÜB’deki adıyla, örn. azametifos."
 
+msgid "As the authority writes it, e.g. “Infeksjonssykdommer”."
+msgstr "Kurumun yazdığı gibi, örneğin “Infeksjonssykdommer”."
+
 msgid "As the board"
 msgstr "Pano gibi"
 
@@ -5045,6 +5114,9 @@ msgstr "Soruldu"
 
 msgid "Asked by"
 msgstr "Soran"
+
+msgid "Asked for by"
+msgstr "İsteyen"
 
 msgid "Asked of"
 msgstr "Sorulan kurum"
@@ -5393,6 +5465,9 @@ msgstr "Bu sayımdan önce"
 msgid "Begun at"
 msgstr "Başlangıç"
 
+msgid "Being sent"
+msgstr "Gönderiliyor"
+
 msgid "Below"
 msgstr "Altında"
 
@@ -5582,6 +5657,9 @@ msgstr "Bu tedavi için getirildi"
 
 msgid "Brought; supplier not recorded"
 msgstr "Getirildi; tedarikçi kaydedilmedi"
+
+msgid "Browser"
+msgstr "Tarayıcı"
 
 msgid "Browser default"
 msgstr "Tarayıcı varsayılanı"
@@ -5930,6 +6008,12 @@ msgctxt "mortality"
 msgid "Cause"
 msgstr "Ölüm nedeni"
 
+msgid "Causes of loss"
+msgstr "Kayıp nedenleri"
+
+msgid "Causes reported under it"
+msgstr "Bunun altında bildirilen nedenler"
+
 msgid "Centrifugal pump"
 msgstr "Santrifüj pompa"
 
@@ -5941,6 +6025,10 @@ msgstr "Son günü değiştir"
 
 msgid "Changed"
 msgstr "Değiştirildi"
+
+#, python-format
+msgid "Changed by the person %(when)s."
+msgstr "Kişinin kendisi değiştirdi: %(when)s."
 
 msgid "Changes"
 msgstr "Değişiklikler"
@@ -6729,6 +6817,13 @@ msgstr "Sayı düzeltildi"
 msgid "Count adjustment"
 msgstr "Sayı düzeltmesi"
 
+msgid ""
+"Count adjustments are in the days’ fish but in no loss: the authority names no category for fish "
+"found missing or found by a count (question T2)."
+msgstr ""
+"Sayı düzeltmeleri günlerin balık sayısındadır ama hiçbir kayıpta değildir: kurum, sayımda eksik "
+"çıkan ya da bulunan balık için bir kategori belirtmiyor (soru T2)."
+
 #, python-format
 msgid "Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s."
 msgstr "Sayım düzeltildi: %(unit)s içinde %(batch)s partisinden %(count)s balık daha az."
@@ -7046,6 +7141,14 @@ msgstr ""
 "Yeterlilik: sahadaki eldeki stok, son 7 günde orada günde verilen kiloya bölünür; yem orada ilk "
 "kez daha sonra verildiyse o günden bu yana verilene bölünür."
 
+#, python-format
+msgid ""
+"Days of the month with an old average weight of %(batch)s in unit %(unit)s: %(days)d. It was last"
+" measured on %(date)s and cannot be projected from its feeding."
+msgstr ""
+"Ay içinde %(batch)s partisinin %(unit)s biriminde ortalama ağırlığının eski olduğu gün sayısı: "
+"%(days)d. En son %(date)s tarihinde ölçüldü ve yemlemesinden tahmin edilemiyor."
+
 msgid "Days planned in one go on the shift schedule"
 msgstr "Vardiya planında bir seferde planlanan gün sayısı"
 
@@ -7135,6 +7238,9 @@ msgstr ""
 
 msgid "Deffeyes chart, drawn"
 msgstr "Deffeyes grafiği, çizilmiş"
+
+msgid "Deficiency disease"
+msgstr "Eksiklik hastalığı"
 
 msgid "Definition"
 msgstr "Tanım"
@@ -7379,6 +7485,9 @@ msgstr "Çap (m)"
 msgid "Died"
 msgstr "Öldü"
 
+msgid "Died by themselves (dødelighet)"
+msgstr "Kendiliğinden öldü (dødelighet)"
+
 msgid "Diesel"
 msgstr "Dizel"
 
@@ -7411,6 +7520,9 @@ msgstr "Devre dışı"
 
 msgid "Discard the draft"
 msgstr "Taslağı at"
+
+msgid "Discarded"
+msgstr "Iskartaya çıkarıldı"
 
 msgid "Discontinued"
 msgstr "Üretimden kaldırıldı"
@@ -7534,6 +7646,10 @@ msgstr "Taslak: hazırlanıyor. Etkin: atanabilir. Emekli: okunduğu günler iç
 
 msgid "Draw"
 msgstr "Çiz"
+
+#, python-format
+msgid "Drawn: %(drawn)s. Also measured, not drawn: %(others)s."
+msgstr "Çizilen: %(drawn)s. Ayrıca ölçülen, çizilmeyen: %(others)s."
 
 msgid "Drum diameter"
 msgstr "Tambur çapı"
@@ -7780,6 +7896,9 @@ msgstr "Birimi düzenle"
 msgid "Efficiency"
 msgstr "Verim"
 
+msgid "Egg or fry mortality"
+msgstr "Yumurta veya yavru ölümü"
+
 msgid "Eggs"
 msgstr "Yumurta"
 
@@ -7797,6 +7916,9 @@ msgstr "Zayıflamış"
 
 msgid "Email"
 msgstr "E-posta"
+
+msgid "Emails about the password"
+msgstr "Parola e-postaları"
 
 msgid "Emamectin benzoate"
 msgstr "Emamektin benzoat"
@@ -7834,6 +7956,9 @@ msgstr "Boş: sahanın her departmanı. Departman sahada olmalıdır."
 
 msgid "Empty: from now."
 msgstr "Boş: şimdiden itibaren."
+
+msgid "Empty: not placed. A month with a loss of this cause is then not ready to file."
+msgstr "Boş: yerleştirilmemiş. Bu nedenle kayıp olan bir ay o zaman bildirime hazır değildir."
 
 msgid "Empty: the alarms of every site."
 msgstr "Boş: her sahanın alarmları."
@@ -7986,6 +8111,9 @@ msgstr "%(date)s: %(unit)s biriminden %(fish)d balığın kaçışı"
 #, python-format
 msgid "Escape recorded: %(count)s fish of %(batch)s from %(unit)s."
 msgstr "Kaçış kaydedildi: %(unit)s biriminden %(batch)s partisinden %(count)s balık."
+
+msgid "Escaped (rømming)"
+msgstr "Kaçtı (rømming)"
 
 msgid "Established"
 msgstr "Kuruluş tarihi"
@@ -8408,6 +8536,9 @@ msgstr "Faktörler"
 
 msgid "Failed"
 msgstr "Başarısız"
+
+msgid "Failed adaptation"
+msgstr "Uyum sağlayamama"
 
 msgid "Failed steps of the last pass"
 msgstr "Son turda başarısız olan adımlar"
@@ -8871,8 +9002,14 @@ msgstr "Birimde balık var, bu yüzden %(status)s olamaz: önce balıkları taş
 msgid "Fish arriving"
 msgstr "Gelen balık"
 
+msgid "Fish at the day’s end"
+msgstr "Gün sonundaki balık"
+
 msgid "Fish at the month’s end"
 msgstr "Ay sonundaki balık"
+
+msgid "Fish by species and year class"
+msgstr "Türe ve yıl sınıfına göre balık"
 
 msgid "Fish dead"
 msgstr "Ölü balık"
@@ -9309,6 +9446,29 @@ msgstr "1 saniye ile 1 gün (86400 saniye) arası."
 msgid "From 5 to 600 seconds."
 msgstr "5 ile 600 saniye arası."
 
+msgid ""
+"From Fiskeridirektoratet’s list of loss categories (tapskategorier), which its reporting "
+"interface gives only to a system with a Maskinporten login. Leave it empty until you have the "
+"list: nothing here guesses a code."
+msgstr ""
+"Fiskeridirektoratet’in kayıp kategorileri (tapskategorier) listesinden; raporlama arayüzü bu "
+"listeyi yalnızca Maskinporten girişi olan bir sisteme verir. Liste elinizde olana kadar boş "
+"bırakın: burada hiçbir şey kod tahmin etmez."
+
+msgid ""
+"From January 2027 every loss is reported to Fiskeridirektoratet per day, under one of its "
+"categories (Mattilsynet, “Nye krav til rapportering av tap i oppdrett fra januar 2027”)."
+msgstr ""
+"Ocak 2027’den itibaren her kayıp, kategorilerinden biri altında gün gün Fiskeridirektoratet’e "
+"bildirilir (Mattilsynet, “Nye krav til rapportering av tap i oppdrett fra januar 2027”)."
+
+msgid ""
+"From January 2027 every loss is reported to Fiskeridirektoratet with its cause: choose the one "
+"you know."
+msgstr ""
+"Ocak 2027’den itibaren her kayıp nedeniyle birlikte Fiskeridirektoratet’e bildirilir: bildiğiniz "
+"nedeni seçin."
+
 msgid "From a blocked or suspended supplier, accepted"
 msgstr "Engellenmiş ya da askıdaki tedarikçiden, onaylandı"
 
@@ -9317,6 +9477,9 @@ msgstr "Bir saturometreden (toplam çözünmüş gaz)."
 
 msgid "From and to"
 msgstr "Başlangıç ve bitiş"
+
+msgid "From another point, the backup or the system’s channel"
+msgstr "Başka bir noktadan, yedekten veya sistemin kanalından"
 
 msgid "From end to end; each end is a half circle as wide as the tank."
 msgstr "Uçtan uca; her uç, tank genişliğinde bir yarım dairedir."
@@ -9761,6 +9924,12 @@ msgstr "Olduğu gün"
 msgid "Hardness (mg/L)"
 msgstr "Sertlik (mg/L)"
 
+msgid "Harmed by handling or a treatment"
+msgstr "Elleçlemeden veya tedaviden zarar görmüş"
+
+msgid "Harmed by the environment"
+msgstr "Ortamdan zarar görmüş"
+
 msgid "Harvest"
 msgstr "Hasat"
 
@@ -9807,8 +9976,27 @@ msgctxt "page"
 msgid "Harvested"
 msgstr "Hasat edilenler"
 
+#, python-format
+msgid ""
+"Harvested from %(units)s (%(days)s): %(fish)d fish that did not go to food, and the harvest does "
+"not say why: void it and record it again with the reason."
+msgstr ""
+"%(units)s biriminden hasat edilen (%(days)s): gıdaya gitmeyen %(fish)d balık; hasat nedenini "
+"söylemiyor: iptal edin ve nedeniyle yeniden kaydedin."
+
+#, python-format
+msgid ""
+"Harvested in the month and then destroyed or sent to ensilage: %(fish)d fish. They are reported "
+"as lost, not as harvested (question T3)."
+msgstr ""
+"Ay içinde hasat edilip sonra imha edilen ya da silaja gönderilen: %(fish)d balık. Hasat olarak "
+"değil, kayıp olarak bildirilirler (soru T3)."
+
 msgid "Harvested out"
 msgstr "Hasatla boşaltıldı"
+
+msgid "Harvested, not for food, no reason given"
+msgstr "Hasat edildi, gıda için değil, neden belirtilmemiş"
 
 msgid "Harvesting"
 msgstr "Hasat"
@@ -9864,6 +10052,9 @@ msgstr "Sağlıklı, somonlar işlenmeden önce"
 msgid "Healthy, no longer to be used"
 msgstr "Sağlıklı, artık kullanılmayacak"
 
+msgid "Healthy, to stop an infection spreading"
+msgstr "Sağlıklı, enfeksiyonun yayılmasını önlemek için"
+
 msgid "Heart and skeletal muscle inflammation (HSMI)"
 msgstr "Kalp ve iskelet kası iltihabı (HSMI)"
 
@@ -9894,6 +10085,9 @@ msgstr "Isıtma kapasitesi"
 
 msgid "Height"
 msgstr "Yükseklik"
+
+msgid "Held back after wrong passwords"
+msgstr "Yanlış parolalardan sonra bekletildi"
 
 #, python-format
 msgid ""
@@ -10090,6 +10284,15 @@ msgstr ""
 "Bunlar çiftliğin kendi kurallarıdır: başlangıç değerleri veterinerinizle kontrol edilmelidir."
 
 msgid ""
+"How long it is kept who signed in, was refused or signed out, and when (Users › the person › "
+"Sign-in). Older rows are deleted every day and do not come back. 30 to 1095; 365 until you set "
+"another."
+msgstr ""
+"Kimin ne zaman oturum açtığı, reddedildiği veya oturumu kapattığı bu kadar süre saklanır "
+"(Kullanıcılar › kişi › Oturum açma). Daha eski satırlar her gün silinir ve geri gelmez. 30–1095; "
+"siz değiştirene kadar 365."
+
+msgid ""
 "How long one probe reading stands for the water when no next one comes: its part of the daily "
 "mean. 60 to 3600 (an hour at most); 3600 until you set another. A closed day keeps the value it "
 "was closed with."
@@ -10112,6 +10315,13 @@ msgid ""
 msgstr ""
 "Alarm başlatılmadan önce, limiti aşan ilk değerden itibaren durumun ne kadar sürmesi gerektiği. "
 "0: hemen."
+
+msgid ""
+"How long the first wait is; each wrong password after it doubles the wait. The right password "
+"clears the count. 5 to 900; 30 until you set another."
+msgstr ""
+"İlk beklemenin süresi; sonraki her yanlış parola beklemeyi ikiye katlar. Doğru parola sayacı "
+"sıfırlar. 5–900; siz değiştirene kadar 30."
 
 msgid "How long the people notified at one level have to acknowledge before the next level is notified."
 msgstr ""
@@ -10460,6 +10670,9 @@ msgstr "Dizinler"
 msgid "Indexes, scrolls sideways"
 msgstr "Dizinler, yana kayar"
 
+msgid "Infectious disease"
+msgstr "Enfeksiyon hastalığı"
+
 msgid "Infectious haematopoietic necrosis (IHN)"
 msgstr "Enfeksiyöz hematopoietik nekroz (IHN)"
 
@@ -10480,6 +10693,9 @@ msgstr "Enjeksiyon"
 
 msgid "Injured"
 msgstr "Yaralı"
+
+msgid "Injury"
+msgstr "Yaralanma"
 
 msgid "Inlet"
 msgstr "Giriş"
@@ -10651,6 +10867,9 @@ msgstr "Hazır değil: %(problems)s"
 
 msgid "It is the source of a weighing that names none: it is kept."
 msgstr "Kaynak belirtmeyen tartımın kaynağıdır: saklanır."
+
+msgid "It may count as fresh for that long"
+msgstr "Bu kadar süre taze sayılabilir"
 
 #, python-format
 msgid "It operates %(count)d slaughter facility: keep “%(category)s” ticked."
@@ -10863,11 +11082,17 @@ msgstr "Saklanma başlangıcı"
 msgid "Key"
 msgstr "Anahtar"
 
+msgid "Killed (avliving)"
+msgstr "Öldürüldü (avliving)"
+
 msgid "Kind"
 msgstr "Tür"
 
 msgid "Kind of alarm"
 msgstr "Alarm türü"
+
+msgid "Kind of loss"
+msgstr "Kayıp türü"
 
 msgid "Kinds of report"
 msgstr "Rapor türleri"
@@ -11310,14 +11535,33 @@ msgstr "Boylam"
 msgid "Longitude is required for a sea cage."
 msgstr "Deniz kafesi için boylam zorunludur."
 
+msgid "Loss categories"
+msgstr "Kayıp kategorileri"
+
 msgid "Losses"
 msgstr "Kayıplar"
+
+msgid "Losses of the month by the authority’s category"
+msgstr "Kurumun kategorisine göre ayın kayıpları"
 
 msgid "Lost"
 msgstr "Kayıp"
 
+#, python-format
+msgid ""
+"Lost in %(units)s (%(days)s): %(fish)d fish with the cause “%(cause)s”, which has no category of "
+"the authority. Give the cause its category under Reports › Causes of loss, or correct the "
+"records."
+msgstr ""
+"%(units)s içinde kaybedilen (%(days)s): nedeni “%(cause)s” olan %(fish)d balık; bu nedenin "
+"kurumda bir kategorisi yok. Nedene kategorisini Raporlar › Kayıp nedenleri altında verin ya da "
+"kayıtları düzeltin."
+
 msgid "Lost since the installation"
 msgstr "Kurulumdan bu yana kaybolan"
+
+msgid "Lost, without a category"
+msgstr "Kayıp, kategorisiz"
 
 msgid "Lot"
 msgstr "Lot"
@@ -12109,6 +12353,9 @@ msgstr "Yeni parti"
 msgid "New channel"
 msgstr "Yeni kanal"
 
+msgid "New for the person"
+msgstr "Kişi için yeni"
+
 msgid "New last day"
 msgstr "Yeni son gün"
 
@@ -12211,6 +12458,9 @@ msgstr "Kalibrasyon yok: değerler cihazın gönderdiği gibi saklanır (birim d
 msgid "No cards yet. Use “Add unit” to add a row."
 msgstr "Henüz kart yok. Satır eklemek için “Birim ekle”yi kullanın."
 
+msgid "No category"
+msgstr "Kategori yok"
+
 msgid "No changes match these filters."
 msgstr "Bu filtrelerle eşleşen değişiklik yok."
 
@@ -12240,6 +12490,17 @@ msgstr "Denetim yok"
 
 msgid "No checklist."
 msgstr "Kontrol listesi yok."
+
+#, python-format
+msgid ""
+"No code of the authority is entered for: %(categories)s (Reports › Loss categories). The "
+"authority’s form names the category; its reporting interface needs the code."
+msgstr ""
+"Kurumun kodu şunlar için girilmemiş: %(categories)s (Raporlar › Kayıp kategorileri). Kurumun "
+"formu kategoriyi adıyla sorar; raporlama arayüzü kodu ister."
+
+msgid "No code yet"
+msgstr "Henüz kod yok"
 
 msgid "No contacts yet. Use “Add contact” to add a row."
 msgstr "Henüz kişi yok. Satır eklemek için “Kişi ekle” düğmesini kullanın."
@@ -12287,6 +12548,9 @@ msgstr "Diyagram yok: sensörün pH’ı NBS ölçeğine dönüştürülemiyor (
 
 msgid "No dosing advice"
 msgstr "Dozlama önerisi yok"
+
+msgid "No email was sent to this person."
+msgstr "Bu kişiye hiç e-posta gönderilmedi."
 
 msgid "No estimate of these fish today."
 msgstr "Bu balıklar için bugün tahmin yok."
@@ -12392,6 +12656,9 @@ msgid "No fish of %(batch)s are in %(unit)s on %(date)s: a recount corrects the 
 msgstr ""
 "%(date)s tarihinde %(unit)s içinde %(batch)s partisinden balık yok: yeniden sayım orada olan "
 "balıkları düzeltir."
+
+msgid "No fish were lost."
+msgstr "Hiç balık kaybedilmedi."
 
 msgid "No fish: nothing to dose."
 msgstr "Balık yok: dozlanacak bir şey yok."
@@ -12812,6 +13079,9 @@ msgstr ""
 msgid "Nobody else is placed in your department this week."
 msgstr "Bu hafta departmanınızda başka kimse yok."
 
+msgid "Nobody has tried to sign in with this account."
+msgstr "Bu hesapla oturum açmayı deneyen olmadı."
+
 msgid "Nobody is alerted: critical values are shown here, not sent."
 msgstr "Kimse uyarılmaz: kritik değerler burada gösterilir, gönderilmez."
 
@@ -12960,6 +13230,9 @@ msgstr "Zamanı gelmedi"
 msgid "Not filed: as the records give it now."
 msgstr "Sunulmadı: kayıtların şimdi verdiği gibi."
 
+msgid "Not for food (destroyed or ensilage)"
+msgstr "Gıda için değil (imha veya silaj)"
+
 msgid "Not found"
 msgstr "Bulunamadı"
 
@@ -13047,11 +13320,18 @@ msgstr "Henüz incelenmedi. Yapay zekâ ajanları yalnızca incelenmiş kayıtla
 msgid "Not said"
 msgstr "Belirtilmedi"
 
+msgid "Not saved"
+msgstr "Kaydedilmedi"
+
 msgid "Not saved; unverified"
 msgstr "Kaydedilmedi; doğrulanmadı"
 
 msgid "Not sent"
 msgstr "Gönderilmedi"
+
+#, python-format
+msgid "Not sent: %(reason)s"
+msgstr "Gönderilmedi: %(reason)s"
 
 msgid "Not set"
 msgstr "Girilmedi"
@@ -13199,6 +13479,9 @@ msgstr[1] ""
 "Bu balıklar için ölçülen hiçbir şey, varsayılan sıcaklıkla sayılan %(count)d günü sınırlamıyor: "
 "sayılan ilk günden %(days)d gün önce, %(from)s tarihinden boşlukların başına kadar onlar için "
 "hiçbir şey ölçülmedi."
+
+msgid "Nothing measured here yet"
+msgstr "Burada henüz ölçüm yok"
 
 msgid "Nothing needs attention"
 msgstr "Dikkat gerektiren bir şey yok"
@@ -13508,6 +13791,9 @@ msgstr "Kalem başına bir yeniden sipariş seviyesi."
 msgid "One reorder level per product."
 msgstr "Ürün başına bir yeniden sipariş seviyesi."
 
+msgid "One row per cause is made by the platform; it is changed, never added or deleted."
+msgstr "Platform her neden için bir satır oluşturur; değiştirilir, asla eklenmez ya da silinmez."
+
 msgid ""
 "One row per fish weight (g) with the water temperature (°C) expected then. Between two points the"
 " profile’s rule applies (smooth or a step); before the first point its temperature, after the "
@@ -13635,6 +13921,9 @@ msgstr "Yalnızca bitmiş günler geriye dönük doldurulabilir."
 msgid "Only deleted rows"
 msgstr "Yalnızca silinmiş satırlar"
 
+msgid "Only fish that do not go to food have a reason why."
+msgstr "Yalnızca gıdaya gitmeyen balıkların bir nedeni olur."
+
 msgid ""
 "Only for a filing through the reporting API: the id its answer gave. A correction of the report "
 "is sent to that id."
@@ -13648,6 +13937,13 @@ msgstr "Yalnızca hesabı olmayan kişi için."
 msgid "Only for another screen: its diagonal, between 10 and 150 inches."
 msgstr "Yalnızca başka bir ekran için: köşegeni, 10 ile 150 inç arasında."
 
+msgid ""
+"Only for fish destroyed or sent to ensilage: from January 2027 they are reported as a loss, with "
+"this cause."
+msgstr ""
+"Yalnızca imha edilen ya da silaja gönderilen balıklar için: Ocak 2027’den itibaren bu nedenle "
+"kayıp olarak bildirilirler."
+
 msgid "Only one contact can be the primary contact."
 msgstr "Yalnızca bir kişi birincil kişi olabilir."
 
@@ -13660,6 +13956,10 @@ msgstr "Yalnızca bir sistem birincil olabilir."
 
 msgid "Only suspected"
 msgstr "Yalnızca şüpheli"
+
+#, python-format
+msgid "Only the changes of %(record)s."
+msgstr "Yalnızca şu kaydın değişiklikleri: %(record)s."
 
 msgid "Only the cleaner-fish report says that no feed was given."
 msgstr "Yalnızca temizleyici balık raporu yem verilmediğini söyler."
@@ -13762,6 +14062,9 @@ msgstr "Büyük kartı genel görünümün yanında aç"
 
 msgid "Open the draft"
 msgstr "Taslağı aç"
+
+msgid "Open the page again"
+msgstr "Sayfayı yeniden aç"
 
 msgid "Open the record"
 msgstr "Kaydı aç"
@@ -14551,6 +14854,9 @@ msgstr "Noktalar"
 
 msgid "Points of equipment"
 msgstr "Ekipman noktaları"
+
+msgid "Poisoning"
+msgstr "Zehirlenme"
 
 msgid "Polyester (PET)"
 msgstr "Polyester (PET)"
@@ -15884,6 +16190,9 @@ msgstr ""
 msgid "Say why the time was entered by hand."
 msgstr "Saatin neden elle girildiğini belirtin."
 
+msgid "Say why they do not go to food: they are reported as a loss with its cause."
+msgstr "Neden gıdaya gitmediklerini belirtin: nedeniyle birlikte kayıp olarak bildirilirler."
+
 msgid "Say why when it is another reason, and only then."
 msgstr "Başka bir nedense nedenini yazın, yalnızca o zaman."
 
@@ -15968,6 +16277,9 @@ msgstr "Ara"
 msgid "Search %(plural)s"
 msgstr "Ara: %(plural)s"
 
+msgid "Search by category or reason"
+msgstr "Kategori veya gerekçeye göre ara"
+
 msgid "Search by channel or quantity"
 msgstr "Kanal veya parametreye göre ara"
 
@@ -16027,6 +16339,9 @@ msgstr "Ad, etken madde, ruhsat numarası veya üreticiyle ara"
 
 msgid "Search by name, username or email"
 msgstr "Ada, kullanıcı adına veya e-postaya göre ara"
+
+msgid "Search by name, words or code"
+msgstr "Ad, metin veya koda göre ara"
 
 msgid "Search by number, name or hypothesis"
 msgstr "Numara, ad veya hipoteze göre ara"
@@ -16299,6 +16614,10 @@ msgstr "Sensörlere genel bakış"
 msgid "Sent"
 msgstr "Gönderildi"
 
+#, python-format
+msgid "Sent %(when)s"
+msgstr "Gönderildi: %(when)s"
+
 msgid "Sent at"
 msgstr "Gönderilme zamanı"
 
@@ -16496,8 +16815,26 @@ msgstr "Giriş yap"
 msgid "Sign out"
 msgstr "Çıkış yap"
 
+msgid "Sign-in"
+msgstr "Oturum açma"
+
+msgid "Sign-ins"
+msgstr "Oturum açmalar"
+
+msgid "Sign-ins are kept for (days)"
+msgstr "Oturum açma kayıtları saklanır (gün)"
+
+msgid "Signed in"
+msgstr "Oturum açıldı"
+
+msgid "Signed out"
+msgstr "Oturum kapatıldı"
+
 msgid "Signed out, or no longer available"
 msgstr "Oturum kapandı veya artık kullanılamıyor"
+
+msgid "Signed out: the session’s time was up"
+msgstr "Oturum kapandı: oturum süresi doldu"
 
 msgid "Signs"
 msgstr "Belirtiler"
@@ -16608,6 +16945,9 @@ msgstr "Küçük boy"
 msgid "Smolt"
 msgstr "Smolt"
 
+msgid "Smoltification"
+msgstr "Smoltlaşma"
+
 msgid "Smooth between bands"
 msgstr "Bantlar arasında yumuşak"
 
@@ -16671,6 +17011,9 @@ msgstr "Göremediğiniz bazı kayıtlar da etkilenir."
 msgid "Some values are not right; the results show again once they are:"
 msgstr "Bazı değerler doğru değil; düzeltildiklerinde sonuçlar yeniden görünür:"
 
+msgid "Someone at the sign-in page"
+msgstr "Oturum açma sayfasındaki biri"
+
 msgid "Someone changed this entry while you were reading it. Read it again before you review it."
 msgstr "Siz okurken biri bu kaydı değiştirdi. İncelemeden önce yeniden okuyun."
 
@@ -16708,12 +17051,28 @@ msgstr "Başka biri aynı anda kaydetti: hiçbir şey kaydedilmedi. Yeniden gön
 msgid "Someone planned one of these days at the same time. Look at the week again."
 msgstr "Biri bu günlerden birini aynı anda planladı. Haftaya yeniden bakın."
 
+msgid ""
+"Someone signed in on this browser after this page was opened, so nothing was saved. Check who is "
+"signed in, then press Save again."
+msgstr ""
+"Bu sayfa açıldıktan sonra bu tarayıcıda birisi oturum açtı, bu yüzden hiçbir şey kaydedilmedi. "
+"Kimin oturumunun açık olduğuna bakın, sonra yeniden Kaydet’e basın."
+
+msgid "Someone signed in on this browser after this page was opened."
+msgstr "Bu sayfa açıldıktan sonra bu tarayıcıda birisi oturum açtı."
+
 msgid "Something went wrong"
 msgstr "Bir şeyler ters gitti"
 
 #, python-format
 msgid "Sort by %(name)s"
 msgstr "Sırala: %(name)s"
+
+msgid "Sorted out at slaughter (utkast slakteri)"
+msgstr "Kesimde ayrıldı (utkast slakteri)"
+
+msgid "Sorted out at the slaughterhouse"
+msgstr "Kesimhanede ayrıldı"
 
 msgid "Source"
 msgstr "Kaynak"
@@ -16765,6 +17124,9 @@ msgstr "Türler ve kapasite"
 
 msgid "Species and fish weights can be added once the feed is created."
 msgstr "Balık türleri ve balık ağırlıkları yem oluşturulduktan sonra eklenebilir."
+
+msgid "Species and year class"
+msgstr "Tür ve yıl sınıfı"
 
 msgid "Species it takes"
 msgstr "Aldığı türler"
@@ -17247,6 +17609,9 @@ msgstr "Tablo bölümleri"
 msgid "Take from the store"
 msgstr "Depodan al"
 
+msgid "Taken as samples"
+msgstr "Numune olarak alındı"
+
 msgid "Taken for confidential work"
 msgstr "Gizli çalışma için alındı"
 
@@ -17649,6 +18014,18 @@ msgstr ""
 "Norveç resmî bildirimlerindeki tür kodu (artskode), üç büyük harf, örn. Atlantik somonu için SAL."
 " Bildirimler kendi kodunuzu değil, bu kodu gönderir."
 
+msgid "The authority’s category"
+msgstr "Kurumun kategorisi"
+
+msgid "The authority’s code"
+msgstr "Kurumun kodu"
+
+msgid "The authority’s own words for what belongs to the category."
+msgstr "Kategoriye nelerin girdiğine dair kurumun kendi ifadesi."
+
+msgid "The authority’s words or its answer that the choice rests on."
+msgstr "Seçimin dayandığı, kurumun ifadesi ya da yanıtı."
+
 msgid "The average depth of the water when the pond is full."
 msgstr "Havuz doluyken suyun ortalama derinliği."
 
@@ -17725,6 +18102,9 @@ msgstr ""
 "Cihazın yayın yaparken kullandığı broker kimlik bilgisi; bir ağ geçidi birçok cihaza hizmet "
 "edebilir."
 
+msgid "The browser did not show that this form came from this site: its cookies may be switched off."
+msgstr "Tarayıcı bu formun bu siteden geldiğini göstermedi: çerezler kapalı olabilir."
+
 msgid ""
 "The calculated ration of a day counts each recorded meal at the ration it had when it was given "
 "(the estimated weight then), and the meals still to come at the estimate now; a record that does "
@@ -17753,6 +18133,9 @@ msgstr "Her izleme panosunun kartları: bir birim ve panodan farklıysa kartın�
 msgid "The card’s frame: the unit, its state and why, the withdrawal. Always shown."
 msgstr "Kartın çerçevesi: birim, durumu ve nedeni, bekleme süresi. Her zaman gösterilir."
 
+msgid "The categories the authority takes a loss under."
+msgstr "Kurumun bir kaybı altında kabul ettiği kategoriler."
+
 #, python-format
 msgid "The change cannot start before the current placement did (%(day)s)."
 msgstr "Değişiklik, mevcut yerleştirmenin başladığı günden (%(day)s) önce başlayamaz."
@@ -17775,6 +18158,10 @@ msgstr "Kanal %(moment)s tarihinden beri atanmış: bir taşıma bundan sonra ba
 
 msgid "The channel is not bound anywhere now."
 msgstr "Kanal şu anda hiçbir yere atanmamış."
+
+#, python-format
+msgid "The channel was at %(place)s until %(moment)s: a move starts then or later."
+msgstr "Kanal %(moment)s tarihine kadar %(place)s yerindeydi: taşıma o anda veya daha sonra başlar."
 
 msgid "The channel was in maintenance."
 msgstr "Kanal bakımdaydı."
@@ -18274,6 +18661,9 @@ msgstr ""
 "Sahanın balık almadığı ilk gün; önceki günlerde açıktır. Kapandığı gün balık geldiyse, ertesi "
 "günden itibaren kapatın. Boş bırakılırsa bugünden itibaren kapalıdır."
 
+msgid "The first wait (seconds)"
+msgstr "İlk bekleme (saniye)"
+
 msgid "The fish cannot move into the unit they leave."
 msgstr "Balıklar çıktıkları birime taşınamaz."
 
@@ -18296,6 +18686,14 @@ msgstr ""
 #, python-format
 msgid "The fish of %(tank)s are not weighed on day 0: the baseline of their feed conversion is missing."
 msgstr "%(tank)s balıkları 0. günde tartılmamış: yem dönüşümlerinin başlangıç değeri eksik."
+
+#, python-format
+msgid ""
+"The fish of the planned harvest of %(unit)s on %(date)s did not go to food (destroyed or "
+"ensilage): it is not in this report; correct the notice if it was filed."
+msgstr ""
+"%(unit)s biriminin %(date)s tarihli planlı hasadındaki balıklar gıdaya gitmedi (imha veya silaj):"
+" bu raporda yer almaz; bildirim yapıldıysa düzeltin."
 
 #, python-format
 msgid ""
@@ -18373,6 +18771,13 @@ msgstr ""
 "ulaşılır."
 
 msgid ""
+"The ingest service signs in to the broker with this name (a connection has it): the broker would "
+"refuse one of the two. Choose another."
+msgstr ""
+"Veri alım servisi broker’a bu adla giriş yapıyor (bir bağlantı bu adı kullanıyor): broker "
+"ikisinden birini reddederdi. Başka bir ad seçin."
+
+msgid ""
 "The ingest service’s heartbeat per broker connection: connected or not, messages waiting, its "
 "last commit, and the messages it alone held: waiting or lost."
 msgstr ""
@@ -18400,6 +18805,13 @@ msgid ""
 msgstr ""
 "Parola belirleme daveti buraya gönderilir. Adres olmadan kişi davet edilemez ve bir adres "
 "eklenene kadar giriş yapamaz."
+
+msgid ""
+"The invitations and password resets sent to this person, the newest first (at most 20). A reset "
+"that the person did not ask for means that somebody knows the address."
+msgstr ""
+"Bu kişiye gönderilen davetler ve parola sıfırlamaları, en yenisi önce (en çok 20). Kişinin "
+"istemediği bir sıfırlama, birinin adresi bildiği anlamına gelir."
 
 msgid "The item's day-by-day book"
 msgstr "Kalemin günlük kaydı"
@@ -18562,6 +18974,9 @@ msgstr "Elipsin en uzun çapı."
 msgid "The longest fast must be longer than the fast the rule asks for."
 msgstr "En uzun aç bırakma, kuralın istediği aç bırakmadan uzun olmalıdır."
 
+msgid "The longest wait (minutes)"
+msgstr "En uzun bekleme (dakika)"
+
 msgid "The loss is acknowledged: the heartbeat and the overview are quiet until the ingest loses more."
 msgstr ""
 "Kayıp onaylandı: veri alım servisi yeni mesajlar kaybedene kadar kalp atışı ve genel bakış sessiz"
@@ -18615,6 +19030,10 @@ msgid ""
 msgstr ""
 "İzleme kartı şablonları: bir ad, bir yerleşim olarak kartın bileşenleri ve geçiş bağlantısının "
 "gösterdiği şablon. Üçü yerleşiktir ve hiç değişmez."
+
+#, python-format
+msgid "The month is not over: the days after %(day)s are not in the report yet."
+msgstr "Ay bitmedi: %(day)s tarihinden sonraki günler henüz raporda değil."
 
 msgid "The most days in a row one person is planned. Default 6."
 msgstr "Bir kişinin art arda planlanabileceği en çok gün. Varsayılan 6."
@@ -19760,6 +20179,9 @@ msgid ""
 " is saved."
 msgstr "Hacim, su hacmi ve azami biyokütle, birim kaydedildiğinde boyutlardan hesaplanır."
 
+msgid "The wait never grows past this. 1 to 60; 15 until you set another."
+msgstr "Bekleme bundan uzun olmaz. 1–60; siz değiştirene kadar 15."
+
 msgid "The warnings changed since the form was shown: read them again, and tick the box to go on."
 msgstr ""
 "Form gösterildiğinden beri uyarılar değişti: yeniden okuyun ve devam etmek için kutuyu "
@@ -20246,6 +20668,12 @@ msgstr "Bu partinin zaten bir üretim planı var."
 msgid "This batch has been voided."
 msgstr "Bu parti iptal edildi."
 
+msgid "This board was deleted, so no unit is shown."
+msgstr "Bu pano silindi, bu yüzden hiçbir birim gösterilmiyor."
+
+msgid "This cause has a row already."
+msgstr "Bu nedenin zaten bir satırı var."
+
 msgid "This copy was made by the first press of the button; nothing more was made."
 msgstr "Bu kopya düğmeye ilk basışta yapıldı; başka bir şey yapılmadı."
 
@@ -20329,6 +20757,9 @@ msgstr "%(year)s yılında %(kind)s için %(days)s gün isteniyor, geriye %(left
 
 msgid "This item already has a lot with this number."
 msgstr "Bu kalemin bu numarada bir lotu zaten var."
+
+msgid "This kind of loss has a category of this name already."
+msgstr "Bu kayıp türünün bu adda bir kategorisi zaten var."
 
 #, python-format
 msgid ""
@@ -20613,6 +21044,9 @@ msgstr "En az bir su ortamı işaretleyin."
 msgid "Tick at least one weekday."
 msgstr "En az bir hafta günü işaretleyin."
 
+msgid "Tick it only when that is meant. The activity log marks it as critical."
+msgstr "Yalnızca bilerek yapıyorsanız işaretleyin. Etkinlik kaydı bunu kritik olarak işaretler."
+
 msgid "Tick it only when the amount is right, e.g. for fry that are fed more."
 msgstr "Yalnızca miktar doğruysa işaretleyin, örn. daha çok yemlenen yavrular için."
 
@@ -20777,6 +21211,14 @@ msgstr "Hepsini göstermeye yer yok: birimin sayfasını açın"
 msgid "Too many mails are waiting to be sent."
 msgstr "Gönderilmeyi bekleyen çok fazla e-posta var."
 
+#, python-format
+msgid ""
+"Too many wrong passwords for this username. The password was not tried: wait %(wait)s and try "
+"again."
+msgstr ""
+"Bu kullanıcı adı için çok fazla yanlış parola girildi. Parola denenmedi: %(wait)s bekleyip "
+"yeniden deneyin."
+
 msgid "Topic"
 msgstr "Konu"
 
@@ -20866,6 +21308,9 @@ msgstr "Salı"
 
 msgid "Tuesday of the next week"
 msgstr "Ertesi haftanın salısı"
+
+msgid "Tumour"
+msgstr "Tümör"
 
 msgid "Turbidity"
 msgstr "Bulanıklık"
@@ -21146,6 +21591,9 @@ msgstr "Yalnızca harf, rakam, nokta, tire, eğik çizgi ve alt çizgi kullanın
 
 msgid "Use your username and password to open the farm console."
 msgstr "Çiftlik konsolunu açmak için kullanıcı adınızı ve parolanızı kullanın."
+
+msgid "Used by the person before"
+msgstr "Kişinin daha önce kullandığı"
 
 msgid "Used for production of reduced capacity"
 msgstr "Azaltılmış kapasiteli üretim için kullanıldı"
@@ -21571,6 +22019,9 @@ msgstr "Yaş yem (kg)"
 msgid "What"
 msgstr "Ne"
 
+msgid "What belongs to it"
+msgstr "Neler girer"
+
 msgid "What caused it, or what is thought to have."
 msgstr "Nedeni veya neden olduğu düşünülen şey."
 
@@ -21585,6 +22036,9 @@ msgstr ""
 
 msgid "What happened"
 msgstr "Ne oldu"
+
+msgid "What happens after wrong passwords, and how long it is kept who signed in."
+msgstr "Yanlış parolalardan sonra ne olduğu ve kimin oturum açtığının ne kadar saklandığı."
 
 msgid "What holds them is in confidential work that is not shared with you."
 msgstr "Onları tutan şey, sizinle paylaşılmayan gizli bir çalışmadadır."
@@ -21975,6 +22429,15 @@ msgid "Who received them: the customer or the receiving site."
 msgstr "Kimin teslim aldığı: müşteri veya alıcı saha."
 
 msgid ""
+"Who signed in with this account, was refused or signed out, the newest first (at most 50), as "
+"long as Platform settings › Sign-in keeps it. Wrong passwords from a browser that is new for the "
+"person can be somebody else trying."
+msgstr ""
+"Bu hesapla kimin oturum açtığı, reddedildiği veya oturumu kapattığı, en yenisi önce (en çok 50), "
+"Platform ayarları › Oturum açma sakladığı sürece. Kişi için yeni olan bir tarayıcıdan gelen "
+"yanlış parolalar başka birinin denemesi olabilir."
+
+msgid ""
 "Who sold the fish: a supplier of live fish and eggs (Purchasing › Suppliers); none for the own "
 "hatchery or wild-caught fish."
 msgstr ""
@@ -22028,6 +22491,12 @@ msgid ""
 msgstr ""
 "Birimin neden bu durumda olduğu, örn. “ağ değişimi”. Durum değiştiğinde, olduğu gibi bırakılan "
 "neden silinir."
+
+msgid "Why they do not go to food"
+msgstr "Neden gıdaya gitmiyorlar"
+
+msgid "Why this category"
+msgstr "Neden bu kategori"
 
 msgid "Why you export it"
 msgstr "Neden dışa aktarıyorsunuz"
@@ -22244,6 +22713,12 @@ msgstr "Yemleme kendi saatinde düşülmeden önce yazıldı"
 
 msgid "Written before the store read a day in order"
 msgstr "Depo bir günü sırasıyla okumadan önce yazıldı"
+
+msgid "Wrong password"
+msgstr "Yanlış parola"
+
+msgid "Wrong passwords before a wait"
+msgstr "Bekletmeden önceki yanlış parola sayısı"
 
 msgid "Year"
 msgstr "Yıl"
@@ -22755,6 +23230,9 @@ msgstr "<strong>%(name)s</strong> tarafından"
 msgid "by its recurring task"
 msgstr "yinelenen görevi tarafından"
 
+msgid "by the person, who typed the old one"
+msgstr "kişinin kendisi, eskisini yazarak"
+
 msgid "calc."
 msgstr "hesap"
 
@@ -22800,6 +23278,12 @@ msgstr "sensör günlerinin telafisi"
 
 msgid "catch-ups of probe days"
 msgstr "sensör günlerinin telafileri"
+
+msgid "cause of loss"
+msgstr "kayıp nedeni"
+
+msgid "causes of loss"
+msgstr "kayıp nedenleri"
 
 #, python-format
 msgid "changed %(moment)s"
@@ -23685,6 +24169,12 @@ msgstr ""
 msgid "loop %(system)s, %(age)s ago"
 msgstr "döngü %(system)s, %(age)s önce"
 
+msgid "loss categories"
+msgstr "kayıp kategorileri"
+
+msgid "loss category"
+msgstr "kayıp kategorisi"
+
 msgid "lot"
 msgstr "lot"
 
@@ -23825,6 +24315,9 @@ msgstr "alkalinite bandı yok"
 
 msgid "no alkalinity band for these fish"
 msgstr "bu balıklar için alkalinite bandı yok"
+
+msgid "no category"
+msgstr "kategori yok"
 
 #, python-format
 msgid "no cleaner fish held at %(site)s since %(date)s"
@@ -24439,6 +24932,12 @@ msgstr "vardiya"
 msgid "shifts"
 msgstr "vardiyalar"
 
+msgid "sign-in"
+msgstr "oturum açma"
+
+msgid "sign-ins"
+msgstr "oturum açmalar"
+
 #, python-format
 msgid "since %(date)s"
 msgstr "%(date)s tarihinden beri"
@@ -24976,6 +25475,10 @@ msgid "Ω: needs the calcium and a salinity of 5 to 44 ‰, the range of Mucci (
 msgstr "Ω: kalsiyum ve 5 ile 44 ‰ arasında bir tuzluluk gerekir, Mucci'nin (1983) aralığı."
 
 #, python-format
+msgid "“%(cause)s” is reported under it: give that cause another category first."
+msgstr "“%(cause)s” bunun altında bildiriliyor: önce o nedene başka bir kategori verin."
+
+#, python-format
 msgid "“%(experiment)s” started."
 msgstr "“%(experiment)s” deneyi başladı."
 
@@ -25018,6 +25521,14 @@ msgid ""
 msgstr ""
 "“%(text)s” bu sayfanın okuyabildiği bir tarih değil: gg.aa.yyyy olarak girin, ör. 06.11.2026, "
 "01.01.1900 ile 31.12.2100 arasında."
+
+#, python-format
+msgid "“%(typed)s” can be read two ways: write %(whole)s or %(decimal)s."
+msgstr "“%(typed)s” iki şekilde okunabilir: %(whole)s ya da %(decimal)s yazın."
+
+#, python-format
+msgid "“%(typed)s” is not how this page writes a number: write it like %(plain)s or %(grouped)s."
+msgstr "“%(typed)s” bu sayfanın sayı yazımına uymuyor: %(plain)s ya da %(grouped)s gibi yazın."
 
 #, python-format
 msgid "“%(value)s” is not a temperature."

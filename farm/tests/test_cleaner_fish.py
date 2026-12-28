@@ -189,8 +189,8 @@ class CullAndHarvestTests(CleanerFishTestCase):
     def test_the_other_batchs_reasons_are_refused_with_the_batch_named(self):
         errors = self.refused(self.cull, self.lump_batch, CullReason.SMALL_SIZE)
         self.assertEqual(errors['reason'], [f'Small size is not a reason to cull {self.lump_batch.code}.'])
-        errors = self.refused(self.cull, self.salmon_batch, CullReason.INJURED)
-        self.assertEqual(errors['reason'], [f'Injured is not a reason to cull {self.salmon_batch.code}.'])
+        errors = self.refused(self.cull, self.salmon_batch, CullReason.EMACIATED)
+        self.assertEqual(errors['reason'], [f'Emaciated is not a reason to cull {self.salmon_batch.code}.'])
         self.assertFalse(StockMovement.objects.filter(kind='cull').exists())
 
     def test_the_cull_dialog_offers_each_batch_its_own_reasons_and_the_service_holds_them(self):
@@ -201,7 +201,9 @@ class CullAndHarvestTests(CleanerFishTestCase):
                                   'Cleaner fish': [reason.value for reason in CLEANER_CULL_REASONS]})
         alone = self.stock(self.cage2, species=self.lump, days_ago=5)
         field = self.client.get(reverse('farm:stock_cull', args=[self.cage2.pk])).context['form'].fields['reason']
-        self.assertEqual([value for value, _label in field.choices], [reason.value for reason in CLEANER_CULL_REASONS])
+        self.assertEqual([value for value, _label in field.choices],
+                         ['', *(reason.value for reason in CLEANER_CULL_REASONS)])
+        self.assertIsNone(field.initial)             # nothing is chosen for the person: the cause goes to the authority
         data = {'token': str(uuid.uuid4()), 'batch': str(alone.pk), 'date': self.day(2).isoformat(), 'count': '10',
                 'reason': 'emaciated', 'notes': ''}
         self.assertEqual(self.client.post(reverse('farm:stock_cull', args=[self.cage2.pk]), data,

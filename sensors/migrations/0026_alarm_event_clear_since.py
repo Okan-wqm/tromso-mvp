@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('sensors', '0024_alarm_rule_watch'),
+        ('sensors', '0025_alarm_rule_watch'),
     ]
 
     operations = [

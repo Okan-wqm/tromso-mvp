@@ -4,7 +4,7 @@
    the value per currency, never added across currencies.{% endcomment %}
 {% with summary as s %}
 {% for row in s.undelivered %}
-<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} <a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a></p>
+<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} {% if feeding_url %}<a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a>{% endif %}</p>
 {% endfor %}
 {% for row in s.stranded %}
 <p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% blocktrans trimmed with held=row.quantity|quantity:row.item.get_unit_display item=row.item lot=row.lot location=row.location.code site=row.site.name %}By the book {{ location }} ({{ site }}) holds {{ held }} of {{ item }}, lot {{ lot }}, and {{ location }} is deleted. Ask the platform admin to restore it, then count, move or write off what is there.{% endblocktrans %}</p>

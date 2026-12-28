@@ -31,7 +31,6 @@ def shifted(moment, duration):
     return (_aware(moment).astimezone(UTC) + duration).astimezone(moment.tzinfo)
 
 
-
 def ahead(moment, now):
     """Whether a time the platform stamped itself lies ahead of its clock: the clock ran fast then and was set back."""
     return between(now, moment) > AHEAD

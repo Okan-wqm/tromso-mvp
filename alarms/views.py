@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 from core import navigation
 from core.crud import render_page
 from core.dbgrid import PAGE_SIZE
+from core.numbers import read_whole
 from farm.stock.views import VIEW as MONITORING          # the monitoring wall's right: its live notice
 
 from . import floods, pages, read, services, watch
@@ -144,8 +145,8 @@ def alarm_snooze(request, pk):
     """Snoozes an open alarm for the minutes asked, saying why (alarms.services.shelve: its rules)."""
     alarm = get_object_or_404(Alarm, pk=pk)
     try:
-        minutes = int(request.POST.get('minutes', ''))
-    except ValueError:
+        minutes = read_whole(request.POST.get('minutes', ''))
+    except ValidationError:                # no whole number the page reads: refused with the minutes there may be
         minutes = None
     try:
         services.shelve(alarm, request.user, minutes, request.POST.get('reason', ''))

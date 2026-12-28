@@ -1,0 +1,20 @@
+{% load i18n reports %}{% comment %} The days of a monthly report from January 2027 (reports/compute/daily.py; LAW-1), on the report's
+   page and its print page: the month's losses by the authority's category, then per unit the fish of every day with their
+   average weight and what was lost. A loss without a category and a count adjustment are said, never left out.
+   {% endcomment %}{% daily content as month %}
+<h3 class="panel-title">{% trans "Losses of the month by the authority’s category" %}</h3>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% trans "Figures, scrolls sideways" %}"><table class="ui-table">
+  <thead><tr><th scope="col">{% trans "Category" %}</th><th scope="col">{% trans "The authority’s code" %}</th><th scope="col" class="num">{% trans "Fish" %}</th></tr></thead>
+  <tbody>
+    {% for category, code, fish in month.lost %}<tr><th scope="row">{{ category }}</th><td>{{ code|default:"–" }}</td><td class="num">{{ fish|figure }}</td></tr>{% endfor %}
+    {% for cause, fish in month.unplaced %}<tr><th scope="row">{{ cause }}</th><td><span class="warn-text">{% trans "No category" %}</span></td><td class="num">{{ fish|figure }}</td></tr>{% endfor %}
+    {% if not month.lost and not month.unplaced %}<tr><td colspan="3">{% trans "No fish were lost." %}</td></tr>{% endif %}
+  </tbody>
+</table></div>
+{% for unit in month.units %}
+<h3 class="panel-title">{% blocktrans trimmed with name=unit.number %}{{ name }} per day{% endblocktrans %}</h3>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-label="{% blocktrans trimmed with name=unit.number %}{{ name }} per day, scrolls sideways{% endblocktrans %}"><table class="ui-table">
+  <thead><tr><th scope="col">{% trans "Day" %}</th><th scope="col">{% trans "Species and year class" %}</th><th scope="col" class="num">{% trans "Fish at the day’s end" %}</th><th scope="col" class="num">{% trans "Average weight (g)" %}</th><th scope="col">{% trans "Lost" %}</th></tr></thead>
+  <tbody>{% for row in unit.rows %}<tr><th scope="row" class="nowrap">{{ row.day|figure }}</th><td>{{ row.cohort }}</td><td class="num">{{ row.fish|figure }}</td><td class="num">{{ row.avg_weight_g|figure }}{% if row.method and row.method != "book" %}<span class="row-sub">{{ row.method|coded:"method" }}</span>{% endif %}</td><td>{% for category, fish in row.lost %}{{ category }}: {{ fish|figure }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% for cause, fish in row.unplaced %}{% if row.lost or not forloop.first %}<br>{% endif %}<span class="warn-text">{{ cause }}: {{ fish|figure }} ({% trans "no category" %})</span>{% endfor %}{% if row.adjusted %}{% if row.lost or row.unplaced %}<br>{% endif %}{% trans "Count adjusted" %}: {{ row.adjusted|figure }}{% endif %}{% if not row.lost and not row.unplaced and not row.adjusted %}–{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endfor %}

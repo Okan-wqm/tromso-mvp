@@ -11,7 +11,7 @@ from unittest import mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.management import call_command
@@ -439,6 +439,10 @@ class InvitationRecordTests(AccountMailCase):
         role.permissions.set(access.permissions().filter(codename='view_auditlog'))
         reader.groups.add(role)
         self.client.force_login(reader)
+        # a role that reads the log sees no row about an account at all (0-G12: the matrix offers no Users: Read) ...
+        self.assertNotContains(self.client.get(reverse('core:activity_log')), 'Not sent')
+        # ... and a person given that right by hand sees the row, still without the server's words
+        role.permissions.add(Permission.objects.get(codename='view_user', content_type__app_label='auth'))
         log = self.client.get(reverse('core:activity_log'))
         self.assertEqual(log.status_code, 200)
         self.assertContains(log, 'Not sent')
@@ -994,6 +998,70 @@ class PasswordSetTests(AccountMailCase):
         own = row_of(self.users(), 'root')
         self.assertIn('Password set', own)
         self.assertNotIn('through', own)
+
+    def test_a_password_the_person_changes_is_logged_and_said_on_the_row(self):
+        """0-G3: a password changed on the change page left no row, and Users kept the day of the link."""
+        kari, sent = self.invite()
+        self.set_password(link_in(sent))
+        kari.refresh_from_db()
+        self.client.force_login(kari)
+        change = reverse('password_change')
+        refused = self.client.post(change, {'old_password': 'wrong', 'new_password1': 'bambaska-789',
+                                            'new_password2': 'bambaska-789'})
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(len(self.password_rows()), 1)                       # nothing changed, nothing logged
+        page = self.client.post(change, {'old_password': NEW_PASSWORD['new_password1'], 'new_password1': 'bambaska-789',
+                                         'new_password2': 'bambaska-789'})
+        self.assertRedirects(page, reverse('password_change_done'))           # still signed in here
+        self.assertEqual(self.password_rows()[1:], [('kari', 'password', 'user', 'kari', {
+            'Changed': [None, {'msgid': 'by the person, who typed the old one'}]})])
+        row = row_of(self.users(), 'kari')
+        self.assertIn('through an emailed link', row)
+        self.assertIn('Changed by the person', row)
+        people = get_user_model().objects.filter(pk=kari.pk)
+        self.assertEqual(accountmail.standing(people.get()), accountmail.standing(accountmail.with_password_set(people).get()))
+        # a link used after it: the row is the link's again
+        self.client.logout()
+        self.client.post(reverse('password_reset'), {'email': 'kari@example.com'})
+        self.set_password(link_in(mail.outbox[-1]))
+        self.assertNotIn('Changed by the person', row_of(self.users(), 'kari'))
+
+    def test_the_persons_page_lists_their_mails_a_reset_nobody_signed_in_asked_for_included(self):
+        """0-G13: a password reset asked for left nothing a platform admin could see."""
+        kari, sent = self.invite()
+        self.set_password(link_in(sent))
+        self.client.logout()
+        before = AuditLog.objects.count()
+        self.client.post(reverse('password_reset'), {'email': 'kari@example.com'})
+        self.assertEqual(AuditLog.objects.count(), before)                # anybody outside can ask: the log is not theirs to fill
+        AccountMail.objects.create(user=kari, kind='reset', address='erased@invalid', error=accountmail.INTERRUPTED)
+        self.client.force_login(self.admin)
+        page = reverse('core:user_edit', args=[kari.pk])
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                shown = self.client.get(page, {'ui': look})
+                for words in ('Emails about the password', 'Password reset', 'Invitation', 'kari@example.com', 'Sent ',
+                              'Someone at the sign-in page', 'Erased on request', 'Not sent: '):
+                    self.assertContains(shown, words)
+                self.assertNotContains(shown, 'erased@invalid')
+                self.assertNotContains(self.client.get(reverse('core:user_create')), 'Emails about the password')
+                self.assertContains(self.client.get(reverse('core:user_edit', args=[self.admin.pk])),
+                                    'No email was sent to this person.')
+        self.assertEqual([row['kind'] for row in self.client.get(page, {'ui': 'classic'}).context['account_mails']],
+                         ['Password reset', 'Password reset', 'Invitation'])
+
+    def test_an_account_made_on_the_command_line_says_only_the_change(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('password_change'), {'old_password': 'eski-sifre-123',
+                                                      'new_password1': 'bambaska-789', 'new_password2': 'bambaska-789'})
+        self.admin.refresh_from_db()
+        row = row_of(self.users(), 'root')
+        self.assertIn('Changed by the person', row)
+        self.assertNotIn('link', row)
+
+    def test_the_admin_sites_own_change_page_leads_to_the_one_that_logs(self):
+        self.client.force_login(self.admin)
+        self.assertRedirects(self.client.get('/admin/password_change/'), reverse('password_change'))
 
     def test_the_row_in_norwegian_and_turkish(self):
         _kari, sent = self.invite()

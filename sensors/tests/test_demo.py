@@ -18,7 +18,8 @@ from farm.tests.helpers import point_of
 from farm.tests.test_stock import make_unit
 from farm.water import parameters, read as water_read
 
-from sensors import demo, read
+from core.models import AuditLog
+from sensors import bindings, demo, read
 from sensors.models import Binding, Channel, ChannelState, Connection, Credential, Device, PayloadFormat
 
 from . import SensorsCase
@@ -93,7 +94,6 @@ class SetupTests(DemoCase):
             .values_list('pk', flat=True)}
         call_command('sensors_demo_setup', '--force', '--remove', stdout=StringIO())
         # each row it takes away is in the activity log, by the system (the data-layering audit, L-15)
-        from core.models import AuditLog
         self.assertTrue(made)
         logged = set(AuditLog.objects.filter(action=AuditLog.Action.DELETE).values_list('entity_id', flat=True))
         self.assertEqual(made - logged, set())
@@ -112,6 +112,34 @@ class SetupTests(DemoCase):
         self.assertFalse(Device.objects.filter(code=f'{demo.CODE_PREFIX}T-99').exists())
         self.assertIn('T-99', out)
         self.assertIsNotNone(lonely)
+
+
+    def test_a_place_with_a_probe_of_the_farm_is_left_out_and_said(self):
+        bindings.move(self.user, self.channel, point=self.middles[0], at=timezone.now() - timedelta(days=1))
+        out = self.setup_demo()
+        self.assertIn(f'Skipped T-01: the probe {self.device.code} is there already.', out)
+        self.assertFalse(Device.objects.filter(code=f'{demo.CODE_PREFIX}T-01').exists())
+        self.assertTrue(Device.objects.filter(code=f'{demo.CODE_PREFIX}T-02').exists())
+        self.assertEqual(Binding.objects.get(point=self.middles[0]).channel, self.channel)
+
+    def test_what_it_makes_is_in_the_activity_log_as_what_it_takes_away(self):
+        def logged(action):
+            return sorted(AuditLog.objects.filter(action=action).values_list('entity_type', 'entity_id'))
+        self.setup_demo()
+        made = logged('create')
+        self.assertEqual({kind for kind, _pk in made}, {'connection', 'payload format', 'device', 'channel', 'sensor credential',
+                                                       'channel binding'})
+        self.setup_demo()                                                         # nothing made, nothing logged
+        self.assertEqual(logged('create'), made)
+        call_command('sensors_demo_setup', '--force', '--remove', stdout=StringIO())
+        self.assertEqual(logged('delete'), made)
+
+    def test_a_gateway_with_the_ingests_name_is_said_and_nothing_is_made(self):
+        Connection.objects.update(username='reader')
+        Credential.objects.create(username='Ingest')
+        with self.assertRaisesMessage(CommandError, 'rename the credential first'):
+            self.setup_demo()
+        self.assertFalse(Device.objects.filter(connection__client_id=demo.CLIENT_ID).exists())
 
 
 class EveryParameterShowsTests(DemoCase):

@@ -31,7 +31,8 @@ class ToldAgainTests(AlarmsCase):
 
     def told(self, kind='repeated'):
         return [(row.recipient.username, row.level, row.round, int((row.queued_at - self.now).total_seconds() // 60))
-                for row in Notification.objects.filter(kind=kind, alarm__source='water_limit', alarm__severity='critical').order_by('pk')]
+                for row in Notification.objects.filter(kind=kind, alarm__source='water_limit',
+                                                       alarm__severity='critical').order_by('pk')]
 
     def test_the_last_level_is_told_again_every_interval_and_no_other_level(self):
         for minute in range(1, 52):

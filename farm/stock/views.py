@@ -26,6 +26,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
 from core import already, dialogs, navigation, sealing
+from core.find import matches
 from core.ui import is_next
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
@@ -106,7 +107,7 @@ def _matches(unit, stock, params, sealed=False):
             for batch in (share.batch for share in stock.shares):
                 words += [batch.code, batch.name, batch.species.common_name, batch.species.local_name,
                           batch.species.scientific_name]
-        return any(query.lower() in word.lower() for word in words if word)
+        return matches(query, *words)
     return True
 
 

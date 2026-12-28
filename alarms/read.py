@@ -127,7 +127,8 @@ def ended(alarm_ids, now):
     back since: `_in_force`)."""
     found = {}
     for row in AlarmShelve.objects.filter(alarm__in=alarm_ids).select_related('end'):
-        if (row.ends_at() <= now or elapsed.ahead(row.shelved_at, now)) and (row.alarm_id not in found or row.ends_at() > found[row.alarm_id].ends_at()):
+        over = row.ends_at() <= now or elapsed.ahead(row.shelved_at, now)
+        if over and (row.alarm_id not in found or row.ends_at() > found[row.alarm_id].ends_at()):
             found[row.alarm_id] = row
     return found
 
@@ -204,7 +205,8 @@ class Attention:
     critical), or whose state could not be worked out: never counted as fine. `units`: (unit id, rung) of each
     stocked unit, for a caller (and the tests) to compare with the cards. `unalarmed`: the stocked units whose water is
     critical or past a warning (the rungs the engine raises a water alarm for) with no open alarm of their own of that
-    level: a critical one needs a critical, whatever warning is open about it; nothing is said of a rung the engine never raises an alarm for (blind, no limit, over capacity, weigh now)."""
+    level: a critical one needs a critical, whatever warning is open about it; nothing is said of a rung the
+    engine never raises an alarm for (blind, no limit, over capacity, weigh now)."""
     alarms: int = 0
     alarms_critical: int = 0
     farm_wide: int = 0
@@ -279,8 +281,8 @@ def _unit_feeding(units, held):
 
 
 def snapshot(now=None):
-    """(open alarms, [(unit id, site id, rung, its water's level: 'critical', 'warning' or '')] of every stocked unit): what `attention` counts, read once. Without `now`
-    it is kept for settings.ATTENTION_CACHE_SECONDS, so a farm's open pages ask the database once in that time, not
+    """(open alarms, [(unit id, site id, rung, its water's level: 'critical', 'warning' or '')] of every stocked
+    unit): what `attention` counts, read once. Without `now` it is kept for settings.ATTENTION_CACHE_SECONDS, so a farm's open pages ask the database once in that time, not
     once each. It is read through the sealed managers (the units, the alarms), so it is kept per what the person reads
     (core.sealing.reach_key: one copy for everyone from whom nothing is hidden, one per set of hidden work): a count
     made for a lead is never served to an outsider, nor an outsider's to the people who keep the fish (review L3)."""

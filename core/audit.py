@@ -419,8 +419,8 @@ def record_update(user, instance, before, after, **kwargs):
     return None
 
 
-def record_delete(user, instance, **kwargs):
-    return record(user, AuditLog.Action.DELETE, instance, **kwargs)
+def record_delete(user, instance, changes=None, **kwargs):
+    return record(user, AuditLog.Action.DELETE, instance, changes, **kwargs)
 
 
 # The words a data migration writes into the log (core/migrations/_private.py: the record type of the conversion's own

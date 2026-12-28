@@ -64,6 +64,7 @@ WRITE_PATHS = {
     'core/crud.py': 'every tab: permission, version, audit, soft delete (core.crud.Resource)',
     'core/softdelete.py': 'the delete plan of every record',
     'core/audit.py': 'the one writer of the activity log',
+    'core/signin.py': 'the record of sign-ins the wait after wrong passwords counts (0-G2, 0-G4)',
     'core/accountmail.py': "the account e-mails' outbox (README, Email)",
     'core/erasure.py': "a stranger's address erased from the log (manage.py erase_stranger_address, docs/erasure.md)",
     'farm/feeding/protocols.py': 'the feeding protocols and their tables',

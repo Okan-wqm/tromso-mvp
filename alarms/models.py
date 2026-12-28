@@ -352,7 +352,8 @@ class Notification(models.Model):
     """The outbox: one alarm for one person through one channel at one level, queued by the alarm pass. It is sent when a
     transport for its channel took it (a DeliveryAttempt `sent`); with no transport connected it waits here. `kind`: the
     alarm itself (once per alarm, person, channel and level), a word about its snooze (`shelve`: once per snooze, person,
-    channel and kind), or the alarm told again (once per alarm, person, channel and `round`). Each waits in alarms.OutboxEntry until it is sent or given up (alarms/outbox.py)."""
+    channel and kind), or the alarm told again (once per alarm, person, channel and `round`). Each waits
+    in alarms.OutboxEntry until it is sent or given up (alarms/outbox.py)."""
 
     id = models.BigAutoField(primary_key=True)
     alarm = models.ForeignKey(Alarm, on_delete=models.PROTECT, related_name='notifications', verbose_name=_('Alarm'))

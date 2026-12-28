@@ -68,7 +68,7 @@ class GoverningReadsTests(PeopleTestCase):
         place(employee('E-71', 'Muster'), self.dept_a)
         AttendanceRecord.objects.create(employee=self.in_a, clock_in=datetime(2026, 3, 2, 8, tzinfo=UTC), via='self')
         AttendanceRecord.objects.create(employee=self.in_fin, clock_in=datetime(2026, 3, 2, 8, tzinfo=UTC), via='self')
-        self.assertEqual(read.muster(datetime(2026, 3, 2, 10, tzinfo=UTC), 16)[:2], (2, ()))      # one site: Bergen
+        self.assertEqual(read.muster(datetime(2026, 3, 2, 10, tzinfo=UTC), 16)[:2], (2, (('Bergen', 2),)))      # one site
 
 
 class BatchPlanBudgetTests(PlanPerDayTests):

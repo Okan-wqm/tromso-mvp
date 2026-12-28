@@ -325,13 +325,14 @@ def _listing(flood, limit, moment):
 def text(notification, flood=None, limit=None):
     """What the person is told, in their language (their profile's, else the platform's), on the site's clock, in at
     most `limit` UTF-8 bytes (the transport's `max_bytes`; F-A: a message over a push service's or an SMS gateway's
-    payload limit is refused for ever): the alarm's severity, when it opened and its summary; a critical alarm that has cleared by the time
-    it is sent says it was critical and has cleared, when it opened and when it cleared (the decision of 2026-11-24: a
-    critical that came and went while the transport was down is still said); a word about a snooze says so. With `flood` (alarms/floods.py): the follow-up
-    message of criticals names each (its summary, and when it cleared if it has) and says how many of them are open
-    now; a warnings' flood message says how many alarms, of which severity, since when, an example; the summary of old
-    cleared criticals says how many, the first opening and the last clearing, "see the alarm log". The follow-up names
-    what fits, the open ones first, and counts the rest; anything else too long is cut between two words (`_within`)."""
+    payload limit is refused for ever): the alarm's severity, when it opened and its summary; a critical alarm that
+    has cleared by the time it is sent says it was critical and has cleared, when it opened and when it cleared (the
+    decision of 2026-11-24: a critical that came and went while the transport was down is still said); a word about a
+    snooze says so. With `flood` (alarms/floods.py): the follow-up message of criticals names each (its
+    summary, and when it cleared if it has) and says how many of them are open now; a warnings' flood message says how
+    many alarms, of which severity, since when, an example; the summary of old cleared criticals says how many, the
+    first opening and the last clearing, "see the alarm log". The follow-up names what fits, the open ones first, and
+    counts the rest; anything else too long is cut between two words (`_within`)."""
     from core.templatetags.dates import on, zone_for
     alarm = notification.alarm
     language = getattr(getattr(notification.recipient, 'profile', None), 'language', '') or settings.LANGUAGE_CODE

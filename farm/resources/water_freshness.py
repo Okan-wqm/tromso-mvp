@@ -1,7 +1,9 @@
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import Resource
+from core.models import AuditLog
 
+from ..forms.freshness import longer_fresh
 from ..forms.water import WaterFreshnessForm
 from ..models import WaterFreshness
 
@@ -17,6 +19,13 @@ class WaterFreshnessResource(Resource):
     actions = ('change',)
     list_template = 'farm/water_freshness_list.html'
     icon = 'timer'
+
+    @classmethod
+    def change_severity(cls, before, obj):
+        """A longer freshness is critical (the person was asked: WaterFreshnessForm): a unit whose rounds stop then shows its
+        last value as current for that much longer, and "no fresh oxygen" comes that much later (9-G3)."""
+        longer = longer_fresh(obj.fresh_hours * 3600, before.fresh_hours * 3600)
+        return AuditLog.Severity.CRITICAL if longer else super().change_severity(before, obj)
 
     # The list in the new look (core/listprops.py), in the classic list's words (farm/water_freshness_list.html).
     search_placeholder = _('Search')

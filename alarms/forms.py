@@ -46,8 +46,8 @@ class RecipientRuleForm(TabbedForm):
 
 
 POLICY_TABS = [('rule', _('Rule'), ['on_delay_seconds', 'off_delay_seconds', 'escalation_minutes', 'repeat_minutes',
-                                     'delivery_attempts', 'retry_seconds', 'shelve_max_minutes', 'flood_count', 'flood_window_seconds',
-                                     'follow_up_seconds']),
+                                     'delivery_attempts', 'retry_seconds', 'shelve_max_minutes', 'flood_count',
+                                     'flood_window_seconds', 'follow_up_seconds']),
                ('clock', _('Device clock'), ['clock_skew_seconds', 'clock_skew_deadband_seconds',
                                              'clock_behind_window_seconds'])]
 DEADBAND_TABS = [('deadband', _('Deadband'), ['parameter', 'deadband'])]

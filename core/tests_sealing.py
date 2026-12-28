@@ -319,6 +319,7 @@ RAW_SQL = {
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',
+    'core/signin.py:begin': 'the lock that lets one try of a name in at a time: no row is read',
     'core/versions.py:as_of': 'the versions of kept rows (core_row_versions); a sealed model’s are those its sealed '
                               'manager’s own query returns, run over each version as it was and over the row now',
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
@@ -335,7 +336,7 @@ RAW_SQL = {
     'sensors/read.py:_newest': 'the newest reading at a moment of the channels or bindings the sealed managers returned '
                                '(value_at, the alarm rules’ rate, the sources’ values_at)',
     'sensors/read.py:_raw_rows': 'the readings of the channels the sealed managers returned',
-    'sensors/read.py:chart_rows': 'the readings and rollups of the channels the sealed managers returned',
+    'sensors/read.py:place_rows': 'the readings and rollups of the channels the sealed managers returned',
     'sensors/read.py:replay_rows': 'the readings of the channels the sealed managers returned',
     'sensors/storage.py:_rows': 'the catalogue of the sensor data’s storage (jobs, compression, sizes) and the readings '
                                 'counted per channel and day, as the system (a database check, the heartbeat, an '
@@ -637,7 +638,7 @@ SEALED_JOINS = {
              f'a notification\'s attempts: {SAME_SEAL}'),
     **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
-    **_joins('reports/compute/slaughter.py:items_of', ('operation__harvest_record__facility',), REPORT),
+    **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
     **_joins('farm/health/read.py:treatments_on', ('units',), TREATMENT_UNITS),

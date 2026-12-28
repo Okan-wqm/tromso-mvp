@@ -34,7 +34,7 @@
       <tbody>
         {% for line in lines %}
         <tr>
-          <td>{% if line.place.pk and line.kind != "slaughter_planned" %}<a href="{% url 'farm:site_edit' line.place.pk %}">{{ line.place.name }}</a>{% else %}{{ line.place }}{% endif %}</td>
+          <td>{% if perms.farm.change_site and line.place.pk and line.kind != "slaughter_planned" %}<a href="{% url 'farm:site_edit' line.place.pk %}">{{ line.place.name }}</a>{% else %}{{ line.place }}{% endif %}</td>
           <td class="nowrap">{% if line.status == "due" %}<span class="badge badge-closed">{% blocktrans trimmed count count=line.count %}{{ count }} due{% plural %}{{ count }} due{% endblocktrans %}</span>{% elif line.status == "up_to_date" %}<span class="badge badge-active">{% trans "Up to date" %}</span>{% else %}<span class="badge badge-inactive">{% trans "Not due" %}</span>{% endif %}</td>
           <td>{{ line.reason }}</td>
         </tr>
@@ -86,7 +86,7 @@
 {% if not_set_up %}
 <div class="notice notice-warning">
   <strong>{% trans "Not set up for reports" %}</strong>
-  <ul>{% for item in not_set_up %}<li><a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a> · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</li>{% endfor %}</ul>
+  <ul>{% for item in not_set_up %}<li>{% if perms.farm.change_site %}<a href="{% url 'farm:site_edit' item.site.pk %}">{{ item.site }}</a>{% else %}{{ item.site }}{% endif %} · {% if item.production_form %}{% trans "no production form" %}{% endif %}{% if item.production_form and item.reports_from %}, {% endif %}{% if item.reports_from %}{% trans "no reports-from date" %}{% endif %}{% for species in item.species %}{% if item.production_form or item.reports_from or not forloop.first %}, {% endif %}{% blocktrans trimmed %}no official code for {{ species }}{% endblocktrans %}{% endfor %}</li>{% endfor %}</ul>
 </div>
 {% endif %}
 {% endblock %}

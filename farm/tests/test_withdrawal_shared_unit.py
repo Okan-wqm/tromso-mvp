@@ -81,7 +81,7 @@ class HeldUnitTests(SharedUnitTestCase):
         self.assertNotContains(shown, 'No medicine withdrawal in force.')
         data = {'token': str(uuid.uuid4()), 'batch': str(self.b.pk), 'date': self.today.isoformat(), 'count': '100',
                 'measured_weight_kg': '13', 'facility': str(self.facility.pk), 'notes': '',
-                'purpose': 'destruction'}                    # not for food (11-G4)
+                'purpose': 'destruction', 'loss_reason': 'sick'}         # not for food (11-G4)
         refused = self.client.post(url, data)
         self.assertEqual(refused.status_code, 422)
         self.assertContains(refused, 'Tick the box to go on despite these warnings.', status_code=422)

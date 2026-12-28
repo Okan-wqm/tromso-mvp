@@ -7452,6 +7452,9 @@ The rules the platform owner (the customer the platform is given to) sets for th
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
   `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
+- **Sites at sea** (LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`) and
+  the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
+  § 47a and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a

@@ -17,6 +17,8 @@ read, so a rule that depends on one cannot read it its own way.
   `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
+- `sea_unit_max_fish()`, `fallow_months()`: the fish one unit at sea may hold and the fallow of a site at sea, both the
+  law's figures until the owner sets another (farm/stock/at_sea.py);
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
@@ -102,6 +104,18 @@ def salted_rules():
 def device_offline_intervals():
     """How many of its expected intervals a device may miss before it is offline (sensors/read.py)."""
     return current().device_offline_intervals
+
+
+def sea_unit_max_fish():
+    """The most production fish one unit at sea holds without a question (farm/stock/at_sea.py; akvakulturdriftsforskriften
+    § 47a: 200 000)."""
+    return current().sea_unit_max_fish
+
+
+def fallow_months():
+    """How many months a site at sea stands without production fish after a production cycle (farm/stock/at_sea.py;
+    akvakulturdriftsforskriften § 40 fifth paragraph: at least two)."""
+    return current().fallow_months
 
 
 def plan_batch_cells():

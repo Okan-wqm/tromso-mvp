@@ -187,6 +187,7 @@ PLATFORM_TABS = [
     ('tasks', _('Tasks'), ['task_ahead_days']),
     ('water', _('Water'), ['oxygen_tolerance_pct', 'salted_window_days', 'salted_spread_hours']),
     ('sensors', _('Sensors'), ['device_offline_intervals']),
+    ('sea', _('Sites at sea'), ['sea_unit_max_fish', 'fallow_months']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
     ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
 ]
@@ -285,6 +286,15 @@ class PlatformSettingsForm(TabbedForm):
                                      '24 until you set another.'),
             'device_offline_intervals': _('A sensor device is offline when nothing came from it for this many of its '
                                           'expected intervals. 1 to 100; 3 until you set another.'),
+            'sea_unit_max_fish': _('Fish that take a unit at sea above this number are asked about before they are saved: a '
+                                   'stocking, a transfer, a grading, a recount. Never refused: the tick is kept with the '
+                                   'operation. Cleaner fish are not counted. 200,000 is the law’s number '
+                                   '(akvakulturdriftsforskriften § 47a); a dispensation can give another. 1 to '
+                                   '10,000,000.'),
+            'fallow_months': _('A site at sea stands without production fish for at least this many months after its last '
+                               'production fish left. Fish put there earlier are asked about before they are saved, never '
+                               'refused. Two months is the law’s least (akvakulturdriftsforskriften § 40); Mattilsynet can '
+                               'decide a longer or a shorter time for a site. 1 to 24.'),
             'feed_plan_margin_days': _('The feed plan counts a batch’s feed until the day its target weight is reached '
                                        'and this many days more, a safety margin for a harvest later than planned. 0 '
                                        'to 365; 10 until you set another.'),

@@ -480,6 +480,8 @@ OXYGEN_TOLERANCE_PCT = (1, 100)
 SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
 SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
 DEVICE_OFFLINE_INTERVALS = (1, 100)
+SEA_UNIT_MAX_FISH = (1, 10_000_000)
+FALLOW_MONTHS = (1, 24)
 
 
 class PlatformSettings(AuditedModel):
@@ -642,6 +644,13 @@ class PlatformSettings(AuditedModel):
     device_offline_intervals = models.PositiveSmallIntegerField(
         _('A device is offline after (missed intervals)'), default=3,
         validators=[MinValueValidator(DEVICE_OFFLINE_INTERVALS[0]), MaxValueValidator(DEVICE_OFFLINE_INTERVALS[1])])
+    # akvakulturdriftsforskriften § 47a and § 40 fifth paragraph (LAW-9, LAW-10; farm/stock/at_sea.py)
+    sea_unit_max_fish = models.PositiveIntegerField(
+        _('Fish in one production unit at sea, at most'), default=200_000,
+        validators=[MinValueValidator(SEA_UNIT_MAX_FISH[0]), MaxValueValidator(SEA_UNIT_MAX_FISH[1])])
+    fallow_months = models.PositiveSmallIntegerField(
+        _('A site at sea stands fallow after a production cycle for (months)'), default=2,
+        validators=[MinValueValidator(FALLOW_MONTHS[0]), MaxValueValidator(FALLOW_MONTHS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -714,7 +723,8 @@ class PlatformSettings(AuditedModel):
                                         ('oxygen_tolerance_pct', OXYGEN_TOLERANCE_PCT),
                                         ('salted_window_days', SALTED_WINDOW_DAYS),
                                         ('salted_spread_hours', SALTED_SPREAD_HOURS),
-                                        ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS))],
+                                        ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS),
+                                        ('sea_unit_max_fish', SEA_UNIT_MAX_FISH), ('fallow_months', FALLOW_MONTHS))],
             models.CheckConstraint(
                 condition=models.Q(weigh_soon_days__lt=models.F('weigh_now_days')),
                 name='chk_platform_settings_weigh_order',

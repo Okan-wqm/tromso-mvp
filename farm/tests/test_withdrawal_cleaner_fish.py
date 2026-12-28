@@ -107,6 +107,12 @@ class CleanerFishBesideTests(CleanerWithdrawalTestCase):
                          [self.bathed_lump.pk])
         self.assertEqual([block.batch for block in check.in_force_of([self.cage])[self.cage.pk]], [self.bathed_lump])
 
+    def test_the_cleaner_fishs_own_handling_is_dated_by_the_withdrawal_it_is_warned_of(self):
+        result = check.assess(HandlingKind.TRANSPORT, self.cage, self.today, self.bathed_lump,
+                              operation=OperationKind.DELIVERY)
+        self.assertEqual([warning.block.until for warning in self.withdrawals(result)], [self.until])
+        self.assertEqual((result.earliest.day, result.earliest.decides), (self.until, 'withdrawal'))
+
     def test_the_dialog_says_it_takes_no_box_and_nothing_is_stored_as_the_salmons_acknowledgement(self):
         url = reverse('farm:stock_harvest', args=[self.cage.pk])
         shown = self.client.get(url)

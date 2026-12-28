@@ -59,9 +59,9 @@ def _before(row):
         lines.append(str(words.MEDICINE_WITHDRAWAL_NOT_CHECKED))
         worry = worry or 'warning'
     earliest = row['earliest']
-    if earliest is not None and earliest.decides:
-        lines.append(str(earliest.text()))
-        if earliest.day is None or item.date < earliest.day:
+    if earliest is not None and (said := earliest.text()):
+        lines.append(str(said))
+        if earliest.holds(item.date):
             worry = worry or 'warning'
     load = row['load']
     if load is not None and load.text():
@@ -191,7 +191,8 @@ def forecast_said(forecast, outside=''):
 
 def _withdrawal(row):
     """The fish's withdrawal today, in the server's words: Not checked, the blocks (each with its end), or None."""
-    earliest = [str(row['earliest'].text())] if row['earliest'] is not None and row['earliest'].decides else []
+    said = row['earliest'].text() if row['earliest'] is not None else ''
+    earliest = [str(said)] if said else []
     if row['withdrawal'] is None:
         return L.cell(str(words.NOT_CHECKED), sub=earliest)
     if row['withdrawal']:

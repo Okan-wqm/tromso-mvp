@@ -438,6 +438,15 @@ def _withdrawal(result, batches=()):
                                                held_today=True) for block in held)
 
 
+def unfed_text(day, since):
+    """What is said of fish no feeding of which is recorded before `day`, as far back as the rule looks (`since`, a day;
+    None: any day): never that they have fasted."""
+    if since is None:
+        return _('No feeding of these fish is recorded before %(day)s: the fast is not checked.') % {'day': _date(day)}
+    return _('No feeding of these fish is recorded in the %(days)d days before %(day)s: the fast is not checked.') % {
+        'days': LOOKBACK_DAYS, 'day': _date(day)}
+
+
 def _fasting(result, batches, fish, at=None):
     unit, day = result.unit, result.day
     if not batches:
@@ -453,13 +462,8 @@ def _fasting(result, batches, fish, at=None):
                               'rules).') % {'kind': label})
     since = fasting.fed_since(requirement, day)     # as far back as the rule needs: any day for degree-days
     fed = last_fed_of([(unit, day, fish.batch_ids, since)], target=fish.target)[unit.pk]
-    if fed is None and since is None:
-        result.notes.append(_('No feeding of these fish is recorded before %(day)s: the fast is not checked.') % {
-            'day': _date(day)})
-        return
     if fed is None:
-        result.notes.append(_('No feeding of these fish is recorded in the %(days)d days before %(day)s: the fast '
-                              'is not checked.') % {'days': LOOKBACK_DAYS, 'day': _date(day)})
+        result.notes.append(unfed_text(day, since))
         return
     batch_ids = [each.pk for each in batches]
     water = None
@@ -503,7 +507,8 @@ WITHDRAWAL, PURGING = 'withdrawal', 'purging'
 class Earliest:
     """When fish may first be harvested: the later of the end of their medicine withdrawal and the first day their purge
     can be complete, and which of the two decides (`decides`; '' when nothing holds them). `day` is None when it cannot
-    be known: the withdrawal's end is unknown. Read from the stored facts, nothing is stored."""
+    be known: the withdrawal's end is unknown. With no feeding of the fish on record nothing is known of their fast, which
+    is no fast: `unfed`, and `text` says it. Read from the stored facts, nothing is stored."""
     batch: object
     day: date | None
     decides: str
@@ -514,18 +519,22 @@ class Earliest:
     stop_at: datetime | None = None       # ... or the moment feeding must stop, when the fast starts inside a day
     degrees_unknown: bool = False         # the purge's degree-days cannot be worked out: no temperature
     kind: str = WITHDRAWAL_KIND           # the handling it is of: a harvest, or a transport (a live delivery)
+    unfed: date | None = None             # no feeding of them is recorded before this day, the one asked: no fast is known
+    unfed_since: date | None = None       # ... as far back as the rule looks (None: any day)
 
     def holds(self, day):
         """Whether a harvest (a live delivery) on `day` is earlier than the earliest suitable one."""
         return bool(self.decides) and (self.day is None or day < self.day)
 
-    def text(self):
+    def text(self, unfed=True):
         """Earliest suitable harvest date: 17.11.2026. Medicine withdrawal decides: harvest from 17.11.2026.
         A live delivery's in its own words (review of S-03 at 6776780, F-1): Earliest suitable live delivery date:
         17.11.2026. Medicine withdrawal decides: the fish may leave the farm from 17.11.2026; and the fast of a
-        transport where a harvest has its purge."""
+        transport where a harvest has its purge. With no feeding on record, that the fast is not checked, also where
+        nothing holds the fish; `unfed` False: the page says that itself."""
+        never = unfed_text(self.unfed, self.unfed_since) if unfed and self.unfed is not None else ''
         if not self.decides:
-            return ''
+            return never
         harvest = self.kind == WITHDRAWAL_KIND
         if self.day is None:
             text = (_('Earliest suitable harvest date: not known.') if harvest
@@ -546,16 +555,16 @@ class Earliest:
             text += ' ' + (_('Purging decides.') if harvest else _('The fast decides.'))
         if self.degrees_unknown:
             text += ' ' + _('Degree-days unknown: no temperature.')
-        return text
+        return f'{text} {never}' if never else text
 
 
 def earliest(unit, batch, today=None, kind=WITHDRAWAL_KIND):
     """The Earliest suitable harvest date of `batch` in `unit` on the farm's `today`: the end of the medicine withdrawal
-    of the fish in the unit (`in_force`: the registry's blocks of every production batch in it, S-02; unknown when a
-    block's end is) and the
-    first day its purge can be complete if it is not
+    of the fish in the unit (`in_force`: the registry's blocks of every production batch in it, S-02; of a cleaner fish
+    `batch` its own too, `held_apart`; unknown when a block's end is) and the first day its purge can be complete if it is not
     fed again, which is `fasted` asked of each day from today on, from the last feeding. Nothing holds the fish when
-    there is no withdrawal in force, no rule, no feeding recorded in the 31 days before, or the fast is complete.
+    there is no withdrawal in force, no rule, no feeding recorded in the 31 days before (said: `Earliest.unfed`), or the
+    fast is complete.
     `kind`: the handling it is asked for, a harvest (its purge), or a transport for a live delivery (the transport's
     fast, the rule a delivery's fast is checked by: KIND_OF_OPERATION), so a delivery's dialog says the earliest
     suitable date as a harvest's does (review of S-03 at 6776780, F-1)."""
@@ -579,6 +588,14 @@ def earliest_of(pairs, today=None, kind=WITHDRAWAL_KIND, holding=NOT_READ):
         holding = holding_of(units, today)
     if holding is None:                         # no provider registered: not checked, nothing holds (`in_force`)
         holding = {unit.pk: [] for unit in units}
+    # A cleaner fish's own withdrawal, kept apart from a harvest of the fish beside it, holds its own handling: the date said
+    # is the one the check's warning gives (`_in_force`, `named`).
+    beside = {unit.pk: unit for unit, batch in pairs if held_apart(batch)}
+    apart = in_force_of(list(beside.values()), today) or {} if beside else {}
+
+    def held(unit, batch):
+        return _apart(apart[unit.pk], batch)[0] if held_apart(batch) and unit.pk in apart else holding[unit.pk]
+
     requirements = {}
     for _unit, batch in pairs:
         if batch.species_id not in requirements:
@@ -610,7 +627,7 @@ def earliest_of(pairs, today=None, kind=WITHDRAWAL_KIND, holding=NOT_READ):
                if fed.get((unit.pk, batch.pk)) is not None and requirements[batch.species_id].degree_days}
     waters = BatchWater.of_each(watered.values())
     return {(unit.pk, batch.pk): _earliest_from(
-        unit, batch, days[unit.pk], kind, holding[unit.pk], requirements[batch.species_id],
+        unit, batch, days[unit.pk], kind, held(unit, batch), requirements[batch.species_id],
         fed.get((unit.pk, batch.pk)), waters[watered[(unit.pk, batch.pk)]] if (unit.pk, batch.pk) in watered else None)
         for unit, batch in pairs}
 
@@ -622,9 +639,12 @@ def _earliest_from(unit, batch, today, kind, blocks, requirement, fed, water):
     dated = [block for block in blocks if block.until is not None]
     unknown = len(dated) < len(blocks)
     latest = max(dated, key=lambda block: block.until, default=None)
-    purge_day, degrees_unknown = None, False
+    purge_day, degrees_unknown, unfed = None, False, {}
     if requirement is not None and requirement.asks:
-        if fed is not None:
+        since = fasting.fed_since(requirement, today)
+        if fed is None or (since is not None and fed.record.date < since):      # older: another batch's rule looked further
+            unfed = {'unfed': today, 'unfed_since': since}
+        else:
             # The one search for the day the fast is complete (`fasting.complete_on`: the walk's own).
             complete = fasting.complete_on(unit, fed, requirement, water, [batch.pk])
             if complete is None:
@@ -633,10 +653,10 @@ def _earliest_from(unit, batch, today, kind, blocks, requirement, fed, water):
                 purge_day = complete
     if unknown:
         return Earliest(batch, None, WITHDRAWAL, latest.until if latest else None, unknown=True,
-                        degrees_unknown=degrees_unknown, kind=kind)
+                        degrees_unknown=degrees_unknown, kind=kind, **unfed)
     if latest is not None and (purge_day is None or latest.until >= purge_day):
         return Earliest(batch, latest.until, WITHDRAWAL, latest.until, latest.approximate,
-                        degrees_unknown=degrees_unknown, kind=kind)
+                        degrees_unknown=degrees_unknown, kind=kind, **unfed)
     if purge_day is not None:
         start = fasting.start_of_fast(unit, purge_day, requirement, water, batch.pk, since=fed.record.date + DAY)
         stop_by, stop_at = stop_of(unit, start, fed)
@@ -645,7 +665,7 @@ def _earliest_from(unit, batch, today, kind, blocks, requirement, fed, water):
                         degrees_unknown=degrees_unknown, kind=kind)
     if degrees_unknown:                         # the purge cannot be worked out: not known, and said
         return Earliest(batch, None, PURGING, degrees_unknown=True, kind=kind)
-    return Earliest(batch, today, '', kind=kind)
+    return Earliest(batch, today, '', kind=kind, **unfed)
 
 
 def stop_of(unit, start, fed):
@@ -671,7 +691,7 @@ def _earliest(result, batches):
     if not held:
         return
     result.earliest = max(held, key=lambda each: (each.day is None, each.day or date.min))
-    result.notes.append(result.earliest.text())
+    result.notes.append(result.earliest.text(unfed=False))          # `_fasting` has said it
 
 
 def require_acknowledged(assessment, seen, field='handling_ack', user=None, refused=None):

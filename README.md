@@ -4351,7 +4351,10 @@ happened).
   is complete on time), else the moment it starts: a fast of real hours across the night the clocks go forward starts
   at 23:00, so fish fed at 09:00 on 25.03.2027 in Oslo under a 72 h purge read "Earliest suitable harvest date:
   29.03.2027. Purging decides: feeding must stop by 25.03.2027 23:00.", never a day before the feeding the date was
-  worked out from. It is worked out from the parts above on read, nothing is
+  worked out from. Fish with no feeding on record are never read as fasted: the plan's row, the production plan's and
+  the plan's dialog say "No feeding of these fish is recorded before 28.12.2026: the fast is not checked."
+  (`Earliest.unfed`). For cleaner fish it is of their own feedings, and of their own withdrawal too, the one the check
+  warns of. It is worked out from the parts above on read, nothing is
   stored; a plan dated before it is marked, and a harvest before it is a warning on the parts' terms, acknowledged and
   logged as critical as before, never a block. A live delivery's dialog says it too, in its own words and with the
   fast of a transport (the rule a delivery's fast is checked by) where a harvest has its purge: "Earliest suitable live

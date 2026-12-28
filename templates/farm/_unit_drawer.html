@@ -166,23 +166,21 @@
             {% if item.void_url %}<a class="op-void" href="{{ item.void_url }}" data-modal>{% trans "Void" %}</a>{% endif %}{% if item.again_url %}<a class="op-again" href="{{ item.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}
           </div>
           <ul class="op-lines" role="list">
-            {% for line in item.lines %}
-            <li>{% if line.unit_id != unit.pk %}{{ line.unit.code }} · {% endif %}{{ line.batch.code }}: {% if line.kind == "weighing" %}{% blocktrans trimmed with weight=line.avg_weight_g|grams %}average {{ weight }}{% endblocktrans %}{% else %}{% blocktrans trimmed with fish=line.count_delta|signed %}{{ fish }} fish{% endblocktrans %}{% if line.avg_weight_g %} · {{ line.avg_weight_g|grams }}{% endif %}{% if line.size_class %} · {{ line.size_class }}{% endif %}{% if line.reason %} · {{ line.reason_label }}{% endif %}{% if line.measured_weight_kg %} · {% blocktrans trimmed with kilos=line.measured_weight_kg|kilos %}{{ kilos }} weighed{% endblocktrans %}{% endif %}{% if line.kind == "harvest" and line.book %} · {% blocktrans trimmed with book=line.book.kg|kilos difference=line.book.difference_kg|signed_kilos percent=line.book.difference_pct|signed_percent %}book {{ book }} · {{ difference }} ({{ percent }}){% endblocktrans %}{% endif %}{% endif %}</li>
+            {% for line in item.said %}
+            <li>{{ line }}</li>
             {% endfor %}
           </ul>
-          {% if item.escape %}<p class="op-meta">{% if item.escape.suspected %}{% trans "Suspected escape" %} · {% endif %}{{ item.escape.cause }}{% if item.escape.found_time %} · {% blocktrans trimmed with time=item.escape.found_time|time:"TIME_FORMAT" %}found {{ time }}{% endblocktrans %}{% endif %}{% if item.escape.health_status %} · {{ item.escape.health_status }}{% endif %}{% if item.escape.recaptured is not None %} · {% blocktrans trimmed with fish=item.escape.recaptured|fish %}{{ fish }} recaptured{% endblocktrans %}{% endif %}</p>{% endif %}
-          {% if item.opening %}<p class="op-meta">{% blocktrans trimmed with date=item.lines.0.batch.input_date|date:"DATE_FORMAT" %}Taken over: stocked on {{ date }}{% endblocktrans %} · {{ item.opening.document }}</p>{% endif %}
-          {% if item.delivery %}<p class="op-meta">{% blocktrans trimmed with destination=item.delivery.destination %}To {{ destination }}{% endblocktrans %}{% if item.delivery.destination_site_number %} · {{ item.delivery.destination_site_number }}{% endif %}</p>{% endif %}
-          {% if item.record %}<p class="op-meta">{% blocktrans trimmed with facility=item.record.facility %}To {{ facility }}{% endblocktrans %}{% if item.record.transport %} · {{ item.record.transport.name }}{% endif %}{% if item.record.vessel %} · {{ item.record.vessel }}{% endif %}</p>{% endif %}
-          {% if operation.acknowledgements.all %}<p class="op-meta"><span class="badge badge-critical">{% trans "Handling warning acknowledged" %}</span></p>{% endif %}
+          {% for fact in item.facts %}<p class="op-meta">{{ fact }}</p>{% endfor %}
+          {% if item.accepted %}<p class="op-meta">{% for said in item.accepted %}<span class="badge badge-critical">{{ said }}</span> {% endfor %}</p>{% endif %}
           {% for found in item.corrections %}<p class="op-meta">{% include "farm/_correction.html" with correction=found.correction batch=found.batch %}</p>{% endfor %}
-          <p class="op-meta">{% blocktrans trimmed with name=operation.created_by.get_username|default:"system" %}by {{ name }}{% endblocktrans %}{% if operation.notes %} · {{ operation.notes }}{% endif %}{% if operation.is_deleted %} · {% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}{% endif %}</p>
+          <p class="op-meta">{{ item.recorded }}</p>
         </li>
         {% endwith %}{% endfor %}
       </ol>
       {% else %}
       <p class="muted">{% trans "Nothing recorded in this unit yet." %}</p>
       {% endif %}
+      <p><a href="{{ records_url }}">{% blocktrans trimmed with unit=unit.code %}All stock records of {{ unit }}{% endblocktrans %}</a></p>
     </section>
   </div>
 </aside>

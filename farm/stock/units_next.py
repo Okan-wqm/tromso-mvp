@@ -264,8 +264,8 @@ def units_props(request, context):
     here = request.get_full_path()
     return {
         'csrfToken': '',
-        'tabs': L.tabs(_('Fish'), [(here, _('Production'),
-                                    context['stocked'], True)]),
+        'tabs': L.tabs(_('Fish'), [(here if current else href, label, context['stocked'] if current else None, current)
+                                   for href, label, current in context['tabs']]),
         'toolbar': {'label': search, 'search': {'name': 'q', 'value': context['query'], 'label': search, 'placeholder': search},
                     'keep': [{'name': 'unit', 'value': params['unit']}] if params['unit'] else [],
                     'filters': filters, 'submit': _('Filter'), 'add': None},

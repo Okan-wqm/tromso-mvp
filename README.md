@@ -632,7 +632,17 @@ and max biomass and "Stock this unit" with the unit chosen, or why it cannot be 
 with the water read, its **Water**: the latest value of every parameter with its age, status and limits,
 the worked-out NH₃-N and O₂ saturation, **Record water sample** (the unit fixed, back to the drawer) and
 **History**, the unit's Tank › Water (`farm:tank_water`; in the classic look that address redirects to the unit's history on Water chemistry); for every unit its last 20 operations and 10 feedings, voided ones struck through with
-their reason, each with **Void** while it may be voided.
+their reason, each with **Void** while it may be voided, and **All stock records of** the unit.
+
+**Stock records** (`/operations/units/records/`, the tab beside the units; XCK-1: the drawer's last 20 were all there was, so
+an older record could be neither read nor put right). Every stock operation, newest first, 50 a page: its day, units,
+batches (with the supplier, its batch number and the strain), kind, fish, average weight, reason, the facts of its own
+record (an escape's, a delivery's, a harvest's, an opening balance's), what was accepted, the notes and who. Filters: site,
+unit, batch, supplier, strain, kind (an escape and an opening balance are kinds of their own), days, voided too; all in the
+address. **Void** and **Enter again** are the drawer's own. Download gives every line of the records shown, a row each (CSV,
+or for Excel). Read with view on the stock operations; an operation is listed through the lines the person may read, and a
+unit whose fish data is withheld offers no link. The words of an operation come from one place, `farm/stock/said.py`, and
+its reading from `farm/stock/records.py`: the drawer and the page say the same.
 
 **Operations**, each a dialog (in the shared dialog, or as a page) whose form is one call of the stock
 service, with the server's reason on the field it concerns: a new batch (species, stage at input,

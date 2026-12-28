@@ -13,7 +13,7 @@ from .models.water import BASIS_COLUMNS
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
-from .stock import opening, views as stock
+from .stock import opening, records, views as stock
 from .water import views as water
 
 TOKEN = "the form's one-time token: the same form sent twice records once"
@@ -69,7 +69,7 @@ SCREENS = {
         create=(stock.stock_input, opening.opening_balance_create),
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
-        read=(stock.production_units, harvest.harvests),
+        read=(stock.production_units, records.stock_records, harvest.harvests),
         note='Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.',
         extra_fields={'token': TOKEN, 'count': 'the fish stocked: a line of the stocking operation',
                       'avg_weight_g': 'the average weight stocked: a line of the stocking operation',
@@ -86,7 +86,7 @@ SCREENS = {
         create=STOCK_WRITE,
         edit=no(LEDGER),
         delete=(stock.void_operation,),
-        read=(stock.production_units, harvest.harvests),
+        read=(stock.production_units, records.stock_records, harvest.harvests),
         forms=STOCK_DIALOGS + (stock_forms.StockVoidForm,),
         fills={'StockVoidForm.reason': 'void_reason'},
         columns={'kind': computed('which dialog was used: stocking, mortality, cull, weighing, transfer, grading, '
@@ -94,7 +94,7 @@ SCREENS = {
     ),
     'StockMovement': Screen(
         part_of='farm.StockOperation',
-        read=(stock.production_units, harvest.harvests),
+        read=(stock.production_units, records.stock_records, harvest.harvests),
         forms=STOCK_DIALOGS,
         fills={'count': 'count_delta'},
         columns={
@@ -104,7 +104,7 @@ SCREENS = {
         },
     ),
     'EscapeRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_escape',),
-                           read=(stock.production_units,), forms=(stock_forms.EscapeForm,)),
+                           read=(stock.production_units, records.stock_records), forms=(stock_forms.EscapeForm,)),
     'OpeningBalance': Screen(part_of='farm.StockOperation', create=('farm:opening_balance_create',),
                              read=(opening.opening_balances, stock.production_units),
                              forms=(stock_forms.OpeningBalanceForm,)),

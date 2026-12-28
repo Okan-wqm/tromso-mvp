@@ -96,6 +96,29 @@ class GuardInputsTests(TestCase):
                 stock_services.record_mortality(self.member, **fields)
             self.assertEqual(list(asked.exception.message_dict), ['unusual_ack'])
 
+    def test_the_list_of_stock_records_names_no_trial_record_to_an_outsider(self):
+        """Stock records reads as the drawer does: a record made in the cell is on no row, in no filter's choice and in no
+        line of the file of an outsider; one of a tank whose data is withheld offers them no void (XCK-1)."""
+        with sealing.system('test: a death inside the cell'):
+            share = stock_read.stock_of([self.cell_tank])[self.cell_tank.pk].shares[0]
+            death = stock_services.record_mortality(self.member, unit=self.cell_tank, batch=share.batch, day=self.today,
+                                                    count=2, cause='disease')
+        pages = {}
+        for user in (self.outsider, self.member):
+            client = Client()
+            client.force_login(user)
+            page = client.get(reverse('farm:stock_records'), {'ui': 'classic', 'voided': '1'})
+            self.assertEqual(page.status_code, 200)
+            file = client.get(reverse('farm:stock_records'), {'format': 'csv'}).content.decode()
+            pages[user] = {row['operation'].pk: row for row in page.context['rows']}, file
+            for row in pages[user][0].values():
+                if row['unit'] == self.cell_tank and user == self.outsider:
+                    self.assertEqual((row['void_url'], row['again_url']), ('', ''))
+        self.assertIn(death.pk, pages[self.member][0])
+        self.assertIn(str(death.pk), pages[self.member][1])
+        self.assertNotIn(death.pk, pages[self.outsider][0])
+        self.assertNotIn(str(death.pk), pages[self.outsider][1])
+
     def test_a_course_from_before_the_cell_is_not_voided_by_an_outsider(self):
         self.refused_with(self.post(self.outsider, 'farm:treatment_void', self.course.pk,
                                     {'reason': 'Recorded by mistake', 'withdrawal_ack': ''}), HEALTH)

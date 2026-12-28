@@ -6,7 +6,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel, SealedManager
 
@@ -67,7 +67,7 @@ class HandlingRule(AuditedModel):
     kind = models.CharField(_('Handling'), max_length=12, choices=HandlingKind.choices)
     # CASCADE: a species' rules go with it, as its water limits do (core.softdelete lists them).
     species = models.ForeignKey(Species, null=True, blank=True, on_delete=models.CASCADE,
-                                related_name='handling_rules', verbose_name=_('Species'))
+                                related_name='handling_rules', verbose_name=pgettext_lazy('singular', 'Species'))
     min_fasting_hours = models.PositiveSmallIntegerField(
         _('Fasting before it (hours)'), null=True, blank=True,
         validators=[MaxValueValidator(MAX_FASTING_HOURS, message=HOURS_MESSAGE)])

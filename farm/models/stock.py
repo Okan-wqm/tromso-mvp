@@ -16,7 +16,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
 from core.dates import day_name
 from core.models import AuditedModel, SealedManager
@@ -294,7 +294,7 @@ class Batch(AuditedModel):
     code = models.CharField(_('Batch number'), max_length=30, editable=False)
     name = models.CharField(_('Name'), max_length=100, blank=True)
     species = models.ForeignKey(Species, on_delete=models.PROTECT, related_name='batches',
-                                verbose_name=_('Species'))
+                                verbose_name=pgettext_lazy('singular', 'Species'))
     input_stage = models.CharField(_('Stage at input'), max_length=20, choices=InputStage.choices)
     origin = models.CharField(_('Origin'), max_length=20, choices=Origin.choices)
     supplier = SupplierLink(

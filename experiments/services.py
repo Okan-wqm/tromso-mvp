@@ -1314,14 +1314,14 @@ def set_audience(user, experiment, audience):
             return locked
         if locked.status != Status.DRAFT and locked.audience not in sealing.barred_audiences(False):
             _may_seal_past(user, locked, audience)
-        before = locked.get_audience_display()
+        before = audit.choice(locked, 'audience')
         locked.audience = audience
         locked.version += 1
         locked.updated_by = user
         locked.save(update_fields=['audience', 'version', 'updated_by', 'updated_at'])
         with audit.source_language():
             audit.record(user, AuditLog.Action.UPDATE, locked,
-                         {str(AUDIENCE): [audit.message(before), audit.message(locked.get_audience_display())]})
+                         {str(AUDIENCE): [before, audit.choice(locked, 'audience')]})
     return locked
 
 

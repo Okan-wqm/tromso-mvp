@@ -274,9 +274,9 @@ class AuditLog(models.Model):
     entity_id = models.CharField(max_length=64)
     entity_label = models.CharField(max_length=255)
     # {field label: [old, new]}; on create old is None, on delete new is None. Labels are msgids; a value
-    # is None, a person's text as written, {'msgid': ...} for an enumeration, or a list of those for several
-    # choices, a private value ({'msgid': 'Private text', 'rev': digest, 'of': what it is}) or a list of lists (a
-    # contact list: the parts of each contact) (see core.audit).
+    # is None, a person's text as written, {'msgid': ..., 'context': the label's, when it has one} for an
+    # enumeration, or a list of those for several choices, a private value ({'msgid': 'Private text', 'rev': digest,
+    # 'of': what it is}) or a list of lists (a contact list: the parts of each contact) (see core.audit).
     changes = models.JSONField(default=dict, blank=True)
     severity = models.CharField(max_length=10, choices=Severity.choices, default=Severity.NORMAL)
     # The confidential works the record lay in when the entry was written (core.sealing.works_of; '*' when that could
@@ -330,7 +330,7 @@ class AuditLog(models.Model):
         prints a digest. A list of lists (a contact list: the parts of each contact) is joined by "; ". A value that names
         records some readers may not see (core.audit.sealed: a withdrawal's warnings gone past) is said for whoever is
         reading (core.audit.said)."""
-        from .audit import SEALED, said
+        from .audit import SEALED, in_words, label_in_words, said
 
         def shown(value):
             if isinstance(value, list):
@@ -339,10 +339,10 @@ class AuditLog(models.Model):
             if isinstance(value, dict) and SEALED in value:
                 return shown(said(value))
             if isinstance(value, dict):
-                msgid, what = value['msgid'], value.get('of')      # by name: the catalog extraction reads a literal here
-                return f'{gettext(what)}: {gettext(msgid)}' if what else gettext(msgid)
+                return in_words(value)
             return logged_dates(value)
-        return [(gettext(label), shown(old), shown(new)) for label, (old, new) in self.changes.items()]
+        return [(label_in_words(self.entity_type, label), shown(old), shown(new))
+                for label, (old, new) in self.changes.items()]
 
 
 class Profile(models.Model):

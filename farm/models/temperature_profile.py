@@ -16,7 +16,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel
 
@@ -42,7 +42,7 @@ class TemperatureProfile(Assignable, AuditedModel):
 
     name = models.CharField(_('Name'), max_length=100)
     species = models.ForeignKey(Species, on_delete=models.PROTECT, related_name='temperature_profiles',
-                                limit_choices_to={'is_deleted': False}, verbose_name=_('Species'))
+                                limit_choices_to={'is_deleted': False}, verbose_name=pgettext_lazy('singular', 'Species'))
     status = models.CharField(_('Status'), max_length=10, choices=ProtocolStatus.choices,
                               default=ProtocolStatus.DRAFT)
     temperature_between = models.CharField(_('Temperature between points'), max_length=6,

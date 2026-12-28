@@ -722,6 +722,18 @@ class EquipmentPermissionTests(EquipmentTestCase):
             self.assertEqual(self.client.post(url, equipment_data(self.pump, self.hall)).status_code, 403, url)
         self.assertFalse(Equipment.objects.get().is_deleted)
 
+    def test_the_read_page_says_a_primary_system_not_a_main_contact(self):
+        viewer = get_user_model().objects.create_user('ola', 'ola@example.com', 'x')
+        viewer.groups.add(role('Viewer', 'view_equipment', 'view_system'))
+        self.client.force_login(viewer)
+        pump = self.make(systems=[self.ras, self.ras2])
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('farm:equipment_detail', args=[pump.pk]), {'ui': look},
+                                       headers={'accept-language': 'nb'})
+                self.assertContains(page, 'RAS 1 (R1) (Primær')
+                self.assertNotContains(page, 'Hovedkontakt')
+
     def test_no_view_permission_no_tab_and_no_menu_entry(self):
         stranger = get_user_model().objects.create_user('per', 'per@example.com', 'x')
         self.client.force_login(stranger)

@@ -2,7 +2,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from farm.models import Equipment, ProductionDepartment, Site, System, Tank
 from farm.feeding.views import overview_tiles as feeding_tiles
@@ -60,7 +60,7 @@ def _upcoming(user):
 
 # The words of the HR board's tiles (templates/hr/_board.html says the same), by Board.tiles key.
 TEAM_WORDS = {'upcoming': _('Upcoming'), 'here': _('Here now'), 'not_in': _('Not in yet'), 'absent': _('Absent'),
-              'on_leave': _('On leave'), 'done': _('Done'), 'forgotten': _('Clock-out forgotten')}
+              'on_leave': _('On leave'), 'done': pgettext_lazy('attendance', 'Done'), 'forgotten': _('Clock-out forgotten')}
 
 
 def team_today(user):

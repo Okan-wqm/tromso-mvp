@@ -18,7 +18,8 @@ read, so a rule that depends on one cannot read it its own way.
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
   salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
 - `sea_unit_max_fish()`, `fallow_months()`: the fish one unit at sea may hold and the fallow of a site at sea, both the
-  law's figures until the owner sets another (farm/stock/at_sea.py);
+  law's figures until the owner sets another (farm/stock/at_sea.py); `chitin_months()`: the months between two courses of
+  a chitin synthesis inhibitor in the feed on a site (farm/health/chitin.py);
 - `plan_batch_cells()`: how many days of the shift schedule one paint may plan (hr.services.plan_shifts);
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
@@ -151,6 +152,12 @@ def fallow_months():
     """How many months a site at sea stands without production fish after a production cycle (farm/stock/at_sea.py;
     akvakulturdriftsforskriften § 40 fifth paragraph: at least two)."""
     return current().fallow_months
+
+
+def chitin_months():
+    """How many months pass on a site from the end of one course of a chitin synthesis inhibitor in the feed to the next,
+    whichever of them was given (farm/health/chitin.py; akvakulturdriftsforskriften § 15a: at least six)."""
+    return current().chitin_months
 
 
 def plan_batch_cells():

@@ -85,7 +85,7 @@
         <td class="nowrap"><time datetime="{{ operation.date|date:'Y-m-d' }}">{{ operation.date|date:"DATE_FORMAT" }}</time></td>
         <td><span class="row-title">{{ row.unit.code }}</span><span class="row-sub nowrap">{{ department.name }}{% if department.site %} · {{ department.site.name }}{% endif %}</span></td>
         <td>{% for batch, origin in row.batches %}{{ batch.code }}<span class="row-sub">{{ batch.species.common_name }}</span>{% if origin %}<span class="row-sub">{{ origin }}</span>{% endif %}{% endfor %}</td>
-        <td><span class="row-title">{{ operation.kind_label }}</span>{% for line in row.more %}<span class="row-sub">{{ line }}</span>{% endfor %}{% for said in row.accepted %}<span class="row-sub"><span class="ui-chip" data-status="critical">{{ said }}</span></span>{% endfor %}</td>
+        <td><span class="row-title">{{ operation.kind_label }}</span>{% for line in row.more %}<span class="row-sub">{{ line }}</span>{% endfor %}{% for said in row.accepted %}<span class="row-sub"><span class="ui-chip" data-status="critical">{{ said }}</span></span>{% endfor %}{% for line in row.past %}<span class="row-sub">{{ line }}</span>{% endfor %}</td>
         <td class="num">{{ row.fish|signed }}</td>
         <td class="num">{{ row.average|grams }}</td>
         <td>{% for reason in row.reasons %}{% if not forloop.first %}, {% endif %}{{ reason }}{% empty %}—{% endfor %}</td>

@@ -145,6 +145,7 @@ class Harvest:
     loss: StockMovement = None           # the unaccounted loss of a harvest that emptied the unit
     plan: HandlingPlanItem = None
     acknowledged: list = field(default_factory=list)
+    past: list = field(default_factory=list)      # what they were, each a sentence with the values shown then (XCK-7)
 
     @property
     def operation(self):
@@ -205,11 +206,17 @@ def harvests(lines, moved=None):
     plans = {item.operation_id: item for item in HandlingPlanItem.all_objects.filter(
         operation_id__in=operations, is_deleted=False)}
     acknowledged = {}
+    of_line = {line.operation_id: line for line in lines}
     for row in HandlingAcknowledgement.objects.filter(operation_id__in=operations):
+        row.operation = of_line[row.operation_id].operation
         acknowledged.setdefault(row.operation_id, []).append(row)
+    from farm.handling import passed        # its words name feedings, and the feeding's reader imports this module
+    past = passed.facts_by([row for rows in acknowledged.values() for row in rows], 'operation_id',
+                           {pk: line.unit for pk, line in of_line.items()})
     add_book([*lines, *losses.values()], moved)
     return [Harvest(line, records.get(line.operation_id), losses.get(line.operation_id),
-                    plans.get(line.operation_id), acknowledged.get(line.operation_id, [])) for line in lines]
+                    plans.get(line.operation_id), acknowledged.get(line.operation_id, []),
+                    past.get(line.operation_id, [])) for line in lines]
 
 
 @dataclass

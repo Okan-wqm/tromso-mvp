@@ -50,11 +50,11 @@
         <tr>
           <td class="nowrap">{% blocktrans trimmed with week=week.week year=week.year %}Week {{ week }}, {{ year }}{% endblocktrans %}</td>
           <td>{{ week.site.name|default:"—" }}{% if week.area_unknown %}<span class="row-sub">{{ fw.area_not_set_the_stricter_limit_applies }}</span>{% endif %}</td>
-          <td class="num">{% if week.over_limit %}<strong class="over-text">{{ week.adult_females|lice }}</strong> <span class="over-badge">{{ fw.over_the_limit }}</span>{% else %}{{ week.adult_females|lice }}{% endif %}</td>
-          <td class="num">{{ week.limit|lice }}</td>
+          <td class="num">{% if week.over_limit %}<strong class="over-text">{{ week.adult_females|lice }}</strong> <span class="over-badge">{{ fw.over_the_limit }}</span>{% elif week.over_own %}<strong>{{ week.adult_females|lice }}</strong> {% trans "Over the site’s own limit" as said %}{% include "ui/_chip.html" with kind="warning" text=said %}{% else %}{{ week.adult_females|lice }}{% endif %}</td>
+          <td class="num">{{ week.limit|lice }}{% for said in week|lice_limit_said %}<span class="row-sub">{{ said }}</span>{% endfor %}</td>
           <td class="num">{{ week.mobile|lice }}</td>
           <td class="num">{{ week.attached|lice }}</td>
-          <td>{% for count in week.counts %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}{% if week.stocked %}<span class="row-sub">{% blocktrans trimmed with counted=week.counts|length stocked=week.stocked %}{{ counted }} of {{ stocked }} units with fish that week{% endblocktrans %}</span>{% endif %}{% if week.small_samples %}<span class="row-sub over-text">{% blocktrans trimmed with fish=week.minimum_fish %}Fewer than {{ fish }} fish examined in:{% endblocktrans %} {% for count in week.small_samples %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}</span>{% endif %}</td>
+          <td>{% for count in week.counts %}{% if not forloop.first %}, {% endif %}{{ count.unit.code }}{% endfor %}{% if week.stocked %}<span class="row-sub">{% blocktrans trimmed with counted=week.counts|length stocked=week.stocked %}{{ counted }} of {{ stocked }} units with fish that week{% endblocktrans %}</span>{% endif %}{% for said in week|lice_samples_said %}<span class="row-sub over-text">{{ said }}</span>{% endfor %}</td>
         </tr>
         {% endfor %}
       </tbody>

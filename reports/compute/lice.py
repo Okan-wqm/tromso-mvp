@@ -246,7 +246,7 @@ def _counts(site, units, period, problems, warnings):
     if the_week.over_limit:
         warnings.append(_('The site’s average of adult female lice, %(average)s, is not below the limit of '
                           '%(limit)s (lakselusforskriften § 8).') % {'average': text(the_week.adult_females, 3),
-                                                                    'limit': the_week.limit})
+                                                                    'limit': f'{the_week.limit.normalize():f}'})
     content = {
         'cages': [{'number': unit_number(count.unit), 'date': count.date.isoformat(), 'fish': count.fish_counted,
                    'count': str(count.pk), **{stage: text(count.per_fish(stage), 3) for stage in STAGES}}

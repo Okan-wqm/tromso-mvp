@@ -4,9 +4,10 @@ from core.crud import Resource
 
 from .feeding import views as feeding
 from .health import views as health
+from .handling import gone_past
 from .harvest import views as harvest
 from .stock import opening, records, views as stock
-from .water import system_page, views as water
+from .water import days_page, system_page, views as water
 
 app_name = 'farm'
 
@@ -44,6 +45,7 @@ urlpatterns += [
     path('operations/water/record/', water.record_sample, name='water_record'),
     path('operations/water/round/', water.record_round, name='water_round'),
     path('operations/water/void/<uuid:pk>/', water.void_sample, name='water_void'),
+    path('operations/water/temperature-days/', days_page.temperature_days, name='temperature_days'),
     path('operations/harvests/', harvest.harvests, name='harvests'),
     path('operations/production-plans/batch/', harvest.batch_plan, name='batch_plan'),
     path('operations/production-plans/growth/<uuid:unit_pk>/<uuid:batch_pk>/', harvest.production_plan,
@@ -55,6 +57,7 @@ urlpatterns += [
     path('operations/health/treatments/<uuid:pk>/paperwork/', health.complete_paperwork, name='treatment_paperwork'),
     path('operations/health/events/<uuid:pk>/void/', health.void_event, name='healthevent_void'),
     path('operations/health/lice/', health.lice_counts, name='lice_counts'),
+    path('operations/health/warnings/', gone_past.warnings_gone_past, name='warnings_gone_past'),
     path('operations/health/lice/new/', health.record_lice_count, name='lice_record'),
     path('operations/health/lice/<uuid:pk>/void/', health.void_lice_count, name='lice_void'),
 ]

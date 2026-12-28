@@ -1339,6 +1339,13 @@ def fed_in(unit, start, end):
     return sorted(((at, record) for at, record in found if start <= at < end), key=lambda pair: pair[0].astimezone(UTC))
 
 
+def named(pks):
+    """{str(feeding id): FeedingRecord, with its feed, its unit and the unit's clock} of these feedings, voided ones too, as
+    whoever is looking may read them: for a record that names a feeding."""
+    return {str(each.pk): each for each in FeedingRecord.all_objects.filter(pk__in=list(pks)).select_related(
+        'feed', 'unit__production_department__site')}
+
+
 def records(unit_ids, first, last, target=None):
     """The live feeding records of these units from `first` to `last` (both included), fed to `target` when given, with
     their feed: the rows as recorded (an experiment's raw data, experiments/rawdata.py), read through the sealed manager."""

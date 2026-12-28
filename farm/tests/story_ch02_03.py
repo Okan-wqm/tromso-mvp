@@ -140,8 +140,9 @@ class FarmStory(Story):
         t.assertEqual((pond.volume_m3, pond.water_volume_m3, pond.max_biomass_kg),
                       (Decimal('600.000'), Decimal('500.000'), Decimal('10000.00')))
         # A cage of 50 m across, net 20 m deep: π·50²/4 = 1963.495408494 m² × 20 = 39 269.908169872 → 39 269.908 m³;
-        # max biomass 39 269.908 × 25 = 981 747.70 kg. On the sea site, in its department and its cage line.
-        unit(name='Test cage', code='tc-01', kind='cage', department=cages, system=str(cage_line.pk))
+        # max biomass 39 269.908 × 25 = 981 747.70 kg. On the sea site, in its department and its cage line, in sea water
+        # (chapter 7 stocks lumpfish into it, a species marked for sea water only).
+        unit(name='Test cage', code='tc-01', kind='cage', department=cages, system=str(cage_line.pk), water_type='saltwater')
         cage = Tank.objects.get(code='TC-01')
         t.assertEqual((cage.volume_m3, cage.max_biomass_kg), (Decimal('39269.908'), Decimal('981747.70')))
         # the edit form shows them as saved, in the reader's language: English for the owner, Turkish for the deputy

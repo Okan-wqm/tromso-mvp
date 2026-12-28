@@ -908,5 +908,5 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
 /* Under 16 px Safari on a phone zooms in on a box that is touched and the rest of the form leaves the screen. Last in the
    sheet: every control's size, in both looks. */
 @media (pointer: coarse) {
-  :is([data-ui="next"] .content, .content, .modal) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: max(1rem, 16px); }
+  :is([data-ui="next"] .content, .content, .modal) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: var(--fs-body-coarse); }
 }

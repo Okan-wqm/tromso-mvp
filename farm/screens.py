@@ -2,7 +2,7 @@
 write them through the stock, feeding, water and health services, and the pages that show them. A tab, a row list a
 tab saves and a many-to-many link of a tab's form come from the code and need nothing here, unless something about
 them is not in the code (a column no form has, a form field that is not a column)."""
-from core.datamap import Screen, computed, dynamic, elsewhere, gap, given, information, machine, no, system
+from core.datamap import Screen, computed, dynamic, elsewhere, gap, information, machine, no, system
 
 from .feeding import views as feeding
 from .forms import stock as stock_forms
@@ -10,13 +10,14 @@ from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
 from .forms.health import LastDayForm
 from .forms.water import MEASURED, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
 from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
+from .handling import gone_past
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
 from .resources.system import SystemResource
 from .resources.tank import TankResource
 from .stock import opening, records, views as stock
-from .water import views as water
+from .water import days_page, views as water
 
 TOKEN = "the form's one-time token: the same form sent twice records once"
 VOIDED = system('the reason typed in the void dialog')
@@ -174,37 +175,33 @@ SCREENS = {
         create=('farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_grading', 'farm:treatment_record'),
         edit=no('never edited: what the person was shown stays as it was'),
         delete=no('voiding the operation or the treatment leaves them as history'),
-        read=(stock.production_units, harvest.harvests, health.treatments),
+        read=(stock.production_units, records.stock_records, harvest.harvests, health.treatments,
+              gone_past.warnings_gone_past),
         note='One row for each warning the person went on past, written with the operation or the treatment it was '
-             'given for. The pages show that a warning was acknowledged (its kind in a tooltip on Harvested), not the '
-             'values it kept.',
+             'given for. Every page that lists the record says it with the values it kept (farm/handling/passed.py), and '
+             'Health › Warnings gone past lists them all.',
         columns={'*': computed('what the person was shown when they acknowledged the warning: the handling check '
                                '(farm/handling/check.py) works it out and the service stores it')},
     ),
     'WithdrawalAcknowledgement': Screen(
-        unread={'record_id': given('XCK-7: the page Warnings gone past will show it')},
         create=('farm:treatment_record', 'farm:treatment_last_day', 'farm:treatment_void', 'farm:feeding_record',
                 'farm:feeding_void', 'farm:water_record', 'farm:water_round', 'farm:water_void', 'farm:stock_harvest',
                 'farm:stock_transfer', 'farm:stock_void', 'farm:medicine_withdrawals'),
         edit=no('append-only (a database trigger): what the person went on past stays as it was'),
         delete=no('append-only (a database trigger): voiding the write leaves them as history'),
-        read=gap('no page lists them yet: check_withdrawal reads them, and the write\'s critical log entry says what was '
-                 'acknowledged'),
+        read=(gone_past.warnings_gone_past,),
         note='One row for each warning of the withdrawal guard (farm.health.withdrawal.guarded) the person went on past: '
              'a harvest or a live delivery already recorded brought inside a withdrawal, fish held today freed by the '
              'write, or fish held again by a longer ceiling.',
         columns={'*': computed('what the withdrawal guard found and the person was shown, stored when they went on')},
     ),
     'WithdrawalFloor': Screen(
-        unread={name: given('XCK-7: the treatment’s withdrawal will list its floors')
-                for name in ('lifted_by', 'lift_reason')},
         create=no('never entered: set by the daily closing of probe days and by a landing (manage.py withdrawal_ends) '
                   'for a withdrawal whose end would move earlier with nobody there to be asked'),
         edit=no('never edited: a floor is lifted, and set again if needed'),
         delete=gap('no page lifts a floor yet: manage.py withdrawal_floors lifts one through the withdrawal guard; a '
                    'floor whose day has passed holds nobody'),
-        read=gap('no page lists them yet: the withdrawal\'s own text says the floor that holds it, and manage.py '
-                 'withdrawal_floors lists them'),
+        read=(health.treatments,),
         note='A day before which one batch\'s withdrawal from one treatment does not end, whatever the days add up to: '
              'a recorded decision, not a stored end.',
         columns={'*': computed('the end the withdrawal had when the floor was set, why, and who lifted it and why')},
@@ -230,14 +227,11 @@ SCREENS = {
         columns={'*': computed('the clock and the last day that was over and not closed when the catch-up began')},
     ),
     'ProbeDay': Screen(
-        unread={name: given('XCK-7: the page of the temperature days used for withdrawal will show it')
-                for name in ('covered_seconds', 'hours_needed', 'hold_seconds', 'voided_by', 'void_reason')},
         create=no('never entered: closed by the daily job (manage.py close_probe_days) from the probe\'s readings, or '
                   'backfilled by a person through the withdrawal guard (manage.py probe_days)'),
         edit=no('never edited: a correction voids the row and writes a new one'),
         delete=gap('no page corrects a probe day yet: manage.py probe_days correct does, through the withdrawal guard'),
-        read=gap('no page lists them yet: a withdrawal\'s text says how many days came from the sensors, and manage.py '
-                 'probe_days list shows a unit\'s'),
+        read=(days_page.temperature_days,),
         note='One closed day of one temperature probe at one place: what the degree-days read of the sensors.',
         columns={'*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
                                'the hold it was closed with')},
@@ -261,11 +255,9 @@ SCREENS = {
         columns={'*': computed('kept with the system\'s parent: "Moved on" on the system\'s form says from when')},
     ),
     'ProbeDayClosing': Screen(
-        unread={name: given('XCK-7: the page of the temperature days used for withdrawal will show it')
-                for name in ('hours_needed', 'hold_seconds')},
         create=no('never entered: written by the daily job with the probe days of the day'),
         edit=no('never changed'), delete=no('never deleted: a closed day stays closed'),
-        read=gap('no page shows the days closed yet: manage.py close_probe_days says them as it closes them'),
+        read=(days_page.temperature_days,),
         note='A day the daily job has closed for every place on one clock.',
         columns={'*': computed('the clock, the day and the settings it was closed with')},
     ),

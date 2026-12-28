@@ -139,7 +139,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         from django.middleware.csrf import get_token
         from django.template.defaultfilters import date as date_format, floatformat
         from django.urls import reverse
-        from django.utils.translation import gettext as words
+        from django.utils.translation import gettext
 
         from core.crud import mount_of, mounted_name
         request, week, L = view.request, context['week'], listprops
@@ -152,7 +152,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
 
         def day_head(day):
             # one line: the weekday and dd.mm.yyyy, the one shape of a week's day header (core.dates.weekday_day)
-            return {'key': day.isoformat(), 'head': weekday_day(day), 'sub': ''}
+            return {'key': day.isoformat(), 'head': weekday_day(day), 'sub': '', 'weekday': date_format(day, 'D')}
 
         chosen = context['chosen_department']
 
@@ -171,13 +171,13 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
                 return {'key': None}
             chip = None
             if item.state == 'leave':
-                chip = {'kind': 'leave', 'text': words('On leave'), 'tone': None, 'title': (
-                    words('%(shift)s planned: to be covered') % {'shift': item.shift.code}) if item.shift else None}
+                chip = {'kind': 'leave', 'text': gettext('On leave'), 'tone': None, 'title': (
+                    gettext('%(shift)s planned: to be covered') % {'shift': item.shift.code}) if item.shift else None}
             elif item.state == 'shift':
                 chip = {'kind': 'shift', 'text': item.shift.code, 'tone': item.shift.tone,
                         'title': f'{item.shift.name} {hour(item.shift.starts_at)}–{hour(item.shift.ends_at)}'}
             elif item.state == 'off':
-                chip = {'kind': 'off', 'text': words('Off'), 'tone': None, 'title': None}
+                chip = {'kind': 'off', 'text': gettext('Off'), 'tone': None, 'title': None}
             found = {'key': f'{row.employee.pk}:{item.day.isoformat()}', 'chip': chip, 'href': None, 'add': None,
                      'fixed': not row.may_change,
                      'holiday': item.holiday.name if item.holiday else None,
@@ -188,11 +188,11 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
                 found['href'] = mounted('hr:shiftassignment_edit', item.assignment.pk)
             elif chip is None and context['can_add'] and row.may_change:
                 found['add'] = {'href': f"{mounted('hr:shiftassignment_create')}?employee={row.employee.pk}"
-                                        f"&day={item.day.isoformat()}", 'label': words('Plan this day')}
+                                        f"&day={item.day.isoformat()}", 'label': gettext('Plan this day')}
             return found
 
         rows = [{'key': str(row.employee.pk), 'name': row.employee.full_name,
-                 'sub': row.department.name if row.department else words('Not placed'),
+                 'sub': row.department.name if row.department else gettext('Not placed'),
                  'hours': floatformat(row.planned_hours, '-1'),
                  'hoursFinding': row.week_text or None,
                  'cells': [cell(row, item) for item in row.cells]} for row in objects]
@@ -200,45 +200,45 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         if context['can_add'] or context['can_change'] or context['can_delete']:
             choices = [{'value': str(shift.pk), 'label': shift.code, 'title': shift.name, 'kind': 'shift', 'tone': shift.tone}
                        for shift in context['shifts']]
-            choices.append({'value': 'off', 'label': words('Off'), 'title': None, 'kind': 'off', 'tone': None})
+            choices.append({'value': 'off', 'label': gettext('Off'), 'title': None, 'kind': 'off', 'tone': None})
             if context['can_delete']:
-                choices.append({'value': 'clear', 'label': words('Clear'), 'title': None, 'kind': 'clear', 'tone': None})
+                choices.append({'value': 'clear', 'label': gettext('Clear'), 'title': None, 'kind': 'clear', 'tone': None})
             paint = {'action': mounted('hr:roster_plan'), 'csrfToken': get_token(request), 'next': request.get_full_path(),
-                     'label': words('Paint'), 'choices': choices, 'clearSelection': words('Clear selection'),
-                     'apply': words('Apply to the selected days')}
-        text = words('%(shown)s of %(total)s people') % {'shown': week.shown, 'total': week.total}
+                     'label': gettext('Choose a shift, then the days'), 'choices': choices, 'clearSelection': gettext('Clear selection'),
+                     'apply': gettext('Apply to the selected days')}
+        text = gettext('%(shown)s of %(total)s people') % {'shown': week.shown, 'total': week.total}
         links = []
         if week.pages > 1:
-            text = f"{text} · {words('Page')} {week.page}/{week.pages}"
+            text = f"{text} · {gettext('Page')} {week.page}/{week.pages}"
             if week.page > 1:
-                links.append({'href': link(week=week.start.isoformat(), page=week.page - 1), 'label': words('Previous')})
+                links.append({'href': link(week=week.start.isoformat(), page=week.page - 1), 'label': gettext('Previous')})
             if week.page < week.pages:
-                links.append({'href': link(week=week.start.isoformat(), page=week.page + 1), 'label': words('Next')})
+                links.append({'href': link(week=week.start.isoformat(), page=week.page + 1), 'label': gettext('Next')})
         crew = context.get('crew')
         crew_props = None
         if crew is not None:
             crew_props = {
-                'title': words('Crew this week'), 'head': words('Colleague'), 'days': [day_head(day) for day in crew.days],
+                'title': gettext('Crew this week'), 'head': gettext('Colleague'), 'days': [day_head(day) for day in crew.days],
                 'rows': [{'key': str(index), 'name': each.name, 'sub': str(each.department),
                           'cells': [{'kind': 'note', 'text': item.shift_code, 'sub': f'{hour(item.starts_at)}–{hour(item.ends_at)}'}
                                     if item else None for item in each.cells]} for index, each in enumerate(crew.rows)],
-                'text': None if crew.rows else (words('Nobody else is placed in your department this week.') if crew.placed
-                                                else words('You are not placed in a production department this week, '
+                'text': None if crew.rows else (gettext('Nobody else is placed in your department this week.') if crew.placed
+                                                else gettext('You are not placed in a production department this week, '
                                                            'so you have no crew.'))}
         nothing = L.empty(view, context)
         return {
-            'week': {'label': words('Week'),
+            'week': {'label': gettext('Week'),
                      'title': f"{date_format(week.start, 'DATE_FORMAT')} – {date_format(week.end, 'DATE_FORMAT')}",
-                     'previous': {'href': link(week=week.previous.isoformat()), 'label': words('Previous week')},
-                     'next': {'href': link(week=week.next.isoformat()), 'label': words('Next week')},
-                     'print': words('Print')},
-            'toolbar': L.toolbar(view, context, [L.choice('department', words('Department'), chosen,
-                                                          [('', words('All departments'))], groups=context['departments'])],
+                     'previous': {'href': link(week=week.previous.isoformat()), 'label': gettext('Previous week')},
+                     'next': {'href': link(week=week.next.isoformat()), 'label': gettext('Next week')},
+                     'print': gettext('Print')},
+            'toolbar': L.toolbar(view, context, [L.choice('department', gettext('Department'), chosen,
+                                                          [('', gettext('All departments'))], groups=context['departments'])],
                                  keep=[('week', week.start.isoformat())]),
             'line': {'text': text, 'links': links},
-            'grid': {'label': str(cls.title(view.mount)), 'employeeHead': words('Employee'), 'hoursHead': words('Planned (h)'),
+            'grid': {'label': str(cls.title(view.mount)), 'employeeHead': gettext('Employee'), 'hoursHead': gettext('Planned (h)'),
                      'days': [day_head(day) for day in week.days], 'rows': rows, 'paint': paint},
-            'notices': {'title': words('What the marks say'), 'rows': [
+            'notices': {'title': gettext('What the marks say'), 'rows': [
                 {'key': str(index), 'name': name, 'text': f'{when}: {said}'}
                 for index, (name, when, said) in enumerate(week.notices)]} if week.notices else None,
             'empty': None if rows else {'title': nothing['title'], 'text': nothing['text'] or ''},

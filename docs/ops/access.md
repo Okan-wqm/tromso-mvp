@@ -53,8 +53,8 @@ reports, personal data). EU-only processing is a paid option.
    that enforces MFA (the farm's Microsoft or Google accounts with MFA on), not the e-mail one-time PIN alone; a
    separate policy for named guests with a short session; nothing else allowed.
 4. `farm.env`: `HTTPS_BIND=127.0.0.1`, `HTTP_BIND=127.0.0.1` (nothing published to the internet),
-   `PROXY_REAL_IP_FROM=<EDGE_SUBNET>`, `PROXY_REAL_IP_HEADER=CF-Connecting-IP` (the rate limits then count each real
-   client, not the tunnel), `PROXY_ADMIN_ALLOW=all`.
+   `PROXY_REAL_IP_FROM=<EDGE_SUBNET>`, `PROXY_REAL_IP_HEADER=CF-Connecting-IP` (the rate limits, and the forms and
+   uploads one address may have under way, then count each real client, not the tunnel), `PROXY_ADMIN_ALLOW=all`.
 5. `dc --profile cloudflare up -d`. The firewall keeps 443 and 80 closed.
 6. Check from outside: the address shows Cloudflare's login first, then the second factor, then the farm's sign-in.
 

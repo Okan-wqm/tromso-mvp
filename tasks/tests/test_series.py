@@ -16,6 +16,7 @@ from farm.tests.helpers import rows_data
 
 from .. import places, read, services
 from ..models import Frequency, Status, Task, TaskChecklistItem, TaskNote, TaskSeries
+from ..templatetags.tasks import people
 from . import TasksTestCase, form_data
 from core.testing import delete_confirmed
 
@@ -66,6 +67,10 @@ class SeriesPagesTests(TasksTestCase):
             self.assertContains(page, lost + 'Ali Kaya, Kari Nord')
             self.assertContains(page, nobody)
         self.assertFalse(read.reaching([series])[series.pk].seen_by)
+
+    def test_people_are_named_in_one_order_whatever_the_database_gives(self):
+        for users in ([self.ali, self.kari], [self.kari, self.ali]):
+            self.assertEqual((read.names(users), people(users)), ('Ali Kaya, Kari Nord',) * 2)
 
     def test_every_rule_is_created_read_edited_and_deleted(self):
         rules = [

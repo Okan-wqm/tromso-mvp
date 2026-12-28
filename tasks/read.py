@@ -7,10 +7,11 @@ date or completing a task needs no second write.
 The page's views (Today, Open, Completed) are each a query of their own, filtered and paged on the server
 (the source filtered the first 50 tasks in the browser, TSK-04)."""
 from dataclasses import dataclass
+from datetime import date
 from functools import reduce
 from operator import or_
 
-from django.db.models import BooleanField, Case, Count, F, IntegerField, OuterRef, Q, Value, When
+from django.db.models import BooleanField, Case, Count, Exists, F, IntegerField, OuterRef, Q, Value, When
 from django.db.models.functions import Coalesce
 
 from core import people, sealing
@@ -200,8 +201,24 @@ def out_of_sight_at(units, systems=()):
     return found
 
 
+def lying_on(placed, booked, today):
+    """[record]: the active recurring tasks and the open tasks made by hand that lie on these bookings, on their days
+    (querysets of rows with a `unit` or a `system`, `from_on` and `until_on`), as whoever is looking sees them. It is what
+    the bookings' cells will seal once they are cells (tasks/sealing.py: a recurring task by its days, a task by its due
+    date, one without a date today)."""
+    def meets(first, last):
+        days = {'from_on__lte': last, 'until_on__gte': first}
+        return Exists(placed.filter(unit=OuterRef('unit'), **days)) | Exists(booked.filter(system=OuterRef('system'), **days))
+    due = Coalesce(OuterRef('due_date'), Value(today))
+    return [record for records in (
+        TaskSeries.objects.filter(meets(OuterRef('starts_on'), Coalesce(OuterRef('ends_on'), Value(date.max))), is_active=True),
+        Task.objects.filter(meets(due, due), status__in=OPEN_STATUSES, series__isnull=True))
+        for record in records.prefetch_related('assignees').order_by('title', 'pk')]
+
+
 person = people.person_name
 
 
 def names(users):
-    return ', '.join(person(user) for user in users)
+    """The people in one line, in the order they are chosen in (core.people.who_can): the database gives them in none."""
+    return ', '.join(map(person, sorted(users, key=lambda user: (user.first_name, user.last_name, user.username))))

@@ -16,6 +16,8 @@ import type { Page } from 'playwright-core';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
 import { policy } from './csp.js';
+import { lowContrast } from './island-page.js';
+import { mirrors } from './sheets.js';
 
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const LOOKS = ['classic', 'next'] as const;
@@ -302,6 +304,42 @@ test('a question of a save is read whole on a phone, above the box that answers 
     const clear = await tab.evaluate(() => (document.querySelector('form:has([data-question]) button')?.getBoundingClientRect().top ?? 0)
       - ([...document.querySelectorAll('[data-question]')].at(-1)?.getBoundingClientRect().bottom ?? 0));
     assert.ok(clear >= 12, `${look}: ${clear} px between the last question and the buttons`);
+    await tab.close();
+  });
+});
+
+test('the number on an entry of the phone\'s bar can be read, in both looks and every theme', { skip: skipWithout(BROWSERS) }, async () => {
+  const badge = '<span class="rail-badge';
+  assert.deepEqual(mirrors('app_base.html', `<span class="ui-bottombar-label">{{ entry.label }}</span>{% if entry.badge.text %}${badge}`), []);
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/?view=open`);
+    await tab.evaluate((html) => document.querySelector('.ui-bottombar a')?.insertAdjacentHTML('beforeend', html), `${badge}">1</span>`);
+    assert.equal(await tab.locator('.ui-bottombar .rail-badge:visible').count(), 1, look);
+    for (const theme of THEMES) {
+      await tab.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+      assert.deepEqual(await lowContrast(tab, '.ui-bottombar .rail-badge'), [], `${look} ${theme}`);
+    }
+    await tab.close();
+  });
+});
+
+test('of Clock in and Clock out only the one that can be done is on the page, in both looks', { skip: skipWithout(BROWSERS) }, async () => {
+  // the two forms as the page writes them; the server hides the one that does not apply (hr/today.html, hr/today_next.html)
+  const punches = (look: Look, clockedIn: boolean): string => {
+    const text = readFileSync(resolve(look === 'next' ? 'templates/hr/today_next.html' : 'templates/hr/today.html'), 'utf8');
+    const bar = /<div class="[^"]*toolbar[^"]*">/.exec(text)?.[0];
+    const forms = [...text.matchAll(/<form method="post" action="\{% url 'hr:punch'\|mounted:request '(in|out)' %\}" \{% if (not )?open_punch %\}hidden\{% endif %\}>.*?<button type="submit" class="([^"]*)">/g)];
+    assert.ok(bar && forms.length === 2, `${look}: the page has its two forms`);
+    return `${bar}${forms.map(([, way, not, button]) => `<form method="post" action="/${way}/" ${clockedIn === !not ? 'hidden' : ''}><button type="submit" class="${button}">Clock ${way}</button></form>`).join('')}</div>`;
+  };
+  await each(async (look, origin, browser) => {
+    const tab = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await tab.goto(`${origin}/?view=open`);
+    for (const clockedIn of [false, true]) {
+      await tab.evaluate((html) => { (document.getElementById('rows') as HTMLElement).innerHTML = html; }, punches(look, clockedIn));
+      assert.deepEqual(await tab.locator('#rows button:visible').allInnerTexts(), [clockedIn ? 'Clock out' : 'Clock in'], look);
+    }
     await tab.close();
   });
 });

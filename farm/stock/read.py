@@ -23,7 +23,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import Count, F, IntegerField, Max, Min, Q, Sum, Value
+from django.db.models import Count, F, IntegerField, Max, Min, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
 from core import sealing
@@ -124,6 +124,15 @@ def mixed(species_ids, cleaner, sea):
 def sea_units(unit_ids):
     """The ids of these units on a sea site (Site type sea cage), deleted units included."""
     return set(Tank.all_objects.filter(pk__in=unit_ids, production_department__site__type=Site.Type.SEA_CAGE)
+               .values_list('pk', flat=True))
+
+
+def open_cages(unit_ids):
+    """The ids of these units that are cages of a site which grows food fish or broodstock, or does not say what it grows
+    (akvakulturdriftsforskriften § 25), deleted units included."""
+    form = Site.ProductionForm
+    return set(Tank.all_objects.filter(pk__in=list(unit_ids), kind=Tank.Kind.CAGE)
+               .exclude(production_department__site__production_form__in=[form.SETTEFISK, form.OTHER])
                .values_list('pk', flat=True))
 
 
@@ -850,6 +859,22 @@ def _read_only(*args, **kwargs):
 def batches_of(batch_ids):
     """{batch id: Batch, with its species} of these batches (deleted ones too: a record that names one still names it)."""
     return Batch.all_objects.select_related('species').in_bulk(batch_ids)
+
+
+def every_batch():
+    """Every batch the person may read, newest first, one of a voided stocking too: what a page of past records filters by."""
+    return list(Batch.all_objects.order_by('-input_date', '-code'))
+
+
+def operations_of(batch):
+    """The ids of the operations with a line of this batch: a queryset, for the records that name an operation."""
+    return StockMovement.objects.filter(batch=batch).values('operation')
+
+
+def lines_with_units(path='movements'):
+    """The prefetch of the lines of operations with each line's unit, its site and clock: for a page that names operations
+    (`path`: where the lines stand from the row it reads)."""
+    return Prefetch(path, StockMovement.objects.select_related('unit__production_department__site'))
 
 
 def withheld(units):

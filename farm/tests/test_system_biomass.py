@@ -20,7 +20,7 @@ from ..stock import services
 from .test_stock import StockTestCase, make_unit
 
 MODAL = {'X-Modal': '1'}
-LABEL = 'More fish than the unit or its system may hold, accepted'
+LABEL = 'More fish than the unit, its system or its site may hold, accepted'
 
 
 class LoopCase(StockTestCase):

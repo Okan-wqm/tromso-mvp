@@ -481,6 +481,8 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
     background: var(--action);
   }
   .ui-bottombar-link .rail-badge { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; }
+  /* the bar is a light sheet, not the dark rail the number's own colours are made for: white on white there */
+  .ui-bottombar-link .rail-badge:not([data-status]) { background: var(--primary); color: var(--on-primary); }
   .ui-bottombar-link:focus-visible { box-shadow: inset 0 0 0 2px var(--focus-outer); }
 }
 

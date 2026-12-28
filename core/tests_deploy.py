@@ -110,6 +110,144 @@ class WatchedServicesTests(SimpleTestCase):
         self.assertIn('test: ["CMD", "sh", "/app/deploy/web/jobs.sh", "health"]', services()['jobs'])
 
 
+def megabytes(size):
+    """'25m' as nginx and compose write it."""
+    number, unit = re.fullmatch(r'(\d+)([mg])', size).groups()
+    return int(number) * (1024 if unit == 'g' else 1)
+
+
+def proxy_conf():
+    """The proxy's configuration without its comments, its locations {name: text}, and the text outside them."""
+    text = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm.conf.template').read_text(encoding='utf-8')
+    conf = re.sub(r'(?m)^\s*#.*$', '', text)
+    location = r'(?ms)^    location (\S.*?) \{$(.*?)^    \}$'
+    return conf, dict(re.findall(location, conf)), re.sub(location, '', conf)
+
+
+class SlowConnectionTests(SimpleTestCase):
+    """What a slow or unfinished connection may hold (SEC-3): never a thread of the web server, which has twelve, only a
+    little of the proxy, and that per address. The same numbers with a real nginx: the stack's smoke test."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.conf, cls.locations, cls.outside = proxy_conf()
+        cls.proxy = services()['proxy']
+        cls.spaces = dict(re.findall(r'(/var/cache/nginx[a-z_/]*):size=(\d+m)', cls.proxy))
+
+    def setting(self, name, text):
+        found = re.findall(rf'(?m)^\s*{name} (\S+);', text)
+        self.assertEqual(len(found), 1, name)
+        return found[0]
+
+    def test_every_body_is_read_whole_by_the_proxy_before_the_web_server_sees_it(self):
+        include = (BASE / 'deploy' / 'proxy' / 'templates' / 'farm-proxy.inc.template').read_text(encoding='utf-8')
+        self.assertIn('/knowledge/library/', self.locations)
+        for name in ('proxy_request_buffering', 'proxy_buffering'):
+            self.assertNotRegex(self.conf + include, rf'{name}\s+off')
+
+    def test_one_address_can_never_fill_the_space_the_bodies_wait_in(self):
+        library = self.locations['/knowledge/library/']
+        most = (megabytes(self.setting('client_max_body_size', library)) * int(self.setting('limit_conn uploads', library))
+                + megabytes(self.setting('client_max_body_size', self.outside))
+                * int(self.setting('limit_conn sending', self.outside)))
+        self.assertLessEqual(most, megabytes(self.spaces['/var/cache/nginx/client_temp']))
+        # the library's own limit fits its file, and every other form is above what Django reads of one
+        self.assertGreater(megabytes(self.setting('client_max_body_size', library)) * 1024 * 1024,
+                           settings.KNOWLEDGE_MAX_FILE_BYTES)
+        self.assertGreater(megabytes(self.setting('client_max_body_size', self.outside)) * 1024 * 1024,
+                           settings.DATA_UPLOAD_MAX_MEMORY_SIZE)
+
+    def test_one_address_holds_a_third_of_the_web_servers_threads_at_most_with_the_library(self):
+        web = (BASE / 'deploy' / 'web' / 'gunicorn.conf.py').read_text(encoding='utf-8')
+        threads = 1
+        for name in ('WORKERS', 'THREADS'):
+            threads *= int(re.search(rf"'GUNICORN_{name}', (\d+)", web).group(1))
+        self.assertLessEqual(int(self.setting('limit_conn uploads', self.locations['/knowledge/library/'])), threads / 3)
+
+    def test_downloads_uploads_and_pages_wait_in_spaces_of_their_own(self):
+        """In one space they broke each other: the seventh slow download of a large PDF was cut short, and so was every
+        page meanwhile."""
+        self.assertEqual(set(self.spaces), {'/var/cache/nginx', '/var/cache/nginx/client_temp', '/var/cache/nginx/library_temp'})
+        library = self.locations['/knowledge/library/']
+        self.assertEqual(self.setting('proxy_temp_path', library), '/var/cache/nginx/library_temp')
+        self.assertGreater(megabytes(self.setting('proxy_max_temp_file_size', library)) * 1024 * 1024,
+                           settings.KNOWLEDGE_MAX_FILE_BYTES)
+        self.assertLess(megabytes(self.setting('proxy_max_temp_file_size', self.outside)),
+                        megabytes(self.spaces['/var/cache/nginx']))
+        memory = megabytes(re.search(r'memory: (\d+m)', self.proxy).group(1))
+        self.assertLessEqual(sum(map(megabytes, self.spaces.values())) + 256, memory)     # and room for nginx itself
+
+    def test_a_silent_connection_is_let_go_after_half_a_minute_and_no_sooner(self):
+        """A phone at sea loses its link for some seconds and goes on: nothing here sets a least speed, and a silence of up
+        to 30 s is waited for. What is refused is said with 429 and words, never with a server error, which the form reads
+        as an answer that was lost."""
+        for name in ('client_header_timeout', 'client_body_timeout'):
+            self.assertEqual(self.setting(name, self.outside), '30s')
+        self.assertEqual(self.setting('limit_conn_status', self.outside), '429')
+        for location in ('/', '/knowledge/library/'):
+            self.assertIn('error_page 429 @busy;', self.locations[location])
+
+
+class ProxyAddressTests(SimpleTestCase):
+    """The proxy's rules by address (the admin's range, the sign-in's limit) hold for the page the application opens
+    (SEC-12). The same with a real nginx: the stack's smoke test."""
+
+    def refused(self, address):
+        rules = re.findall(r'(?m)^    if \(\$request_uri ~\* "(.+)"\) \{ return 400; \}$', proxy_conf()[2])
+        self.assertEqual(len(rules), 1, 'the server refuses no address by its shape')
+        return re.search(rules[0], address, re.IGNORECASE) is not None
+
+    def test_a_path_with_a_dot_segment_is_refused(self):
+        for address in ('/x/../y/', '/x/./y/', '/../', '/x/..', '/x/.', '/x/..?page=2', '/x/%2e%2e/y/', '/x/.%2E/y/',
+                        '/x/%2e/y/', '/x%2f..%2Fy/', '/x/..%2fy/'):
+            with self.subTest(address=address):
+                self.assertTrue(self.refused(address))
+
+    def test_every_other_address_is_let_through_dots_in_what_is_searched_for_too(self):
+        for address in ('/', '/tasks/', '/tasks/?q=a/../b', '/tasks/?next=/x/./', '/static/js/app.0123456789ab.js',
+                        '/reports/reports/1/export.csv', '/x/..a/', '/x/a../', '/x/.../', '/.well-known/x', '/x/1.5/'):
+            with self.subTest(address=address):
+                self.assertFalse(self.refused(address))
+
+
+class ProxyLogTests(SimpleTestCase):
+    """The proxy's logs say what was asked for, never what was searched for (SEC-7): a search box writes an employee's name
+    or a confidential trial's code into the address."""
+
+    def test_the_access_log_keeps_the_path_and_leaves_out_the_query_and_a_mails_key(self):
+        conf = proxy_conf()[0]
+        logged = re.search(r"(?s)log_format farm (.*?);", conf).group(1)
+        for name in ('$request_uri', '$request ', '$request"', '$args', '$query_string', '$http_referer', '$uri', '$arg_'):
+            self.assertNotIn(name, logged)
+        for name in ('$remote_addr', '$request_method', '$status', '$request_time', '$upstream_status'):
+            self.assertIn(name, logged)
+        self.assertEqual(set(re.findall(r'access_log (.+?);', conf)), {'/dev/stdout farm', 'off'})
+        rows = re.search(r'(?ms)^map \$request_uri \$loggable_path \{$(.*?)^\}$', conf).group(1)
+        rules = re.findall(r'(?m)^    "~(.+)" "(.+)";$', rows)
+        self.assertIn('default $request_uri;', rows)
+
+        def written(address):
+            for rule, value in rules:                     # the first that matches, as nginx takes them
+                found = re.search(rule.replace('(?<', '(?P<'), address)
+                if found:
+                    return re.sub(r'\$\{(\w+)\}', lambda name: found[name[1]], value)
+            return address
+        for address, line in (('/tasks/', '/tasks/'), ('/tasks/?q=Kari', '/tasks/?...'), ('/?a=1?b=2', '/?...'),
+                              ('/accounts/reset/MQ/key-1/', '/accounts/reset/MQ/removed/'),
+                              ('/accounts/reset/MQ/key-1/?q=Kari', '/accounts/reset/MQ/removed/'),
+                              ('/accounts/login/?next=/accounts/reset/MQ/key-1/', '/accounts/login/?...')):
+            with self.subTest(address=address):
+                self.assertEqual(written(address), line)
+
+    def test_the_error_log_holds_critical_lines_only(self):
+        """nginx writes the whole address, and that of the page before, into every line of it: a long answer, a form too
+        large, a refusal. Its form cannot be changed; the access log says the same without them."""
+        conf, _locations, outside = proxy_conf()
+        self.assertEqual(re.findall(r'(?m)^\s*error_log (.+);$', conf), ['/dev/stderr crit'])
+        self.assertLess(outside.index('error_log'), outside.index('server {'))
+
+
 class SecretsTests(SimpleTestCase):
     def test_the_secrets_and_the_farms_settings_stay_out_of_the_repository(self):
         ignored = (BASE / '.gitignore').read_text(encoding='utf-8').splitlines()
@@ -182,6 +320,19 @@ class AppendOnlyRightsTests(TestCase):
             rights = dict(cursor.fetchall())
         self.assertGreaterEqual(len(rights), 13)
         self.assertEqual({table: kept for table, kept in rights.items() if kept}, {'alarms': ['UPDATE']})
+
+
+class DevelopmentPortsTests(SimpleTestCase):
+    """The development stack is reached from its own machine only: its passwords are the development ones, and without an
+    address Docker publishes a port on every network the machine is on."""
+
+    def test_every_port_of_the_development_stack_is_published_on_this_machine_alone(self):
+        compose = (BASE / 'docker-compose.yml').read_text(encoding='utf-8')
+        published = re.findall(r'^    ports:(.*\n(?:      .*\n)*)', compose, re.M)
+        self.assertGreaterEqual(len(published), 3)
+        for port in (each for block in published for each in re.findall(r'"([^"]+)"', block)):
+            with self.subTest(port=port):
+                self.assertTrue(port.startswith('127.0.0.1:'), 'Docker publishes a port without an address on every network')
 
 
 class IngestStopTests(SimpleTestCase):

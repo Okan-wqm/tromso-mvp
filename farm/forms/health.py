@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
 
-from ..health import read as health_read, services
+from ..health import diseases, read as health_read, services
 from ..health.withdrawal import rules_text
 from ..models import HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Site, Species, Supplier, Tank, Treatment
 from ..models.health import (
@@ -166,8 +166,8 @@ MedicineWithdrawalFormSet = forms.inlineformset_factory(
 HEALTH_EVENT_FORM_TABS = [
     ('event', _('Event'), ['site', 'units', 'date', 'kind', 'signs']),
     ('diagnosis', _('Diagnosis'), ['diagnosis', 'confirmation']),
-    ('examination', _('Examination'), ['examined_by', 'vet', 'lab', 'lab_reference', 'findings',
-                                       'recommendations']),
+    ('examination', _('Examination'), ['examined_by', 'vet', 'assessed_on', 'reassessed_on', 'lab',
+                                       'lab_reference', 'findings', 'recommendations']),
     ('closing', _('Closing'), ['closed_on', 'outcome']),
 ]
 
@@ -187,13 +187,20 @@ class HealthEventForm(TabbedForm):
         model = HealthEvent
         fields = tab_fields(HEALTH_EVENT_FORM_TABS)
         field_classes = {'units': UnitsChoice}
-        widgets = {'date': DATE, 'closed_on': DATE, 'findings': NOTES, 'recommendations': NOTES, 'outcome': NOTES}
+        widgets = {'date': DATE, 'closed_on': DATE, 'assessed_on': DATE, 'reassessed_on': DATE, 'findings': NOTES,
+                   'recommendations': NOTES, 'outcome': NOTES}
         help_texts = {
             'units': _('Leave all unticked when it concerns the whole site.'),
-            'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion '
-                           '(dyrehelseforskriften § 7): the event’s page offers to start the notice.'),
+            'diagnosis': _('A listed disease is notified to Mattilsynet at once, already on suspicion, by whoever suspects it, not '
+                           'the manager alone (dyrehelseforskriften § 7): the event’s page offers to start the notice. “Other '
+                           'diagnosis”: could it be a new infectious disease? Then notify at once too.'),
             'examined_by': _('The vet or fish-health biologist, or who observed it.'),
             'vet': _('A supplier of veterinary and fish health services (Purchasing › Suppliers).'),
+            'assessed_on': _('The day a vet or fish-health biologist assessed the whole site: as soon as possible when mortality '
+                             'is abnormal, the fish show other signs of disease, or they grow much less, and nobody knows why '
+                             '(dyrehelseforskriften § 7).'),
+            'reassessed_on': _('If it goes on without a clear cause: a new assessment within 14 days. If the cause is still '
+                               'unclear after it, Mattilsynet is to be told at once: the notice is then on the due list.'),
             'lab': _('A supplier of laboratory analyses.'),
         }
 
@@ -202,8 +209,10 @@ class HealthEventForm(TabbedForm):
         self.editor = editor                      # who writes it (HealthEventResource.form): the guard asks as them
         self.fields['site'].queryset = Site.objects.order_by('name')
         self.fields['kind'].choices = [('', _('Select a kind'))] + list(HealthEvent.Kind.choices)
+        # a listed disease with its list and the fish it is listed for (LAW-21)
         self.fields['diagnosis'].choices = [('', _('No diagnosis'))] + [
-            (code, label) for code, label in HealthEvent._meta.get_field('diagnosis').choices]
+            (disease.code, f'{disease.name} · {disease.listing_label}' if disease.listing else disease.name)
+            for disease in diseases.CATALOGUE]
         self.fields['confirmation'].choices = [('', '—')] + list(HealthEvent.Confirmation.choices)
         for name in ('vet', 'lab'):
             self.fields[name].empty_label = _('None')
@@ -284,7 +293,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         model = Treatment
         fields = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                   'amount_value', 'amount_unit', 'bath_minutes', 'medicine_source', 'outside_supplier', 'outside_lots',
-                  'outside_reference', 'prescribed_by', 'prescription_ref', 'vet', 'health_event', 'notes']
+                  'outside_reference', 'prescribed_by', 'prescription_ref', 'vet', 'health_event', 'partial_reason', 'notes']
         widgets = {'start_date': DATE, 'end_date': DATE, 'notes': NOTES, 'dose_value': forms.TextInput(attrs=DECIMAL),
                    'amount_value': forms.TextInput(attrs=DECIMAL)}
         localized_fields = ['dose_value', 'amount_value']
@@ -295,6 +304,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             'end_date': _('The last day of the course, planned up to 28 days ahead. The withdrawal counts from it.'),
             **PAPERWORK_HELP,
             'bath_minutes': _('A bath, a dip or a freshwater bath only.'),
+            'partial_reason': _('When a medicine against sea lice is given in some of the site’s units only: why it is obviously '
+                                'unnecessary in the others (lakselusforskriften § 9).'),
         }
 
     def __init__(self, *args, units, unit=None, **kwargs):
@@ -345,7 +356,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             supplier = data['outside_supplier'] if 'outside_supplier' in data else self.current('outside_supplier')
             said = {name: data[field] if field in data else self.current(field) for name, field in (
                 ('last_day', 'end_date'), ('amount', 'amount_value'), ('prescribed_by', 'prescribed_by'),
-                ('prescription_ref', 'prescription_ref'))}
+                ('prescription_ref', 'prescription_ref'), ('partial_reason', 'partial_reason'))}
             self._handling = services.handling(list(units), day, method, medicine,
                                                reason if reason in Treatment.Reason.values else None,
                                                source if source in MedicineSource.values else '', supplier, **said)
@@ -369,8 +380,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             prescription_ref=data['prescription_ref'], vet=data['vet'], health_event=data['health_event'],
             medicine_source=data['medicine_source'], outside_supplier=data['outside_supplier'],
             outside_lots=data['outside_lots'], outside_reference=data['outside_reference'],
-            notes=data['notes'], handling_ack=data['handling_ack'], token=data['token'],
-            withdrawal_ack=data['withdrawal_ack'])
+            partial_reason=data['partial_reason'], notes=data['notes'], handling_ack=data['handling_ack'],
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
 class PaperworkForm(ServiceErrors, forms.Form):
@@ -446,7 +457,8 @@ class LiceCountForm(ServiceErrors, BoundedModelForm):
         fields = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
         widgets = {'date': DATE, 'notes': NOTES}
         help_texts = {
-            'fish_counted': _('At least 10 fish a cage, 20 in the spring weeks (lakselusforskriften, Vedlegg 1).'),
+            'fish_counted': _('How many fish are examined in each cage, week by week, is set in Setup › Reference data › Sea-lice '
+                              'limits (lakselusforskriften, Vedlegg 1).'),
             'adult_females': _('All adult female lice found on the fish examined, with or without egg strings.'),
             'mobile': _('Pre-adult lice and adult males, in total.'),
             'attached': _('Copepodids and chalimus, in total.'),

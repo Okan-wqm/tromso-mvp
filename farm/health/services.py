@@ -43,7 +43,7 @@ from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import arrival, lice, read as health_read, store, withdrawal
+from farm.health import arrival, chitin, lice, partial, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
@@ -61,7 +61,7 @@ from farm.water.degree_days import MISSING
 TREATMENT_FIELDS = ['units', 'method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit',
                     'amount_value', 'amount_unit', 'bath_minutes', 'prescribed_by', 'prescription_ref', 'vet',
                     'health_event', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference',
-                    'notes']
+                    'partial_reason', 'notes']
 COUNT_FIELDS = ['unit', 'date', 'fish_counted', 'adult_females', 'mobile', 'attached', 'notes']
 # The methods that have a bath time.
 BATHS = (TreatmentMethod.BATH, TreatmentMethod.DIP, TreatmentMethod.FRESHWATER)
@@ -150,8 +150,8 @@ def _check_event(event, units, day):
 @dataclass
 class TreatmentHandling:
     """What a treatment's dialog asks before it is saved, as one: the handling check over its units
-    (farm.handling.check.assess for each: the fast) and what the treatment leaves out of a report (`reported`,
-    LeftOutOfLiceReport); the warnings, the notes (named by unit when there are several) and one fingerprint for the
+    (farm.handling.check.assess for each: the fast) and what else the law asks of it (`reported`: LeftOutOfLiceReport,
+    farm.health.chitin's); the warnings, the notes (named by unit when there are several) and one fingerprint for the
     form's box. The fast protects fish: going on past it is stored and logged as critical; a report's warning is logged
     with the entry. What the treatment does to the withdrawals (harvests already recorded inside the one it creates) is
     the withdrawal guard's, asked through its own box (farm.health.withdrawal.guarded)."""
@@ -199,6 +199,7 @@ class LeftOutOfLiceReport:
     reason: str
 
     warning = ''                             # not a handling warning: nothing is stored but the log entry
+    critical = False                         # right sometimes: the entry is an ordinary one
 
     def key(self):
         return f'lice_report:{self.medicine.pk}:{self.reason}'
@@ -257,15 +258,20 @@ def paperwork(units, last_day, medicine, source, supplier, amount=None, prescrib
 
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
-             prescribed_by='', prescription_ref=''):
+             prescribed_by='', prescription_ref='', partial_reason=''):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
-    sea-lice report leaves it out, and what its medicine record does not say (`paperwork`: where the medicine came from,
-    the amount, the prescription); no fast before a day is chosen."""
+    sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
+    (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
+    `partial_reason`: why they are left out), and what its medicine record does not say (`paperwork`: where the medicine
+    came from, the amount, the prescription); no fast before a day is chosen."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
     if reason and lice.left_out_of_lice_report(medicine, reason):
         reported.append(LeftOutOfLiceReport(medicine, reason))
+    if method in MEDICINAL:
+        reported += chitin.asked(units, day, last_day, medicine)
+    reported += partial.asked(units, day, reason, medicine, partial_reason)
     missing = paperwork(units, last_day, medicine if method in MEDICINAL else None, source, supplier, amount,
                         prescribed_by, prescription_ref)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
@@ -311,12 +317,13 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                      dose_unit='', amount_value=None, amount_unit='', bath_minutes=None, prescribed_by='',
                      prescription_ref='', vet=None, health_event=None, notes='', handling_ack=None, token=None,
                      withdrawal_ack=None, medicine_source='', outside_supplier=None, outside_lots='',
-                     outside_reference=''):
+                     outside_reference='', partial_reason=''):
     """A course given to the fish of `units` from `start_date` to `end_date` (see the module's rules);
     `handling_ack` is the fingerprint of the warnings the person went on past (the fast, the lice report, the paperwork:
-    the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment `outside_supplier`,
-    `outside_lots`, `outside_reference`). The withdrawal it creates goes through the withdrawal guard (harvests already
-    recorded inside it are asked about)."""
+    the amount, the prescription and where the medicine came from: `medicine_source`, and for one brought for the treatment
+    `outside_supplier`, `outside_lots`, `outside_reference`; sea lice treated in some of the site's cages only:
+    `partial_reason`). The withdrawal it creates goes through the withdrawal guard (harvests already recorded inside it
+    are asked about)."""
     access.require(user, TREATMENTS['add'])
     if not units:
         raise ValidationError({'units': _('Choose the units that were treated.')})
@@ -355,7 +362,7 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             raise ValidationError(refused)
         checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
                            last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
-                           prescription_ref=prescription_ref)
+                           prescription_ref=prescription_ref, partial_reason=partial_reason)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
@@ -363,7 +370,8 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
                 method=method, medicine=medicine, reason=reason, start_date=start_date, end_date=end_date,
                 dose_value=dose_value, dose_unit=dose_unit, amount_value=amount_value, amount_unit=amount_unit,
                 bath_minutes=bath_minutes, prescribed_by=prescribed_by.strip(), prescription_ref=prescription_ref.strip(),
-                vet=vet, health_event=health_event, medicine_source=medicine_source, **outside, notes=notes.strip(),
+                vet=vet, health_event=health_event, medicine_source=medicine_source, **outside,
+                partial_reason=partial_reason.strip(), notes=notes.strip(),
                 created_by=user, updated_by=user)
             treatment.full_clean()
             treatment.save()
@@ -385,18 +393,21 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
 
 def _acknowledged(values, checked):
     """Adds the warnings gone past to the log entry's values, in English; whether there were handling or paperwork
-    warnings among them (the entry is then critical: H1, a treatment saved past missing paperwork)."""
+    warnings among them, or a course the law does not allow yet (the entry is then critical: H1, a treatment saved past
+    missing paperwork)."""
     handling_warnings = checked.handling_warnings
     if handling_warnings:
         # stored with the records the words name (a fast's feeding), said to each reader when read (core.audit.sealed)
         values[str(gettext_lazy('Handling warnings acknowledged'))] = audit.sealed(
             lambda: ' '.join(warning.message() for warning in checked.handling_warnings))
     if checked.reported:
-        values[str(gettext_lazy('Warnings acknowledged'))] = ' '.join(warning.message() for warning in checked.reported)
+        # a course of a chitin synthesis inhibitor named in the words (farm.health.chitin) is said to who may read it
+        words = audit.sealed(lambda: ' '.join(warning.message() for warning in checked.reported))
+        values[str(gettext_lazy('Warnings acknowledged'))] = words if words[audit.SEALED] else words['words']
     if checked.paperwork:
         values[str(gettext_lazy('Paperwork warnings acknowledged'))] = ' '.join(
             warning.message() for warning in checked.paperwork)
-    return bool(handling_warnings or checked.paperwork)
+    return bool(handling_warnings or checked.paperwork or any(warning.critical for warning in checked.reported))
 
 
 def taken_said(takings, each):

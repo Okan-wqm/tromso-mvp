@@ -1168,7 +1168,7 @@ class HarvestInside:
         person may not read is said without its day, unit, batch, fish or where they went, nor how another batch's
         withdrawal holds them (core-fixes-6a A1's rule for a message about another record, REVIEW-1 M3): the withdrawal's
         end and the question stand; a unit or a batch they may not see today is not named (`_shown`)."""
-        if _hidden_rows(StockMovement, [self.line.pk]):
+        if hidden_rows(StockMovement, [self.line.pk]):
             if self.delivery:
                 return _('A live delivery in confidential work that is not shared with you lies inside this withdrawal '
                          '(%(end)s): medicated fish sold alive may have been eaten.') % {
@@ -1932,7 +1932,7 @@ def _code(model, code):
     return _shown(model, [code]).get(code, code)
 
 
-def _hidden_rows(model, ids):
+def hidden_rows(model, ids):
     """The ids among `ids` of the rows of `model` hidden from whoever is looking (core.sealing.hidden_among), asked once
     a request per row: a message about another record asks it before it names the record's day, unit or fish (core-fixes-6
     A1's rule). Empty for the system and for a person from whom nothing is hidden, with no statement."""
@@ -2114,6 +2114,28 @@ def floors():
     """The live floors, oldest first, with their course, its medicine and their batch."""
     return list(WithdrawalFloor.objects.filter(lifted_at__isnull=True)
                 .select_related('treatment__medicine', 'batch').order_by('pk'))
+
+
+def floors_said(treatments):
+    """{treatment id: [sentence]} for the Treatments list: every floor its withdrawals ever had, the oldest first, the lifted
+    and the passed ones too (a floor is evidence of why an end did not move earlier; the cross check's XCK-7): the day, when
+    and why it was set, what moved the end (as stored), and who lifted it, when and why. Those the person may read
+    (sealed with the course and the batch), in one query."""
+    found = defaultdict(list)
+    for floor in WithdrawalFloor.objects.filter(treatment_id__in=[treatment.pk for treatment in treatments]).select_related(
+            'batch', 'lifted_by').order_by('pk'):
+        params = {'batch': floor.batch.code, 'why': floor.get_origin_display(), 'reason': floor.reason,
+                  'when': shown_date(floor.created_at.astimezone(company_zone()).date())}
+        text = (_('%(batch)s: no end until it is lifted, a floor set on %(when)s (%(why)s): %(reason)s') % params
+                if floor.not_before is None else
+                _('%(batch)s: not before %(date)s, a floor set on %(when)s (%(why)s): %(reason)s') % {
+                    **params, 'date': shown_date(floor.not_before)})
+        if floor.lifted_at is not None:
+            text += ' ' + _('Lifted on %(when)s by %(name)s: %(reason)s') % {
+                'when': shown_date(floor.lifted_at.astimezone(company_zone()).date()),
+                'name': floor.lifted_by.get_username(), 'reason': floor.lift_reason}
+        found[floor.treatment_id].append(text)
+    return found
 
 
 def unresolved(today=None):

@@ -17,7 +17,7 @@
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
   <input type="hidden" name="shift" value="">
-  <span class="muted">{% trans "Paint" %}</span>
+  <span class="muted">{% trans "Choose a shift, then the days" %}</span>
   {% for shift in shifts %}<button type="button" class="shift-chip tone-{{ shift.tone }}" data-shift="{{ shift.pk }}" aria-pressed="false" title="{{ shift.name }}">{{ shift.code }}</button>{% endfor %}
   <button type="button" class="shift-chip is-off" data-shift="off" aria-pressed="false">{% trans "Off" %}</button>
   {% if can_delete %}<button type="button" class="shift-chip is-off" data-shift="clear" aria-pressed="false">{% trans "Clear" %}</button>{% endif %}
@@ -58,7 +58,7 @@
           <span class="row-sub">{% if row.department %}{{ row.department.name }}{% else %}{% trans "Not placed" %}{% endif %}</span>
         </th>
         {% for cell in row.cells %}
-        <td class="roster-cell{% if cell.blocks %} has-block{% elif cell.findings %} has-warning{% endif %}{% if cell.holiday %} is-holiday{% endif %}" data-day="{{ cell.day|date:'Y-m-d' }}"{% if cell.visible and row.may_change %} data-cell="{{ row.employee.pk }}:{{ cell.day|date:'Y-m-d' }}"{% endif %}>
+        <td class="roster-cell{% if cell.blocks %} has-block{% elif cell.findings %} has-warning{% endif %}{% if cell.holiday %} is-holiday{% endif %}" data-day="{{ cell.day|date:'Y-m-d' }}" data-weekday="{{ cell.day|date:'D' }}"{% if cell.visible and row.may_change %} data-cell="{{ row.employee.pk }}:{{ cell.day|date:'Y-m-d' }}"{% endif %}>
           {% if cell.visible %}
             {% if cell.assignment or cell.state == "leave" %}
               {% if cell.assignment and can_change and row.may_change %}<a class="roster-link" href="{% url 'hr:shiftassignment_edit'|mounted:request cell.assignment.pk %}" data-modal>{% endif %}

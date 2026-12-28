@@ -284,6 +284,13 @@ MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
 # request's body too (e.g. nginx client_max_body_size 25m): Django streams a large upload to a temporary
 # file before the form can refuse it.
 KNOWLEDGE_MAX_FILE_BYTES = 20 * 1024 * 1024
+# How much of a PDF the library reads the text of (knowledge.extraction): how much work a file is cannot be told from its
+# size, and the person's request waits for it. Over any of them the PDF is kept, without its text, and the document says why.
+# A book of 1,000 full pages is some 4.5 million characters and takes seconds; the memory is the reading process's own.
+KNOWLEDGE_READ_PAGES = 2000
+KNOWLEDGE_READ_CHARACTERS = 10_000_000
+KNOWLEDGE_READ_SECONDS = 60
+KNOWLEDGE_READ_BYTES = 512 * 1024 * 1024
 
 
 # Email

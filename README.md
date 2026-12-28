@@ -122,8 +122,8 @@ delete is a soft delete. Differences from the source:
   food fish or broodstock, which decides the reports it owes), **reports from**, the day its reports are listed
   as due from (the periods before were filed elsewhere), and its **max biomass**, what its permits allow it to hold at any time
   (MTB, akvakulturdriftsforskriften § 47; LAW-8): the site's card says what it holds now of it, at the estimate that density and
-  capacity read, and marks a site above it (`farm/stock/permitted.py`); nothing is refused. A sea site without one says so; a
-  person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
+  capacity read, and marks a site above it (`farm/stock/permitted.py`); fish that take it above are asked about when they are recorded (Production units, A
+  site at sea); nothing is refused. A sea site without one says so; a person who may not see the fish of all its units is told no sum. The company's ceiling over a production area is not compared.
   The card of a sea site says its **fallow** too (LAW-10): until when it stands fallow after its last production fish left, or
   since when it holds fish, and "Not known" where the stock records hold no production fish that left it (Production units,
   A site at sea).
@@ -865,23 +865,31 @@ record may be the wrong one; the tick is stored on the operation (`water_type_ac
 these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
 is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
 
-**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Two rules of akvakulturdriftsforskriften are asked about where
+**A site at sea** (Site type sea cage; `farm/stock/at_sea.py`). Three rules of akvakulturdriftsforskriften are asked about where
 fish are put, never refused; each number is the platform owner's (Settings › Platform settings, Sites at sea), the law's
 until set otherwise:
 
 - **Fish in one unit** (LAW-9, § 47a: at most 200 000 in one production unit at sea). A stocking, an opening balance, a
   transfer, a grading, a recount up or a void that leaves more production fish in the unit is asked about on the tick of its
-  capacity: the max density, the system's max biomass and the number of fish all say that the unit gets too many, so the
-  person answers for the unit once, with every limit gone past said above the box. The tick (`over_capacity_ack`) cannot tell
+  capacity: the max density, the law's, the number of fish, the system's max biomass and the site's permits all say that the
+  unit gets too many, so the person answers for the unit once, with every limit gone past said at the box. The tick (`over_capacity_ack`) cannot tell
   them apart, so the log entry keeps the words of each ("Limits gone past"). Cleaner fish are not counted: the law's text does not
   say, and they are not in the biomass either.
+- **Density in an open cage** (LAW-7, § 25: food fish and broodstock of salmon and rainbow trout at no more than 25 kg/m³, but in
+  slaughter cages and closed units). Asked beside the cage's own max density, which can be set up to 300, at the same
+  estimate and on the same tick, and said in the drawer ("Open cage: 26.1 of at most 25 kg/m³"). An open cage is a unit of the kind cage, on a site whose production form is not juveniles or research. A
+  slaughter cage is not kept as such: the question says that it is not bound.
+- **What the site's permits allow** (LAW-8, § 47, MTB: Site › Reports, Max biomass) is asked on the same tick by a write that
+  brings the site production fish and leaves it over, on that day or because of it on a later one (`farm/stock/loops.py`, the
+  one sum of a system's and of a site's units); fish moved between two units of the site bring it none.
 - **Fallow** (LAW-10, § 40: at least two months without production fish after every production cycle). Worked out from the
   ledger: the first production fish to come to the site after the day its last ones left are asked about while the months are
   not over ("Outer sound stands fallow until 10.03.2026: its last production fish left on 10.01.2026 ..."), on a tick of their
   own (`fallow_ack`, farm 0083, a database check keeps it to a stocking, a transfer and a grading; an opening balance is a
   stocking). Not asked: the next round of a cycle, put beside fish that are there; a move inside the site; cleaner fish, which
   may stay in the fallow and neither start nor end a cycle; a site on land. A voided operation counts for nothing, and fish
-  taken over with an opening balance were there from the day they were stocked. What the ledger cannot know: whether fish put
+  taken over with an opening balance were there from the day they were stocked, so one is asked about only when that day falls
+  in the fallow. What the ledger cannot know: whether fish put
   beside older ones are a new generation, when the nets were up and the site was cleaned (Mattilsynet can count a coordinated
   fallow from there, so the day said is the earliest), and a longer or shorter fallow Mattilsynet has decided for one site.
 
@@ -4793,8 +4801,11 @@ corrected temperature or a backdated transfer changes it at once:
   checklist is [Landing a change of the withdrawal rule](#landing-a-change-of-the-withdrawal-rule).
   **Before probe days are closed in production**, one thing is still missing: a record of a probe's calibration check
   (above). A deadband channel's mean is its lower bound (done, REVIEW-2 N-7).
-  **Not built yet**: a page for the probe days, the days closed and the floors (the commands above are the way; the
-  data map lists the gap);
+  **The probe days are on a page** (XCK-7): Water chemistry › **Temperature days** (`farm/water/days_page.py`) lists the days
+  closed for each place, newest first: what each probe gave, the hours it covered of the hours asked for, the hold it was
+  closed with, and a day voided with who and why. It is read by whoever may read the water; backfilling and correcting a
+  day stay with the commands above. The floors of a treatment are written with its withdrawal on Treatments, a lifted one with who
+  lifted it and why; lifting one stays with `manage.py withdrawal_floors`;
 - both given, the later end wins; a running course counts from its planned last day;
 - **medicated feed** (a feed of the type Medicated) fed to a batch on a day no live in-feed treatment of the unit
   covers holds it with an unknown end until the treatment is recorded or the feeding voided; the feeding dialog
@@ -4896,12 +4907,38 @@ who sees the page (what holds them, to whoever may read its source); the harvest
 harvest for food (11-G4), and keeps the acknowledgement (the
 transfer and grading dialogs are not asked for a withdrawal: live fish are not eaten). The Treatments list shows each batch's end with both days, the second in the same words: "until 13.12.2026 (harvest from 14.12.2026)".
 
+**Diflubenzuron and teflubenzuron** (LAW-11; akvakulturdriftsforskriften § 15a; `farm/health/chitin.py`): a treatment in the feed
+with one of them at a site at sea asks two things before it is saved: when either was given in the feed on the site less than
+six months before or after (the platform owner may set a longer time, never a shorter one), naming the course, and whether the site is at
+least 1000 m from the nearest shrimp field of Fiskeridirektoratet's map, which the program cannot know. Asked, never refused; the tick is
+in the log with what was said, and a course too soon makes the entry critical.
+
+**Sea lice treated in some of a site's cages** (LAW-15; lakselusforskriften, Vedlegg 1 point 7 and § 9; `farm/health/partial.py`): the
+dialog names the cages with salmonids that have no count of the last 7 days, and, of a medicine, those left out while **Why
+not every unit of the site** is empty (a cage treated for lice in the last 14 days is of the same round). Asked, never refused; the
+reason is stored with the treatment (`partial_reason`) and shown on the list. Cages of confidential work count and are not named.
+
+**The withdrawal sign** (LAW-12; akvakulturdriftsforskriften § 15; `farm/health/sign.py`): Facility › Sites says of each site
+whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
+that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept.
+
+**Health controls** (LAW-16; akvakulturdriftsforskriften § 13, § 50, § 50a, § 62; `farm/health/controls.py`): how many controls by a
+vet or fish-health biologist a site has in a year is a row of Setup › Reference data › **Health controls** (`farm.models.HealthControlRule`,
+`/health-controls/`), by production form and number of fish, seeded by farm 0089: juveniles 12, food fish 4 (from 3,001 fish), 6 (from
+50,000) or 12 (from 1,000,000), broodstock 6 or 12 (from 50). Facility › Sites and Health events say "7 of 12 this year" and when there
+should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
+production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
+whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
+of the farm does not say it yet.
+
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
 deleted): the site (chosen once) and some of its units or the whole site, the date, the kind (observation, vet or
 fish-health visit, lab result, increased mortality), the signs (several of a fixed list), a diagnosis from a
 reviewed catalogue (`farm/health/diseases.py`: the EU-listed and the Norwegian category F and G diseases of
 dyrehelseforskriften §§ 5–6, each with whether it must be notified, and common unlisted ones), suspected or
-confirmed (with a diagnosis, a database check), who examined,
+confirmed (with a diagnosis, a database check; each nationally listed one with the fish § 6 lists it for, and the notice is asked
+for whatever the species, LAW-21; an open event with *Other diagnosis* asks whether it is a new infectious disease), who examined,
 the vet and the laboratory (suppliers) with its reference, findings, recommendations, closed on and the outcome.
 That Mattilsynet was told is not a field of the event: it is the filing of a disease notice (Production › Reports), which the
 health records read through a registry (`farm/health/notices.py`). A notifiable diagnosis, suspected or confirmed, that no
@@ -4921,6 +4958,13 @@ the treatment's (HLT-01). It is closed today or before, never on a day to come (
 operation names is not voided, is not dated after that record, and keeps the units of the mortalities and culls that name it
 (HLT-7; `farm.health.services.event_named`); a new record reads its event under the event's lock, so it never names one being
 voided at that moment. A treatment's dialog offers the events closed inside the backdating window too (HLT-9).
+
+**An increased mortality without a known cause** (LAW-13; dyrehelseforskriften § 7): the event of the kind has two days of its
+own, **Assessed on** and **Assessed again on**: when a vet or fish-health biologist assessed the whole site, and the second time
+(on or after the event's date, the second after the first; database checks). While it is open and has no diagnosis, the list,
+the unit's drawer and the reports' due list say what is asked next: an assessment as soon as possible, a second one within 14 days of the
+first day, and, once the second is on record and the event is still unexplained, the notice to Mattilsynet at once
+(`farm/health/assessment.py`, the one wording).
 
 **A listed disease at the site and the movement of fish** (LAW-3; dyrehelseforskriften § 9 and § 12): while a disease of the EU
 list or of category F of the national list, sea lice left out, is suspected or confirmed at a site (a live health event of the
@@ -4947,6 +4991,12 @@ on 2026-11-03) has them:
 - Vedlegg 1 point 6: a unit's average is its lice / its fish examined, the site's average **the mean of the
   units' averages**, every unit weighing the same (the source weighted them by their fish, HLT-22); the latest
   count of each unit in the ISO week counts;
+- the numbers are rows of Setup › Reference data › **Sea-lice limits** (`farm.models.LiceRule`, `/lice-limits/`; LAW-14, F8), seeded
+  by farm 0087 with the regulation's: per area and ISO weeks the limit and the fish examined in each cage. Of an area's rows that
+  hold in a week the strictest counts. A site may have a row **in place of** its area's, which needs a reference and a day it
+  holds from (a zone's rules, a decision of Mattilsynet), or the farm's **own stricter value**: that one is said beside the regulation's
+  ("Over the site's own limit"), never instead of it, a looser one is refused, and the report to Mattilsynet reads the regulation's or
+  the decision's only. With no row for a week the page says so and judges nothing;
 - § 8: the site's average of adult female lice must stay **below 0.5**, and below **0.2 from Monday of week 16
   to Sunday of week 21** from Nord-Trøndelag southwards, **weeks 21 to 26** in Nordland, Troms and Finnmark; at
   the limit is over it ("færre enn"). The area is the site's (Facility › Sites, Location: Sea-lice limit area);
@@ -4956,12 +5006,20 @@ on 2026-11-03) has them:
   site's whole weeks: the filters of the list below choose which sites and weeks it shows (a unit: its site; a date
   range: the weeks it touches), never which counts make an average (audit F-082).
 
-Over the limit is a warning on the page; nobody is alerted yet, and the weekly report to Mattilsynet is not
-built (§ 10).
+Over the limit is a warning on the page; nobody is alerted yet. The weekly report to Mattilsynet (§ 10) is under Production ›
+Reports.
+
+**Warnings gone past** (Operations › Health, `farm/handling/gone_past.py`; XCK-7): every handling warning and every warning
+of the withdrawal guard somebody ticked and went on past, newest first, with what they were shown (the fast in hours or
+degree-days against the rule, the end of the withdrawal, the harvest it reached), who, when and the record it belongs to. The same
+words stand with the record itself, on Treatments, Stock records, Harvests and in the unit's drawer (`farm/handling/passed.py`, one
+wording). It is evidence: read, filtered and taken out as a file, never edited or deleted. Who may read treatments reads it; a
+record in confidential work not shared with the person is said to be that, not named.
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and
-`concerning`, which the mortality, cull and treatment choices read too), its treatments of the last 90 days, its latest lice count, and Record
+`concerning`, which the mortality, cull and treatment choices read too) with their findings and the vet's recommendations whole
+(XCK-5; the list's row says their start), its treatments of the last 90 days, its latest lice count, and Record
 treatment, Record sea-lice count and Record health event with the unit chosen.
 
 **Who may do what**: the areas Medicines (Production · Setup · Reference data: read, create, edit, delete),
@@ -5136,8 +5194,9 @@ recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks
 **People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
 that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
 ("Do not see it"); so does starting a trial, replacing a tank of it or closing who may read it, for the tasks already there
-(`tasks.read.reaching`, `out_of_sight_at`). Placing a draft's tanks says nothing, because a draft seals nothing (When sealing
-starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
+(`tasks.read.reaching`, `out_of_sight_at`). The Start dialog says it ahead as well, before the start that cannot be taken
+back, and logs nothing (`tasks.read.lying_on`, `experiments.sealing.kept_out`). Placing a draft's tanks says nothing, because
+a draft seals nothing (When sealing starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
 longer read tasks at all; "Nobody" is said when no one is left who does both.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
@@ -6153,16 +6212,24 @@ signed-in person with the Library's read permission, for a live document, `priva
 removing the file (the File tab's **Remove the file**) deletes the old one from the storage once the change is
 committed (a rolled-back save keeps it); a deleted document keeps its file and text, for a restore. Django
 streams a large upload to a temporary file before the form can refuse it, so the web server in front must cap
-a request's body too (e.g. nginx `client_max_body_size 25m`).
+a request's body too (the stack's does, `deploy/proxy`: 25 MB for the library, 3 MB for every other form).
 
-**Its text** is read when a new file is saved (`Document.save`, `knowledge/extraction.py`, pypdf): page by page
+**Its text** is read when a new file is saved (`knowledge/extraction.py`, pypdf in `knowledge/pdftext.py`): page by page
 into `document_pages` (the page's number and, when the PDF labels its pages as the journal does, its printed
 number, so a citation can say "p. 237"), normalised to NFKC (the ligatures of PDFs, "ﬁ", read as "fi"; "CO₂" as
 "CO2") but for raised digits and fractions ("10⁶ cells" is not "106 cells"), and without control characters. The outcome is on the document: **Text found** (with the page count),
 **No text found** (a scan: pages that are images; not an error, its text needs OCR, which is not done yet;
 (a file without any page is said to have none), or **Could not be read** with the reason (a damaged PDF; one protected by a password; one with only an owner
-password is read, with `cryptography`). The PDF is kept whatever the outcome. The reading runs in the request
-(fine for the MVP's articles; a worker with a time limit is the place for it when books and scans come).
+password is read, with `cryptography`; one over a limit). The PDF is kept whatever the outcome.
+
+*Limits of the reading* (`KNOWLEDGE_READ_*` in `config/settings.py`): 2,000 pages, 10 million characters, 60 seconds, 512 MB.
+How much work a PDF is cannot be told from its size, and the person's request waits for it. It is read in a process of its
+own, which is ended when its time is up, knows none of the server's settings or secrets, and gives way to the server's own
+work (`nice`; the first to go when memory runs out). It is read once, when nothing else in the form is wrong and before the
+save's transaction opens. Over a limit nothing of the text is kept, never a part of it, and the document says which limit it
+was and that smaller files can be read, in the reader's language (`extraction.said`). Measured on one processor: a book of
+2,000 full pages (8.8 million characters) read in 9 s and saved in 5 s more; the largest text the limits allow, every word
+a new one, saved in 10 s.
 
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
@@ -7186,7 +7253,9 @@ production people in Production, with the same permission.
   `deploy/ci/stack.sh` only, on the stack's own marked database (Management commands, kind stack).
 - **Browser code** (`frontend/roster.ts`, TypeScript only): on the Shift schedule the arrow keys move between cells, and the paint
   form (hidden without the script) picks a shift, selects cells and posts them to the batch route, which plans all or none; the page's
-  Print button is the shared `data-print`. The script has no text of its own.
+  Print button is the shared `data-print`. The script has no text of its own. In both looks the person's name stays in view while the
+  week scrolls beside it, and on a phone each day says its weekday (`frontend/test/roster.browser.test.ts`): a rule of the screen only,
+  for a positioned box makes Chrome print sheets of a longer page empty.
 - **Tests** (`hr/tests/`): the realm, the mounted pages and the role presets walked for every role (`test_realm`,
   `test_production_team`, `test_crew`, `test_roles`, `test_leave_impact`, `test_leave_type_privacy`); per model the create, read, edit,
   delete and restore round trips against stored rows with a test that
@@ -7599,9 +7668,12 @@ The rules the platform owner (the customer the platform is given to) sets for th
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
   `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
-- **Sites at sea** (LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`) and
+- **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
+  the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
-  § 47a and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
+  § 47a, § 25 and § 40 say until the owner sets another (`farm/stock/at_sea.py`; Production units, A site at sea).
+- **Chitin synthesis inhibitors** (LAW-11): the months between two courses in the feed on one site (6 to 36, 6, which is the
+  law's least; `chitin_months`, `farm/health/chitin.py`; Operations › Health).
 - **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
   - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
     `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
@@ -7639,7 +7711,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read, create, edit, delete = void one), Sea-lice counts (read, create, delete = void one), Regulatory reports
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
-  use Messages, create = also create channels), Library and Knowledge entries (read, create, edit, delete; Edit
+  use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
   right) and Activity log (read).
@@ -8162,7 +8234,7 @@ profiles with their points, the planned harvests and transports, and the handlin
 ```
 npm install && npm run build                 # compiles frontend/*.ts into static/js (use `npm run watch` while editing),
                                              # then builds static/css/tw.css (Tailwind; commit it when it changed)
-docker compose up -d                         # TimescaleDB on localhost:5433 (5432 is often a local PostgreSQL)
+docker compose up -d                         # TimescaleDB on localhost:5433, this machine only (5432 is often a local PostgreSQL)
 C:\Python312\python.exe -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\python.exe manage.py migrate   # also enables the timescaledb extension (core/migrations)
@@ -9202,7 +9274,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Contact with an empty one left out, its foot "Created …" and the actions) and Storage locations; Production › Setup's
   Production departments, Equipment, Tanks, ponds & cages, Monitoring boards, Sampling points, Species, Feeds, Water limits (a plate per
   species, the list page's `groups`), Water freshness, Medicines, Handling rules, Card templates (Copy a post), Card
-  template rules, pH window scales, Slaughter facilities and Suppliers. A
+  template rules, pH window scales, Sea-lice limits, Health controls, Slaughter facilities and Suppliers. A
   status is its chip in the classic badge's tone (`listprops.badge`, `BADGE_CHIP`: active and operational the design's
   OK, maintenance a warning, out of service critical); a missing fact the classic page marks (no site, no system, no
   production department, a species' missing official code with why) is a warning chip; the classic pages' notices stay
@@ -9636,7 +9708,9 @@ their own, see Alarms).
   and the sign-in page. Setting the password does not sign in. Between opening the link and saving the password the
   token is in the person's session row, and the link's address is in the access log of whatever stands in front of
   Django: Django's design. With DEBUG off the session cookie travels over https only (Starting a production server),
-  and the production proxy leaves the link's key out of its access log (`deploy/proxy`).
+  and the production proxy leaves the link's key out of its access log, as it does every query, so what a person searched
+  for is in none of its lines; its error log holds critical lines only, since nginx quotes the whole request in them
+  (`deploy/proxy`, `core/tests_deploy.py`).
 - **The link starts with `PUBLIC_BASE_URL`**, never with the Host header of the request that caused the mail.
 - **The text** is plain text (`templates/mail/`), in English, Norwegian bokmål and Turkish: in the language saved on
   the recipient's account (the admin chooses it on the user form), otherwise the language of whoever caused the mail.
@@ -9841,6 +9915,14 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - `CSRF_TRUSTED_ORIGINS` from `DJANGO_CSRF_TRUSTED_ORIGINS` (comma separated) or the public address; each https
   (core.E008);
 - the Content-Security-Policy is the same as a development server's;
+- a slow or unfinished connection holds no thread of the web server, which has twelve (`deploy/proxy`, held by
+  `core/tests_deploy.py` and the stack's smoke test): the proxy takes every form and upload in whole before gunicorn sees
+  any of it, and takes an answer off gunicorn whole however slowly its reader takes it. One address may have 20 forms and 4
+  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
+  silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
+  waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
+  Bodies, library downloads and pages wait in spaces of their own in the proxy's memory (160, 128 and 64 MB): with more than
+  about six downloads of a 20 MB PDF taken slowly at once, the next one is cut short and the browser says it failed;
 - static files under hashed names (ManifestStaticFilesStorage; the proxy keeps them a year, the import map reaches the
   modules by them, `core/templatetags/assets.py`);
 - Django's warnings and errors go to stderr (with DEBUG off Django's own handler prints nothing).
@@ -9947,6 +10029,10 @@ runs the server:
 | `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
 | `/operations/health/events/` | Operations › Health events; `<id>/void/` voids one |
 | `/operations/health/lice/` | Operations › Sea-lice counts; `new/` records one (`?unit=<id>` chooses the unit), `<id>/void/` voids it |
+| `/operations/health/warnings/` | Operations › Warnings gone past: what somebody was warned of and went on with |
+| `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals |
+| `/lice-limits/` | Reference data › Sea-lice limits |
+| `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
 | `/water-limits/` | Reference data › Water limits |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |
 | `/operations/storage/` | Operations › Storage; `?tab=stock`, `movements` or `counts` |
@@ -10035,7 +10121,7 @@ runs the server:
 | `core/rev.py`, `core/operations.py`, `core/migrations/0014_rev.py`, `farm/migrations/0050_rev_triggers.py`, `sensors/migrations/0014_rev_triggers.py` | Revisions (`core_rev`): the triggers that move a revision per (scope, key) whenever an input of the water's judgement changes, the `TrackRev` migration operation, the presence check (core.W005), `manage.py core_rev_repair`, `manage.py core_rev_rebuild` and `manage.py core_rev_drop_hypertable_triggers` (README, Revisions) |
 | `core/versions.py`, `core/operations.py` (`version_triggers`, `KeepVersions`, `RewriteVersions`), `core/migrations/0022_row_versions.py`, `farm/migrations/0056_row_versions.py` | Row versions (`core_row_versions`): every version of the rows a production plan from a past start reads, kept by triggers, read by identity at a moment (`as_of`; README, Row versions) |
 | `core/checks.py`, `core/ranges.py`, `core/text.py` | The system checks run at start (the built catalogs and assets); periods as PostgreSQL compares them, for exclusion constraints; lower case in the person's language |
-| `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
+| `knowledge/` | Knowledge: the library's documents and their pages, the knowledge entries (`models/`), reading a PDF's text (`extraction.py`, its process `pdftext.py`), the full-text search (`search.py`), the reference in APA form (`citation.py`), the file, text and review views (`views.py`), the review's write (`services.py`), the tabs (`forms/`, `resources/`, `templates/knowledge/`) |
 | `farm/species_catalog.py` | The species catalogue: fills the blank fields of a known species; data in code, no rows |
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
 | `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
@@ -10708,7 +10794,7 @@ most that fit in 64 KiB, on a thread with a small stack.
   that removes it.
 
 **One adapter per library.** A library other than the framework is called from one module, so an upgrade or a replacement
-touches one place and its tests: `pypdf` only in `knowledge/extraction.py` (reading a PDF's text), Babel only in
+touches one place and its tests: `pypdf` only in `knowledge/pdftext.py` (reading a PDF's text), Babel only in
 `core/catalogs.py` (the translation catalogs), `psycopg` directly (beyond Django's database backend) only in
 `sensors/management/commands/sensors_ingest_role.py` (the ingest role's SQL, quoted by `psycopg.sql`); `cryptography` is
 imported by nothing of ours (pypdf uses it for encrypted PDFs). Tests may import a library to build their inputs (a PDF, a

@@ -10,7 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext as gettext_now, gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops, sealing
 from core.crud import CreateView, Resource, RowList, done, filter_by, refusal_text, render_page
@@ -341,7 +341,7 @@ class BindView(CreateView):
                 return done(request, reverse(self.resource.url_name('list')))
             form.add_error(None, refusal_text(error))
             return self.page(form)
-        messages.success(request, gettext_now('%(channel)s bound to %(target)s.') % {'channel': data['channel'],
+        messages.success(request, gettext('%(channel)s bound to %(target)s.') % {'channel': data['channel'],
                                                                           'target': data['target_object']})
         return done(request, reverse(self.resource.url_name('list')))
 

@@ -5507,7 +5507,8 @@ deadline: notify now, and expect Mattilsynet to ask why", and the filing is reco
 mark, until its notice is filed or a person closes it with a reason (*Close without filing*, in the activity log, shown under
 the kind's tab and reopened from there; every row owed for a period has the link, and every link of the index, of
 its tabs and of the pages it leads to opens, in both looks: `reports/tests/test_links.py`, which follows them as a
-browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (no diagnosis, not closed:
+browser does, `&amp;` read as `&`). Escapes and listed diseases, and an increased-mortality event still unexplained 14 days on (from its first day the site's line on the welfare notices' tab says who
+assesses it, by when, and that the notice is owed as soon as the second assessment leaves the cause unclear, LAW-13; no diagnosis, not closed:
 dyrehelseforskriften § 7 second paragraph; a welfare notice), from their records since the site's reports-from date until a notice of each is filed (a
 notice told by telephone counts). The days are Oslo's calendar, whatever
 clock the site keeps, and the ISO week of 28 December to 3 January is 2026-W53. The page also lists the **filed reports whose

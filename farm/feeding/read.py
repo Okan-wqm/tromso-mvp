@@ -659,7 +659,13 @@ def measured_points(projection, unit_id, batch_id):
 
 def book_on(unit, day):
     """The unit on `day` (fold.Day): the grams of its batches at the start and at the end of the day."""
-    return _walk([unit.pk], [], [(unit.pk, day)]).days[(unit.pk, day)]
+    return books_on([unit.pk], day)[unit.pk]
+
+
+def books_on(unit_ids, day):
+    """{unit id: fold.Day} of several units on one day (`book_on`), in one walk."""
+    days = _walk(unit_ids, [], [(unit_id, day) for unit_id in unit_ids]).days
+    return {unit_id: days[(unit_id, day)] for unit_id in unit_ids}
 
 
 def threshold_of(unit, day, book):
@@ -673,7 +679,17 @@ def threshold_of(unit, day, book):
     and a threshold read against it would rise with the feed it questions), times its fish then; the one walk of that
     estimate (`estimated`: as the system, from the fish's measured point). A batch the walk has no estimate of that day
     (its fish all left the unit that day) is read at its book of the start of the day."""
-    found = estimated([unit.pk], [(unit.pk, day)]).days.get((unit.pk, day))
+    return thresholds_of({unit.pk: book}, day)[unit.pk]
+
+
+def thresholds_of(books, day):
+    """{unit id: Threshold} of several units on one day (`books`: {unit id: fold.Day}), each as `threshold_of` reads it, in
+    one walk: what a treatment's dose is worked out on (farm.health.dose)."""
+    days = estimated(list(books), [(unit_id, day) for unit_id in books]).days
+    return {unit_id: _threshold(book, days.get((unit_id, day))) for unit_id, book in books.items()}
+
+
+def _threshold(book, found):
     shares = {share.batch_id: share for share in (found.shares if found else [])}
     total, outside, feedings = ZERO, 0, set()
     for batch_id, grams in book.weights.items():
@@ -684,19 +700,27 @@ def threshold_of(unit, day, book):
             total += share.capped_start_kg
             outside = max(outside, share.outside_days)
             feedings |= share.counted_feedings
-    return Threshold(total, outside, anchor_of(shares[batch_id] for batch_id in book.weights if batch_id in shares),
-                     frozenset(feedings))
+    return Threshold(total, outside, tuple(shares[batch_id] for batch_id in book.weights if batch_id in shares), frozenset(feedings))
 
 
 @dataclass(frozen=True)
 class Threshold:
     """What the 10 % acknowledgement reads (`threshold_of`): the biomass (kg), the most feeding days a batch of it was
     fed outside the table since its measured point (8-G1), which its question says (REVIEW-1 of core-fixes-4, L3), the
-    measured point the estimate runs from (`anchor_of`), and the ids of the feedings on the days it counts."""
+    fish it is of (`shares`: projection.ShareDay), and the ids of the feedings on the days it counts."""
     biomass_kg: Decimal
     outside_days: int = 0
-    anchor: str = ''
+    shares: tuple = ()
     feedings: frozenset = frozenset()
+
+    @property
+    def anchor(self):
+        """The measured point the estimate runs from, in the words and the language of the moment (`anchor_of`)."""
+        return anchor_of(self.shares)
+
+    @property
+    def measured_on(self):
+        return min((share.measured_on for share in self.shares if share.measured_on is not None), default=None)
 
     def outside_said_to(self, user):
         """Its days fed outside the table, in words, as said to `user` (`counts_shown`); '' when none."""

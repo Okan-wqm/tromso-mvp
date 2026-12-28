@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _, ngettext_lazy
 from core.crud import BoundedModelForm, CodedFormMixin, Fieldset, RowFormSet, TabbedForm, tab_fields
 from core.formsets import formset_factory, inlineformset_factory
 from core.widgets import DependentSelect
+from farm.forms.health import dose_acknowledgement
 from farm.forms.stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
 from farm.models import Equipment, EquipmentType, Feed, Medicine, Site, Supplier
 from farm.models.feed import currency_code
@@ -445,10 +446,12 @@ class IssueForm(DepartureForm):
 class TakeForm(DepartureForm):
     """Take from the store (plan/medicine-stock/SPEC.md v2, 4.2): a lot of the treatment's medicine out of a location, on
     a day of its course, dated by default on today within the course. No notes: a taking says nothing of its own. A lot
-    ordered for other fish, or left over from an earlier treatment, is asked about (`medicine_ack`; LAW-2)."""
+    ordered for other fish, or left over from an earlier treatment, is asked about (`medicine_ack`; LAW-2), and so is more
+    in all than the treatment's dose gives (`dose_ack`; farm/health/dose.py)."""
 
     medicine_ack = medicine_acknowledgement()
-    ack_fields = ('side', MEDICINE_ACK)
+    dose_ack = dose_acknowledgement()
+    ack_fields = ('side', MEDICINE_ACK, services.DOSE_ACK)
     field_order = ['source', 'date', 'at', 'quantity']
 
     def __init__(self, *args, treatment, **kwargs):
@@ -463,7 +466,8 @@ class TakeForm(DepartureForm):
         location, lot = data['source']
         return services.draw_for_treatment(user, treatment=self.treatment, location=location, lot=lot,
                                            day=data['date'], quantity=data['quantity'], token=data['token'],
-                                           acks=[MEDICINE_ACK] if data[MEDICINE_ACK] else [], **self.placed())
+                                           acks=[name for name in (MEDICINE_ACK, services.DOSE_ACK) if data[name]],
+                                           **self.placed())
 
 
 class WriteOffForm(DepartureForm):

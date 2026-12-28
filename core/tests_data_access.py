@@ -183,7 +183,7 @@ READS_ALLOWED = {
     ('reports/compute/biomass.py', 'FeedingRecord'): 1,
     ('reports/compute/cleaner.py', 'Batch'): 2,
     ('reports/compute/cleaner.py', 'FeedingRecord'): 1,
-    ('reports/compute/lice.py', 'LiceCount'): 7,
+    ('reports/compute/lice.py', 'LiceCount'): 4,
     ('reports/compute/lice.py', 'StockOperation'): 2,
     ('reports/compute/lice.py', 'Treatment'): 15,
     ('reports/compute/notices.py', 'Batch'): 2,

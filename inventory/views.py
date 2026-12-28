@@ -551,7 +551,7 @@ def take(request, pk):
     of its course, the quantity. Needs Treatments: Read too (services.may_take, the one rule); a treatment the person
     may not see is not found. `?replaces=`: Movements' Enter again of a voided taking, its lot in its location
     (`?location=&lot=`), day and quantity filled in."""
-    from farm.health import read as health_read
+    from farm.health import dose, read as health_read, store
     if not services.may_take(request.user):
         raise PermissionDenied
     treatment = health_read.treatment_of(pk)
@@ -571,6 +571,9 @@ def take(request, pk):
     if expired:
         intro += ' ' + _('Expired, never given: %(lots)s.') % {'lots': ', '.join(
             f'{services.lot_label(lot)} ({shown_date(lot.expiry_date)})' for lot in expired)}
+    if buckets:
+        taken = store.provider().taken([treatment.pk]).get(treatment.pk, (0,))[0]
+        intro += ' ' + dose.before_taking(treatment, health_read.STORE_UNITS[buckets[0].item.unit], taken)
     context = _context(heading=_('Take from the store'), back_url=back, intro=intro)
     if request.method == 'POST':
         form = TakeForm(request.POST, buckets=buckets, treatment=treatment)

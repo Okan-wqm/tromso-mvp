@@ -39,11 +39,11 @@ def _handling(form):
     return blocks, []
 
 
-def _dialog(request, context, intro, *, fieldsets=None, grid=None):
+def _dialog(request, context, intro, *, fieldsets=None, grid=None, submit=None):
     """A farm dialog's props: core.dialogs.props with the handling check's blocks after the dialog's own."""
     handling, hidden = _handling(context['form'])
     return dialogs.props(request, context, [*intro, *handling], fieldsets=fieldsets, grid=grid, leave_out=hidden,
-                         last=['handling_ack'])
+                         last=['handling_ack'], submit=submit)
 
 
 @register('farm/stock_operation.html')
@@ -103,7 +103,8 @@ def treatment(request, context):
 
 @register('farm/treatment_last_day.html')
 def last_day(request, context):
-    return _dialog(request, context, said(request, 'farm/_last_day_intro.html', context))
+    """Change the last day; its button says so when the dialog asks whether the course was given as planned."""
+    return _dialog(request, context, said(request, 'farm/_last_day_intro.html', context), submit=context.get('submit'))
 
 
 @register('farm/treatment_paperwork.html')

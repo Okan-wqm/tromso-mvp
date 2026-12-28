@@ -22,7 +22,7 @@ from ..models.handling import HandlingKind
 from ..stock.dates import site_earliest, site_today, sites_of, too_old
 from ..stock.read import day_shown, offered_day
 from ..stock.services import refuse_withheld
-from .stock import DATE, DECIMAL, NOTES, EventChoice, ServiceErrors, handling_ack_field
+from .stock import DATE, DECIMAL, NOTES, Acknowledged, EventChoice, ServiceErrors, handling_ack_field
 
 
 def supplier_label(supplier):
@@ -304,6 +304,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             'start_date': _('The first day of the course.'),
             'end_date': _('The last day of the course, planned up to 28 days ahead. The withdrawal counts from it.'),
             **PAPERWORK_HELP,
+            'dose_value': _('As prescribed, in mg of the active substance or in mL of the medicine.'),
             'bath_minutes': _('A bath, a dip or a freshwater bath only.'),
             'partial_reason': _('When a medicine against sea lice is given in some of the site’s units only: why it is obviously '
                                 'unnecessary in the others (lakselusforskriften § 9).'),
@@ -356,7 +357,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             source = data['medicine_source'] if 'medicine_source' in data else self['medicine_source'].value()
             supplier = data['outside_supplier'] if 'outside_supplier' in data else self.current('outside_supplier')
             said = {name: data[field] if field in data else self.current(field) for name, field in (
-                ('last_day', 'end_date'), ('amount', 'amount_value'), ('prescribed_by', 'prescribed_by'),
+                ('last_day', 'end_date'), ('amount', 'amount_value'), ('amount_unit', 'amount_unit'),
+                ('dose_value', 'dose_value'), ('dose_unit', 'dose_unit'), ('prescribed_by', 'prescribed_by'),
                 ('prescription_ref', 'prescription_ref'), ('partial_reason', 'partial_reason'))}
             self._handling = services.handling(list(units), day, method, medicine,
                                                reason if reason in Treatment.Reason.values else None,
@@ -385,11 +387,21 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
-class PaperworkForm(ServiceErrors, forms.Form):
+def dose_acknowledgement():
+    """The box that saves an amount of medicine far from its dose (farm/health/dose.py)."""
+    return forms.BooleanField(
+        label=_('The amount and the dose are right'), required=False,
+        help_text=_('Tick it only when both were checked, with your vet if in doubt. Going on is logged as critical.'))
+
+
+class PaperworkForm(Acknowledged, ServiceErrors, forms.Form):
     """Complete the paperwork (SPEC 4.7; LAW-6): the details of a treatment's medicine record that are still empty, and
     only those (a recorded value is never changed here): the source while it is not said, and while the medicine may be or
     is brought for the treatment, who supplied it, its lots and its document; the amount used, unless it is what was taken
-    from the store; who prescribed a prescription-only medicine and the prescription's number."""
+    from the store; who prescribed a prescription-only medicine and the prescription's number. An amount far from what the
+    dose gives is asked about (`dose_ack`)."""
+
+    ack_fields = ('dose_ack',)
 
     def __init__(self, *args, treatment, **kwargs):
         super().__init__(*args, **kwargs)
@@ -418,6 +430,7 @@ class PaperworkForm(ServiceErrors, forms.Form):
             fields['outside_supplier'].label_from_instance = supplier_label
         if 'amount_unit' in fields:
             fields['amount_unit'].choices = [('', '—')] + list(Treatment.AmountUnit.choices)
+            fields['dose_ack'] = dose_acknowledgement()
         # the paperwork's fields first, the withdrawal guard's box (ServiceErrors) after them
         self.fields = {**fields, **self.fields}
 
@@ -425,7 +438,7 @@ class PaperworkForm(ServiceErrors, forms.Form):
         data = self.cleaned_data
         return services.complete_paperwork(
             user, self.treatment, **{name: data[name] for name in PAPERWORK_FIELDS if name in data},
-            withdrawal_ack=data['withdrawal_ack'])
+            dose_ack=data.get('dose_ack', False), withdrawal_ack=data['withdrawal_ack'])
 
 
 class LastDayForm(ServiceErrors, forms.Form):

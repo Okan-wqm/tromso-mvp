@@ -31,12 +31,26 @@ def _voided(record):
 
 
 # ---- Treatments ------------------------------------------------------------------------------------
-def _days(treatment, running):
+def _days(treatment, running, unconfirmed=False):
+    """The first and the last day, whether it still runs, and, from the last day of a course planned ahead on, that nobody has
+    said yet that it was given as planned (read.last_day_open), or who did."""
     sub = []
     if treatment.end_date != treatment.start_date:
         sub.append(_('to %(date)s') % {'date': _day(treatment.end_date)})
+    sub.append(confirmed(treatment))
     chips = [L.chip('accent', str(words.RUNNING))] if running else []
+    if unconfirmed:
+        chips.append(L.chip('warning', str(words.GIVEN_AS_PLANNED)))
     return L.cell(_day(treatment.start_date), sub=sub, chips=chips)
+
+
+def confirmed(treatment):
+    """Who said, and when, that the course was given until its last day; '' when nobody was asked or has answered."""
+    if treatment.end_confirmed_at is None:
+        return ''
+    return _('last day confirmed by %(name)s, %(date)s') % {
+        'name': treatment.end_confirmed_by.get_username(),
+        'date': formats.date_format(company_clock(treatment.end_confirmed_at), 'DATETIME_FORMAT')}
 
 
 def _units(treatment):
@@ -128,11 +142,12 @@ def treatments_props(request, context):
                 actions.append(L.link(row['paperwork_url'], str(words.COMPLETE_THE_PAPERWORK), 'pencil',
                                       labelled=True))
             if row['last_day_url']:
-                actions.append(L.link(row['last_day_url'], str(words.LAST_DAY), 'calendar', labelled=True))
+                actions.append(L.link(row['last_day_url'], str(words.GIVEN_AS_PLANNED if row['last_day_open'] else words.LAST_DAY),
+                                      'calendar', labelled=True))
             if row['void_url'] and unit_voidable(treatment):
                 actions.append(L.link(row['void_url'], str(words.VOID), 'x', danger=True, labelled=True))
         held = any(part.held for part in row['batches'])
-        days = _days(treatment, row['running'])
+        days = _days(treatment, row['running'], row['last_day_open'])
         if treatment.is_deleted:
             days['chips'].append(L.chip('neutral', str(words.VOIDED)))
         rows.append(L.row(treatment.pk, {
@@ -151,6 +166,7 @@ def treatments_props(request, context):
                  [('', str(words.ALL_MEDICINES)), *((m.pk, m.name) for m in choices['medicine'])]),
         L.choice('show', str(words.SHOW), params['show'], [('', str(words.ALL_TREATMENTS)),
                                                      (context['under_withdrawal'], str(words.UNDER_WITHDRAWAL_TODAY)),
+                                                     (context['last_day'], str(words.LAST_DAY_TO_CONFIRM)),
                                                      (context['vaccinations'], str(words.VACCINATIONS))]),
         L.day('from', str(words.FROM), params['from']), L.day('to', str(words.TO), params['to']),
         L.check('voided', str(words.SHOW_VOIDED), params['voided']),
@@ -219,6 +235,17 @@ def _count_row(row):
     }, actions, voided=count.is_deleted)
 
 
+def _waiting_row(row):
+    waits, department = row['waits'], row['waits'].unit.production_department
+    return L.row(waits.unit.pk, {
+        'unit': L.cell(waits.unit.code, strong=True, sub=[f'{department.name} · {department.site.name}']),
+        'last': L.cell(_day(waits.counted) if waits.counted else str(words.NEVER_COUNTED) if waits.by else None),
+        'by': L.cell(_day(waits.by) if waits.by else str(words.NOT_KNOWN), sub=[waits.why],
+                     chips=[L.chip('warning', str(words.OVERDUE))] if waits.overdue else ()),
+    }, [L.link(row['record_url'], str(words.RECORD_COUNT), 'plus', labelled=True)] if row['record_url'] else [],
+        status='warning' if waits.overdue else None)
+
+
 def _on_land(context):
     """The line of the sites whose counts are in no weekly average (farm/lice_list.html's words), when there are any."""
     return [_('Not in these averages, as they are not at sea: %(sites)s. Their counts are in the list below.') % {
@@ -226,9 +253,14 @@ def _on_land(context):
 
 
 def lice_props(request, context):
-    """Sea-lice counts: the sites' weekly averages against the statutory limit (a section above the list), then every
-    count."""
+    """Sea-lice counts: the sites' weekly averages against the statutory limit and the units that wait for their count this week
+    (sections above the list), then every count."""
     params, choices = context['params'], context['choices']
+    owed, waiting = [line for each in context['owed'] for line in each.lines], None
+    if context['waiting']:
+        waiting = L.section('waiting', str(words.WAITING_FOR_THIS_WEEKS_COUNT), [
+            L.column('unit', str(words.UNIT)), L.column('last', str(words.LAST_COUNTED)), L.column('by', str(words.COUNT_BY))],
+            [_waiting_row(row) for row in context['waiting']], lines=owed)
     weeks = None
     if context['weeks']:
         shown = context['weeks_shown']
@@ -259,6 +291,7 @@ def lice_props(request, context):
     props = L.page_props(request, label=context['title'], columns=columns, rows=[_count_row(row) for row in context['rows']],
                          filters=filters, add=(context['record_url'], str(words.RECORD_SEA_LICE_COUNT))
                          if context['record_url'] else None,
-                         lines=[*([] if weeks else _on_land(context)), context['count_line']], empty=empty,
-                         page=context['page'], pager_query=context['pager_query'], sections=[weeks] if weeks else ())
+                         lines=[*([] if waiting else owed), *([] if weeks else _on_land(context)), context['count_line']], empty=empty,
+                         page=context['page'], pager_query=context['pager_query'],
+                         sections=[section for section in (weeks, waiting) if section])
     return props

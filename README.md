@@ -4545,7 +4545,18 @@ details are not changed; void it and record it again."), and the completed recor
 It writes through the withdrawal guard (the gate counts every treatment write) and asks nothing: these fields change
 no withdrawal. What contradicts itself is refused, by the write path and by four database checks (a source only with a
 medicine, medicated feed only in feed, the outside details only for a brought medicine, no typed amount from the store);
-the rule of what is missing is one function, `farm.health.read.missing_details`. **A store treatment's amount used**
+the rule of what is missing is one function, `farm.health.read.missing_details`. **The dose is compared with the amount**
+(`farm/health/dose.py`, the one place that works it out; the owner's suggestions, A1): mg/kg a day × the fish's estimated
+biomass of the first day (`farm.feeding.read.thresholds_of`, what the question about a day's feed reads) × the days, mg/L ×
+the units' water × the days (a bath only), or mL × the fish (each once), divided by the medicine's strength. An amount
+further from that than the farm's limit (Settings › Typed wrong?, 50 % until set otherwise, to be confirmed with the vet)
+is a question gone past with the dialog's box, never a refusal, and the log entry is critical; it is asked with the
+treatment, in Complete the paperwork (`dose_ack`), and in Take from the store of all its takings together. Too little is not
+asked about in a bath (the water is lowered, or the bath is in a tarpaulin or a wellboat: what the amount is enough for is
+said) nor of a taking (the next may bring the rest). What cannot be compared is said with its reason after the save, and
+before a taking: no dose, no strength, a strength per mL of an amount that is weighed, no volume. A percent counts as
+grams in 100 mL for an amount in litres. The amount is the medicine's, the dose the active substance's (in mL, the
+medicine's). **A store treatment's amount used**
 is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
 the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
 from the store: lot S-2611 (TMC-1, 11.12.2026)" or, amber, "Not taken from the store yet", with **Take from the store**
@@ -4568,10 +4579,17 @@ they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last
-day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today" and
+day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
 "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
 farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record.
+**Was it given as planned?** (the owner's suggestions, A8). The last day may be planned 28 days ahead, and a course stopped early
+kept its planned day when nobody thought of it. From the last day on (the site's clock), a course that was planned ahead when it was
+recorded waits: the list marks it "Given as planned?" and its Last day dialog asks. The planned day kept is the answer, however old
+the course is by then; another day is the change of the last day as always, the withdrawal guard with it. Who said so and when is
+kept (`treatments.end_confirmed_at`, `end_confirmed_by`), shown and logged; a day still to come takes the answer back. Until it is
+answered nothing is blocked and the withdrawal counts from the planned day. One reader, `farm.health.read.last_days_open`, only the
+treatments the person looking may see; `?show=last-day` lists them.
 **The list reads the fish on the day of the site they are on now** (the owner's decision of 12.11.2026: everything
 is read on the site's own day, by the site's own clock; the company's day plays no part in whether fish are held).
 `farm.health.withdrawal.of_treatments` reads each batch a treatment reached or holds on today of the site its held fish are on now,
@@ -5011,6 +5029,15 @@ on 2026-11-03) has them:
   smaller sample is pointed out; how many of the units with production fish that week were counted is shown. The weekly table is always the
   site's whole weeks: the filters of the list below choose which sites and weeks it shows (a unit: its site; a date
   range: the weeks it touches), never which counts make an average (audit F-082).
+
+Below the averages the page names the units that **wait for their count this week** (the owner's suggestions, C8), each with the last
+count of the fish in it, the day the next one falls due, "Overdue" once that day has passed, and Record count for whoever may record
+one. § 6: 7 days after the last count, or after the fish came when they were never counted; 14 when this week's sea temperature at 3 m
+depth is below 4 °C, and 7 when there is none, which the page says. Broodstock below 4 °C and a site whose every fish is planned for
+slaughter within 14 days owe none, and the page says so; fish taken over with an opening balance and not counted since are "Not
+known", and so are the units whose fish are of a species without its official code (Reference data › Species). **One rule, `farm/health/lice_due.py`**, which the weekly report reads too (`_coverage` of `reports/compute/lice.py` holds only
+the report's words), so the page and the report never name different units. A unit with a stock line or a count in confidential work
+that is hidden from the reader is not named to them.
 
 Over the limit is a warning on the page; nobody is alerted yet. The weekly report to Mattilsynet (§ 10) is under Production ›
 Reports.
@@ -7716,7 +7743,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
-  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about an amount of medicine this far from its
+  dose (%)**, 10 to 1000, 50 until the owner sets another, confirmed with the farm's vet (`unusual_dose_percent()`,
+  `farm/health/dose.py`): half as much again is let through, as the fish's weight is an estimate and a pack is seldom used
+  to the gram; from 100 % only too much is asked about.
 - **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
   the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
@@ -9171,7 +9201,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   as the tab's attributes (the same msgids). What the list page gained for them, each with its unit test: a check box
   filter ("Show voided", `listprops.check`), a day's meals as pips (`listprops.pips`, `ui/Pips.tsx`, the classic
   `.ui-pips`, named by "2 meals done, 4 planned"), a cell's figure drawn large (`figure`, the classic `.ui-readout`: the meal
-  board's next meal) and tables of their own above the list (`listprops.section`: Sea-lice counts' weekly averages).
+  board's next meal) and tables of their own above the list (`listprops.section`: Sea-lice counts' weekly averages and the units that wait for a count).
   The Meal board is a row per batch line, the unit's own cells (code, fed today, water, Record meal) on its first line;
   a line without a ration says why where its next meal would be, never a figure; a temperature that is not fresh is its
   stale chip with the classic warning; "Weigh now" critical, "Weigh soon" and an incomplete estimate warnings. Harvested's
@@ -10206,7 +10236,7 @@ runs the server:
 | `farm/models/stock.py`, `farm/stock/` | The stock ledger: batches, operations and their lines; the fold (`fold.py`), reading it (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_stock`), the Production units page and dialogs (`views.py`, `farm/forms/stock.py`, `farm/templatetags/stock.py`) |
 | `farm/models/feeding.py`, `farm/feeding/` | The feeding records: the walk of the feed along the stock's timeline (`fold.py`), reading it for the pages, FCR and the feed rate (`read.py`), the one write path (`services.py`), the Meal board, Records and the dialogs (`views.py`, `farm/forms/feeding.py`, `farm/templatetags/feeding.py`); the farm's dates shared with the stock (`farm/stock/dates.py`) |
 | `farm/models/feeding_protocol.py`, `farm/feeding/` | Feeding protocols and assignments: the one rule that turns feed into growth, pure (`growth.py`), the ration on read (`ration.py`), the estimated weight kept along the walk (`projection.py`), the measured points of a batch in a unit (`read.measured_points`), the temperature a ration reads (`temperature.py`), the table's write path and Duplicate (`protocols.py`), the assignments' rows and write path that the dialog and an experiment's start share (`assignments.py`); the tabs (`farm/resources/feeding_protocol.py`, `farm/forms/feeding_protocol.py`) |
-| `farm/models/health.py`, `farm/health/`, `farm/handling/` | Fish health: medicines, treatments, health events, lice counts; the disease catalogue (`diseases.py`), the statutory lice rules (`lice.py`), the withdrawal worked out on read (`withdrawal.py`), the lice weeks and the records' days (`read.py`), the one write path (`services.py`), the pages and dialogs (`views.py`, `farm/forms/health.py`, `farm/resources/medicine.py`, `farm/resources/health_event.py`, `farm/templatetags/health.py`); the withdrawal registry the harvest side reads (`farm/handling/withdrawal.py`) |
+| `farm/models/health.py`, `farm/health/`, `farm/handling/` | Fish health: medicines, treatments, health events, lice counts; the disease catalogue (`diseases.py`), the statutory lice rules (`lice.py`), which cages are due a count (`lice_due.py`), the dose against the amount (`dose.py`), the withdrawal worked out on read (`withdrawal.py`), the lice weeks and the records' days (`read.py`), the one write path (`services.py`), the pages and dialogs (`views.py`, `farm/forms/health.py`, `farm/resources/medicine.py`, `farm/resources/health_event.py`, `farm/templatetags/health.py`); the withdrawal registry the harvest side reads (`farm/handling/withdrawal.py`) |
 | `farm/models/water_point.py`, `farm/water/points.py`, `farm/forms/water_point.py`, `farm/resources/water_point.py` | Sampling points: the model with its kinds, flow roles and rules, the default points and the share report, the form and the tab |
 | `farm/models/water.py`, `farm/water/` | Water chemistry: samples and limits; the parameters (`parameters.py`), the chemistry worked out from a sample or the calculator (`chemistry.py`), judging on read (`evaluate.py`), the one read API of the samples: the latest values, the history, a unit's water and where its temperature is read from (`read.py`), the one write path (`services.py`), the Water Quality Management Chart (`deffeyes.py`), the small charts (`charts.py`), the dosing (`dosing.py`), the calculator's one calculation and a point's values for it (`calculation.py`), the page, the calculator and the dialogs (`views.py`, `farm/forms/water.py`, `farm/templatetags/water.py`) |
 | `chemcore/`, `farm/water/native.py`, `docker/testrunner.Dockerfile` | The water-chemistry core in Rust (server only): the chemistry crate, the PyO3 module, the gates (`chemcore/scripts/test.sh`), the handshake file `chemcore/EXPECTED`; the one door Django calls it through; the image that builds it |

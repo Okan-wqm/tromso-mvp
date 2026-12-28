@@ -901,7 +901,9 @@ time: the fold reads a day's in the order they were entered. A correction, void 
 and was read after what had happened since: fish moved at 11:00 kept the weight from before a weighing of 08:00 that was
 put right at 16:00. The voided operation in the drawer has **Enter again**: its dialog opens with everything it said
 (every operation of the unit, a stocking and an opening balance too; a plan it had fulfilled is offered again), and on
-its day the new record keeps its place (`StockOperation.replaces`, once, and `place`). On another day it is a new entry.
+its day the new record keeps its place (`StockOperation.replaces`, once, and `place`), and what is counted and asked of it
+reads the book as it stood there (`read.share_on`, `place`): the fish that stay after a grading, a harvest of every fish, a
+recount and a loss, whatever moved later that day. On another day it is a new entry.
 The voided one stays in the history with who and why; the activity log says "Entered again in place of".
 
 **A void puts the unit's status back** (audit STK-7): an operation keeps the status it moved its unit from, with that

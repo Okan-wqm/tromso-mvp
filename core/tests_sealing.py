@@ -321,7 +321,7 @@ SYSTEM_CALLS = {
     'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
                                    'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
                                    'core-fixes-6a, M4)',
-    'farm/stock/services.py:_entered_again': 'the units of the voided operation entered again, as stored: the write guard\'s '
+    'farm/stock/services.py:_lines_as_stored': 'the units of the voided operation entered again, as stored: the write guard\'s '
                                              'input (refuse_withheld), refused before anything of it is said',
     'farm/stock/services.py:_moved_back': 'the status a void gives a unit back is the one its last operation moved it from, '
                                           'whoever voids: a fact of the unit, which the guard let the person write',

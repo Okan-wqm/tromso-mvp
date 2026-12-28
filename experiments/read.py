@@ -666,6 +666,67 @@ def _ration_off_diet(placed, protocols, presence, mine, units, today):
     return found
 
 
+# ---- a tank that leaves: what stays in it, and what opens ------------------------------------------------------------
+@dataclass
+class Leaving:
+    """What the Release, Replace and End dialogs say before a tank leaves the experiment (D-5): the fish that stay in it
+    ([(tank code, fish, batch code)]), and, of a confidential experiment, the records on it dated today or later
+    ([(kind, how many, their titles)]): those after its last day are the farm's, and read by everyone who may read it."""
+    fish: list
+    records: list
+    confidential: bool
+
+
+def leaving(experiment, rows):
+    """`Leaving` of the placements `rows`, read as the person who looks (one of the team). The records are found where the
+    seal finds them (core.sealing.registry: every model that lies on a unit or a system on a day), so a record of a new kind
+    is counted with no line here; the team reads its tanks' figures without the farm's rights (F-168), so every kind is said.
+    A system booked whole counts when no other tank of it stays: its booking ends with this one
+    (`services._end_bookings`)."""
+    units = [row.unit for row in rows]
+    if not units:
+        return Leaving([], [], experiment.audience != Audience.OPEN)
+    stock = stock_read.stock_of(units)
+    fish = [(unit.code, share.count, share.batch.code) for unit in units if unit.pk in stock
+            for share in stock[unit.pk].shares]
+    confidential = experiment.audience != Audience.OPEN
+    if not confidential:
+        return Leaving(fish, [], False)
+    day = experiments_sealing.today(experiment.site)                      # a tank leaves yesterday at the earliest
+    going = {row.pk for row in rows}
+    staying = {booking for booking, pk in ReplicateUnit.objects.filter(
+        replicate__in={row.replicate_id for row in rows}, booking__isnull=False, until_on__gte=day)
+        .values_list('replicate', 'pk') if pk not in going}
+    systems = set(ReplicateSystem.objects.filter(replicate__in={row.replicate_id for row in rows if row.booking_id}
+                                                 - staying).values_list('system', flat=True))
+    records = []
+    for seal in sealing.registry():
+        if not (seal.filters and seal.day and (seal.unit or seal.system)):
+            continue
+        first = seal.day[0] if isinstance(seal.day, tuple) else seal.day
+        place = Q()
+        for paths, ids in ((seal.unit, {unit.pk for unit in units}), (seal.system, systems)):
+            for path in ((paths,) if isinstance(paths, str) else paths):
+                if path and ids:
+                    place |= Q(**{f'{path}__in': ids})
+        if not place:
+            continue
+        moment = isinstance(_last_field(seal.model, first), DateTimeField)
+        late = Q(**{f'{first}__gte': start_of(day, units[0]) if moment else day})
+        found = list(seal.model.objects.filter(place, late).distinct())
+        if found:
+            records.append((capfirst(seal.model._meta.verbose_name_plural), len(found),
+                            [title for title in (getattr(record, 'title', '') for record in found) if title]))
+    return Leaving(fish, sorted(records), True)
+
+
+def _last_field(model, path):
+    for name in path.split('__'):
+        field_ = model._meta.get_field(name)
+        model = field_.related_model or model
+    return field_
+
+
 # ---- the chip beside a unit on the farm's pages ------------------------------------------------------------------------
 def chips(units, user):
     """{unit id: [farm.placements.Placement]}: the experiment, group and replicate each unit is booked to on its site's today

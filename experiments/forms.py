@@ -581,6 +581,22 @@ class ReleaseForm(forms.Form):
     reason = forms.CharField(label=_('Reason it left'), max_length=500, widget=forms.TextInput)
 
 
+class EndForm(forms.Form):
+    """A running experiment is ended: its last day and why, asked while tanks are booked after today; else its tanks' days have
+    run out, and a word on it is all there is to give."""
+
+    version = forms.IntegerField(widget=forms.HiddenInput)
+    last_day = forms.DateField(label=_('Last day of the experiment'), widget=DATE,
+                               help_text=_('Today or yesterday. Every tank still in the experiment leaves it with that day.'))
+    reason = forms.CharField(label=_('Reason it ended'), max_length=500, widget=forms.TextInput)
+
+    def __init__(self, *args, still_placed=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not still_placed:
+            del self.fields['last_day']
+            self.fields['reason'].required = False
+
+
 class ReplaceForm(forms.Form):
     """A tank is replaced by another in the same replicate: the new tank, its first day and why."""
 

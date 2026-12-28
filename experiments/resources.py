@@ -31,7 +31,7 @@ from farm.models.site import zone_of
 from . import design as design_module, rawdata, read, sealing, services, words
 from .dialogs import findings_blocks
 from .forms import (
-    CopyForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
+    CopyForm, EndForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
     place_rows, places_forms,
 )
 from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateUnit,
@@ -264,6 +264,7 @@ class ExperimentResource(Resource):
             'copy_url': reverse('experiments:experiment_copy', args=[experiment.pk]),
             'can_start': request.user.has_perm(cls.perm('change')) and experiment.status == Status.DRAFT
             and not experiment.is_template and sealing.in_team(experiment),
+            'can_end': can_amend, 'end_url': reverse('experiments:experiment_end', args=[experiment.pk]),
             'phase': read.progress(experiment, today), 'today': today,
             # through the seal, never `experiment.copied_from`: a copy may be open while its source is not
             'source': Experiment.all_objects.filter(pk=experiment.copied_from_id).first()
@@ -338,6 +339,7 @@ class ExperimentResource(Resource):
                 path(f'{p}/<uuid:pk>/design/', ExperimentDesignView.as_view(resource=cls), name='experiment_design'),
                 path(f'{p}/<uuid:pk>/places/', ExperimentPlacesView.as_view(resource=cls), name='experiment_places'),
                 path(f'{p}/<uuid:pk>/start/', ExperimentStartView.as_view(resource=cls), name='experiment_start'),
+                path(f'{p}/<uuid:pk>/end/', ExperimentEndView.as_view(resource=cls), name='experiment_end'),
                 path(f'{p}/<uuid:pk>/copy/', ExperimentCopyView.as_view(resource=cls), name='experiment_copy'),
                 path(f'{p}/<uuid:pk>/sharing/', ExperimentSharingView.as_view(resource=cls), name='experiment_sharing'),
                 path(f'{p}/<uuid:pk>/sharing/<int:share>/revoke/', ExperimentRevokeView.as_view(resource=cls),
@@ -667,6 +669,7 @@ class ExperimentAmendView(ResourceView):
 
     def page(self, form, experiment, placement, status=200):
         context = self.context(form=form, object=experiment, placement=placement, heading_text=self.heading,
+                               leaving=read.leaving(experiment, [placement]),
                                back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]) + '?tab=data')
         response = dialogs.page(self.request, self.template, {
             **context, 'heading': self.heading, 'eyebrow': f'{context["group"]} · {experiment.code}'})
@@ -709,6 +712,46 @@ class ExperimentReleaseView(ExperimentAmendView):
 
     def apply(self, user, row, data):
         services.release_unit(user, row, data['last_day'], data['reason'], data['version'])
+
+
+class ExperimentEndView(ResourceView):
+    """A running experiment is ended (the change permission; its team, as a release): what ending does, the fish that stay in its
+    tanks and what opens, the last day and the reason while tanks are booked after today (experiments.services.end)."""
+
+    action = 'change'
+    template = 'experiments/experiment_end.html'
+
+    def page(self, form, experiment, placed, status=200):
+        heading = gettext('End the experiment')
+        context = self.context(form=form, object=experiment, placed=placed, heading_text=heading,
+                               leaving=read.leaving(experiment, placed or services.last_placed(experiment)),
+                               back_url=reverse(self.resource.url_name('detail'), args=[experiment.pk]))
+        response = dialogs.page(self.request, self.template, {
+            **context, 'heading': heading, 'eyebrow': f'{context["group"]} · {experiment.code}'})
+        response.status_code = status
+        return response
+
+    def get(self, request, pk):
+        experiment = self.get_object(pk)
+        placed = services.still_placed(experiment)
+        return self.page(EndForm(still_placed=bool(placed), initial={
+            'version': experiment.version, 'last_day': sealing.today(experiment.site)}), experiment, placed)
+
+    def post(self, request, pk):
+        experiment = self.get_object(pk)
+        placed = services.still_placed(experiment)
+        form = EndForm(request.POST, still_placed=bool(placed))
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                services.end(request.user, experiment, data.get('last_day'), data['reason'], data['version'])
+            except ValidationError as error:
+                for message in error.messages:
+                    form.add_error(None, message)
+            else:
+                messages.success(request, gettext('“%(experiment)s” ended.') % {'experiment': experiment})
+                return done(request, reverse(self.resource.url_name('detail'), args=[pk]))
+        return self.page(form, experiment, placed, status=422)
 
 
 class ExperimentReplaceView(ExperimentAmendView):

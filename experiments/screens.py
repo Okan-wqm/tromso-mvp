@@ -23,7 +23,8 @@ SCREENS = {
     'Experiment': Screen(
         extra_fields={},
         columns={'is_template': system('set by Save as a template (the copy dialog), never typed'),
-                 'status': system('moved by Start (draft to running) and by closing; the database allows only that order'),
+                 'status': system('moved by Start (draft to running) and by End the experiment (running to closed); the '
+                                  'database allows only that order'),
                  'allocation_method': system('set by the Places tab: randomised with a seed, or placed by hand with a reason'),
                  'allocation_seed': system('the seed of a randomised deal, written by the Places tab'),
                  'allocation_deal': system('what a randomised deal gave, with the codes of that day, written by the Places tab '

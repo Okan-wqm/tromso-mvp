@@ -916,7 +916,10 @@ def copy(user, source, name, starts_on=None, as_template=False, token=None):
 LEFT = gettext_lazy('Reason it left')
 
 
-def _locked_running(experiment, version):
+NOT_RUNNING = gettext_lazy('The experiment is not running: only a running experiment has tanks to release or replace.')
+
+
+def _locked_running(experiment, version, refusal=NOT_RUNNING):
     """The experiment, locked for this transaction, when it is running and `version` is the one the person's form was built
     on. A running experiment's design is fixed, but a tank may leave or be replaced (the trigger lets a placement get
     shorter and a replacement come in, migration 0002)."""
@@ -924,7 +927,7 @@ def _locked_running(experiment, version):
     if locked is None:
         raise _refused(_('This experiment was deleted meanwhile.'))
     if locked.status != Status.RUNNING:
-        raise _refused(_('The experiment is not running: only a running experiment has tanks to release or replace.'))
+        raise _refused(refusal)
     if version != locked.version:
         raise _refused(_('Someone else changed this experiment while you were editing it. The page now shows their '
                          'version; make your changes again.'))
@@ -1112,6 +1115,75 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
             except IntegrityError:
                 raise _refused(BOOKED_MEANWHILE)
             _log_amendment(user, locked, before, reason, row.unit)
+        return locked
+
+
+# ---- ending -------------------------------------------------------------------------------------
+ENDED = gettext_lazy('Reason it ended')
+NOT_TO_END = gettext_lazy('The experiment is not running: only a running experiment is ended.')
+
+
+def still_placed(experiment):
+    """The placements of a running experiment that ending it now would shorten or take back: those booked after today (one
+    whose last day is today, or past, has ended by its days)."""
+    return list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment,
+                                             until_on__gt=sealing.today(experiment.site))
+                .select_related('replicate__group', 'unit__production_department__site').order_by('unit__code'))
+
+
+def last_placed(experiment):
+    """The placements that were in the experiment on its tanks' last day: whose fish an ending by the days leaves behind."""
+    rows = list(ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
+                .select_related('replicate__group', 'unit__production_department__site').order_by('unit__code'))
+    last = max((row.until_on for row in rows), default=None)
+    return [row for row in rows if row.until_on == last]
+
+
+def end(user, experiment, last_day, reason, version):
+    """Ends a running experiment (Closed), for good: the database lets a status only go forward, and holds a closed
+    experiment's placements as they are. The tanks booked after today leave it first, on `last_day` (today or yesterday:
+    the days before keep what happened in them, and an experiment is ended once its last day has come), as a release would
+    end each (`_leave`: its diet's assignment, its system's booking); one whose first day is still ahead is taken back. The
+    `reason` is needed then; an experiment whose tanks' days have all run out needs neither. The figures stay as they are,
+    read to each tank's last day. Logged on the experiment: "Status", "Places" when tanks left and "Reason it ended". The
+    tanks are locked before the experiment."""
+    access.require(user, CHANGE)
+    with transaction.atomic():
+        stock_locked(Tank, set(ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
+                               .values_list('unit_id', flat=True)))
+        locked = _locked_running(experiment, version, refusal=NOT_TO_END)
+        today, rows, reason = sealing.today(locked.site), still_placed(locked), reason.strip()
+        errors = []
+        if rows and last_day is None:
+            errors.append(_('Give the last day: tanks are still booked to the experiment.'))
+        elif rows and not today - timedelta(days=1) <= last_day <= today:
+            errors.append(_('The last day is today or yesterday: an experiment is ended once its last day has come, and the '
+                            'days before keep what happened in them.'))
+        elif rows:
+            errors += [_('%(tank)s came into the experiment today: today is its last day at the earliest.') % {
+                'tank': row.unit.code} for row in rows if last_day < row.from_on <= today]
+        if rows and not reason:
+            errors.append(_('Say why: an experiment ended before its last day is registered with its reason.'))
+        if len(reason) > ReplicateUnit._meta.get_field('left_reason').max_length:
+            errors.append(_('The reason is too long.'))
+        if errors:
+            raise _refused(*errors)
+        with audit.source_language():
+            before = describe_places(locked)
+            for row in rows:
+                placed, _reason, protocol = _the_placement(locked, row, reason)
+                _leave(user, placed, protocol, last_day, reason)
+            after = describe_places(locked)
+            locked.status = Status.CLOSED
+            locked.version += 1
+            locked.updated_by = user
+            locked.save(update_fields=['status', 'version', 'updated_by', 'updated_at'])
+            changes = {str(STATUS): [audit.message(Status.RUNNING.label), audit.message(Status.CLOSED.label)]}
+            if before != after:
+                changes[str(PLACES)] = [before, after]
+            if reason:
+                changes[str(ENDED)] = [None, reason]
+            audit.record(user, AuditLog.Action.UPDATE, locked, changes)
         return locked
 
 

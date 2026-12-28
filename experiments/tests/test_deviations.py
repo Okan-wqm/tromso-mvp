@@ -374,7 +374,7 @@ class CleanerFishTests(DeviationCase):
     def setUp(self):
         super().setUp()
         Site.objects.filter(pk=self.bergen.pk).update(type='sea_cage', latitude=D('60.1'), longitude=D('5.1'))
-        lump = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks', freshwater=False,
+        lump = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks',
                             cleaner_fish_type='lumpfish')
         self.block = Feed.objects.create(name='Lumpfish block', code='LB', feed_type='grower')
         self.lumps = self.stock(self.tanks[0], count=1000, weight='50', days_ago=10, species=lump)

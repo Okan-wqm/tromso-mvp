@@ -132,6 +132,14 @@ def size_mix_acknowledgement():
                     'before a grading.'))
 
 
+def water_type_acknowledgement():
+    """The box that puts fish into water their species is not marked for (farm/stock/services.py, `_other_water`)."""
+    return forms.BooleanField(
+        label=_('Put the fish in this water'), required=False,
+        help_text=_('Tick it only when the unit and the fish are right. When the species does live in this water, mark it on '
+                    'Species, and it is not asked again.'))
+
+
 class Acknowledged:
     """A form whose service may ask the person to confirm something unusual (fish above a unit's max
     biomass, batches of very different sizes together, a feeding above the usual rate): each box of `ack_fields` is
@@ -469,8 +477,9 @@ class BatchInputForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, Boun
         widget=forms.TextInput(attrs=DECIMAL), help_text=_('As weighed on arrival; to 0.0001 g for eggs and larvae.'))
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    water_type_ack = water_type_acknowledgement()
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'unusual_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'unusual_ack')
     service_fields = {'date': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
                       'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
@@ -494,7 +503,7 @@ class BatchInputForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, Boun
 
     field_order = ['species', 'input_stage', 'input_date', 'count', 'avg_weight_g', 'origin', 'provenance',
                    'supplier', 'supplier_batch_ref', 'strain', 'year_class', 'name', 'expected_harvest_date', 'notes',
-                   'over_capacity_ack', 'size_mix_ack']
+                   'over_capacity_ack', 'size_mix_ack', 'water_type_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -540,7 +549,8 @@ class BatchInputForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, Boun
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], year_class=data['year_class'], ack=data['over_capacity_ack'],
-            size_mix_ack=data['size_mix_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'],
+            size_mix_ack=data['size_mix_ack'], water_type_ack=data['water_type_ack'], replaces=data['replaces'],
+            answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -560,7 +570,7 @@ class OpeningBalanceForm(BatchInputForm):
                       'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
     field_order = ['species', 'input_stage', 'input_date', 'year_class', 'day', 'count', 'avg_weight_g', 'document',
                    'origin', 'provenance', 'supplier', 'supplier_batch_ref', 'strain', 'name', 'expected_harvest_date',
-                   'notes', 'over_capacity_ack', 'size_mix_ack']
+                   'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack']
 
     def __init__(self, *args, unit=None, **kwargs):
         super().__init__(*args, unit=unit, **kwargs)
@@ -584,7 +594,7 @@ class OpeningBalanceForm(BatchInputForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            replaces=data['replaces'], answer=self.answer, token=data['token'])
+            water_type_ack=data['water_type_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'])
 
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
@@ -701,21 +711,23 @@ class TransferForm(PlannedForm, HandlingChecked, OperationForm):
     reason = forms.ChoiceField(label=_('Reason'), choices=TransferReason.choices, initial=TransferReason.DENSITY)
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    water_type_ack = water_type_acknowledgement()
 
     handling_kind = HandlingKind.TRANSPORT
     plan_kind = HandlingPlanItem.Kind.TRANSPORT
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'unusual_ack')
-    field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack']
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'unusual_ack')
+    field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack', 'water_type_ack']
 
     def save(self, user, rows):
         data = self.cleaned_data
         return services.record_transfer(
             user, source=self.unit, batch=data['batch'], day=data['date'],
             legs=[(row['unit'], row['count']) for row in rows], reason=data['reason'], notes=data['notes'],
-            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
+            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
+            water_type_ack=data['water_type_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
@@ -732,13 +744,15 @@ class GradingForm(HandlingChecked, OperationForm):
         help_text=_('Required when fish stay in this unit: the grading weighs them too.'))
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
+    water_type_ack = water_type_acknowledgement()
 
     handling_kind = HandlingKind.GRADING
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'unusual_ack')
-    field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack']
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack', 'unusual_ack')
+    field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack',
+                   'water_type_ack']
 
     def save(self, user, rows):
         data = self.cleaned_data
@@ -746,7 +760,8 @@ class GradingForm(HandlingChecked, OperationForm):
             user, source=self.unit, batch=data['batch'], day=data['date'],
             outputs=[(row['unit'], row['count'], row['avg_weight_g'], row['size_class'].strip()) for row in rows],
             remainder_avg_weight_g=data['remainder_avg_weight_g'], notes=data['notes'],
-            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
+            ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
+            water_type_ack=data['water_type_ack'], handling_ack=data['handling_ack'],
             replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 

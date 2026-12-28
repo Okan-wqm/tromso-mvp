@@ -77,6 +77,8 @@ SCREENS = {
                                            'stocking operation',
                       'size_mix_ack': "the person's acknowledgement of batches of very different sizes in a unit: "
                                       'stored on the stocking operation',
+                      'water_type_ack': "the person's acknowledgement of water the species is not marked for: stored on the "
+                                        'stocking operation',
                       'day': "an opening balance's takeover day: the date of its stocking operation",
                       'document': "an opening balance's source document: stored on its OpeningBalance"},
     ),

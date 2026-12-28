@@ -243,6 +243,9 @@ def takes_fish(unit):
 # Operations that bring fish into a unit: the ones the capacity acknowledgement can belong to.
 ARRIVING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING,
                        OperationKind.ADJUSTMENT)
+# ... and those that put fish into a unit's water: the ones the water-type acknowledgement can belong to (a recount finds
+# fish where they are).
+PLACING_OPERATIONS = (OperationKind.INPUT, OperationKind.TRANSFER, OperationKind.GRADING)
 REMOVALS = (MovementKind.MORTALITY, MovementKind.CULL, MovementKind.TRANSFER_OUT, MovementKind.HARVEST,
             MovementKind.DELIVERY)
 ARRIVALS = (MovementKind.INPUT, MovementKind.TRANSFER_IN)
@@ -366,6 +369,8 @@ class StockOperation(AuditedModel):
     # The person accepted that the fish arriving leave a unit holding batches of a species further apart in weight than
     # the species' size limit (Species.max_weight_ratio; the owner, 2026-11-09).
     size_mix_ack = models.BooleanField(_('Batches of different sizes, accepted'), default=False)
+    # The person accepted fish going into water their species is not marked for (Species: fresh, brackish, sea; XCK-3).
+    water_type_ack = models.BooleanField(_('Water the species is not marked for, accepted'), default=False)
     # The health event the deaths or culls belong to (Operations › Health events), on a mortality or a cull
     # only; the event counts its deaths from these operations' lines.
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
@@ -397,6 +402,10 @@ class StockOperation(AuditedModel):
             models.CheckConstraint(
                 condition=Q(size_mix_ack=False) | Q(kind__in=ARRIVING_OPERATIONS),
                 name='chk_stock_operations_size_mix_ack_on_arrival',
+            ),
+            models.CheckConstraint(
+                condition=Q(water_type_ack=False) | Q(kind__in=PLACING_OPERATIONS),
+                name='chk_stock_operations_water_type_ack_on_placing',
             ),
             models.CheckConstraint(
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),

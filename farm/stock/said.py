@@ -67,7 +67,7 @@ def origin(batch):
     return ' · '.join(filter(None, [batch.supplier.name if batch.supplier else '', batch.supplier_batch_ref, batch.strain]))
 
 
-ACCEPTED = ('over_capacity_ack', 'size_mix_ack')
+ACCEPTED = ('over_capacity_ack', 'size_mix_ack', 'water_type_ack')
 
 
 def accepted(operation):

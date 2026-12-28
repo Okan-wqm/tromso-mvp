@@ -138,6 +138,7 @@ class SpeciesRuleTests(CleanerFishTestCase):
     def test_on_a_land_site_cleaner_fish_do_not_join_the_production_fish_nor_the_other_way(self):
         errors = self.refused(self.stock, self.t1, days_ago=10, species=self.lump)       # T-01 holds salmon
         self.assertIn('cleaner fish join the production fish only on a sea site', errors['species'][0])
+        type(self.t2).objects.filter(pk=self.t2.pk).update(water_type='saltwater')
         self.stock(self.t2, species=self.lump, days_ago=10)                              # alone: a cleaner-fish hatchery
         errors = self.refused(self.stock, self.t2, days_ago=10)
         self.assertIn('only on a sea site', errors['species'][0])

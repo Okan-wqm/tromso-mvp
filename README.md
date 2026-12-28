@@ -797,6 +797,13 @@ questions shown (another figure asks again), and the operation's log entry keeps
 as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
 voided it, when and why, and changes nothing.
 
+**Fish put into water their species is not marked for are asked about** (XCK-3: the species' three ticks, fresh, brackish and
+sea water, were a label): a stocking, an opening balance, a transfer and a grading into a unit of another water type ask "The
+water of S-01 is “Saltwater”, and Rainbow trout is not marked for it". Never refused, since the unit's or the species' own
+record may be the wrong one; the tick is stored on the operation (`water_type_ack`, farm 0075, a database check keeps it to
+these kinds), logged as critical and shown in the drawer and on Stock records. A species marked for fresh and for sea water
+is asked of neither, nor of the brackish water between, so smolt go to sea without a question; a recount and a void put no fish anywhere and are not asked.
+
 **A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
 time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day
 and was read after what had happened since: fish moved at 11:00 kept the weight from before a weighing of 08:00 that was

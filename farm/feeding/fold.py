@@ -161,6 +161,13 @@ class Day:
         return self.start_fish if self.start else self.end_fish
 
     @property
+    def fed_fish(self):
+        """{batch id: its fish} the day's feedings were given to, each target's own (`fish` of each): the salmon that were
+        in the cage that morning and the lumpfish put in beside them that day, or the other way round (FED-1: read over
+        both together, the fish that came that day counted 0 and their feeding could not be recorded)."""
+        return {batch_id: fish for target in FeedTarget.values for batch_id, fish in self.of(target).fish.items()}
+
+    @property
     def has_fish(self):
         return bool(self.weights)
 
@@ -238,9 +245,8 @@ class _Walker:
                     else:
                         self.result.orphans.append(feeding)
                 if self.projector is not None and end:
-                    # the fish the day's feed was given to: those of the start, else of the end (`Day.fish`)
                     self.projector.day(unit_id, day, own, self.feedings.get((unit_id, day), ()), self.result.split,
-                                       start_fish if start else end_fish)
+                                       self.result.days[(unit_id, day)].fed_fish)
             self.ended += 1
 
     def _allocate(self, feeding, day, grams):

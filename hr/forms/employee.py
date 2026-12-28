@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef, Q
 from django.utils.formats import date_format
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.crud import TabbedForm, tab_fields
 from farm.stock.dates import site_today
@@ -61,7 +61,7 @@ class EmployeeForm(TabbedForm):
 
     tabs = TABS
     department = DepartmentField(label=_('Department'), required=False)
-    title = forms.CharField(label=_('Title'), max_length=100, required=False)
+    title = forms.CharField(label=pgettext_lazy('job', 'Title'), max_length=100, required=False)
     from_day = StartField(label=_('From'), required=False, widget=DayInput())
 
     class Meta:

@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import formats
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core import listprops
 from core.crud import Mount, Resource
@@ -163,6 +163,6 @@ class EmployeeResource(Resource):
             }, actions=[L.link(show, _('Show %(name)s') % {'name': name}, 'search'),
                         *([L.link(edit, _('Edit %(name)s') % {'name': name}, 'pencil')] if edit else [])]))
         return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Type')),
-                            L.column('department', _('Department')), L.column('title', _('Title')),
+                            L.column('department', _('Department')), L.column('title', pgettext_lazy('job', 'Title')),
                             L.column('joined', _('Joined')), L.column('status', _('Status'))],
                 'rows': rows}

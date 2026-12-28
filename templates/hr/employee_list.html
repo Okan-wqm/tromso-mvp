@@ -29,7 +29,7 @@
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "Joined" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
+      <tr><th scope="col">{% trans "Employee" %}</th><th scope="col">{% trans "Type" %}</th><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" context "job" %}</th><th scope="col">{% trans "Joined" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th></tr>
     </thead>
     <tbody>
       {% for employee in objects %}

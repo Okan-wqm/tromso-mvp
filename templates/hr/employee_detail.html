@@ -18,7 +18,7 @@
 {% trans "Placements" as part %}{% plate part %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="{% trans "Placements, scrolls sideways" %}">
     <table class="data-table">
-      <thead><tr><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th></tr></thead>
+      <thead><tr><th scope="col">{% trans "Department" %}</th><th scope="col">{% trans "Title" context "job" %}</th><th scope="col">{% trans "From" %}</th><th scope="col">{% trans "Until" %}</th></tr></thead>
       <tbody>
         {% for placement in placements %}
         <tr><td>{{ placement.department }}</td><td>{{ placement.title|default:"–" }}</td><td>{{ placement.valid_from|date:"DATE_FORMAT" }}</td><td>{% if placement.valid_until %}{{ placement.valid_until|date:"DATE_FORMAT" }}{% else %}{% trans "Open" %}{% endif %}</td></tr>

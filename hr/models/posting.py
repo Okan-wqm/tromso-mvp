@@ -40,7 +40,7 @@ class Posting(AuditedModel):
     office_department = models.ForeignKey(
         OfficeDepartment, null=True, blank=True, on_delete=models.PROTECT, related_name='postings',
         verbose_name=_('Office department'))
-    title = models.CharField(_('Title'), max_length=100, blank=True)
+    title = models.CharField(pgettext_lazy('job', 'Title'), max_length=100, blank=True)
     valid_from = models.DateField(_('From'))
     valid_until = models.DateField(_('Until'), null=True, blank=True)
 

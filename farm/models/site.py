@@ -5,7 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils.timezone import localdate
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
 from core.dates import company_zone as company_zone_info
 from core.models import AuditedModel, CodedMixin
@@ -116,7 +116,7 @@ class Site(CodedMixin, AuditedModel):
     )
     street = models.CharField(_('Street address'), max_length=255, blank=True)
     city = models.CharField(_('City'), max_length=100, blank=True)
-    state = models.CharField(_('State'), max_length=100, blank=True)
+    state = models.CharField(pgettext_lazy('address', 'State'), max_length=100, blank=True)
     postal_code = models.CharField(_('Postal code'), max_length=20, blank=True)
     country = models.CharField(_('Country'), max_length=100, blank=True)
     region = models.CharField(_('Region'), max_length=100, blank=True, db_index=True)

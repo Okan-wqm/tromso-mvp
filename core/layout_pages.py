@@ -133,12 +133,14 @@ def _meal():
                  temperature_said=said, stand_in_note=note)
 
     def share(next_kg, fish=15830, blind=0, end=None, outside=0):
-        # `outside`: feeding days fed outside the table (8-G1), whose chip is the board's longest
+        # `outside`: feeding days fed outside the table (8-G1); `blind`: feeding days without an expected FCR, dated (8-G7);
+        # their chips are the board's longest
         said = (f'Fed outside the table on {outside} feeding days: counted as growth at the table’s nearest '
                 'temperature, no more') if outside else ''
         return N(fish=fish, biomass_kg=Decimal('1048.3'), end_g=Decimal('66.2'), measured_g=Decimal('66.0'),
                  last_weighed=date(2026, 11, 3), as_stocked=False, outside_days=outside, estimate_outside_said=said,
-                 blind_days=blind, next_meal_kg=next_kg,
+                 blind_days=blind, blind_said=blind_said(blind, on=[date(2026, 11, 3 + n) for n in range(blind)]),
+                 next_meal_kg=next_kg,
                  left_kg=None if next_kg is None else next_kg * 4, over_kg=Decimal('0'),
                  ration_kg=None if next_kg is None else next_kg * 4, planned_meals=4, meal_kg=next_kg, meals=0, fed_meals=0,
                  end=end or basis())
@@ -146,6 +148,7 @@ def _meal():
     def line(batch, part, why='', drift=''):
         return {'share': part, 'batch': N(code=batch), 'why': why, 'drift': drift, 'estimate_days': 16}
 
+    from farm.feeding.projection import blind_said
     from farm.feeding.temperature import Temperature    # the board's own: its stale chip says A11's age warning
     measured = datetime(2026, 11, 5, 20, 0, tzinfo=tz.utc)
     temperature = Temperature(value_c=Decimal('11.6'), measured_at=measured, point=N(code='RAS-1', site=None),
@@ -154,7 +157,7 @@ def _meal():
     rows = [
         {'unit': N(code='HA-K02', production_department=department), 'day': day, 'temperature': temperature,
          'placements': [], 'record_url': '#', 'water_url': '#',
-         'lines': [line('B-2026-001', share(Decimal('0.761'), fish=3000, blind=1, outside=12), drift='soon')]},
+         'lines': [line('B-2026-001', share(Decimal('0.761'), fish=3000, blind=5, outside=12), drift='soon')]},
         {'unit': N(code='HA-K03', production_department=department), 'day': day, 'temperature': temperature,
          'placements': [], 'record_url': '#', 'water_url': '#',
          'lines': [line('B-2026-001', share(None, fish=1000, end=basis(missing='outside_table')),

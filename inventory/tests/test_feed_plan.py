@@ -585,6 +585,24 @@ class PageTests(FeedPlanWorld, TestCase):
             self.assertIn('The feed of cleaner fish kept beside production fish is not counted yet.',
                           html if look == 'classic' else str(props_of(html, 'list-page')))
 
+    def test_cleaner_fish_alone_in_a_tank_are_its_fish_and_their_feed_is_planned(self):
+        """FED-C1: 1,000 lumpfish of 50 g alone in a tank in Bergen on a table of 10 % at FCR 1.00 eat 5, 5.5, 6.05 and
+        6.655 kg over the 4 days the plan looks ahead without a target; the need said nothing of them."""
+        lump = make_species('LUM', 'Lumpfish', 'Cyclopterus lumpus', local_name='Rognkjeks', freshwater=False,
+                            cleaner_fish_type='lumpfish')
+        block = Feed.objects.create(name='Lumpfish block', code='LB', feed_type='grower', manufacturer=self.mill)
+        tank = make_unit('T-09', self.t1.production_department)
+        ProtocolAssignment.objects.create(protocol=self.protocol('Lumpfish', lump, [(0, None, block, None)]), unit=tank,
+                                          valid_from=self.day(10))
+        self.water(tank)
+        batch = self.stock([(tank, 1000, '50')], lump)
+        need = feed_plan.need()
+        self.assertEqual(need.by_site_feed_day()[(self.bergen.pk, block.pk)],
+                         {self.ahead(0): D(5), self.ahead(1): D('5.5'), self.ahead(2): D('6.05'), self.ahead(3): D('6.655')})
+        self.assertEqual([stay.batch for stay in need.stays if stay.unit == tank], [batch])
+        from farm.harvest import forecast
+        self.assertEqual(forecast.plan_of(tank, batch.pk).forecast.curve.points[0].feed_kg, D(5))     # and its growth plan
+
     def test_the_page_stays_fast_and_its_queries_do_not_grow_with_its_rows(self):
         started = clock.perf_counter()
         with CaptureQueriesContext(connection) as few:

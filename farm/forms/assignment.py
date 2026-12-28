@@ -72,7 +72,7 @@ def edit_tabs(subject):
 
 
 HELP = {
-    'valid_from': _('The first day it feeds by, on the farm’s clock.'),
+    'valid_from': _('The first day it feeds by, on the site’s clock.'),
     'valid_until': _('Optional: the last day. Empty: until it is ended.'),
 }
 WIDGETS = {'valid_from': DayInput(), 'valid_until': DayInput(), 'notes': forms.Textarea(attrs={'rows': 2})}

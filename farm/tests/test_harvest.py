@@ -86,7 +86,9 @@ class HarvestTestCase(FeedingTestCase):
 
 
 # ---- the handling check ---------------------------------------------------------------------------------
-class FastingTests(HarvestTestCase):
+class FastingTests(FrozenClock, HarvestTestCase):
+    NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+
     def test_the_starting_rules_are_written_with_their_sources(self):
         self.assertEqual(sorted(HandlingRule.objects.filter(species__isnull=True).values_list('kind', 'min_fasting_hours')),
                          [('grading', 24), ('harvest', 72), ('transport', 24), ('treatment', 24)])
@@ -981,7 +983,7 @@ class EarliestTests(PurgingBase):
 
     def test_the_texts_are_in_turkish_and_norwegian(self):
         self.addCleanup(translation.activate, 'en')
-        words = {'tr': ('En erken uygun hasat tarihi: ', 'İlaç bekleme süresi belirler: ',
+        words = {'tr': ('En erken uygun hasat tarihi: ', 'İlaç arınma süresi belirler: ',
                         'Arındırma belirler: yemleme en geç '),
                  'nb': ('Tidligste egnede høstedato: ', 'Tilbakeholdelsestiden avgjør: høsting fra ',
                         'Rensingen avgjør: fôringen må stoppe senest ')}

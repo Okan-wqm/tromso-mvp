@@ -30,7 +30,7 @@
 {% if changed %}
 <div class="ui-notice" data-tone="critical" role="alert">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body">
   <strong class="ui-notice-title">{% trans "The records no longer give what was filed" %}</strong>
-  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report.title }}</a></li>{% endfor %}</ul>
+  <ul>{% for report in changed %}<li><a href="{% url 'reports:report_detail' report.pk %}">{{ report }}</a></li>{% endfor %}</ul>
 </div></div>
 {% endif %}
 

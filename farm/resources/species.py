@@ -59,8 +59,12 @@ class SpeciesResource(WithdrawalInput, Resource):
 
     @classmethod
     def after_save(cls, request, species, created):
-        """Says what the catalogue filled in (SpeciesForm), with the values, in the person's language, and which size
-        limit a new species got when its box was left empty (never silently: 2, or no check for a cleaner fish)."""
+        """Says what the catalogue filled in (SpeciesForm), with the values, in the person's language, which size limit a
+        new species got when its box was left empty (never silently: 2, or no check for a cleaner fish), and what there
+        is to doubt in the assumed water temperature a withdrawal may count with (4-G7), when one of the two changed."""
+        doubt = species.assumed_temperature_doubt() if getattr(species, 'temperatures_given', False) else ''
+        if doubt:
+            messages.warning(request, doubt)
         if getattr(species, 'size_limit_offered', False) and species.max_weight_ratio is None:
             messages.info(request, gettext('No size check was set: a cleaner fish is topped up with fish of other sizes. '
                                            'Give it a limit on the Stocking tab if this farm wants one.'))

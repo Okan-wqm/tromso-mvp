@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
 from core.models import AuditedModel
 from core.ranges import InstantRange
 
@@ -63,4 +64,4 @@ class AttendanceRecord(AuditedModel):
         indexes = [models.Index(fields=['clock_in'])]
 
     def __str__(self):
-        return f'{self.employee}: {self.clock_in:%Y-%m-%d %H:%M}'
+        return f'{self.employee}: {moment_name(self.clock_in)}'

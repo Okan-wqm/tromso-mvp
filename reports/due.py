@@ -29,7 +29,7 @@ from farm.models import (
 )
 from farm.models.harvest import NOT_FOR_FOOD, FacilityStatus
 from farm.models.species import SALMONID_CODES
-from farm.stock.dates import shown_date, titled
+from farm.stock.dates import shown_date
 from farm.stock.read import Presence
 
 from . import compute, health, periods
@@ -64,7 +64,7 @@ class DueRow:
         """The health event or the escape a notice is about, as the pages name it; '' for a report of a period."""
         if self.event is None:
             return ''
-        return titled(self.event, self.event.operation.date if self.kind == ReportKind.ESCAPE else self.event.date)
+        return str(self.event)
 
     @property
     def start_query(self):

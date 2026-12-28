@@ -17,8 +17,9 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.translation import gettext_lazy as _, ngettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
+from core.dates import day_name
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel, SealedManager
 
@@ -114,7 +115,15 @@ class Medicine(AuditedModel):
     medicines have none. The strength is a value with its unit, both or neither. The manufacturer is a live
     supplier of medicines and vaccines (a SupplierLink): such a supplier keeps that category while its
     medicines are registered and cannot be deleted while one names it (PROTECT), as a feed's manufacturer.
-    A medicine a treatment used cannot be deleted either (PROTECT): set it inactive."""
+    A medicine a treatment used cannot be deleted either (PROTECT): set it inactive.
+
+    **What a used medicine is stays as it was given** (HLT-3, 28.12.2026): a treatment names its medicine and copies
+    nothing of it, so its kind, how it is given, its substance and its strength (`FIXED`) are fixed once any treatment
+    names it, a voided one too: changing them would rewrite what the fish were given and what the lice report says.
+    Another product is another medicine, and this one is set inactive. Its name, its authorisation number, its notes and
+    a strength that was never given stay open, and its withdrawal rows have a guard of their own."""
+
+    FIXED = ('kind', 'administration', 'active_substance', 'lice_report_code', 'strength_value', 'strength_unit')
 
     Kind, Administration, LiceSubstance, StrengthUnit, Status = (MedicineKind, Administration, LiceSubstance,
                                                                   StrengthUnit, MedicineStatus)
@@ -182,8 +191,27 @@ class Medicine(AuditedModel):
                                                            'report.'))
         _pair_error(self, 'strength_value', 'strength_unit', _('A strength needs its unit, and a unit its strength.'),
                     errors)
+        for name in self._rewritten():
+            errors.setdefault(name, ValidationError(_(
+                'Fixed: treatments were given with this medicine, and this is what the fish got. Add another product as a '
+                'new medicine, and set this one inactive.')))
         if errors:
             raise ValidationError(errors)
+
+    def _rewritten(self):
+        """The FIXED fields whose stored value this one would change although a treatment names the medicine. A value that
+        was never given may be filled in, and the substance written with other capitals."""
+        stored = {} if self._state.adding else Medicine.all_objects.filter(pk=self.pk).values(*self.FIXED).first() or {}
+
+        def plain(value):
+            return value.strip().casefold() if isinstance(value, str) else value
+
+        changed = [name for name in self.FIXED
+                   if stored.get(name) not in (None, '') and plain(stored[name]) != plain(getattr(self, name))]
+        if not changed:
+            return []
+        from ..health.read import ever_given                    # the reader reads this module's models
+        return changed if ever_given(self) else []
 
     @property
     def is_vaccine(self):
@@ -199,6 +227,14 @@ class WithdrawalManager(models.Manager):
         return super().get_queryset().filter(Q(species__isnull=True) | Q(species__is_deleted=False))
 
 
+class WithdrawalBasis(models.TextChoices):
+    """Where a withdrawal row's values come from (LAW-4). LABEL: the product text (preparatomtale, SPC) gives a withdrawal
+    for these fish. VET: it gives none, and the vet has set one (off-label): it never counts for less than the minimum of
+    the platform's settings (restkontrollforskriften § 9b, 500 degree-days)."""
+    LABEL = 'label', _('The product text (SPC) gives it for these fish')
+    VET = 'vet', _('The vet has set it: the product text gives none for these fish')
+
+
 class MedicineWithdrawal(models.Model):
     """A medicine's withdrawal for one species, or for every species without a row of its own (no species):
     the days and the degree-days its SPC states, and the farm's safety margin on top. One row per medicine and
@@ -210,7 +246,8 @@ class MedicineWithdrawal(models.Model):
     label values are stored as the label states them: the margin is the farm's own and is applied when a
     withdrawal is worked out, `used = value × (1 + margin ÷ 100)` rounded up (farm/health/withdrawal.py `Rule`).
     At least one of days and degree-days (a database check): "unknown" is not a value, 0 means none. Both given, the
-    later end wins. A treatment with a medicine that has no row for the fish's species, nor one for every species,
+    later end wins. `basis` says whose values they are: a row the vet has set counts for at least the minimum of the
+    platform's settings, whatever it states (`WithdrawalBasis`, `Rule.of`). A treatment with a medicine that has no row for the fish's species, nor one for every species,
     holds them with an unknown end until one is added: never silently no withdrawal."""
 
     medicine = models.ForeignKey(Medicine, on_delete=models.CASCADE, related_name='withdrawals',
@@ -224,6 +261,8 @@ class MedicineWithdrawal(models.Model):
                                                               MaxValueValidator(MAX_WITHDRAWAL_DEGREE_DAYS)])
     days = models.PositiveSmallIntegerField(_('Withdrawal (days)'), null=True, blank=True,
                                             validators=[MaxValueValidator(MAX_WITHDRAWAL_DAYS)])
+    # Asked of every row saved since LAW-4; blank: not said (a row from before), and its values count as they are.
+    basis = models.CharField(_('Where it is from'), max_length=10, choices=WithdrawalBasis.choices, blank=True)
     safety_margin_pct = models.DecimalField(_('Safety margin (%)'), max_digits=5, decimal_places=1, default=0,
                                             validators=[MinValueValidator(0), MaxValueValidator(MAX_SAFETY_MARGIN_PCT)])
     note = models.CharField(_('Note'), max_length=300, blank=True)
@@ -258,6 +297,8 @@ class MedicineWithdrawal(models.Model):
             models.CheckConstraint(
                 condition=Q(safety_margin_pct__gte=0, safety_margin_pct__lte=MAX_SAFETY_MARGIN_PCT),
                 name='chk_medicine_withdrawals_margin'),
+            models.CheckConstraint(condition=Q(basis__in=['', *WithdrawalBasis.values]),
+                                   name='chk_medicine_withdrawals_basis'),
         ]
 
     def __str__(self):
@@ -324,8 +365,10 @@ class MedicineSource(models.TextChoices):
 
 # The details only a medicine brought for the treatment has (chk_treatments_outside_fields).
 OUTSIDE_FIELDS = ('outside_supplier', 'outside_lots', 'outside_reference')
+# Who prescribed the medicine and the prescription's number, which a prescription-only medicine has.
+PRESCRIPTION_FIELDS = ('prescribed_by', 'prescription_ref')
 # The details Complete the paperwork fills when they are missing (farm.health.services.complete_paperwork).
-PAPERWORK_FIELDS = ('medicine_source', *OUTSIDE_FIELDS)
+PAPERWORK_FIELDS = ('medicine_source', *OUTSIDE_FIELDS, 'amount_value', 'amount_unit', *PRESCRIPTION_FIELDS)
 
 
 def source_errors(method, source, amount_value, amount_unit, outside):
@@ -395,6 +438,12 @@ class Treatment(AuditedModel):
     )
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='treatments', verbose_name=_('Health event'))
+    # Given before the fish came (HLT-2; farm/health/arrival.py): the batch that brought its withdrawal with it. Its
+    # units are those the batch was stocked into, its days the real last day; without a medicine (and so without a method)
+    # it is "not known", with the day they came. It is no treatment of this farm: no report lists it, it asks for no
+    # paperwork and takes nothing from the store.
+    before_batch = models.ForeignKey('Batch', null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name='treatments_before', verbose_name=_('Given before the fish came'))
     # Where the medicine came from (SPEC 2.5): asked with no default, completed later when not said (Complete the
     # paperwork); a medicine brought for the treatment names who supplied it (Art. 108(2)(d)), its lots when known and
     # the document of its acquisition (Art. 108(2)(e)).
@@ -419,8 +468,17 @@ class Treatment(AuditedModel):
         verbose_name = _('treatment')
         verbose_name_plural = _('treatments')
         constraints = [
-            models.CheckConstraint(condition=Q(method__in=TreatmentMethod.values), name='chk_treatments_method'),
-            models.CheckConstraint(condition=Q(reason__in=TreatmentReason.values), name='chk_treatments_reason'),
+            # Before the fish came, the reason is not asked, and what is not known has no method either.
+            models.CheckConstraint(condition=Q(method__in=TreatmentMethod.values)
+                                   | Q(method='', medicine__isnull=True, before_batch__isnull=False),
+                                   name='chk_treatments_method'),
+            models.CheckConstraint(condition=Q(reason__in=TreatmentReason.values, before_batch__isnull=True)
+                                   | Q(reason='', before_batch__isnull=False), name='chk_treatments_reason'),
+            models.CheckConstraint(
+                condition=Q(before_batch__isnull=True)
+                | Q(health_event__isnull=True, medicine_source='', dose_value__isnull=True, amount_value__isnull=True,
+                    bath_minutes__isnull=True) & (Q(method='') | Q(method__in=MEDICINAL)),
+                name='chk_treatments_before_batch'),
             models.CheckConstraint(
                 condition=Q(method__in=MEDICINAL, medicine__isnull=False)
                 | (~Q(method__in=MEDICINAL) & Q(medicine__isnull=True)),
@@ -471,8 +529,7 @@ class Treatment(AuditedModel):
         indexes = [models.Index(fields=['start_date']), models.Index(fields=['end_date'])]
 
     def __str__(self):
-        what = self.medicine.name if self.medicine_id else self.get_method_display()
-        return f'{what} {self.start_date.isoformat()}'
+        return f'{self.what} {day_name(self.start_date)}'
 
     def clean(self):
         """The rules between fields, with the error on the field to change; the database checks them too."""
@@ -492,6 +549,21 @@ class Treatment(AuditedModel):
             errors.setdefault(name, ValidationError(message))
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def what(self):
+        """What was given, as every page names it: the medicine, the method without one, or that it is not known whether the
+        fish were given any before they came."""
+        if self.medicine_id:
+            return self.medicine.name
+        return gettext('Not known whether any medicine was given') if self.before_batch_id else self.get_method_display()
+
+    @property
+    def why(self):
+        """Its reason, or that it was given before the fish came (its reason is not asked)."""
+        if self.before_batch_id:
+            return gettext('given before the fish came') if self.medicine_id else gettext('before the fish came')
+        return self.get_reason_display()
 
     @property
     def date(self):
@@ -607,7 +679,7 @@ class HealthEvent(AuditedModel):
 
     def __str__(self):
         what = self.get_diagnosis_display() if self.diagnosis else self.get_kind_display()
-        return f'{what} · {self.date.isoformat()}'
+        return f'{what} · {day_name(self.date)}'
 
     def clean(self):
         """The rules between fields, with the error on the field to change; the database checks them too."""
@@ -619,6 +691,13 @@ class HealthEvent(AuditedModel):
             errors['confirmation'] = ValidationError(_('Without a diagnosis there is nothing to confirm.'))
         if self.closed_on and self.date and self.closed_on < self.date:
             errors['closed_on'] = ValidationError(_('An event is closed on or after its date.'))
+        elif self.closed_on and self.site_id:
+            # every "open" question asks whether it has a day: one still to come closed the event at once, and ended the
+            # duty to report an unexplained mortality with it (HLT-6)
+            from ..stock.dates import site_today
+            if self.closed_on > site_today(self.site):
+                errors['closed_on'] = ValidationError(_('An event is closed today or before: a day that has not come '
+                                                        'would close it already now.'))
         if errors:
             raise ValidationError(errors)
 
@@ -677,7 +756,7 @@ class LiceCount(AuditedModel):
         indexes = [models.Index(fields=['unit', 'date']), models.Index(fields=['date'])]
 
     def __str__(self):
-        return f'{self.unit.code} {self.date.isoformat()}'
+        return f'{self.unit.code} {day_name(self.date)}'
 
     def per_fish(self, stage):
         """The average of a stage per fish examined (Vedlegg 1 point 6), unrounded."""
@@ -735,7 +814,7 @@ class WithdrawalFloor(models.Model):
                                 name='withdrawal_floors_live_idx')]
 
     def __str__(self):
-        day = f'{self.not_before:%Y-%m-%d}' if self.not_before else 'unknown'
+        day = day_name(self.not_before) if self.not_before else 'unknown'
         return f'{self.treatment_id} · {self.batch_id}: not before {day}'
 
 
@@ -793,4 +872,4 @@ class ClosingCatchUp(models.Model):
         constraints = [models.UniqueConstraint(fields=['timezone'], name='uq_probe_day_catch_ups')]
 
     def __str__(self):
-        return f'{self.timezone} · through {self.through:%Y-%m-%d}'
+        return f'{self.timezone} · through {day_name(self.through)}'

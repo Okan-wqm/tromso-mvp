@@ -126,6 +126,7 @@ class SpeciesForm(CodedFormMixin, TabbedForm):
         if self.instance._state.adding and 'max_weight_ratio' in cleaned and cleaned['max_weight_ratio'] is None:
             cleaned['max_weight_ratio'] = offered_weight_ratio(cleaned.get('cleaner_fish_type'))
             self.instance.size_limit_offered = True
+        self.instance.temperatures_given = bool({'withdrawal_temperature_c', 'optimum_temperature_c'} & set(self.changed_data))
         return cleaned
 
     def _fill_from_catalogue(self, cleaned):

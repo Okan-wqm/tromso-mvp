@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models import F, Q, Value
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
+from core.dates import day_name
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
 from core.ranges import DateRange
 
@@ -113,4 +114,4 @@ class LeaveRequest(AuditedModel):
         indexes = [models.Index(fields=['first_day']), models.Index(fields=['status'])]
 
     def __str__(self):
-        return f'{self.employee}: {self.first_day} – {self.last_day}'
+        return f'{self.employee}: {day_name(self.first_day)} – {day_name(self.last_day)}'

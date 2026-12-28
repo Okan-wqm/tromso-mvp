@@ -18,7 +18,7 @@ from farm import withdrawal_gate
 from farm.models import Medicine, MedicineWithdrawal, ProductionDepartment, Site, Supplier
 from farm.stock import services as stock_services
 from farm.stock.dates import site_today
-from farm.tests.helpers import going_on, make_species
+from farm.tests.helpers import PRESCRIBED, going_on, make_species
 from farm.tests.test_stock import make_unit
 
 from .. import services
@@ -50,7 +50,8 @@ class DrawLockTests(TransactionTestCase):
         self.lot = InventoryLot.objects.get(number='S1')
         self.treatment = going_on(health_services.record_treatment, self.boss, units=[self.t1], method='bath',
                                   reason='bacterial', start_date=self.today - timedelta(days=2),
-                                  end_date=self.today - timedelta(days=1), medicine=medicine, medicine_source='store')
+                                  end_date=self.today - timedelta(days=1), medicine=medicine, medicine_source='store',
+                                  **PRESCRIBED)
 
     def take(self):
         return services.draw_for_treatment(self.boss, treatment=self.treatment, location=self.cabinet, lot=self.lot,

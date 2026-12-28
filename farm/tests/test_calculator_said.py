@@ -8,14 +8,18 @@ The characterisation is live, not a recording: both looks are rendered from the 
 never ages and needs no recording run. The new look is the same GET form, the same live parts and the same report,
 drawn with the new look's classes (core/ui.py: the `ui` cookie that `?ui=next` sets; the cookie, not the parameter, so
 the report's address, which carries the form's query, is the same in both looks)."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.formats import number_format
 
 from core import ui
 from core.testing import one_moment
 from monitoring.tests.golden import page_says, says_missing, squash
 
+from ..templatetags.water import amount
 from .helpers import role
 from . import test_calculator
 
@@ -70,6 +74,19 @@ class CalculatorSaysTests(TestCase):
         self.assertRegex(ammonia[1], r'^\d+\.\d{4} mg/L')                  # the value and its unit
         self.assertIn('Water chemistry report', found['headings'])
 
+    def test_the_best_estimate_in_the_sentence_is_the_tables(self):
+        # The audit's WAT-8: the table rounds, the sentence cut: 0.1165 beside "best estimate 0.1164 mg/L". Cut and
+        # rounded differ in about half of these waters.
+        differ = 0
+        for tan in range(1, 13):
+            analysis = self.client.get(PARTS, {**CASES['filled'], 'tan_mg_l': f'{tan / 10}'}).context['analysis']
+            for kind, value, said, decimals in (('NH₃', analysis.nh3_corrected_n_mg_l, analysis.nh3_judged, 4),
+                                                ('CO₂', analysis.co2_corrected_mg_l, analysis.co2_judged, 2)):
+                with self.subTest(tan=tan, kind=kind):
+                    self.assertIn(f'best estimate {amount(value, decimals)} mg/L', said)
+                    differ += amount(value, decimals) != number_format(value, decimals)
+        self.assertGreater(differ, 2)
+
     def test_a_water_that_cannot_be_says_why_on_every_view(self):
         for url in (PAGE, PARTS, REPORT):
             with self.subTest(url=url):
@@ -113,6 +130,16 @@ class CalculatorSaysTests(TestCase):
                 self.assertEqual('<details class="calc-more"><summary>How this was worked out</summary>' in parts, expected)
                 self.assertEqual('<summary>Sources</summary>' in page, expected)
                 self.assertNotIn('<details', report)
+
+    def test_no_heading_level_is_skipped(self):
+        # The audit's WAT-C4: the classic page went from its title (level 1) to the tabs' level 3.
+        for look in (ui.CLASSIC, ui.NEXT):
+            with self.subTest(look=look):
+                self.client.cookies[ui.COOKIE] = look
+                page = self.client.get(PAGE, CASES['filled']).content.decode()
+                levels = [int(level) for level in re.findall(r'<h([1-6])[ >]', page[page.index('<main'):page.index('</main>')])]
+                self.assertIn(3, levels)
+                self.assertEqual([(above, below) for above, below in zip(levels, levels[1:]) if below > above + 1], [])
 
     def test_the_printed_report_is_on_a_day_theme_whatever_the_screens(self):
         """Review C2: paper is light. A night theme (Polarnatt, Nordlys) on the screen prints the new look's report on its day

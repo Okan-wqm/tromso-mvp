@@ -9,7 +9,7 @@
 {% block eyebrow %}{{ eyebrow }} · {{ title }}{% endblock %}
 {% block heading %}{{ alarm.summary }}{% endblock %}
 {% block content %}
-{% alarm_watch %}
+{% alarm_watch live=True %}
 {% include "alarms/_not_sent.html" %}
 {% if UI_NEXT %}<div class="ui-plates">{% endif %}
 {% plate %}

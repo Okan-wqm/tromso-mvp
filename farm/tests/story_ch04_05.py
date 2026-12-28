@@ -207,16 +207,17 @@ class StoreStory(FarmStory):
                       (['Only a sea-lice medicine has a substance in the lice report.'],
                        ['A strength needs its unit, and a unit its strength.']))
         withdrawals = reverse('farm:medicine_withdrawals', args=[salmosan.pk])
-        every = {'species': '', 'degree_days': '', 'days': '7', 'safety_margin_pct': '', 'note': 'SPC 2026'}
-        own = {'species': str(salmon.pk), 'degree_days': '150', 'days': '', 'safety_margin_pct': '12.5', 'note': ''}
+        every = {'species': '', 'degree_days': '', 'days': '7', 'basis': 'label', 'safety_margin_pct': '', 'note': 'SPC 2026'}
+        own = {'species': str(salmon.pk), 'degree_days': '150', 'days': '', 'basis': 'label', 'safety_margin_pct': '12.5', 'note': ''}
         twice = admin.post(withdrawals, rows_data('withdrawals', [own, {**every, 'species': str(salmon.pk)}],
                                                   record=salmosan))
         t.assertIn('Two rows are for the same species.', twice.context['withdrawals'].non_form_errors())
         _saved(t, admin.post(withdrawals, rows_data('withdrawals', [every, own], record=salmosan)))
         # 150 degree-days × (1 + 12.5 ÷ 100) = 168.75, rounded up: 169. The row for every species first.
         t.assertEqual(self.entries('medicine', AuditLog.Action.UPDATE, entity_id=str(salmosan.pk)).get().changes,
-                      {'Withdrawal': [None, 'Every species: 7 days (SPC 2026); Atlantic salmon: 150 degree-days + 12.5 % '
-                                            'safety margin = 169 degree-days']})
+                      {'Withdrawal': [None, 'Every species: 7 days, from the product text (SPC 2026); Atlantic salmon: '
+                                            '150 degree-days + 12.5 % safety margin = 169 degree-days, from the product '
+                                            'text']})
 
         # 4.5 Weight sources. The platform's "Manual sample" is there (what a weighing that names none means) and kept;
         # a new one's code is chosen once.

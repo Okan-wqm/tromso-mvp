@@ -116,6 +116,10 @@
 
       
       <main class="content" id="content" tabindex="-1" data-measure="fluid">
+        <div class="flash-list" id="page-old" hidden data-stale="Not updated since %s" data-gone="Signed out, or no longer available">
+          <p class="flash flash-error" role="alert" data-old="signedout" hidden>You are signed out, and this page is no longer updated. <a href="/accounts/login/" data-back>Sign in</a></p>
+          <p class="flash flash-warning" role="alert" data-old="day" hidden>This page may show what was true on another day. It was opened: <span data-at></span>. <a href="">Load it again</a></p>
+        </div>
         
         <div class="page-head ui-head" data-area="farm">
           <div class="page-title">
@@ -140,7 +144,7 @@
 </svg>
 <span class="ui-bottombar-label">More</span></button>
   </nav>
-  <dialog class="modal" id="modal" closedby="any" aria-labelledby="modal-title" data-forbidden="You do not have permission to do this." data-unanswered="The server cannot be reached or cannot answer. Check the connection and try again." data-unsaved="The server cannot be reached or could not answer, so it is not certain that this was saved. Look for the record before you save it again." data-undrawn="The server cannot be reached or cannot answer, so the form still shows what belongs to the earlier choice. It can be saved once it is drawn again." data-retry="Try again"><div data-modal-content></div></dialog>
+  <dialog class="modal" id="modal" closedby="any" aria-labelledby="modal-title" data-forbidden="You do not have permission to do this." data-unanswered="The server cannot be reached or cannot answer. Check the connection and try again." data-unsaved="The server cannot be reached or could not answer, so it is not certain that this was saved. Look for the record before you save it again." data-undrawn="The server cannot be reached or cannot answer, so the form still shows what belongs to the earlier choice. It can be saved once it is drawn again." data-resend="No answer came from the server, so it is not certain that this was saved. What you entered is still here. Save it again: it is recorded only once." data-offline="There is no network, so this is not saved. What you entered is still here. Save it again when the network is back." data-signedout="You are signed out, so this is not saved. What you entered is still here. Sign in on the page this button opens, come back here and save again." data-signin="Sign in" data-refused="The server did not accept this, so it is not saved. What you entered is still here." data-leave="What you entered is not saved." data-stay="Go on" data-discard="Close without saving" data-saving="Saving…" data-updating="Updating…" data-changed="The form changed while it was being updated, so nothing is saved yet. Look at it, then save it." data-unkept="This was typed while the form was being updated and is not in it any more, because the form asks for something else there now. Enter it again where it belongs:" data-retry="Try again"><div data-modal-content></div></dialog>
   <script type="module" src="/static/js/shell.js"></script>
   <script type="module" src="/static/js/components.js"></script>
   <script type="module" src="/static/js/poll.js"></script>

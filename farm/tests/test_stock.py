@@ -610,7 +610,8 @@ class TransferTests(StockTestCase):
         self.assertEqual((self.fish(self.t1), Tank.objects.get(pk=self.t1.pk).status), (0, 'fallow'))
         services.void(self.user, operation, 'Wrong unit')
         self.assertEqual((self.fish(self.t1), self.fish(self.t2)), (2000, 0))
-        self.assertEqual([Tank.objects.get(pk=unit.pk).status for unit in (self.t1, self.t2)], ['active', 'fallow'])
+        self.assertEqual([Tank.objects.get(pk=unit.pk).status for unit in (self.t1, self.t2)],
+                         ['active', 'preparing'])               # each as it was before the move (audit STK-7)
         self.assertStockAddsUp()
 
     def test_what_a_transfer_cannot_do(self):
@@ -911,6 +912,7 @@ class DialogTests(StockTestCase):
     def input_data(self, rows, **fields):
         data = {'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry',
                 'input_date': self.day(2).isoformat(), 'count': '5000', 'avg_weight_g': '2.5', 'origin': 'purchased',
+                'medicine_before': 'none',
                 'supplier': str(self.supplier.pk), 'supplier_batch_ref': 'S-9', 'strain': '', 'name': '',
                 'expected_harvest_date': '', 'notes': '', 'provenance': '', 'year_class': '',
                 'units-TOTAL_FORMS': str(len(rows)),
@@ -1052,7 +1054,9 @@ class DialogTests(StockTestCase):
         response = self.post(url, {'reason': 'Wrong unit'})
         self.assertEqual(response['X-Modal-Redirect'], f'{reverse("farm:production_units")}?unit={self.t1.pk}')
         self.assertEqual(StockOperation.all_objects.get(pk=died.pk).void_reason, 'Wrong unit')
-        self.assertEqual(self.client.get(url).status_code, 404)      # voided: no longer offered
+        again = self.client.get(url, follow=True)                     # voided: no longer offered, and why is said
+        self.assertRedirects(again, f'{reverse("farm:production_units")}?unit={self.t1.pk}')
+        self.assertContains(again, 'was voided already by ali')
 
     def test_every_dialog_opens_as_a_page_too(self):
         self.stock()

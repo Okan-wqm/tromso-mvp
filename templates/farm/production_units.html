@@ -9,7 +9,7 @@
 {% block heading %}{{ title }}{% endblock %}
 {% block head_status %}
 <div class="ui-head-status">
-  <span class="ui-chip" data-status="neutral">{{ count_line }} · {{ biomass|tonnes }}</span>
+  <span class="ui-chip" data-status="neutral">{{ count_line }} · {{ biomass|tonnes }}{% if biomass_estimated %} {% trans "estimated" %}{% endif %}</span>
   {% if water_critical %}<span class="ui-chip" data-status="critical">{% include "icons/_icon.html" with name="octagon" %}{% blocktrans trimmed count count=water_critical %}{{ count }} critical{% plural %}{{ count }} critical{% endblocktrans %}</span>{% endif %}
 </div>
 {% endblock %}

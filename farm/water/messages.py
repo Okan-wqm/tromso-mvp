@@ -3,6 +3,7 @@ finished words). One table: code -> the msgid the chart always used, so the EN, 
 unchanged. farm/tests/test_native_geometry.py checks that every code the core gives has its words here."""
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
+from django.utils import timezone
 from django.utils.formats import number_format
 from django.utils.timesince import timesince
 from django.utils.translation import gettext_lazy as _, ngettext
@@ -66,8 +67,20 @@ ON_BASIS = _('Judged on the safe-side basis alone, which needs no conductivity: 
 BASIS_ONLY = _('at least: the safe-side basis')
 
 
+# A fish's "critical above" of 0 for NH₃-N or CO₂ (parameters.BORDERS; WAT-5): why the chart has no border for it.
+NO_BORDER_AT_0 = _('critical above 0: every water is above it, so no border can be drawn')
+
 # Why an oxygen value cannot be put in its other unit where the fish's limit is (read.Context._in_other_unit).
 NO_TEMPERATURE_AT_ITS_TIME = _('no temperature is fresh at its time')
+
+
+def basis_voided(code, value):
+    """That the temperature or the salinity an oxygen was worked out with was voided since (read.Context.trace)."""
+    if code == parameters.TEMPERATURE:
+        said = _('The temperature it was worked out with (%(value)s °C) was voided: it is worked out again without it.')
+    else:
+        said = _('The salinity it was worked out with (%(value)s ‰) was voided: it is worked out again without it.')
+    return said % {'value': rounded(value, 1)}
 
 
 def salinity_not_assumed(days, salted=(), unsalted=(), unstated=()):
@@ -145,20 +158,20 @@ def conductivity_maybe_uncompensated(ratio):
     """A conductivity probe's value beside a typed one (read._say_if_uncompensated; review 7, R7-5): a data-quality note."""
     return _('The probe’s conductivity is %(ratio)s× the one typed at this point, as an uncompensated one would be at '
              'this temperature: check that the probe sends its value compensated to 25 °C.') % {
-        'ratio': number_format(ratio, 2)}
+        'ratio': rounded(ratio, 2)}
 
 
 def typed_conductivity_maybe_uncompensated(ratio):
     """A typed conductivity beside a probe's (read._say_if_uncompensated; review 8, R8-3): a data-quality note."""
     return _('The conductivity typed at this point is %(ratio)s× the probe’s, as an uncompensated one would be at this '
-             'temperature: check that the typed value is compensated to 25 °C.') % {'ratio': number_format(ratio, 2)}
+             'temperature: check that the typed value is compensated to 25 °C.') % {'ratio': rounded(ratio, 2)}
 
 
 def salinity_from_conductivity(salinity):
     """What a value worked out with a salinity from the conductivity says (read.Context._from_conductivity, PSS-78;
     review 5 of water-owner-keys, R5-4)."""
     return _('The salinity, %(salinity)s ‰, is worked out from the conductivity (PSS-78).') % {
-        'salinity': number_format(salinity, 1)}
+        'salinity': rounded(salinity, 1)}
 
 
 # The input a value within bounds would need to be known exactly (read.Reading.bounds_for).
@@ -214,7 +227,7 @@ PH_LOADED = _('pH %(ph)s is the value loaded from %(point)s: it is on the NBS sc
 def ph_measured_words(value, scale):
     """'measured 7.95 on the total scale': a pH measured on another scale than NBS, as the few visible words beside the
     NBS number (a typed sample's, `ph_measured_short`, and a sensor's)."""
-    return _('measured %(value)s on the %(scale)s') % {'value': number_format(value, 2), 'scale': PH_SCALES[scale]}
+    return _('measured %(value)s on the %(scale)s') % {'value': rounded(value, 2), 'scale': PH_SCALES[scale]}
 
 
 def ph_measured_short(sample):
@@ -275,8 +288,8 @@ def ph_sensor_converted(ph):
     from when not a fresh sensor's (`temperature_from`: a sample's, as the oxygen's basis says it)."""
     said = _('Measured %(value)s on the %(scale)s by the sensor; put on the NBS scale by formula %(formula)d with '
              '%(temperature)s °C and %(salinity)s ‰ of the same moment.') % {
-        'value': number_format(ph.as_measured, 2), 'scale': PH_SCALES[ph.scale], 'formula': ph.formula,
-        'temperature': number_format(ph.temperature, 1), 'salinity': number_format(ph.salinity, 1)}
+        'value': rounded(ph.as_measured, 2), 'scale': PH_SCALES[ph.scale], 'formula': ph.formula,
+        'temperature': rounded(ph.temperature, 1), 'salinity': rounded(ph.salinity, 1)}
     if not ph.temperature_from:
         return said
     source = _('The temperature is %(source)s.') % {'source': ph.temperature_from}
@@ -304,10 +317,11 @@ LOADED_UNSAID = _('%(value)s may be the value stored for %(point)s, already conv
                   'type the value as it was measured.')
 
 
-def _rounded(value, decimals):
-    """A Decimal as the language writes it, ROUNDED to `decimals` (number_format alone cuts a Decimal's further digits
-    off: 5.0062 would read 5.00 and 15.3499 15.34)."""
-    return number_format(value.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP), decimals)
+def rounded(value, decimals):
+    """A number as the language writes it, ROUNDED to `decimals` (number_format alone cuts the further digits off, a float's
+    too: 5.0062 would read 5.00, 15.3499 15.34, and 0.11648 0.1164 beside a table's 0.1165). Never for degree-days, whose
+    sum is cut on purpose: 55.96 is not yet a withdrawal of 56 (degree_days.py)."""
+    return number_format(Decimal(value).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP), decimals)
 
 
 def phosphate_range(as_p):
@@ -315,8 +329,8 @@ def phosphate_range(as_p):
     parameter = parameters.get(parameters.PHOSPHATE)
     return _('As P this is %(value)s mg/L: a phosphate is between %(low)s and %(high)s mg/L as P (up to %(most)s as '
              'PO₄). Check the value and its unit.') % {
-        'value': _rounded(as_p, 2), 'low': parameter.low, 'high': parameter.high,
-        'most': _rounded(parameters.PO4_HIGH, 2)}
+        'value': rounded(as_p, 2), 'low': parameter.low, 'high': parameter.high,
+        'most': rounded(parameters.PO4_HIGH, 2)}
 
 
 def phosphate_measured_short(sample):
@@ -334,7 +348,7 @@ def phosphate_measured(sample):
         return ''
     return _('Entered as %(value)s mg/L as PO₄; stored as phosphorus (PO₄-P), divided by %(factor)s (the molar masses '
              'of PO₄ and P).') % {'value': number_format(sample.phosphate_as_measured, 2),
-                                  'factor': _rounded(parameters.PO4_PER_P, 3)}
+                                  'factor': rounded(parameters.PO4_PER_P, 3)}
 
 
 def phosphate_used(equilibria):
@@ -345,7 +359,7 @@ def phosphate_used(equilibria):
         return ''
     as_p = Decimal(repr(equilibria.phosphate * 1000 * native.MG_P_PER_MMOL))
     return _('Worked out with phosphate %(p)s mg/L as P (%(po4)s as PO₄): a wrong phosphate changes this dose.') % {
-        'p': _rounded(as_p, 2), 'po4': _rounded(parameters.phosphate_as_po4(as_p), 2)}
+        'p': rounded(as_p, 2), 'po4': rounded(parameters.phosphate_as_po4(as_p), 2)}
 
 
 def ph_measured(sample):
@@ -399,7 +413,7 @@ def provenance(equilibria):
     strength and where it came from, and the share of the seawater constants (1 to 5 ‰). Every worked-out value shown
     says it (chemcore/findings/I2-comparison.md); KeyError for an unknown source code."""
     said = _('Formula %(formula)d: ionic strength %(strength)s, %(source)s') % {
-        'formula': equilibria.formula, 'strength': number_format(equilibria.ionic_strength, 4),
+        'formula': equilibria.formula, 'strength': rounded(equilibria.ionic_strength, 4),
         'source': STRENGTH_SOURCES[equilibria.strength_source]}
     if 0 < equilibria.sea_weight < 1:
         said = _('%(said)s; %(share)d %% seawater constants') % {'said': said, 'share': round(100 * equilibria.sea_weight)}
@@ -409,7 +423,7 @@ def provenance(equilibria):
                      'unit’s water origin)') % {'said': said}
     if equilibria.phosphate > 0:
         said = _('%(said)s; phosphate %(phosphate)s mg/L as P counted in the alkalinity') % {
-            'said': said, 'phosphate': number_format(equilibria.phosphate * 1000 * native.MG_P_PER_MMOL, 2)}
+            'said': said, 'phosphate': rounded(equilibria.phosphate * 1000 * native.MG_P_PER_MMOL, 2)}
     if equilibria.water_origin == 'salt_added':
         said = (_('%(said)s; salt-added fresh water, its ions taken as NaCl') if equilibria.sea_weight == 0
                 else _('%(said)s; salt-added fresh water past the Davies range, worked out as sea water')) % {'said': said}
@@ -474,12 +488,12 @@ def judged(kind, basis, corrected, equilibria):
     within 0.5 %) or without a value. An NH₃ of a water with seawater constants says what its best estimate rests on
     (`BEST_SEA`). KeyError for an unknown kind or basis."""
     if kind == 'co2' and equilibria.formula != 1 and equilibria.phosphate > 0 and corrected is not None:
-        return str(JUDGED_WITHOUT_PHOSPHATE % {'value': number_format(corrected, JUDGED_DECIMALS[kind])})
+        return str(JUDGED_WITHOUT_PHOSPHATE % {'value': rounded(corrected, JUDGED_DECIMALS[kind])})
     words = JUDGED[kind, basis]
     ideal = equilibria.ionic_strength == 0 and equilibria.sea_weight == 0
     if equilibria.formula == 1 or ideal or corrected is None:
         return ''
-    said = str(words % {'value': number_format(corrected, JUDGED_DECIMALS[kind])} if basis == 'limits' else words)
+    said = str(words % {'value': rounded(corrected, JUDGED_DECIMALS[kind])} if basis == 'limits' else words)
     if kind == 'nh3' and equilibria.sea_weight > 0:
         said = f'{said} {BEST_SEA}'
     return said
@@ -658,6 +672,18 @@ def older_at_system(older, shown):
         'point': older.point.name, 'status': str(Status(older.judged).label).lower(), 'value': said_value(older),
         'time': local_time(older.at, older.point).strftime('%d.%m.%Y %H:%M'), 'newer': said_value(shown),
         'newer_time': local_time(shown.at, older.point).strftime('%d.%m.%Y %H:%M')}
+
+
+def pass_taken(moment, zone):
+    """Which of the two times a sample's typed time was taken as, when the clocks showed it twice that night (WAT-7: else an
+    assumption nobody sees); '' for every other time."""
+    local = timezone.localtime(moment, zone)
+    if local.replace(fold=0).utcoffset() == local.replace(fold=1).utcoffset():
+        return ''
+    said = (_('%(time)s came twice that night (the clocks went back): it was taken as the second, winter time.')
+            if local.fold else
+            _('%(time)s comes twice this night (the clocks go back): it was taken as the first, summer time.'))
+    return said % {'time': local.strftime('%H:%M')}
 
 
 def look_back_ceiling(point, count):

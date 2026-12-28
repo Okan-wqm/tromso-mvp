@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0080_water_type_ack'),
+        ('farm', '0081_loop_periods'),
     ]
 
     operations = [

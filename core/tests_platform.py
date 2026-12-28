@@ -1,6 +1,7 @@
 """The platform owner's settings (Company › Administration › Platform settings): one row, bounded by database checks,
 read through core.platform only, changed on its page by who holds Platform settings: Edit, every change logged."""
 import ast
+import json
 from datetime import timedelta
 from decimal import Decimal
 
@@ -16,6 +17,7 @@ from farm.tests.helpers import role
 from . import access, navigation, platform
 from .testing import platform_settings_data
 from .middleware import PlatformSettingsMiddleware
+from .forms import PlatformSettingsForm
 from .models import AuditLog, PlatformSettings
 from core.testing import delete_confirmed
 
@@ -73,6 +75,32 @@ class ReaderTests(TestCase):
         # The escalation time, the delays and the deadbands are the alarms' reference data (alarms.SeverityPolicy,
         # alarms.ParameterDeadband), per severity and per parameter: owner, alarm plan §7c.
         self.assertFalse(hasattr(platform, 'escalation_after'))
+
+
+class AsTheyWereTests(TestCase):
+    def test_what_was_decided_is_read_again_by_the_settings_of_then(self):
+        kept = json.loads(json.dumps(platform.in_force()))          # as a column of JSON holds them
+        self.assertLessEqual(set(PlatformSettingsForm.base_fields) - {'version'}, set(kept))
+        self.assertFalse({'id', 'singleton', 'version', 'updated_by'} & set(kept))
+        PlatformSettings.objects.update(correction_window_days=9, ration_default_temperature_c=Decimal('4.0'))
+
+        def now():
+            return platform.correction_window_days(), platform.ration_default_temperature_c()
+
+        for in_a_request in (False, True):
+            with self.subTest(in_a_request=in_a_request):
+                token = platform.open_memo() if in_a_request else None
+                try:
+                    self.assertEqual(now(), (9, Decimal('4.0')))
+                    with platform.as_they_were(kept):
+                        self.assertEqual(now(), (31, Decimal('10.0')))
+                    with platform.as_they_were({'ration_default_temperature_c': '10.0', 'a_setting_that_went': 1}):
+                        self.assertEqual(now(), (9, Decimal('10.0')))            # one it does not name: as it is now
+                    self.assertEqual(now(), (9, Decimal('4.0')))
+                finally:
+                    if token:
+                        platform.close_memo(token)
+        self.assertEqual(PlatformSettings.get().correction_window_days, 9)       # nothing is stored
 
 
 class RequestMemoTests(TestCase):

@@ -16,7 +16,7 @@ hour when there, IONS)."""
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from farm.water import chemistry, deffeyes, messages, parameters, read as water_read
+from farm.water import calculation, chemistry, deffeyes, messages, parameters, read as water_read
 
 from . import read
 
@@ -74,22 +74,24 @@ def trail(owner, start, end):
     start = start.replace(minute=0, second=0, microsecond=0)
     hours = max(int((end - start) / HOUR), 1)
     end = start + hours * HOUR
-    tiered = read.tiers(owner)
+    parts = read.tiers_during(owner, start, end)            # an hour reads the tiers of its own end (FAC-1)
     # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
     # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
-    system_salinity = water_read.system_salinity_rule(owner)                   # on each hour's day (R6-2)
-    sensed = [{code: hourly_means(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
-              for conditions, _points in tiered]
-    points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
+    system_salinity = water_read.system_salinity_rule(owner, start)            # on each hour's day (R6-2)
+    sensed_in = [[{code: hourly_means(owner, conditions, code, start, end) for code in (*INPUTS, *IONS)}
+                  for conditions, _points in tiered] for _since, _until, tiered in parts]
+    points = list({point.pk: point for _since, _until, tiered in parts for _conditions, found in tiered
+                   for point in found}.values())
     series = {code: water_read.Series(points, code, start - water_read.WINDOW, end) for code in (*INPUTS, *IONS)}
-    units = [owner] if hasattr(owner, 'water_type') else list(owner.tanks.all())
-    origin = water_read.common_origin(units)
-    assumed = water_read.assumed_salinity(units)       # where no salinity was measured (the one rule)
-    ph_origin = water_read.scale_origin(units)        # whether a pH on another scale is taken (read.scale_origin)
+    # what the units of the water say of it at the hour's end: the salinity assumed where none was measured, its origin,
+    # and whether a pH on another scale is taken
+    said_at = calculation.waters_of(owner, start)
     found = Trail(owner, start, end)
     for index in range(hours):
         at = start + index * HOUR
         moment = at + HOUR
+        part = next(index for index, (_since, until, _tiered) in enumerate(parts) if until is None or moment < until)
+        tiered, sensed, said = parts[part][2], sensed_in[part], said_at(moment)
         values, scales, probe_conductivity = {}, {}, None
         for code in (*INPUTS, *IONS):
             candidates = []
@@ -110,8 +112,8 @@ def trail(owner, start, end):
                 values[code] = picked.value
                 if picked.ph_scale:
                     scales[code] = picked.ph_scale
-            elif code == parameters.SALINITY and assumed is not None:
-                values[code] = float(assumed)
+            elif code == parameters.SALINITY and said.assumed is not None:
+                values[code] = float(said.assumed)
             if code == 'conductivity_25_us_cm':
                 # the place's probe that hour (mean, last, scale), by owner rule A9: its own, else a serving system's,
                 # as the read takes it (farm.water.read.Context.moment_probe; review 10, R10-5)
@@ -120,7 +122,7 @@ def trail(owner, start, end):
                     system_salinity(moment))
         # The read's one rule at the hour (farm.water.read.conductivity_rule; review 8, R8-4; review 9, R9-3): in a unit
         # taken as fresh water, its own probe's conductivity of that hour that proves salt gives the hour's salinity.
-        by_rule = water_read.conductivity_rule(assumed is not None, probe_conductivity[0] if probe_conductivity else None)
+        by_rule = water_read.conductivity_rule(said.assumed is not None, probe_conductivity[0] if probe_conductivity else None)
         if by_rule is not None:
             if by_rule[0] is None:
                 values.pop(parameters.SALINITY, None)
@@ -134,14 +136,14 @@ def trail(owner, start, end):
             # (the one conversion, farm.water.read.ph_on_nbs); where it cannot be, the hour is not drawn and says why:
             # not sea water, or the core's own reason (the review of the audit, C5).
             converted = water_read.ph_on_nbs(values[parameters.PH], scales[parameters.PH],
-                                             values[parameters.TEMPERATURE], values[parameters.SALINITY], ph_origin)
+                                             values[parameters.TEMPERATURE], values[parameters.SALINITY], said.scale)
             if converted.value is None:
                 found.unworkable.append((at, str(messages.unevaluated_ph(converted.said(scales[parameters.PH])))))
                 continue
             values[parameters.PH] = float(converted.value)
         water = (values[parameters.TEMPERATURE], values[parameters.SALINITY], values['alkalinity_mg_l'])
         ions = {**{code: values.get(code) for code in IONS}, 'water_origin': water_read.origin_with(by_rule[2] if by_rule is not None else '',
-                                                                                                    origin)}
+                                                                                                    said.origin)}
         try:
             equilibria = chemistry.water_equilibria(*water, **ions)
         except (ValueError, ArithmeticError):       # the core refuses the water: the gate's words for it

@@ -1,6 +1,7 @@
 """A feeding is of the fish of its own day, never of those there now: whose feed it is and which feeds suit them (FED-4), what
 "Enter again" shows (FED-10), a time still to come (8-G5), and which units and days Records by unit and day has (FED-11, and
 each site's own today)."""
+import re
 from datetime import datetime, time, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from pathlib import Path
@@ -155,7 +156,8 @@ class RecordsByDayTests(FeedingTestCase):
         self.t1.soft_delete(self.user)
         page, rows = self.rows()
         self.assertEqual((rows[('T-01', self.day(3))]['given_kg'], page.context['given_kg']), (D(10), D(10)))
-        self.assertContains(page, 'badge-voided">Deleted</span>')
+        self.assertEqual(re.findall(r'<span class="row-title">([^<]*)</span> <[^>]*ui-chip[^>]*>(?:<[^>]*>)*([^<]*)', page.content.decode()),
+                         [('T-01', 'Deleted')] * len([key for key in rows if key[0] == 'T-01']))
         self.assertNotIn(self.t1.pk, [unit.pk for unit in page.context['choices']['unit']])
         later, rows = self.rows(**{'from': self.today.isoformat()})                 # gone before the days asked
         self.assertEqual(rows, {})

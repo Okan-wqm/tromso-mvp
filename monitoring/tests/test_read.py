@@ -12,6 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from core import platform
 from farm.feeding import read as feeding_read
 from farm.handling import check
 from farm.models import HandlingPlanItem, HealthEvent
@@ -23,7 +24,7 @@ from farm.water.read import Observation, Origin, PointWater, Reading
 
 from .. import read
 from ..cards import builtin, resolve
-from . import D, MonitoringCase, chosen
+from . import D, MonitoringCase, chosen, settings_read_once
 
 NOW = timezone.now()
 SIMPLE = resolve.Resolved(None, builtin.SIMPLE_LAYOUT, resolve.FALLBACK)
@@ -426,13 +427,15 @@ class ClockBeforeTheLedgerTests(MonitoringCase):
         with mock.patch('django.utils.timezone.now', return_value=self.then):
             day = self.cards()['T-02'].day
         today = self.day(5)
-        with CaptureQueriesContext(connection) as log:
-            lines = feeding_read.meal_lines(day, {}, today)
-        self.assertEqual(len(log), 1)
-        self.assertEqual({line['batch'].pk for line in lines}, {self.fish.pk, self.leaver.pk})
-        known = {line['batch'].pk: line['batch'] for line in lines}
-        with self.assertNumQueries(0):
-            self.assertEqual(feeding_read.meal_lines(day, known, today), lines)
+        with settings_read_once():
+            platform.current()                      # the days of "weigh soon" are read once for the page, not by a line
+            with CaptureQueriesContext(connection) as log:
+                lines = feeding_read.meal_lines(day, {}, today)
+            self.assertEqual(len(log), 1)
+            self.assertEqual({line['batch'].pk for line in lines}, {self.fish.pk, self.leaver.pk})
+            known = {line['batch'].pk: line['batch'] for line in lines}
+            with self.assertNumQueries(0):
+                self.assertEqual(feeding_read.meal_lines(day, known, today), lines)
         self.assertEqual(feeding_read.meal_lines(None, {}, today), [])
 
     def test_the_page_the_fragment_the_pane_and_the_meal_board_answer_at_that_clock(self):

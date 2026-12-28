@@ -23,10 +23,15 @@ read, so a rule that depends on one cannot read it its own way.
 - `second_approval_required(kind)`: whether an acknowledgement of that kind waits for a second person (the kinds are
   APPROVALS); the hook of the withdrawal acknowledgement calls it with 'withdrawal';
 
+- `in_force()` and `as_they_were(kept)`: every setting as it is now, kept with what was decided by them (a filed report:
+  reports.models.ReportSnapshot.rules), and what is worked out again read by those, not by a setting changed since.
+
 Inside a request the row is read once (PlatformSettingsMiddleware opens the memo, saving the row drops it): a page asks
 for the window once per row it lists, and its queries must not grow with its rows. Outside a request (a command, the
 alarm loop) every call reads the row."""
+from contextlib import contextmanager
 from contextvars import ContextVar
+from copy import copy
 from datetime import timedelta
 from decimal import Decimal
 
@@ -61,6 +66,36 @@ def forget():
     held = _memo.get()
     if held is not None:
         held.pop('row', None)
+
+
+def _settings():
+    """The fields of the row that are settings: neither its key and bookkeeping nor what no one edits."""
+    from .models import AuditedModel, PlatformSettings
+    kept = {field.name for field in AuditedModel._meta.fields}
+    return [field for field in PlatformSettings._meta.concrete_fields
+            if field.editable and not field.primary_key and field.name not in kept]
+
+
+def in_force():
+    """{setting: value} of every setting as it is now, as JSON holds it (a decimal as its digits)."""
+    row = current()
+    values = {field.name: getattr(row, field.name) for field in _settings()}
+    return {name: str(value) if isinstance(value, Decimal) else value for name, value in values.items()}
+
+
+@contextmanager
+def as_they_were(kept):
+    """What is worked out inside reads the settings `kept` holds (`in_force()`, taken then). One it does not name, made
+    since, is read as it is now."""
+    row = copy(current())
+    for field in _settings():
+        if field.name in kept:
+            setattr(row, field.name, field.to_python(kept[field.name]))
+    token = _memo.set({'row': row})
+    try:
+        yield
+    finally:
+        _memo.reset(token)
 
 
 def correction_window_days():

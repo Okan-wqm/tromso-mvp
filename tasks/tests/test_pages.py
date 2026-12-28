@@ -2,6 +2,7 @@
 every field cleared on edit, what the Location, Batch and Assignees lists offer, the views and filters, the
 drawer's actions with who may do them, overdue on the site's clock, the activity log, the delete plan of a place
 and the menu, the role matrix and the database viewer."""
+import re
 import uuid
 from datetime import datetime, time, timedelta
 from unittest import mock
@@ -439,6 +440,32 @@ class ActionTests(TasksTestCase):
         # `next` only goes to a Tasks address
         response = self.act(self.kari, 'note', task, {'body': 'Again', 'next': 'https://evil.example/'})
         self.assertEqual(response['Location'], f'{LIST}?task={task.pk}')
+
+    def test_words_of_the_longest_length_are_kept_whatever_their_line_breaks(self):
+        """COM-15: a browser sends a line break as two characters and counts one: the longest note was refused."""
+        def lines(length):
+            return ('x' * 9 + '\n') * (length // 10 - 1) + 'x' * 10
+        noted, done, cancelled = (self.make_task() for _ in range(3))
+        self.act(self.boss, 'note', noted, {'body': lines(TaskNote.MAX_LENGTH).replace('\n', '\r\n')})
+        self.assertEqual(TaskNote.objects.get().body, lines(TaskNote.MAX_LENGTH))
+        self.act(self.boss, 'complete', done, {'note': lines(1000).replace('\n', '\r\n')})
+        self.act(self.boss, 'cancel', cancelled, {'reason': lines(500).replace('\n', '\r\n')})
+        self.assertEqual((Task.objects.get(pk=done.pk).completion_note, Task.objects.get(pk=cancelled.pk).cancel_reason),
+                         (lines(1000), lines(500)))
+
+    def test_the_same_form_sent_again_writes_its_note_once(self):
+        """The network is cut after the note was stored, and the person presses Add note again (FIELD, point 1): a note
+        cannot be taken back."""
+        task = self.make_task()
+        for look in ('classic', 'next'):
+            page = self.client.get(f'{LIST}?task={task.pk}&ui={look}').content.decode()
+            found = re.search(r'action="[^"]*/notes/"[^>]*>.*?name="entry_key" value="([^"]+)"', page, re.S)
+            key = found and found[1] or ''
+            for _again in range(2):
+                self.act(self.boss, 'note', task, {'body': f'Brushed, {look}', 'entry_key': key})
+            self.act(self.boss, 'note', task, {'body': f'Rinsed, {look}', 'entry_key': key})
+        self.assertEqual(sorted(TaskNote.objects.values_list('body', flat=True)),
+                         ['Brushed, classic', 'Brushed, next', 'Rinsed, classic', 'Rinsed, next'])
 
     def test_the_drawer_offers_what_the_person_may_do(self):
         task = self.make_task(assignees=[self.ali])

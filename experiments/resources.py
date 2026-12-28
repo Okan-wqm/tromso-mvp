@@ -17,7 +17,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils import formats, timezone
-from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy, pgettext_lazy
+from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy, pgettext_lazy
 
 from core import already, dialogs, formpanels, listprops as L, sealing as core_sealing
 from core.crud import DRAFT, Resource, ResourceView, RowList, UpdateView, done, filter_by, is_modal, render_page
@@ -28,6 +28,7 @@ from core.ui import is_next
 from core.widgets import DayInput
 from farm.models import Site, Species, System, Tank
 from farm.models.site import zone_of
+from tasks import read as tasks_read, services as tasks_services
 
 from . import design as design_module, rawdata, read, sealing, services, words
 from .dialogs import findings_blocks
@@ -35,11 +36,12 @@ from .forms import (
     CopyForm, EndForm, ExperimentForm, MemberFormSet, ReleaseForm, ReplaceForm, StartForm, design_forms, design_rows,
     place_rows, places_forms,
 )
-from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateUnit,
-                     SharePart, Status)
+from .models import (AllocationMethod, Experiment, ExperimentGroup, ExperimentShare, Member, Replicate, ReplicateSystem,
+                     ReplicateUnit, SharePart, Status)
 
 EXPERIMENTS, MINE, TEMPLATES = '', 'mine', 'templates'
 VIEWS = (EXPERIMENTS, MINE, TEMPLATES)
+SHOWN_TASKS = 5                    # the tasks named in one notice; the others are counted
 ADD_FACTOR = 'add_factor'          # the marker of the button that adds a factor row to the design grid
 READ_TABS = {'overview': _('Overview'), 'data': _('Data'), 'team': _('Team'), 'looked': _('Who looked')}
 # The part a read tab shows (experiments.sealing): a grantee sees the tabs of the parts they hold; Team is the shell.
@@ -504,6 +506,30 @@ class ExperimentDesignView(ResourceView):
         return response
 
 
+def say_tasks_out_of_sight(request, experiment):
+    """After units are booked for an experiment, or who may read it changes: the tasks at its places that are for people
+    who do not see them (tasks.read.out_of_sight_at). Such a routine vanishes from their list while it goes on being planned
+    for them, and an oxygen round nobody does is a danger to the fish (12b-G7). Said and logged on each task, never
+    blocked. Who may not read tasks is told that there are some, not which."""
+    placed = ReplicateUnit.objects.filter(replicate__group__experiment=experiment)
+    booked = ReplicateSystem.objects.filter(replicate__group__experiment=experiment)
+    found = tasks_read.out_of_sight_at(placed.values('unit'), booked.values('system'))
+    if not found:
+        return
+    for record, people in found:
+        tasks_services.note_out_of_sight(request.user, record, people)
+    if not request.user.has_perms(['tasks.view_task', 'tasks.view_taskseries']):
+        messages.warning(request, gettext('There are tasks at the places of this experiment for people who do not see them: '
+                                          'ask whoever plans the tasks to give them to someone who does.'))
+        return
+    shown = '; '.join(f'{record} ({tasks_read.names(people)})' for record, people in found[:SHOWN_TASKS])
+    more = len(found) - SHOWN_TASKS
+    if more > 0:
+        shown += '; ' + ngettext('%(count)d more', '%(count)d more', more) % {'count': more}
+    messages.warning(request, gettext('These tasks at the places of this experiment are for people who do not see them: '
+                                      '%(tasks)s. Give them to someone who does.') % {'tasks': shown})
+
+
 class ExperimentPlacesView(ResourceView):
     """Places an experiment's tanks, a part of editing it (its change permission): either the seeded deal of a pool to
     the replicates (`action=randomise`) or the rows by hand (`action=save`, with the reason), each as a whole
@@ -540,6 +566,7 @@ class ExperimentPlacesView(ResourceView):
                 done_ok = True
         if done_ok:
             messages.success(request, gettext('Places of “%(experiment)s” saved.') % {'experiment': experiment})
+            say_tasks_out_of_sight(request, experiment)
             return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
         response = page.page(r.form(request, instance=experiment), experiment, open_tab='places',
                              **r.edit_extras(request, experiment, places=posted))
@@ -593,6 +620,7 @@ class ExperimentStartView(ResourceView):
                         form.add_error(None if field == NON_FIELD_ERRORS else field, message)
             else:
                 messages.success(request, gettext('“%(experiment)s” started.') % {'experiment': experiment})
+                say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse(r.url_name('edit'), args=[pk]), stay=True)
         return self.page(form, experiment, status=422)
 
@@ -701,6 +729,7 @@ class ExperimentAmendView(ResourceView):
                     form.add_error(None, message)
             else:
                 messages.success(request, str(self.done_text) % {'tank': row.unit.code, 'experiment': experiment})
+                say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse(r.url_name('detail'), args=[pk]) + '?tab=data')
         return self.page(form, experiment, row, status=422)
 
@@ -875,6 +904,7 @@ class ExperimentSharingView(ResourceView):
                     form.add_error(None, message)
             else:
                 messages.success(request, gettext('Saved.'))
+                say_tasks_out_of_sight(request, experiment)
                 return done(request, reverse('experiments:experiment_sharing', args=[experiment.pk]))
         return self.page(ShareForm(), experiment, status=422, audience_form=form)
 

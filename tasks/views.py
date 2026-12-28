@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from core import dialogs, navigation
 from core.crud import done
+from core.models import EntryKey
 
 from . import read, services
 from .forms import CancelForm, CompleteForm, NoteForm
@@ -83,7 +84,7 @@ def add_note(request, pk):
     form = NoteForm(request.POST)
     if form.is_valid():
         try:
-            services.add_note(request.user, task, form.cleaned_data['body'])
+            services.add_note(request.user, task, form.cleaned_data['body'], EntryKey.posted(request.POST))
         except ValidationError as error:
             _refused(request, error)
     else:

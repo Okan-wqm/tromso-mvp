@@ -67,7 +67,7 @@ the coordinator's decision of 2026-11-26), so an NH₃ of a sample goes stale wi
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import ROUND_FLOOR, Decimal
 from functools import partial, reduce
 from operator import or_
@@ -84,7 +84,9 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import elapsed, platform
+from farm import loops
 from farm.models import Batch, EquipmentSystem, SamplingPoint, Species, System, Tank, WaterLimit, WaterMeasurement
+from farm.models.site import zone_of
 from farm.models.water import BASIS, BASIS_SAMPLE, BASIS_VALUE, LIVE_POINT, BasisSource
 from farm.models.water_point import FlowRole, PointKind, kinds_with, local_time, owner_key, owner_type_of, site_of
 from farm.stock.dates import local_today
@@ -101,6 +103,8 @@ from .parameters import NH3_N, NH4_N, OXYGEN_MG_L, OXYGEN_PCT, TAN
 IONIC_INPUTS = parameters.AMMONIA_UNCOUNTED
 # How far back the latest values, and a salinity for a sample without one, are looked for.
 WINDOW = timedelta(days=30)
+# Before every sample and every change of a place: what a read of all the days asks from.
+BEGINNING = datetime(1900, 1, 1, tzinfo=UTC)
 # The one order of a point's values in the database, newest first: the judge's ORDER_FIELDS, and nothing else (the parity
 # of the two is tested, farm/tests/test_derived_fresh.py).
 ORDER = tuple(F(name).desc() for name in judge.ORDER_FIELDS)
@@ -340,7 +344,7 @@ def one_waters_and_systems(groups):
     systems = {unit.system_id for units in groups.values() for unit in units if getattr(unit, 'system_id', None)}
     # every live unit of their systems, each with its system (its water layout: `System.water_layout`), one query
     members = list(Tank.objects.filter(system__in=systems).select_related('system').order_by('code')) if systems else []
-    loops = [unit for unit in members if unit.system.salt_reaches_all]
+    shared = [unit for unit in members if unit.system.salt_reaches_all]
     found = {}
     for key, units in groups.items():
         mine = {getattr(unit, 'system_id', None) for unit in units} - {None}
@@ -348,7 +352,7 @@ def one_waters_and_systems(groups):
             found[key] = units
             continue
         given = {unit.pk for unit in units}
-        found[key] = [*units, *(unit for unit in loops if unit.system_id in mine and unit.pk not in given)]
+        found[key] = [*units, *(unit for unit in shared if unit.system_id in mine and unit.pk not in given)]
     return found, {unit.system_id: unit.system for unit in members}
 
 
@@ -360,12 +364,14 @@ def assumed_salinities(points):
     return {pk: assumed_salinity(units, waters[pk]) for pk, units in served.items()}
 
 
-def salted_in_waters(points):
-    """{point id: [the codes of the units of its water salt was added to]} (`one_water`, `salt_added`): what the write
-    door names where it asks for the measured salinity (review 3 of water-owner-keys, R3-8). One read for all."""
-    served = Context._served(list(points))
-    waters = one_waters(served)
-    return {pk: [unit.code for unit in waters[pk] if salt_added([unit])] for pk in served}
+def salted_in_waters(points, at=None):
+    """{point id: [the codes of the units of its water salt was added to]} (`one_water`, `salt_added`) at the moment `at`
+    (None: now): what the write door names where it asks for the measured salinity (review 3 of water-owner-keys, R3-8).
+    One read for all."""
+    at = at or timezone.now()
+    points = list(points)
+    context = Context(points, at - WINDOW, at=at)
+    return {point.pk: [unit.code for unit in context.water_on(point) if salt_added([unit])] for point in points}
 
 
 def assumed_salinity_at(point):
@@ -379,33 +385,54 @@ class FirstTwo(Func):
 
 
 # ---- the points of a unit's water ------------------------------------------------------------------------
-def middle_points(owners, systems=()):
-    """{owner key: its active middle point} for the units, systems and pieces of equipment given (`owner_key`: its kind
-    and id, so owners of two kinds never share one; review 14, R14-4): the one definition of the point that stands for
-    an owner's own water. An owner without one (a piece of equipment has none unless its points were added) is not in
-    the result. `systems`: ids of more systems whose middle point (their loop point) is read in the same query."""
+def points_then(since=None):
+    """The Q of the sampling points that count on a read from `since` on: the active ones, and those made inactive after
+    it, which counted until then (`counts_at`; FAC-V2). `since` None: the active ones, what counts now."""
+    active = Q(is_active=True)
+    return active if since is None else active | Q(inactive_since__gt=since)
+
+
+def counts_at(point, moment):
+    """Whether a sampling point counted for its owner's water at `moment` (None: now): it is active, or was made inactive
+    after it. One inactive since before that was kept (`inactive_since` empty) counts for no moment."""
+    return point.is_active or (moment is not None and point.inactive_since is not None and moment < point.inactive_since)
+
+
+def middles_over(owners, systems=(), since=None):
+    """[SamplingPoint] the middle points of the units, systems and pieces of equipment given, and of the systems with the
+    ids `systems`, that count from `since` on (`points_then`), the active ones first, then the latest made inactive. One
+    query, none for no owner."""
     wanted = defaultdict(list)
     for owner in owners:
         wanted[owner_type_of(owner)].append(owner.pk)
     if systems:
         wanted['system'] = [*wanted['system'], *systems]
     if not wanted:
-        return {}
+        return []
     condition = Q()
     for owner_type, ids in wanted.items():
         condition |= Q(**{f'{owner_type}__in': ids})
-    points = SamplingPoint.objects.filter(condition, kind=PointKind.MIDDLE, is_active=True).with_owners()
-    return {owner_key(point.owner): point for point in points}
+    found = SamplingPoint.objects.filter(condition, points_then(since), kind=PointKind.MIDDLE).with_owners()
+    return sorted(found, key=lambda point: (not point.is_active, -(point.inactive_since or BEGINNING).timestamp()))
 
 
-def system_chain(unit, systems):
-    """The unit's system and the systems it is nested in, nearest first (`systems`: id -> System)."""
+def middle_points(owners, systems=()):
+    """{owner key: its active middle point} for the units, systems and pieces of equipment given (`owner_key`: its kind
+    and id, so owners of two kinds never share one; review 14, R14-4): the one definition of the point that stands for
+    an owner's own water. An owner without one (a piece of equipment has none unless its points were added) is not in
+    the result. `systems`: ids of more systems whose middle point (their loop point) is read in the same query."""
+    return {owner_key(point.owner): point for point in middles_over(owners, systems)}
+
+
+def system_chain(system_id, systems, parent_of=None):
+    """The system with the id `system_id` and the systems it is nested in, nearest first (`systems`: id -> System);
+    `parent_of`: system -> the id of its parent, when it is not today's (`tiers_over`)."""
     found, seen = [], set()
-    node = systems.get(unit.system_id)
+    node = systems.get(system_id)
     while node is not None and node.pk not in seen:
         seen.add(node.pk)
         found.append(node)
-        node = systems.get(node.parent_id)
+        node = systems.get(node.parent_id if parent_of is None else parent_of(node))
     return found
 
 
@@ -679,7 +706,8 @@ def voided_bases(observations):
         return {}
     wanted = Q(pk__in={basis.sample_id for _each, _code, basis in own})
     if traced:
-        owners = {key for each, _code, _basis in traced for key in _owners_of(each.point)}
+        stays = loops.stays_of(Tank, {each.point.unit_id for each, _code, _basis in traced if each.point.unit_id})
+        owners = {key for each, _code, basis in traced for key in _owners_of(each.point, basis.at, stays)}
         places = SamplingPoint.all_objects.filter(reduce(or_, (Q(**{owner: pk}) for owner, pk in owners)))
         wanted |= Q(point__in=places.values('pk'), measured_at__in={basis.at for _each, _code, basis in traced})
     gone, live = set(), set()
@@ -695,7 +723,7 @@ def voided_bases(observations):
         if basis.sample_id in gone:
             found[each.sample.pk][code] = basis
     for each, code, basis in traced:
-        keys = {(owner, code, basis.at, basis.value) for owner in _owners_of(each.point)}
+        keys = {(owner, code, basis.at, basis.value) for owner in _owners_of(each.point, basis.at, stays)}
         if keys & gone and not keys & live:
             found[each.sample.pk][code] = basis
     return found
@@ -704,11 +732,12 @@ def voided_bases(observations):
 OWNER_FIELDS = ('unit_id', 'system_id', 'equipment_id')
 
 
-def _owners_of(point):
-    """[(owner field, id)] of the waters a value at `point` was looked up in: its owner's and, of a unit, its system's."""
+def _owners_of(point, moment, stays):
+    """[(owner field, id)] of the waters a value at `point` was looked up in at `moment`: its owner's and, of a unit, the
+    system's it was in then (`stays`: farm.loops.stays_of its unit)."""
     owners = [(owner, getattr(point, owner)) for owner in OWNER_FIELDS if getattr(point, owner) is not None]
-    if point.unit_id and point.unit.system_id:
-        owners.append(('system_id', point.unit.system_id))
+    owners += [('system_id', stay.within) for stay in stays.get(point.unit_id, ())
+               if stay.within is not None and stay.holds(moment)]
     return owners
 
 
@@ -718,7 +747,7 @@ def oxygens_worked_from(sample):
     owner = next((owner, getattr(sample.point, owner)) for owner in OWNER_FIELDS if getattr(sample.point, owner) is not None)
     places = Q(**{f'point__{owner[0]}': owner[1]})
     if owner[0] == 'system_id':
-        places |= Q(point__unit__system=owner[1])
+        places |= Q(point__unit__in=loops.units_ever_in([owner[1]], sample.measured_at, sample.measured_at))
     wanted = Q()
     for code, prefix in BASIS.items():
         wanted |= Q(**{BASIS_SAMPLE[code]: sample.pk})
@@ -781,33 +810,122 @@ def tiers(units, *, nested, own=None, sites=True):
         own = own_water([unit.pk for unit in units])
     if nested and any(unit.system_id for unit in units):
         known = System.objects.select_related('site').in_bulk()
-        chains = {unit.pk: system_chain(unit, known) for unit in units}
+        chains = {unit.pk: system_chain(unit.system_id, known) for unit in units}
     else:
         chains = {unit.pk: [System(pk=unit.system_id)] if unit.system_id else [] for unit in units}
-    loops = {point.system_id: point for point in middle_points(
+    loop_points = {point.system_id: point for point in middle_points(
         {system.pk: system for chain in chains.values() for system in chain}.values()).values()}   # system id -> loop
-    bare = {unit.system_id for unit in units if unit.system_id and unit.system_id not in loops}
+    bare = {unit.system_id for unit in units if unit.system_id and unit.system_id not in loop_points}
     systems = {}
     if bare:
         systems = ({pk: system for pk, system in known.items() if pk in bare} if nested and sites
                    else System.objects.select_related('site').in_bulk(bare) if sites
                    else {pk: System(pk=pk) for pk in bare})
+    return {unit.pk: _tiers_of(unit, own.get(unit.pk, []), chains[unit.pk],
+                               {pk: [point] for pk, point in loop_points.items()}, systems) for unit in units}
+
+
+def _tiers_of(unit, points, chain, loop_points, bare):
+    """[Tier] of a unit whose own-water points are `points`, in the systems of `chain` (nearest first), with their loop
+    points ({system id: [point]}) and, `bare` ({system id: System}), the systems read at their own sensors: the nearest
+    alone is, without a loop point."""
+    made = []
+    if points:
+        made.append(Tier(UNIT, unit, tuple(points), tuple(target for point in points for target in sensor_targets(point)),
+                         tuple(point.pk for point in points)))
+    if chain and not loop_points.get(chain[0].pk) and chain[0].pk in bare:
+        system = bare[chain[0].pk]
+        made.append(Tier(SYSTEM, system, (), (((sources.SYSTEM, system.pk), Origin.SYSTEM_SENSOR),),
+                         (SYSTEM_KEY(system.pk),)))
+    for system in chain:
+        found = loop_points.get(system.pk)
+        if found:                       # more than one only on days gone by: one since replaced beside the active one
+            made.append(Tier(SYSTEM, found[0].owner, tuple(found), tuple(dict.fromkeys(
+                target for point in found for target in sensor_targets(point))), tuple(point.pk for point in found)))
+    return made
+
+
+@dataclass(frozen=True)
+class Span:
+    """The tiers of a unit from `since` (None: always) up to but not including `until` (None: still)."""
+    since: datetime | None
+    until: datetime | None
+    tiers: tuple
+
+
+@dataclass(frozen=True)
+class Timeline:
+    """Where a unit's water was read over time: its Spans, oldest first, without a gap, the last one now's (`tiers_over`)."""
+    spans: tuple
+
+    def at(self, moment):
+        """[Tier] at `moment`."""
+        return next(span.tiers for span in reversed(self.spans) if span.since is None or span.since <= moment)
+
+    def between(self, first, last):
+        """[Span] some of which lies between the moments `first` and `last`, both counted."""
+        return [span for span in self.spans if (span.since is None or span.since <= last)
+                and (span.until is None or first < span.until)]
+
+    @property
+    def everywhere(self):
+        """[Tier] of every span, each once."""
+        return list(dict.fromkeys(tier for span in self.spans for tier in span.tiers))
+
+
+def tiers_over(units, start=None, *, nested, own=None, sites=True):
+    """{unit id: Timeline}: owner rule A9's tiers of each unit from the moment `start` (None: always) until now, for a
+    reader of days gone by: `tiers`, cut where the unit was moved to another system (farm/loops.py; FAC-1), where, when
+    `nested`, a system it was in was nested in another one (FAC-V1), and where one of the points was made inactive
+    (`counts_at`; FAC-V2). So a move, another parent or a replaced point changes no day before it. A system deleted since
+    is out of sight, as its samples are.
+
+    `own`: the units' own-water points on the days asked, when the caller has read them (`own_water(ids, since=start)`).
+    While nothing of it changed since `start` it is the tiers of now and one query more (`farm.loops.changed_since`)."""
+    units = list(units)
+    ids = [unit.pk for unit in units]
+    if own is None:
+        own = own_water(ids, since=start or BEGINNING)
+    now = tiers(units, nested=nested, own={pk: [point for point in own.get(pk, ()) if point.is_active] for pk in ids},
+                sites=sites)
+    if not units or not loops.changed_since(ids, start, nested):
+        return {pk: Timeline((Span(None, None, tuple(now[pk])),)) for pk in ids}
+    stays = loops.stays_of(Tank, ids, start)
+    parents = loops.stays_of(System, since=start) if nested else {}
+    within = {stay.within for found in stays.values() for stay in found} - {None}
+    if nested:
+        known = System.objects.select_related('site').in_bulk()
+    else:
+        known = System.objects.select_related('site').in_bulk(within)     # a deleted one is not there
+    loop_points = defaultdict(list)                     # system id -> its loop point, then those it replaced
+    for point in middles_over(known.values(), since=start or BEGINNING):
+        loop_points[point.system_id].append(point)
+
+    def parent_of(moment):
+        return lambda system: next((stay.within for stay in parents.get(system.pk, ()) if stay.holds(moment)), None)
+
     found = {}
     for unit in units:
-        points = own.get(unit.pk, [])
-        made = []
-        if points:
-            made.append(Tier(UNIT, unit, tuple(points),
-                             tuple(target for point in points for target in sensor_targets(point)),
-                             tuple(point.pk for point in points)))
-        chain = chains[unit.pk]
-        if chain and chain[0].pk in systems:
-            system = systems[chain[0].pk]
-            made.append(Tier(SYSTEM, system, (), (((sources.SYSTEM, system.pk), Origin.SYSTEM_SENSOR),),
-                             (SYSTEM_KEY(system.pk),)))
-        made += [Tier(SYSTEM, loops[system.pk].owner, (loops[system.pk],), tuple(sensor_targets(loops[system.pk])),
-                      (loops[system.pk].pk,)) for system in chain if system.pk in loops]
-        found[unit.pk] = made
+        mine = own.get(unit.pk, [])
+        cuts = {stay.since for stay in stays[unit.pk]} | {stay.since for each in parents.values() for stay in each}
+        cuts |= {point.inactive_since for point in (*mine, *(each for pks in loop_points.values() for each in pks))}
+        cuts = sorted(cut for cut in cuts if cut is not None and (start is None or cut > start))
+        spans = []
+        for since, until in zip([None, *cuts], [*cuts, None]):
+            if until is None:
+                made = now[unit.pk]
+            else:
+                moment = since if since is not None else until - timedelta(microseconds=1) if start is None else start
+                chain = system_chain(next((stay.within for stay in stays[unit.pk] if stay.holds(moment)), None), known,
+                                     parent_of(moment))
+                standing = {system.pk: [point for point in loop_points.get(system.pk, ()) if counts_at(point, moment)]
+                            for system in chain}
+                made = _tiers_of(unit, [point for point in mine if counts_at(point, moment)], chain, standing, known)
+            if spans and spans[-1].tiers == tuple(made):
+                spans[-1] = replace(spans[-1], until=until)
+            else:
+                spans.append(Span(since, until, tuple(made)))
+        found[unit.pk] = Timeline(tuple(spans))
     return found
 
 
@@ -1325,18 +1443,83 @@ class SpeciesBook:
 
 
 # ---- everything a set of points needs, read once ----------------------------------------------------------
+class PastWaters:
+    """Who shared the water of a read's places on days gone by (FAC-1): the units a loop's or a piece of equipment's water
+    concerned, and the units a place shared one water with, by the systems the units were in then (farm/loops.py), where
+    the read of now asks the systems they are in (`units_served`, `one_waters`). What a piece of equipment serves has no
+    history: it is today's."""
+
+    @classmethod
+    def of(cls, points, units, system_ids, since):
+        """The PastWaters of the places from the moment `since` on (`system_ids`: the systems of their waters now), or None
+        when no unit came into those systems or left them, and none of theirs moved, since then: every day's waters are
+        now's. One query while nothing did (one more for the systems a piece of equipment serves)."""
+        owners = [*map(place_owner, points), *units]
+        unit_ids = {owner.pk for owner in owners if isinstance(owner, Tank)}
+        equipment_ids = {point.equipment_id for point in points if point.equipment_id}
+        serves = defaultdict(list)
+        if equipment_ids:
+            for equipment_id, system_id in (EquipmentSystem.objects.filter(
+                    equipment__in=equipment_ids, system__is_deleted=False).values_list('equipment_id', 'system_id')):
+                serves[equipment_id].append(system_id)
+        system_ids = {*system_ids, *(point.system_id for point in points if point.system_id),
+                      *(system_id for found in serves.values() for system_id in found)}
+        if not loops.moved_since(unit_ids, system_ids, since):
+            return None
+        return cls(unit_ids, system_ids, serves, since)
+
+    def __init__(self, unit_ids, system_ids, serves, since):
+        self.serves = serves
+        self.own = loops.stays_of(Tank, unit_ids, since)
+        system_ids = system_ids | {stay.within for stays in self.own.values() for stay in stays if stay.within}
+        self.stays = loops.stays_in(system_ids, since)
+        self.systems = System.objects.in_bulk(system_ids)
+        self.units = list(Tank.objects.filter(pk__in=list(self.stays)).select_related('production_department__site')
+                          .order_by('code'))
+
+    def systems_of(self, place, first, last):
+        """[system id] of the systems of the place's water some of the time between the moments `first` and `last`."""
+        owner = place_owner(place)
+        if isinstance(owner, Tank):
+            found = [stay.within for stay in self.own[owner.pk] if stay.within is not None and stay.meets(first, last)]
+        else:
+            found = [owner.pk] if isinstance(owner, System) else self.serves.get(owner.pk, [])
+        return [system_id for system_id in dict.fromkeys(found) if system_id in self.systems]
+
+    def _in(self, system_ids, first, last):
+        return [unit for unit in self.units if any(stay.within in system_ids and stay.meets(first, last)
+                                                   for stay in self.stays[unit.pk])]
+
+    def served(self, place, first, last):
+        """[unit] the place's water concerned then (as `units_served`)."""
+        owner = place_owner(place)
+        return [owner] if isinstance(owner, Tank) else self._in(set(self.systems_of(place, first, last)), first, last)
+
+    def water(self, place, first, last):
+        """[unit] that shared the place's water then (as `one_waters`)."""
+        served = self.served(place, first, last)
+        given = {unit.pk for unit in served}
+        shared = {system_id for system_id in self.systems_of(place, first, last) if self.systems[system_id].salt_reaches_all}
+        return [*served, *(unit for unit in self._in(shared, first, last) if unit.pk not in given)]
+
+
 class Context:
     """The points' units, the fish in them, their salinity over time and the limits. With `since` None, the fish and the
-    limits alone (`limits_of`: no value is read there, so neither the middle points nor the salinity are)."""
+    limits alone (`limits_of`: no value is read there, so neither the middle points nor the salinity are).
 
-    def __init__(self, points, since, units=(), again=True):
-        points = list(points)
+    A read of days gone by (`past`: a history; `at`: the water as it was at that moment) asks who shared a water on the day
+    of each value (`PastWaters`, FAC-1): on the day of `at` those of that moment, on another day all of that day. A read
+    of now asks the units as they stand."""
+
+    def __init__(self, points, since, units=(), again=True, at=None, past=False):
+        points, units = list(points), list(units)
+        self.at = at
         self.again = again                       # an oxygen whose basis was voided is worked out again (`trace`)
         self._observed = {}                      # sample id -> its Observation, its basis as it counts now (`trace`)
         self.served = self._served(points)                # point id -> the live units its water concerns
         self.served.update({place_key(unit): [unit] for unit in units})   # a unit read without a point (`latest`)
         self.until = None                        # a read of the past: the samples up to that moment (`latest`)
-        self._waters, self._loops = {}, {}        # place key -> the units of its water; system id -> its loop point
+        self._waters = {}                         # place key -> the units of its water
         self._refusals = {}                       # place key -> why a salinity is not known there (`_salinity_refused`)
         self._worked, self._newest = {}, {}      # a sample's readings; a point's worked-out values (`worked_at`)
         self._samples = {}                        # sample id -> the one object of it in this Context (`_derived`)
@@ -1346,26 +1529,36 @@ class Context:
         self._systems = {}
         if since is not None:
             self._waters, self._systems = one_waters_and_systems(self.served)
-        self.book = SpeciesBook({unit.pk for units in (*self.served.values(), *self._waters.values())
+        past = since is not None and (past or at is not None)
+        self._past = PastWaters.of(points, units, self._systems, since) if past else None
+        if self._past is not None:
+            self._systems = {**self._past.systems, **self._systems}
+        self.book = SpeciesBook({unit.pk for units in (*self.served.values(), *self._waters.values(), units,
+                                                       self._past.units if self._past is not None else ())
                                  for unit in units})
         species = set(self.book.species.values())
         self.limits = Limits(WaterLimit.objects.filter(species_id__in=species, species__is_deleted=False))
         if since is None:
-            self.middles, self.salinity = {}, None
+            self.middles, self._replaced, self.salinity = {}, {}, None
             self._series_points, self._since, self._ionic = [], None, {}
             return
         # owner key -> its middle point (`middle_of`; the units read without a point have none), with the loop points
-        # of the systems of every place's water in the same query (`water_loops`)
-        self.middles = middle_points({owner_key(owner): owner for owner in map(place_owner, points)}.values(),
-                                     {unit.system_id for water in self._waters.values() for unit in water
-                                      if getattr(unit, 'system_id', None)})
-        self._loops = {point.system_id: point for point in self.middles.values() if point.system_id}   # its loop point
+        # of the systems of every place's water in the same query (`water_loops`), and in a read of days gone by those
+        # made inactive since (`_replaced`, `counts_at`)
+        middles = middles_over({owner_key(owner): owner for owner in map(place_owner, points)}.values(),
+                           {*(unit.system_id for water in self._waters.values() for unit in water
+                              if getattr(unit, 'system_id', None)),
+                            *(self._past.systems if self._past is not None else ())}, since if past else None)
+        self.middles = {owner_key(point.owner): point for point in middles if point.is_active}
+        self._replaced = defaultdict(list)       # owner key -> its middle points made inactive since
+        for point in middles:
+            if not point.is_active:
+                self._replaced[owner_key(point.owner)].append(point)
         # The salinity and the conductivity at 25 °C in ONE query: a salinity not measured is looked for in the
         # conductivity (PSS-78, `_from_conductivity`; review 6 of water-owner-keys, R6-1), never at a query more.
-        together = series_together([*points, *self.middles.values()], (parameters.SALINITY, CONDUCTIVITY_25),
-                                   since - WINDOW)
+        together = series_together([*points, *middles], (parameters.SALINITY, CONDUCTIVITY_25), since - WINDOW)
         self.salinity = together[parameters.SALINITY]
-        self._series_points, self._since = [*points, *self.middles.values()], since - WINDOW
+        self._series_points, self._since = [*points, *middles], since - WINDOW
         # code -> Series, read once, when an ammonia needs it (the conductivity read with the salinity)
         self._ionic = {CONDUCTIVITY_25: together[CONDUCTIVITY_25]}
 
@@ -1380,10 +1573,44 @@ class Context:
         return units_served(points)[0]
 
     # -- the water a sample was taken in --
-    def water_origin(self, point):
+    def _when(self, place, day):
+        """(first, last): the moments whose waters count for `day` at the place in a read of days gone by: the read's own
+        moment without a day or on its own day (`at`), any moment of another day."""
+        if day is None or (self.at is not None and day >= local_time(self.at, place).date()):
+            moment = self.at or timezone.now()
+            return moment, moment
+        zone = zone_of(site_of(place))
+        return (datetime.combine(day, time.min, tzinfo=zone),
+                datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone) - timedelta(microseconds=1))
+
+    def _day_of(self, observation):
+        """The day of an observation at its point, asked only where a day changes who shared the water (`_past`)."""
+        return None if self._past is None else local_time(observation.at, observation.point).date()
+
+    def served_on(self, place, day=None):
+        """[unit] the place's water concerned on `day` (None: the read's moment); None for a place not read."""
+        served = self.served.get(place_key(place))
+        if served is None or self._past is None:
+            return served
+        return self._past.served(place, *self._when(place, day))
+
+    def water_on(self, place, day=None):
+        """[unit] of the place's water (`one_water`) on `day`; none for a place not read."""
+        if self._past is None or place_key(place) not in self.served:
+            return self._waters.get(place_key(place), ())
+        return self._past.water(place, *self._when(place, day))
+
+    def systems_on(self, place, day=None):
+        """[system id] of the systems of the place's water on `day`."""
+        if self._past is None or place_key(place) not in self.served:
+            return [system_id for system_id in dict.fromkeys(getattr(unit, 'system_id', None)
+                                                             for unit in self.water_on(place, day)) if system_id]
+        return self._past.systems_of(place, *self._when(place, day))
+
+    def water_origin(self, point, day=None):
         """Where the salt of the water at a point comes from (Tank.water_origin; cross review F3): its units' origin when
         they all say the same, else '' (not said: a salinity of 1 to 5 permil is taken as diluted sea water)."""
-        return common_origin(self.served[place_key(point)])
+        return common_origin(self.served_on(point, day))
 
     @staticmethod
     def _why_no_limit(exposures):
@@ -1395,11 +1622,11 @@ class Context:
 
     def holds_fish(self, point, day):
         """Whether a unit the point's water concerns holds fish now, on `day` (SpeciesBook.holds)."""
-        return any(self.book.holds(unit.pk, day) for unit in self.served[place_key(point)])
+        return any(self.book.holds(unit.pk, day) for unit in self.served_on(point, day))
 
     def exposures(self, point, day):
         """[(species id, water type)] a value at this point on `day` is judged for."""
-        return [(species_id, unit.water_type) for unit in self.served[place_key(point)]
+        return [(species_id, unit.water_type) for unit in self.served_on(point, day)
                 for species_id in self.book.on(unit.pk, day)]
 
     def _ionic_series(self, code):
@@ -1414,6 +1641,13 @@ class Context:
         without a point has no samples of its own, so nothing is found there and its fresh water's 0 is assumed, or
         nothing (review 14, R14-1)."""
         return self.middles.get(owner_key(place_owner(place)))
+
+    def middles_of(self, place, moment):
+        """[SamplingPoint]: `middle_of` the place, and the middle points it replaced that still counted at `moment`
+        (`counts_at`): where a value measured then is looked up next."""
+        owner = owner_key(place_owner(place))
+        return [point for point in (self.middles.get(owner), *self._replaced.get(owner, ()))
+                if point is not None and counts_at(point, moment)]
 
     def salinity_serves(self, place, system_id, day=None):
         """THE rule of whether a salinity measured in a system's water (its loop point, or its own probe, or a sample of
@@ -1433,7 +1667,7 @@ class Context:
         system = self._systems.get(system_id)
         if system is None:
             return False
-        if not salt_added(self.served.get(place_key(place), ())):
+        if not salt_added(self.served_on(place, day) or ()):
             return system.salinity_serves_unsalted
         return system.salinity_serves_all and not self.unsalted_beside(place, day)
 
@@ -1445,7 +1679,7 @@ class Context:
         today's."""
         today = local_today()
         days = {today, day or today}
-        return [unit for unit in self._waters.get(place_key(place), ()) if not salt_added([unit])
+        return [unit for unit in self.water_on(place, day) if not salt_added([unit])
                 and (unit.status == Tank.Status.ACTIVE or any(self.book.holds(unit.pk, each) for each in days))]
 
     def flag_places(self, places, moment=None):
@@ -1458,8 +1692,10 @@ class Context:
                                      and self.salinity_serves(where.place, where.system_id, day))
 
     def system_of(self, place):
-        """The system id of the place's own unit (or of a system's point), None for anything else."""
+        """The system id of the place's own unit (or of a system's point), None for anything else: at the read's moment."""
         owner = place_owner(place)
+        if self._past is not None and isinstance(owner, Tank) and place_key(place) in self.served:
+            return next(iter(self._past.systems_of(place, *self._when(place, None))), None)
         return getattr(owner, 'system_id', None) if isinstance(owner, Tank) else getattr(place, 'system_id', None)
 
     def conductivity_serves(self, place, observation, day=None):
@@ -1506,16 +1742,16 @@ class Context:
         tier = own or [each for each in probes if self.conductivity_serves(place, each, day)]
         return max(tier, key=lambda each: each.at, default=None)
 
-    def water_loops(self, place, day=None):
+    def water_loops(self, place, day=None, moment=None):
         """The loop points of the place's water (`one_water`: the systems its units share one water in): where a salinity
         the place and its owner's middle point lack is looked up last, so a salinity measured at the loop point serves
         every unit of the loop (review 2 of water-owner-keys, R2-7): only of recirculating water
         (System.salinity_serves_all), and never for a unit salt was added to itself, whose bath is its own (review 3,
-        R3-3)."""
-        water = self._waters.get(place_key(place), ())
-        systems = dict.fromkeys(getattr(unit, 'system_id', None) for unit in water)
-        return [self._loops[system_id] for system_id in systems
-                if system_id in self._loops and self.salinity_serves(place, system_id, day)]
+        R3-3). The loop points that counted at `moment` (`counts_at`; None: the active ones)."""
+        found = [point for system_id in self.systems_on(place, day) for point in (
+            self.middles.get((SYSTEM, system_id)), *self._replaced.get((SYSTEM, system_id), ()))
+            if point is not None and counts_at(point, moment)]
+        return [point for point in found if self.salinity_serves(place, point.system_id, day)]
 
     def ionic_inputs_for(self, observation):
         """{code: float or None} of the alkalinity, the conductivity at 25 °C and the hardness a TAN sample's ammonia is
@@ -1528,14 +1764,13 @@ class Context:
             value = observation.get(code)
             if value is None:
                 fresh = freshness.fresh_for(code)
-                for where in (observation.point, self.middle_of(observation.point)):
-                    hit = None if where is None else self._ionic_series(code).latest(place_key(where), observation.at,
-                                                                                     fresh)
+                for where in (observation.point, *self.middles_of(observation.point, observation.at)):
+                    hit = self._ionic_series(code).latest(place_key(where), observation.at, fresh)
                     if hit is not None and self._ionic_series(code).fresh(hit, observation.at):
                         value = hit.value
                         break
             found[code] = None if value is None else float(value)
-        found['water_origin'] = self.water_origin(observation.point)
+        found['water_origin'] = self.water_origin(observation.point, self._day_of(observation))
         return found
 
     def salinity_for(self, observation):
@@ -1567,7 +1802,7 @@ class Context:
         if observation.get(parameters.SALINITY) is not None:
             return SalinityFound(observation.get(parameters.SALINITY), observation.until(parameters.SALINITY))
         point = observation.point
-        assumed = self.assumed_salinity_at(point)            # asked once (the rule of fresh water's 0)
+        assumed = self.assumed_salinity_at(point, self._day_of(observation))     # asked once (fresh water's 0)
         proof = self._salt_proof(observation, assumed)
         if parameters.SALINITY in observation.basis:
             basis = observation.basis[parameters.SALINITY]
@@ -1584,15 +1819,15 @@ class Context:
             # A 0 stored while its water was taken as fresh water with nothing added, salt added since: never taken
             # where salt is present (the owner's rule; review 4 of water-owner-keys, R4-6): the rule of today follows.
         fresh = freshness.fresh_for(parameters.SALINITY)
-        for where in (point, self.middle_of(point)):              # the place's own salinity
-            found = None if where is None else self.salinity.latest(place_key(where), observation.at, fresh)
+        for where in (point, *self.middles_of(point, observation.at)):            # the place's own salinity
+            found = self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at) and (
                     proof is None or proof.found[0] is None or found.at >= proof.at):
                 return SalinityFound(found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for))
         if proof is not None:
             return proof.found
         day = local_time(observation.at, point).date()
-        for where in self.water_loops(point, day):                # the system's, where it serves the place
+        for where in self.water_loops(point, day, observation.at):    # the system's, where it serves the place
             found = self.salinity.latest(place_key(where), observation.at, fresh)
             if found is not None and self.salinity.fresh(found, observation.at):
                 return SalinityFound(found.value, freshness.fresh_until(parameters.SALINITY, found.at, found.fresh_for))
@@ -1737,7 +1972,7 @@ class Context:
         if salinity is None:
             return refused('salinity')
         temperature = sensed.get(parameters.TEMPERATURE)
-        origin = self.scale_origin_at(observation.point)
+        origin = self.scale_origin_at(observation.point, self._day_of(observation))
         found = ph_on_nbs(ph.as_measured, ph.scale, temperature, salinity, origin)
         if found.value is None:
             return refused(found.refused, found.error)
@@ -1801,19 +2036,22 @@ class Context:
         basis = observation.basis.get(parameters.TEMPERATURE)
         return basis.value if basis is not None else None
 
-    def scale_origin_at(self, place):
-        """`scale_origin` of the units the place's water concerns, with their water read with the Context."""
-        key = place_key(place)
-        served = self.served.get(key)
+    def scale_origin_at(self, place, day=None):
+        """`scale_origin` of the units the place's water concerned on `day` (None: the read's moment), with their water
+        read with the Context."""
+        served = self.served_on(place, day)
         if served is None:
             return scale_origin(Context._served([place])[place.pk])
-        return scale_origin(served, self._waters.get(key))
+        return scale_origin(served, self._water_or_none(place, day))
 
-    def assumed_salinity_at(self, place):
-        """`assumed_salinity` of the units the place's water concerns (`served`), with their waters read with the
-        Context (`one_waters`)."""
-        key = place_key(place)
-        return assumed_salinity(self.served[key], self._waters.get(key))
+    def assumed_salinity_at(self, place, day=None):
+        """`assumed_salinity` of the units the place's water concerned on `day` (`served_on`), with their waters read with
+        the Context (`one_waters`)."""
+        return assumed_salinity(self.served_on(place, day), self._water_or_none(place, day))
+
+    def _water_or_none(self, place, day):
+        """`water_on`; None where the Context read no waters (`limits_of`): the one who asks reads them."""
+        return self.water_on(place, day) if place_key(place) in self._waters else None
 
     @staticmethod
     def _salinity_missing():
@@ -1835,15 +2073,14 @@ class Context:
         (a look-back asks it for every sample)."""
         key = place_key(place)
         if (key, day) not in self._refusals:
-            water = self._waters.get(key, ())
-            salted = [unit.code for unit in water if salt_added([unit])]
-            systems = {getattr(unit, 'system_id', None) for unit in water} & set(self._systems)
+            salted = [unit.code for unit in self.water_on(place, day) if salt_added([unit])]
+            systems, served = set(self.systems_on(place, day)) & set(self._systems), self.served_on(place, day) or ()
             unsalted = ([unit.code for unit in self.unsalted_beside(place, day)]
-                        if salt_added(self.served.get(key, ())) and any(
+                        if salt_added(served) and any(
                             self._systems[system_id].salinity_serves_all for system_id in systems) else [])
             # Salt counted in a unit with none added only because its system's water flow is not stated (review 6, N5).
             unstated = []
-            if salted and not salt_added(self.served.get(key, ())):
+            if salted and not salt_added(served):
                 unstated = [self._systems[system_id].code for system_id in sorted(systems, key=str)
                             if self._systems[system_id].water_flow_unstated]
             self._refusals[key, day] = str(messages.salinity_not_assumed(
@@ -2403,7 +2640,7 @@ class Context:
                 pass                    # said as worked out from the conductivity (`_salinity_said`)
             elif salinity.source != BasisSource.FRESH_WATER:
                 said.append(_('The salinity is %(source)s.') % {'source': salinity.said(observation.point)})
-            elif self.assumed_salinity_at(observation.point) == salinity.value:
+            elif self.assumed_salinity_at(observation.point, self._day_of(observation)) == salinity.value:
                 said.append(_('The salinity is fresh water’s.'))
         return said
 
@@ -2734,6 +2971,7 @@ class Places:
     for_unit: bool = False          # the point stands for its unit: its middle, or its anchor without one (`anchors`)
     place: object = None            # the point, or the unit read without a point, it is the Places of
     system_id: object = None        # the system its system tier is of
+    system_owner: object = None     # that System
     # Whether its system tier's salinity serves it (`Context.salinity_serves`, set by `Context.flag_places`): never,
     # until the Context says so (review 5 of water-owner-keys, R5-1).
     system_salinity: bool = False
@@ -2746,18 +2984,21 @@ def _observed(point, origin=None):
 
 
 def _own_water_order(point):
-    """The order a unit's own-water points count in: the middle first, then the others by kind and name."""
-    return point.kind != PointKind.MIDDLE, list(PointKind.values).index(point.kind), point.name
+    """The order a unit's own-water points count in: the active ones before those made inactive since (`own_water`,
+    `since`), the middle first, then the others by kind and name."""
+    return not point.is_active, point.kind != PointKind.MIDDLE, list(PointKind.values).index(point.kind), point.name
 
 
-def own_water(unit_ids):
+def own_water(unit_ids, since=None):
     """{unit id: [SamplingPoint]}: the units' active points of their own water (the middle point and OWN_WATER_KINDS: never
     an inlet), in the order they count (`_own_water_order`: the middle first). One query; every unit asked is in it.
     What `anchors` and a point's `Places` are worked out from: a reader that has it hands it on (`latest(own=...)`), so
-    one request reads it once."""
+    one request reads it once. With `since`, for a read of days gone by, the points made inactive after it too, behind
+    the active ones (`points_then`): a replaced middle point's samples are the unit's own still, and the active one stands
+    for the unit."""
     found = {unit_id: [] for unit_id in unit_ids}
     if found:
-        for point in sorted(SamplingPoint.objects.filter(unit__in=list(found), is_active=True)
+        for point in sorted(SamplingPoint.objects.filter(points_then(since), unit__in=list(found))
                             .filter(Q(kind=PointKind.MIDDLE) | Q(kind__in=OWN_WATER_KINDS)).with_owners(),
                             key=_own_water_order):
             found[point.unit_id].append(point)
@@ -2774,15 +3015,20 @@ def anchors(units, own=None):
     return {unit.pk: own[unit.pk][0] for unit in units if own.get(unit.pk)}
 
 
-def _places(points, own, units=()):
+def _places(points, own, units=(), at=None):
     """{point id: Places} of the points given, from their units' `own_water` (`own`, read once by its one caller,
     `reading_places`), one query for their loops. A point stands for its unit (`for_unit`) when it is the unit's middle
     point, or, for a unit without one, the unit's anchor (`anchors`): it then reads the unit's tiers (`tiers`, the one
-    resolver of owner rule A9), its own-water points and its system's."""
+    resolver of owner rule A9; `at` a past moment, those of then: `tiers_over`), its own-water points and its
+    system's."""
+    def tiers_of(units, own):
+        if at is None:
+            return tiers(units, nested=False, own=own, sites=False)
+        return {pk: found.at(at) for pk, found in tiers_over(units, at, nested=False, own=own, sites=False).items()}
     unit_ids = {point.unit_id for point in points if point.unit_id}
     standing = {unit_id: own[unit_id][0].pk for unit_id in unit_ids if own[unit_id]}
     unit_points = [point for point in points if point.unit_id and standing.get(point.unit_id) == point.pk]
-    unit_tiers = tiers([point.unit for point in unit_points], nested=False, own=own, sites=False) if unit_points else {}
+    unit_tiers = tiers_of([point.unit for point in unit_points], own) if unit_points else {}
     found = {}
     for point in points:
         if point not in unit_points:
@@ -2793,7 +3039,7 @@ def _places(points, own, units=()):
     # `place_key` (UNIT, its id: never a point's key), the system's sensors observed at the unit where the system has no loop point.
     units = list(units)
     if units:
-        bare_tiers = tiers(units, nested=False, own={unit.pk: [] for unit in units}, sites=False)
+        bare_tiers = tiers_of(units, {unit.pk: [] for unit in units})
         for unit in units:
             found[place_key(unit)] = _places_of_tiers(bare_tiers[unit.pk], unit)
     return found
@@ -2809,13 +3055,17 @@ def _places_of_tiers(unit_tiers, standing):
             places.own = list(tier.points)
             places.own_targets = [target for each in tier.points for target in _observed(each)]
         elif tier.points:
-            places.system = [tier.points[0]]
-            places.system_targets = _observed(tier.points[0], Origin.SYSTEM_SENSOR)
-            places.system_id = tier.owner.pk
+            places.system = list(tier.points)
+            seen = {}                       # each target once, observed at the first point that names it
+            for each in tier.points:
+                for target in _observed(each, Origin.SYSTEM_SENSOR):
+                    seen.setdefault(target[0], target)
+            places.system_targets = list(seen.values())
+            places.system_id, places.system_owner = tier.owner.pk, tier.owner
             break
         else:
             places.system_targets = [((sources.SYSTEM, tier.owner.pk), Origin.SYSTEM_SENSOR, standing)]
-            places.system_id = tier.owner.pk
+            places.system_id, places.system_owner = tier.owner.pk, tier.owner
             break
     return places
 
@@ -2844,8 +3094,8 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
     # (their clocks and systems with them, whatever the caller read: one query for all of them)
     units = list(Tank.objects.filter(pk__in=[unit.pk for unit in units])
                  .select_related('production_department__site', 'system')) if units else []
-    places, standing, everything = reading_places(points, own, units)
-    context = Context(everything, since, units, again=again)
+    places, standing, everything = reading_places(points, own, units, at)
+    context = Context(everything, since, units, again=again, at=at)
     context.flag_places(places, moment)
     # Every point's worked-out values, looked back at in batches for the judge (Context.prefetch_newest_worked).
     context.until = at
@@ -2985,8 +3235,10 @@ def latest(points, now=None, at=None, own=None, units=(), again=True):
 
 def _system_place(where, unit):
     """How a unit without a point names the place its water is read at: its system's loop point, else its system;
-    None for a unit in no system (it is read nowhere)."""
-    return where.system[0] if where.system else unit.system
+    None for a unit in no system (it is read nowhere). In a read of a past moment, the system it was in then."""
+    if where.system:
+        return where.system[0]
+    return unit.system if unit.system_id == where.system_id else where.system_owner
 
 
 def unanchored(units, anchored):
@@ -3031,7 +3283,7 @@ def oxygen_basis(rows, moment):
     water = latest(points, at=min(elapsed.shifted(moment, freshness.tolerance()), timezone.now()), again=False)
     # (A system's salinity the read's one rule does not give the point never reaches `latest`'s values:
     # `Context.salinity_serves`, `_tier_inputs`; so it never becomes a stored basis: review 5 of water-owner-keys, R5-1.)
-    context = Context(points, elapsed.shifted(moment, -WINDOW))
+    context = Context(points, elapsed.shifted(moment, -WINDOW), at=moment)
     found, missing = defaultdict(dict), defaultdict(list)
     for index, codes in wanted.items():
         point, values = rows[index]
@@ -3287,7 +3539,7 @@ def late_results_of(samples):
     now = timezone.now()
     points = list({sample.point_id: sample.point for sample in samples}.values())
     places, standing, everything = reading_places(points)
-    context = Context(everything, now - WINDOW)
+    context = Context(everything, now - WINDOW, past=True)
     context.flag_places(places, now)
     context.prefetch_newest_worked(everything, late=False)
     live = live_worked_at(points, places, standing, context, now, newest_manuals(everything, now - WINDOW, None, context))
@@ -3330,7 +3582,7 @@ def entered_late(verdicts):
     return found
 
 
-def reading_places(points, own=None, units=()):
+def reading_places(points, own=None, units=(), at=None):
     """(places, standing, everything): THE one way a read of water builds what it reads, for `latest` and for
     `late_results_of` (review 11, N1). `places`: {id: Places} of the points (and `units`) given and of the standing
     point of each unit one of them is an own-water point of (`anchors`: its middle, else its first own-water point),
@@ -3340,11 +3592,11 @@ def reading_places(points, own=None, units=()):
     worked-out NH₃ and NH₄ follow that place; their own TAN, pH, temperature and their samples' worked-out values stay
     their own); `everything`: every point of every place, the given ones first, what a Context of the read is built
     over. `own` is read here once when the caller did not hand in the units' `own_water` (`_places` takes it as
-    given)."""
+    given). `at`: a past moment, the places as they were then (`_places`)."""
     points = list(points)
     unit_ids = {point.unit_id for point in points if point.unit_id}
     if own is None or not unit_ids <= set(own):
-        own = own_water(unit_ids)
+        own = own_water(unit_ids, since=at)
     stands = anchors([point.unit for point in points if point.unit_id], own)
     standing = {point.pk: stands[point.unit_id] for point in points
                 if point.unit_id in stands and stands[point.unit_id].pk != point.pk
@@ -3352,7 +3604,7 @@ def reading_places(points, own=None, units=()):
     read = {point.pk: point for point in points}
     for anchor in standing.values():
         read.setdefault(anchor.pk, anchor)
-    places = _places(list(read.values()), own, units)
+    places = _places(list(read.values()), own, units, at)
     everything = dict(read)
     for each in places.values():
         everything.update({point.pk: point for point in (*each.own, *each.system) if point.pk not in everything})
@@ -3533,38 +3785,42 @@ def _tier_inputs(where, answer, manual):
     return _live(where.own_targets, answer), [manual(each) for each in where.own], system_live, system_manual
 
 
-def system_salinity_rule(unit):
+def system_salinity_rule(unit, since=None):
     """moment -> whether the salinity of a unit's system tier serves it on that moment's day (`Context.salinity_serves`,
     counted on that day: review 6, R6-2), read once for a whole range (one Context, a constant few queries whatever the
     frames: N4): what the replay and the trail ask of the system tier (sensors/read.py, sensors/trail.py; review 5,
-    R5-1). Never for any other target (it has no system tier)."""
-    if not isinstance(unit, Tank) or not unit.system_id:
+    R5-1). Never for any other target (it has no system tier). `since`: the first moment it will be asked for."""
+    if not isinstance(unit, Tank):
         return lambda moment: False
-    context = Context([], timezone.now() - WINDOW, units=[unit])
-    answers = {}
-
-    def serves(moment):
-        day = local_time(moment, unit).date()
-        if day not in answers:
-            answers[day] = context.salinity_serves(unit, unit.system_id, day)
-        return answers[day]
-    return serves
+    return system_salinity_rules([unit], since)[unit.pk]
 
 
-def system_salinity_rules(units):
+def system_salinity_rules(units, since=None):
     """{unit id: moment -> whether its system tier's salinity serves it that moment's day} of many units at once (one
-    Context for all: a constant few queries however many: the alarm's probe history, review 12, R12-1); a unit with no
-    system: never."""
-    units = [unit for unit in units if isinstance(unit, Tank) and unit.system_id]
-    context = Context([], timezone.now() - WINDOW, units=units) if units else None
+    Context for all: a constant few queries however many: the alarm's probe history, review 12, R12-1), by the system
+    the unit was in at the moment (FAC-1); a unit in no system then: never. `since`: the first moment they will be
+    asked for (None: now's)."""
+    units = [unit for unit in units if isinstance(unit, Tank)]
+    if not units:
+        return {}
+    since = since or timezone.now()
+    # what each was in, read only where something changed since: the systems of now, else
+    stays = (loops.stays_of(Tank, [unit.pk for unit in units], since)
+             if loops.changed_since([unit.pk for unit in units], since)
+             else {unit.pk: [loops.Stay(None, None, unit.system_id)] for unit in units})
+    context = (Context([], since - WINDOW, units=units, past=True)
+               if any(stay.within for found in stays.values() for stay in found) else None)
     answers = {}
 
     def rule_of(unit):
         def serves(moment):
+            system_id = next((stay.within for stay in stays[unit.pk] if stay.holds(moment)), None)
+            if system_id is None:
+                return False
             day = local_time(moment, unit).date()
-            if (unit.pk, day) not in answers:
-                answers[unit.pk, day] = context.salinity_serves(unit, unit.system_id, day)
-            return answers[unit.pk, day]
+            if (unit.pk, system_id, day) not in answers:
+                answers[unit.pk, system_id, day] = context.salinity_serves(unit, system_id, day)
+            return answers[unit.pk, system_id, day]
         return serves
     return {unit.pk: rule_of(unit) for unit in units}
 
@@ -3572,7 +3828,7 @@ def system_salinity_rules(units):
 def system_salinity_serves(unit, moment=None):
     """Whether the salinity of a unit's system tier serves it on the day of `moment` (None: now): `system_salinity_rule`
     asked once."""
-    return system_salinity_rule(unit)(moment or timezone.now())
+    return system_salinity_rule(unit, moment)(moment or timezone.now())
 
 
 def _at_moment(where, moment):
@@ -3800,7 +4056,7 @@ def history(samples):
     if not samples:
         return []
     points = list({sample.point_id: sample.point for sample in samples}.values())
-    context = Context(points, min(sample.measured_at for sample in samples))
+    context = Context(points, min(sample.measured_at for sample in samples), past=True)
     context.trace(samples)
     rows = []
     for sample in samples:

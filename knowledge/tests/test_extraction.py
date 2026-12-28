@@ -62,3 +62,13 @@ class ReadPdfTests(SimpleTestCase):
         self.assertEqual(clean('eﬃciency of CO₂ stripping\x00\x07'), 'efficiency of CO2 stripping')
         self.assertEqual(clean('line one\nline two\ttab\fpage'), 'line one\nline two\ttab\fpage')
         self.assertEqual(clean(None), '')
+
+    def test_a_raised_digit_and_a_fraction_stay_what_they_are(self):
+        """COM-C2: 10⁶ was kept as 106, and 1½ as 11⁄2; the chemistry's lowered digits read the same."""
+        self.assertEqual(clean('10⁶ cells mL⁻¹, 1½ m³'), '10⁶ cells mL⁻¹, 1½ m³')
+        self.assertEqual(clean('NH₄⁺ in H₂O'), 'NH4⁺ in H2O')
+
+    def test_half_a_character_of_a_broken_font_map_is_left_out(self):
+        """COM-7: it was a server error when the page was saved: no text can hold it."""
+        self.assertEqual(clean('salt\ud83d water\udc00'), 'salt water')
+        self.assertEqual(clean('\ud83d\udc1f fish'), '\U0001f41f fish')

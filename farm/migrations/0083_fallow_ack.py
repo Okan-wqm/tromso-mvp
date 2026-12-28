@@ -10,7 +10,7 @@ CHECK = models.CheckConstraint(
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0081_sea_unit_count_said'),
+        ('farm', '0082_sea_unit_count_said'),
     ]
 
     operations = [

@@ -18,6 +18,7 @@ from ..models.tank import (
     KIND_FIELDS, LIMITS, LINER_THICKNESS, LINERS, OFFERED, REQUIRED, SHAPE_MEASURES, VOLUME_FIELDS, Kind, Liner,
     PondType, Shape, described_by,
 )
+from .loop import CORRECTED, MOVED_AT, MovesLoop, corrected_field, moved_at_field
 
 DIMENSIONS = 'dimensions'   # the inner tab with the kind's own fields
 CAPACITY = 'capacity'
@@ -79,7 +80,7 @@ def output(label):
     return forms.CharField(label=label, required=False, disabled=True, widget=Output)
 
 
-class TankForm(CodedFormMixin, TabbedForm):
+class TankForm(MovesLoop, CodedFormMixin, TabbedForm):
     """The unit dialog. The kind decides the fields of the Dimensions tab, and so do the shape (a tank's
     or a cage's), the pond type and the cage type: changing one renders the form again with what was
     entered (TabbedForm.refresh_on). Each field gets the bounds of the chosen kind (models.tank.LIMITS).
@@ -89,7 +90,7 @@ class TankForm(CodedFormMixin, TabbedForm):
     tabs = [
         ('general', _('General'), ['name', 'code', 'kind', 'status', 'status_changed_at', 'status_reason',
                                    'water_type', 'water_origin', 'regulatory_unit_id']),
-        ('location', _('Location'), ['production_department', 'system']),
+        ('location', _('Location'), ['production_department', 'system', MOVED_AT, CORRECTED]),
         # Filled per form with the fields of the chosen kind.
         (DIMENSIONS, _('Dimensions'), []),
         (CAPACITY, _('Capacity'), ['max_density_kg_m3', Fieldset(
@@ -100,7 +101,9 @@ class TankForm(CodedFormMixin, TabbedForm):
     ]
     fixed_after_creation = ('kind',)
     refresh_on = ('kind', 'shape', 'pond_type', 'cage_type')
+    loop_link = 'system'
 
+    loop_moved_at, loop_corrected = moved_at_field(), corrected_field()
     status_changed_at = output(_('Status since'))
     volume_m3 = output(_('Volume (m³)'))
     water_volume_m3 = output(_('Water volume (m³)'))
@@ -181,11 +184,17 @@ class TankForm(CodedFormMixin, TabbedForm):
         system_field.queryset = systems
         # The system it is in may be one the person is not shown (a trial books it): the form says so and keeps it
         # (`clean`); "Not in a system" was sent back as an empty choice and taken the tank out of it.
-        self.system_kept = unit.system_id is not None and bool(sealing.hidden_among(System, [unit.system_id]))
+        self.system_kept = self.loop_hidden()
         system_field.empty_label = _('In a system not shown to you') if self.system_kept else _('Not in a system')
         DependentSelect.apply(system_field, 'production_department', {
             str(system.pk): [str(system.production_department_id)] if system.production_department_id
             else on_site.get(system.site_id, []) for system in systems})
+
+    def loop_hidden(self):
+        return self.instance.system_id is not None and bool(sealing.hidden_among(System, [self.instance.system_id]))
+
+    def loop_site(self):
+        return self.instance.production_department.site
 
     def clean(self):
         cleaned = super().clean()

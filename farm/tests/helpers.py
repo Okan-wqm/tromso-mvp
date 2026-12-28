@@ -156,6 +156,21 @@ def point_of(owner, kind='middle'):
 LIVE_ON_A_SITE = 'chk_production_departments_live_on_a_site'
 
 
+def always_in(system, *units):
+    """Puts the units in the system as though they had been in it since always (farm/loops.py): a link written straight, or
+    a unit's edit page, is a move now, and the days before it keep the water they had."""
+    from core import sealing
+    from farm import withdrawal_gate
+    from farm.models import Tank, UnitSystemPeriod
+    ids = [unit.pk for unit in units]
+    with withdrawal_gate.opened('test fixture: units in their system since always'), sealing.system('test fixture'):
+        UnitSystemPeriod.objects.filter(unit__in=ids, valid_to__isnull=False).delete()
+        UnitSystemPeriod.objects.filter(unit__in=ids).update(system=system, valid_from=None)
+        Tank.all_objects.filter(pk__in=ids).update(system=system)
+    for unit in units:
+        unit.system = system
+
+
 def leave_without_site(department):
     """Makes `department` one of the rows a deleted site left without a site before the database held that a live
     production department is on a site: the check is put back NOT VALID, as on a database that had such rows (farm

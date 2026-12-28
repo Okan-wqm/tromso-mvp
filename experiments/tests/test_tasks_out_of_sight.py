@@ -1,0 +1,205 @@
+"""The tasks at a place where confidential work is done, and the people they are for who do not see it: said to who gives the
+task and to who books the unit, logged, never blocked (12b-G7); a recurring task whose task was moved to such a place is
+planned again without a server error (12b-G11)."""
+import html
+from datetime import timedelta
+
+from django.test import TestCase
+from django.urls import reverse
+
+from core import audit, sealing
+from core.models import AuditLog
+from farm.tests.helpers import role
+from tasks import places, read
+from tasks.models import Task, TaskSeries
+from tasks.tests import SUPERVISOR, form_data
+from tasks.tests.test_series import series_data
+
+from ..models import Experiment, ExperimentGroup, Member, Replicate, ReplicateUnit
+from . import world
+
+LIST = reverse('tasks:taskseries_list')
+
+
+class SealedPlaceTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls, mixed=False)
+        for user in (cls.staff, cls.lead):
+            user.groups.add(role('task planner', *SUPERVISOR))
+        cls.sealed_tank = cls.sealed_tanks[2]
+
+    def said(self, response):
+        return html.unescape(response.content.decode())
+
+    def save(self, user, url, data):
+        self.client.force_login(user)
+        response = self.client.post(url, data, follow=True)
+        self.assertNotIn('form', response.context, 'the save was refused')
+        return self.said(response)
+
+    def add_series(self, user, place, people, title='Oxygen round'):
+        page = self.save(user, reverse('tasks:taskseries_create'), series_data(
+            place, title=title, starts_on=self.today.isoformat(), assignees=[each.pk for each in people]))
+        with sealing.system('the test reads what was stored'):
+            return page, TaskSeries.objects.get(title=title)
+
+    def logged(self, record):
+        with sealing.system('the test reads the log'):
+            return [entry.changes['Do not see it'] for entry in AuditLog.objects.filter(
+                entity_id=str(record.pk), changes__has_key='Do not see it')]
+
+
+class GivenToSomeoneWhoDoesNotSeeItTests(SealedPlaceTestCase):
+    SAID = 'Confidential work is done at this place, and these people do not see it: staff.'
+
+    def test_who_gives_a_recurring_task_is_told_and_the_list_says_it(self):
+        page, series = self.add_series(self.lead, self.sealed_tank, [self.staff, self.lead])
+        self.assertIn(self.SAID, page)
+        self.assertEqual(self.logged(series), [[None, 'staff']])
+        for look in ('classic', 'next'):
+            listed = self.said(self.client.get(f'{LIST}?ui={look}'))
+            self.assertIn('Do not see this place, confidential work is done there: staff', listed)
+            self.assertNotIn('Nobody', listed)
+        page, _alone = self.add_series(self.lead, self.sealed_tank, [self.staff], title='Night round')
+        for look in ('classic', 'next'):
+            self.assertIn('Nobody', self.said(self.client.get(f'{LIST}?ui={look}')))
+
+    def test_who_gives_a_task_is_told_and_its_drawer_says_it(self):
+        page = self.save(self.lead, reverse('tasks:task_create'), form_data(
+            site=places.site_key(self.sealed_tank), location=places.token(self.sealed_tank), title='Net check',
+            due_date=self.today.isoformat(), assignees=[self.staff.pk]))
+        self.assertIn(self.SAID, page)
+        with sealing.system('the test reads what was stored'):
+            task = Task.objects.get(title='Net check')
+        self.assertEqual(self.logged(task), [[None, 'staff']])
+        for look in ('classic', 'next'):
+            drawer = self.said(self.client.get(f'{reverse("tasks:task_list")}?task={task.pk}&ui={look}'))
+            self.assertIn('Do not see this place, confidential work is done there: staff', drawer)
+
+    def test_nothing_is_said_where_everyone_sees_the_task(self):
+        page, series = self.add_series(self.lead, self.open_tank, [self.staff])
+        self.assertNotIn('Confidential work', page)
+        page, sealed = self.add_series(self.lead, self.sealed_tank, [self.lead], title='Night round')
+        self.assertNotIn('Confidential work', page)
+        self.assertEqual(self.logged(series) + self.logged(sealed), [])
+        self.assertNotIn('confidential', self.said(self.client.get(LIST)))
+
+    def test_who_does_not_see_the_place_is_told_nothing_of_it(self):
+        """A routine of the staff at an open unit; the unit is booked meanwhile: their own edit page is gone, and the list
+        they read holds no word of it."""
+        _page, series = self.add_series(self.lead, self.sealed_tank, [self.staff])
+        self.client.force_login(self.staff)
+        listed = self.said(self.client.get(LIST))
+        self.assertNotIn('Oxygen round', listed)
+        self.assertNotIn('onfidential', listed)
+
+
+class BookedTestCase(SealedPlaceTestCase):
+    """An ordinary unit, which the lead then books for a confidential trial."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.trial = Experiment.objects.create(
+            code='E-2000-001', name='Diet', site=cls.site, species=cls.salmon, duration_days=20, starts_on=cls.today,
+            hypothesis='h', primary_endpoint='bfcr', allocation_method='manual', allocation_note='Free tanks')
+        Member.objects.create(experiment=cls.trial, user=cls.lead, role='lead')
+        cls.slot = Replicate.objects.create(group=ExperimentGroup.objects.create(experiment=cls.trial, name='A'), number=1)
+
+    def book(self, user=None):
+        return self.save(user or self.lead, reverse('experiments:experiment_places', args=[self.trial.pk]), {
+            'version': str(self.trial.version), 'seed': '1', 'note': 'as planned', 'action': 'save',
+            'places-TOTAL_FORMS': '1', 'places-INITIAL_FORMS': '1', 'places-MIN_NUM_FORMS': '0', 'places-MAX_NUM_FORMS': '1000',
+            'places-0-replicate': str(self.slot.pk), 'places-0-tanks': [str(self.open_tank.pk)], 'places-0-system': '',
+            'places-0-first': '', 'places-0-last': ''})
+
+
+class BookedUnderARoutineTests(BookedTestCase):
+    """The staff's own routine at the unit."""
+
+    def test_who_books_the_unit_is_told_whose_routine_stops(self):
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        self.client.force_login(self.staff)
+        self.assertIn('Oxygen round', self.said(self.client.get(LIST)))
+        page = self.book()
+        self.assertTrue(ReplicateUnit.objects.filter(replicate=self.slot, unit=self.open_tank).exists())
+        self.assertIn('are for people who do not see them: Oxygen round (staff).', page)
+        self.assertEqual(self.logged(series), [[None, 'staff']])
+        self.client.force_login(self.staff)
+        self.assertNotIn('Oxygen round', self.said(self.client.get(LIST)))        # why it has to be said
+
+    def test_who_may_not_read_tasks_is_told_that_there_are_some_not_which(self):
+        self.add_series(self.staff, self.open_tank, [self.staff])
+        lead = world.person('lead2', *world.EXPERIMENT_RIGHTS, 'farm.view_tank', 'farm.view_system')
+        Member.objects.filter(experiment=self.trial).update(user=lead)
+        page = self.book(lead)
+        self.assertIn('There are tasks at the places of this experiment for people who do not see them', page)
+        self.assertNotIn('Oxygen round', page)
+
+    def test_nothing_is_said_when_nobody_loses_a_task(self):
+        self.add_series(self.lead, self.open_tank, [self.lead])
+        self.assertNotIn('people who do not see them', self.book())
+
+
+class LogOfAWithdrawnPlanTests(BookedTestCase):
+    """12b-G12: the entries that made the planned tasks were written before the booking; once the plan is withdrawn no row was
+    left to hide them, and the log showed who does what in the trial's tank on which day."""
+
+    def read_by(self, user):
+        with world.as_person(user):
+            return [entry.action for entry in audit.readable(user).filter(entity_type='task', entity_label='Oxygen round')]
+
+    def pause(self, user, series):
+        with sealing.system('the test reads the version'):
+            version = TaskSeries.objects.get(pk=series.pk).version
+        self.save(user, reverse('tasks:taskseries_edit', args=[series.pk]), series_data(
+            self.open_tank, title='Oxygen round', starts_on=self.today.isoformat(), assignees=[self.staff.pk], is_active='',
+            version=str(version)))
+        with sealing.system('the test reads what was stored'):
+            self.assertFalse(Task.all_objects.filter(series=series, occurrence_date__gt=self.today).exists())
+
+    def test_the_log_of_a_plan_withdrawn_inside_a_trial_goes_with_it(self):
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        self.assertEqual(self.read_by(self.researcher), ['create'] * 15)
+        self.book()
+        self.assertEqual(self.read_by(self.researcher), [])
+        self.pause(self.lead, series)
+        self.assertEqual(self.read_by(self.researcher), [])
+        self.assertEqual(sorted(self.read_by(self.lead)), ['create'] * 15 + ['delete'] * 15)
+
+    def test_the_log_of_a_plan_withdrawn_where_everyone_sees_it_stays(self):
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        self.pause(self.staff, series)
+        self.assertEqual(sorted(self.read_by(self.researcher)), ['create'] * 15 + ['delete'] * 15)
+
+
+class PlannedAgainTests(SealedPlaceTestCase):
+    def test_a_day_whose_task_was_moved_out_of_sight_is_not_made_again(self):
+        """12b-G11: the staff renames the routine after the lead moved one of its tasks into the trial: a server error."""
+        _page, series = self.add_series(self.staff, self.open_tank, [self.staff])
+        moved = Task.objects.get(series=series, occurrence_date=self.today + timedelta(days=2))
+        self.save(self.lead, reverse('tasks:task_edit', args=[moved.pk]), form_data(
+            title=moved.title, category='other', site=places.site_key(self.sealed_tank),
+            location=places.token(self.sealed_tank), due_date=moved.due_date.isoformat(), assignees=[self.lead.pk],
+            version=str(moved.version)))
+        page = self.save(self.staff, reverse('tasks:taskseries_edit', args=[series.pk]), series_data(
+            self.open_tank, title='Oxygen round, twice', starts_on=self.today.isoformat(), assignees=[self.staff.pk],
+            version=str(series.version)))
+        self.assertIn('Oxygen round, twice', page)
+        self.assertNotIn('XQZ', page)
+        with sealing.system('the test reads what was stored'):
+            days = list(Task.all_objects.filter(series=series).values_list('occurrence_date', flat=True))
+        self.assertEqual(len(days), len(set(days)))
+        self.assertEqual(len(days), 15)
+
+
+class ReachingTests(SealedPlaceTestCase):
+    def test_records_everyone_sees_cost_no_question_per_person(self):
+        for number in range(3):
+            self.add_series(self.staff, self.open_tank, [self.staff, self.lead], title=f'Round {number}')
+        series = list(TaskSeries.objects.prefetch_related('assignees'))
+        with self.assertNumQueries(2):
+            found = read.reaching(series)
+        self.assertEqual({(len(each.seen_by), len(each.lost), len(each.blind)) for each in found.values()}, {(2, 0, 0)})

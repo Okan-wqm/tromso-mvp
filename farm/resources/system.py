@@ -3,10 +3,11 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _, ngettext
 
-from core import listprops as L
+from core import audit, listprops as L
 from core.crud import NONE, Resource, filter_by
 
 from ..forms import SystemForm
+from ..forms.loop import said
 from ..models import ProductionDepartment, Site, System
 from ..stock import loops
 from ..templatetags.stock import percent
@@ -50,6 +51,12 @@ class SystemResource(Resource):
         """A new system starts with its loop point (farm/water/points.py), logged with it."""
         if created:
             points.create_defaults(request.user, system)
+
+    @classmethod
+    def snapshot(cls, system):
+        """The columns the form saves under their model labels and, with another parent, how it was entered (`said`: no
+        columns, so the default's fields of the tabs would not do)."""
+        return {**audit.snapshot(system, SystemForm.Meta.fields), **said(system, system.site)}
 
     @classmethod
     def filter_list(cls, request, objects):

@@ -28,13 +28,17 @@ STOCK_DIALOGS = (stock_forms.MortalityForm, stock_forms.CullForm, stock_forms.We
                  stock_forms.InputLineForm)
 STOCK_WRITE = (stock.stock_input, stock.record_operation)
 
+# How a changed system or parent was entered (farm/forms/loop.py): asked on the form, kept as the periods.
+MOVED = {'loop_moved_at': 'when a changed system or parent took effect: written to the periods (farm/loops.py)',
+         'loop_corrected': 'a changed system or parent was entered wrongly: written to the periods (farm/loops.py)'}
+
 SCREENS = {
     'SiteContact': Screen(
         unread={'is_primary': elsewhere('the contacts stand in this order, the primary one first (farm/models/contact.py)')},
     ),
     'Species': Screen(
-        unread={name: given('XCK-3: stocking will ask whether the species lives in the unit’s water')
-                for name in ('freshwater', 'brackish', 'saltwater')},
+        unread={'brackish': elsewhere('whether the species lives in a unit’s water reads it by the water’s name '
+                                      '(Species.lives_in)')},
     ),
     'Feed': Screen(
         unread={name: information('the feed’s analysis from its label: no ration and no growth figure uses it')
@@ -59,7 +63,8 @@ SCREENS = {
         unread={name: given('XCK-13: shown on the read page; the unit’s form will say that it is information only')
                 for name in ('material', 'water_source', 'liner_type', 'liner_thickness_mm', 'frame_type',
                              'net_material', 'mesh_size_mm', 'installation_date')},
-        extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions'}),
+        extra_fields={'freeboard': 'shown, never typed: calculated from the dimensions', **MOVED}),
+    'System': Screen(extra_fields=MOVED),
     'SamplingPoint': Screen(extra_fields={'owner_type': 'says which of unit, system or equipment owns the point'}),
     'HandlingRule': Screen(extra_fields={
         'fasting_amount': 'typed with its unit and stored as hours (min_fasting_hours)',
@@ -86,10 +91,6 @@ SCREENS = {
 
     # --- the stock: one write path (farm/stock/services.py), shown on Production units ---
     'Batch': Screen(
-        unread={name: given('XCK-6: the dialog Batch details will show and correct it')
-                for name in ('supplier', 'strain', 'supplier_batch_ref')},
-        unseen={name: given('XCK-6: the dialog Batch details will show and correct it')
-                for name in ('supplier', 'strain', 'supplier_batch_ref')},
         create=(stock.stock_input, opening.opening_balance_create),
         edit=(stock.batch_details,),
         delete=(stock.void_operation,),
@@ -119,8 +120,6 @@ SCREENS = {
     'WaterFreshness': Screen(create=no('migration 0037 makes one row per water parameter'),
                              delete=no('there is always one row per water parameter (the database refuses a delete)')),
     'StockOperation': Screen(
-        unseen={name: given('XCK-7: the page Warnings gone past will show it')
-                for name in ('over_capacity_ack', 'size_mix_ack')},
         create=STOCK_WRITE,
         edit=no(LEDGER),
         delete=(stock.void_operation,),
@@ -227,6 +226,24 @@ SCREENS = {
         note='One closed day of one temperature probe at one place: what the degree-days read of the sensors.',
         columns={'*': computed('what the probe\'s good readings of the day gave when it was closed, and the hours and '
                                'the hold it was closed with')},
+    ),
+    'UnitSystemPeriod': Screen(
+        create=no('never entered on its own: written as a unit gets its system (farm/loops.py, and the database for any '
+                  'other write)'),
+        edit=no('never edited on its own: "It was entered wrongly" on the unit\'s form corrects the last one'),
+        delete=no('never deleted by hand: it is the unit\'s history'),
+        read=gap('no page lists them yet: the unit\'s History says each change of its system'),
+        note='The system a unit was in from when until when: what its water of a past day is read by.',
+        columns={'*': computed('kept with the unit\'s system: "Moved on" on the unit\'s form says from when')},
+    ),
+    'SystemParentPeriod': Screen(
+        create=no('never entered on its own: written as a system gets its parent (farm/loops.py, and the database for '
+                  'any other write)'),
+        edit=no('never edited on its own: "It was entered wrongly" on the system\'s form corrects the last one'),
+        delete=no('never deleted by hand: it is the system\'s history'),
+        read=gap('no page lists them yet: the system\'s History says each change of its parent'),
+        note='The system a system was nested in from when until when: what the water of a past day is read by.',
+        columns={'*': computed('kept with the system\'s parent: "Moved on" on the system\'s form says from when')},
     ),
     'ProbeDayClosing': Screen(
         unread={name: given('XCK-7: the page of the temperature days used for withdrawal will show it')

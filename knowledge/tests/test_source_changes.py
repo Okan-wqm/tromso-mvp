@@ -1,6 +1,7 @@
 """A cited document that becomes another source takes the reviews of its entries back (12b-G10), through the pages, and what
 an entry says of its source is held against the PDF it cites (D4) and the calendar (D5)."""
 import html
+import re
 from datetime import timedelta
 
 from django.db import connection
@@ -34,7 +35,7 @@ class SourceTestCase(EntryTestCase):
         data = document_data(title=document.title, authors=document.authors, year=document.year or '', doi=document.doi,
                              version=document.version)
         response = self.client.post(reverse('knowledge:document_edit', args=[document.pk]), {**data, **overrides}, follow=True)
-        self.assertNotIn('form', response.context, 'the edit was refused')
+        self.assertTrue(response.redirect_chain, 'the edit was refused')
         return html.unescape(response.content.decode())
 
 
@@ -103,7 +104,7 @@ class ReviewUndoneTests(SourceTestCase):
         refused = self.client.post(url, read, follow=True)
         self.assertContains(refused, 'Someone changed the document this entry cites while you were reading it.')
         self.assertEqual(stored(entry, 'status'), ('draft',))
-        read['source_version'] = str(Document.objects.get().version)
+        read['source_version'] = str(Document.objects.get(pk=self.document.pk).version)
         self.client.post(url, read)
         self.assertEqual(stored(entry, 'status'), ('reviewed',))
 
@@ -113,9 +114,9 @@ class ReviewUndoneTests(SourceTestCase):
         with CaptureQueriesContext(connection) as queries:
             self.edit_document(year='2001')
         locks = [query['sql'] for query in queries if 'FOR UPDATE' in query['sql'] or 'FOR NO KEY UPDATE' in query['sql']]
-        first = [('knowledge_entries' in sql.split('WHERE')[0]) for sql in locks]
-        self.assertTrue(first[0], locks)
-        self.assertIn(False, first)
+        locked = [re.search(r'FOR (?:NO KEY )?UPDATE OF "(\w+)"', sql)[1] for sql in locks]
+        self.assertIn('documents', locked)
+        self.assertEqual(locked[0], 'knowledge_entries')
 
 
 class CheckedAgainstThePdfTests(SourceTestCase):
@@ -127,7 +128,7 @@ class CheckedAgainstThePdfTests(SourceTestCase):
         response = self.client.post(reverse('knowledge:knowledgeentry_create'),
                                     {**{'statement': 'CO2 harms smolt.', 'topics': ['health'], 'source_kind': 'document',
                                         'document': str(self.document.pk)}, **overrides}, follow=True)
-        self.assertNotIn('form', response.context, 'the entry was refused')
+        self.assertTrue(response.redirect_chain, 'the entry was refused')
         return html.unescape(response.content.decode())
 
     def test_a_page_or_a_quote_that_is_not_in_the_pdf_is_said_and_saved(self):

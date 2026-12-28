@@ -37,7 +37,7 @@ class SealedPlaceTestCase(TestCase):
     def save(self, user, url, data):
         self.client.force_login(user)
         response = self.client.post(url, data, follow=True)
-        self.assertNotIn('form', response.context, 'the save was refused')
+        self.assertTrue(response.redirect_chain, 'the save was refused')
         return self.said(response)
 
     def add_series(self, user, place, people, title='Oxygen round'):

@@ -4,14 +4,18 @@ from whom nothing is hidden or, for a farm fact, who holds Oversee. A sealed mod
 farm's pages never load the viewer (the query that reads a person's teams and shares), which only an experiment's own
 pages and the read log ask for. (A figure read as the system, a withdrawal or a stock fold, counts every unit, so its
 queries follow the farm's records, sealed or not: they are not the seal's cost.)"""
+from datetime import timedelta
 from unittest import mock
 
 from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
-from core import sealing
-from farm.models import Tank
+from core import audit, sealing
+from core.models import AuditLog
+from farm import withdrawal_gate
+from farm.models import Tank, WaterMeasurement
 
 from .. import sealing as provider
 from . import world
@@ -134,3 +138,65 @@ class ForgetTests(TestCase):
             except RuntimeError:
                 pass
             self.assertFalse(self.sees())
+
+
+def rows_examined(rows):
+    """The rows the database looked at in its tables to answer the queryset `rows`, those it left out by a condition too,
+    where it may use its indexes (the tables of a test are so small that it would read them whole)."""
+    sql, params = rows.query.sql_with_params()
+    with connection.cursor() as cursor:
+        cursor.execute('SET LOCAL enable_seqscan = off')
+        cursor.execute(f'EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) {sql}', params)
+        (plan,), = cursor.fetchall()
+        cursor.execute('RESET enable_seqscan')
+
+    def looked_at(node):
+        own = sum(node.get(name, 0) for name in ('Actual Rows', 'Rows Removed by Filter', 'Rows Removed by Index Recheck'))
+        return ((own * node['Actual Loops'] if 'Relation Name' in node else 0)
+                + sum(looked_at(child) for child in node.get('Plans', ())))
+    return looked_at(plan[0]['Plan'])
+
+
+class OldRecordsTests(TestCase):
+    """The seal asks of the rows a read finds (the ten-year speed work, cause 3): records of years ago, in the sealed trial's
+    tank and beside it, add no row to what an outsider's read of the newest ones looks at. Rows, never time. Before, the hidden
+    rows of the whole table were listed for each read: with ten years of samples and entries, over a minute."""
+    ADDED = 200
+
+    @classmethod
+    def setUpTestData(cls):
+        world.build_open(cls)
+        world.build_sealed(cls)
+
+    def add_old_samples(self):
+        """ADDED samples at each of the two tanks, a day apart, from two months ago back, and the entries of their making."""
+        now = timezone.now()
+        for point in (self.sample.point, world.point_of(self.open_tank)):
+            with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
+                samples = WaterMeasurement.objects.bulk_create(
+                    WaterMeasurement(point=point, measured_at=now - timedelta(days=60 + n), temperature_c=12)
+                    for n in range(self.ADDED))
+            with mock.patch('django.utils.timezone.now', return_value=now - timedelta(days=60)):
+                AuditLog.objects.bulk_create(
+                    AuditLog(user_name='boss', action='create', entity_type=audit.entity_type_of(sample),
+                             entity_id=str(sample.pk), entity_label='Old sample') for sample in samples)
+
+    def assert_no_more_rows(self, read):
+        with sealing.as_viewer(self.researcher):
+            before, first = rows_examined(read()), list(read().values_list('pk', flat=True))
+        self.assertTrue(first)
+        self.add_old_samples()
+        with sealing.as_viewer(self.researcher):
+            after, then = rows_examined(read()), list(read().values_list('pk', flat=True))
+        self.assertEqual(then, first)
+        self.assertLess(after, before + self.ADDED / 4)
+
+    def test_the_newest_samples(self):
+        since = timezone.now() - timedelta(days=30)
+        self.assert_no_more_rows(lambda: WaterMeasurement.objects.filter(measured_at__gte=since).order_by('-measured_at'))
+
+    def test_a_sample_is_judged_by_its_own_columns_and_not_looked_up_again(self):
+        with sealing.as_viewer(self.researcher):
+            sql = str(WaterMeasurement.objects.values('pk').query)
+        self.assertIn('experiment_cells', sql)
+        self.assertEqual(sql.count('FROM "water_measurements"'), 1)

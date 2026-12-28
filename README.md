@@ -5645,6 +5645,14 @@ and the Users list failed for a reader from whom an experiment is hidden ("missi
 run 47282840959). `core/tests_sealed_subqueries.py` reads every sealed model as a subquery, one and two levels deep,
 inside an unsealed and a sealed query, for such a reader.
 
+**The seal is asked of the rows a read finds, never as a list of every hidden row** (the ten-year speed work): on a farm
+with ten years of records one confidential trial made the database judge 151,062 water samples to show 288. A manager's condition is `EXISTS
+(this row, hidden)`; a water sample, kept in chunks by time, is judged on its own columns without being looked up again
+(`Seal.on_the_row`); a hidden parent or child is looked for, not the lack of a shown one; the place a hidden cell lies on
+is compared before the row's day. What is hidden is the same as before. Two orders of the
+conditions matter, and the comments beside them say why. `experiments/tests/test_seal_budget.py` (`OldRecordsTests`) counts the
+rows the database looks at: years of old samples add none to a read of the newest.
+
 **A viewer with no id** (an anonymous visitor, `as_viewer(AnonymousUser())`: the alarm router reads as one to know which
 alarms lie on a sealed cell) holds no team place and no share: every experiment of a barred audience is hidden from
 them, for every part. The provider compares a missing id as a bound NULL, which equals no row

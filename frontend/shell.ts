@@ -2,6 +2,7 @@
 // (static/css/app.css); the popup menus.
 import { bindCollapses } from './collapse.js';
 import { label, required } from './dom.js';
+import { bindPanel } from './panel.js';
 
 const root = document.documentElement;
 const nav = window.suderraNav;
@@ -46,7 +47,10 @@ function setMobileOpen(open: boolean): void {
 }
 
 openButton.addEventListener('click', () => setMobileOpen(true));
-scrim.addEventListener('click', () => setMobileOpen(false));
+scrim.addEventListener('click', () => {
+  setMobileOpen(false);
+  openButton.focus();
+});
 phone.addEventListener('change', () => setMobileOpen(false));
 
 // Popup menus (the panel switcher, the user menu): [data-menu] holds a [data-menu-toggle] button and a
@@ -93,12 +97,16 @@ document.addEventListener('click', (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  closeMenus()?.toggle.focus();
-  if (root.hasAttribute('data-nav-open-mobile')) {
+  const menu = closeMenus();
+  menu?.toggle.focus();
+  const sheet = root.hasAttribute('data-nav-open-mobile');
+  if (sheet) {
     setMobileOpen(false);
     openButton.focus();
   }
+  if (menu || sheet) event.preventDefault();      // the key is used: a panel under it stays open (panel.ts)
 });
 
 // The rail's folded parts (Setup): as the person left them.
 bindCollapses(document);
+bindPanel();

@@ -17,7 +17,7 @@ from ..handling import check, withdrawal as registry
 from ..models import HandlingAcknowledgement, HarvestRecord, StockOperation
 from ..stock import services as stock_services
 from ..stock.dates import shown_date
-from .helpers import logged, make_facility, may_record
+from .helpers import figures_right, logged, make_facility, may_record
 from .test_health import HealthTestCase
 
 
@@ -85,8 +85,8 @@ class FoodHarvestRefusedTests(HealthTestCase):
         refused = self.client.post(url, data, headers={'X-Modal': '1'})
         self.assertEqual(refused.status_code, 422)
         self.assertIn('These fish cannot be harvested for food', str(refused.context['form'].errors['purpose']))
-        saved = self.client.post(url, {**data, 'token': str(uuid.uuid4()), 'purpose': 'ensilage',
-                                       'loss_reason': 'sick'}, headers={'X-Modal': '1'})
+        saved = figures_right(self.client, url, {**data, 'token': str(uuid.uuid4()), 'purpose': 'ensilage',
+                                                 'loss_reason': 'sick'}, headers={'X-Modal': '1'})
         self.assertIn(saved.status_code, (204, 302))
         record = HarvestRecord.objects.get()
         self.assertEqual(record.purpose, 'ensilage')

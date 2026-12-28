@@ -1,17 +1,20 @@
-from django.db.models import OuterRef, Subquery
+from django.contrib import messages
+from django.db.models import OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import formats
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core import listprops
 from core.crud import Mount, Resource
+from core.widgets import NONE
 from farm.stock.dates import site_today
 
-from .. import scope, services, units
+from .. import leave, scope, services, units
 from ..forms import EmployeeForm
 from ..models import Employee, EmploymentType, Posting
+from ..names import NAMES, by_name
 
-STATUSES = [('current', _('Working here')), ('left', _('Left'))]
+STATUSES = [('current', _('Working here')), ('starts', _('Not started yet')), ('left', _('Left'))]
 
 
 class EmployeeResource(Resource):
@@ -27,8 +30,7 @@ class EmployeeResource(Resource):
     url_prefix = 'hr/team'
     mounts = (Mount(scope.PRODUCTION, 'production/team/people'),)
     actions = ('add', 'change')
-    search_fields = ['employee_number', 'first_name', 'last_name', 'user__username', 'user__first_name',
-                     'user__last_name']
+    search_fields = list(NAMES)
     list_template = 'hr/employee_list.html'
     detail_template = 'hr/employee_detail.html'
     page_size = 50
@@ -72,7 +74,9 @@ class EmployeeResource(Resource):
             chosen_type = ''
         today = site_today(None)
         if chosen_status == 'current':
-            objects = objects.filter(left_on__isnull=True) | objects.filter(left_on__gte=today)
+            objects = objects.filter(joined_on__lte=today).filter(Q(left_on__isnull=True) | Q(left_on__gte=today))
+        elif chosen_status == 'starts':
+            objects = objects.filter(joined_on__gt=today)
         elif chosen_status == 'left':
             objects = objects.filter(left_on__lt=today)
         else:
@@ -80,10 +84,15 @@ class EmployeeResource(Resource):
         if department is not None:
             members = Posting.objects.filter(scope.covering(today), **{units.field_of(department): department})
             objects = objects.filter(pk__in=members.values('employee'))
-        return objects.order_by(*Employee._meta.ordering), {
+        # who is in no department (the organisation chart leads here): an office matter, hr.scope
+        unplaced = scope.realm_for(request) == scope.OFFICE
+        if unplaced and request.GET.get('department') == NONE:
+            objects = objects.exclude(pk__in=Posting.objects.filter(scope.covering(today)).values('employee'))
+        return objects.order_by(*by_name()), {
+            'none_value': NONE if unplaced else '',
             'types': EmploymentType.choices, 'chosen_type': chosen_type, 'statuses': STATUSES,
-            'chosen_status': chosen_status, 'departments': units.choices(kinds=[scope.realm_for(request)]),
-            'chosen_department': units.token(department),
+            'chosen_status': chosen_status, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
+            'chosen_department': NONE if unplaced and request.GET.get('department') == NONE else units.token(department),
             'today': today, 'own': next((employee.pk for employee in Employee.objects.filter(user=request.user)
                                          if services.own_record(request.user, employee)), None),
         }
@@ -94,12 +103,26 @@ class EmployeeResource(Resource):
 
     @classmethod
     def change_record(cls, request, form, current):
-        return services.change_employee(request.user, current, form.values(), form.placement)
+        left_was, values = current.left_on, form.values()
+        left_now = values.get('left_on', left_was)
+        saved = services.change_employee(request.user, current, values, form.placement)
+        if left_was is not None and left_now != left_was and (left_now is None or left_now > left_was):
+            messages.info(request, _('The last day was %(day)s: the placement it ended runs on. Planned shifts, leave requests '
+                                     'and later placements it took away are not brought back: enter them again.')
+                          % {'day': formats.date_format(left_was, 'DATE_FORMAT')})
+        return saved
 
     @classmethod
     def detail_extras(cls, request, employee):
         return {'placements': employee.postings.select_related('production_department', 'office_department'),
-                'today': site_today(None)}
+                'today': site_today(None), 'left': cls.leave_left(request, employee)}
+
+    @classmethod
+    def leave_left(cls, request, employee):
+        """What the person has left of each kind of leave this year, for them and for who may read the type (hr.scope)."""
+        if not request.user.has_perm('hr.view_leaverequest') or not scope.sees_type(request.user, employee):
+            return []
+        return leave.left_this_year(employee, site_today(None))
 
     # --- the list in the new look (core/listprops.py), the words of hr/employee_list.html ---------------------------
     search_placeholder = _('Search by name or number')
@@ -108,8 +131,9 @@ class EmployeeResource(Resource):
     @classmethod
     def list_filters(cls, view, context):
         return [
-            listprops.choice('department', _('Department'), context['chosen_department'], [('', _('All departments'))],
-                             groups=context['departments']),
+            listprops.choice('department', _('Department'), context['chosen_department'], [
+                ('', _('All departments')), *([(NONE, _('Not placed'))] if context['none_value'] else [])],
+                groups=context['departments']),
             listprops.choice('type', _('Employment type'), context['chosen_type'], [('', _('All types')), *context['types']]),
             listprops.choice('status', _('Status'), context['chosen_status'], [('', _('Any status')), *context['statuses']]),
         ]
@@ -123,7 +147,12 @@ class EmployeeResource(Resource):
             show = view.url('detail', employee.pk)
             editable = context['can_change'] and employee.pk != own
             edit = view.url('edit', employee.pk) if editable else None
-            left = employee.left_on is not None and employee.left_on < today
+            if employee.left_on is not None and employee.left_on < today:
+                status = L.chip('neutral', f"{_('Left')} {formats.date_format(employee.left_on, 'DATE_FORMAT')}")
+            elif employee.joined_on > today:
+                status = L.chip('note', _('Starts %(day)s') % {'day': formats.date_format(employee.joined_on, 'DATE_FORMAT')})
+            else:
+                status = L.chip('ok', _('Working here'))
             rows.append(L.row(employee.pk, {
                 'employee': L.cell(name, href=edit or show, strong=True, sub=[employee.employee_number]),
                 'type': L.cell(employee.get_employment_type_display()),
@@ -131,11 +160,10 @@ class EmployeeResource(Resource):
                 else L.cell(chip=L.chip('warning', _('Not placed'))),
                 'title': L.cell(employee.current_title or '–'),
                 'joined': L.cell(formats.date_format(employee.joined_on, 'DATE_FORMAT')),
-                'status': L.cell(chip=L.chip('neutral', f"{_('Left')} {formats.date_format(employee.left_on, 'DATE_FORMAT')}")
-                                 if left else L.chip('ok', _('Working here'))),
+                'status': L.cell(chip=status),
             }, actions=[L.link(show, _('Show %(name)s') % {'name': name}, 'search'),
                         *([L.link(edit, _('Edit %(name)s') % {'name': name}, 'pencil')] if edit else [])]))
         return {'columns': [L.column('employee', _('Employee')), L.column('type', _('Type')),
-                            L.column('department', _('Department')), L.column('title', _('Title')),
+                            L.column('department', _('Department')), L.column('title', pgettext_lazy('job', 'Title')),
                             L.column('joined', _('Joined')), L.column('status', _('Status'))],
                 'rows': rows}

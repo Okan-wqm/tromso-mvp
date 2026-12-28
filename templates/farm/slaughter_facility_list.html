@@ -28,7 +28,7 @@
       {% for facility in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title" href="{% url 'farm:slaughterfacility_edit' facility.pk %}" data-modal>{{ facility.name }}</a>{% else %}<span class="row-title">{{ facility.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title" href="{% url 'farm:slaughterfacility_edit' facility.pk %}" data-modal>{{ facility.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:slaughterfacility_detail' facility.pk %}" data-modal>{{ facility.name }}</a>{% endif %}
           <span class="row-sub">{% blocktrans trimmed with number=facility.approval_number %}Approval number {{ number }}{% endblocktrans %}</span>
         </td>
         <td>{% if facility.operator %}{{ facility.operator.name }}{% if facility.operator.status != "active" %}<span class="row-sub">{{ facility.operator.get_status_display }}</span>{% endif %}{% else %}–{% endif %}</td>

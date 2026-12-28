@@ -21,13 +21,16 @@ Tick an item only when its owner has decided it and written down where the decis
 ## 2. Working time figures
 
 The scheduling settings (Company › HR › Scheduling settings) hold the limits the shift schedule warns or blocks on: rest
-between shifts, the standard week, the absence and punch windows. They start as labelled defaults, not as statutory figures.
+between shifts and in the week, the standard week and the longest day, breaks, the absence and punch windows. They start as
+labelled starting values that follow the Working Environment Act, for HR to confirm.
 
 | # | Item | Owner | Done |
 |---|---|---|---|
-| 2.1 | Every limit in Scheduling settings is set by HR to the figure the company applies, and whether each one warns or blocks. | HR | ☐ |
-| 2.2 | It is understood that the rules run on the **planned** shifts only, not on the punches: a day worked longer than planned is not checked against a daily or weekly maximum (a later piece of work). | HR | ☐ |
-| 2.3 | Night work, Sunday work and work by people under 18: none of these is modelled. HR confirms whether they occur and how they are handled outside the system. | HR | ☐ |
+| 2.1 | Every limit in Scheduling settings is set by HR to the figure the company applies: the standard week, the longest day, the rest between shifts, the weekly rest, the days in a row, the breaks and the evening before a holiday. Only the rest between shifts can be set to block; two shifts that overlap are always refused, and every other limit warns. A limit looser than its starting value needs a written agreement. | HR | ☐ |
+| 2.1a | The three working time groups (Scheduling settings › Working time groups) are confirmed, changed or removed, and everyone with shift, night or weekend work is put in the right one on their own form (Employment). Everyone else has the standard week. | HR | ☐ |
+| 2.2 | It is understood that the rules run on the **planned** shifts only, not on the punches: a day worked longer than planned is not checked against a daily or weekly maximum. What was worked is on Hours worked (linked from Attendance), without the breaks taken off, for HR to look at. | HR | ☐ |
+| 2.2a | Leave: the days a year of each leave type are counted on the working weekdays (five weeks = 25 days counted Monday to Friday). Days carried over, and the extra week from the year a person turns 60, are written as Extra leave for the person and the year. | HR | ☐ |
+| 2.3 | Sunday work and work by people under 18 are not modelled, and night work only by the hours of a working time group. HR confirms whether they occur and how they are handled outside the system. | HR | ☐ |
 | 2.4 | "Clocked in" is not presence and not an emergency head count. A clock-in open longer than the limit HR sets in Scheduling settings (16 hours by default) is shown as "Clock-out forgotten", not as present, until a lead closes it with the real time; until that limit a forgotten clock-out still shows the person as present, and the On site now count keeps every open clock-in (it says how many are that old). The site's emergency routine does not rely on this system. HR confirms the limit (longer than the longest shift worked). | HR + safety | ☐ |
 
 ## 3. Who sees what

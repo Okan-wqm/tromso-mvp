@@ -99,7 +99,7 @@ class HistoryPageTests(WaterTestCase):
                       if chart['quantity']['code'] == 'oxygen_mg_l')
         self.assertEqual(oxygen['buckets']['avg'], [])
         self.assertIn('Sensor values are not shown', ' '.join(oxygen['notes']))
-        self.assertEqual(self.history()['deffeyes'], '')
+        self.assertIsNone(self.history()['range_chart'])
 
     def test_a_system_shows_each_of_its_points_side_by_side(self):
         self.sample(self.ras, hours=2, oxygen_mg_l='8.00')

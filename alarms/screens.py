@@ -1,5 +1,5 @@
 """What the data map (core.datamap) cannot read from the code, for the alarms' tables."""
-from core.datamap import Screen, no, system
+from core.datamap import Screen, machine, no, system
 
 from .views import (alarm_acknowledge, alarm_detail, alarm_list, alarm_snooze, alarm_snooze_end, alarm_snoozes,
                     alarm_watch_notice)
@@ -14,6 +14,10 @@ SCREENS = {
         read=no("the loop's own memory; the alarms it opened are on the Alarms page"),
         columns={'*': system('the timers and the open alarm the loop keeps per subject (alarms/sources.py advance)')}),
     'AlarmWorkerStatus': Screen(
+        unread={'host': machine('which machine runs the worker: for whoever runs the server, in the database viewer'),
+                'pid': machine('which process holds the lock: for whoever runs the server, in the database viewer'),
+                'heartbeat_at': machine('the worker’s own sign of life between two passes: the pages judge by the last '
+                                        'pass')},
         create=no('the alarm worker writes its own row when it takes the lock (alarms/worker.py)'),
         edit=no('only the worker moves its row: each pass, each look, and when it stops'),
         delete=no("the worker's row is kept: the time of its last pass is what says the alarms went unchecked"),
@@ -21,7 +25,8 @@ SCREENS = {
               'sensors:home', 'alarms:recipientrule_list', 'alarms:severitypolicy_list',
               'alarms:parameterdeadband_list', 'sensors:alarmrule_list', 'sensors:alarm_events'),
         columns={'*': system('the alarm worker, on the database clock')},
-        note='Read through alarms/watch.py: {% alarm_watch %} on these pages, and manage.py alarm_worker_health.'),
+        note='Read through alarms/watch.py: {% alarm_watch %} on these pages, and manage.py alarm_worker_health. `pid` is '
+             'shown in the database viewer only: it helps whoever is on the server.'),
     'OutboxEntry': Screen(
         create=no('written with each notification (alarms/services.py queue_many)'),
         edit=no('a row is the notification itself, never changed'),

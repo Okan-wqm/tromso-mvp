@@ -65,8 +65,8 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
     def filter_list(cls, request, objects):
         week = objects
         for row in week.rows:
-            row.may_change = cls.allowed(request, row, 'change')      # nobody edits their own plan (allowed)
-        return week.rows, {'week': week, 'departments': units.choices(kinds=[scope.realm_for(request)]),
+            row.may_change = cls.allowed(request, row, 'change')      # nobody plans their own days (allowed)
+        return week.rows, {'week': week, 'departments': units.choices(kinds=[scope.realm_for(request)], every=True),
                            'chosen_department': request.GET.get('department', ''),
                            'shifts': cls.shifts(), 'crew': cls.crew(request, week)}
 
@@ -135,7 +135,6 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         from django.middleware.csrf import get_token
         from django.template.defaultfilters import date as date_format, floatformat
         from django.urls import reverse
-        from django.utils.http import urlencode
         from django.utils.translation import gettext as words
 
         from core.crud import mount_of, mounted_name
@@ -152,7 +151,16 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             return {'key': day.isoformat(), 'head': weekday_day(day), 'sub': ''}
 
         chosen = context['chosen_department']
-        tail = '&' + urlencode({'department': chosen}) if chosen else ''
+
+        def link(**changes):
+            """This page with `changes`; its search and its department stay (the classic page's {% querystring %}), its
+            look is the cookie's."""
+            here = request.GET.copy()
+            for name in ('page', 'ui'):
+                here.pop(name, None)
+            for name, value in changes.items():
+                here[name] = value
+            return f'?{here.urlencode()}'
 
         def cell(row, item):
             if not item.visible:
@@ -167,11 +175,14 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             elif item.state == 'off':
                 chip = {'kind': 'off', 'text': words('Off'), 'tone': None, 'title': None}
             found = {'key': f'{row.employee.pk}:{item.day.isoformat()}', 'chip': chip, 'href': None, 'add': None,
+                     'fixed': not row.may_change,
                      'holiday': item.holiday.name if item.holiday else None,
+                     'note': item.assignment.note or None if item.assignment is not None and services.may_read_note(
+                         request.user, item.assignment, context['can_change']) else None,
                      'finding': item.finding_text or None, 'blocks': bool(item.blocks)}
-            if item.assignment is not None and context['can_change'] and cls.allowed(request, item.assignment, 'change'):
+            if item.assignment is not None and context['can_change'] and row.may_change:
                 found['href'] = mounted('hr:shiftassignment_edit', item.assignment.pk)
-            elif chip is None and context['can_add']:
+            elif chip is None and context['can_add'] and row.may_change:
                 found['add'] = {'href': f"{mounted('hr:shiftassignment_create')}?employee={row.employee.pk}"
                                         f"&day={item.day.isoformat()}", 'label': words('Plan this day')}
             return found
@@ -179,7 +190,7 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         rows = [{'key': str(row.employee.pk), 'name': row.employee.full_name,
                  'sub': row.department.name if row.department else words('Not placed'),
                  'hours': floatformat(row.planned_hours, '-1'),
-                 'hoursFinding': words('More than the standard week') if row.week_findings else None,
+                 'hoursFinding': row.week_text or None,
                  'cells': [cell(row, item) for item in row.cells]} for row in objects]
         paint = None
         if context['can_add'] or context['can_change'] or context['can_delete']:
@@ -195,11 +206,10 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         links = []
         if week.pages > 1:
             text = f"{text} · {words('Page')} {week.page}/{week.pages}"
-            here = f'?week={week.start.isoformat()}'
             if week.page > 1:
-                links.append({'href': f'{here}&page={week.page - 1}{tail}', 'label': words('Previous')})
+                links.append({'href': link(week=week.start.isoformat(), page=week.page - 1), 'label': words('Previous')})
             if week.page < week.pages:
-                links.append({'href': f'{here}&page={week.page + 1}{tail}', 'label': words('Next')})
+                links.append({'href': link(week=week.start.isoformat(), page=week.page + 1), 'label': words('Next')})
         crew = context.get('crew')
         crew_props = None
         if crew is not None:
@@ -215,8 +225,8 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         return {
             'week': {'label': words('Week'),
                      'title': f"{date_format(week.start, 'DATE_FORMAT')} – {date_format(week.end, 'DATE_FORMAT')}",
-                     'previous': {'href': f'?week={week.previous.isoformat()}{tail}', 'label': words('Previous week')},
-                     'next': {'href': f'?week={week.next.isoformat()}{tail}', 'label': words('Next week')},
+                     'previous': {'href': link(week=week.previous.isoformat()), 'label': words('Previous week')},
+                     'next': {'href': link(week=week.next.isoformat()), 'label': words('Next week')},
                      'print': words('Print')},
             'toolbar': L.toolbar(view, context, [L.choice('department', words('Department'), chosen,
                                                           [('', words('All departments'))], groups=context['departments'])],
@@ -224,6 +234,9 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             'line': {'text': text, 'links': links},
             'grid': {'label': str(cls.title(view.mount)), 'employeeHead': words('Employee'), 'hoursHead': words('Planned (h)'),
                      'days': [day_head(day) for day in week.days], 'rows': rows, 'paint': paint},
+            'notices': {'title': words('What the marks say'), 'rows': [
+                {'key': str(index), 'name': name, 'text': f'{when}: {said}'}
+                for index, (name, when, said) in enumerate(week.notices)]} if week.notices else None,
             'empty': None if rows else {'title': nothing['title'], 'text': nothing['text']},
             'crew': crew_props,
         }

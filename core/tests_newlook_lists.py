@@ -149,7 +149,8 @@ class AdminListsNextTests(FrozenClock, LookPages, TestCase):
                 self.assertTrue(props['table']['rows'])
                 self.assertEqual([action for row in props['table']['rows'] for action in row['actions']], [])
                 self.assertIsNone(props['toolbar']['add'])
-                self.assertTrue(all(not row['cells']['username']['href'] for row in props['table']['rows']))
+                # the name opens the person's read page, never the form
+                self.assertTrue(all(row['cells']['username']['href'].endswith('/view/') for row in props['table']['rows']))
 
     def test_the_activity_log_filtered_to_nothing_says_so_in_the_empty_state(self):
         main = self.assert_page_says_all(reverse('core:activity_log'), {'q': 'zz-no-such-record'})

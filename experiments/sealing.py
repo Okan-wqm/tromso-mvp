@@ -269,6 +269,32 @@ def cells():
     return SealedCell.objects.all()
 
 
+def lineage(ids):
+    """{experiment id: the ids of the experiments it was copied from: its source, its source's source and on} (as text),
+    for `ids`. A copy starts with its source's words, which may be those of the source's own source (EXP-5). One statement
+    a generation; a source is never gone (`copied_from` is DO_NOTHING under a database constraint)."""
+    found = {str(pk): set() for pk in ids}
+    asked_for = {pk: {pk} for pk in found}
+    while asked_for:
+        rows = Experiment._base_manager.filter(pk__in=list(asked_for), copied_from__isnull=False)
+        before, asked_for = asked_for, {}
+        for pk, source in rows.values_list('pk', 'copied_from_id'):
+            for copy in before[str(pk)]:
+                if str(source) not in found[copy]:
+                    found[copy].add(str(source))
+                    asked_for.setdefault(str(source), set()).add(copy)
+    return found
+
+
+def named_from(model, works):
+    """core.sealing's question: the parts of a copy's design, and the places named after them, have the names their source
+    gave them."""
+    from . import models as m
+    if model not in (m.Factor, m.Level, m.ExperimentGroup, m.GroupLevel, m.Replicate, m.ReplicateUnit, m.ReplicateSystem):
+        return {}
+    return lineage(work for work in works if _uuid(work))
+
+
 def _grant_tables():
     """The tables a write to which can change what someone reads (core.sealing.forget): the experiments (their
     audience), the team places, the shares, a person's roles and rights, a role's rights."""
@@ -288,6 +314,7 @@ class Provider:
     note_reads = staticmethod(note_reads)
     keepers_of = staticmethod(keepers_of)
     holders = staticmethod(holders)
+    named_from = staticmethod(named_from)
 
 
 def register():

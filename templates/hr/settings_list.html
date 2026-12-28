@@ -1,7 +1,7 @@
 {% extends base_template %}
-{% load i18n assets %}
+{% load i18n assets durations %}
 {% comment %} Scheduling settings (hr.resources.SchedulingSettingsResource): the one row of limits, and the lists it leads to
-   (shifts, holidays, leave types). The figures are labelled defaults, not the law. {% endcomment %}
+   (working time groups, shifts, holidays, leave types). The figures are labelled starting values, not the law. {% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ group }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -10,20 +10,35 @@
 {% for settings in objects %}
 <section class="detail-section">
   <h2 class="section-title">{% trans "Limits" %}</h2>
-  <p class="muted">{% trans "These are defaults the company can change, not the law: confirm them with your agreements. A limit may only be set stricter than the statute." %}</p>
+  <p class="muted">{% trans "These are starting values the company can change, not the law: confirm them with your agreements. Set none looser than the law allows; a looser one is saved with a warning." %}</p>
   <dl class="facts">
     <div><dt>{% trans "Standard week (minutes)" %}</dt><dd>{{ settings.standard_week_minutes }}</dd></div>
+    <div><dt>{% trans "Longest working day (minutes)" %}</dt><dd>{{ settings.max_day_minutes }}</dd></div>
     <div><dt>{% trans "Minimum rest between shifts (minutes)" %}</dt><dd>{{ settings.min_rest_minutes }}</dd></div>
+    <div><dt>{% trans "A rest shorter than the minimum" %}</dt><dd>{{ settings.get_rest_rule_display }}</dd></div>
+    <div><dt>{% trans "Shortest weekly rest (minutes)" %}</dt><dd>{{ settings.min_weekly_rest_minutes }}</dd></div>
     <div><dt>{% trans "Most working days in a row" %}</dt><dd>{{ settings.max_consecutive_days }}</dd></div>
-    <div><dt>{% trans "A short rest, a long week or too many days in a row" %}</dt><dd>{{ settings.get_rest_rule_display }}</dd></div>
+    <div><dt>{% trans "The evening before a holiday counts from" %}</dt><dd>{% if settings.holiday_eve_from %}{{ settings.holiday_eve_from|time:"TIME_FORMAT" }}{% else %}{% trans "Not counted" %}{% endif %}</dd></div>
+    <div><dt>{% trans "A break is needed in a shift longer than (minutes)" %}</dt><dd>{{ settings.break_after_minutes }}</dd></div>
+    <div><dt>{% trans "A longer break is needed from (minutes of work)" %}</dt><dd>{{ settings.long_day_minutes }}</dd></div>
+    <div><dt>{% trans "The longer break (minutes)" %}</dt><dd>{{ settings.long_break_minutes }}</dd></div>
     <div><dt>{% trans "Working weekdays" %}</dt><dd>{{ settings.weekday_labels|join:", " }}</dd></div>
     <div><dt>{% trans "Punch window (minutes)" %}</dt><dd>{{ settings.punch_window_minutes }}</dd></div>
     <div><dt>{% trans "Absent after (minutes)" %}</dt><dd>{{ settings.absent_after_minutes }}</dd></div>
     <div><dt>{% trans "A clock-in counts as forgotten after (hours)" %}</dt><dd>{{ settings.forgotten_after_hours }}</dd></div>
   </dl>
+  {% for field, start in settings.looser %}<p class="text-warning">{% blocktrans trimmed with limit=field.verbose_name %}{{ limit }}: looser than the starting value ({{ start }}), which follows the Working Environment Act. This needs a written agreement that allows it.{% endblocktrans %}</p>{% endfor %}
   {% if can_change %}<p><a class="button button-inline" href="{% url 'hr:schedulingsettings_edit' settings.pk %}" data-modal>{% include "icons/_icon.html" with name="pencil" %}{% trans "Edit the limits" %}</a></p>{% endif %}
 </section>
 {% endfor %}
+<section class="detail-section">
+  <h2 class="section-title">{% trans "Working time groups" %}</h2>
+  <p class="muted">{% trans "The people in a group have its week and longest day; everyone else has the standard week above." %}</p>
+  {% if working_time_groups %}
+  <ul class="plain-list">{% for item in working_time_groups %}<li>{{ item.name }} ({{ item.code }}) · {{ item.week_minutes|minutes_said }}{% if item.averaging_weeks > 1 %} · {% blocktrans trimmed count weeks=item.averaging_weeks %}averaged over {{ weeks }} week{% plural %}averaged over {{ weeks }} weeks{% endblocktrans %}{% endif %}{% if item.status != "active" %} · {{ item.get_status_display }}{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">{% trans "No working time groups." %}</p>{% endif %}
+  {% if perms.hr.view_workingtimegroup %}<p><a href="{% url 'hr:workingtimegroup_list' %}">{% trans "Manage working time groups" %}</a></p>{% endif %}
+</section>
 <section class="detail-section">
   <h2 class="section-title">{% trans "Shifts" %}</h2>
   {% if shifts %}
@@ -35,7 +50,8 @@
   <h2 class="section-title">{% trans "Holidays" %}</h2>
   {% if holidays %}
   <ul class="plain-list">{% for holiday in holidays %}<li>{{ holiday.day|date:"DATE_FORMAT" }} · {{ holiday.name }}</li>{% endfor %}</ul>
-  {% else %}<p class="muted">{% trans "No holidays yet." %}</p>{% endif %}
+  {% if more_holidays %}<p class="muted">{% blocktrans with more=more_holidays %}and {{ more }} more{% endblocktrans %}</p>{% endif %}
+  {% else %}<p class="muted">{% trans "No holidays entered from today on." %}</p>{% endif %}
   {% if perms.hr.view_holiday %}<p><a href="{% url 'hr:holiday_list' %}">{% trans "Manage holidays" %}</a></p>{% endif %}
 </section>
 <section class="detail-section">
@@ -44,5 +60,6 @@
   <ul class="plain-list">{% for kind in leave_types %}<li>{{ kind.name }} ({{ kind.code }}){% if kind.annual_days is not None %} · {% blocktrans trimmed with days=kind.annual_days|floatformat:"-2" %}{{ days }} days a year{% endblocktrans %}{% endif %}{% if not kind.needs_approval %} · {% trans "granted without approval" %}{% endif %}{% if kind.status != "active" %} · {{ kind.get_status_display }}{% endif %}</li>{% endfor %}</ul>
   {% else %}<p class="muted">{% trans "No leave types yet: a leave request cannot be filed until there is one." %}</p>{% endif %}
   {% if perms.hr.view_leavetype %}<p><a href="{% url 'hr:leavetype_list' %}">{% trans "Manage leave types" %}</a></p>{% endif %}
+  {% if perms.hr.view_leaveallowance %}<p><a href="{% url 'hr:leaveallowance_list' %}">{% trans "Extra leave of one person" %}</a></p>{% endif %}
 </section>
 {% endblock %}

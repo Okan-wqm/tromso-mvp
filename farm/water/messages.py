@@ -8,6 +8,8 @@ from django.utils.formats import number_format
 from django.utils.timesince import timesince
 from django.utils.translation import gettext_lazy as _, ngettext
 
+from core.dates import pass_of
+
 from . import native, parameters
 
 NOTES = {
@@ -677,13 +679,13 @@ def older_at_system(older, shown):
 def pass_taken(moment, zone):
     """Which of the two times a sample's typed time was taken as, when the clocks showed it twice that night (WAT-7: else an
     assumption nobody sees); '' for every other time."""
-    local = timezone.localtime(moment, zone)
-    if local.replace(fold=0).utcoffset() == local.replace(fold=1).utcoffset():
+    taken = pass_of(moment, zone)
+    if taken is None:
         return ''
     said = (_('%(time)s came twice that night (the clocks went back): it was taken as the second, winter time.')
-            if local.fold else
+            if taken == 2 else
             _('%(time)s comes twice this night (the clocks go back): it was taken as the first, summer time.'))
-    return said % {'time': local.strftime('%H:%M')}
+    return said % {'time': timezone.localtime(moment, zone).strftime('%H:%M')}
 
 
 def look_back_ceiling(point, count):

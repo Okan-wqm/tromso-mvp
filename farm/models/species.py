@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.template.defaultfilters import floatformat
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 from core.models import CODE, CODE_MESSAGE, AuditedModel, CodedMixin
@@ -58,6 +59,39 @@ class CleanerFishType(models.TextChoices):
     NONE = '', _('Not a cleaner fish')
     LUMPFISH = 'lumpfish', _('Lumpfish')
     WRASSE = 'wrasse', _('Wrasse')
+
+
+class SpeciesLinked:
+    """What a record that names the species it is about or takes (its many-to-many field `species`) says of them. A deleted
+    species keeps its link row (core.softdelete), so it still limits the record: "Halibut (deleted)" is said, and "any
+    species" only of a record without a link (COM-4: a limit written for one species read as one for every species)."""
+
+    @cached_property
+    def linked_species(self):
+        """Every species linked, deleted ones too; a list reads them all at once (`with_linked_species`)."""
+        links = self._meta.get_field('species')
+        rows = links.remote_field.through._base_manager.filter(**{links.m2m_field_name(): self.pk})
+        return list(Species.all_objects.filter(pk__in=rows.values(links.m2m_reverse_field_name())))
+
+    def species_names(self, name='common_name'):
+        """The names of the species linked, each deleted one marked; '' for a record without a link."""
+        names = [(getattr(species, name) if name else str(species), species.is_deleted) for species in self.linked_species]
+        return ', '.join(_('%(name)s (deleted)') % {'name': each} if deleted else each for each, deleted in names)
+
+    def species_titles(self):
+        """The same with their codes: "Atlantic salmon (SAL)", as a read page names a species."""
+        return self.species_names(name=None)
+
+    def deleted_species_note(self):
+        """What the record's form says of the deleted species it is still linked to (its choices leave them out), or ''."""
+        names = ', '.join(species.common_name for species in self.linked_species if species.is_deleted)
+        return names and _('Also set for a deleted species: %(species)s. That stays, and counts again when the species is '
+                           'restored.') % {'species': names}
+
+
+def with_linked_species(records):
+    """`records` (a queryset of a SpeciesLinked model), each with its `linked_species` read in one query for all."""
+    return records.prefetch_related(models.Prefetch('species', queryset=Species.all_objects.all(), to_attr='linked_species'))
 
 
 class Species(CodedMixin, AuditedModel):
@@ -207,6 +241,12 @@ class Species(CodedMixin, AuditedModel):
     @property
     def is_cleaner_fish(self):
         return bool(self.cleaner_fish_type)
+
+    def lives_in(self, water_type):
+        """Whether it is marked for a unit's water (`water_type`, a farm.models.tank.WaterType). Fish that live in fresh and
+        in sea water live in the brackish water between: the catalogue marks salmon and trout for the two, and a smolt
+        tank with salt added is not the wrong water for them."""
+        return getattr(self, water_type) or water_type == 'brackish' and self.freshwater and self.saltwater
 
     def water_environments(self):
         """The labels of the water environments ticked, e.g. [Fresh water, Sea water]."""

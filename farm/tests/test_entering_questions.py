@@ -29,7 +29,7 @@ from .test_stock import StockTestCase
 
 D = Decimal
 DAY = 5
-CAPACITY = 'Above the max density, accepted'
+CAPACITY = 'Above the max density or the system’s max biomass, accepted'
 
 
 def stocked(test, ack):

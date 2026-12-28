@@ -1,4 +1,5 @@
 {% load i18n %}{% comment %} A channel's members and what its owner may do to each (messaging/members.html), in either look. {% endcomment %}{% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+{% if taking_over %}<p class="notice notice-warning">{% include "icons/_icon.html" with name="alert" %}{% if taking_over.pk == participant.pk %}{% trans "No owner of this channel can use Messages any more. You have been in it the longest, so you manage it now." %}{% else %}{% blocktrans trimmed with name=taking_over %}No owner of this channel can use Messages any more. {{ name }} has been in it the longest and can manage it now.{% endblocktrans %}{% endif %}</p>{% endif %}
 <ul class="chat-members" role="list">
   {% for member in members %}
   <li class="chat-member">

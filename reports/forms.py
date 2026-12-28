@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import BoundedModelForm, RowFormSet, TabbedForm, tab_fields
+from core.dates import on_clock_or_earlier
 from farm.forms.water import SiteClockField
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, StockMovement, Tank
 from farm.models.harvest import FacilityStatus
@@ -147,9 +148,13 @@ class ReportForm(TabbedForm):
             self.add_error('occurred_on', _('The day cannot be in the future.'))
         found = cleaned.get('found_at')
         if found:
-            found = cleaned['found_at'] = timezone.make_aware(found, self.zone(cleaned.get('site')))
-            if found > timezone.now():
-                self.add_error('found_at', _('The time cannot be in the future.'))
+            try:
+                found = cleaned['found_at'] = on_clock_or_earlier(found, self.zone(cleaned.get('site')))
+            except ValidationError as error:                  # an hour the clocks skipped that night
+                self.add_error('found_at', error)
+            else:
+                if found > timezone.now():
+                    self.add_error('found_at', _('The time cannot be in the future.'))
         return cleaned
 
 

@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from ..health import withdrawal
 from ..models import ProbeDay, ProductionDepartment, Site, System, Tank
+from ..stock.dates import local_today
 from ..water import services
 from .helpers import may_record
 from .test_degree_days_sources import SourcesCase
@@ -86,7 +87,7 @@ class CorrectionTests(SourcesCase):
 
     def test_a_refusal_is_said_in_words(self):
         may_record(self.user)
-        today = timezone.now().date().isoformat()
+        today = local_today(self.t1).isoformat()
         ask = {'units': self.t1.code, 'first': today, 'last': today, 'by': self.user.username, 'reason': 'x'}
 
         def run(given):                                  # as typed on the command line

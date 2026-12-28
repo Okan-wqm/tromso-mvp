@@ -12,6 +12,9 @@ def declare_all():
     declare(m.Tank, part='systems', unit='pk')
     declare(m.System, part='systems', system='pk')
     declare(m.EquipmentSystem, part='systems', system='system')
+    # What a unit was in, and a system nested in, over time: rows about the places above, hidden with either of the two.
+    declare(m.UnitSystemPeriod, part='systems', unit='unit', system='system')
+    declare(m.SystemParentPeriod, part='systems', system=('system', 'parent'))
     declare(m.SamplingPoint, part='water', unit='unit', system='system')
     declare(m.Equipment, mode=EXEMPT, reason='A piece of equipment is plant shared by systems (a pump, a feeder); its '
                                              'links to a sealed system are sealed (EquipmentSystem), its readings by '

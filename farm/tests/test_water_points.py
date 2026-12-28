@@ -499,7 +499,7 @@ class PointPermissionTests(PointTestCase):
         page = self.client.get(reverse('farm:samplingpoint_list'))
         self.assertEqual(page.status_code, 200)
         for text in (urls['create'], urls['edit'], urls['delete']):
-            self.assertNotContains(page, text)
+            self.assertNotContains(page, f'"{text}"')            # its read page's address begins the same
         for url in urls.values():
             self.assertEqual(self.client.post(url, {}).status_code, 403, url)
         self.as_role('view_samplingpoint', 'change_samplingpoint')

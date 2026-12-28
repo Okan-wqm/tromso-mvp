@@ -15,12 +15,14 @@ export interface RosterPageProps {
   toolbar: ListPageProps['toolbar'];
   line: { text: string; links: Link[] };
   grid: RosterGridProps;
+  /** every mark of the week in words, under the table: a cell has no room for the sentence */
+  notices?: { title: string; rows: { key: string; name: string; text: string }[] } | null;
   empty: { title: string; text: string } | null;
   crew: { title: string; head: string; days: { key: string; head: string; sub: string }[]; rows: CrewRow[]; text: string | null } | null;
 }
 
 /** `week` (its links and title) is drawn by the page head (templates/hr/roster_next.html), as the design puts it. */
-export function Roster({ toolbar, line, grid, empty, crew }: RosterPageProps) {
+export function Roster({ toolbar, line, grid, notices, empty, crew }: RosterPageProps) {
   return (
     <>
       {empty ? (
@@ -35,6 +37,13 @@ export function Roster({ toolbar, line, grid, empty, crew }: RosterPageProps) {
           <p className="ui-cell-sub">{line.text}{line.links.map((link) => <span key={link.href}> <a href={link.href}>{link.label}</a></span>)}</p>
         </RosterGrid>
       )}
+      {notices ? (
+        <Plate title={notices.title} span={12}>
+          <ul className="ui-list" role="list">
+            {notices.rows.map((row) => <li key={row.key} className="ui-list-item"><span className="ui-list-main"><span><strong>{row.name}</strong>, {row.text}</span></span></li>)}
+          </ul>
+        </Plate>
+      ) : null}
       {crew ? (
         <Plate title={crew.title} span={12}>
           {crew.rows.length ? (

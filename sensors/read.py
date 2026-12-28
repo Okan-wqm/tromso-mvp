@@ -23,7 +23,8 @@
 - `now_of(target, quantity, now)`: the State of the probe that speaks for a place now, by the same order, only a value
   taken while the probe was bound there (`Binding.took`);
 - `gaps(buckets, start, end, now)`: those gaps;
-- `device_status(devices, now)`: online while a message came within three times the device's interval.
+- `device_status(devices, now)`: online while a message came within as many of the device's intervals as the platform
+  owner allows (core.platform.device_offline_intervals).
 
 A unit's chart reads its middle point's channels, then its system's; a system's, the system's and its loop's; a point's,
 its own (and the system's when it is a system's middle point); a piece of equipment's, its own. A place has exactly the
@@ -39,6 +40,7 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from core import elapsed, platform
 from farm.models import Equipment, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import OWNER_FIELDS, PointKind, site_of
@@ -70,7 +72,6 @@ PROBE = 7 * DAY
 SENSOR, SYSTEM_SENSOR, EQUIPMENT_SENSOR = 'sensor', 'system_sensor', 'equipment_sensor'
 ORIGIN_RANK = {SENSOR: 0, SYSTEM_SENSOR: 1, EQUIPMENT_SENSOR: 0}
 ROLE_RANK = {'primary': 0, 'backup': 1}
-DEVICE_OFFLINE_INTERVALS = 3
 
 
 # ---- latest and a moment -------------------------------------------------------------------------------------
@@ -215,10 +216,14 @@ class Segment:
 @dataclass(frozen=True)
 class Bound:
     """Bindings of a target that count alike: `where` (a Q over bindings), the origin of their values and, where they are
-    at several points, those points in the order they count (a unit's own water: the middle point first)."""
+    at several points, those points in the order they count (a unit's own water: the middle point first). Over a window
+    (`places_during`): `during`, [(from, until)] the times they are the target's (a loop's only while the unit was in it;
+    None: no bound; none: always), and `rank`, their place in the order when it is not the one they are listed in."""
     where: Q
     origin: str
     points: tuple = ()
+    during: tuple = ()
+    rank: int | None = None
 
 
 def order_of(rank, bound, binding, scale=''):
@@ -254,6 +259,71 @@ def places(target):
     raise TypeError(f'No sensor values for {type(target).__name__}')
 
 
+def _tiered(found):
+    """`tiers`' shape of a unit's Tiers (farm.water.read.Tier): its own first, empty when it has none."""
+    own, system = ([], []), []
+    for tier in found:
+        points = list(tier.points)
+        if tier.via == water_read.UNIT:
+            own = ([Bound(Q(point__in=points), SENSOR, tuple(points))], points)
+        else:
+            system.append(([Bound(Q(system_id=tier.owner.pk), SYSTEM_SENSOR),
+                            *(Bound(Q(point=point), SYSTEM_SENSOR) for point in points)], points))
+    return [own, *system]
+
+
+def _during(target, start, end):
+    """[(from, until, tiers)] of a unit or a system between start and end, oldest first (None: no bound): the tiers as they
+    were then, cut where the unit was moved to another system (farm/loops.py; FAC-1) and where a point was made inactive
+    (FAC-V2). A move shows no day before it in the water of another loop."""
+    if isinstance(target, Tank):
+        timeline = water_read.tiers_over([target], start, nested=False, sites=False)[target.pk]
+        return [(span.since, span.until, _tiered(span.tiers)) for span in timeline.between(start, end)]
+    loop_points = water_read.middles_over([target], since=start)
+    cuts = sorted({point.inactive_since for point in loop_points if not point.is_active and point.inactive_since < end})
+    found = []
+    for since, until in zip([None, *cuts], [*cuts, None]):
+        points = [point for point in loop_points if water_read.counts_at(point, since or start)]
+        found.append((since, until, [([Bound(Q(system=target), SYSTEM_SENSOR),
+                                       *(Bound(Q(point=point), SENSOR) for point in points)], points)]))
+    return found
+
+
+def tiers_during(target, start, end):
+    """[(from, until, `tiers`)] of a target between start and end, oldest first (`_during`): what each moment of a window is
+    read from, for a reader that picks the newest value at each (the replay, sensors/trail.py): at a moment, the values of
+    the tiers of that moment, measured then or before."""
+    target = _tier_unit(target)
+    if isinstance(target, (Tank, System)):
+        return _during(target, start, end)
+    return [(None, None, tiers(target))]
+
+
+def places_during(target, start, end):
+    """([Bound], [([SamplingPoint], from, until)]): `places` over a window, for what is drawn over it: the bindings with the
+    times they were the target's (`Bound.during`), and the points whose manual samples belong on its chart, with the part
+    of the window they do."""
+    if not isinstance(target, (Tank, System)):
+        bounds, points = places(target)
+        return bounds, [(points, start, end)] if points else []
+    bounds, sampled = {}, []
+    for since, until, tiered in _during(target, start, end):
+        for rank, bound in enumerate(bound for bindings, _points in tiered for bound in bindings):
+            _rank, times = bounds.setdefault(bound, (rank, []))
+            if times and times[-1][1] == since:
+                times[-1] = (times[-1][0], until)
+            else:
+                times.append((since, until))
+        points = next((points for _bindings, points in tiered if points), [])
+        begin, finish = start if since is None else max(since, start), end if until is None else min(until, end)
+        if sampled and sampled[-1][0] == points and sampled[-1][2] == begin:
+            sampled[-1] = (points, sampled[-1][1], finish)
+        elif points:
+            sampled.append((points, begin, finish))
+    return [replace(bound, rank=rank, during=() if times == [(None, None)] else tuple(times))
+            for bound, (rank, times) in bounds.items()], sampled
+
+
 def tiers(target):
     """[([Bound], [SamplingPoint])]: the tiers of owner rule A9 (`farm.water.read.choose`) for a
     target's water, in the order they count, each with the bindings and the points whose samples are in it. A unit's
@@ -267,15 +337,7 @@ def tiers(target):
     if isinstance(target, SamplingPoint) and target.unit_id and target.kind == PointKind.MIDDLE:
         target = target.unit
     if isinstance(target, Tank):
-        found = [([], [])]                                 # the own tier, empty when the unit has no point
-        for tier in water_read.tiers([target], nested=False, sites=False)[target.pk]:
-            points = list(tier.points)
-            if tier.via == water_read.UNIT:
-                found[0] = ([Bound(Q(point__in=points), SENSOR, tuple(points))], points)
-            else:
-                found.append(([Bound(Q(system_id=tier.owner.pk), SYSTEM_SENSOR),
-                               *([Bound(Q(point=points[0]), SYSTEM_SENSOR)] if points else [])], points))
-        return found
+        return _tiered(water_read.tiers([target], nested=False, sites=False)[target.pk])
     return [places(target)]
 
 
@@ -288,7 +350,7 @@ def _tier_unit(target):
 
 def segments(target, quantity, start, end):
     """[Segment] of the channels of `quantity` bound to the target between start and end, in the order they count."""
-    return segments_for(places(target)[0], quantity, start, end)
+    return segments_for(places_during(target, start, end)[0], quantity, start, end)
 
 
 def segments_for(conditions, quantity, start, end):
@@ -297,21 +359,27 @@ def segments_for(conditions, quantity, start, end):
     return segments_and_cuts(conditions, quantity, start, end)[0]
 
 
-def stay_of(binding, rank, bound, start, end):
-    """The Segment of one binding (with its channel) between start and end, `rank` the index of its `bound` among its
-    place's (`order_of`); None when it has no time there. A pH channel's starts no earlier than its last change of scale."""
-    channel = binding.channel
-    begin, finish = max(binding.valid_from, start), min(binding.valid_to or end, end)
+def stays_of(binding, rank, bound, start, end):
+    """[Segment] of one binding (with its channel) between start and end, `rank` the index of its `bound` among its
+    place's (`order_of`): one for each time the bound is the place's (`Bound.during`), none when it has no time there. A pH
+    channel's starts no earlier than its last change of scale."""
+    channel, found = binding.channel, []
+    first, last = max(binding.valid_from, start), min(binding.valid_to or end, end)
     scale, since = '', None
     if channel.quantity == PH:
         scale, since = ('' if channel.ph_scale == NBS else channel.ph_scale), channel.ph_scale_from
         if since is not None:
-            begin = max(begin, since)
-    if begin >= finish:
-        return None
-    return Segment(channel.channel_no, begin, finish, binding.role, bound.origin, channel.fresh_s,
-                   channel.reduction == Reduction.DEADBAND, binding.valid_from > start, scale, since,
-                   order_of(rank, bound, binding, scale), binding, channel.device.expected_interval_s)
+            first = max(first, since)
+    for came, left in bound.during or ((None, None),):
+        begin, finish = first if came is None else max(first, came), last if left is None else min(last, left)
+        if begin < finish:
+            moved_in = binding.valid_from > start and (came is None or binding.valid_from >= came)
+            found.append(Segment(
+                channel.channel_no, begin, finish, binding.role, bound.origin, channel.fresh_s,
+                channel.reduction == Reduction.DEADBAND, moved_in, scale, since,
+                order_of(rank if bound.rank is None else bound.rank, bound, binding, scale), binding,
+                channel.device.expected_interval_s))
+    return found
 
 
 def segments_and_cuts(conditions, quantity, start, end):
@@ -330,9 +398,7 @@ def segments_and_cuts(conditions, quantity, start, end):
             since = binding.channel.ph_scale_from if quantity == PH else None
             if since is not None and since > max(binding.valid_from, start):
                 cuts[binding.channel.channel_no, since] = None      # some of its time here is before the change
-            segment = stay_of(binding, rank, bound, start, end)
-            if segment is not None:
-                found.append(segment)
+            found += stays_of(binding, rank, bound, start, end)
     found.sort(key=lambda segment: (segment.order, segment.start))
     return found, list(cuts)
 
@@ -543,15 +609,17 @@ def zone_for(target):
     return zone_of(site_of(target))
 
 
-def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None):
-    """The Chart of a target's `quantity` between start and end (end after start)."""
+def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None, place=None):
+    """The Chart of a target's `quantity` between start and end (end after start); `place`: its `places_during` them, when
+    the caller has read it."""
     if end <= start:
         raise ValueError('The end comes after the start.')
     now = now or timezone.now()
     zone = zone_for(target)
     width = width_for(start, end, max_points)
     tier = tier_of(width)
-    found, cuts = segments_and_cuts(places(target)[0], quantity, start, end)
+    bounds, sampled = place or places_during(target, start, end)
+    found, cuts = segments_and_cuts(bounds, quantity, start, end)
     rows, beside = place_rows(found, width, tier, zone)
     buckets = [Bucket(begin, _bucket_end(begin, width, tier, zone), total / n, low, high, int(n), first, last,
                       segment.channel_no, segment.role, segment.origin, segment.fresh_s, every, segment.every_s)
@@ -559,7 +627,7 @@ def series(target, quantity, start, end, *, max_points=MAX_POINTS, now=None):
     chart = Chart(target, quantities.get(quantity), start, end, width, tier, zone, buckets,
                   gaps(buckets, start, end, now), segments=found, reduced=any(s.reduced for s in found), cuts=cuts,
                   beside=beside)
-    chart.samples = _samples(target, quantity, start, end)
+    chart.samples = _samples(sampled, quantity)
     channel_nos = {segment.channel_no for segment in found}
     scale_changes = {(segment.ph_scale_from, segment.channel_no) for segment in found
                      if segment.ph_scale_from is not None and start < segment.ph_scale_from < end}
@@ -589,22 +657,23 @@ def gaps(buckets, start, end, now):
     return found
 
 
-def _samples(target, quantity, start, end):
-    """[farm.water.read.Sampled] of the manual and lab samples of a water quantity at the target's points."""
+def _samples(sampled, quantity):
+    """[farm.water.read.Sampled] of the manual and lab samples of a water quantity at a place's points, oldest first
+    (`sampled`: the second of its `places_during`)."""
     if quantity not in parameters.COLUMNS:
         return []
-    points = [point for point in places(target)[1] if point is not None]
-    if not points:
-        return []
-    return water_read.measured(points, quantity, start, end)
+    return [each for points, begin, finish in sampled for each in water_read.measured(points, quantity, begin, finish)]
 
 
-def bound_quantities(target, start, end):
-    """The quantities of the channels bound to the target in the window, in the catalogue's order."""
+def bound_quantities(target, start, end, place=None):
+    """The quantities of the channels bound to the target in the window, in the catalogue's order (`place`: `series`)."""
     found = set()
-    for bound in places(target)[0]:
-        found |= set(Binding.objects.visible().filter(bound.where, valid_from__lt=end)
-                     .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start)).values_list('channel__quantity', flat=True))
+    for bound in (place or places_during(target, start, end))[0]:
+        for came, left in bound.during or ((None, None),):
+            begin, finish = start if came is None else max(came, start), end if left is None else min(left, end)
+            found |= set(Binding.objects.visible().filter(bound.where, valid_from__lt=finish)
+                         .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=begin))
+                         .values_list('channel__quantity', flat=True))
     return [code for code in quantities.CODES if code in found]
 
 
@@ -640,12 +709,11 @@ class History:
     judged: dict = field(default_factory=dict)   # {code: {sample id: status}}: each live sample's value judged
 
 
-def sampled_codes(target, start, end):
-    """The measured parameters with a live manual or lab sample at the target's points (`places`) in the window."""
-    points = [point for point in places(target)[1] if point is not None]
-    if not points:
-        return []
-    return water_read.sampled(points, start, end, parameters.COLUMNS)
+def sampled_codes(target, start, end, place=None):
+    """The measured parameters with a live manual or lab sample at the target's points in the window (`place`: `series`)."""
+    found = {code for points, begin, finish in (place or places_during(target, start, end))[1]
+             for code in water_read.sampled(points, begin, finish, parameters.COLUMNS)}
+    return [code for code in parameters.COLUMNS if code in found]
 
 
 def bands_of(limits):
@@ -673,13 +741,14 @@ def water_history(target, start, end, *, now=None, max_points=MAX_POINTS):
     if end <= start:
         raise ValueError('The end comes after the start.')
     now = now or timezone.now()
-    codes = set(bound_quantities(target, start, end)) | set(sampled_codes(target, start, end))
-    charts = [series(target, code, start, end, max_points=max_points, now=now)
+    place = places_during(target, start, end)
+    codes = set(bound_quantities(target, start, end, place)) | set(sampled_codes(target, start, end, place))
+    charts = [series(target, code, start, end, max_points=max_points, now=now, place=place)
               for code in quantities.CODES if code in codes]
     worked, judged = {}, {}
-    points = [point for point in places(target)[1] if point is not None]
-    if points:
-        samples = [sample for sample in water_read.samples_of(points=points, since=start, before=end) if not sample.is_deleted]
+    samples = [sample for points, begin, finish in reversed(place[1])                      # newest first
+               for sample in water_read.samples_of(points=points, since=begin, before=finish) if not sample.is_deleted]
+    if samples:
         for row in reversed(water_read.history(samples)):            # samples_of is newest first: oldest first here
             for code, reading in row.readings.items():
                 if code not in WORKED and reading.value is not None:
@@ -705,8 +774,9 @@ class DeviceStatus:
 
 
 def device_status(devices, now=None):
-    """{device id: DeviceStatus}: online while its last message is at most three expected intervals old."""
-    now = now or timezone.now()
+    """{device id: DeviceStatus}: online while its last message is at most as many expected intervals old as
+    the platform owner allows (core.platform.device_offline_intervals)."""
+    now, missed = now or timezone.now(), platform.device_offline_intervals()
     devices = list(devices)
     states = DeviceState.objects.in_bulk([device.pk for device in devices])
     intervals = dict(type(devices[0]).all_objects.filter(pk__in=[d.pk for d in devices])
@@ -715,7 +785,7 @@ def device_status(devices, now=None):
     for device in devices:
         state = states.get(device.pk)
         last = state.last_message_at if state else None
-        limit = timedelta(seconds=DEVICE_OFFLINE_INTERVALS * intervals.get(device.pk, device.expected_interval_s))
+        limit = timedelta(seconds=missed * intervals.get(device.pk, device.expected_interval_s))
         found[device.pk] = DeviceStatus(last is not None and now - last <= limit, last, state.last_seq if state else None)
     return found
 
@@ -921,31 +991,36 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
     first = start + cursor * step
     tier = RAW if step < HOUR else ROLLUP_1H
     page_end = first + count * step
-    tiered = tiers(target)
+    # The tiers of each part of the page (`tiers_during`): a frame reads those of its own moment.
+    parts = tiers_during(target, first, page_end)
     # Whether the system tier's salinity serves the unit: the read's one rule (farm.water.read.Context.salinity_serves;
     # review 5 of water-owner-keys, R5-1). Only a unit has a system tier.
-    system_salinity = water_read.system_salinity_rule(_tier_unit(target))      # on each frame's day (R6-2)
-    flat = [(code, rank, segment) for code in REPLAY_INPUTS for rank, (conditions, _points) in enumerate(tiered)
-            for segment in segments_for(conditions, code, first - CARRY, page_end)]
-    rows = replay_rows([segment for _code, _rank, segment in flat], first, step, count, tier)
-    points = list({point.pk: point for _conditions, found in tiered for point in found}.values())
+    system_salinity = water_read.system_salinity_rule(_tier_unit(target), first)      # on each frame's day (R6-2)
+    flat = [(part, code, rank, segment) for part, (since, until, tiered) in enumerate(parts) for code in REPLAY_INPUTS
+            for rank, (conditions, _points) in enumerate(tiered)
+            for segment in segments_for(conditions, code, (first if since is None else max(first, since)) - CARRY,
+                                        page_end if until is None else min(page_end, until))]
+    rows = replay_rows([segment for *_rest, segment in flat], first, step, count, tier)
+    points = list({point.pk: point for _since, _until, tiered in parts for _conditions, found in tiered
+                   for point in found}.values())
     manual = {code: WaterSeries(points, code, first - WINDOW, page_end) for code in REPLAY_INPUTS}
-    assumed = calculation.assumed_salinity_of(target)
+    # what its units say of the water, those of the frame's moment (round 2, R1); each frame's origin by its salinity
+    said_at = calculation.waters_of(target, first)
     limits = {name: float(offer.value) for name, offer in calculation.chart_limits(calculation.fish_limits(target)).items()}
-    water_origin = calculation.origin_of(target)  # its units', one a page (round 2, R1); each frame's by its salinity
-    ph_origin = calculation.scale_origin_of(target)    # whether a pH on another scale is taken (read.scale_origin)
     found = Frames(target, start, end, step, tier, total, cursor, cursor + count if cursor + count < total else None)
     waters, own_probe = [], {}
     for slot in range(count):
         at = first + slot * step
+        part = next(index for index, (_since, until, _tiered) in enumerate(parts) if until is None or at < until)
+        tiered, said = parts[part][2], said_at(at)
         inputs, missing = {}, []
         for code in REPLAY_INPUTS:
             # Owner rule A9 at the frame, by the live view's one function (farm.water.read.choose): the newest FRESH
             # value of the first tier that has one, a sensor's before a sample's at one time; a frame is drawn from fresh
             # values only (A9.3), so a stale one is missing, never shown.
             candidates = [[] for _tier in tiered]
-            for index, (each, rank, segment) in enumerate(flat):
-                if each != code or (index, slot) not in rows:
+            for index, (within, each, rank, segment) in enumerate(flat):
+                if within != part or each != code or (index, slot) not in rows:
                     continue
                 ts, value = rows[(index, slot)]
                 if at - ts <= timedelta(seconds=segment.fresh_s):
@@ -962,8 +1037,8 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 candidates[1:] = [[] for _tier in candidates[1:]]      # a system's salinity that does not serve it
             picked = choose(candidates, at, lambda candidate: True)
             chosen = picked.input if picked is not None else None
-            if chosen is None and code == parameters.SALINITY and assumed is not None:
-                chosen = FrameInput(float(assumed), ASSUMED, 0.0)
+            if chosen is None and code == parameters.SALINITY and said.assumed is not None:
+                chosen = FrameInput(float(said.assumed), ASSUMED, 0.0)
             if chosen is not None:
                 inputs[code] = chosen
             elif code in calculation.REQUIRED:
@@ -977,7 +1052,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
                 own_probe[slot] = water_read.by_a9(newest_probe(candidates[0]),
                                                    newest_probe(candidates[1]) if len(candidates) > 1 else None,
                                                    system_salinity(at))
-        found_rule = water_read.conductivity_rule(assumed is not None, own_probe[slot].value
+        found_rule = water_read.conductivity_rule(said.assumed is not None, own_probe[slot].value
                                                   if own_probe.get(slot) is not None else None)
         if found_rule is not None:
             if found_rule[0] is None:
@@ -992,7 +1067,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
             # A pH on another scale than NBS, put on it with the frame's own temperature and salinity, as the live
             # view does (farm/water/read.py Context.sensor_ph); where it cannot be, no diagram and the reason, never the
             # unconverted number.
-            converted, impossible = _on_nbs(inputs[PH], inputs, ph_origin)
+            converted, impossible = _on_nbs(inputs[PH], inputs, said.scale)
             if converted is None:
                 del inputs[PH]
             else:
@@ -1000,7 +1075,7 @@ def deffeyes_frames(target, start, end, step, cursor=0, size=PAGE):
         if not missing and not impossible:
             analysis, impossible = frame_analysis(
                 {**{code: item.value for code, item in inputs.items()}, 'water_origin': water_read.origin_with(
-                    found_rule[2] if found_rule is not None else '', water_origin)}, limits)
+                    found_rule[2] if found_rule is not None else '', said.origin)}, limits)
         waters.append((at, inputs, tuple(missing), impossible, analysis))
     analyses = [analysis for *_rest, analysis in waters]
     found.figures, indexes = page_figures(analyses)
@@ -1065,18 +1140,49 @@ def page_figures(analyses):
     return figures, indexes
 
 
-# The ingest is alive while each active connection's heartbeat is this recent (it beats every 10 s): the overview's
-# tile and the alarm worker's dead man read it here.
+# The ingest beats every 10 s: a connection whose last heartbeat is older than this is down, whatever that heartbeat said.
 INGEST_DEAD_AFTER = timedelta(seconds=90)
+# Why the ingest does not work, the worst first (`ingest_state`; '' when it does).
+NO_CONNECTION, NEVER, DOWN, CUT = 'no_connection', 'never', 'down', 'cut'
 
 
-def ingest_alive(now):
-    """Whether the ingest is alive: None when no connection is active (nothing to ingest), else whether every active
-    connection's heartbeat is within INGEST_DEAD_AFTER of `now` (a connection without one is not)."""
+@dataclass(frozen=True)
+class IngestState:
+    reason: str             # of the whole ingest: '' while every active connection works, else one of the reasons above
+    reasons: dict           # {connection id: its own reason ('' , NEVER, DOWN or CUT)} of the active connections
+    rows: dict              # {connection id: its IngestStatus} of those that have one
+
+    def of(self, connection_id):
+        return self.reasons.get(connection_id)
+
+    @property
+    def cut(self):
+        """The active connections whose heartbeat is fresh and says they are not connected to their broker."""
+        return {pk for pk, reason in self.reasons.items() if reason == CUT}
+
+
+def ingest_state(now):
+    """THE answer to "is the ingest working": the overview's tile, Sensors › Connections and the alarm worker's dead man
+    read it here. Each active connection's own heartbeat decides: NEVER (none yet), DOWN (older than INGEST_DEAD_AFTER,
+    or stamped ahead of the clock: core.elapsed.since), CUT (fresh, but not connected to its broker: nothing it listens
+    to comes in; the cross-check of 2026-12-27, XCK-4), '' (it works). The whole: NO_CONNECTION (nothing to ingest),
+    NEVER while none was ever heard, else the worst of them. Since when a connection is cut is stored nowhere."""
     from .models import Connection, IngestStatus
     active = list(Connection.objects.filter(is_active=True).values_list('pk', flat=True))
-    if not active:
-        return None
-    beats = dict(IngestStatus.objects.filter(connection_id__in=active).values_list('connection_id', 'heartbeat_at'))
-    return all(beats.get(pk) is not None and now - beats[pk] <= INGEST_DEAD_AFTER for pk in active)
+    rows = IngestStatus.objects.in_bulk(active)
 
+    def reason(row):
+        if row is None:
+            return NEVER
+        if elapsed.since(row.heartbeat_at, now) > INGEST_DEAD_AFTER:
+            return DOWN
+        return '' if row.connected else CUT
+    reasons = {pk: reason(rows.get(pk)) for pk in active}
+    found = set(reasons.values())
+    if not active:
+        whole = NO_CONNECTION
+    elif found == {NEVER}:
+        whole = NEVER
+    else:
+        whole = DOWN if found & {NEVER, DOWN} else CUT if CUT in found else ''
+    return IngestState(whole, reasons, rows)

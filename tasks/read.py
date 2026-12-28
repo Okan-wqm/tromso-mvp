@@ -34,8 +34,11 @@ def overdue(now):
 
 
 def due_today(now):
-    """Open or in progress and due today on its site's clock, not yet overdue."""
-    return Q(status__in=OPEN_STATUSES) & _any(clock.on() & Q(due_date=clock.today) for clock in now) & ~overdue(now)
+    """Open or in progress and due today on its site's clock, not yet overdue: no due time, or one that has not passed.
+    Asked clock by clock, never as "not `overdue`": of a place without a site the database cannot say that it is not on
+    another site's clock, and its task was left out of Today once that clock had passed it (COM-9)."""
+    return Q(status__in=OPEN_STATUSES) & _any(
+        clock.on() & Q(due_date=clock.today) & (Q(due_time__isnull=True) | Q(due_time__gte=clock.now)) for clock in now)
 
 
 def done_today(now):
@@ -148,4 +151,57 @@ def readers():
     return people.who_can('tasks', 'view_task')
 
 
+@dataclass(frozen=True)
+class Reaching:
+    """Whom a task or a recurring task reaches of the people it is for, each a list of users: those who see it, those who
+    can no longer read Tasks (deactivated, or without the right), and those who do not see it because confidential work
+    they are not part of is done at its place (core.sealing)."""
+    seen_by: list
+    lost: list
+    blind: list
+
+
+def reaching(records):
+    """{id: Reaching} of tasks, or of recurring tasks: a task given to people who never see it is done by nobody, and
+    nothing on their pages can say so (12b-G7, G9). It is asked as each person reads (as_viewer), and only for records at
+    a place not everyone sees; the caller shows it with records it has read as the person looking, who sees the place."""
+    records = list(records)
+    if not records:
+        return {}
+    model, pks = type(records[0]), {record.pk for record in records}
+    can_read = set(readers().values_list('pk', flat=True))
+    with sealing.as_nobody():
+        apart = pks - set(model.objects.filter(pk__in=pks).values_list('pk', flat=True))
+    sees = {}
+    for user in {user for record in records if record.pk in apart for user in record.assignees.all()}:
+        if user.pk in can_read:
+            with sealing.as_viewer(user):
+                sees[user.pk] = set(model.objects.filter(pk__in=apart).values_list('pk', flat=True))
+    found = {}
+    for record in records:
+        given = list(record.assignees.all())
+        able = [user for user in given if user.pk in can_read]
+        blind = [user for user in able if record.pk in apart and record.pk not in sees[user.pk]]
+        found[record.pk] = Reaching([user for user in able if user not in blind],
+                                    [user for user in given if user.pk not in can_read], blind)
+    return found
+
+
+def out_of_sight_at(units, systems=()):
+    """[(record, the people it is for who do not see it)]: the active recurring tasks and the open tasks made by hand at
+    these units and systems, as whoever is looking sees them (the page that books them for a trial says it)."""
+    here = Q(unit__in=units) | Q(system__in=systems)
+    found = []
+    for records in (TaskSeries.objects.filter(here, is_active=True),
+                    Task.objects.filter(here, status__in=OPEN_STATUSES, series__isnull=True)):
+        records = list(records.prefetch_related('assignees').order_by('title', 'pk'))
+        reached = reaching(records)
+        found += [(record, reached[record.pk].blind) for record in records if reached[record.pk].blind]
+    return found
+
+
 person = people.person_name
+
+
+def names(users):
+    return ', '.join(person(user) for user in users)

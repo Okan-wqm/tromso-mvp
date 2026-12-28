@@ -354,3 +354,79 @@ class OneDateParserTests(SimpleTestCase):
 
     def test_no_code_but_core_dates_parses_a_date_or_a_time_from_text(self):
         self.assertEqual(date_parsers_outside_core_dates(), [])
+
+
+def _writes_iso(node):
+    return any(isinstance(part, ast.Attribute) and part.attr == 'isoformat'
+               or isinstance(part, ast.Constant) and isinstance(part.value, str) and '%Y-%m-%d' in part.value
+               for part in ast.walk(node))
+
+
+def _own_nodes(scope):
+    """The nodes of a function (its inner functions too), or of a module outside its functions."""
+    todo = [scope]
+    while todo:
+        node = todo.pop()
+        yield node
+        todo += [child for child in ast.iter_child_nodes(node)
+                 if not (isinstance(scope, ast.Module) and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)))]
+
+
+def iso_days_said_in(tree):
+    """The lines where a day goes into a text as ISO: `_('... %(day)s') % {'day': day.isoformat()}`, the values made just
+    before under a name (`values = {...}`, `values['day'] = ...`), and an error's `params=`. A text is whatever stands left
+    of a `%` and is not a bare constant: a constant (never translated) is a key, an address or a line of a command."""
+    found = set()
+    for scope in [tree, *(node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)))]:
+        nodes, made = list(_own_nodes(scope)), {}
+        for node in nodes:
+            for target in node.targets if isinstance(node, ast.Assign) else ():
+                target = target.value if isinstance(target, ast.Subscript) else target
+                if isinstance(target, ast.Name):
+                    made.setdefault(target.id, []).append(node.value)
+        for node in nodes:
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and not isinstance(node.left, ast.Constant):
+                values = node.right
+            elif isinstance(node, ast.keyword) and node.arg == 'params':
+                values = node.value
+            else:
+                continue
+            named = [value for part in ast.walk(values) if isinstance(part, ast.Name) for value in made.get(part.id, ())]
+            if any(_writes_iso(value) for value in (values, *named)):
+                found.add(values.lineno)
+    return sorted(found)
+
+
+ISO_SAID = '''
+def said(row, day):
+    raise ValidationError(_('It ends on %(day)s.') % {'day': day.isoformat()})
+def named(row, day):
+    values = {'tank': row.code}
+    values['day'] = f'{day:%Y-%m-%d}'
+    return (_('%(tank)s left on %(day)s.') if row.left else _('%(tank)s came on %(day)s.')) % values
+def of_an_error(day):
+    raise ValidationError(_('It ends on %(day)s.'), params={'day': day.strftime('%Y-%m-%d')})
+'''
+
+
+class DaysSaidTests(SimpleTestCase):
+    """A sentence a person reads says a day as every page does, dd.mm.yyyy (date_format(day, 'DATE_FORMAT'), or day_name):
+    16 sentences said "2026-12-28". A label or a value of the activity log is stored as ISO and turned round
+    when it is shown (logged_dates); a sentence is not."""
+
+    def test_the_guard_sees_each_way(self):
+        self.assertEqual(iso_days_said_in(ast.parse(ISO_SAID)), [3, 7, 9])
+        fine = ("def fine(day, row):\n    link = {'date': day.isoformat()}\n    label = f'{row} ({day.isoformat()})'\n"
+                "    return _('It ends on %(day)s.') % {'day': day_name(day)}, link, label\n")
+        self.assertEqual(iso_days_said_in(ast.parse(fine)), [])
+
+    def test_no_sentence_says_a_day_as_iso(self):
+        found = []
+        for app in APPS:
+            for path in sorted(Path(settings.BASE_DIR, app).rglob('*.py')):
+                relative = path.relative_to(settings.BASE_DIR).as_posix()
+                if relative == 'core/dates.py' or '/migrations/' in relative or '/management/' in relative or is_test_module(
+                        relative):
+                    continue
+                found += [f'{relative}:{line}' for line in iso_days_said_in(ast.parse(path.read_text(encoding='utf-8')))]
+        self.assertEqual(found, [])

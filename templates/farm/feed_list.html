@@ -38,7 +38,7 @@
       {% for feed in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title" href="{% url 'farm:feed_edit' feed.pk %}" data-modal>{{ feed.name }}</a>{% else %}<span class="row-title">{{ feed.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title" href="{% url 'farm:feed_edit' feed.pk %}" data-modal>{{ feed.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:feed_detail' feed.pk %}" data-modal>{{ feed.name }}</a>{% endif %}
           <span class="row-sub">{{ feed.code }}</span>
         </td>
         <td>{% if feed.manufacturer %}{{ feed.manufacturer.name }}{% if feed.manufacturer.status != "active" %}<span class="row-sub">{{ feed.manufacturer.get_status_display }}</span>{% endif %}{% else %}–{% endif %}</td>

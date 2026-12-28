@@ -11,8 +11,9 @@ from django.utils.translation import gettext, gettext_lazy as _
 from core import sealing
 from core.models import AuditedModel, CodedMixin
 
+from .. import withdrawal_gate
 from .production_department import ProductionDepartment
-from .site import Site
+from .site import Site, zone_of
 from .system import System
 
 
@@ -351,6 +352,9 @@ class Tank(CodedMixin, AuditedModel):
     # leaves its units in place, out of any system (core.softdelete), never while one holds fish
     # (System.delete_blockers), and the restore of that delete puts them back in it (behaviour catalogue 2-G9).
     relinked_on_restore = ('system',)
+    # How a changed system was entered (farm.loops.Move, from the form): moved at an earlier moment, or the last stay
+    # corrected from its start. None: moved now.
+    loop_move = None
 
     production_department = models.ForeignKey(
         ProductionDepartment, on_delete=models.CASCADE, related_name='tanks', verbose_name=_('Production department'),
@@ -536,7 +540,23 @@ class Tank(CodedMixin, AuditedModel):
         if link != 'system':
             return []
         from ..health.withdrawal import weighed
-        return weighed(self, {'system_id': target.pk}, [self.pk])
+        return weighed(self, lambda: self._put_back(target), [self.pk])
+
+    def _put_back(self, target):
+        """Into the system `target` again, as though its delete had not taken the unit out of it: the stay it closed goes
+        on (farm/loops.py `reopen`), so the days between are read from it as the days before."""
+        from .. import loops
+        loops.reopen(self, target.pk)
+        type(self)._base_manager.filter(pk=self.pk).update(system=target)
+
+    def relink(self, link, target, user):
+        if link == 'system':
+            refusals = self.relink_refusals(link, target)
+            if refusals:
+                raise ValidationError(refusals)
+            with withdrawal_gate.opened('a restore puts a unit back into its system: weighed just above'):
+                self._put_back(target)
+        super().relink(link, target, user)
 
     # ---- status -----------------------------------------------------------------------------------
     def stored(self):
@@ -675,7 +695,13 @@ class Tank(CodedMixin, AuditedModel):
             if stored is not None and self.status_reason == stored['status_reason']:
                 self.status_reason = ''
         self._lock_place()
-        super().save(*args, **kwargs)
+        if stored is None or self.system_id == stored['system_id']:
+            super().save(*args, **kwargs)
+            return
+        from .. import loops
+        with transaction.atomic():
+            loops.write(self, zone_of(self.production_department.site))     # what the days before the move are read from
+            super().save(*args, **kwargs)
 
     def _lock_place(self):
         """Locks the unit's production department, then its site (the LOCK ORDER of core.softdelete: the unit, locked by

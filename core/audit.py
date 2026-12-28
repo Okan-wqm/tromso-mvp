@@ -68,6 +68,18 @@ def sealed_out(entries):
     return entries.exclude(models.Q(HiddenEntries(entries.model)))
 
 
+def about(entity_type, pk=None):
+    """The log of one kind of record (`entity_type`: the name its entries have, or every name they may have,
+    `entity_types`), of the one record `pk` when it is given (or a reference to one, in a subquery), newest first, as
+    whoever is looking may read it: what `AuditLog.objects.filter(entity_type=…, entity_id=…)` gives, with the seals of
+    that kind of record alone. The whole condition holds a statement for every sealed model; the database took seconds to
+    plan it, on every page with a History, for each person from whom some work is hidden. A read of the log that knows
+    what kind of record it asks about reads it here."""
+    kinds = tuple(entity_type) if isinstance(entity_type, (list, tuple)) else (str(entity_type),)
+    entries = sealing.unsealed(AuditLog).filter(entity_type__in=kinds).exclude(models.Q(HiddenEntries(AuditLog, kinds)))
+    return entries if pk is None else entries.filter(entity_id=pk if hasattr(pk, 'resolve_expression') else str(pk))
+
+
 class HiddenEntries(models.Expression):
     """The rows of an ABOUT model (the activity log, the read log, the form keys) about a record hidden from whoever is
     looking, as a condition on the rows' own columns, built when the SQL is compiled: FALSE for the system and for a
@@ -77,9 +89,10 @@ class HiddenEntries(models.Expression):
 
     contains_aggregate = False
 
-    def __init__(self, model):
+    def __init__(self, model, only=None):
+        """`only`: the record types the rows it is asked about have (`about`); None for any."""
         super().__init__(output_field=models.BooleanField())
-        self.model = model
+        self.model, self.only = model, only
 
     def __repr__(self):
         return f'HiddenEntries({self.model._meta.label})'
@@ -93,7 +106,7 @@ class HiddenEntries(models.Expression):
         found = sealing.reach()
         if not any(found.hidden.values()):
             return 'FALSE', []
-        condition = _hidden_entries(self.model, found)
+        condition = _hidden_entries(self.model, found, self.only)
         if condition is None:
             return 'FALSE', []
         where = condition.resolve_expression(compiler.query, allow_joins=False)
@@ -101,11 +114,12 @@ class HiddenEntries(models.Expression):
         return (sql, params) if sql else ('FALSE', [])
 
 
-def _hidden_entries(model, found):
-    """The condition (a Q on `model`'s rows) of the rows about a record hidden from a person with the Reach `found`."""
+def _hidden_entries(model, found, only=None):
+    """The condition (a Q on `model`'s rows) of the rows about a record hidden from a person with the Reach `found`; the
+    part of it that can hold for a row of the record types `only`, when they are given."""
     condition = None
     for seal in sealing.registry():
-        if not seal.filters:
+        if not seal.filters or only is not None and not {*only} & {*entity_types(seal.model)}:
             continue
         # Every level of parents and children the seal follows (sealing.seal_depth): what an entry is about and the
         # records it hangs on, to the record sealed by its own cell (read when a person opens the log; the change token
@@ -126,9 +140,29 @@ def _hidden_entries(model, found):
         # And those stamped, when they were written, with a work hidden from the person (`stamp`): an entry's text was
         # written once for everyone and may name what its record reached then (a transfer from an open tank into a
         # sealed one names both, while the operation itself stays visible with its open line).
-        left_out = _left_out(found)
+        left_out = _left_out(found, only)
         if left_out is not None:
+            left_out = left_out | _of_the_gone(left_out, only)
             condition = left_out if condition is None else condition | left_out
+    return condition
+
+
+def _of_the_gone(left_out, only=None):
+    """The condition on the log's entries about a record that is no longer there, one of whose entries is `left_out` for
+    its stamp (12b-G12): a planned task is removed for good when its recurring task changes, and with it went the row that
+    hid the entry of its making, written before a trial was booked over it and so without a stamp. Its last entry, the
+    removal, is stamped with the trial: the others are hidden with it. Asked of the models that say their rows go while
+    their log stays (`removed_for_good`): every other record with entries of its own is deleted softly, and still hides
+    them itself. One statement a model, through the log's index on type and record;
+    none for a read of other record types (`only`)."""
+    condition = models.Q(pk__in=[])
+    for model in dict.fromkeys(_sealed_types().values()):
+        if getattr(model, 'removed_for_good', False) and (only is None or {*only} & {*entity_types(model)}):
+            there = sealing.unsealed(model).annotate(log_id=Cast('pk', models.CharField())).filter(
+                log_id=models.OuterRef('entity_id'))
+            gone = sealing.unsealed(AuditLog).filter(left_out, ~models.Exists(there), entity_type__in=entity_types(model))
+            condition |= models.Q(entity_type__in=entity_types(model),
+                                  entity_id__in=sealing.apart(gone.values('entity_id').order_by()))
     return condition
 
 
@@ -141,9 +175,10 @@ def _sealed_types():
 
 def stamp(entries):
     """Gives each new entry about a sealed record the works its record lies in now (core.sealing.works_of: its own
-    work, its cells, its parents' and children's), read as the system in one statement per kind of record and level.
-    AuditLog.save and the log's bulk_create call it, so every entry written through the ORM is stamped when it is
-    made; the stamp never changes after (the log is append-only). An entry about any other record keeps no work."""
+    work, its cells, its parents' and children's), read as the system in one statement per kind of record and level, and
+    those its name may come from (core.sealing.named_from: an entry's label is plain text). AuditLog.save and the log's
+    bulk_create call it, so every entry written through the ORM is stamped when it is made; the stamp never changes after
+    (the log is append-only). An entry about any other record keeps no work."""
     groups = {}
     for found in entries:
         model = _sealed_types().get(found.entity_type)
@@ -151,19 +186,23 @@ def stamp(entries):
             groups.setdefault(model, []).append(found)
     for model, group in groups.items():
         works = sealing.works_of(model, sorted({found.entity_id for found in group}))
+        named = sealing.named_from(model, set().union(*works.values()))
         for found in group:
-            found.works = sorted(works.get(found.entity_id, ()))
+            own = works.get(found.entity_id, ())
+            found.works = sorted(set(own).union(*(named.get(work, ()) for work in own)))
 
 
-def _left_out(reach):
+def _left_out(reach, only=None):
     """The condition on the log's entries that a person with this Reach may not see: an entry about a record of a kind
     some seal filters, stamped with a work hidden from them for a part that record is sealed with (or with UNKNOWN when
     anything is hidden), unless they hold Oversee and the record is a farm fact all the way down. None when nothing is
-    hidden from them."""
+    hidden from them. `only`: for entries of those record types alone."""
     if not reach.hidden:
         return None
     by_works = {}
     for entity_type, model in _sealed_types().items():
+        if only is not None and entity_type not in only:
+            continue
         if reach.oversee and sealing.stamp_shows_overseer(model):
             continue
         works = set().union(*(reach.hidden.get(part, ()) for part in sealing.stamp_parts(model)))

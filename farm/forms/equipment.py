@@ -52,6 +52,7 @@ class EquipmentForm(CodedFormMixin, TabbedForm):
             'notes',
         ]
         help_texts = {
+            'status': _('A feeder that is not operational is offered last, with its status, when a feeding is entered.'),
             'production_department': _('Its site decides which systems and which parent equipment can be chosen.'),
             'parent': _('When this is a part of other equipment, e.g. the pump of a filter unit.'),
             'supplier': _('Who it was bought from: a supplier of equipment and spare parts (Purchasing › Suppliers).'),

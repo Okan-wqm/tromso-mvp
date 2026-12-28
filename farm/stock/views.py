@@ -47,7 +47,7 @@ from ..models import Batch, HandlingPlanItem, StockOperation, Tank
 from ..models.stock import AdjustmentReason, takes_fish
 from ..templatetags.stock import fish, number, tonnes
 from ..water import views as water_views
-from . import again, loops, read, records, services
+from . import again, at_sea, loops, read, records, services
 from .services import AlreadyRecorded
 
 VIEW, RECORD, VOID = services.VIEW, services.RECORD, services.VOID
@@ -267,6 +267,8 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
         'ration_rows': _ration_rows(stock, feeding),
         # the systems it is in, against their max biomass (XCK-2)
         'drawer_loads': loops.loads([unit.pk]).values(),
+        # a unit at sea: the fish one unit may hold (farm/stock/at_sea.py; LAW-9)
+        'drawer_room': at_sea.room(unit, stock),
         'drawer': unit, 'drawer_stock': stock, 'drawer_sealed': sealed, 'history': history, 'actions': actions,
         'records_url': f"{reverse('farm:stock_records')}?{urlencode({'unit': unit.pk, 'voided': '1'})}",
         'left': left,

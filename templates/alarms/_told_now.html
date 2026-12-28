@@ -1,0 +1,18 @@
+{% load dates durations i18n %}{% comment %} Who would be told now (alarms.read.told_now), on Alarm recipients in every look: for an alarm opened as the page was
+   read, whom the rules name at once and after them, per place and severity. `told` is its answer, `told_at` the moment. {% endcomment %}
+{% if told %}<section aria-labelledby="told-now">
+<h2 id="told-now">{% trans "Who would be told now" %}</h2>
+<p class="panel-help">{% blocktrans trimmed with at=told_at|site_clock|date:"DATETIME_FORMAT" %}Of an alarm opened at {{ at }}: whom the rules below name first, and whom after them while nobody acknowledges it. As it was when the page was loaded.{% endblocktrans %}</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="told-now">
+  <table class="ui-table" data-told-now>
+    <thead><tr><th scope="col">{% trans "Where" %}</th>{% for severity, steps in told.0.1 %}<th scope="col">{{ severity.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for places, answer in told %}<tr>
+        <th scope="row">{% for place in places %}<div>{{ place }}</div>{% endfor %}</th>
+        {% for severity, steps in answer %}<td>{% if not steps %}{% trans "Nobody" as nobody %}{% if severity == "critical" %}{% include "ui/_chip.html" with kind="critical" text=nobody %}{% else %}{{ nobody }}{% endif %}{% endif %}{% for step in steps %}<div>{% if step.names or step.unnamed %}<span class="muted">{% if step.after %}{% blocktrans trimmed with time=step.after|span_said %}After {{ time }}:{% endblocktrans %}{% else %}{% trans "At once:" %}{% endif %}</span> {{ step.names|join:", " }}{% if step.unnamed %}{% if step.names %}, {% endif %}{% blocktrans trimmed count count=step.unnamed %}{{ count }} person on shift, named only to who may read their schedule{% plural %}{{ count }} people on shift, named only to who may read their schedule{% endblocktrans %}{% endif %}{% else %}{% blocktrans trimmed with level=step.level asvar empty %}Level {{ level }}: nobody now{% endblocktrans %}{% include "ui/_chip.html" with kind="warning" text=empty %}{% endif %}</div>{% endfor %}</td>
+        {% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</section>{% endif %}

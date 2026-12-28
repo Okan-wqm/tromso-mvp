@@ -7461,6 +7461,20 @@ from which device, how late) is logged. The server side is built; the push trans
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
+  Above the rules the page says **who would be told now** (`alarms.read.told_now`, both looks): per site, and per
+  department a rule names, whom a critical and a warning alarm opened at that moment would reach first and whom after them
+  while nobody acknowledges it, with a level that names nobody now and a place where nobody is told marked. It asks
+  `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
+  named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
+  else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
+  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it and, to
+  who plans those people, on the Shift schedule: only where a rule tells people on shift only and none at its level tells
+  somebody always. A time the plan leaves without any of them, a plan not made yet and rules that name nobody who can be
+  on shift are three different sentences, each with what an alarm does then (it goes past that level at once, or reaches
+  nobody by the rules). How far ahead is "Warn of an empty shift ahead" of the severity (Alarm severity rules: critical 7
+  days, warning 0 = never, at most 28; `alarms` 0033): a farm that plans two weeks ahead never reads it. The plan is read
+  by `hr.read.DutyRoster` alone. A farm whose nights are empty on purpose sets 0. It is no alarm: a critical that did
+  reach nobody raises one of its own.
   A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
   anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
   "Critical, now cleared" (`engine._untold`, ALM-V2). Every message says when the alarm opened, since its figure is the

@@ -32,7 +32,7 @@ checked, a pass of alarms/engine.py at a time, for as long as it runs.
 - **The dead man off the server** (go-live): with `deadman_url` set, after each pass with no failed step, at most every
   `deadman_every` seconds, the worker asks that address on a thread of its own (`deadman_timeout`); a service on
   another network calls the on-call phone when the asks stop (the server, its power or network, the database or the
-  worker gone). Off by default: the address is the deployment's.
+  worker gone; the ingest silent, or not connected to its broker: `_ingest_works`). Off by default: the address is the deployment's.
 - **Its own row** (alarms.AlarmWorkerStatus, `alarm_worker_status`): running or stopped, when it last finished a pass and
   a pass with no failed step, how long the pass took, what failed, after how long without a pass the alarms count as
   unchecked (`stale_after`), and the outbox: how many notifications wait and since when. The pages and the health check
@@ -64,8 +64,8 @@ from django.utils import timezone
 
 from core import elapsed
 
-from . import changes as changes_, engine, outbox, services, watch
-from .models import AlarmWorkerStatus, WorkerState
+from . import changes as changes_, engine, outbox, rules, services, watch
+from .models import AlarmWorkerStatus, Severity, WorkerState
 
 logger = logging.getLogger(__name__)
 LOCK = 4_261_607_202          # the worker's session-level advisory lock (one active worker); engine.LOCK is the steps'
@@ -204,6 +204,7 @@ class Worker:
         self._check_led = None                 # the lead the queues' thread last checked under
         self.ping = ping or _ping
         self._pinged = None                    # when the dead man was last asked (the monotonic clock)
+        self._cut = {}                         # {connection id: since when it is found not connected (that clock)}
         self.spawn = lambda target, args: threading.Thread(target=target, args=args, daemon=True,
                                                            name=f'alarm-worker-dead-man-{name}').start()
 
@@ -294,18 +295,32 @@ class Worker:
             self._dead_man()
         return summary
 
-    def _alive(self):
-        """Whether everything the dead man vouches for holds: the alarms checked and sent (alarms/watch.py) and the
-        ingest alive where there is one (sensors.read.ingest_alive)."""
-        from sensors.read import ingest_alive
-        return watch.state(self.name).checked and ingest_alive(timezone.now()) is not False
+    def _ingest_works(self):
+        """Whether the ingest works, where there is one (sensors.read.ingest_state). A connection that is not connected
+        to its broker (XCK-4) counts as one whose heartbeat is missing does: once it has been so for as long as a
+        heartbeat may be missing, and the critical alarms' "Raise after" on top, so a reconnect of seconds stops no ask.
+        Since when is counted here, from the first pass that found it (the ingest writes no time); a worker that starts
+        counts from its first look."""
+        from sensors import read
+        found, now = read.ingest_state(timezone.now()), self.clock()
+        self._cut = {pk: self._cut.get(pk, now) for pk in found.cut}
+        if found.reason in (read.NEVER, read.DOWN):
+            return False
+        if not self._cut:
+            return True
+        allowed = read.INGEST_DEAD_AFTER + rules.current().on_delay(Severity.CRITICAL)
+        return now - min(self._cut.values()) <= allowed.total_seconds()
 
     def _dead_man(self):
         """Asks the off-server dead man's address, at most every `deadman_every` seconds, on a thread of its own."""
         timing = self.timing
-        if not timing.deadman_url or (self._pinged is not None and self.clock() - self._pinged < timing.deadman_every):
+        if not timing.deadman_url:
             return
-        if not self._alive():
+        ingest_works = self._ingest_works()              # at each pass, not only when an ask is due: it counts the time
+        if self._pinged is not None and self.clock() - self._pinged < timing.deadman_every:
+            return
+        # all it vouches for: the alarms checked and sent (alarms/watch.py), and the ingest
+        if not (watch.state(self.name).checked and ingest_works):
             logger.warning('The alarm worker %r does not ask its dead man: something it vouches for does not hold.',
                            self.name)
             return

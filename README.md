@@ -6192,8 +6192,13 @@ What works:
 - **Administration**: Credentials (a publisher's sign-in at the broker; the secret is made on the server, shown once
   when made or replaced, stored only as Mosquitto's `$7$` PBKDF2-SHA512 hash, masked in the database viewer and never in
   the activity log).
-- **Overview**: the ingest alive or down (a heartbeat within 90 s), devices online, channels without a fresh value, dead
-  letters of the last day, open alarms, devices not placed; each tile for the right that may read it.
+- **Overview**: the ingest alive, down (no heartbeat within 90 s) or not connected to its broker
+  ("Not connected to the broker", critical, however fresh the heartbeat), devices online, channels without a fresh value,
+  dead letters of the last day, open alarms, devices not placed; each tile for the right that may read it. One function
+  answers whether the ingest works (`sensors.read.ingest_state`): the tile, the State of each connection on Connections
+  (with its last heartbeat, the service's version and the messages waiting, `sensors.words.ingest_said`) and the alarm
+  worker's dead man read it. Since when a connection is cut is stored nowhere: its row says when its last message was
+  stored.
 
 ### The water's latest value (owner rule A9, 2026-11-07; it replaced A1)
 
@@ -7295,8 +7300,9 @@ from which device, how late) is logged. The server side is built; the push trans
   stretch raises a critical alarm of the alarm system naming it ("The alarms were not checked from … to …"), notified
   like any other and cleared after its off-delay; it is kept for the next pass until a supervision step passes (F7). Off the server (go-live): with `ALARM_DEADMAN_URL` (https) the worker
   asks that address after each good pass, at most every `ALARM_DEADMAN_EVERY` seconds, on a thread a hang cannot hold,
-  and only while all it vouches for holds: the alarms checked and sent, no critical undeliverable, and the ingest alive
-  where there is one (F3, F11);
+  and only while all it vouches for holds: the alarms checked and sent, no critical undeliverable, and the ingest working
+  where there is one (F3, F11): a heartbeat within 90 s, and connected to its broker or not for no longer than those 90 s
+  and the critical alarms' "Raise after" together, so a reconnect of seconds stops no ask;
   a heartbeat service on another network calls the on-call phone when the asks stop (owner decision Q6: a commercial
   one; none is chosen yet, so it is off).
 - **The server is not a safety layer** (alarm plan §5). The platform's alarms tell people; they do not keep fish alive.

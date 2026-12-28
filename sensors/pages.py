@@ -182,9 +182,9 @@ STATE_ORDER = ('ingest', 'online', 'stale', 'alarms', 'dead', 'qos0', 'refused',
 
 def _state_tile(each, now):
     """One state tile in the design's words: its figure, a sub-line from the same read (the ingest's last heartbeat, how
-    many devices are offline) and its status: critical for an ingest that is down or never heard, or an open alarm;
-    warning for an offline device, a channel without a fresh value, a dead letter, a message lost. Never OK by default:
-    a tile without a status is plain grey, as the classic page's."""
+    many devices are offline) and its status: critical for an ingest that is down, never heard or not
+    connected to its broker, or an open alarm; warning for an offline device, a channel without a fresh value, a dead
+    letter, a message lost. Never OK by default: a tile without a status is plain grey, as the classic page's."""
     key, count = each['key'], each['count']
     sub = status = None
     if key == 'ingest':

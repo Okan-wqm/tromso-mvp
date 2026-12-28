@@ -45,7 +45,9 @@ SCREENS = {
         create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=no('read by the device status (sensors/read.py)'),
         columns={'*': computed('what the ingest service has seen of the device')}),
     'IngestStatus': Screen(
-        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home,),
+        create=no(INGEST), edit=no(INGEST), delete=no(INGEST), read=(home, kept_loss, 'sensors:connection_list'),
+        note='Whether the ingest works is one function\'s answer (sensors/read.py ingest_state), the alarm worker\'s dead '
+             'man\'s too; what it holds and lost is the overview\'s.',
         columns={'*': computed('the ingest service\'s heartbeat per connection')}),
     'KeptLossAck': Screen(
         create=(kept_loss_ack,), edit=no('never changed: a later loss is a new acknowledgement'),

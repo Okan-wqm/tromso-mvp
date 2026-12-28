@@ -491,19 +491,15 @@ def kept_loss_ack(request):
 
 
 def state_tiles(user, now):
-    """What the overview says of the sensors now, each for the right that may read it: whether the ingest is alive (its
-    heartbeat within 90 s), how many devices are online, how many are not placed (out of the water), how many active channels of active devices have no fresh value, and how many
-    dead letters came in the last day."""
+    """What the overview says of the sensors now, each for the right that may read it: whether the ingest works
+    (sensors.read.ingest_state), how many devices are online, how many are not placed (out of the water), how many
+    active channels of active devices have no fresh value, and how many dead letters came in the last day."""
     tiles = []
     if user.has_perm('sensors.view_connection'):
-        statuses = list(IngestStatus.objects.filter(connection_id__in=Connection.objects.filter(is_active=True)
-                                                    .values('pk')))
-        if not statuses:
-            text = _('No heartbeat yet')
-        elif read.ingest_alive(now):
-            text = _('Alive')
-        else:
-            text = _('Down')
+        ingest = read.ingest_state(now)
+        statuses = list(ingest.rows.values())
+        text = {read.NO_CONNECTION: _('No heartbeat yet'), read.NEVER: _('No heartbeat yet'), read.DOWN: _('Down'),
+                read.CUT: _('Not connected to the broker')}.get(ingest.reason, _('Alive'))
         tiles.append({'key': 'ingest', 'label': _('Ingest'), 'text': text, 'count': text,
                       # the oldest heartbeat: the one that decides Down, so the line never says fresh over a Down
                       'heartbeat': min((status.heartbeat_at for status in statuses), default=None),

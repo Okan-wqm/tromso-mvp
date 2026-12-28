@@ -30,6 +30,13 @@ def active(is_active, yes=None, no=None):
 
 
 def connections(view, objects, context):
+    from .words import ingest_said
+    objects = list(objects)
+    ingest = ingest_said(objects)
+
+    def state(row):
+        kind, words, lines = ingest.get(row.pk, (None, '', ()))
+        return L.cell(chip=active(row.is_active), chips=[L.chip(kind, words)] if kind else (), sub=lines)
     return {'columns': [L.column('connection', _('Connection')), L.column('broker', _('Broker')),
                         L.column('client', _('Client id')), L.column('devices', _('Devices'), numeric=True),
                         L.column('state', _('State'))],
@@ -38,7 +45,7 @@ def connections(view, objects, context):
                 'broker': L.cell(f'{row.host}:{row.port}' + (' · TLS' if row.use_tls else '')),
                 'client': L.cell(row.client_id),
                 'devices': L.cell(row.device_count),
-                'state': L.cell(chip=active(row.is_active)),
+                'state': state(row),
             }, L.edit_delete(view, context, row, row.name)) for row in objects]}
 
 

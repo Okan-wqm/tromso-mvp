@@ -3486,6 +3486,7 @@
         "alarms/tests/test_review_followup.py",
         "alarms/tests/test_review_recheck.py",
         "alarms/tests/test_said.py",
+        "alarms/tests/test_same_minute.py",
         "alarms/tests/test_snooze.py",
         "alarms/tests/test_who_ends_a_level.py",
         "alarms/tests/test_worker.py"
@@ -4083,6 +4084,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_bench.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_closed_days_left.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_freshness_asks.py",
@@ -18081,8 +18083,10 @@
       "tests": [
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_withdrawal_gate.py",
-        "farm/tests/test_withdrawal_gate_coverage.py"
+        "farm/tests/test_withdrawal_gate_coverage.py",
+        "sensors/tests/test_closed_days_left.py"
       ]
     },
     {
@@ -18499,6 +18503,7 @@
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_treatment_source.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_restore.py",
@@ -20302,6 +20307,7 @@
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_plan_time.py",
         "farm/tests/test_private_contacts.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_departments.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
@@ -21512,6 +21518,7 @@
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_species.py",
         "farm/tests/test_species_size_limit.py",
+        "farm/tests/test_split_batch_water.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
@@ -24237,6 +24244,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale_salt_added.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
@@ -25328,6 +25336,7 @@
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",
         "farm/tests/test_charts_of.py",
@@ -25361,6 +25370,7 @@
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_ph_scale_salt_added.py",
+        "farm/tests/test_probe_day_command.py",
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_production_units_next.py",
@@ -27925,6 +27935,7 @@
         "farm/tests/test_calculator.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_decimals_said.py",
+        "farm/tests/test_limit_zero.py",
         "farm/tests/test_oxygen_bounds.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
@@ -28328,6 +28339,17 @@
           "why": "what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis)"
         },
         {
+          "name": "oxygen_basis_temperature_sample",
+          "field": "oxygen_basis_temperature_sample",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis)"
+        },
+        {
           "name": "oxygen_basis_salinity_ppt",
           "field": "oxygen_basis_salinity_ppt",
           "type": "numeric(3, 1)",
@@ -28371,6 +28393,17 @@
           "name": "oxygen_basis_salinity_at",
           "field": "oxygen_basis_salinity_at",
           "type": "timestamp with time zone",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "what an oxygen without its own temperature or salinity is worked out with, found by the server at the sample’s point and time (farm/water/read.oxygen_basis)"
+        },
+        {
+          "name": "oxygen_basis_salinity_sample",
+          "field": "oxygen_basis_salinity_sample",
+          "type": "uuid",
           "null": true,
           "choices": [],
           "link": null,
@@ -28741,6 +28774,7 @@
         "core/tests_rev.py",
         "core/tests_workspaces.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_charts_of.py",
         "farm/tests/test_deffeyes.py",
@@ -28759,8 +28793,10 @@
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_rederive_ph.py",
+        "farm/tests/test_sample_clock.py",
         "farm/tests/test_stale_temperature.py",
         "farm/tests/test_water.py",
+        "farm/tests/test_water_history_page.py",
         "farm/tests/test_water_ionic_inputs.py",
         "farm/tests/test_water_oxygen_basis.py",
         "farm/tests/test_water_points.py",
@@ -29249,6 +29285,7 @@
         "farm/tests/test_migration_points.py",
         "farm/tests/test_production_overview.py",
         "farm/tests/test_salt_added_salinity.py",
+        "farm/tests/test_system_water_next.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_followups.py",
@@ -45148,7 +45185,8 @@
             "valid_from": "Binding",
             "note": "Binding",
             "version": "",
-            "target": "Binding"
+            "target": "Binding",
+            "closed_days_ack": "Binding"
           }
         },
         {
@@ -45157,7 +45195,8 @@
           "fields": {
             "valid_to": "Binding",
             "note": "Binding",
-            "version": ""
+            "version": "",
+            "closed_days_ack": "Binding"
           }
         },
         {
@@ -45168,7 +45207,8 @@
             "target": "",
             "role": "",
             "valid_from": "",
-            "note": ""
+            "note": "",
+            "closed_days_ack": ""
           }
         }
       ],
@@ -45195,6 +45235,7 @@
         "sensors/tests/test_alarms.py",
         "sensors/tests/test_binding_words.py",
         "sensors/tests/test_bindings.py",
+        "sensors/tests/test_closed_days_left.py",
         "sensors/tests/test_demo.py",
         "sensors/tests/test_dialogs_next.py",
         "sensors/tests/test_history.py",

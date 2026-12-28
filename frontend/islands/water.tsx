@@ -172,7 +172,7 @@ function WorkedChart({ code, item, point, props, markers }: { code: string; item
   return (
     <Plate span={6} label={item.label}>
       <ChartFrame title={item.label} keys={[{ label: props.words.worked, series: 5 }]} caption={caption}
-        values={[...shown.map((value): [string, string] => [when(value.at, props.zone),
+        values={[...shown.map((value): [string, string] => [`${when(value.at, props.zone)}${value.point ? ` (${value.point})` : ''}`,
           `${formatNumber(value.value ?? 0, item.decimals, props.locale)} mg/L${value.status_text ? ` (${value.status_text})` : ''}`]),
         ...refusals.map((text): [string, string] => [props.words.notWorked, text])]}
         label={named(item.label, point, props)}>
@@ -233,7 +233,7 @@ function Water(props: WaterProps) {
           {props.places.map((each) => {
             const point = props.places.length > 1 ? each.point : null;
             return [
-              ...(point ? [<h2 key={`${each.point}-head`} className="ui-plates-head">{point}</h2>] : []),
+              <h2 key={`${each.point}-head`} className={point ? 'ui-plates-head' : 'sr-only'}>{each.point}</h2>,
               ...each.charts.map((chart) => <ParameterChart key={`${each.point}-${chart.quantity.code}`} chart={chart}
                 point={point} props={props} markers={markers} />),
               ...Object.entries(each.worked).map(([code, item]) => <WorkedChart key={`${each.point}-${code}`} code={code}

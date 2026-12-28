@@ -446,6 +446,14 @@ td.wq-was-warning, .wq-value.wq-was-warning { color: var(--warn-text); font-weig
    the dosing wedge, neutral 900 the cross, gray 400 the path, neutral 200 the grid). */
 .calc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .calc[aria-busy="true"] [data-live-part] { opacity: .65; transition: opacity .2s .15s; }
+/* The server has not answered the last change (frontend/poll.ts, data-live-state): what is drawn is of other values than
+   the form's. It is dimmed, the doses and the report of the old values are not shown, and the words stay in view. */
+.calc[data-live-state="late"] [data-live-part]:not([data-live-part="source"], [data-live-part="errors"]) { opacity: .3; filter: grayscale(1); }
+.calc[data-live-state="late"] :is(.calc-recipes, .calc-report, [data-layer="dosing"]) { display: none; }
+.calc-late { position: sticky; top: calc(var(--topbar-h, 0px) + .5rem); z-index: 3; }
+.calc-late:has(> [hidden]) { display: contents; }
+.calc-late .notice { margin: 0; }
+.calc-late [hidden] { display: none; }
 .calc-card { margin: 0; }
 .calc-card-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem;
   margin: 0 0 .5rem; font-size: 1rem; }

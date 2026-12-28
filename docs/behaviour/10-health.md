@@ -82,8 +82,10 @@ All under Operations › Health (config/navigation.py:128-132).
 - **Days**: the first day the fish may be harvested is the last day + the days + 1 (farm/health/withdrawal.py:41-42).
 - **Degree-days**: the batch's daily mean temperature from the day after the last day until the sum reaches the
   degree-days; the next day is the first free day. The batch's day is the lowest of every unit it is in, a unit never
-  treated included (the safe side). Days not reached yet (today included) are projected at the mean of the batch's last 7
-  **measured** days within 30 days (an assumed day is not one), shown as "about" (farm/health/withdrawal.py:37-40, 43-50, 58-61; chapter 9's
+  treated included (the safe side), and since 27.12.2026 (WAT-3) a unit nothing was measured in that day too: it counts at
+  the assumed temperature under its cap, or at 0 °C. Days not reached yet (today included, until something is measured of
+  it) are projected at the mean of what the batch's last 7
+  **measured** days within 30 days counted (a day measured in none of its units is not one), shown as "about" (farm/health/withdrawal.py:37-40, 43-50, 58-61; chapter 9's
   degree-days).
 - **An end never moves earlier without a question** (farm/health/withdrawal.py:51-55).
 - **Days and degree-days both**: the later end wins; several treatments: the latest end shows

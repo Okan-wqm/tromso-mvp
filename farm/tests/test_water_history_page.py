@@ -5,6 +5,7 @@ sample, the events each for the person who may read them, the Deffeyes replay of
 side by side. A time that is not one is refused, never read as another window; the old fragment is unchanged."""
 import re
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -12,7 +13,9 @@ from django.utils import timezone
 
 from alarms.models import Alarm
 
-from .helpers import role
+from ..models import WaterMeasurement
+from ..water import services
+from .helpers import point_of, role
 from .test_water import WaterTestCase
 
 
@@ -44,6 +47,18 @@ class HistoryPageTests(WaterTestCase):
         self.assertEqual([(sample['status'], sample['status_text']) for sample in oxygen['samples']], [('warning', 'Warning')])
         (nh3,) = place['worked']['nh3_n_mg_l']['values']
         self.assertGreater(nh3['value'], 0)
+
+    def test_each_sample_of_one_minute_has_its_own_status_and_its_point(self):
+        # The audit's UI-3 (26.12.2026): the status was kept by the moment, so the last one entered gave both its own.
+        # setUp's sample is of the middle, 6.5 (warning); one chart of two points names the point of each.
+        moment = WaterMeasurement.objects.get(oxygen_mg_l__isnull=False).measured_at
+        for point, value in ((point_of(self.t1), '4.3'), (point_of(self.t1, 'bottom_drain'), '8.6')):
+            services.record(self.user, point=point, measured_at=moment, source='manual',
+                            values={'oxygen_mg_l': Decimal(value), 'temperature_c': Decimal('8')})
+        (place,) = self.history()['places']
+        oxygen = next(chart for chart in place['charts'] if chart['quantity']['code'] == 'oxygen_mg_l')
+        self.assertEqual([(each['value'], each['status'], each['point']) for each in oxygen['samples']],
+                         [(6.5, 'warning', 'Middle'), (4.3, 'critical', 'Middle'), (8.6, 'ok', 'Bottom drain')])
 
     def test_the_presets_and_a_custom_window(self):
         week = self.history(range='7d')

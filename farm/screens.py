@@ -9,7 +9,7 @@ from .forms import stock as stock_forms
 from .forms.feeding_protocol import BandRowForm, ProtocolTableForm
 from .forms.health import LastDayForm
 from .forms.water import MEASURED, RoundForm, RoundRowForm, SampleVoidForm, WaterSampleForm
-from .models.water import BASIS_COLUMNS
+from .models.water import BASIS_COLUMNS, BASIS_SAMPLE
 from .harvest import views as harvest
 from .health import views as health
 from .resources.feeding_protocol import FeedingProtocolResource
@@ -237,7 +237,7 @@ SCREENS = {
                     for parameter in MEASURED},
                  **{column: computed('what an oxygen without its own temperature or salinity is worked out with, found '
                                      'by the server at the sample’s point and time (farm/water/read.oxygen_basis)')
-                    for column in BASIS_COLUMNS},
+                    for column in (*BASIS_COLUMNS, *BASIS_SAMPLE.values())},
                  **{column: computed('a pH measured on another scale than NBS: what was measured and the formula the '
                                      'server put it on the NBS scale by, with the scale chosen on the form '
                                      '(farm/water/services.on_nbs)')

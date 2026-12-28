@@ -43,6 +43,7 @@
   <ul class="unit-chart-limits" role="list">{% for label, offer in limit_rows %}<li>{{ label }}: {{ offer.value|floatformat:"-4" }}</li>{% endfor %}</ul>
   {% endif %}
   {% if result.absent %}<p class="capacity-note">{% blocktrans trimmed with limits=result.absent|join:", " %}No limit for these fish, so no border is drawn: {{ limits }}.{% endblocktrans %}</p>{% endif %}
+  {% if result.undrawn %}<p class="capacity-note">{% blocktrans trimmed with limits=result.undrawn|join:", " %}Critical above 0 for these fish: every water is above it, so no border can be drawn: {{ limits }}. Set it above 0 under Water limits.{% endblocktrans %}</p>{% endif %}
   {% endif %}
   {% if point_links %}
   <nav class="unit-chart-points" aria-label="{% trans "Sampling points" %}">

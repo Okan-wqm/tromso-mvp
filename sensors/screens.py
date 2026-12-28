@@ -20,6 +20,8 @@ SCREENS = {
         note='Made by the Move dialog (sensors/bindings.py move), which ends the channel’s open binding at the same '
              'moment, or for every channel of a device by the Move device dialog (move_device, which also takes a '
              'device out of the water); an edit changes only the end and the note.',
+        extra_fields={'closed_days_ack': 'the box to go on past closed probe days the change leaves as they are: kept in '
+                                         'the activity log, as critical'},
         fills={'BindForm.target': ['point', 'system', 'equipment'],
                'DeviceMoveForm.target': ['point', 'system', 'equipment'], 'DeviceMoveForm.device': ['channel']}),
     'Device': Screen(

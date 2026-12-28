@@ -959,7 +959,7 @@ answers for many units at once (the table is `monitoring/read.py`'s docstring):
 | open health events (every card), treatments and the latest sea-lice count (detailed) | `health.read.open_events`, `recent_treatments`, `latest_counts` |
 | open, overdue and due-today tasks (detailed) | `tasks.read.per_unit` |
 | the Deffeyes chart in its window | `water.calculation.chart_of` through `farm:water_unit_chart` (see Water chemistry) |
-| a unit's or a system's water history (Tank › Water, System › Water, behind `?ui=next`) | `farm:water_unit_chart` / `farm:water_system_chart` with `?view=history`: `sensors.read.water_history` (every parameter's `series` on one window, the NH₃-N worked out per sample, every live sample judged as the history page judges it, `judged`, sent as each sample's `status` and `status_text`; the limit bands `bands_of`), each chart in words (`sensors.chart.said`: latest, lowest, highest, gaps; `gap_text`) with its buckets from a backup or the system's channel marked (`buckets.other`, drawn as points of their own as the SVG chart's circles), the events each read by its area's reader (`farm.water.read.history_events` over `farm.feeding.read.fed_in`, `farm.health.read.treatments_on`, `farm.stock.read.harvests_on`, `alarms.read.opened_at`) for the person who may read that area, a day-dated one (treatment, harvest) said as its day or days, never 00:00 (`all_day`, `when`), the Deffeyes replay's address and the Deffeyes for the range (`range_deffeyes`: about 120 replay frames of the window, the diagram of the newest frame that has one from `deffeyes.render` with the pH labels the server placed, its star named with its time, "No diagram after <time>: <why>" in the warning's colour when the window's end has none, the water's path through the time broken where a frame has no diagram, a lone frame a dot, else the reason); a system's points side by side. The page's from and to are the shared date box (dd.mm.yyyy HH:MM); `?around=` 12 hours or more after now is refused (400). Its events are marks on every chart for the pointer (a 24 px handle; the plot under it free for the cursor and the zoom) and a list of links, the keyboard's and the screen reader's path; under 480 px the Deffeyes chart's labels give way to their words. In the new look a unit's row on Water chemistry opens `farm:tank_water`, and an alarm's detail at a unit's point links its water 12 hours each side of its opening (`?around=` on the site's clock); the classic look keeps its links |
+| a unit's or a system's water history (Tank › Water, System › Water, behind `?ui=next`) | `farm:water_unit_chart` / `farm:water_system_chart` with `?view=history`: `sensors.read.water_history` (every parameter's `series` on one window, the NH₃-N worked out per sample, every live sample judged as the history page judges it, `judged` by the sample's id, sent as each sample's `status` and `status_text`, and its `point` where a chart holds samples of several; two samples of one minute are two dots, each with its own status: UI-3, 27.12.2026; the limit bands `bands_of`), each chart in words (`sensors.chart.said`: latest, lowest, highest, gaps; `gap_text`) with its buckets from a backup or the system's channel marked (`buckets.other`, drawn as points of their own as the SVG chart's circles), the events each read by its area's reader (`farm.water.read.history_events` over `farm.feeding.read.fed_in`, `farm.health.read.treatments_on`, `farm.stock.read.harvests_on`, `alarms.read.opened_at`) for the person who may read that area, a day-dated one (treatment, harvest) said as its day or days, never 00:00 (`all_day`, `when`), the Deffeyes replay's address and the Deffeyes for the range (`range_deffeyes`: about 120 replay frames of the window, the diagram of the newest frame that has one from `deffeyes.render` with the pH labels the server placed, its star named with its time, "No diagram after <time>: <why>" in the warning's colour when the window's end has none, the water's path through the time broken where a frame has no diagram, a lone frame a dot, else the reason); a system's points side by side. The page's from and to are the shared date box (dd.mm.yyyy HH:MM); `?around=` 12 hours or more after now is refused (400). Its events are marks on every chart for the pointer (a 24 px handle; the plot under it free for the cursor and the zoom) and a list of links, the keyboard's and the screen reader's path; under 480 px the Deffeyes chart's labels give way to their words. In the new look a unit's row on Water chemistry opens `farm:tank_water`, and an alarm's detail at a unit's point links its water 12 hours each side of its opening (`?around=` on the site's clock); the classic look keeps its links |
 | the calculated CO₂ and the pH window of a card that shows them (the Small card) | `water.calculation.charts_of`: every such unit's chart at once, from the water the card read already holds and one read of the fish's limits |
 
 **The page** has a toolbar (a GET form that works without script: site, department, system, kind, fish (stocked by default,
@@ -2478,7 +2478,9 @@ The judge's rule for each point (`judge.point_verdict`):
       salt is added continuously, set the unit's water origin" (R6-1: a trout tank given a salt bath nobody flagged, 58
       % at 12 °C with 17 000 µS/cm typed in that row is 5.87 mg/L, critical, never 6.25 OK); its NH₃ is worked out as salt
       added water (formula 4's Rule S, the safe side: the value it has once the unit is marked so, never the sea
-      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning);
+      path's 17 % lower one; review 7, R7-2, the coordinator's decision: TAN 2.0, pH 7.5, 12 °C is 0.0136, a warning;
+      the chart, the calculator (its water origin is set to "salt added" with the values), the replay and the trail
+      take the same origin, `read.origin_with`: until 27.12.2026 they took the sea path, WAT-4);
     - in a unit taken as fresh water only (`Context.taken_as_fresh`: fresh water's 0 is assumed there), a conductivity
       that proves salt applies to its own moment only (`read.conductivity_rule`, the owner's decision of 2026-12-01: a
       short salt bath in a fresh unit is a treatment, no water chemistry is needed for it; continuous salt addition is
@@ -2771,7 +2773,15 @@ published values):
   or salinity. With nothing fresh to work it out with, the forms ask for the value ("Needed with the oxygen: no fresh
   temperature here at that time ..."); a sample written otherwise (an import, a test) is kept without a basis and its
   other unit says what it needs. When both units are entered and differ by more than 10 %, both are
-  kept and flagged.
+  kept and flagged. **A basis whose own sample is voided is not taken any more** (WAT-1, 27.12.2026: 25.0 °C typed for
+  5.0 went on giving 5.80 mg/L 70.2 %, OK, after it was voided, where it is 45.4 %, critical): the read asks the same
+  question again (`Context.trace`, `read.oxygen_basis`: what is fresh there at the oxygen's own time), says so ("The
+  temperature it was worked out with (25.0 °C) was voided: it is worked out again without it."), and with nothing found
+  the other unit is judged within its bounds or cannot be evaluated, never OK as before. The stored row stays as it was
+  written. The basis names its sample (`oxygen_basis_*_sample`, a conductivity's too; farm 0077): a row written before has
+  none, and its sample is found by the time and the value among its own water's samples (`read.voided_bases`; a salinity
+  from a conductivity cannot be found so and stays). The void page names the oxygens it touches
+  (`read.oxygens_worked_from`).
 
 **The page** has three tabs: **Latest** (one row per point: the middle point of every unit (a unit without one
 has a row that says so) and every other point, of a loop, a unit or a piece of equipment, that has a sample in the
@@ -2780,7 +2790,9 @@ a filter by site), **History** (the samples, newest first, 50 a page, filtered b
 equipment and then by one of its points, dates, and "only warnings and criticals"; each value says which point
 it was taken at, coloured as judged now, worked-out values in italics; Void while the sample is in the window)
 and **Calculator** (below). **Record sample** opens the dialog (a sampling point chosen from the points grouped
-by what owns them, "T-01 › Middle"; date and time on the site's clock, source, the fourteen values in four
+by what owns them, "T-01 › Middle"; date and time on the site's clock (a time the
+clocks skip is refused; one they show twice is the later of the two, the earlier while the later is still to come,
+and the page says which: `forms.water.sampled_at`, WAT-7), source, the fourteen values in four
 groups, notes). Opened from a unit, a loop or a piece of equipment (`?unit=`, `?system=`, `?equipment=`) it
 offers that owner's active points with its middle point chosen, so a routine sample takes no more fields than
 before, and when the owner has only one point it is fixed; each field's help shows the limits of the fish
@@ -2818,7 +2830,10 @@ without values it shows its defaults.
   swaps them in; a request still on its way is dropped, the fields are never replaced (focus and caret
   stay), the wrong values come back under their fields and in a list that links to them, and the address
   follows the form, so a link opens the same view. The server is the one source of every number and of the
-  SVG: the browser code (`frontend/poll.ts`, the live form, usable by any GET form) has no chemistry. Without
+  SVG: the browser code (`frontend/poll.ts`, the live form, usable by any GET form) has no chemistry. While the server
+  has not answered a change (the connection cut, a server error, longer than 2 s) the page says the results are of the
+  values before, dims them and hides the doses and the report, and asks again by itself (WAT-2, 27.12.2026: "Ammonia OK"
+  and a dose for the old pH stayed beside the new one, unsaid). Without
   the script the form has a Calculate button and the page is drawn again.
 - **The new look** (`?ui=next`, `core.ui.is_next`): the SAME templates, form and live parts, no island and no JSON, drawn
   as the design console's calculator by the rules under `[data-ui="next"]` in `static/css/components.css` (the calculator
@@ -2848,9 +2863,11 @@ without values it shows its defaults.
   dissolved oxygen: `read.owner_water`, each
   with its age, stale ones marked), its site's altitude, and the limits of the fish in it today
   (`read.limits_now`: the critical high of NH₃-N and of CO₂, the warning bounds of alkalinity as the safe
-  zone's band, the four pH bounds; with several species the strictest), and sends the address with them. They
+  zone's band, the four pH bounds; with several species the strictest; a "critical above" of 0 for NH₃-N or CO₂ is refused where it is entered, and one stored
+  before has no border and says so: `parameters.BORDERS`, WAT-5), and sends the address with them. They
   can be changed for this calculation (marked "changed here"); nothing is written back. A field the point has no
-  value for keeps what was entered, and the bar says which; the pH bounds are the fish's all four, one they
+  value for keeps what was entered, and the bar says which, as it does for what no unit or loop gives (total sulfide,
+  calcium, the volume the doses are for: `calculation.UNGIVEN_FIELDS`, WAT-6); the pH bounds are the fish's all four, one they
   have none of is emptied. The calculator has one limit per ammonia, CO₂ or sulfide (the critical one) and
   its own 0.2 pH alert band: a species' warning bound for NH₃-N is not used, so a value between the warning and
   the critical bound is ok here and a warning in the water module.
@@ -4536,7 +4553,8 @@ corrected temperature or a backdated transfer changes it at once:
     a period; the comparison with the day's samples is what catches a probe that reads wrong.
   - **The tables start empty**: probe days count from the first day the job closes. History comes only from a guarded
     action of a person (`manage.py probe_days backfill`, from the readings and the bindings as they stand then, each
-    row marked backfilled), which asks the withdrawal question first; a closed day is corrected the same way
+    row marked backfilled), which asks the withdrawal question first, for the fish of every unit the days count for (a
+    loop probe's are its other tanks' too: `services.units_reached`, WAT-V2); a closed day is corrected the same way
     (`probe_days correct`: the row is voided with who, when and why, and worked out again). Both tables and the
     floors are registered whole in the withdrawal gate (`farm/withdrawal_gate.py`): no write of them outside the guard.
   - **A day a probe is still expected for is not closed yet**: a past day after the last one the job closed, at a
@@ -4611,12 +4629,21 @@ corrected temperature or a backdated transfer changes it at once:
     long a reading stands, the days that cap an assumption, the tolerance), registered in the withdrawal gate: a
     change goes through the guard and asks when it would free fish held today.
 
-  With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed). **A
+  With the batch in several units that day, the lowest counts (a unit not closed yet makes the day not closed), **a unit
+  nothing was measured in that day included**: it counts as a day with nothing measured does, at the species' assumed
+  temperature under the batch's cap and under its own (the unit's own water in the 7 days before the gap of ITS days
+  without a measurement, and on the first day after it), or at 0 °C when the species has none. Until 27.12.2026 such a
+  unit was left out before the lowest was taken: 500 fish moved from a tank at 14 °C to one nobody measured went on
+  counting at 14 °C, so measuring less ended a withdrawal earlier and the fish could go to food (WAT-3;
+  `farm/tests/test_split_batch_water.py`). The text says it ("On 6 days not every unit of these fish was measured: the
+  lowest counts, and that was a unit without a measurement. Record the water temperature in every unit they are in."). A
+  farm that measures one cage of many sees later ends until every cage of the batch is measured, has a probe or shares a
+  loop, or the species has an assumed temperature. **A
   daily mean of 0 °C or below adds nothing**: the sum never goes down. **Every end says how many days came from each
   source** ("Days counted: 12 days measured by the sensors, 3 days from water samples, 2 days without a measurement, 1
   sensor day not closed yet, 5 days projected."). The daily mean of a probe day is weighted by time and so is not the
   mean the sensor charts show for the same day (theirs is weighted by messages). Not reached by today, the rest is
-  projected at the mean of the last 7 measured days within 30 ("about"); with none measured, at the species' assumed
+  projected at the mean of what the last 7 measured days within 30 counted ("about"); with none measured, at the species' assumed
   temperature when it has one ("Projected at the assumed 8.0 °C ... no water temperature was measured in the last 30
   days"), else, or at a projection of 0 °C or below, the end is unknown ("record the water temperature").
   **At a landing that changes this rule** the ends are measured, not trusted: `manage.py withdrawal_ends dump` with the
@@ -6147,6 +6174,13 @@ system's, each judged for the unit's fish; never an inlet's, never a stale one) 
 decides it, the reading says so beside the value on the water page and the card: "system sensor #1 reads 3.00
 (08.11.2026 12:40): the worst fresh value decides the status" (a sample is named with its point). Each place's
 readings are judged on their own copy, so a loop value standing in for two units carries each unit's own judgement.
+**Two samples of one minute at one point** count alike, whatever the order they were entered in (UI-V1, 27.12.2026: the
+later entry used to stand alone, so a typed 4.3 mg/L was hidden from the state, the pages and the alarm by an 8.6 of the
+same minute entered after it): the value shown stays the newest entered, the status is the worst of that minute's (stale
+ones among themselves, `read.worst_of_minute`; the minute is the judge's, `judge.minute`), and the reading says "Another
+sample of 27.12.2026 21:06 at TT-01 › Middle reads 4.30: of one minute the worst counts, until the wrong one is voided or
+a later sample comes". `newest_manuals` reads the rest of the minute in one query more, only where a newest sample shares
+its minute.
 **Where it decided, it is said in sight** (the owner's decision of 2026-11-29, TT-01; REVIEW-FINAL-2 N1): a value whose
 status another fresh value decided keeps its OWN colour (the judgement worst_fresh found on it before the deciding value
 overwrote it: `Reading.own_judged`), and beside it
@@ -6216,8 +6250,9 @@ the samples only. The ration's temperature takes a fresh sensor value at its mom
 A unit's or a system's Deffeyes can be drawn as it was at a past moment (`?at=` on the window's address, read by
 `core.dates.read_moment`, 1900-2100, else 400; the site's
 clock): the samples taken up to then and each channel's value then, from the bindings that held then. The hourly trail of
-a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `points`, the hours `missing` an input and
-the hours `impossible`, whose pH and alkalinity cannot go together, never drawn). The monitoring card's own buttons for
+a unit's point on the diagram is `sensors:trail` (JSON, from the hour rollup: `points`, the hours `missing` an input,
+the hours `impossible`, whose pH and alkalinity cannot go together, and the hours `unworkable` with the core's refusal
+of each, none of them drawn). The monitoring card's own buttons for
 these, for a place's charts (`sensors:target_charts`) and for binding a channel from a card (`sensors:binding_create`
 with `?channel=&target=`) are left to the card-template designer.
 
@@ -6277,6 +6312,11 @@ the device.
   channel's binding started or in the future) is shown with its reason and nothing moves. A retired or deleted channel's
   open binding just ends. One entry on the device's log lists every channel's old and new place (and the site when it
   changes); each channel's own log says its move too. The role (primary or backup) is chosen once for the device.
+- **Closed probe days it leaves behind** (MON-V1, 27.12.2026): a move, an end edited back or a device taken out "since" a
+  time before closed days of a temperature channel leaves those days counting its readings as the water of the place it
+  left (a closed day does not change by itself), so a withdrawal there can end too early. The dialog names the place and
+  the days and asks for a tick (`bindings.closed_days_left`; the box carries exactly what was shown); going on is logged
+  as critical, never blocked. The days are corrected afterwards: `manage.py probe_days correct`.
 - **Out of the water**: the same dialog with "Out of the water" ends every open binding (`unbind_device`). The device
   keeps sending: its readings are stored as they come and belong to no place, so no chart, latest value, value at a
   moment or replay frame of any place has them. The device list and the device's Placement tab say "Not placed", the
@@ -7916,8 +7956,11 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   names the formula modules' git blobs. `farm/tests/test_golden.py`: the recorder reproduces itself byte for byte and
   today's Python reproduces v1 bit for bit. v1 is never re-recorded silently; a version that changes results is v2,
   after the owner decides. `chemcore/tolerances.toml` holds the parity classes the Rust core will be held to.
-- *Formula 3 and golden v3* (`chemcore/golden/v3`, 480 KB; I1 and I2, owner amendment B5; **the application's since
-  2026-11-09**, `FORMULA_VERSION` 3). Every chemistry of a water starts from `chemistry.water_equilibria` (in Rust
+- *Formula 4 and golden v4* (`chemcore/golden/v4`; **the application's since 2026-11-19**, `FORMULA_VERSION` 4): formula 3
+  with another conversion of the pH in salt water, another ammonium constant and another basis to judge on (the water
+  chemistry section above says each with its source). `farm/tests/test_golden_v4.py` holds the core to it bit for bit.
+- *Formula 3 and golden v3* (`chemcore/golden/v3`, 480 KB; I1 and I2, owner amendment B5; the application's from
+  2026-11-09 to 2026-11-19, its fresh path still formula 4's). Every chemistry of a water starts from `chemistry.water_equilibria` (in Rust
   `fresh::water_equilibria`; the analysis, the chart, the dosing, the simulator, the small charts, the replay, the trail
   and a sample's NH₃ all take it), and every `Equilibria` says what it was worked out by: its `formula`, its
   `ionic_strength`, the `strength_source` (conductivity, hardness, salinity, alkalinity, seawater, none) and the
@@ -7948,7 +7991,7 @@ temperature (a synthetic page: 54 different temperatures, 99 to 164 ms, 128 KB c
   8 950 µS/cm: a hard fresh RAS at 2000 to 3000 µS/cm stays quiet). Each says what to check. The thresholds are documented constants: no reference table holds per-water constants. The fresh path refuses an ionic strength above 0.5, the Davies limit
   (`DAVIES_MAX`; a sample's NH₃ then says why and shows nothing). The conductivity and the hardness are water parameters
   (cross review F8: only the compensated conductivity is read; the sensors' `conductivity_us_cm`, at the water's own
-  temperature, never). Formula 1 is still worked out exactly, by name only (`formula=1`: golden v1, `FORMULAS` = 1, 3),
+  temperature, never). Formula 1 is still worked out exactly, by name only (`formula=1`: golden v1, `FORMULAS` = 1, 3, 4),
   so a value shown before the switch can be reproduced; a test fails when an application module calls formula 1's
   `equilibria`. `chemcore/scripts/record_golden_v3.py` records golden v3 from the core (1 980 waters, each with formula
   1's and formula 3's constants and provenance, the CO₂, the NH₃ share and, from 5 ‰, log Ω at five pH, and the whole
@@ -8224,7 +8267,7 @@ compiled by `npm run build` into `static/js/`, which is not committed:
 - `poll.ts` the parts of a page the server renders again while it is in view (`data-poll`: the open
   conversation, the list of conversations, a menu entry's number), a GET form whose results the server
   draws again as it is filled in (`data-live`: its `data-live-part`s are swapped, its fields' errors put
-  under them, the address kept in step; the water calculator), a list that follows new rows
+  under them, the address kept in step, an answer that does not come said and asked for again; the water calculator), a list that follows new rows
   (`data-scroll-end`) and a text box sent with Enter (`data-submit-on-enter`). It is THE one polling
   implementation, and `watch(element)` is what other scripts import. A timed request carries `X-Poll: 1`, which the server
   does not count as use of the session (7-G9; a `poll:now`, a person's asking, is use). Nothing is asked before every module script

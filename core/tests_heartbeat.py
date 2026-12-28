@@ -24,10 +24,11 @@ for arg in "$@"; do
     --too-old) if [ -n "${TOO_OLD_ANSWER:-}" ]; then printf '%s\\n' "$TOO_OLD_ANSWER"; exit "${TOO_OLD_STATUS:-1}"; fi ;;
   esac
 done
+case "$*" in *'proxy printenv PROXY_REAL_IP_FROM PROXY_REAL_IP_HEADER'*) printf '%s\\n' "${REAL_IP_ANSWER:-}"; exit 0 ;; esac
 case "$*" in *"ps -a"*) if [ -n "${PS_ANSWER:-}" ]; then printf '%s\\n' "$PS_ANSWER"; exit 0; fi ;; esac
 if [ -n "${ALL_BAD:-}" ]; then
   case "$*" in
-    *"ps -a"*) printf '%s\\n' 'db running unhealthy 0' 'web exited  1' 'release exited  1'; exit 0 ;;
+    *"ps -a"*) printf '%s\\n' 'db running unhealthy 0' 'web exited  1' 'cloudflared running  0' 'release exited  1'; exit 0 ;;
     *"jobs.sh health"*) echo "the jobs' loop has not come round for 900 s (limit 600 s); failing: generate_tasks: exit 3, at 2026-12-01T10:00:00Z; close_probe_days: timed out after 300 s, at 2026-12-01T10:05:00Z"; exit 1 ;;
     *alarm_worker_health*) echo 'The alarms are NOT being checked'; exit 1 ;;
     *printenv*) exit 0 ;;
@@ -75,7 +76,7 @@ class HeartbeatCase(SimpleTestCase):
                     'SECRETS_DIR': str(self.dir), 'HEARTBEAT_URL': '', 'HEARTBEAT_FAIL_URL': '',
                     'HEARTBEAT_KEPT_LOSS_URL': '', 'HEARTBEAT_KEPT_LOSS_FAIL_URL': '', 'PINGS': str(self.dir / 'pings'),
                     'HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK': '', 'HEARTBEAT_TOO_OLD_URL': '', 'HEARTBEAT_TOO_OLD_FAIL_URL': '',
-                    'HEARTBEAT_TOO_OLD_MINUTES': '', 'TOO_OLD_ANSWER': '', 'CURL_REFUSE': '', 'PS_ANSWER': '',
+                    'HEARTBEAT_TOO_OLD_MINUTES': '', 'TOO_OLD_ANSWER': '', 'CURL_REFUSE': '', 'PS_ANSWER': '', 'REAL_IP_ANSWER': '',
                     'PATH': f'{self.dir / "bin"}:{os.environ["PATH"]}', 'KEPT_ANSWER': '0 0 0 never 5'}
 
     def run_heartbeat(self, **env):
@@ -470,6 +471,36 @@ class TooOldCheckTests(HeartbeatCase):
         self.assertEqual(self.urls(), [MAIN_FAIL])
 
 
+class ClientAddressTests(HeartbeatCase):
+    """Behind the Cloudflare Tunnel every request reaches the proxy from the tunnel's own address: unless the proxy is told
+    to believe the address the tunnel passes on, its limits (sign-in, uploads, forms) count the whole farm as one person.
+    Read off the containers as they run, not off farm.env, which may not have been applied yet."""
+    TUNNEL = 'proxy running healthy 0\ncloudflared running  0'
+
+    def line(self, answer, services=TUNNEL, **env):
+        done = self.run_heartbeat(PS_ANSWER=services, REAL_IP_ANSWER=answer, **env)
+        found, = self.named('client address', done)
+        return found
+
+    def test_a_tunnel_whose_visitors_are_not_told_apart_fails_and_says_what_to_set(self):
+        for answer in ('127.0.0.1/32\nX-Forwarded-For', '172.31.250.0/24\nX-Forwarded-For', '127.0.0.1/32\nCF-Connecting-IP', ''):
+            with self.subTest(answer=answer):
+                line = self.line(answer)
+                self.assertTrue(line.startswith('FAIL  '), line)
+                self.assertIn('PROXY_REAL_IP_FROM=172.31.250.0/24', line)
+                self.assertIn('PROXY_REAL_IP_HEADER=CF-Connecting-IP', line)
+
+    def test_a_tunnel_whose_visitors_are_told_apart_passes_on_the_farms_own_network_too(self):
+        self.assertTrue(self.line('172.31.250.0/24\nCF-Connecting-IP').startswith('ok    '))
+        self.assertTrue(self.line('10.77.0.0/24\nCF-Connecting-IP', EDGE_SUBNET='10.77.0.0/24').startswith('ok    '))
+        self.assertTrue(self.line('172.31.250.0/24\nCF-Connecting-IP', EDGE_SUBNET='10.77.0.0/24').startswith('FAIL  '))
+
+    def test_without_a_tunnel_there_is_nothing_to_set(self):
+        for services in ('proxy running healthy 0', 'proxy running healthy 0\ncloudflared exited  0'):
+            with self.subTest(services=services):
+                self.assertTrue(self.line('127.0.0.1/32\nX-Forwarded-For', services).startswith('ok    '))
+
+
 class TimeLimitTests(SimpleTestCase):
     """REVIEW-followups-4 F4-5: every call the heartbeat makes into the stack has the time limit of `call`, so one that
     hangs is that check's failure, said by name, never a run cut off before both pings."""
@@ -491,7 +522,7 @@ class CheckNameTests(HeartbeatCase):
                                   HEARTBEAT_FAIL_URL=MAIN)
         names = [line[6:].split(':')[0] for line in done.stdout.splitlines() if line.startswith('FAIL  ')]
         self.assertEqual(len(names), len(set(names)), names)
-        for name in ('service db', 'service web', 'release', 'jobs loop', 'jobs generate_tasks', 'jobs close_probe_days',
+        for name in ('service db', 'service web', 'client address', 'release', 'jobs loop', 'jobs generate_tasks', 'jobs close_probe_days',
                      'alarms worker', 'alarms dead man', 'docker', 'disk', 'backup', 'timescaledb', 'probe days',
                      'sensors silence', 'kept loss check', 'kept loss', 'sensors storage', 'too old check', 'too old',
                      'main check'):

@@ -26,7 +26,7 @@ from django.test import SimpleTestCase
 from .testing import is_test_module
 
 APPS = ('alarms', 'config', 'core', 'experiments', 'farm', 'hr', 'inventory', 'knowledge', 'messaging', 'monitoring',
-        'reports', 'sensors', 'tasks')
+        'reports', 'seamap', 'sensors', 'tasks')
 # A benchmark that writes made-up readings: no farm's day is read.
 ALLOWED = {('sensors/management/commands/bench_sensors.py', 'get_default_timezone')}
 # The server's day read in a test, each with why it is the server's that is meant.

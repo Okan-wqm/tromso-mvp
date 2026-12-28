@@ -1,0 +1,109 @@
+<Capabilities xmlns="http://www.opengis.net/wmts/1.0" xmlns:ows="http://www.opengis.net/ows/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wmts/1.0 http://schemas.opengis.net/wmts/1.0/wmtsGetCapabilities_response.xsd">
+  <Contents>
+    <Layer queryable="1">
+      <ows:Identifier>BLKSEA_ANALYSISFORECAST_BGC_007_010/cmems_mod_blk_bgc-pp-o2_anfc_2.5km_P1D-m_202511/o2</ows:Identifier>
+      <ows:Title>cmems_mod_blk_bgc-pp-o2_anfc_2.5km_P1D-m_202511 - Mole concentration of Dissolved Molecular Oxygen in sea water (o2)</ows:Title>
+      <ows:WGS84BoundingBox>
+        <ows:LowerCorner>27.25 40.5</ows:LowerCorner>
+        <ows:UpperCorner>42 47</ows:UpperCorner>
+      </ows:WGS84BoundingBox>
+      <Format>image/png</Format>
+      <InfoFormat>application/json</InfoFormat>
+      <InfoFormat>text/html</InfoFormat>
+      <InfoFormat>text/xml</InfoFormat>
+      <InfoFormat>application/vnd.ogc.gml/3.1.1</InfoFormat>
+      <Dimension>
+        <ows:Identifier>elevation</ows:Identifier>
+        <UnitSymbol>m</UnitSymbol>
+        <Default>-0.2546195089817047</Default>
+        <Value>-3.122633695602417</Value>
+        <Value>-2.485290050506592</Value>
+        <Value>-1.8850828409194946</Value>
+        <Value>-1.3163247108459473</Value>
+        <Value>-0.7741973996162415</Value>
+        <Value>-0.2546195089817047</Value>
+      </Dimension>
+      <Dimension>
+        <ows:Identifier>time</ows:Identifier>
+        <ows:UOM>ISO8601</ows:UOM>
+        <Default>2026-12-29T00:00:00.000Z</Default>
+        <Value>2024-10-03T00:00:00.000000000Z/2027-01-06T00:00:00Z/P1D</Value>
+      </Dimension>
+      <ows:Metadata>
+        <ows:Title>WMTS Layer Metadata</ows:Title>
+        <VariableInformation>
+          <Id>o2</Id>
+          <StandardName>mole_concentration_of_dissolved_molecular_oxygen_in_sea_water</StandardName>
+          <Name>Mole concentration of Dissolved Molecular Oxygen in sea water</Name>
+          <Unit>mmol m-3</Unit>
+          <MinimumValue>0</MinimumValue>
+          <MaximumValue>310.0083312988281</MaximumValue>
+          <Colormap>matter</Colormap>
+          <LogScale>false</LogScale>
+        </VariableInformation>
+        <DataCubeInformation>
+          <admp_in_preparation>false</admp_in_preparation>
+          <admp_released_date>2025-11-25T13:00:00.000Z</admp_released_date>
+          <admp_retired_date>2027-01-12T13:00:00.000Z</admp_retired_date>
+          <admp_title>Primary production and O2, daily</admp_title>
+          <admp_updated>2026-12-28T14:31:10.807615Z</admp_updated>
+          <admp_sample_period>day</admp_sample_period>
+          <admp_updated_data>2026-12-28T14:31:10.588Z</admp_updated_data>
+          <admp_valid_start_index>368</admp_valid_start_index>
+          <admp_valid_start_date>2024-10-03T00:00:00.000000000Z</admp_valid_start_date>
+        </DataCubeInformation>
+      </ows:Metadata>
+    </Layer>
+    <Layer queryable="1">
+      <ows:Identifier>BLKSEA_ANALYSISFORECAST_BGC_007_010/cmems_mod_blk_bgc-pp-o2_anfc_2.5km_P1D-m_202611/o2</ows:Identifier>
+      <ows:Title>cmems_mod_blk_bgc-pp-o2_anfc_2.5km_P1D-m_202611 - Mole concentration of Dissolved Molecular Oxygen in sea water (o2)</ows:Title>
+      <ows:WGS84BoundingBox>
+        <ows:LowerCorner>27.25 40.5</ows:LowerCorner>
+        <ows:UpperCorner>42 47</ows:UpperCorner>
+      </ows:WGS84BoundingBox>
+      <Format>image/png</Format>
+      <InfoFormat>application/json</InfoFormat>
+      <InfoFormat>text/html</InfoFormat>
+      <InfoFormat>text/xml</InfoFormat>
+      <InfoFormat>application/vnd.ogc.gml/3.1.1</InfoFormat>
+      <Dimension>
+        <ows:Identifier>elevation</ows:Identifier>
+        <UnitSymbol>m</UnitSymbol>
+        <Default>-0.2546195089817047</Default>
+        <Value>-3.122633695602417</Value>
+        <Value>-2.485290050506592</Value>
+        <Value>-1.8850828409194946</Value>
+        <Value>-1.3163247108459473</Value>
+        <Value>-0.7741973996162415</Value>
+        <Value>-0.2546195089817047</Value>
+      </Dimension>
+      <Dimension>
+        <ows:Identifier>time</ows:Identifier>
+        <ows:UOM>ISO8601</ows:UOM>
+        <Default>2026-12-29T00:00:00.000Z</Default>
+        <Value>2024-11-03T00:00:00Z/2027-01-06T00:00:00Z/P1D</Value>
+      </Dimension>
+      <ows:Metadata>
+        <ows:Title>WMTS Layer Metadata</ows:Title>
+        <VariableInformation>
+          <Id>o2</Id>
+          <StandardName>mole_concentration_of_dissolved_molecular_oxygen_in_sea_water</StandardName>
+          <Name>Mole concentration of Dissolved Molecular Oxygen in sea water</Name>
+          <Unit>mmol m-3</Unit>
+          <MinimumValue>9.6076022571695e-13</MinimumValue>
+          <MaximumValue>290.02203369140625</MaximumValue>
+          <Colormap>matter</Colormap>
+          <LogScale>false</LogScale>
+        </VariableInformation>
+        <DataCubeInformation>
+          <admp_in_preparation>false</admp_in_preparation>
+          <admp_released_date>2026-11-24T13:00:00.000Z</admp_released_date>
+          <admp_title>Primary production and O2, daily</admp_title>
+          <admp_updated>2026-12-28T15:15:22.550673Z</admp_updated>
+          <admp_sample_period>day</admp_sample_period>
+          <admp_updated_data>2026-12-28T15:15:21.866Z</admp_updated_data>
+        </DataCubeInformation>
+      </ows:Metadata>
+    </Layer>
+  </Contents>
+</Capabilities>

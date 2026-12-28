@@ -6,7 +6,7 @@ from django.test import SimpleTestCase
 from .modules import is_test_module
 
 PROJECT_APPS = ('alarms', 'core', 'experiments', 'farm', 'hr', 'inventory', 'knowledge', 'messaging', 'monitoring',
-                'reports', 'sensors', 'tasks')
+                'reports', 'seamap', 'sensors', 'tasks')
 
 
 def bounds(form, name):

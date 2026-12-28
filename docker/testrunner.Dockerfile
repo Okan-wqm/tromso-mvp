@@ -76,6 +76,7 @@ COPY experiments/ ./experiments/
 COPY monitoring/ ./monitoring/
 COPY sensors/ ./sensors/
 COPY alarms/ ./alarms/
+COPY seamap/ ./seamap/
 COPY templates/ ./templates/
 COPY static/ ./static/
 COPY locale/ ./locale/

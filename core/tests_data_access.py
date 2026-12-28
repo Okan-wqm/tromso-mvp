@@ -50,7 +50,7 @@ from core.testing import is_test_module
 
 ROOT = Path(__file__).resolve().parent.parent
 APPS = ('alarms', 'core', 'experiments', 'farm', 'hr', 'inventory', 'knowledge', 'messaging', 'monitoring', 'reports',
-        'sensors', 'tasks',
+        'seamap', 'sensors', 'tasks',
         'config')        # not an app: the project's own pages (the overviews, their props builders, the navigation)
 
 # ---- rule W ------------------------------------------------------------------------------------------------------------

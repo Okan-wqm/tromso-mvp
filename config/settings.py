@@ -91,6 +91,8 @@ INSTALLED_APPS = [
     # The alarms: what the water limits and the sensor rules raise, who is notified (the outbox, push first), escalation and
     # acknowledgements, all append-only; nothing is sent until a transport is connected (ALARM_TRANSPORTS).
     'alarms',
+    # The sea chemistry map: Copernicus Marine's products over the sea with the farm's sites, asked live; it keeps nothing.
+    'seamap',
 ]
 
 MIDDLEWARE = [
@@ -428,6 +430,12 @@ RAIL_MENU = 'config.navigation.WORKSPACES'
 # the platform owner's settings hold it.
 RAIL_FOOT = 'hr.read.rail_foot'
 COMPANY_NAME = os.environ.get('COMPANY_NAME', '')
+
+# The sea chemistry map asks Copernicus Marine for its tiles and values while the page waits (seamap/client.py). How many
+# questions of each kind one process has out at once: with gunicorn's four threads (deploy/web/gunicorn.conf.py) one is
+# always left for the farm's own pages. The development server has a thread for every request.
+SEAMAP_TILE_SLOTS = int(os.environ.get('SEAMAP_TILE_SLOTS', '8' if DEBUG else '2'))
+SEAMAP_DATA_SLOTS = int(os.environ.get('SEAMAP_DATA_SLOTS', '2' if DEBUG else '1'))
 
 # What a role can be given (core.access).
 ACCESS_AREAS = 'config.access.AREAS'

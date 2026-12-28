@@ -182,7 +182,7 @@ class DataMapTests(SimpleTestCase):
     def test_the_models_of_every_installed_project_app_are_covered_by_the_rule(self):
         # An app added to INSTALLED_APPS is picked up with no list to extend here.
         counted = {model._meta.app_label for model in datamap.project_models()}
-        self.assertEqual(counted, {config.label for config in datamap.project_apps() if config.get_models()})
+        self.assertEqual(counted, {config.label for config in datamap.project_apps() if any(config.get_models())})
 
 
 class LeftOutOfTheViewerTests(SimpleTestCase):

@@ -61,7 +61,7 @@ class StrictWarningsTests(SimpleTestCase):
 
     def test_every_listed_third_party_warning_names_a_library_and_a_reason(self):
         ours = ('config', 'core', 'farm', 'hr', 'sensors', 'monitoring', 'reports', 'tasks', 'inventory',
-                'experiments', 'knowledge', 'messaging')
+                'experiments', 'knowledge', 'messaging', 'seamap')
         for category, module, message, reason in test_runner.THIRD_PARTY_WARNINGS:
             with self.subTest(module=module):
                 self.assertTrue(issubclass(category, Warning))

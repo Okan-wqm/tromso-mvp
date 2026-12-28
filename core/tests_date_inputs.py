@@ -58,7 +58,7 @@ class DateInputTests(SimpleTestCase):
         needed): a date field reads 06.11.2026 and shows it so, a date-and-time field 06.11.2026 09:19, through the
         shared inputs."""
         apps = ('core', 'farm', 'hr', 'reports', 'tasks', 'inventory', 'experiments', 'knowledge', 'sensors', 'monitoring',
-                'messaging')
+                'messaging', 'seamap')
         for app in apps:                                       # every module of every app, as a form may live anywhere
             package = importlib.import_module(app)
             for info in pkgutil.walk_packages(package.__path__, f'{app}.'):
@@ -233,7 +233,7 @@ PARSERS = {'parse_date', 'parse_datetime', 'parse_time', 'parse_duration', 'strp
            'fromisocalendar'}
 CONSTRUCTORS = {'date', 'datetime', 'time'}
 APPS = ('config', 'core', 'experiments', 'farm', 'hr', 'inventory', 'knowledge', 'messaging', 'monitoring', 'reports',
-        'sensors', 'tasks')
+        'seamap', 'sensors', 'tasks')
 
 
 def _called(node):

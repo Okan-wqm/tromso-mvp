@@ -18,6 +18,7 @@
     <div><dt>{% trans "Outbox last gone through at" %}</dt><dd>{{ worker.row.last_send_at|site_clock|date:"DATETIME_FORMAT"|default:"—" }}</dd></div>
     <div><dt>{% trans "Notifications waiting" %}</dt><dd>{{ worker.row.outbox_waiting }}{% if worker.row.outbox_oldest_at %} · {% blocktrans trimmed with since=worker.row.outbox_oldest_at|site_clock|date:"DATETIME_FORMAT" %}the oldest since {{ since }}{% endblocktrans %}{% endif %}</dd></div>
     <div><dt>{% trans "Critical notifications undeliverable" %}</dt><dd>{{ worker.row.undeliverable }}</dd></div>
+    {% include "alarms/_worker_failures.html" %}
     <div><dt>{% trans "Timings" %}</dt><dd>{% blocktrans trimmed with tick=timings.tick sweep=timings.sweep stale=worker.row.stale_after_seconds send=timings.send_timeout %}looks every {{ tick }} s, passes at least every {{ sweep }} s, unchecked after {{ stale }} s, a send given {{ send }} s{% endblocktrans %}</dd></div>
   </dl>
   <p class="panel-help">{% trans "The deployment's settings (the environment of the alarm worker's service), shown here, changed there." %}</p>

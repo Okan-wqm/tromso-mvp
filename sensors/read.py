@@ -39,6 +39,7 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from core import elapsed
 from farm.models import Equipment, SamplingPoint, System, Tank
 from farm.models.site import zone_of
 from farm.models.water_point import OWNER_FIELDS, PointKind, site_of
@@ -1065,18 +1066,49 @@ def page_figures(analyses):
     return figures, indexes
 
 
-# The ingest is alive while each active connection's heartbeat is this recent (it beats every 10 s): the overview's
-# tile and the alarm worker's dead man read it here.
+# The ingest beats every 10 s: a connection whose last heartbeat is older than this is down, whatever that heartbeat said.
 INGEST_DEAD_AFTER = timedelta(seconds=90)
+# Why the ingest does not work, the worst first (`ingest_state`; '' when it does).
+NO_CONNECTION, NEVER, DOWN, CUT = 'no_connection', 'never', 'down', 'cut'
 
 
-def ingest_alive(now):
-    """Whether the ingest is alive: None when no connection is active (nothing to ingest), else whether every active
-    connection's heartbeat is within INGEST_DEAD_AFTER of `now` (a connection without one is not)."""
+@dataclass(frozen=True)
+class IngestState:
+    reason: str             # of the whole ingest: '' while every active connection works, else one of the reasons above
+    reasons: dict           # {connection id: its own reason ('' , NEVER, DOWN or CUT)} of the active connections
+    rows: dict              # {connection id: its IngestStatus} of those that have one
+
+    def of(self, connection_id):
+        return self.reasons.get(connection_id)
+
+    @property
+    def cut(self):
+        """The active connections whose heartbeat is fresh and says they are not connected to their broker."""
+        return {pk for pk, reason in self.reasons.items() if reason == CUT}
+
+
+def ingest_state(now):
+    """THE answer to "is the ingest working": the overview's tile, Sensors › Connections and the alarm worker's dead man
+    read it here. Each active connection's own heartbeat decides: NEVER (none yet), DOWN (older than INGEST_DEAD_AFTER,
+    or stamped ahead of the clock: core.elapsed.since), CUT (fresh, but not connected to its broker: nothing it listens
+    to comes in; the cross-check of 2026-12-27, XCK-4), '' (it works). The whole: NO_CONNECTION (nothing to ingest),
+    NEVER while none was ever heard, else the worst of them. Since when a connection is cut is stored nowhere."""
     from .models import Connection, IngestStatus
     active = list(Connection.objects.filter(is_active=True).values_list('pk', flat=True))
-    if not active:
-        return None
-    beats = dict(IngestStatus.objects.filter(connection_id__in=active).values_list('connection_id', 'heartbeat_at'))
-    return all(beats.get(pk) is not None and now - beats[pk] <= INGEST_DEAD_AFTER for pk in active)
+    rows = IngestStatus.objects.in_bulk(active)
 
+    def reason(row):
+        if row is None:
+            return NEVER
+        if elapsed.since(row.heartbeat_at, now) > INGEST_DEAD_AFTER:
+            return DOWN
+        return '' if row.connected else CUT
+    reasons = {pk: reason(rows.get(pk)) for pk in active}
+    found = set(reasons.values())
+    if not active:
+        whole = NO_CONNECTION
+    elif found == {NEVER}:
+        whole = NEVER
+    else:
+        whole = DOWN if found & {NEVER, DOWN} else CUT if CUT in found else ''
+    return IngestState(whole, reasons, rows)

@@ -13,7 +13,7 @@ from core.operations import WrittenOnce
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0089_health_control_rules'),
+        ('farm', '0090_last_day_confirmed'),
     ]
 
     operations = [

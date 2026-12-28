@@ -37,6 +37,22 @@ msgid "%(amount)s %(unit)s from the store: %(takings)s"
 msgstr "depodan %(amount)s %(unit)s: %(takings)s"
 
 #, python-format
+msgid ""
+"%(amount)s of %(medicine)s is %(percent)s %% above the %(given)s its dose gives (%(basis)s; asked"
+" above %(limit)s %%). Check the amount, the dose and their units."
+msgstr ""
+"%(amount)s %(medicine)s, dozunun verdiği %(given)s miktarının yüzde %(percent)s üzerinde "
+"(%(basis)s; yüzde %(limit)s üzeri sorulur). Miktarı, dozu ve birimlerini kontrol edin."
+
+#, python-format
+msgid ""
+"%(amount)s of %(medicine)s is %(percent)s %% below the %(given)s its dose gives (%(basis)s; asked"
+" above %(limit)s %%). Check the amount, the dose and their units."
+msgstr ""
+"%(amount)s %(medicine)s, dozunun verdiği %(given)s miktarının yüzde %(percent)s altında "
+"(%(basis)s; yüzde %(limit)s üzeri sorulur). Miktarı, dozu ve birimlerini kontrol edin."
+
+#, python-format
 msgid "%(batch)s has no fish at %(place)s now."
 msgstr "%(batch)s partisinin şu anda %(place)s yerinde balığı yok."
 
@@ -522,6 +538,12 @@ msgid "%(count)d health event names it: keep “%(category)s” ticked."
 msgid_plural "%(count)d health events name it: keep “%(category)s” ticked."
 msgstr[0] "%(count)d sağlık olayı onu gösteriyor: “%(category)s” işaretli kalsın."
 msgstr[1] "%(count)d sağlık olayı onu gösteriyor: “%(category)s” işaretli kalsın."
+
+#, python-format
+msgid "%(count)d holiday added."
+msgid_plural "%(count)d holidays added."
+msgstr[0] "%(count)d tatil eklendi."
+msgstr[1] "%(count)d tatil eklendi."
 
 #, python-format
 msgid "%(count)d line saved."
@@ -1520,6 +1542,14 @@ msgid "%(kilos)s kg now (%(percent)s %%): harvest or move fish, and check the pe
 msgstr "şimdi %(kilos)s kg (%% %(percent)s): hasat edin veya balık taşıyın, izinleri de kontrol edin"
 
 #, python-format
+msgid "%(kilos)s kg of fish"
+msgstr "%(kilos)s kg balık"
+
+#, python-format
+msgid "%(kilos)s kg of fish, %(anchor)s and the growth since"
+msgstr "%(kilos)s kg balık, %(anchor)s ve o zamandan beri büyüme"
+
+#, python-format
 msgid "%(kilos)s left"
 msgstr "%(kilos)s kaldı"
 
@@ -2355,6 +2385,18 @@ msgstr[1] ""
 "(akvakulturdriftsforskriften § 40). Yine de oraya balık koymak için aşağıdaki kutuyu işaretleyin."
 
 #, python-format
+msgid "%(site)s: no unit waits for a count this week. %(said)s"
+msgstr "%(site)s: bu hafta sayım bekleyen birim yok. %(said)s"
+
+#, python-format
+msgid ""
+"%(site)s: whether %(units)s wait for a count is not known, as the species of their fish has no "
+"official code (Reference data › Species)."
+msgstr ""
+"%(site)s: %(units)s birimlerinin sayım bekleyip beklemediği bilinmiyor, çünkü oradaki balığın "
+"türünün resmi kodu yok (Referans verileri › Türler)."
+
+#, python-format
 msgid "%(size)s bytes"
 msgstr "%(size)s bayt"
 
@@ -2389,6 +2431,10 @@ msgstr "%(status)s, güncel veri yok"
 #, python-format
 msgid "%(stay)s, planned to come on %(date)s"
 msgstr "%(stay)s, %(date)s tarihinde gelmesi planlandı"
+
+#, python-format
+msgid "%(strength)s (%(grams)s g in a litre)"
+msgstr "%(strength)s (litrede %(grams)s g)"
 
 #, python-format
 msgid "%(summary)s (cleared %(cleared)s)"
@@ -2917,6 +2963,10 @@ msgid "%(volume)s m³"
 msgstr "%(volume)s m³"
 
 #, python-format
+msgid "%(volume)s m³ of water"
+msgstr "%(volume)s m³ su"
+
+#, python-format
 msgid "%(weighed)s not for food"
 msgstr "%(weighed)s gıda için değil"
 
@@ -3294,12 +3344,6 @@ msgstr ""
 msgid "A change of the rule"
 msgstr "Kural değişikliği"
 
-#, python-format
-msgid "A channel has at most %(num)d calibration."
-msgid_plural "A channel has at most %(num)d calibrations."
-msgstr[0] "Bir kanalın en fazla %(num)d kalibrasyonu olabilir."
-msgstr[1] "Bir kanalın en fazla %(num)d kalibrasyonu olabilir."
-
 msgid ""
 "A channel is one value a device sends: what it measures, where it is in the message and how it is"
 " stored."
@@ -3613,8 +3657,8 @@ msgstr ""
 msgid "A feeding table has at least one band."
 msgstr "Bir yemleme tablosunda en az bir ağırlık aralığı olmalı."
 
-msgid "A file name only: letters, digits, dot, hyphen and underscore."
-msgstr "Yalnızca dosya adı: harf, rakam, nokta, kısa çizgi ve alt çizgi."
+msgid "A file name that begins with mqtt_, of letters, digits, dot, hyphen and underscore."
+msgstr "mqtt_ ile başlayan, harf, rakam, nokta, tire ve alt çizgiden oluşan bir dosya adı."
 
 msgid "A filed report is never deleted: start a correction instead."
 msgstr "Sunulmuş bir rapor asla silinmez: bunun yerine bir düzeltme başlatın."
@@ -3715,6 +3759,13 @@ msgstr ""
 
 msgid "A layout is a set of named values with a list of widgets, and nothing else."
 msgstr "Bir yerleşim, bileşen listesi içeren adlandırılmış değerler kümesidir; başka bir şey değildir."
+
+msgid ""
+"A leave request is not charged for a holiday, one already approved either, and a shift planned on"
+" one is marked."
+msgstr ""
+"Bir izin talebi tatil günü için sayılmaz, daha önce onaylanmış olan da; tatil gününe planlanan "
+"vardiya işaretlenir."
 
 msgid "A leave type is a kind of leave, such as annual or parental leave. Add the types the company uses."
 msgstr "İzin türü, yıllık ya da ebeveyn izni gibi bir izin çeşididir. Şirketin kullandığı türleri ekleyin."
@@ -4542,26 +4593,30 @@ msgstr "Bir sıcaklık sütunu %(low)s ile %(high)s °C arasındadır."
 msgid ""
 "A temperature profile gives the water temperature the fish are expected to be kept at as they "
 "grow: points of fish weight and temperature, read in between (smooth) or from each point on "
-"(step), the first point’s before it and the last point’s after it. A production plan reads it for"
-" the days ahead, at the fish’s projected weight each day; the past keeps the temperatures "
-"measured. It is assigned to units, batches or a batch in a unit as a feeding protocol is."
+"(step), the first point’s before it and the last point’s after it. It is read at the fish’s "
+"estimated weight where no recent temperature is measured: for today’s ration, past days and the "
+"plans ahead; a day with a measured temperature keeps it. It is assigned to units, batches or a "
+"batch in a unit as a feeding protocol is."
 msgstr ""
 "Bir sıcaklık profili, balıkların büyürken tutulması beklenen su sıcaklığını verir: balık ağırlığı"
 " ve sıcaklık noktaları, arada okunur (yumuşak) ya da her noktadan itibaren (basamak); ilk "
-"noktadan önce ilk noktanınki, son noktadan sonra sonuncununki. Üretim planı bunu ileriki günler "
-"için, her gün balığın öngörülen ağırlığında okur; geçmiş ölçülen sıcaklıkları korur. Yemleme "
-"protokolü gibi birimlere, partilere ya da bir birimdeki bir partiye atanır."
+"noktadan önce ilk noktanınki, son noktadan sonra sonuncununki. Yakın zamanda ölçülmüş bir "
+"sıcaklık olmadığında balığın tahmini ağırlığında okunur: bugünün yem miktarı, geçmiş günler ve "
+"ileriye dönük planlar için; ölçülen sıcaklığı olan gün onu korur. Yemleme protokolü gibi "
+"birimlere, partilere ya da bir birimdeki bir partiye atanır."
 
 msgid ""
 "A temperature profile is assigned as a feeding protocol is: to units (it applies to whatever is "
 "in them), to a whole batch (it follows the batch into every unit it is moved to) or to a batch in"
 " chosen units. For a batch in a unit the most specific row in force applies: batch in unit, then "
-"unit, then whole batch. A production plan reads it for the days ahead."
+"unit, then whole batch. It is read where no recent temperature is measured: for today’s ration, "
+"past days and the plans ahead."
 msgstr ""
 "Sıcaklık profili, yemleme protokolü gibi atanır: birimlere (içlerinde ne varsa ona uygulanır), "
 "bütün bir partiye (partiyi taşındığı her birime izler) ya da seçilen birimlerdeki bir partiye. "
 "Bir birimdeki parti için geçerli en özel satır uygulanır: birimdeki parti, sonra birim, sonra "
-"bütün parti. Üretim planı bunu ileriki günler için okur."
+"bütün parti. Yakın zamanda ölçülmüş bir sıcaklık olmadığında okunur: bugünün yem miktarı, geçmiş "
+"günler ve ileriye dönük planlar için."
 
 msgid "A template"
 msgstr "Bir şablon"
@@ -4918,6 +4973,9 @@ msgstr "Onaylayan"
 msgid "Acknowledged by %(person)s from %(app)s, %(delay)s after it opened"
 msgstr "%(person)s tarafından %(app)s üzerinden, açılışından %(delay)s sonra onaylandı"
 
+msgid "Acknowledgement"
+msgstr "Onay"
+
 msgid "Across the ring: its circumference divided by π, so a 160 m ring is 50.9 m across."
 msgstr "Halkanın çapı: çevresinin π’ye bölümü; 160 m’lik bir halkanın çapı 50,9 m’dir."
 
@@ -4975,6 +5033,9 @@ msgstr "Ekle"
 #, python-format
 msgid "Add %(name)s"
 msgstr "Yeni %(name)s"
+
+msgid "Add Norway’s public holidays"
+msgstr "Norveç’in resmî tatillerini ekle"
 
 msgid "Add a lot"
 msgstr "Lot ekle"
@@ -5053,6 +5114,9 @@ msgstr "Şirketin resmî tatillerini ve diğer tatil günlerini ekleyin; izin ta
 
 msgid "Add the tanks of a system"
 msgstr "Bir sistemin tanklarını ekle"
+
+msgid "Add the ticked days"
+msgstr "İşaretli günleri ekle"
 
 msgid "Add them in Setup › Tanks, ponds & cages."
 msgstr "Kurulum › Tanklar, havuzlar ve kafesler bölümünde ekleyin."
@@ -6072,6 +6136,9 @@ msgstr "Azot olarak. NO₂⁻ okuyan bir kit: 3,28’e bölün."
 msgid "As nitrogen. A kit that reads NO₃⁻: divide by 4.43."
 msgstr "Azot olarak. NO₃⁻ okuyan bir kit: 4,43'e bölün."
 
+msgid "As prescribed, in mg of the active substance or in mL of the medicine."
+msgstr "Reçetede yazdığı gibi: etken maddenin mg’ı ya da ilacın mL’si olarak."
+
 msgid "As set on the site (Company › Sites)."
 msgstr "Sahada ayarlandığı gibi (Şirket › Sahalar)."
 
@@ -6104,6 +6171,9 @@ msgstr "Kuralların dediği gibi"
 msgid "As weighed on arrival; to 0.0001 g for eggs and larvae."
 msgstr "Gelişte tartıldığı gibi; yumurta ve larvalar için 0,0001 g’a kadar."
 
+msgid "Ascension Day"
+msgstr "Göğe Yükseliş Günü"
+
 msgid "Ash (%)"
 msgstr "Ham kül (%)"
 
@@ -6113,6 +6183,9 @@ msgstr "Şunun üzerindeki kaybı ya da yeniden sayımı sor (balıkların %'si)
 
 msgid "Ask about a weight this far from the estimate (%)"
 msgstr "Tahminden bu kadar uzak bir ağırlığı sor (%)"
+
+msgid "Ask about an amount of medicine this far from its dose (%)"
+msgstr "İlaç miktarı dozundan bu kadar uzaksa sor (%)"
 
 msgid "Asked"
 msgstr "Soruldu"
@@ -6238,6 +6311,16 @@ msgstr ""
 "Bu broker’da %(code)s (%(topic)s) ile %(other)s (%(second)s) konuları aynı mesajı gösterebilir ve"
 " iki cihaz farklı kimlik bilgileriyle yayın yapıyor: bir ağ geçidi diğerinin değerlerini "
 "gönderebilir. Önce konulardan birini değiştirin ya da ikisine de aynı kimlik bilgisini verin."
+
+#, python-format
+msgid ""
+"At this dose %(amount)s is enough for %(enough)s m³ of water; the units hold %(water)s m³. That "
+"is right when the water was lowered, or the bath was in a tarpaulin or a wellboat; otherwise "
+"check the amount."
+msgstr ""
+"Bu dozla %(amount)s, %(enough)s m³ suya yeter; birimler %(water)s m³ su tutuyor. Su seviyesi "
+"düşürüldüyse ya da banyo brandada veya kuyulu teknede yapıldıysa bu doğrudur; değilse miktarı "
+"kontrol edin."
 
 #, python-format
 msgid ""
@@ -6710,6 +6793,9 @@ msgstr "Damızlık (stamfisk)"
 
 msgid "Broodstock feed"
 msgstr "Damızlık yemi"
+
+msgid "Broodstock is not counted below 4 °C (lakselusforskriften § 6)."
+msgstr "Damızlık balıklar 4 °C altında sayılmaz (lakselusforskriften § 6)."
 
 msgid ""
 "Broodstock of salmon, trout and rainbow trout at sea state whether they were put out in spring or"
@@ -7460,6 +7546,9 @@ msgstr "Birimler, bir parti ya da bir parti ve birimler seçin."
 msgid "Choose who may read it."
 msgstr "Kimin okuyabileceğini seçin."
 
+msgid "Christmas Day"
+msgstr "Noel"
+
 msgid "Circular"
 msgstr "Dairesel"
 
@@ -7602,6 +7691,14 @@ msgstr "Yakın"
 
 msgid "Closed"
 msgstr "Kapalı"
+
+msgctxt "alarm"
+msgid "Closed"
+msgstr "Kapandı"
+
+msgctxt "experiment status"
+msgid "Closed"
+msgstr "Kapatıldı"
 
 msgctxt "health event"
 msgid "Closed"
@@ -7781,6 +7878,9 @@ msgstr "Bağlantılar"
 
 msgid "Connectivity"
 msgstr "Bağlantı"
+
+msgid "Constitution Day"
+msgstr "Norveç Anayasa Günü"
 
 msgid "Constraint trigger"
 msgstr "Kısıt tetikleyicisi"
@@ -7982,6 +8082,9 @@ msgstr ""
 "Sayı düzeltmeleri günlerin balık sayısındadır ama hiçbir kayıpta değildir: kurum, sayımda eksik "
 "çıkan ya da bulunan balık için bir kategori belirtmiyor (soru T2)."
 
+msgid "Count by"
+msgstr "Sayım son günü"
+
 #, python-format
 msgid "Count corrected: %(count)s fewer fish of %(batch)s in %(unit)s."
 msgstr "Sayım düzeltildi: %(unit)s içinde %(batch)s partisinden %(count)s balık daha az."
@@ -8024,6 +8127,26 @@ msgstr "%(location)s için %(date)s sayımı kaydedildi."
 
 msgid "Counted"
 msgstr "Sayılan"
+
+msgctxt "stock line"
+msgid "Counted"
+msgstr "Sayıldı"
+
+#, python-format
+msgid ""
+"Counted at least every %(days)d days (lakselusforskriften § 6), at this week’s %(temperature)s °C"
+" at 3 m depth."
+msgstr ""
+"En az %(days)d günde bir sayılır (lakselusforskriften § 6), bu haftanın 3 m derinlikteki "
+"%(temperature)s °C sıcaklığına göre."
+
+#, python-format
+msgid ""
+"Counted at least every %(days)d days (lakselusforskriften § 6); no sea temperature at 3 m depth "
+"is recorded this week, and only below 4 °C is it every %(cold)d."
+msgstr ""
+"En az %(days)d günde bir sayılır (lakselusforskriften § 6); bu hafta 3 m derinlikte deniz "
+"sıcaklığı kaydedilmemiş, yalnızca 4 °C altında %(cold)d günde birdir."
 
 #, python-format
 msgid "Counted by %(name)s, recorded %(when)s"
@@ -8333,6 +8456,9 @@ msgstr "Vardiya planında bir seferde planlanan gün sayısı"
 
 msgid "Days that are not working days, for every site or for one."
 msgstr "Çalışma günü olmayan günler, tüm sahalar ya da bir saha için."
+
+msgid "Days to add"
+msgstr "Eklenecek günler"
 
 msgid "Dead"
 msgstr "Ölü"
@@ -8758,6 +8884,14 @@ msgstr "Sayılmaz"
 msgid "Done"
 msgstr "Tamamlandı"
 
+msgctxt "attendance"
+msgid "Done"
+msgstr "Bitirdi"
+
+msgctxt "button"
+msgid "Done"
+msgstr "Tamam"
+
 msgctxt "task status"
 msgid "Done"
 msgstr "Tamamlandı"
@@ -8985,6 +9119,13 @@ msgstr ""
 msgid "Each day: the people on this page"
 msgstr "Her gün: bu sayfadaki kişiler"
 
+msgid ""
+"Each is added for every site, under the name you read here. You can change or delete it "
+"afterwards like any other holiday."
+msgstr ""
+"Her biri bütün sahalar için, burada okuduğunuz adla eklenir. Sonra diğer tatiller gibi "
+"değiştirebilir ya da silebilirsiniz."
+
 msgid "Each point can be listed once."
 msgstr "Her nokta bir kez listelenebilir."
 
@@ -9052,6 +9193,12 @@ msgstr "Canlı teslimat için en erken uygun tarih: bilinmiyor."
 msgid "Earthen"
 msgstr "Toprak"
 
+msgid "Easter Monday"
+msgstr "Paskalya Pazartesisi"
+
+msgid "Easter Sunday"
+msgstr "Paskalya Pazarı"
+
 msgid "Eaten"
 msgstr "Yenen"
 
@@ -9065,8 +9212,8 @@ msgid ""
 "Economic feed conversion ratio over the days of the tanks: dead, culled and lost fish, and a "
 "harvest destroyed or sent to ensilage, are not credited"
 msgstr ""
-"Tankların günleri boyunca ekonomik yem dönüşüm oranı: ölen, ayıklanan ve kaybolan balıklar ile "
-"imha edilen veya silaja gönderilen bir hasat hesaba katılmaz"
+"Tankların günleri boyunca ekonomik yem dönüşüm oranı: ölen, itlaf edilen ve kaybolan balıklar ile"
+" imha edilen veya silaja gönderilen bir hasat hesaba katılmaz"
 
 msgid ""
 "Economic feed conversion ratio: the feed given per kg of fish kept, harvested or moved on; dead, "
@@ -9552,6 +9699,10 @@ msgid "Every permission that exists: view, add, change and delete of each model,
 msgstr ""
 "Var olan tüm izinler: her modelin görüntüleme, ekleme, değiştirme ve silme izinleri ile özel "
 "olanlar."
+
+#, python-format
+msgid "Every public holiday of %(year)s is in the list. Choose another year."
+msgstr "%(year)s yılının bütün resmî tatilleri listede. Başka bir yıl seçin."
 
 msgid "Every reason"
 msgstr "Tüm nedenler"
@@ -11184,6 +11335,9 @@ msgstr "Verilen"
 msgid "Given %(given)s"
 msgstr "Verilen %(given)s"
 
+msgid "Given as planned?"
+msgstr "Planlandığı gibi verildi mi?"
+
 #, python-format
 msgid ""
 "Given before %(batch)s came. Its medicine withdrawal is lifted at once, and the question whether "
@@ -11228,6 +11382,9 @@ msgstr "Devam etmek kritik olarak günlüğe yazılır."
 
 msgid "Going on is stored with what is shown here and logged as critical."
 msgstr "Devam etmek, burada gösterilenle birlikte saklanır ve kritik olarak günlüğe yazılır."
+
+msgid "Good Friday"
+msgstr "Kutsal Cuma"
 
 msgid "Good readings"
 msgstr "Geçerli ölçümler"
@@ -12196,6 +12353,10 @@ msgstr "NH₃ bölgesinde: sınırın %(margin)s pH ötesinde"
 msgid "In the library"
 msgstr "Kütüphanede"
 
+#, python-format
+msgid "In the list already, left as they are: %(days)s."
+msgstr "Zaten listede, olduğu gibi kalıyor: %(days)s."
+
 msgid "In the parameter’s unit. 0: no deadband."
 msgstr "Parametrenin biriminde. 0: ölü bant yok."
 
@@ -12656,6 +12817,10 @@ msgstr ""
 msgid "Its degree-days count from the day after that: the water before is not known here."
 msgstr "Gün-dereceler ondan sonraki günden sayılır: önceki su burada bilinmiyor."
 
+#, python-format
+msgid "Its dose gives %(given)s (%(basis)s)."
+msgstr "Dozu %(given)s veriyor (%(basis)s)."
+
 msgid "Its end then"
 msgstr "O zamanki bitişi"
 
@@ -12789,6 +12954,13 @@ msgstr ""
 "Yavru balık, besi balığı, damızlık veya araştırma ve diğer üretim: sahanın borçlu olduğu "
 "raporları belirler."
 
+msgid ""
+"Keep the day if the fish were given it until then. If it was stopped earlier or goes on longer, "
+"put the real last day."
+msgstr ""
+"Balıklara o güne kadar verildiyse günü olduğu gibi bırakın. Daha önce kesildiyse ya da daha uzun "
+"sürüyorsa gerçek son günü yazın."
+
 msgid "Keep-alive (seconds)"
 msgstr "Keep-alive (saniye)"
 
@@ -12846,6 +13018,9 @@ msgstr "Laboratuvar analizleri"
 msgid "Laboratory reference"
 msgstr "Laboratuvar referansı"
 
+msgid "Labour Day"
+msgstr "İşçi Bayramı"
+
 msgid "Lake or reservoir"
 msgstr "Göl veya baraj gölü"
 
@@ -12891,8 +13066,17 @@ msgstr "Son kalibrasyon"
 msgid "Last commit at"
 msgstr "Son commit zamanı"
 
+msgid "Last counted"
+msgstr "Son sayım"
+
 msgid "Last day"
 msgstr "Son gün"
+
+msgid "Last day confirmed"
+msgstr "Son gün onaylandı"
+
+msgid "Last day confirmed by"
+msgstr "Son günü onaylayan"
 
 msgid "Last day in the experiment"
 msgstr "Deneydeki son gün"
@@ -12902,6 +13086,9 @@ msgstr "Telafinin son günü"
 
 msgid "Last day of the experiment"
 msgstr "Deneyin son günü"
+
+msgid "Last day to confirm"
+msgstr "Onaylanacak son gün"
 
 msgid "Last error"
 msgstr "Son hata"
@@ -13563,6 +13750,9 @@ msgstr "Mattilsynet izni"
 msgid "Mattilsynet’s permission: %(permission)s"
 msgstr "Mattilsynet izni: %(permission)s"
 
+msgid "Maundy Thursday"
+msgstr "Kutsal Perşembe"
+
 #, python-format
 msgid "Max %(density)s kg/m³, %(biomass)s"
 msgstr "Azami %(density)s kg/m³, %(biomass)s"
@@ -14217,6 +14407,9 @@ msgstr "Ağ malzemesi"
 msgid "Never"
 msgstr "Hiç"
 
+msgid "Never counted"
+msgstr "Hiç sayılmadı"
+
 msgid "Never delivered to the store"
 msgstr "Depoya hiç teslim edilmedi"
 
@@ -14235,6 +14428,9 @@ msgstr "Yeni"
 #, python-format
 msgid "New %(name)s"
 msgstr "Yeni %(name)s"
+
+msgid "New Year’s Day"
+msgstr "Yılbaşı"
 
 msgid "New batch"
 msgstr "Yeni parti"
@@ -15078,7 +15274,7 @@ msgid "No year class"
 msgstr "Yıl sınıfı yok"
 
 msgid "Nobody"
-msgstr "Kimse"
+msgstr "Hiç kimse"
 
 msgid "Nobody else can use Messages yet: the platform admin gives it to a role (Roles, Messages: Read)."
 msgstr ""
@@ -15464,6 +15660,20 @@ msgstr "Hesaplanmadı: sensörün pH’ı kullanılamıyor (%(why)s)."
 
 msgid "Note"
 msgstr "Not"
+
+msgid "Note (optional)"
+msgstr "Not (isteğe bağlı)"
+
+#, python-format
+msgid "Note by %(person)s: %(note)s"
+msgstr "%(person)s kişisinin notu: %(note)s"
+
+#, python-format
+msgid "Note corrected by %(person)s: %(note)s (why: %(why)s)"
+msgstr "Not %(person)s tarafından düzeltildi: %(note)s (neden: %(why)s)"
+
+msgid "Note saved."
+msgstr "Not kaydedildi."
 
 msgid "Notes"
 msgstr "Notlar"
@@ -17171,6 +17381,10 @@ msgctxt "link"
 msgid "Primary"
 msgstr "Birincil"
 
+msgctxt "sensor"
+msgid "Primary"
+msgstr "Birincil"
+
 msgid "Primary endpoint"
 msgstr "Birincil sonuç değişkeni"
 
@@ -17463,6 +17677,10 @@ msgstr "Rasyonlar"
 
 msgid "Read"
 msgstr "Görüntüle"
+
+#, python-format
+msgid "Read all %(count)d"
+msgstr "%(count)d kaydın tümünü oku"
 
 msgid ""
 "Read also shows and exports the farm figures a report is computed from (stock and biomass, feed "
@@ -18002,6 +18220,10 @@ msgstr "Seçilen silinmiş kayıtları geri yükle"
 msgid "Restored"
 msgstr "Geri yüklendi"
 
+msgctxt "alarm"
+msgid "Restored"
+msgstr "Düzeldi"
+
 msgid "Result"
 msgstr "Sonuç"
 
@@ -18333,6 +18555,9 @@ msgstr "Testleri kaydet"
 msgid "Save the equipment with this feeder type first; then its calibrations can be added here."
 msgstr "Önce ekipmanı bu yemleme makinesi türüyle kaydedin; ardından kalibrasyonları buraya eklenebilir."
 
+msgid "Save the last day"
+msgstr "Son günü kaydet"
+
 msgid "Save treatments"
 msgstr "Tedavileri kaydet"
 
@@ -18442,6 +18667,9 @@ msgstr "Deneyin neden devralındığını yazın."
 
 msgid "Say why the floor is lifted."
 msgstr "Tabanın neden kaldırıldığını yazın."
+
+msgid "Say why the note is corrected."
+msgstr "Notun neden düzeltildiğini yazın."
 
 msgid "Say why the probe day is corrected."
 msgstr "Sensör gününün neden düzeltildiğini yazın."
@@ -18686,6 +18914,9 @@ msgstr "Deniz suyu ölçeği (SWS)"
 
 msgid "Seaweed"
 msgstr "Deniz yosunu"
+
+msgid "Second Day of Christmas"
+msgstr "Noel’in ikinci günü"
 
 msgid "Seconds since 1970"
 msgstr "1970’ten bu yana saniye"
@@ -19322,6 +19553,9 @@ msgstr "Göremediğiniz bazı kayıtlar da etkilenir."
 
 msgid "Some values are not right; the results show again once they are:"
 msgstr "Bazı değerler doğru değil; düzeltildiklerinde sonuçlar yeniden görünür:"
+
+msgid "Someone added one of these days at the same time. Look at the list again."
+msgstr "Biri bu günlerden birini aynı anda ekledi. Listeye yeniden bakın."
 
 msgid "Someone at the sign-in page"
 msgstr "Oturum açma sayfasındaki biri"
@@ -19991,6 +20225,10 @@ msgstr "Çıkarıldı"
 msgid "Taken over: stocked on %(date)s"
 msgstr "Devralındı: %(date)s tarihinde stoklandı"
 
+#, python-format
+msgid "Taken so far: %(taken)s."
+msgstr "Şimdiye kadar alınan: %(taken)s."
+
 msgid "Takeover day"
 msgstr "Devir günü"
 
@@ -20385,6 +20623,13 @@ msgstr ""
 msgid "The alerts could not be read."
 msgstr "Alarmlar okunamadı."
 
+msgid "The amount and the dose are right"
+msgstr "Miktar ve doz doğru"
+
+#, python-format
+msgid "The amount is not checked against the dose: %(why)s."
+msgstr "Miktar dozla karşılaştırılmadı: %(why)s."
+
 msgid ""
 "The amount of a medicinal treatment is the amount used of the product; Mattilsynet asks for the "
 "amount of the active substance: confirm which it wants."
@@ -20394,6 +20639,20 @@ msgstr ""
 
 msgid "The amount of a medicine from the store is what is taken from the store: leave it empty."
 msgstr "Depodan gelen bir ilacın miktarı depodan alınandır: boş bırakın."
+
+#, python-format
+msgid ""
+"The amount of medicine used for a treatment, or taken from the store for it, this far above or "
+"below what its dose gives for the fish or the water is asked about in the same way. Half as much "
+"again is let through, since the fish’s weight is an estimate and a pack is seldom used to the "
+"gram; a zero too many or a wrong unit is not. From 100 % only too much is asked about. Confirm "
+"the limit with your vet. 10 to 1000 %; 50 until you set another."
+msgstr ""
+"Bir tedavide kullanılan ya da onun için depodan alınan ilaç miktarı, dozun balık ya da su için "
+"verdiğinin bu kadar üzerinde veya altındaysa aynı şekilde sorulur. Balığın ağırlığı bir tahmin "
+"olduğu ve bir paket nadiren gramı gramına kullanıldığı için bir buçuk katına kadar geçer; "
+"fazladan bir sıfır ya da yanlış birim geçmez. Yüzde 100’den itibaren yalnızca fazlası sorulur. "
+"Sınırı veterinerinizle teyit edin. 10 ile 1000 arası; siz başkasını koyana kadar 50."
 
 msgid ""
 "The amount of the medicine used, as the lice report asks for it; empty for a medicine from the "
@@ -21626,6 +21885,9 @@ msgid_plural "The link works once and expires after %(hours)s hours."
 msgstr[0] "Bağlantı bir kez kullanılabilir ve %(hours)s saat sonra geçerliliğini yitirir."
 msgstr[1] "Bağlantı bir kez kullanılabilir ve %(hours)s saat sonra geçerliliğini yitirir."
 
+msgid "The list was drawn for another year. Look at the days again."
+msgstr "Liste başka bir yıl içindi. Günlere yeniden bakın."
+
 #, python-format
 msgid "The lists and named values stand in one another more than %(most)d levels deep."
 msgstr "Listeler ve adlandırılmış değerler %(most)d düzeyden daha derin iç içe geçmiş."
@@ -21843,6 +22105,10 @@ msgstr "Yeni tank, ayrılan tankın kendisidir."
 
 msgid "The new tank was deleted meanwhile."
 msgstr "Yeni tank bu sırada silindi."
+
+#, python-format
+msgid "The newest %(shown)d are here; the older ones are kept."
+msgstr "En yeni %(shown)d kayıt burada; daha eskileri saklanıyor."
 
 #, python-format
 msgid "The next meal on the Meal board: %(kilos)s, filled in below."
@@ -22235,6 +22501,13 @@ msgstr ""
 msgid "The public address of this server is not set (PUBLIC_BASE_URL): the link would lead nowhere."
 msgstr "Bu sunucunun genel adresi ayarlanmamış (PUBLIC_BASE_URL): bağlantı hiçbir yere götürmezdi."
 
+msgid ""
+"The public holidays by Norwegian law, worked out for the year. The eves, such as Christmas Eve, "
+"are not among them: add those the company gives one by one."
+msgstr ""
+"Norveç yasasına göre resmî tatiller, yıl için hesaplanmış. Noel arifesi gibi arife günleri "
+"aralarında yok: şirketin verdiklerini tek tek ekleyin."
+
 #, python-format
 msgid ""
 "The question about medicine is of the days before %(date)s, when these fish were taken in. A "
@@ -22529,7 +22802,7 @@ msgid "The sending was interrupted: the server stopped, or the mail server never
 msgstr "Gönderim yarıda kesildi: sunucu durdu ya da e-posta sunucusu hiç yanıt vermedi."
 
 msgid "The sensor rule no longer holds"
-msgstr "Sensör kuralı artık geçerli değil"
+msgstr "Sensör kuralının koşulu artık sağlanmıyor"
 
 #, python-format
 msgid "The sensors at %(place)s: those there now first, then those there before."
@@ -23001,6 +23274,10 @@ msgid ""
 msgstr ""
 "%(date)s tarihli tedavi, salmonid barındıran hiçbir birime yapılmadı: rapor kaç kafesin tedavi "
 "edildiğini söyleyemez."
+
+#, python-format
+msgid "The treatment was given as planned, until %(date)s."
+msgstr "Tedavi planlandığı gibi verildi, %(date)s dahil."
 
 #, python-format
 msgid ""
@@ -23499,6 +23776,9 @@ msgstr ""
 
 msgid "These days are all weekends or holidays: nothing would be charged."
 msgstr "Bu günlerin hepsi hafta sonu ya da tatil: hiçbir şey sayılmaz."
+
+msgid "These days are holidays already: nothing was added."
+msgstr "Bu günler zaten tatil: hiçbir şey eklenmedi."
 
 #, python-format
 msgid ""
@@ -24135,6 +24415,9 @@ msgstr "Perşembe"
 msgid "Thursday 24:00 of the week before, or when the fish start fasting if earlier"
 msgstr "Önceki haftanın perşembesi 24:00 veya balıklar daha erken aç bırakılmaya başlarsa o zaman"
 
+msgid "Tick at least one day."
+msgstr "En az bir gün işaretleyin."
+
 msgid "Tick at least one thing it supplies."
 msgstr "Tedarik ettiği en az bir şeyi işaretleyin."
 
@@ -24160,6 +24443,11 @@ msgid ""
 msgstr ""
 "Yalnızca Mattilsynet izin verdiyse işaretleyin. Devam etmek, işlemle birlikte saklanır ve kritik "
 "olarak günlüğe yazılır."
+
+msgid "Tick it only when both were checked, with your vet if in doubt. Going on is logged as critical."
+msgstr ""
+"Yalnızca ikisi de kontrol edildiyse, şüphede veterinerinizle, işaretleyin. Devam etmek kritik "
+"olarak kaydedilir."
 
 msgid "Tick it only when that is meant. The activity log marks it as critical."
 msgstr "Yalnızca bilerek yapıyorsanız işaretleyin. Etkinlik kaydı bunu kritik olarak işaretler."
@@ -24757,6 +25045,9 @@ msgstr ""
 "dışındaki, Gözetim yetkisi olmayan kişiler tankı gizli çalışmada olarak görür ve orada ölüm "
 "kaydedemez. Tank çıktıktan sonra balıklar için bir tartım ya da sayım kaydedin."
 
+msgid "Until this is answered the withdrawal counts from the planned day."
+msgstr "Bu yanıtlanana kadar arınma süresi planlanan günden sayılır."
+
 msgid "Unusual figures confirmed"
 msgstr "Olağandışı rakamlar onaylandı"
 
@@ -24995,6 +25286,9 @@ msgstr "Gönüllü"
 msgid "Waiting for their medicine from the store"
 msgstr "Depodan ilaçlarını bekleyenler"
 
+msgid "Waiting for this week’s count"
+msgstr "Bu haftanın sayımını bekleyenler"
+
 msgid "Wall"
 msgstr "Duvar ekranı"
 
@@ -25039,6 +25333,9 @@ msgstr "Onaylanıp geçilen uyarılar"
 
 msgid "Warranty end date"
 msgstr "Garanti bitiş tarihi"
+
+msgid "Was it given as planned?"
+msgstr "Planlandığı gibi verildi mi?"
 
 msgid "Water"
 msgstr "Su"
@@ -25769,6 +26066,12 @@ msgstr "Her sağlık olayının ilgilendirdiği birimler; tüm saha için hiçbi
 msgid "Which units each treatment was given in."
 msgstr "Her tedavinin uygulandığı birimler."
 
+msgid "Whit Monday"
+msgstr "Pentekost Pazartesisi"
+
+msgid "Whit Sunday"
+msgstr "Pentekost Pazarı"
+
 msgid "Who"
 msgstr "Kim"
 
@@ -25842,6 +26145,9 @@ msgstr "Neden"
 
 msgid "Why it is closed"
 msgstr "Neden kapatıldı"
+
+msgid "Why it is corrected"
+msgstr "Neden düzeltiliyor"
 
 msgid "Why it is switched off"
 msgstr "Neden kapatıldı"
@@ -25970,6 +26276,16 @@ msgstr ""
 "Durum Kapalı iken: sahanın balık almadığı ilk gün; o güne kadar açıktır. Kapandığı gün balık "
 "geldiyse ertesi günden kapatın. Boş bırakılırsa bugünden kapalıdır. Yeniden açılırsa böyle bir "
 "günü olmaz."
+
+#, python-format
+msgid ""
+"With this, %(amount)s of %(medicine)s is taken for the treatment: %(percent)s %% above the "
+"%(given)s its dose gives (%(basis)s; asked above %(limit)s %%). Check the quantity, the dose and "
+"their units."
+msgstr ""
+"Bununla birlikte tedavi için %(amount)s %(medicine)s alınmış oluyor: dozunun verdiği %(given)s "
+"miktarının yüzde %(percent)s üzerinde (%(basis)s; yüzde %(limit)s üzeri sorulur). Miktarı, dozu "
+"ve birimlerini kontrol edin."
 
 msgid ""
 "With “Yes”: the last day it was given, as the supplier’s papers say. The withdrawal counts from "
@@ -26128,6 +26444,9 @@ msgstr "Önce notu yazın."
 msgid "Write-off"
 msgstr "Zayi"
 
+msgid "Written at"
+msgstr "Yazıldığı zaman"
+
 msgid "Written before feeding was drawn at its time"
 msgstr "Yemleme kendi saatinde düşülmeden önce yazıldı"
 
@@ -26277,6 +26596,9 @@ msgstr "Çiftlik konsolu hesabınız: parolanızı belirleyin"
 msgid "Your new password is saved. Use it the next time you sign in."
 msgstr "Yeni parolanız kaydedildi. Bir sonraki girişinizde kullanın."
 
+msgid "Your note"
+msgstr "Notunuz"
+
 msgid "Your own rating, from 1 (poor) to 5 (excellent)."
 msgstr "Kendi puanınız, 1 (zayıf) ile 5 (mükemmel) arası."
 
@@ -26298,6 +26620,9 @@ msgstr "Sıfır"
 
 msgid "a correction"
 msgstr "bir düzeltme"
+
+msgid "a dose in mg/L is of the water it is given in, and only a bath’s is the unit’s"
+msgstr "mg/L cinsinden doz, verildiği suya aittir ve yalnızca banyonun suyu birimin suyudur"
 
 msgid "a juvenile site reports smolt, not the monthly biomass"
 msgstr "yavru balık sahası aylık biyokütleyi değil, smolt raporunu verir"
@@ -26389,6 +26714,12 @@ msgstr "alarm"
 
 msgid "alarm acknowledgement"
 msgstr "alarm onayı"
+
+msgid "alarm acknowledgement note"
+msgstr "alarm onayı notu"
+
+msgid "alarm acknowledgement notes"
+msgstr "alarm onayı notları"
 
 msgid "alarm acknowledgements"
 msgstr "alarm onayları"
@@ -26491,6 +26822,9 @@ msgstr "alarm servisi durumları"
 
 msgid "alarms"
 msgstr "alarmlar"
+
+msgid "already gone"
+msgstr "geçmiş gün"
 
 msgid "an unknown end"
 msgstr "bilinmeyen bir bitiş"
@@ -27539,6 +27873,10 @@ msgstr "saatlik özetler"
 msgid "hours"
 msgstr "saat"
 
+#, python-format
+msgid "how much fish %(units)s held on %(date)s is not known"
+msgstr "%(units)s biriminin %(date)s tarihinde ne kadar balık tuttuğu bilinmiyor"
+
 msgid "https:// is added when it is left out."
 msgstr "Yazılmazsa https:// eklenir."
 
@@ -27650,6 +27988,10 @@ msgstr "bilgi kaydı"
 
 msgid "lab"
 msgstr "laboratuvar"
+
+#, python-format
+msgid "last day confirmed by %(name)s, %(date)s"
+msgstr "son günü onaylayan: %(name)s, %(date)s"
 
 msgid "last known position"
 msgstr "son bilinen konum"
@@ -27858,6 +28200,9 @@ msgstr "%(date)s tarihinden beri %(site)s sahasında temizleyici balık yok"
 
 msgid "no data"
 msgstr "veri yok"
+
+msgid "no dose is said"
+msgstr "doz belirtilmemiş"
 
 #, python-format
 msgid "no escape without a filed notice since %(date)s"
@@ -28303,6 +28648,10 @@ msgstr "reçete %(number)s"
 msgid "primary"
 msgstr "birincil"
 
+msgctxt "link"
+msgid "primary"
+msgstr "birincil"
+
 msgid "probe day"
 msgstr "sensör günü"
 
@@ -28636,6 +28985,9 @@ msgstr "birimlerin zaman içindeki sistemleri"
 msgid "t"
 msgstr "t"
 
+msgid "taken away before"
+msgstr "daha önce kaldırıldı"
+
 msgid "taking for a treatment"
 msgstr "tedavi için alım"
 
@@ -28712,6 +29064,10 @@ msgstr ""
 "burada ölçülen iletkenlik PSS-78’in aralığının dışında (42 ‰’den fazla), bu yüzden ondan tuzluluk"
 " hesaplanmıyor; tuzluluğu ölçün"
 
+#, python-format
+msgid "the dose is in mL and the amount in %(unit)s"
+msgstr "doz mL, miktar %(unit)s cinsinden"
+
 msgid "the first 4096 shown"
 msgstr "ilk 4096 gösteriliyor"
 
@@ -28783,11 +29139,23 @@ msgid "the site’s altitude"
 msgstr "sahanın rakımı"
 
 #, python-format
+msgid "the strength of %(medicine)s is %(strength)s and the amount is in %(unit)s"
+msgstr "%(medicine)s ilacının kuvveti %(strength)s, miktar ise %(unit)s cinsinden"
+
+#, python-format
+msgid "the strength of %(medicine)s is not registered (Reference data › Medicines)"
+msgstr "%(medicine)s ilacının kuvveti kayıtlı değil (Referans verileri › İlaçlar)"
+
+#, python-format
 msgid "the temperature profile %(profile)s has no points"
 msgstr "%(profile)s sıcaklık profilinin noktası yok"
 
 msgid "the view chosen on this screen"
 msgstr "bu ekranda seçilen görünüm"
+
+#, python-format
+msgid "the volume of %(units)s is not known"
+msgstr "%(units)s biriminin hacmi bilinmiyor"
 
 msgid "the week"
 msgstr "hafta"

@@ -454,7 +454,7 @@ here, with what was done about each.
 ### 4.1 Our side
 
 **Status after Phase 2.** Fixed as the last column says: OUR-01 to OUR-08, OUR-11 (a bought batch says it is wild-caught),
-OUR-12 (nine digits; the mod-11 check is not made, its rule is unverified), OUR-13 (the water module's depth points, read
+OUR-12 (nine digits, with its check digit since LAW-24: `farm/organisation.py`), OUR-13 (the water module's depth points, read
 through `farm/water/read.py`), OUR-16, OUR-17, OUR-19 to OUR-25; OUR-03 gave an escape its dialog, a count correction up or
 down still has none. Not fixed, and why: OUR-09 (a planned harvest may still have no kilos: the planned-slaughter report names
 it as a problem and cannot be filed), OUR-10 and OUR-14 (the health module's: the lice report names the treatment it cannot
@@ -885,7 +885,7 @@ What was built follows 5.1 to 5.12. Where it does not, or where a choice the des
   (4 to 6 characters; the farm holds FAO's three letters). Nothing here sends anything.
 - **Not built:** the season (spring or autumn) broodstock at sea were put out in and the permit a shared site reports for
   (§ 44 second paragraph: the biomass report warns that it has no field for them); the executed slaughter report and the slaughter result (D-3, OUR-18); the § 44a "continuous operation" refinements beyond the yearly stock and the two site
-  notices; the mod-11 check of an organisation number; a dialog for a count correction.
+  notices; a dialog for a count correction.
 
 ## 6. Decisions
 

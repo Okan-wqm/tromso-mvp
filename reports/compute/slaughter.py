@@ -7,7 +7,6 @@ A plan counts on one day and at one facility (`placed`): its slaughter day, or t
 is given, and once its harvest is recorded the day and the facility of the record. The deadline is the earlier of
 Thursday 24:00 of the week before and the day the fish start fasting for the first harvest of the week, also for a
 slaughter planned after it: the regulation has no exception (law check LAW-5)."""
-import re
 from collections import defaultdict
 from decimal import Decimal
 from typing import NamedTuple
@@ -15,6 +14,7 @@ from typing import NamedTuple
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
+from farm import organisation
 from farm.handling.fasting import fast_of
 from farm.harvest.read import not_for_food
 from farm.models import HandlingPlanItem, Site, SlaughterFacility, StockOperation, Tank
@@ -24,7 +24,7 @@ from farm.stock.dates import shown_date
 
 from .. import periods
 from ..kinds import KINDS, ReportKind
-from .common import Result, identity, note, species_code, whole
+from .common import Result, identity, note, number_fits, species_code, whole
 
 WEEKDAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
 ZERO = Decimal(0)
@@ -204,6 +204,9 @@ def compute(facility, period, correction=False):
     if filer is None:
         note(problems, _('%(facility)s has no company that files for it with a 9-digit organisation number (Purchasing › '
                          'Suppliers, the operator of Slaughter facilities).') % {'facility': facility})
+    else:
+        number_fits(filer, _('Correct it on %(company)s, which files for %(facility)s (Purchasing › Suppliers).') % {
+            'company': facility.operator, 'facility': facility}, problems)
     content = {
         'kind': 'slaughter_planned', 'period': period.key,
         'facility': {'name': facility.name, 'approval_number': facility.approval_number, 'organisation_number': filer},
@@ -264,8 +267,7 @@ def _filer(facility):
     `organisasjonsnummer`: "selskapet som rapporterer planlagt slakt"): its operator's, nine digits; never taken from the
     farms whose fish it slaughters. None when the facility has no operator or its number is not nine digits."""
     operator = facility.operator
-    found = re.fullmatch(r'(?:NO)?([0-9]{9})(?:MVA)?', operator.organisation_number) if operator else None
-    return found.group(1) if found else None
+    return organisation.nine_digits(operator.organisation_number) if operator else None
 
 
 def deadline(facility, period, items=None):

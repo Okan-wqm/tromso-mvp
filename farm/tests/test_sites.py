@@ -72,9 +72,9 @@ class SiteRoundTripTests(SiteTestCase):
         self.assertTrue(Site.all_objects.get(pk=site.pk).is_deleted)
 
     def test_the_organisation_number_is_nine_digits_typed_with_or_without_spaces(self):
-        self.client.post(reverse('farm:site_create'), site_data(organisation_number='987 654 321'))
-        self.assertEqual(Site.objects.get().organisation_number, '987654321')
-        for typed in ('98765432', '9876543210', '98765432A', 'NO987654321MVA'):
+        self.client.post(reverse('farm:site_create'), site_data(organisation_number='987 654 325'))
+        self.assertEqual(Site.objects.get().organisation_number, '987654325')
+        for typed in ('98765432', '9876543250', '98765432A', 'NO987654325MVA'):
             response = self.client.post(reverse('farm:site_create'), site_data(name='Other', code='OT',
                                                                                organisation_number=typed))
             self.assertEqual(response.status_code, 200, typed)

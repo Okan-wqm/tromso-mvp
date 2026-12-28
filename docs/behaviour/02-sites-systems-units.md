@@ -24,7 +24,7 @@ There is no export. A unit's water page, chart and drawer are chapter 9's; its s
 
 ### Sites
 - Name, code and lokalitetsnummer (5 digits) are each unique among live sites. The organisation number is 9 digits,
-  typed with or without spaces (farm/models/site.py:184-239; farm/forms/site.py:28-37).
+  typed with or without spaces, the first 8 or 9 and the last its check digit (farm/organisation.py; farm/models/site.py:184-239; farm/forms/site.py:28-37).
 - **Coordinates** come in pairs, and a sea cage site needs them. Altitude is 0-5000 m: it sets the air pressure the
   oxygen saturation is computed from (farm/models/site.py:17-24, 225-235); the form says a sea cage's missing coordinates on
   each field first (farm/forms/site.py:96-107). Walked: the sea site refused without

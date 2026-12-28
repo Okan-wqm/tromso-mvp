@@ -1,6 +1,7 @@
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -11,6 +12,7 @@ from core.dates import company_zone as company_zone_info
 from core.models import AuditedModel, CodedMixin
 from core.softdelete import held, protected
 
+from .. import organisation
 from ..health import lice
 from .contact import ONE_PRIMARY, Contact
 
@@ -142,6 +144,14 @@ class Site(CodedMixin, AuditedModel):
     settings = models.JSONField(_('Settings'), null=True, blank=True)
     notes = models.TextField(_('Notes'), blank=True)
     metadata = models.JSONField(_('Metadata'), null=True, blank=True)
+
+    def clean(self):
+        """The organisation number is one the register can have given (farm/organisation.py). One stored before this was asked
+        stays and is shown; it is asked at the next edit, and the reports say it until then."""
+        super().clean()
+        number = organisation.nine_digits(self.organisation_number)
+        if number and not organisation.fits(number):
+            raise ValidationError({'organisation_number': organisation.wrong(number)})
 
     def save(self, *args, **kwargs):
         """Keeps the first day it is closed (`closed_on`, "Closed from"): the day given, else today on its clock when its

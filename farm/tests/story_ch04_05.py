@@ -57,11 +57,11 @@ class StoreStory(FarmStory):
         # supplies is kept in the categories' order; its own e-mail is private in the activity log (the log never holds
         # the address, only that one was set).
         _saved(t, admin.post(reverse('farm:supplier_create'), supplier_data(
-            name='Test Feed Mill AS', code='tfm', organisation_number='923 456 789', supplies=['transport', 'feed'],
+            name='Test Feed Mill AS', code='tfm', organisation_number='923 456 783', supplies=['transport', 'feed'],
             email='test.orders@example.com', sites=[str(north.pk)])))
         mill = Supplier.objects.get(code='TFM')
         t.assertEqual((mill.organisation_number, mill.supplies, list(mill.sites.all())),
-                      ('923456789', ['feed', 'transport'], [north]))
+                      ('923456783', ['feed', 'transport'], [north]))
         made = self.entries('supplier', AuditLog.Action.CREATE, entity_id=str(mill.pk)).get()
         t.assertEqual(made.changes['Email'], [None, audit.private('test.orders@example.com')])
         t.assertNotIn('test.orders@example.com', str(made.changes))
@@ -90,7 +90,7 @@ class StoreStory(FarmStory):
         t.assertEqual((vet.status, vet.rating, vet.version), ('blocked', None, 2))
         # the same name in other letters, the same code, the same number written with spaces: refused, each on its field
         errors = admin.post(reverse('farm:supplier_create'), supplier_data(
-            name='TEST FEED MILL as', code='tfm', organisation_number='923 456 789')).context['form'].errors
+            name='TEST FEED MILL as', code='tfm', organisation_number='923 456 783')).context['form'].errors
         t.assertEqual((errors['name'], errors['code'], errors['organisation_number']),
                       (['Another supplier already has this name.'], ['Another supplier already uses this code.'],
                        ['Another supplier already has this organisation number.']))

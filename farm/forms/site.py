@@ -26,7 +26,7 @@ SITE_FORM_TABS = [
 
 
 class OrganisationNumberField(forms.CharField):
-    """Nine digits, typed as printed (987 654 321) or plain, stored plain."""
+    """Nine digits, typed as printed (987 654 325) or plain, stored plain."""
 
     default_validators = [RegexValidator(r'^[0-9]{9}$', _('An organisation number is 9 digits.'))]
 
@@ -53,7 +53,7 @@ class SiteForm(CodedFormMixin, TabbedForm):
             'timezone': _('The site’s day and clock: feeding days, shifts, punches and plans are read in it. The '
                           'company’s is offered first.'),
             'organisation_number': _('The permit holder’s, which owns the fish: the reports to Mattilsynet and '
-                                     'Fiskeridirektoratet carry it. Nine digits.'),
+                                     'Fiskeridirektoratet carry it. Nine digits, e.g. 987 654 325.'),
             'production_form': _('Juveniles, food fish, broodstock, or research and other production: it decides the reports '
                                  'the site owes.'),
             'reports_from': _('Its reports are listed as due from this day; leave it empty while they are filed '

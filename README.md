@@ -111,7 +111,9 @@ delete is a soft delete. Differences from the source:
   which decides the weeks of the lower spring limit (see Operations › Health).
 - The Reports tab has what the regulatory reports need of the site (see Production › Reports): its **organisation
   number** (the permit holder's, which owns the fish: nine digits, typed with or without spaces and stored as
-  digits, a database check; it replaces the source's free-text override), its **production form** (juveniles,
+  digits, a database check; one whose first or last digit cannot be right is refused with the reason, `farm/organisation.py`, the
+  one rule for a Norwegian supplier's number too; one stored before that is kept, asked at the next edit, and keeps the site's
+  reports from being ready; it replaces the source's free-text override), its **production form** (juveniles,
   food fish or broodstock, which decides the reports it owes) and **reports from**, the day its reports are listed
   as due from (the periods before were filed elsewhere).
 
@@ -573,7 +575,8 @@ Differences from the source:
 - Code (required, 2 to 20 capital letters, digits, `-` and `_`), name (whatever its case) and
   organisation number are unique among live suppliers, as database constraints; a deleted supplier
   frees them and a restore from the admin re-checks them (SUP-03, SUP-13).
-- The organisation number is on the form, without spaces, in capital letters (SUP-10); the website is a
+- The organisation number is on the form, without spaces, in capital letters (SUP-10); a Norwegian one (written with NO or MVA,
+  or nine digits while the address names no other country) is asked with its check digit (LAW-24); the website is a
   URL, `https://` added when left out (SUP-21); the rating is 1 to 5 or none (SUP-17).
 - The address is flat columns, each once (SUP-12); payment terms are text (SUP-11).
 - Not ported: the free list of product names (the products are records of their own tabs, the feeds,

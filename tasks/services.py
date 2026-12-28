@@ -289,8 +289,14 @@ def materialise_due():
 def withdraw(user, series):
     """Removes the tasks of a recurring task that are only its plan (Task.planned: untouched, due today or
     later) and logs each as deleted by `user`. They are its projection: no one did anything with them. Inside its
-    caller's transaction (replan's), with the recurring task locked."""
+    caller's transaction (replan's), with the recurring task locked.
+
+    Its open tasks are locked first, in a statement of its own, and judged after it: whoever starts, ticks or writes a
+    note on one at this moment (each locks the task) is waited for, and what they did is seen. In one statement the ticks
+    and notes would be judged as they were before the wait, and the work was deleted with the task (COM-5)."""
     atomic.required('tasks.services.withdraw')
+    list(Task.objects.select_for_update(of=('self',)).filter(series=series, status=Status.OPEN).order_by('pk')
+         .values_list('pk', flat=True))
     for task in Task.planned(Task.objects.filter(series=series)):
         with audit.source_language():
             audit.record_delete(user, task)

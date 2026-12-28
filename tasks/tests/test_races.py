@@ -5,7 +5,7 @@ refused and keeps the tick. An action on a task, or on a line, that has gone mea
 import threading
 import time
 
-from django.core.exceptions import ValidationError
+from django.contrib.messages import get_messages
 from django.db import connection, connections, transaction
 from django.test import Client, TransactionTestCase
 from django.urls import reverse
@@ -18,14 +18,17 @@ from farm.tests.test_stock import make_unit
 
 from .. import services
 from ..models import Status, Task, TaskChecklistItem, TaskSeries
+from ..resources import TaskChecklist
 from . import SUPERVISOR, WORKER, person
 
 WAIT = 20       # seconds: a ceiling, never a measure
 
 
 def somebody_waits():
-    """Whether a session of this database waits for a lock now."""
+    """Whether a session of this database waits for a lock now (the server's answer is kept for a transaction unless it is
+    asked anew)."""
     with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_stat_clear_snapshot()')
         cursor.execute("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
                        "AND wait_event_type = 'Lock'")
         return cursor.fetchone()[0] > 0
@@ -79,11 +82,13 @@ class RaceTestCase(NoMidnightInside, TransactionTestCase):
         return done['first'], done['second']
 
     def page(self, user, name, *args, **data):
-        """Posts to a page of Tasks as `user`, on a connection of the calling thread."""
+        """Posts to a page of Tasks as `user`, on a connection of the calling thread: the answer's status, and what it
+        says."""
         client = Client(raise_request_exception=False)
         client.force_login(user)
         response = client.post(reverse(f'tasks:{name}', args=args), data)
-        return response.status_code
+        said = [str(message) for message in get_messages(response.wsgi_request)]
+        return response.status_code, ' '.join(said) or response.content.decode()
 
 
 class PlannedAgainTests(RaceTestCase):

@@ -175,6 +175,43 @@ class RuleTests(PointTestCase):
         self.assertEqual(self.check(unit=self.t1, name='1 m', kind='depth', depth_m=D(1)), {})
         self.assertEqual(self.check(unit=self.cage, name='20 m', kind='depth', depth_m=D(20)), {})
 
+    def test_a_unit_is_not_made_shallower_than_an_active_depth_point(self):
+        """FAC-7: 3 m made 1.5 m under a point at 2.5 m was saved, and the point could then not even be renamed."""
+        self.pond.depth, self.pond.max_depth = D(1), D(3)
+        self.pond.save()
+        deep = SamplingPoint.objects.create(unit=self.pond, name='Deep', kind='depth', depth_m=D('2.5'))
+        SamplingPoint.objects.create(unit=self.pond, name='Mid', kind='depth', depth_m=D(1))
+
+        def refused(**measures):
+            pond = Tank.objects.get(pk=self.pond.pk)
+            for name, value in measures.items():
+                setattr(pond, name, value)
+            try:
+                pond.full_clean()
+            except ValidationError as error:
+                return error.message_dict
+            return {}
+        self.assertEqual(refused(max_depth=D('1.5')), {'depth': [
+            'Its sampling points are deeper: Deep (2.50 m). Change their depth, or make them inactive, first.']})
+        self.assertEqual((refused(max_depth=D('2.5')), refused(max_depth=D(4)), refused(name='Pond')), ({}, {}, {}))
+        deep.is_active = False
+        deep.full_clean()
+        with withdrawal_gate.opened('test fixture: a point made inactive straight in the database'):
+            deep.save()
+        self.assertEqual(refused(max_depth=D('1.5')), {})                       # its past holds nothing
+        Tank.objects.filter(pk=self.pond.pk).update(max_depth=D('1.5'))
+        deep = SamplingPoint.objects.get(pk=deep.pk)
+        deep.name = 'Deep, before the liner'
+        deep.full_clean()                                                       # and it can still be named
+        deep.is_active = True
+        with self.assertRaisesMessage(ValidationError, 'P-01 is 1.50 m deep: the point cannot be deeper.'):
+            deep.full_clean()
+        # one deeper already (from before this rule) does not stand in the way of the unit's other fields
+        with withdrawal_gate.opened('test fixture: a point made active straight in the database'):
+            SamplingPoint.objects.filter(pk=deep.pk).update(is_active=True)
+        self.assertEqual(refused(name='Pond'), {})
+
+
     def test_what_the_kind_does_not_use_is_emptied_not_kept(self):
         point = SamplingPoint(unit=self.t1, name='Inlet 2', kind='inlet', depth_m=D(1), flow_m3_h=D(4),
                               flow_share_pct=D(5))

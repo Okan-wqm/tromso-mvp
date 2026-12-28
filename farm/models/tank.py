@@ -4,6 +4,7 @@ from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models, transaction
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, Round
+from django.template.defaultfilters import floatformat
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext, gettext_lazy as _
@@ -651,6 +652,26 @@ class Tank(CodedMixin, AuditedModel):
                 return gettext('In a system not shown to you')
         return self.system.name
 
+    def deepest(self):
+        """How far down its water can be sampled, in m: the greatest of the depths it has; None while it has none."""
+        return max((depth for depth in (self.depth, self.max_depth, self.max_submersion_depth) if depth is not None),
+                   default=None)
+
+    def _check_points(self, stored, errors):
+        """A unit is not made shallower than an active depth point of it (FAC-7: saved, and the point could then not be
+        edited any more). An inactive one is its past and holds nothing."""
+        deepest = self.deepest()
+        if stored is None or deepest is None or 'depth' in errors:
+            return
+        was = max(stored[name] for name in ('depth', 'max_depth', 'max_submersion_depth') if stored[name] is not None)
+        if deepest >= was:
+            return
+        points = list(self.sampling_points.filter(is_active=True, depth_m__gt=deepest).order_by('depth_m', 'name'))
+        if points:
+            errors['depth'] = ValidationError(
+                _('Its sampling points are deeper: %(points)s. Change their depth, or make them inactive, first.'),
+                params={'points': ', '.join(f"{point.name} ({floatformat(point.depth_m, '-2')} m)" for point in points)})
+
     def _check_measures(self, errors):
         if self.water_depth is not None and self.water_depth <= 0:
             errors['water_depth'] = _('Leave the water depth empty, or give one above 0.')
@@ -677,6 +698,7 @@ class Tank(CodedMixin, AuditedModel):
         self._check_system(errors)
         self._check_booked(stored, errors)
         self._check_measures(errors)
+        self._check_points(stored, errors)
         if stored and self.has_stock() and any(getattr(self, name) != stored[name] for name in VOLUME_FIELDS):
             errors[NON_FIELD_ERRORS] = _('Fish are in it, so its size cannot change: move or harvest them first.')
         self._check_site(errors)

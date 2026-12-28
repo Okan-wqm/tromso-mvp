@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0038_sea_site_limits'),
+        ('core', '0040_chitin_months'),
     ]
 
     operations = [

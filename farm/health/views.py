@@ -27,12 +27,13 @@ from core.platform import unknown_withdrawal_days
 
 from ..forms.health import LastDayForm, LiceCountForm, PaperworkForm, TreatmentForm
 from ..forms.stock import VoidForm
+from ..handling import passed
 from ..models import Batch, HealthEvent, LiceCount, Medicine, Site, Tank, Treatment
 from ..models.health import MedicineKind, MedicineSource
 from ..stock import read as stock_read, views as stock_views
 from ..stock.dates import earliest, shown_date
 from ..stock.services import AlreadyRecorded
-from . import lice, notices, pages, read, services, store, withdrawal
+from . import lice, notices, pages, read, services, sign, store, withdrawal
 
 TREATMENTS, COUNTS, EVENTS = services.TREATMENTS, services.COUNTS, services.EVENTS
 PAGE_SIZE = 50
@@ -190,6 +191,9 @@ def treatments(request):
     except store.StoreUnavailable:
         taken = None
     can_take = store.provider().may_take(request.user)          # the store's one rule (SPEC 8.1)
+    # what was gone past with each, with the values shown then, and the floors under its withdrawals (XCK-7)
+    past = passed.facts_by((ack for treatment in rows for ack in treatment.acknowledgements.all()), 'treatment_id')
+    floors = withdrawal.floors_said(rows)
 
     def take_url(treatment):
         """Take from the store, on a live treatment whose medicine comes from the store, for a person who records in the
@@ -213,7 +217,8 @@ def treatments(request):
                'not_taken': (treatment.medicine_source == MedicineSource.STORE and taken is not None
                              and not taken.get(treatment.pk)),
                'paperwork_missing': bool(read.missing_paperwork(treatment)),
-               'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment)}
+               'paperwork_url': paperwork_url(treatment), 'take_url': take_url(treatment),
+               'past': past.get(treatment.pk, []), 'floors': floors.get(treatment.pk, [])}
               for treatment in rows],
         page=page, pager_query=urlencode(kept), params=params, choices=choices,
         count_line=ngettext('%(count)d treatment', '%(count)d treatments', page.paginator.count) % {
@@ -226,6 +231,14 @@ def treatments(request):
         unresolved=[withdrawal.unresolved_text(batch, held) for batch, held in withdrawal.unresolved()],
         unknown_days=unknown_withdrawal_days(),
     ), pages.treatments_props)
+
+
+def _say_sign(request, treatment):
+    """The withdrawal sign of the site after a treatment is saved (LAW-12): that it must stand, and until when."""
+    site = treatment.units.select_related('production_department__site').first().production_department.site
+    found = sign.of_sites([site]).get(site.pk) if treatment.medicine_id and site is not None else None
+    if found is not None and found.down is None:
+        messages.warning(request, _('Withdrawal sign at %(site)s: %(said)s') % {'site': site.name, 'said': found.said()})
 
 
 @permission_required(TREATMENTS['add'], raise_exception=True)
@@ -252,6 +265,7 @@ def record_treatment(request):
                     'what': treatment.medicine or treatment.get_method_display(),
                     'units': ', '.join(each.code for each in treatment.units.order_by('code')),
                     'start': shown_date(treatment.start_date), 'end': shown_date(treatment.end_date)})
+                _say_sign(request, treatment)
                 if treatment.medicine_source == MedicineSource.STORE and store.provider().may_take(request.user):
                     # its medicine is taken from the store next (SPEC 4.1), by whoever may (the store's one rule, SPEC
                     # 8.1): the store's dialog, by its address (the farm never imports the store)

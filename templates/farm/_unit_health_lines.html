@@ -1,10 +1,11 @@
 {% load i18n health %}{% comment %} The health lines of a unit: its open health events (`events`, with `notify`: the ids to tell Mattilsynet of), its treatments of the last 90 days (`treatments`, shown when
    `treatments_shown` or `treatments_url`, which also gives the link to all of them) and its latest sea-lice count (`lice`). Shared by the drawer of Production units and the
-   monitoring cards. {% endcomment %}
+   monitoring cards. `full`: with what was found and what the vet advises, whole, for whoever stands at the unit (the drawer; a card on
+   a wall says neither). {% endcomment %}
 {% if events %}
 <p class="op-meta">{% trans "Open health events" %}</p>
 <ul class="op-lines" role="list">
-  {% for event in events %}<li>{{ event.date|date:"DATE_FORMAT" }} · {{ event }}{% if event.pk in notify %} · <strong class="over-text">{% trans "Notify Mattilsynet" %}</strong>{% endif %}</li>{% endfor %}
+  {% for event in events %}<li>{{ event.date|date:"DATE_FORMAT" }} · {{ event }}{% if event.pk in notify %} · <strong class="over-text">{% trans "Notify Mattilsynet" %}</strong>{% endif %}{% if event|assessment_asked %}<span class="row-sub">{{ event|assessment_asked }}</span>{% endif %}{% if full and event.disease.asks %}<span class="row-sub over-text">{{ event.disease.asks }}</span>{% endif %}{% if full and event.findings %}<span class="row-sub">{% blocktrans trimmed with text=event.findings|linebreaksbr %}Findings: {{ text }}{% endblocktrans %}</span>{% endif %}{% if full and event.recommendations %}<span class="row-sub">{% blocktrans trimmed with text=event.recommendations|linebreaksbr %}Recommendations: {{ text }}{% endblocktrans %}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}
 {% if treatments_url or treatments_shown %}

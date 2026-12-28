@@ -20,6 +20,7 @@ from core.crud import render_page
 from core.dates import read_day
 from core.ui import is_next
 
+from ..handling import passed
 from ..harvest import read as harvest_read
 from ..models import Batch, EscapeRecord, OpeningBalance, StockMovement, StockOperation, Supplier, Tank
 from ..models.stock import MovementKind, OperationKind
@@ -52,12 +53,19 @@ def of_lines(**where):
     return StockOperation.all_objects.filter(sealing.visible_exists(StockMovement, 'operation', **where))
 
 
-def entry(operation, unit=None):
-    """What a list says of an operation (farm/stock/said.py); `unit`: the one whose own history it is."""
+def gone_past(operations):
+    """{operation id: [sentence]}: the handling warnings the person went on past with each of `operations` (`with_related`),
+    with the values they were shown (farm/handling/passed.py; XCK-7), read once for the list."""
+    return passed.facts_by((row for operation in operations for row in operation.acknowledgements.all()), 'operation_id')
+
+
+def entry(operation, unit=None, past=None):
+    """What a list says of an operation (farm/stock/said.py); `unit`: the one whose own history it is; `past`: the list's
+    `gone_past`."""
     lines = said.lines_of(operation)
     return {'operation': operation, 'lines': lines, 'said': [said.line_said(line, unit) for line in lines],
             'facts': said.facts(operation, lines), 'accepted': said.accepted(operation),
-            'recorded': said.recorded(operation)}
+            'past': (past or {}).get(operation.pk, []), 'recorded': said.recorded(operation)}
 
 
 def links(user, operations, query, sealed=False, first=None):
@@ -133,8 +141,8 @@ def _fish(operation, lines):
     return sum(line.count_delta for line in lines) or None
 
 
-def _row(operation):
-    row = entry(operation)
+def _row(operation, past):
+    row = entry(operation, past=past)
     lines = row['lines']
     weights = {line.avg_weight_g for line in lines}
     batches = {line.batch_id: line.batch for line in lines}
@@ -153,7 +161,8 @@ def rows_of(request, operations):
     """The page's rows, in the order given."""
     operations = [operation for operation in operations if operation.movements.all()]
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
-    rows = [_row(operation) for operation in operations]
+    past = gone_past(operations)
+    rows = [_row(operation, past) for operation in operations]
     units = {row['operation'].pk: row['unit'] for row in rows}
     withheld = read.withheld({line.unit_id: line.unit for row in rows for line in row['lines']}.values())
     open_ones = [row['operation'] for row in rows if not {line.unit_id for line in row['lines']} & withheld]

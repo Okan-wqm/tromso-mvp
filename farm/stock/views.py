@@ -224,11 +224,11 @@ def _drawer(request, unit, stock, feeding, params, sealed=False):
     corrections = ({(correction.batch_id, correction.day): correction for correction in feeding.corrections}
                    if feeding else {})
     harvest_read.add_book(line for operation in operations for line in operation.movements.all())
-    history = []
+    history, past = [], records.gone_past(operations)
     # a voided one is entered again in its place (farm/stock/again.py), while its day may still be dated
     links = records.links(request.user, operations, _kept(params, unit=str(unit.pk)), sealed, lambda operation: earliest)
     for operation in operations:
-        item = records.entry(operation, unit)
+        item = records.entry(operation, unit, past)
         void_url, again_url = links.get(operation.pk, ('', ''))
         history.append({
             **item, 'void_url': void_url, 'again_url': again_url,

@@ -1,0 +1,132 @@
+"""What a person went on past, said again from the rows that keep it (the cross check's XCK-7): THE words of a
+HandlingAcknowledgement (a fast too short, a medicine withdrawal in force, fish combined with held fish) and of a
+WithdrawalAcknowledgement (what a write did to a withdrawal), from the figures stored when they went on, never worked out
+again. Read by everything that lists the record they were given for (a unit's drawer, Stock records, Harvested, Treatments)
+and by Operations › Health › Warnings gone past (farm/handling/gone_past.py). Never edited: evidence is only read.
+
+The words are said for whoever is looking: a feeding, a course or a batch of confidential work they may not read is not
+named. A page asks once for all its rows (`facts`): a query for the batches, the feedings and the courses, whatever the
+number of rows."""
+from django.utils import formats
+from django.utils.translation import gettext as _
+
+from farm.feeding import read as feeding_read
+from farm.health import read as health_read
+from farm.models.handling import AcknowledgedWarning, WithdrawalAcknowledgement, WithdrawalWarning
+
+from farm.stock import read as stock_read
+
+from . import check
+from .withdrawal import WithdrawalBlock, harvest_from, leave_from
+
+
+def _key(source):
+    """(`treatment` or `feeding`, its id) of a stored withdrawal source ("treatment:<id>"); ('', '') of none."""
+    name, _colon, pk = source.partition(':')
+    return name, pk
+
+
+class _Named:
+    """The records some rows name, as whoever is looking may read them: one query a kind."""
+
+    def __init__(self, rows):
+        sources = [_key(source_of(row)) for row in rows]
+        fed = {row.feeding_id for row in rows if getattr(row, 'feeding_id', None)}
+        self.batches = stock_read.batches_of({row.batch_id for row in rows if row.batch_id})
+        self.courses = health_read.named({pk for name, pk in sources if name == 'treatment'})
+        self.feedings = feeding_read.named(fed | {pk for name, pk in sources if name == 'feeding'})
+
+    def batch(self, pk):
+        found = self.batches.get(pk)
+        return found.code if found is not None else _('a restricted batch')
+
+    def given(self, source):
+        """What the withdrawal is of: its medicine or its medicated feed, or that it may not be said."""
+        name, pk = _key(source)
+        found = {'treatment': self.courses, 'feeding': self.feedings}.get(name, {}).get(pk)
+        if found is not None:
+            what = found.what if name == 'treatment' else found.feed.name
+            return _('Given: %(medicine)s') % {'medicine': what}
+        return _('What holds them is in confidential work that is not shared with you.') if name else ''
+
+
+def source_of(row):
+    return row.source if isinstance(row, WithdrawalAcknowledgement) else row.withdrawal_source
+
+
+def unit_of(row, units=None):
+    """The unit a handling's warning was about, for its clock: the operation's first line's or the treatment's first;
+    `units`: {the record's id: its unit}, when the caller has them."""
+    if units is not None:
+        return units.get(row.treatment_id or row.operation_id)
+    if row.treatment_id:
+        return next(iter(row.treatment.units.all()), None)
+    lines = sorted(row.operation.movements.all(), key=lambda line: line.pk)
+    return lines[0].unit if lines else None
+
+
+def _fast(row, named, units):
+    fed = named.feedings.get(str(row.feeding_id)) if row.feeding_id else None
+    asked = check.asks_text(row.required_hours, row.required_degree_days)
+    unit, day = unit_of(row, units), row.treatment.start_date if row.treatment_id else row.operation.date
+    if unit is None or (row.feeding_id and fed is None):
+        return _('The fish were last fed inside confidential work that is not shared with you: the %(kind)s rule '
+                 'asks for %(asked)s.') % {'kind': str(check.HandlingKind(row.kind).label).lower(), 'asked': asked}
+    return check.fast_text(row.kind, unit, day, feeding_read.LastFed(row.last_fed_at, fed) if fed is not None else None,
+                           row.last_fed_at, (row.fasted_hours, row.required_hours),
+                           (row.fasted_degree_days, row.required_degree_days))
+
+
+def _held(row, named):
+    """A withdrawal gone past with a handling: of a harvest or a live delivery in the words of the question; else (a
+    transfer, a grading, a stocking) that it combined the fish with held fish."""
+    if row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS and row.batch_id in named.batches:
+        text = check.withdrawal_text(WithdrawalBlock(named.batches[row.batch_id], row.withdrawal_until,
+                                                     row.withdrawal_approximate, '', None), row.kind)
+    elif row.operation_id and row.operation.kind in check.WITHDRAWAL_OPERATIONS:
+        text = _('Harvested or delivered inside a medicine withdrawal: %(end)s.') % {
+            'end': check.end_text(row.withdrawal_until, row.withdrawal_approximate, row.kind)}
+    else:
+        text = _('Combined with fish in a medicine withdrawal, which %(batch)s now waits for too: %(end)s.') % {
+            'batch': named.batch(row.batch_id) if row.batch_id else _('the batch'),
+            'end': harvest_from(row.withdrawal_until, row.withdrawal_approximate)}
+    return f'{text} {named.given(row.withdrawal_source)}'.strip()
+
+
+def _changed(row, named):
+    """What a write did to a withdrawal (the withdrawal guard), with the end that was shown."""
+    params = {'batch': named.batch(row.batch_id), 'end': harvest_from(row.until, row.approximate)}
+    if row.warning == WithdrawalWarning.HARVESTED:
+        text = _('The harvest of %(date)s lies inside the medicine withdrawal of %(batch)s: %(end)s.') % {
+            **params, 'date': formats.date_format(row.harvest.date, 'DATE_FORMAT')}
+    elif row.warning == WithdrawalWarning.DELIVERED:
+        text = _('The live delivery of %(date)s lies inside the medicine withdrawal of %(batch)s: %(end)s.') % {
+            **params, 'date': formats.date_format(row.harvest.date, 'DATE_FORMAT'),
+            'end': leave_from(row.until, row.approximate)}
+    elif row.warning == WithdrawalWarning.HELD:
+        text = _('Fish of %(batch)s that had been let go are held again by a medicine withdrawal: %(end)s.') % params
+    else:
+        text = _('Fish of %(batch)s were let go earlier than the medicine withdrawal that held them: before the change it '
+                 'said %(end)s.') % params
+    return f'{text} {named.given(row.source)}'.strip()
+
+
+def facts(rows, units=None):
+    """[sentence] for each acknowledgement of `rows` (both kinds), in their order: what the person went on past, with the
+    values stored then. The rows' records are read by the caller (`operation__movements` with their units, `treatment__units`,
+    `harvest`; `units`: as `unit_of`), so a page pays three queries for all of them."""
+    rows = list(rows)
+    if not rows:
+        return []
+    named = _Named(rows)
+    return [_changed(row, named) if isinstance(row, WithdrawalAcknowledgement)
+            else _held(row, named) if row.warning == AcknowledgedWarning.WITHDRAWAL else _fast(row, named, units) for row in rows]
+
+
+def facts_by(rows, record_id, units=None):
+    """{record id: [sentence]} of handling acknowledgements, `record_id` naming the column (`operation_id`,
+    `treatment_id`); `units`: as `unit_of`."""
+    rows, found = list(rows), {}
+    for row, said in zip(rows, facts(rows, units)):
+        found.setdefault(getattr(row, record_id), []).append(said)
+    return found

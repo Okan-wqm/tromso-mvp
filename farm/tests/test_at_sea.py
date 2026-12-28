@@ -192,10 +192,10 @@ class MonthsTests(SimpleTestCase):
             self.assertEqual(at_sea.months_after(day, months), end)
 
 
+@correction_window(200)
 class FallowTests(SeaTestCase):
     def setUp(self):
         super().setUp()
-        self.enterContext(correction_window(200))           # (written over the class, it makes a function of it: no test runs)
         self.facility = make_facility()
         self.first = self.stock(unit=self.m1, count=1000, weight='100', days_ago=150)
         self.leave(self.m1, self.first, 100)

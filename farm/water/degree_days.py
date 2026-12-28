@@ -888,9 +888,9 @@ def accrual_text(accrual):
     return ' '.join(sentences)
 
 
-def probe_days_of(units):
-    """The probe day rows, voided ones too, of the places the degree-days of these units read (their tiers over time),
-    each on the days the place counted for one of them, oldest first: what `manage.py probe_days list` shows."""
+def probe_days_among(units):
+    """The probe day rows (a queryset), voided ones too, of the places the degree-days of these units read (their tiers over
+    time), each on the days the place counted for one of them."""
     condition = Q()
     units = list(units)
     timelines = tiers_over(units, nested=False)
@@ -908,8 +908,13 @@ def probe_days_of(units):
             condition |= days & (Q(point_id__in=[pk for kind, pk in targets if kind == sources.POINT])
                                  | Q(system_id__in=[pk for kind, pk in targets if kind == sources.SYSTEM]))
     if not condition:
-        return []
-    return list(ProbeDay.objects.filter(condition).select_related('point', 'system').order_by('day', 'id'))
+        return ProbeDay.objects.none()
+    return ProbeDay.objects.filter(condition)
+
+
+def probe_days_of(units):
+    """`probe_days_among` these units, oldest first: what `manage.py probe_days list` shows."""
+    return list(probe_days_among(units).select_related('point', 'system').order_by('day', 'id'))
 
 
 def probe_day(pk):

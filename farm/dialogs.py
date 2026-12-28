@@ -98,7 +98,7 @@ def treatment(request, context):
         (words.WHERE_THE_MEDICINE_CAME_FROM, ['medicine_source', 'outside_supplier', 'outside_lots',
                                               'outside_reference']),
         (words.PRESCRIPTION, ['prescribed_by', 'prescription_ref', 'vet', 'health_event']),
-        ('', ['notes'])])
+        ('', ['partial_reason', 'notes'])])
 
 
 @register('farm/treatment_last_day.html')

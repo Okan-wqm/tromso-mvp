@@ -23,7 +23,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from django.db.models import Count, F, IntegerField, Max, Min, Q, Sum, Value
+from django.db.models import Count, F, IntegerField, Max, Min, Prefetch, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
 from core import sealing
@@ -859,6 +859,22 @@ def _read_only(*args, **kwargs):
 def batches_of(batch_ids):
     """{batch id: Batch, with its species} of these batches (deleted ones too: a record that names one still names it)."""
     return Batch.all_objects.select_related('species').in_bulk(batch_ids)
+
+
+def every_batch():
+    """Every batch the person may read, newest first, one of a voided stocking too: what a page of past records filters by."""
+    return list(Batch.all_objects.order_by('-input_date', '-code'))
+
+
+def operations_of(batch):
+    """The ids of the operations with a line of this batch: a queryset, for the records that name an operation."""
+    return StockMovement.objects.filter(batch=batch).values('operation')
+
+
+def lines_with_units(path='movements'):
+    """The prefetch of the lines of operations with each line's unit, its site and clock: for a page that names operations
+    (`path`: where the lines stand from the row it reads)."""
+    return Prefetch(path, StockMovement.objects.select_related('unit__production_department__site'))
 
 
 def withheld(units):

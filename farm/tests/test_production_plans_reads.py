@@ -7,10 +7,10 @@ reads the set reads did not change) and with fixed values, at five frozen moment
 two of them on different dates, Oslo's midnight on both sides. Where a later rule changed what main said, the copy says the
 new rule for those fish alone, under its own name (`cleaner`: a cleaner fish's own feedings and its own withdrawal,
 FED-V1; `unfed`: fish without a feeding on record), and
-`test_nobodys_answer_has_changed_but_a_cleaner_fishs` holds every other answer to main's, word for word. The farm has fish moved beside held fish (S-02), cleaner
-fish held apart (F-05) and moved beside the stock, a species' rule beside the default rule, feedings exactly 30 and 31
-days old, a unit emptied on the day and one filled on it, and purges in degree-days; and the page's queries must not
-grow with its rows (verification of wip/plans-perf, finding 1)."""
+`test_nobodys_answer_has_changed_but_a_cleaner_fishs` holds every other answer to main's, word for word. The farm has
+fish moved beside held fish (S-02), cleaner fish held apart (F-05) and moved beside the stock, a species' rule beside
+the default rule, feedings exactly 30 and 31 days old, a unit emptied on the day and one filled on it, and purges in
+degree-days; and the page's queries must not grow with its rows (verification of wip/plans-perf, finding 1)."""
 import uuid
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
@@ -187,9 +187,9 @@ class Fixtures:
 
 class Scenario(Fixtures):
     """C-01: untreated salmon and lumpfish, with bathed salmon and bathed lumpfish moved in beside them 2 days ago (held
-    by S-02; the lumpfish held apart), the lumpfish fed 4 days ago. C-02: what is left of the bathed fish. C-03 / C-04: lumpfish moved from C-03 into
-    C-04 yesterday, C-03 fed yesterday, C-04's salmon 5 days ago (the cleaner fish's path is not the salmon's last
-    meal). T-01: salmon in a degree-day withdrawal. T-02: salmon never treated, fed today. T-03 / T-04: bathed salmon
+    by S-02; the lumpfish held apart), the lumpfish fed 4 days ago. C-02: what is left of the bathed fish. C-03 / C-04:
+    lumpfish moved from C-03 into C-04 yesterday, C-03 fed yesterday, C-04's salmon 5 days ago (the cleaner fish's path is
+    not the salmon's last meal). T-01: salmon in a degree-day withdrawal. T-02: salmon never treated, fed today. T-03 / T-04: bathed salmon
     moved out of T-03 into the empty T-04 today (one unit emptied on the day, one filled). T-05 and R-01: salmon and
     trout fed at the same moment; the trout's own rule asks 24 h, the default 72 h and 30 degree-days. T-30 / T-31: fed
     exactly 30 and 31 days ago (31: the last day looked back to). K-01 (salmon in a degree-day withdrawal), K-02
@@ -340,7 +340,10 @@ class SetReads:
                     [(unit, batch)] = [pair for pair in self.asked if (pair[0].pk, pair[1].pk) == (unit_id, batch_id)]
                     if replace(found, unfed=None, unfed_since=None) != main_earliest(unit, batch, today, kind, as_main=True):
                         changed.add((unit.code, batch.pk))
-        self.assertEqual(changed, {('C-01', self.lump_batch.pk), ('C-01', self.bathed_lump.pk), ('C-04', self.c3_lump.pk)})
+        # C-01's lumpfish, fed 4 days ago, end their fast a day before the salmon beside them, fed 2 days ago: asked in two days,
+        # their withdrawal decides, no longer the salmon's purge. C-04's were never fed; main read the salmon's feeding. The
+        # bathed lumpfish of C-01 keep main's day: their own withdrawal ends on the day the bathed salmon's does.
+        self.assertEqual(changed, {('C-01', self.lump_batch.pk), ('C-04', self.c3_lump.pk)})
         held = check.earliest(self.cage, self.bathed_lump)
         self.assertEqual((held.decides, held.until), (check.WITHDRAWAL, self.until))
         never = check.earliest(self.c4, self.c3_lump)
@@ -398,7 +401,10 @@ class BudgetTests(Fixtures, FeedingTestCase):
     #   +1 handling_plan_items: the open plans of the rows' fish, of any day (forecast._Leaving), read before the walk,
     #      which is given the units their transports go to. The fasts' read of that table is the walk's own: its units
     #      (where the fish came from too), from its first day, done plans with them; neither holds the other's rows.
-    CEILING = 69
+    # 72 since the days gone by are read from the system a unit was in then (FAC-1, 2026-12-28), +3: whether one of the units
+    #   moved since (farm.loops.changed_since), once each for the withdrawal's degree-days, the purge's and the ration's
+    #   temperatures; not kept from one to the next, which could read a unit moved in between from the wrong system.
+    CEILING = 72
 
     def setUp(self):
         super().setUp()

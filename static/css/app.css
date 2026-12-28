@@ -636,6 +636,7 @@ html:not([data-wall]) { scroll-padding-top: calc(var(--topbar-h) + var(--space-3
 [data-ui="next"] .ui-area { width: var(--control-h); height: var(--control-h); border: 1px solid var(--line-hair); background: none; color: var(--text-2); }
 [data-ui="next"] .ui-area .icon { width: 22px; height: 22px; stroke-width: 1.5; }
 [data-ui="next"] .flash-list { max-width: none; margin: 0; }
+[data-panel] > .flash-list { margin: var(--space-3); }                 /* a panel that covers the page says them itself */
 [data-ui="next"] .flash { border: 0; border-radius: 0; background: var(--ok-tint); color: var(--ok-text); box-shadow: inset 4px 0 0 var(--ok); font-weight: 600; }
 [data-ui="next"] .flash-error { background: var(--crit-tint); color: var(--crit-text); box-shadow: inset 4px 0 0 var(--crit); }
 [data-ui="next"] .flash-warning { background: var(--warn-tint); color: var(--warn-text); box-shadow: inset 4px 0 0 var(--warn); }

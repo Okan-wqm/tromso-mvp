@@ -150,7 +150,7 @@ def _hidden_entries(model, found, only=None):
 def _of_the_gone(left_out, only=None):
     """The condition on the log's entries about a record that is no longer there, one of whose entries is `left_out` for
     its stamp (12b-G12): a planned task is removed for good when its recurring task changes, and with it went the row that
-    hid the entry of its making, written before a trial was booked over it and so without a stamp. Its last entry, the
+    hid the entry of its making, written before a trial was started over it and so without a stamp. Its last entry, the
     removal, is stamped with the trial: the others are hidden with it. Asked of the models that say their rows go while
     their log stays (`removed_for_good`): every other record with entries of its own is deleted softly, and still hides
     them itself. One statement a model, through the log's index on type and record;

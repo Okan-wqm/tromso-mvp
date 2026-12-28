@@ -4754,8 +4754,10 @@ corrected temperature or a backdated transfer changes it at once:
     Species; one query reads the species of all the batches), **but never above the cap**: the coldest daily mean
     measured in the 7 calendar days (Platform settings) before the gap of unmeasured days began, and not above the
     first day measured after the gap when there is one, in the same water (what is measured after the unit was moved to
-    another system says nothing of the days before the move). The cap does not run out inside a gap: it lifts only when a measurement
-    says so ("9 days without a measured water temperature are counted below the species' assumed temperature: at the
+    another system says nothing of the days before the move). The days after a move are capped by the water the unit left
+    **and** by the coldest of the last days measured in the system it came into, those before it came too: a cold loop
+    nobody measured since never counts as warm as the one before it. The cap does not run out inside a gap: it lifts only
+    when a measurement says so ("9 days without a measured water temperature are counted below the species' assumed temperature: at the
     coldest daily mean measured in the 7 days before their gap began, or the first day measured after it when that is
     colder."). A gap is followed back as far as it goes, however long before the walk it began (one sample, then weeks without
     one: the cap is that sample's day and the 7 before it), within a horizon of 365 days before the walk's first day
@@ -4996,6 +4998,10 @@ it reaches (weighed as it stands live: the readers read live records, so a delet
 all), or while water samples are on the point: its delete page says why (`withdrawal_blockers()`), and the gate refuses
 any other way of flipping the flag, the admin's restore included (shown as a message). A unit's loop changed outside the
 guard is refused when it moves a withdrawal (worked out as the guard works it, rolled back), free when it moves none.
+Which move of a unit to another loop is asked about: one on an earlier moment and one "entered wrongly", which read days
+gone by from other water; a move now only when it holds a harvest or a live delivery recorded today longer. Otherwise a move
+now is free: it changes no day before it, of today the lower of the two loops counts, and the days ahead count in the water
+the fish are in then, as measured there or, where nobody measured, at the assumed temperature under its cap.
 **The data layer holds it** (`farm/withdrawal_gate.py`): those rows and fields refuse a change made anywhere but inside the guard, whatever writes it
 (a model's save or delete, `loaddata`, a treatment's units from either side or through their link table, a queryset's
 update, delete, bulk create or bulk update, a field named by its column alike), so a new path that skips the guard fails
@@ -5137,10 +5143,10 @@ recurring task is saved stays (`tasks.services.withdraw` locks the planned tasks
 
 **People who never see their task.** A task at a place where a confidential experiment runs exists only for who may read
 that work. Saving a task or a recurring task for people who do not see its place says who they are and logs it on the task
-("Do not see it"); so does booking a tank, starting a trial, replacing a tank or closing who may read it, for the tasks
-already there (`tasks.read.reaching`, `out_of_sight_at`). It is a warning, never a refusal. The list of recurring tasks and
-a task's drawer name them, and those who can no longer read tasks at all; "Nobody" is said when no one is left who does
-both.
+("Do not see it"); so does starting a trial, replacing a tank of it or closing who may read it, for the tasks already there
+(`tasks.read.reaching`, `out_of_sight_at`). Placing a draft's tanks says nothing, because a draft seals nothing (When sealing
+starts). It is a warning, never a refusal. The list of recurring tasks and a task's drawer name them, and those who can no
+longer read tasks at all; "Nobody" is said when no one is left who does both.
 
 **Deleting**: a task is soft-deleted (the delete plan, restorable from the admin). Deleting a place does not
 wait for its tasks (owner decision 7): they keep the link (`DO_NOTHING`), stay in the lists showing "Place

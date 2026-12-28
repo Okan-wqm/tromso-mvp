@@ -117,7 +117,9 @@ class PlannedInsideAWithdrawalTests(HarvestTestCase):
         with self.held(None):
             listed, batch, day, said = self.offered()
         self.assertEqual((listed, batch, day), (None, None, None))
-        self.assertEqual(said, 'Earliest suitable harvest date: not known. Medicine withdrawal decides: end unknown.')
+        # These fish have no feeding on record: that their fast is not checked is said beside it.
+        self.assertEqual(said, 'Earliest suitable harvest date: not known. Medicine withdrawal decides: end unknown. No feeding of '
+                               f'these fish is recorded in the 31 days before {shown_date(self.day(0))}: the fast is not checked.')
 
     def test_a_plan_inside_a_withdrawal_is_said_on_the_form_and_saved(self):
         until, inside = self.day(-20), self.day(-5)

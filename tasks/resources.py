@@ -67,8 +67,7 @@ class TaskChecklist(RowList):
         if obj.checklist.filter(done_at__isnull=False).exists():
             raise ValidationError(STARTED)
         super().save(user, obj, rows, entity_type, seen=seen)
-        obj.touch()
-        obj.save(update_fields=['touched_at'])
+        services.checklist_saved(obj)
 
 
 class SeriesChecklist(RowList):

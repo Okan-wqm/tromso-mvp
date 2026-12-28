@@ -5647,9 +5647,13 @@ frozen: its content, with a hash that is also in the activity log, and the hash 
 records change afterwards (a void, a backdated record, a unit moved to another site) its page says "the records no longer give
 what was filed: a correction is needed", figure by figure, each named as the page names it, the unit by its number ("Unit K-02 ·
 Fish at the month’s end: 500 → 1000", `reports/labels.py`), never a key of the content; a correction is a new report of the same key that replaces it.
-Figures read again under a rule or a setting changed since, with not one record the report read changed (its sources'
-fingerprint, by the scope it was filed under: a measured temperature's age for the ration, the default temperature for
-rations, a species' optimum), are said as such: "None of the records this report read has changed since it was filed:
+The comparison reads the platform settings as they were at the filing, kept with it (`ReportSnapshot.rules`,
+`core.platform.as_they_were`): how long a weighing counts, the default temperature for rations or any other setting changed
+later says nothing of a filed month, and a record corrected afterwards is named alone. A correction is a filing of its own,
+by the settings of the day it is filed. Of a report filed before the settings were kept (`reports 0018`) only the weighing's
+days are known (30, what the code held). Figures read again under a rule changed since, with not one record the report read
+changed (its sources' fingerprint, by the scope it was filed under: a species' optimum, a cause's category, another setting
+for such an older report), are said as such: "None of the records this report read has changed since it was filed:
 the figures differ because a setting or a rule they are computed by changed" (REVIEW-1 of core-fixes-5, L4), so a
 correction is not filed to the authority for a setting; what was filed never changes (`reports 0002`). The monthly
 biomass report's projected biomass is the estimate every figure of the stock reads (`ShareDay.capped_factor`, growth never

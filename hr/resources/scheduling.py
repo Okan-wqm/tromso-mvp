@@ -1,15 +1,17 @@
 from django.contrib import messages
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
+from django.urls import path
 from django.utils import dateformat, formats
-from django.utils.translation import gettext_lazy as _, ngettext
+from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
-from core import listprops as L
-from core.crud import Resource
+from core import audit, dialogs, listprops as L
+from core.crud import DRAFT, Resource, ResourceView, done
 from core.durations import minutes_said
 from farm.stock.dates import site_today
 
 from .. import rules, services
-from ..forms.scheduling import HolidayForm, SchedulingSettingsForm, ShiftForm, WorkingTimeGroupForm
+from ..forms.scheduling import HolidayForm, NorwayHolidaysForm, SchedulingSettingsForm, ShiftForm, WorkingTimeGroupForm
 from ..models import Holiday, LeaveType, SchedulingSettings, Shift, WorkingTimeGroup
 
 
@@ -72,6 +74,43 @@ class ShiftResource(Resource):
                 }, L.edit_delete(view, context, shift, shift.name)) for shift in objects]}
 
 
+class NorwayHolidaysView(ResourceView):
+    """Add Norway's public holidays of a year to the list (the add permission): the days with a tick each, shown first
+    (hr.forms.scheduling.NorwayHolidaysForm), then one holiday a ticked day, each recorded as one typed in is. All or none;
+    a day that is a holiday already is left as it is."""
+
+    action = 'add'
+
+    def page(self, form, refused=False):
+        return dialogs.page(self.request, 'hr/holiday_norway.html', self.context(
+            form=form, heading=gettext('Add Norway’s public holidays'), back_url=self.url('list')), refused=refused)
+
+    def get(self, request):
+        return self.page(NorwayHolidaysForm())
+
+    def post(self, request):
+        form = NorwayHolidaysForm(request.POST)
+        if DRAFT in request.POST:
+            return self.page(form)
+        if not form.is_valid():
+            return self.page(form, refused=True)
+        days, r = form.cleaned_data['days'], self.resource
+        try:
+            with transaction.atomic():
+                for day, name in days:
+                    holiday = Holiday.objects.create(day=day, name=name, created_by=request.user, updated_by=request.user)
+                    audit.record_create(request.user, holiday, r.recorded(holiday), entity_type=r.entity_type())
+        except IntegrityError:
+            form.add_error(None, gettext('Someone added one of these days at the same time. Look at the list again.'))
+            return self.page(form, refused=True)
+        if days:
+            messages.success(request, ngettext('%(count)d holiday added.', '%(count)d holidays added.', len(days))
+                             % {'count': len(days)})
+        else:
+            messages.info(request, gettext('These days are holidays already: nothing was added.'))
+        return done(request, self.url('list'))
+
+
 class HolidayResource(Resource):
     """The days that are not working days, typed in by HR (a hidden menu entry)."""
 
@@ -81,6 +120,7 @@ class HolidayResource(Resource):
     url_prefix = 'hr/settings/holidays'
     search_fields = ['name']
     list_template = 'hr/holiday_list.html'
+    list_above_next = 'hr/_holiday_above.html'
     icon = 'calendar'
     page_size = 50
     search_placeholder = _('Search by name')
@@ -98,6 +138,11 @@ class HolidayResource(Resource):
     @classmethod
     def queryset(cls):
         return super().queryset().select_related('site')
+
+    @classmethod
+    def urls(cls):
+        return [path(f'{cls.url_prefix}/norway/', NorwayHolidaysView.as_view(resource=cls), name='holiday_norway'),
+                *super().urls()]
 
 
 class WorkingTimeGroupResource(Resource):

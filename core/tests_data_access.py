@@ -106,6 +106,8 @@ WRITES_ALLOWED = {
     'hr/demo_company.py': (8, "the demonstration company's reference rows (site, departments, shifts, holiday, leave "
                            "types: get_or_create) and its departments' managers, for seed_hr_demo (devtool) and "
                            'seed_stack_proof (core/management/stackproof.py) only; its people through hr.services'),
+    'hr/resources/scheduling.py': (1, "Norway's public holidays of a year, ticked on one page: each row saved and logged as "
+                                      "crud's own create does, all or none (crud creates one record a form)"),
     # Write paths of their own, counted rather than exempted whole (the landing review, M-2): a new write in the module
     # that answers "may these fish be harvested" fails here until it is reviewed.
     'farm/health/withdrawal.py': (4, 'the withdrawal acknowledgements and their approvals (2), and the what-if of a '

@@ -1,6 +1,7 @@
 {% extends "crud/list.html" %}
 {% load i18n assets %}
 {% block extra_head %}<link rel="stylesheet" href="{% asset 'css/hr.css' %}">{% endblock %}
+{% block above %}{% include "hr/_holiday_above.html" %}{% endblock %}
 {% block search_placeholder %}{% trans "Search by name" %}{% endblock %}
 {% block empty_text %}{% trans "Add the public holidays and other days off of the company; a leave request is not charged for them." %}{% endblock %}
 {% block items %}

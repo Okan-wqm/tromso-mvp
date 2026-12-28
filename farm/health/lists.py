@@ -112,6 +112,8 @@ def events(view, objects, context):
                                         str(event), event.site.name, str(event.get_confirmation_display()),
                                         registry.told_otherwise(context['told'], event)) if part),
                                     link=(href, str(words.NOTIFY_MATTILSYNET)) if href else None))
+    notices += [L.notice(f'controls-{at}', 'warning' if behind else 'info', f"{_('Health controls')}: {site} · {said}")
+                for at, (site, said, behind) in enumerate(context['controls'])]
     return {
         'columns': [L.column('date', str(words.DATE)), L.column('event', str(words.EVENT)), L.column('where', str(words.WHERE)),
                     L.column('signs', str(words.SIGNS)), L.column('told', str(words.MATTILSYNET)),

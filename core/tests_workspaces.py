@@ -71,7 +71,8 @@ class PanelSwitcherTests(WorkspaceTestCase):
                                         'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits', 'Weight sources',
+                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
+                                        'Health controls', 'Weight sources',
                                         'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
 
@@ -137,7 +138,8 @@ class PanelMemoryTests(WorkspaceTestCase):
                                         'Today & attendance', 'Shift schedule', 'Leave requests', 'Attendance', 'Team overview',
                                         'Team list', 'Organization chart', 'Production departments', 'Systems', 'Equipment',
                                         'Tanks, ponds & cages', 'Monitoring boards', 'Sampling points', 'Species', 'Feeds',
-                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits', 'Weight sources',
+                                        'Water limits', 'Water freshness', 'Medicines', 'Handling rules', 'Sea-lice limits',
+                                        'Health controls', 'Weight sources',
                                         'Card templates',
                                         'Card template rules', 'pH window scales', 'Slaughter facilities', 'Suppliers'])
         self.page(reverse('farm:site_list'))
@@ -225,6 +227,7 @@ class MenuPlacementTests(TestCase):
             'farm.SlaughterFacility': 'Production · Setup · Harvest and logistics',
             'farm.HandlingRule': 'Production · Setup · Reference data',
             'farm.LiceRule': 'Production · Setup · Reference data',
+            'farm.HealthControlRule': 'Production · Setup · Reference data',
             'farm.WeightSource': 'Production · Setup · Reference data',
             'monitoring.CardTemplate': 'Production · Setup · Reference data',
             'monitoring.CardTemplateAssignment': 'Production · Setup · Reference data',

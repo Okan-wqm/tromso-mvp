@@ -57,6 +57,7 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding.read import handled, handled_of, last_fed_of
+from farm.health import controls
 from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
@@ -287,8 +288,8 @@ def _batches_in(unit, day, batch=None):
 
 def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=None):
     """The warnings and notes of handling the fish of `batch` (or every batch) in `unit` on `day`; for a harvest and a
-    live delivery, with the earliest suitable date among the notes (`with_earliest`: the save, which needs only the
-    warnings, leaves it). `operation`: the stock operation the handling is, when known (a live delivery is a transport
+    live delivery, with the earliest suitable date among the notes, of a delivery the site's last health control too
+    (`with_earliest`: the save, which needs only the warnings, leaves them). `operation`: the stock operation the handling is, when known (a live delivery is a transport
     whose withdrawal is asked: `asks_withdrawal`). `at`: the moment the fast is counted to when the handling fulfils a
     plan of that day with a time (farm.handling.fasting.at_of, REVIEW-06-08 L9); None: the start of the day."""
     result = Assessment(kind, unit, day, batch)
@@ -301,6 +302,8 @@ def assess(kind, unit, day, batch=None, with_earliest=True, operation=None, at=N
     _fasting(result, batches, fish, at)
     if asked and with_earliest:
         _earliest(result, batches)
+    if operation == OperationKind.DELIVERY and with_earliest:
+        result.notes.extend(controls.before_delivery(unit, day))        # how old the last health control is (LAW-16)
     return result
 
 

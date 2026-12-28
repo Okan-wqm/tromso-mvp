@@ -14,6 +14,7 @@ from .temperature_profile import TemperatureProfile, TemperatureProfileAssignmen
 from .handling import HandlingAcknowledgement, HandlingRule, WithdrawalAcknowledgement
 from .harvest import HandlingPlanItem, HarvestRecord, ProductionPlan, SlaughterFacility
 from .health import ClosingBaseline, ClosingCatchUp, HealthEvent, LiceCount, Medicine, MedicineWithdrawal, Treatment, WithdrawalFloor
+from .control_rule import HealthControlRule
 from .lice_rule import LiceRule
 from .production_department import ProductionDepartment
 from .site import Site, SiteContact
@@ -29,7 +30,7 @@ from .water_point import SamplingPoint
 __all__ = [
     'Batch', 'DeliveryRecord', 'EscapeRecord', 'Equipment', 'EquipmentSystem', 'EquipmentType', 'Feed', 'FeedSuitability', 'FeederCalibration',
     'FeedingProtocol', 'FeedingRecord', 'HandlingAcknowledgement', 'HandlingPlanItem', 'HandlingRule', 'HarvestRecord',
-    'HealthEvent', 'LiceCount', 'LiceRule', 'Medicine', 'MedicineWithdrawal', 'OpeningBalance', 'ProductionDepartment', 'ProductionPlan', 'ProtocolAssignment',
+    'HealthControlRule', 'HealthEvent', 'LiceCount', 'LiceRule', 'Medicine', 'MedicineWithdrawal', 'OpeningBalance', 'ProductionDepartment', 'ProductionPlan', 'ProtocolAssignment',
     'ProtocolBand', 'ProtocolRate', 'SamplingPoint', 'Site', 'SiteContact', 'SlaughterFacility', 'Species', 'StockMovement',
     'StockOperation', 'Supplier', 'SupplierContact', 'System', 'Tank', 'Treatment', 'WaterFreshness', 'WaterLimit',
     'TemperatureProfile', 'TemperatureProfileAssignment', 'TemperatureProfilePoint', 'WaterMeasurement', 'WeightSource',

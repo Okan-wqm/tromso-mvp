@@ -34,6 +34,8 @@
   <ul>{% for event, url in to_notify %}<li>{% if url %}<a href="{{ url }}">{{ event }}</a>{% elif can_change %}<a href="{% url 'farm:healthevent_edit' event.pk %}" data-modal>{{ event }}</a>{% else %}{{ event }}{% endif %} · {{ event.site.name }} · {{ event.get_confirmation_display }}{% with other=told|told_otherwise:event %}{% if other %} · {{ other }}{% endif %}{% endwith %}</li>{% endfor %}</ul>
 </div>
 {% endif %}
+{% for site, said, behind in controls %}<div class="notice{% if behind %} notice-warning{% endif %}"><p>{% trans "Health controls" %}: {{ site }} · {{ said }}</p></div>
+{% endfor %}
 {% endblock %}
 {% block empty_text %}{% trans "What was seen, found or advised about the fish's health: observations, vet and fish-health visits, lab results and rises in mortality." %}{% endblock %}
 {% block items %}{% farm_words as fw %}

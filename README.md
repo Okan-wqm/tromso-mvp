@@ -4912,6 +4912,16 @@ reason is stored with the treatment (`partial_reason`) and shown on the list. Ca
 whether the sign must stand beside the site number, until when and for which units, and for 14 days after the last withdrawal ended
 that it can come down; a treatment that is saved says it too. It is worked out from the withdrawals on read, never kept.
 
+**Health controls** (LAW-16; akvakulturdriftsforskriften § 13, § 50, § 50a, § 62; `farm/health/controls.py`): how many controls by a
+vet or fish-health biologist a site has in a year is a row of Setup › Reference data › **Health controls** (`farm.models.HealthControlRule`,
+`/health-controls/`), by production form and number of fish, seeded by farm 0089: juveniles 12, food fish 4 (from 3,001 fish), 6 (from
+50,000) or 12 (from 1,000,000), broodstock 6 or 12 (from 50). Facility › Sites and Health events say "7 of 12 this year" and when there
+should have been more by now: the health events of the kind Vet or fish-health visit (two on a day are one) against the rule of the most
+production fish the site held this year, reduced in proportion for the days without fish (fish there today are taken to stay). A site
+whose production form is not set says that what is asked is not known. A live delivery's dialog says how old the last control is: none since
+the fish came (§ 13), or older than the rule's days (juveniles 21, § 62). Notes, nothing is asked or refused; a transfer to another site
+of the farm does not say it yet.
+
 **Health events** (a tab: created and edited on their form, every change logged, voided with a reason instead of
 deleted): the site (chosen once) and some of its units or the whole site, the date, the kind (observation, vet or
 fish-health visit, lab result, increased mortality), the signs (several of a fixed list), a diagnosis from a
@@ -7663,7 +7673,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read, create, edit, delete = void one), Sea-lice counts (read, create, delete = void one), Regulatory reports
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
-  use Messages, create = also create channels), Sea-lice limits (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
+  use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
   also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
   right) and Activity log (read).
@@ -9226,7 +9236,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   Contact with an empty one left out, its foot "Created …" and the actions) and Storage locations; Production › Setup's
   Production departments, Equipment, Tanks, ponds & cages, Monitoring boards, Sampling points, Species, Feeds, Water limits (a plate per
   species, the list page's `groups`), Water freshness, Medicines, Handling rules, Card templates (Copy a post), Card
-  template rules, pH window scales, Sea-lice limits, Slaughter facilities and Suppliers. A
+  template rules, pH window scales, Sea-lice limits, Health controls, Slaughter facilities and Suppliers. A
   status is its chip in the classic badge's tone (`listprops.badge`, `BADGE_CHIP`: active and operational the design's
   OK, maintenance a warning, out of service critical); a missing fact the classic page marks (no site, no system, no
   production department, a species' missing official code with why) is a warning chip; the classic pages' notices stay
@@ -9974,6 +9984,7 @@ runs the server:
 | `/operations/health/warnings/` | Operations › Warnings gone past: what somebody was warned of and went on with |
 | `/operations/water/temperature-days/` | Water chemistry › Temperature days: the days a probe's temperature was closed for the withdrawals |
 | `/lice-limits/` | Reference data › Sea-lice limits |
+| `/health-controls/` | Reference data › Health controls: how many a year, by production form and fish |
 | `/water-limits/` | Reference data › Water limits |
 | `/storage-locations/` | Company › Facility › Storage locations; `<id>/reorder/` saves a location's reorder levels |
 | `/operations/storage/` | Operations › Storage; `?tab=stock`, `movements` or `counts` |

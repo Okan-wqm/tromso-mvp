@@ -156,6 +156,18 @@ def deciding(user, requests, realm=None):
     return by_day(user, requests, 'employee', 'first_day', realm).exclude(employee__user=user)
 
 
+def sees_every_type(user):
+    """Whether `user` may read the type (sick, annual) of every leave they reach, and so what is left of it: a holder of
+    Everyone, or who may decide leave (Edit), to replace a shift. Anyone else reads only the type of their own: a type is
+    health data when it says sick, and a reader without the right to decide has no need of it."""
+    return user.has_perm(ALL) or user.has_perm(LEAVE_DECIDER)
+
+
+def sees_type(user, employee):
+    """`sees_every_type`, or the person's own leave."""
+    return (employee.user_id is not None and employee.user_id == user.pk) or sees_every_type(user)
+
+
 def sees_reason(user, employee):
     """Whether `user` reads (and so may change) the reason of `employee`'s leave requests: the person's own words, for
     themselves and the holders of Everyone only; a lead reads the type and the days, never the reason."""

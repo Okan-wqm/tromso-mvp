@@ -674,14 +674,14 @@ def _check_leave(employee, leave_type, first_day, last_day, exclude=None):
         raise ValidationError({'last_day': _('These days are all weekends or holidays: nothing would be charged.')})
     if leave_type.annual_days is not None:
         for year, days in charged.items():
-            used = leave.used(employee, leave_type, year, exclude=exclude)
-            if used + days > leave_type.annual_days:
+            used, most = leave.used(employee, leave_type, year, exclude=exclude), leave.allowed(employee, leave_type, year)
+            if used + days > most:
                 # The days as the Leave types list shows an allowance (floatformat -2, in the reader's language: 2,50 in
                 # Norwegian), never a Decimal's own text (2.50 in every language).
                 raise ValidationError({'leave_type': _('This is %(days)s days of %(kind)s in %(year)s and %(left)s are '
                                                        'left.') % {'days': floatformat(days, '-2'), 'kind': leave_type.name,
                                                                    'year': year,
-                                                                   'left': floatformat(leave_type.annual_days - used, '-2')}})
+                                                                   'left': floatformat(most - used, '-2')}})
 
 
 def file_leave(user, employee, leave_type, first_day, last_day, reason=''):

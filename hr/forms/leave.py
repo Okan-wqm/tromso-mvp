@@ -6,8 +6,9 @@ from django.utils.translation import gettext_lazy as _
 from core import navigation
 from core.crud import CodedFormMixin, TabbedForm, tab_fields
 from core.widgets import DayInput
+from farm.stock.dates import site_today
 
-from .. import scope, services
+from .. import leave, scope, services
 from ..models import Employee, LeaveRequest, LeaveType
 
 TYPE_TABS = [('details', _('Details'), ['name', 'code', 'annual_days', 'needs_approval', 'status'])]
@@ -75,6 +76,12 @@ class LeaveRequestForm(TabbedForm):
         active = LeaveType.objects.filter(status=LeaveType.Status.ACTIVE)
         self.fields['leave_type'].queryset = LeaveType.objects.filter(
             Q(status=LeaveType.Status.ACTIVE) | Q(pk=self.instance.leave_type_id))
+        # What the person named in the form has left of each kind this year, for who may read it (a lead who files for
+        # someone of the team reads it on that person's page, or here once the person is chosen and the form comes back).
+        whose = self.instance.employee if not self.instance._state.adding else self._named(employees) if self.is_bound else own
+        left = leave.left_this_year(whose, site_today(None)) if whose is not None and scope.sees_type(user, whose) else []
+        if left:
+            self.fields['leave_type'].help_text = f"{whose.full_name}: {'; '.join(str(item) for item in left)}."
         if not active.exists():
             # An empty list with no word of why was a dead end (flow fault B-03): say what is missing and where it is.
             # Where: by the menu's own names (core.navigation.trail, as the correction window's refusal says its page,
@@ -86,6 +93,13 @@ class LeaveRequestForm(TabbedForm):
                 'types': _('Leave types')}
         if not self.instance._state.adding and not scope.sees_reason(user, self.instance.employee):
             del self.fields['reason']          # the person's own words: not for a lead
+
+    def _named(self, employees):
+        """The person a sent form names, among those the user may file for, or None."""
+        try:
+            return employees.filter(pk=self.data.get(self.add_prefix('employee')) or None).first()
+        except (ValidationError, ValueError):
+            return None
 
     def clean(self):
         cleaned = super().clean()

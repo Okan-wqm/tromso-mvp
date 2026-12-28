@@ -9,7 +9,7 @@ from core.crud import Mount, Resource
 from core.widgets import NONE
 from farm.stock.dates import site_today
 
-from .. import scope, services, units
+from .. import leave, scope, services, units
 from ..forms import EmployeeForm
 from ..models import Employee, EmploymentType, Posting
 from ..names import NAMES, by_name
@@ -114,7 +114,14 @@ class EmployeeResource(Resource):
     @classmethod
     def detail_extras(cls, request, employee):
         return {'placements': employee.postings.select_related('production_department', 'office_department'),
-                'today': site_today(None)}
+                'today': site_today(None), 'left': cls.leave_left(request, employee)}
+
+    @classmethod
+    def leave_left(cls, request, employee):
+        """What the person has left of each kind of leave this year, for them and for who may read the type (hr.scope)."""
+        if not request.user.has_perm('hr.view_leaverequest') or not scope.sees_type(request.user, employee):
+            return []
+        return leave.left_this_year(employee, site_today(None))
 
     # --- the list in the new look (core/listprops.py), the words of hr/employee_list.html ---------------------------
     search_placeholder = _('Search by name or number')

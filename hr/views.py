@@ -20,7 +20,7 @@ from core.ui import is_next
 from core.widgets import NONE
 from farm.stock.dates import site_today
 
-from . import read, rules, scope, services, units
+from . import leave, read, rules, scope, services, units
 from .models import Employee, Shift
 
 OFF, CLEAR = 'off', 'clear'
@@ -180,7 +180,7 @@ def approve(request, pk):
     if refused is not None:
         return refused
     return _decision(request, 'hr/leave_approve.html', item, 'approve', _('Approve the request'),
-                     impact=read.leave_impact(request.user, item))
+                     impact=read.leave_impact(request.user, item), left=leave.left_of(item))
 
 
 def reject(request, pk):

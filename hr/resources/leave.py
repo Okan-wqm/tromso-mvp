@@ -113,10 +113,8 @@ class LeaveRequestResource(services.PersonFirst, Resource):
 
     @classmethod
     def sees_every_type(cls, user):
-        """Whether the user may read the type (sick, annual) of every request they reach: a holder of Everyone, or who may
-        decide them (Edit), to replace a shift. Anyone else reads only the type of their own requests: a type is health
-        data when it says sick, and a reader without the right to decide has no need of it."""
-        return user.has_perm(scope.ALL) or user.has_perm(cls.perm('change'))
+        """hr.scope.sees_every_type: who reads more than the type of their own requests."""
+        return scope.sees_every_type(user)
 
     @classmethod
     def form(cls, request, *args, **kwargs):
@@ -178,7 +176,8 @@ class LeaveRequestResource(services.PersonFirst, Resource):
 
     @classmethod
     def detail_extras(cls, request, item):
-        return {'row': cls.shown(request, [item])[0]}
+        row = cls.shown(request, [item])[0]
+        return {'row': row, 'left': leave.left_of(item) if row['show_type'] else []}
 
     # --- the list in the new look (core/listprops.py), the words of hr/leave_list.html ------------------------------
     search_placeholder = _('Search by name or type')

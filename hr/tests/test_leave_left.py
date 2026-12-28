@@ -76,3 +76,32 @@ class IllOnAWeekendTests(PlanCase):
         self.annual.refresh_from_db()
         with self.assertRaisesMessage(ValidationError, 'nothing would be charged'):
             services.file_leave(self.lead, self.person, self.annual, d(14), d(15))
+
+
+class CancellingAsksTests(PlanCase):
+    def setUp(self):
+        super().setUp()
+        self.request = self.leave(d(9), d(10))
+        self.client.force_login(self.lead)
+        self.url = reverse('hr:production_leaverequest_cancel', args=[self.request.pk])
+
+    def test_the_lists_and_the_page_lead_to_the_question(self):
+        for ui in ('classic', 'next'):
+            for name, args, data in (('list', [], {'tab': 'approved'}), ('detail', [self.request.pk], {})):
+                with self.subTest(ui=ui, page=name):
+                    page = self.client.get(reverse(f'hr:production_leaverequest_{name}', args=args), {'ui': ui, **data}).content.decode()
+                    self.assertIn(self.url, page)
+                    self.assertNotIn(f'action="{self.url}"', page)
+            asked = self.client.get(self.url, {'ui': ui})
+            self.assertContains(asked, 'Cancel the request of Ola Haugland, 09.03.2026 to 10.03.2026?')
+        self.assertEqual(LeaveRequest.objects.get(pk=self.request.pk).status, 'approved')
+
+    def test_the_answer_cancels_what_the_question_showed(self):
+        self.client.post(self.url, {'version': self.request.version - 1})
+        self.assertEqual(LeaveRequest.objects.get(pk=self.request.pk).status, 'approved')
+        self.client.post(self.url, {'version': self.request.version})
+        self.assertEqual(LeaveRequest.objects.get(pk=self.request.pk).status, 'cancelled')
+
+    def test_who_may_not_cancel_is_not_asked(self):
+        self.client.force_login(user('reader', 'view_leaverequest', 'all_production_employee'))
+        self.assertEqual(self.client.get(self.url).status_code, 403)

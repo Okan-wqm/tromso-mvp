@@ -23,7 +23,7 @@
     <form method="post" action="{% url 'hr:leaverequest_shorten'|mounted:request object.pk %}" class="inline-form">{% csrf_token %}<label for="shorten-last-day">{% trans "New last day" %}</label> {% day_input "last_day" row.shorten_to id="shorten-last-day" required=True %} <button type="submit" class="button button-ghost">{% trans "End the leave earlier" %}</button></form>
     {% endif %}
     {% if row.can_cancel %}
-    <form method="post" action="{% url 'hr:leaverequest_cancel'|mounted:request object.pk %}" class="inline-form">{% csrf_token %}<button type="submit" class="button button-ghost">{% trans "Cancel the request" %}</button></form>
+    <a class="button button-ghost" href="{% url 'hr:leaverequest_cancel'|mounted:request object.pk %}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Cancel the request" %}</a>
     {% endif %}
     {% if row.can_decide %}
     <a class="button button-ghost" href="{% url 'hr:leaverequest_reject'|mounted:request object.pk %}"{% if not UI_NEXT %} data-modal{% endif %}>{% trans "Reject" %}</a>

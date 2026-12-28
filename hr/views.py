@@ -146,11 +146,12 @@ def _run(request, call, done_message):
 
 
 def _decision(request, template, item, decision, title, **extra):
-    """The dialog of an approval or a rejection: classic, or drawn by the record-form island in the new look (hr/dialogs.py)."""
-    from .forms.leave import LeaveDecisionForm
+    """The dialog of an approval, a rejection or a cancellation: classic, or drawn by the record-form island in the new look (hr/dialogs.py)."""
+    from .forms.leave import LeaveCancelForm, LeaveDecisionForm
+    form = (LeaveCancelForm if decision == 'cancel' else LeaveDecisionForm)(initial={'version': item.version})
     return dialogs.page(request, template, {
         'object': item, 'title': title, 'group': _('Leave requests'), 'heading': title, 'eyebrow': _('Leave requests'),
-        'decision': decision, 'form': LeaveDecisionForm(initial={'version': item.version}), 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
+        'decision': decision, 'form': form, 'back_url': _here(request, 'hr:leaverequest_list'), **extra})
 
 
 def _decided(request):
@@ -206,10 +207,15 @@ def shorten(request, pk):
     return _run(request, lambda: services.shorten_leave(request.user, item, last_day), _('The leave was shortened.'))
 
 
-@require_POST
 def cancel(request, pk):
+    """GET: the dialog that asks, with what it does (there is no way back: the person files again); POST: cancels."""
     item = leave_request(request, pk)
-    return _run(request, lambda: services.cancel_leave(request.user, item), _('The request was cancelled.'))
+    if request.method == 'POST':
+        return _run(request, lambda: services.cancel_leave(request.user, item, seen=_decided(request)[1]),
+                    _('The request was cancelled.'))
+    if not services.can_cancel(request.user, item):
+        raise PermissionDenied
+    return _decision(request, 'hr/leave_cancel.html', item, 'cancel', _('Cancel the request'))
 
 
 # ---- today & attendance -------------------------------------------------------------------------------------------

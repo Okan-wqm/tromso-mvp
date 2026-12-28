@@ -113,12 +113,17 @@ class LeaveRequestForm(TabbedForm):
         return cleaned
 
 
-class LeaveDecisionForm(forms.Form):
+class LeaveCancelForm(forms.Form):
+    """What the dialog that cancels a request carries: the version of the request it shows."""
+
+    version = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
+
+class LeaveDecisionForm(LeaveCancelForm):
     """The note of a leave request's approval or rejection (hr.views.approve, reject), as the classic dialog asks it
     (hr/leave_approve.html, leave_reject.html): seen by the person, not written to the log. Its length is the request's
     column's; a longer note is refused by services.decide_leave, which reads the posted note."""
 
-    version = forms.IntegerField(required=False, widget=forms.HiddenInput())      # of the request as the dialog shows it
     note = forms.CharField(label=_('Note'), required=False, widget=forms.Textarea(attrs={'rows': 3}),
                            max_length=LeaveRequest._meta.get_field('decision_note').max_length,
                            help_text=_('Seen by the person; it is not written to the log.'))

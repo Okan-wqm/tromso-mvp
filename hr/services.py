@@ -836,6 +836,13 @@ def _lock(leave_request):
         pk=leave_request.pk)
 
 
+def _check_seen(seen, current):
+    """Refuses an answer given to a request that changed since the dialog showed it (`seen`, the version it carried)."""
+    if seen is not None and not unchanged(seen, current):
+        raise ValidationError(_('This request was changed while you were looking at it, so nothing was decided: look at '
+                                'its days again and decide.'))
+
+
 def decide_leave(user, leave_request, approve, note='', seen=None):
     """Approves or rejects a pending request, with the decider and the time. Refused (nothing changes, nothing is logged)
     for someone who may not decide it and for the person's own request (PermissionDenied), and, said, for one that is
@@ -848,9 +855,7 @@ def decide_leave(user, leave_request, approve, note='', seen=None):
     with transaction.atomic():
         current = _lock(leave_request)
         check_decidable(user, current, approve)
-        if seen is not None and not unchanged(seen, current):
-            raise ValidationError(_('This request was changed while you were looking at it, so nothing was decided: look at '
-                                    'its days again and decide.'))
+        _check_seen(seen, current)
         if approve:
             lock_employed(current.employee, current.first_day, current.last_day)
         before = _leave_values(current)
@@ -864,12 +869,14 @@ def decide_leave(user, leave_request, approve, note='', seen=None):
         return current
 
 
-def cancel_leave(user, leave_request):
-    """Cancels a request (the person's, or a decider's): the days are free again for another request."""
+def cancel_leave(user, leave_request, seen=None):
+    """Cancels a request (the person's, or a decider's): the days are free again for another request. `seen`: as in
+    `decide_leave`."""
     with transaction.atomic():
         current = _lock(leave_request)
         if not can_cancel(user, current):
             _refuse_correction(user, current)
+        _check_seen(seen, current)
         before = _leave_values(current)
         current.status = LeaveStatus.CANCELLED
         current.updated_by, current.version = user, current.version + 1

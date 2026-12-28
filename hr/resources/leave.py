@@ -204,8 +204,7 @@ class LeaveRequestResource(services.PersonFirst, Resource):
                 actions += [L.link(route('approve', item.pk), _('Approve'), 'user-check'),
                             L.link(route('reject', item.pk), _('Reject'), 'x', danger=True)]
             if row['can_cancel']:
-                actions.append(L.post(route('cancel', item.pk), _('Cancel the request'), 'calendar-off',
-                                      [('next', request.get_full_path())], danger=True))
+                actions.append(L.link(route('cancel', item.pk), _('Cancel the request'), 'calendar-off', danger=True))
             rows.append(L.row(item.pk, {
                 'employee': L.cell(item.employee.full_name, href=route('detail', item.pk), strong=True,
                                    sub=[Truncator(item.reason).chars(80)] if row['show_reason'] and item.reason else []),

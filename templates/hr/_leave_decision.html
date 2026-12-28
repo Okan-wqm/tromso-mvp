@@ -1,5 +1,5 @@
-{% load i18n %}{% comment %} What a leave request's Approve or Reject asks (hr/leave_approve.html, leave_reject.html, `decision`
-   "approve" or "reject"): the request, and for an approval the person's planned shifts inside it; the new look's dialog reads
+{% load i18n %}{% comment %} What a leave request's Approve, Reject or Cancel asks (hr/leave_approve.html, leave_reject.html,
+   leave_cancel.html, `decision` "approve", "reject" or "cancel"): the request, and for an approval the person's planned shifts inside it; the new look's dialog reads
    it (hr/dialogs.py). {% endcomment %}{% if decision == "approve" %}<p>{% blocktrans trimmed with name=object.employee.full_name first=object.first_day|date:"DATE_FORMAT" last=object.last_day|date:"DATE_FORMAT" %}Approve the request of {{ name }}, {{ first }} to {{ last }}?{% endblocktrans %}</p>
   {% if left %}<p>{% for item in left %}{{ item }}{% if not forloop.last %}; {% endif %}{% endfor %} ({% trans "this request counted" %}).</p>{% endif %}
   {% if impact %}
@@ -9,4 +9,6 @@
   </ul>
   {% else %}
   <p class="muted">{% trans "The person has no planned shifts in these days." %}</p>
-  {% endif %}{% else %}<p>{% blocktrans trimmed with name=object.employee.full_name first=object.first_day|date:"DATE_FORMAT" last=object.last_day|date:"DATE_FORMAT" %}Reject the request of {{ name }}, {{ first }} to {{ last }}?{% endblocktrans %}</p>{% endif %}
+  {% endif %}{% elif decision == "cancel" %}<p>{% blocktrans trimmed with name=object.employee.full_name first=object.first_day|date:"DATE_FORMAT" last=object.last_day|date:"DATE_FORMAT" %}Cancel the request of {{ name }}, {{ first }} to {{ last }}?{% endblocktrans %}</p>
+  <p class="muted">{% trans "The person counts as at work on these days again. A cancelled request does not come back: it is filed again." %}</p>
+  {% else %}<p>{% blocktrans trimmed with name=object.employee.full_name first=object.first_day|date:"DATE_FORMAT" last=object.last_day|date:"DATE_FORMAT" %}Reject the request of {{ name }}, {{ first }} to {{ last }}?{% endblocktrans %}</p>{% endif %}

@@ -183,6 +183,7 @@ PLATFORM_TABS = [
                                    'feed_plan_order_margin_days']),
     ('store', pgettext_lazy('the stock store', 'Store'), ['expiry_warning_days']),
     ('sign_in', _('Sign-in'), ['signin_tries', 'signin_wait_seconds', 'signin_wait_max_minutes', 'signin_log_days']),
+    ('unusual', _('Typed wrong?'), ['unusual_loss_percent', 'unusual_weight_percent']),
 ]
 
 
@@ -283,4 +284,13 @@ class PlatformSettingsForm(TabbedForm):
             'signin_log_days': _('How long it is kept who signed in, was refused or signed out, and when (Users › the '
                                  'person › Sign-in). Older rows are deleted every day and do not come back. 30 to 1095; '
                                  '365 until you set another.'),
+            'unusual_loss_percent': _('A mortality, a cull, an escape or a recount of more than this part of the batch’s '
+                                      'fish in the unit is asked about before it is saved, in case a zero too many was '
+                                      'typed or the unit is the wrong one. It is never refused: the person ticks that it '
+                                      'is right, and the activity log keeps it as critical. 1 to 100 %; 10 until you set '
+                                      'another.'),
+            'unusual_weight_percent': _('An average weight, weighed or worked out from the kilos of a harvest or a '
+                                        'delivery, this far above or below the estimate for the batch that day is asked '
+                                        'about before it is saved, in the same way. 5 to 1000 %; 50 until you set '
+                                        'another.'),
         }

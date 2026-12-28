@@ -7,7 +7,7 @@ Definitions (stock-db §4), for a unit u today:
 - fish N = the sum of its live lines; biomass B = the fold's grams / 1000 (kg); average = B × 1000 / N (g);
 - density = B / V, V the water volume, else the volume (m³); capacity = 100 × B / max biomass (%);
 - days stocked = today − the start of the current stay of its batches (the earliest);
-- survival = 100 × (1 − deaths / fish in), losses = deaths + culls, both over the current stay
+- survival = 100 × (1 − deaths / fish in, as the recounts since corrected them), losses = deaths + culls, both over the current stay
   (owner decision Q2: survival counts deaths only): "Survival here"; and the batch's own since it was stocked, in every
   unit, 100 × (1 − its deaths / its fish stocked) (7-G2: "Batch survival", BatchLife; since the takeover for an
   opening balance), never made with lines the person may not see;
@@ -28,7 +28,7 @@ from django.db.models import Count, F, IntegerField, Max, Min, Q, Sum, Value
 from core import sealing
 from farm.models import Batch, Site, StockMovement, StockOperation, Tank
 from farm.models.feeding import FeedTarget
-from farm.models.stock import MovementKind
+from farm.models.stock import AdjustmentReason, MovementKind
 
 from .dates import local_today
 from .fold import Line, Op, Share, fold
@@ -38,9 +38,15 @@ HUNDRED = Decimal(100)
 DAY = timedelta(days=1)
 
 
-# Whether the database holds the opening balances (farm 0036). Only a dry run on a database not migrated yet
-# (fix_seed_size_mix) says no: then there can be none, and the ledger reads the lines without them.
-OPENING_BALANCES = ContextVar('opening_balances', default=True)
+# The migrations of the ledger's columns the database has not had yet, by their names without the number. Only a dry run
+# on a database not migrated yet (fix_seed_size_mix) says any: then no row can have such a value, and the ledger reads the
+# lines without the column.
+PENDING = ContextVar('ledger_pending', default=frozenset())
+
+
+def _column(migration, column):
+    """The ledger's `column`, or nothing on a database `migration` has not run on (PENDING)."""
+    return column if migration not in PENDING.get() else Value(None, output_field=IntegerField())
 
 
 def ledger(batch_ids, include_op=None):
@@ -48,25 +54,27 @@ def ledger(batch_ids, include_op=None):
     so the lines of an operation all come with its batch. `include_op`: an operation whose lines count although it is
     voided (the timeline before its void, farm/stock/services.py)."""
     live = Q(operation__is_deleted=False) | Q(operation_id=include_op) if include_op else Q(operation__is_deleted=False)
-    opening = Value(None, output_field=IntegerField()) if not OPENING_BALANCES.get() else F('operation__opening_balance')
     # Every line of the batches, as the system: a fold over part of a batch's lines is a wrong figure; what a person sees
     # of it is narrowed where it is shown (the units they may see, core.sealing).
     with sealing.system('the stock fold'):
-        rows = list(StockMovement.objects.filter(live, batch_id__in=batch_ids).annotate(opening=opening).values_list(
+        rows = list(StockMovement.objects.filter(live, batch_id__in=batch_ids).annotate(
+            opening=_column('opening_balances', F('operation__opening_balance')),
+            empties=_column('harvest_emptied', F('operation__harvest_record__emptied')),
+            place=_column('stock_entered_again', F('operation__place'))).values_list(
             'id', 'operation_id', 'operation__kind', 'operation__date', 'unit_id', 'batch_id', 'kind', 'count_delta',
             'avg_weight_g', 'pair', 'measured_weight_kg', 'reason', 'batch__species__cleaner_fish_type',
-            'opening', 'batch__input_date'))
+            'opening', 'batch__input_date', 'empties', 'place'))
     first = {}
     for row in rows:
         first[row[1]] = min(first.get(row[1], row[0]), row[0])
     ops = {}
     lines = []
     for line_id, op_id, op_kind, op_date, unit_id, batch_id, kind, delta, weight, pair, measured, reason, cleaner, \
-            opening, stocked_on in rows:
-        op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, first[op_id], stocked_on if opening else None))
+            opening, stocked_on, empties, place in rows:
+        op = ops.setdefault(op_id, Op(op_id, op_kind, op_date, (place or first[op_id], first[op_id]),
+                                      stocked_on if opening else None, bool(empties)))
         lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner)))
     return lines
-
 
 
 class Measured(NamedTuple):
@@ -471,8 +479,9 @@ class BatchShare:
 
 @dataclass(frozen=True)
 class BatchLife:
-    """A batch since it was stocked, in every unit it was in (7-G2): the fish stocked (an opening balance's, taken over),
-    those that died (deaths only, owner decision Q2), its first stocking's day (an opening balance's takeover day: the
+    """A batch since it was stocked, in every unit it was in (7-G2): the fish stocked (an opening balance's, taken over)
+    as every recount since corrected them (`stocked`: a stay's fish that came in are counted so too, STK-9), those that
+    died (deaths only, owner decision Q2), its first stocking's day (an opening balance's takeover day: the
     deaths before it are not known, `opening`), and whether the person looking may read every line of it (`seen`, asked
     of LinesSeen when a figure first needs it; None: every line): a batch figure is never made with lines hidden from
     them (a death in a confidential trial's tank), it is not shown."""
@@ -550,6 +559,8 @@ def batch_lives(lines, batch_ids, reads=None):
             life[0] += line.count_delta
             if life[2] is None or line.op.date < life[2]:
                 life[2], life[3] = line.op.date, line.op.stocked_on is not None
+        elif line.reason == AdjustmentReason.COUNT_CORRECTION:
+            life[0] += line.count_delta
         elif line.kind == MovementKind.MORTALITY:
             life[1] -= line.count_delta
     return {batch_id: BatchLife(stocked, deaths, since, opening, batch_id, reads)
@@ -608,6 +619,14 @@ def offered(unit, stock, first):
     """The batches a dialog of `unit` offers: those in it now (`stock`, its UnitStock or None) and those that left it
     on a day from `first` on (`left_within`)."""
     return [*(stock.shares if stock else []), *left_within([unit], lambda _unit: first).get(unit.pk, [])]
+
+
+def held_together(stocks):
+    """(the kilos, whether any of them is an estimate) of several units' fish: the total of what each unit shows
+    (`UnitStock.held_kg`), so a head, a tile and a column say one figure (STK-5: 500 kg above a row of 590)."""
+    stocks = list(stocks)
+    return (sum((stock.held_kg for stock in stocks), Decimal(0)),
+            any(stock.estimate is not None and stock.estimate.estimated for stock in stocks))
 
 
 @dataclass
@@ -756,6 +775,11 @@ class UnitStock:
 
     def days(self, today):
         return (today - self.since).days if self.since else None
+
+
+def voided():
+    """The voided operations the person may read: what a dialog can enter again (farm/stock/again.py)."""
+    return StockOperation.all_objects.filter(is_deleted=True)
 
 
 def operations_as_of(operation_ids, moment):

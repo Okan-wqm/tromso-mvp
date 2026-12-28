@@ -43,6 +43,15 @@ def rows(batch):
     return list(Treatment.objects.filter(before_batch=batch).select_related('medicine').order_by('start_date', 'pk'))
 
 
+def went_with(operation, batch):
+    """The medicines a voided stocking took with it: the records of what its fish were given before they came that were
+    voided with it (one voided before was wrong and stays so), the last given last. The dialog that enters the stocking
+    again starts from them (farm/stock/again.py): typed again without its medicine, a batch would be held by nothing."""
+    return list(Treatment.all_objects.filter(before_batch=batch, medicine__isnull=False, is_deleted=True,
+                                             deleted_at__gte=operation.deleted_at)
+                .select_related('medicine').order_by('end_date', 'pk'))
+
+
 def check_answer(answer, medicine, last_day, prescription_ref, day):
     """Raises, on its field, what an answer lacks or says too much of; `day`: the day the fish came."""
     errors = {}

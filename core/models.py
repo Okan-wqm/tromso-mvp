@@ -458,6 +458,8 @@ SIGNIN_TRIES = (1, 20)
 SIGNIN_WAIT_SECONDS = (5, 900)
 SIGNIN_WAIT_MAX_MINUTES = (1, 60)
 SIGNIN_LOG_DAYS = (30, 1095)
+UNUSUAL_LOSS_PERCENT = (1, 100)
+UNUSUAL_WEIGHT_PERCENT = (5, 1000)
 
 
 class PlatformSettings(AuditedModel):
@@ -577,6 +579,12 @@ class PlatformSettings(AuditedModel):
     signin_log_days = models.PositiveSmallIntegerField(
         _('Sign-ins are kept for (days)'), default=365,
         validators=[MinValueValidator(SIGNIN_LOG_DAYS[0]), MaxValueValidator(SIGNIN_LOG_DAYS[1])])
+    unusual_loss_percent = models.PositiveSmallIntegerField(
+        _('Ask about a loss or a recount above (% of the fish)'), default=10,
+        validators=[MinValueValidator(UNUSUAL_LOSS_PERCENT[0]), MaxValueValidator(UNUSUAL_LOSS_PERCENT[1])])
+    unusual_weight_percent = models.PositiveSmallIntegerField(
+        _('Ask about a weight this far from the estimate (%)'), default=50,
+        validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -639,7 +647,9 @@ class PlatformSettings(AuditedModel):
                                         ('expiry_warning_days', EXPIRY_WARNING_DAYS), ('signin_tries', SIGNIN_TRIES),
                                         ('signin_wait_seconds', SIGNIN_WAIT_SECONDS),
                                         ('signin_wait_max_minutes', SIGNIN_WAIT_MAX_MINUTES),
-                                        ('signin_log_days', SIGNIN_LOG_DAYS))],
+                                        ('signin_log_days', SIGNIN_LOG_DAYS),
+                                        ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
+                                        ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT))],
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]

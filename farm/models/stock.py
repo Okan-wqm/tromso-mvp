@@ -24,7 +24,7 @@ from core.sealing import SealedMixin
 from .site import Site
 from .species import Species
 from .supplier import Supplier, SupplierLink, SupplyCategory
-from .tank import ON_A_SITE, Tank, on_a_site
+from .tank import ON_A_SITE, Status as UnitStatus, Tank, on_a_site
 
 
 # ---- the choices ---------------------------------------------------------------------------------
@@ -392,6 +392,13 @@ class StockOperation(AuditedModel):
     health_event = models.ForeignKey('HealthEvent', null=True, blank=True, on_delete=models.PROTECT,
                                      related_name='stock_operations', verbose_name=_('Health event'))
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of a voided operation (`replaces`, once), as a feeding and a movement of the store are: on
+    # its day it keeps that one's place in the order of the day (`place`: the order of entry it keeps, that one's first
+    # line), so what was recorded after it that day is read after it still (STK-3). None: its own first line.
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='entered_again_as', editable=False,
+                                    verbose_name=_('Entered again in place of'))
+    place = models.BigIntegerField(_('Order of entry kept'), null=True, blank=True, editable=False)
 
     class Meta:
         db_table = 'stock_operations'
@@ -424,6 +431,8 @@ class StockOperation(AuditedModel):
                 condition=Q(health_event__isnull=True) | Q(kind__in=[OperationKind.MORTALITY, OperationKind.CULL]),
                 name='chk_stock_operations_health_event',
             ),
+            models.CheckConstraint(condition=Q(place__isnull=True) | Q(replaces__isnull=False),
+                                   name='chk_stock_operations_place'),
         ]
         indexes = [models.Index(fields=['date'])]
 
@@ -438,18 +447,22 @@ class StockOperation(AuditedModel):
         return getattr(self, 'opening_balance', None)
 
     def kind_label(self):
-        """Its kind as a list names it: a stocking with an opening balance is an opening balance."""
-        return gettext('Opening balance') if self.opening is not None else self.get_kind_display()
+        """Its name wherever it is said, a list, its void's question and message, the activity log (STK-11): a stocking
+        with an opening balance is an opening balance, a count adjustment with an escape record an escape, any other a
+        count correction (the write path takes no third)."""
+        if self.opening is not None:
+            return gettext('Opening balance')
+        if self.kind == OperationKind.ADJUSTMENT:
+            return gettext('Escape') if self.escape is not None else gettext('Count correction')
+        return self.get_kind_display()
 
     def __str__(self):
-        if self.opening is not None:
-            return f'{gettext("Opening balance")} {self.date.isoformat()}'
         if self.escape is not None:
             line = next(iter(self.movements.all()), None)
             if line is not None:
                 return gettext('Escape of %(fish)d fish from %(unit)s, %(date)s') % {
                     'fish': abs(line.count_delta), 'unit': line.unit.code, 'date': self.date.isoformat()}
-        return f'{self.get_kind_display()} {self.date.isoformat()}'
+        return f'{self.kind_label()} {self.date.isoformat()}'
 
 
 def _sign_rule():
@@ -558,6 +571,10 @@ class StockMovement(models.Model):
     # How a weighing's average was measured (reference data): every weighing line has one, no other line does.
     weight_source = models.ForeignKey(WeightSource, null=True, blank=True, on_delete=models.PROTECT,
                                       related_name='weighings', verbose_name=_('Weight source'))
+    # The status the operation moved the unit from, with its reason, on its first line there; '' when it moved none (or was
+    # recorded before this was kept): what a void puts back (farm.stock.services `_moved_back`, STK-7).
+    status_before = models.CharField(_('Unit status before'), max_length=20, blank=True, choices=UnitStatus.choices)
+    status_reason_before = models.CharField(_('Reason for the status before'), max_length=500, blank=True)
 
     objects = SealedManager()
 
@@ -588,6 +605,7 @@ class StockMovement(models.Model):
             _check('weight_source', Q(kind=MovementKind.WEIGHING, weight_source__isnull=False)
                    | (~Q(kind=MovementKind.WEIGHING) & Q(weight_source__isnull=True))),
             _check('sample', _sample_rule()),
+            _check('status_before', Q(status_before='', status_reason_before='') | Q(status_before__in=UnitStatus.values)),
             models.UniqueConstraint(fields=['operation', 'unit', 'batch', 'kind', 'pair'], nulls_distinct=False,
                                     name='uq_stock_movements_line'),
         ]

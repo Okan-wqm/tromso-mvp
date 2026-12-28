@@ -391,3 +391,5 @@ def sfr_at(temperature):
     """A feeding table's SFR column (`temperature` as it is said, e.g. 8 °C)."""
     from django.utils.translation import gettext
     return gettext('SFR at %(temperature)s') % {'temperature': temperature}
+# A total of the units' biomass that is not the book's alone (farm.stock.read.held_together).
+ESTIMATED_SINCE = _('estimated: the feed since the last measured weight counted')

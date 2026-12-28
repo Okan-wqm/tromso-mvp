@@ -659,13 +659,13 @@ fish recaptured: a count adjustment of the reason escape with its record, from w
 escape from several units is recorded for each); **count correction** (REVIEW-06-08 M3: a recount, at a vaccination or by
 a counter at a transfer, found fewer or more fish of a batch than the book: the difference and why the counts differ,
 required; a count adjustment of the reason count_correction, `services.record_count_correction`, logged as "Count
-correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, survival and
-mortality do not move, no escape notice starts, and the monthly biomass report counts it as its "counting error" (from January 2027 it is in the day's fish and in no loss, question T2), fish
+correction". It is neither a death nor an escape: the fish leave or join the book at the batch's average, no
+death is added or taken away, no escape notice starts, and the monthly biomass report counts it as its "counting error" (from January 2027 it is in the day's fish and in no loss, question T2), fish
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
 the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
 an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
-inside the write after its locks; one that finds more than a tenth of the book is asked again ("The count is right",
-REVIEW-1 of core-fixes-5, L2, as a day's feeding above 10 % is) and its log entry is critical. The write path takes a
+inside the write after its locks; one that finds more than the farm's share of the book (10 % until set otherwise, "Typed wrong?" on the
+platform settings) is asked again ("The count is right", REVIEW-1 of core-fixes-5, L2, as a day's feeding above 10 % is) and its log entry is critical. The write path takes a
 count adjustment only as an escape with its record or a count correction without one, refusing any other (`_check_adjustment`);
 `check_stock` takes a count correction without an escape record). A harvest shows the handling check (the medicine withdrawal and the fast) and a transfer, a grading and a
 delivery the fast alone (a medicine withdrawal is a meat withdrawal: it means nothing for live fish), and each asks for an
@@ -751,8 +751,10 @@ work, never "empty, N kg max". A write dated inside a trial's cell the person ma
 refused by the guard of its own day before anything of that day is read (core-fixes-6 A1: `refuse_withheld(...,
 dated=...)`, below): the count correction's questions, a feeding's 10 % question, a harvest's "Only N fish", a
 grading's "N fish stay", the fast and the withdrawal box, "… holds no fish on …" and the fast's "Record the time of the
-last meal" tell nothing of the cell. The count line's
-tonnes, the drawer's table of batches and the reports' book figures stay the book's, said as weighed.
+last meal" tell nothing of the cell. The count
+line's tonnes and the biomass of both overviews are the sum of what the units show, said "estimated" when any of it is
+(audit STK-5, `farm.stock.read.held_together`); the drawer's table of batches and the reports' book figures stay the
+book's, said as weighed.
 
 **What the estimate costs** (REVIEW-1 of core-fixes-5, M1): feed given before a fish's last measured point (a weighing, a
 stocking, fish graded in, the older of two lots that met, carried by fish moved) changes nothing its estimate holds, so
@@ -772,6 +774,39 @@ lines: a unit's fish is their sum, its biomass a date-ordered fold (`farm/stock/
 their batch's average in that unit on that day, a weighing sets the biomass from that day, the last fish
 out take whatever the book holds, moved fish arrive with exactly the grams that left, a grading weighs
 the whole lot. Only measured weights enter the book. Nothing is stored that can drift.
+
+**What an operation said of the fish that stay is held** (audit STK-2, STK-4; `farm/stock/fold.py` `unsettled`): a
+grading weighs every fish in its unit, and a harvest ticked "This empties the unit of this batch" leaves none of them
+there (`HarvestRecord.emptied`, kept as said). An earlier record corrected afterwards (deaths voided, fish found by a
+recount, a move dated before) that would leave fish the grading never weighed, or fish in the emptied unit, is refused,
+and the message names that grading or harvest, its day and what to do: void it first, then enter it again. The fold
+never makes a weight up: in a ledger that holds such a grading already, the fish it did not weigh keep the average the
+book had. `check_stock` names such an operation; it stops no other record of its fish.
+
+**Figures that look typed wrong are asked about** (audit STK-12, `farm/stock/unusual.py`: the one place that decides it): a
+loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
+(10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
+further from that day's estimate than the farm's limit (50 %: a weighing, the kilos of a harvest or a delivery; dead fish
+only when heavier; the lots of a grading together, as its large lot is above the mean, and one alone when lighter), the same fish recorded already by someone (the same kind, day, units, batch and
+numbers, with who and when; a stocking by its species), and a dialog opened on an earlier day and still dated that day.
+Nothing is refused: the box "The figures are right" appears with what was typed kept, its tick is the fingerprint of the
+questions shown (another figure asks again), and the operation's log entry keeps their words ("Unusual figures confirmed")
+as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
+voided it, when and why, and changes nothing.
+
+**A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
+time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day
+and was read after what had happened since: fish moved at 11:00 kept the weight from before a weighing of 08:00 that was
+put right at 16:00. The voided operation in the drawer has **Enter again**: its dialog opens with everything it said
+(every operation of the unit, a stocking and an opening balance too; a plan it had fulfilled is offered again), and on
+its day the new record keeps its place (`StockOperation.replaces`, once, and `place`). On another day it is a new entry.
+The voided one stays in the history with who and why; the activity log says "Entered again in place of".
+
+**A void puts the unit's status back** (audit STK-7): an operation keeps the status it moved its unit from, with that
+status' reason, on its line (`StockMovement.status_before`), and fish that come back find the unit so: in quarantine
+with its reason, being harvested, being prepared. What a person set since stays where fish may be in it. A record older
+than the rule makes the unit active or fallow, as before. The unit's activity log names the stock operation that moved
+its status (7-G8).
 
 **A record of a day the unit held fish can be entered once the unit is empty** (flow fault S-04): the dialogs gate on
 the record's own day inside the correction window, never on the fish in the unit today. A dialog of a unit offers the
@@ -878,7 +913,9 @@ Differences from the source (details in the bug document, STK-01 to STK-73):
   beside the book (the last harvest is never refused); grading in one transaction, as a weighing.
 - One date rule and one void for every operation; the server's reasons reach the person; dialogs in
   the person's language; the drawer's "Stock this unit" knows its unit.
-- Days stocked, survival and losses per unit over its current stay; survival counts deaths only, losses
+- Days stocked, survival and losses per unit over its current stay; survival is of the fish that came in as every
+  recount since corrected them, fewer as well as more, in the unit and in the batch alike (audit STK-9: a recount of +80
+  and one of -80 moved it, and a batch's could read below zero); it counts deaths only, losses
   deaths and culls (owner decision Q2). Capacity and density computed on every read.
 - **Batch survival** (7-G2, `read.BatchLife`): the batch since it was stocked, in every unit it was in, 100 × (1 − its
   deaths ÷ its fish stocked), deaths only; for fish taken over by an opening balance since the takeover (their earlier
@@ -7235,6 +7272,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Sign-in**: wrong passwords before a wait (1 to 20, 5), the first wait (5 to 900 seconds, 30), the longest wait (1 to 60
   minutes, 15), and for how many days the record of sign-ins is kept (30 to 1095, 365): Security in the pages, Wrong
   passwords wait.
+- **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
+  another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
+  stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
 
 ## Roles and users
 

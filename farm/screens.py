@@ -109,6 +109,8 @@ SCREENS = {
             'operation': system('the operation the line belongs to'),
             'kind': computed('the kind of operation the line is part of'),
             'pair': system('ties the out line and the in line of a transfer'),
+            'status_before': computed('the status the operation moved its unit from, which a void puts back'),
+            'status_reason_before': computed('the reason of that status, put back with it'),
         },
     ),
     'EscapeRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_escape',),
@@ -119,7 +121,8 @@ SCREENS = {
     'DeliveryRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_delivery',),
                              read=(stock.production_units,), forms=(stock_forms.DeliveryForm,)),
     'HarvestRecord': Screen(part_of='farm.StockOperation', create=('farm:stock_harvest',),
-                            read=(stock.production_units, harvest.harvests), forms=(stock_forms.HarvestForm,)),
+                            read=(stock.production_units, harvest.harvests), forms=(stock_forms.HarvestForm,),
+                            fills={'everything': 'emptied'}),
     'HandlingAcknowledgement': Screen(
         create=('farm:stock_harvest', 'farm:stock_transfer', 'farm:stock_grading', 'farm:treatment_record'),
         edit=no('never edited: what the person was shown stays as it was'),

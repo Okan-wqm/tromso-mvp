@@ -9,7 +9,7 @@
 <div class="confirm">
   {% include "farm/_batch_intro.html" %}
   <form method="post" action="{{ request.get_full_path }}" novalidate>
-    {% csrf_token %}
+    {% csrf_token %}{{ form.version }}
     {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     {% include "farm/_withdrawal_change.html" with withdrawal_change=form.withdrawal_change %}
     {% with field=form.year_class %}{% include "registration/_field.html" %}{% endwith %}

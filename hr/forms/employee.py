@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef, Q
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from core.crud import TabbedForm, tab_fields
@@ -33,6 +34,21 @@ class DepartmentField(forms.ChoiceField):
         return found
 
 
+class StartField(forms.DateField):
+    """The day a new placement starts. Empty until the person types one: the first day of the placement they have (`stands`)
+    is not offered as the answer, and sent back it is no change (an edit sent again after it was saved holds it)."""
+
+    stands = None
+
+    def has_changed(self, initial, data):
+        try:
+            if self.stands is not None and self.to_python(data) in (None, self.stands):
+                return False
+        except ValidationError:
+            return True
+        return super().has_changed(initial, data)
+
+
 class EmployeeForm(TabbedForm):
     """A person. Where they work is a dated placement, not a column: this form shows their current one and, when it
     is changed, `hr.services.move` closes it the day before the date given and opens the next (`placement`, which the
@@ -46,8 +62,7 @@ class EmployeeForm(TabbedForm):
     tabs = TABS
     department = DepartmentField(label=_('Department'), required=False)
     title = forms.CharField(label=_('Title'), max_length=100, required=False)
-    from_day = forms.DateField(label=_('From'), required=False,
-                               widget=DayInput())
+    from_day = StartField(label=_('From'), required=False, widget=DayInput())
 
     class Meta:
         model = Employee
@@ -87,10 +102,16 @@ class EmployeeForm(TabbedForm):
         self.fields['department'].required = adding
         self.fields['from_day'].help_text = _('The day the new placement starts; the old one ends the day before. '
                                               'For a new person: their first day.')
+        if self.current is not None:
+            # Said, not offered as the answer: a new department saved with the old first day rewrote where the person had
+            # worked since then. Typed on purpose, that day still corrects the placement in place (hr.services.move).
+            self.fields['from_day'].stands = self.current.valid_from
+            self.fields['from_day'].help_text = _(
+                'Here since %(day)s. For a new department or title: the day it starts; the old one ends the day before. That '
+                'first day again corrects the placement from its start.') % {'day': date_format(self.current.valid_from)}
         if self.current is not None and not self.is_bound:
             self.initial.setdefault('department', units.token(self.current.department))
             self.initial.setdefault('title', self.current.title)
-            self.initial.setdefault('from_day', self.current.valid_from)
         if self.instance.left_on and not adding:
             for name in PLACEMENT_FIELDS:
                 self.fields[name].disabled = True
@@ -122,6 +143,10 @@ class EmployeeForm(TabbedForm):
                 self.add_error('from_day', _('Say from which day the person is placed.'))
         elif changed and day is None:
             self.add_error('from_day', _('Say from which day the change counts.'))
+        elif was is not None and not changed and department is not None and day not in (None, was.valid_from):
+            self.add_error('from_day', _('Nothing would change on this day: the person already has this department and title '
+                                         '(since %(day)s). Choose another department or title, or leave the day empty.')
+                           % {'day': date_format(was.valid_from)})
         if changed and not self.errors:
             self.placement = (department, title, day)
         return cleaned

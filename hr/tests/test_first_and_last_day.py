@@ -97,3 +97,33 @@ class ThePlacementFollowsTests(PersonFormCase):
         before = AuditLog.objects.filter(entity_type='Placement').count()
         self.save(joined_on='2025-12-01')
         self.assertEqual(AuditLog.objects.filter(entity_type='Placement').count(), before + 1)
+
+
+class FromWhichDayTests(PersonFormCase):
+    def test_a_new_department_asks_for_its_day_and_keeps_the_months_before(self):
+        """HR-V2: the old first day stood in the box, so a change saved as the page offered it moved January and February
+        to the new department as well."""
+        form = self.client.get(self.url).context['form']
+        self.assertIn(form['from_day'].value(), (None, ''))
+        self.assertIn('Here since 01.01.2026', str(form['from_day'].help_text))
+        errors = self.save(department=token(self.dept_b))
+        self.assertEqual(errors['from_day'], ['Say from which day the change counts.'])
+        self.assertIsNone(self.save(department=token(self.dept_b), from_day='2026-03-09'))
+        self.assertEqual(self.placements(), [('HAT-A', TOP, d(8)), ('NUR-B', d(9), None)])
+
+    def test_the_first_day_typed_on_purpose_still_corrects_in_place(self):
+        self.assertIsNone(self.save(department=token(self.dept_b), from_day='2026-01-01'))
+        self.assertEqual(self.placements(), [('NUR-B', TOP, None)])
+
+    def test_a_day_with_nothing_to_change_is_refused_in_words(self):
+        errors = self.save(from_day='2026-03-07')
+        self.assertIn('Nothing would change on this day', errors['from_day'][0])
+        self.assertIsNone(self.save(from_day='2026-01-01'))                       # the day it has: no change, as before
+
+    def test_a_move_sent_again_is_the_same_move(self):
+        """The network cut after Save: the second sending holds what is stored, so it is said to be saved, once."""
+        sent = {**self.shown(), 'department': token(self.dept_b), 'from_day': TODAY.isoformat()}
+        first = self.client.post(self.url, sent)
+        again = self.client.post(self.url, sent)
+        self.assertEqual((first.status_code, again.status_code), (302, 302))
+        self.assertEqual(self.placements(), [('HAT-A', TOP, d(3)), ('NUR-B', d(4), None)])

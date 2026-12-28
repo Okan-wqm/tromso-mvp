@@ -13,7 +13,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from core.models import AuditLog, PlatformSettings
-from core.testing import platform_settings_data
+from core.testing import platform_settings_data, rewriting
 
 from .. import withdrawal_gate
 from ..feeding import services as feeding_services
@@ -78,7 +78,8 @@ class UnknownEndTests(MinimumTestCase):
         self.course(200)                                       # 199 days of 10 °C and the 180 days: both are over
         self.assertEqual((self.held(self.t2), t3.withdrawal_blockers()), ([], []))
         with withdrawal_gate.opened('test fixture: the unit was colder'):
-            WaterMeasurement.objects.filter(point=point_of(t3)).update(temperature_c=Decimal(2))
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.objects.filter(point=point_of(t3)).update(temperature_c=Decimal(2))
         [held] = self.held(self.t2)
         self.assertEqual((held.until, held.gives_up), (None, self.day(-51)))
         self.assertEqual(self.held(t3), [])

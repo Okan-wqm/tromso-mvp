@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from core.models import AuditLog, Profile
+from core.testing import rewriting
 
 from ..forms.water import CalculatorForm
 from ..models import Tank, WaterMeasurement
@@ -195,9 +196,10 @@ class RecordTests(SeaTestCase):
         sample = self.record(ph='7.95', temperature_c='12', salinity_ppt='34')
         def change(pk, column, value):
             # Straight to the table (a queryset update of a sample is the withdrawal guard's): the database alone answers.
-            with self.assertRaises(IntegrityError, msg=(column, value)), transaction.atomic():
-                with connection.cursor() as cursor:
-                    cursor.execute(f'UPDATE water_measurements SET {column} = %s WHERE id = %s', [value, pk])
+            with rewriting(WaterMeasurement):
+                with self.assertRaises(IntegrityError, msg=(column, value)), transaction.atomic():
+                    with connection.cursor() as cursor:
+                        cursor.execute(f'UPDATE water_measurements SET {column} = %s WHERE id = %s', [value, pk])
 
         for column, value in (('ph_as_measured', None), ('ph_scale', ''), ('ph_scale', 'nbs'), ('ph_scale', 'other'),
                               ('salinity_ppt', None), ('temperature_c', None), ('salinity_ppt', D('4.9')),

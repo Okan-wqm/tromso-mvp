@@ -32,7 +32,7 @@ from django.test.utils import CaptureQueriesContext
 
 from core import platform
 from core.models import PlatformSettings
-from core.testing import FrozenClock
+from core.testing import FrozenClock, rewriting
 from farm import withdrawal_gate as gate
 from sensors import bindings
 from sensors.models import Binding
@@ -563,7 +563,8 @@ class LandingTests(SourcesCase):
             self.assertIn('1 withdrawals compared: 0 would end earlier', self.run_command('compare', path))
             # The rule changes (here: the same days read twice as warm, behind the guard, as a change of code is).
             with gate.opened('test fixture: what a change of the rule does to the days'):
-                WaterMeasurement.objects.update(temperature_c=D(8))
+                with rewriting(WaterMeasurement):
+                    WaterMeasurement.objects.update(temperature_c=D(8))
             self.assertEqual(self.held(), [])                            # 40 by yesterday: free, and nobody was asked
             with self.assertRaises(CommandError):
                 self.run_command('compare', path)

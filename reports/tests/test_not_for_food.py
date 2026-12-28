@@ -1,5 +1,6 @@
 """HRP-3: fish harvested but destroyed or sent to ensilage are a loss. No report to an authority may call them harvested, and
 no planned-slaughter notice may hold them; the list of harvests adds them up apart from the fish that went to food."""
+from core.testing import rewriting
 from datetime import date
 from decimal import Decimal
 
@@ -54,7 +55,8 @@ class MonthlyReportTests(ReportTestCase):
 
     def test_a_harvest_for_food_and_one_recorded_before_it_was_asked_stay_harvested(self):
         operation = harvest(self, self.m1, self.batch, day(10, 12), 300)
-        HarvestRecord.all_objects.filter(pk=operation.pk).delete()              # as the oldest harvests: no record
+        with rewriting(HarvestRecord):
+            HarvestRecord.all_objects.filter(pk=operation.pk).delete()              # as the oldest harvests: no record
         result = compute.compute(self.report(Report.Kind.BIOMASS, OCTOBER, site=self.sea))
         row, = result.content['units'].values()
         self.assertEqual(([item['fish'] for item in row['harvested']], row['losses'], result.questions), ([300], [], []))

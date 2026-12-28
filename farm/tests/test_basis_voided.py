@@ -6,6 +6,7 @@ written before it was, by the time and the value among its own water's samples. 
 
 By hand (Benson and Krause 1984 as the core has it, sea level, 0 ‰): 100 % is 8.26 mg/L at 25.0 °C and 12.77 at 5.0:
 5.80 is 70.2 % and 45.4 %."""
+from core.testing import rewriting
 from decimal import Decimal
 
 from django.db import IntegrityError, connection, transaction
@@ -40,7 +41,8 @@ class BasisVoidedTests(WaterTestCase):
     def written_before(self, sample):
         """The row as one written before the basis kept its sample's id."""
         with withdrawal_gate.opened('test fixture: a row as it was written before farm 0077'):
-            WaterMeasurement.objects.filter(pk=sample.pk).update(**dict.fromkeys(BASIS_SAMPLE.values()))
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.objects.filter(pk=sample.pk).update(**dict.fromkeys(BASIS_SAMPLE.values()))
 
     def test_the_oxygen_is_worked_out_again_with_the_temperature_entered_right(self):
         for before in (False, True):
@@ -146,6 +148,7 @@ class BasisVoidedTests(WaterTestCase):
     @withdrawal_gate.opened('test fixture: a sample written straight in the database')
     def test_the_database_holds_a_basis_sample_only_beside_a_basis(self):
         sample = self.sample(hours=1, ph='7')
-        for column in BASIS_SAMPLE.values():
-            with self.subTest(column), self.assertRaises(IntegrityError), transaction.atomic():
-                WaterMeasurement.objects.filter(pk=sample.pk).update(**{column: sample.pk})
+        with rewriting(WaterMeasurement):
+            for column in BASIS_SAMPLE.values():
+                with self.subTest(column), self.assertRaises(IntegrityError), transaction.atomic():
+                    WaterMeasurement.objects.filter(pk=sample.pk).update(**{column: sample.pk})

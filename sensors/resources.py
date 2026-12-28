@@ -13,7 +13,7 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _, ngettext_lazy
 
 from core import audit, formpanels, listprops, sealing
-from core.crud import CreateView, Resource, RowList, done, filter_by, refusal_text, render_page
+from core.crud import CreateView, Resource, RowHistory, done, filter_by, refusal_text, render_page
 from core.models import AuditLog
 from farm.forms.freshness import longer_fresh
 from farm.models import Equipment, Site, System, Tank
@@ -147,8 +147,9 @@ class DeviceResource(Resource):
         ]
 
 
-class ChannelCalibrations(RowList):
-    """A channel's calibrations, saved as a whole list on its Calibration tab; needs the right to edit channels."""
+class ChannelCalibrations(RowHistory):
+    """A channel's calibrations on its Calibration tab: the newest to correct, and new ones; all of them are read on the
+    channel's page. A pH probe calibrated every week has two hundred in four years. Needs the right to edit channels."""
 
     key, tab, label = 'calibrations', 'calibration', _('Calibrations')
     # Its panel's words (sensors/channel_form.html).

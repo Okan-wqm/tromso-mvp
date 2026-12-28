@@ -12,6 +12,7 @@ from django.utils import timezone
 from core import audit, sealing
 from core.crud import Resource
 from core.models import AuditLog
+from core.testing import rewriting
 from farm.models import Equipment, EquipmentType, HandlingPlanItem, System
 from farm.tests.helpers import point_of
 from farm.tests.test_equipment import equipment_data
@@ -150,7 +151,8 @@ class MovedOutTests(SealedPlaceTestCase):
         with sealing.system('the test'), transaction.atomic():
             binding = Binding.objects.get(pk=self.binding.pk)
             binding.point = point_of(self.open_tank)
-            binding.save()
+            with rewriting(Binding):
+                binding.save()
             audit.record(self.boss, AuditLog.Action.UPDATE, self.sealed_channel, {'Placed at': ['XQZ-1', 'T-01']})
         self.assertKeptWithTheTrial(self.sealed_channel)
 

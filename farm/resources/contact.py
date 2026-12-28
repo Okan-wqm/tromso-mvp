@@ -38,6 +38,6 @@ class ContactList(RowList):
             for name in cls.PRIVATE if getattr(contact, name))]
 
     @classmethod
-    def summary(cls, obj):
+    def summary(cls, obj, rows):
         """The list as the log keeps it: one list of parts per contact, None for no contacts."""
-        return [cls.parts(contact) for contact in cls.rows(obj)] or None
+        return [cls.parts(contact) for contact in rows] or None

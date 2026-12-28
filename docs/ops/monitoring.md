@@ -148,6 +148,15 @@ A farm whose jobs need longer every time sets `JOBS_TIMEOUT_SECONDS` (and `JOBS_
 than 10 s longer) in `farm.env` and recreates the service (`dc up -d jobs`); the loop refuses timings that make no
 sense.
 
+## When the farm is slow
+
+`sh scripts/slow-queries.sh` (from `deploy/`) lists the database queries whose slowest run took two seconds or more, the most
+time in all first: how often each ran, its mean and slowest time, its rows and the role that sent it (`SLOW_MS=500` for a
+lower bound; `RESET=1` starts the count again, before a change whose effect is to be seen). The database counts every query
+with `$1` in place of each value (`pg_stat_statements`). It writes no slow statement to its log, and of a refused one the
+error alone, because the program's statements hold what people typed, and the log is kept for months outside the rules on
+privacy and erasure; the web server's, the jobs' and the alarm worker's logs leave the refused row out too (`core/logs.py`).
+
 ## When the alarm worker is red
 
 `dc logs --tail 100 alarms` and the Alarms page say why (the same verdict). The worker ends itself when it cannot go

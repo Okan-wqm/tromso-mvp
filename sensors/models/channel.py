@@ -220,8 +220,8 @@ class Channel(CodedMixin, AuditedModel):
 class Calibration(models.Model):
     """A channel's calibration from a moment on: value = gain × raw + offset, applied by the ingest at the device time of
     each value, before the unit conversion. Stored values are calibrated; a later calibration never rewrites them. The
-    rows are edited as one list on the channel's Calibration tab (logged on the channel); the earliest one also covers
-    the time before it, so a channel with a calibration is never read uncalibrated."""
+    newest are edited as a list on the channel's Calibration tab (logged on the channel), all are read on its page; the
+    earliest one also covers the time before it, so a channel with a calibration is never read uncalibrated."""
 
     channel = models.ForeignKey(Channel, on_delete=models.CASCADE, related_name='calibrations',
                                 verbose_name=_('Channel'))

@@ -371,7 +371,7 @@ PASSWORD_RESET_MAILS_PER_HOUR = int(os.environ.get('PASSWORD_RESET_MAILS_PER_HOU
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'formatters': {'dated': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
+    'formatters': {'dated': {'()': 'core.logs.Dated'}},      # no value of a refused row in it
     'handlers': {'stderr': {'class': 'logging.StreamHandler', 'formatter': 'dated'}},
     'loggers': {'core.accountmail': {'handlers': ['stderr'], 'level': 'INFO', 'propagate': False},
                 # the alarm worker's start, standby, lost database, stop and the passes that changed something: its

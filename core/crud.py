@@ -457,6 +457,24 @@ class RowFormSet(forms.BaseInlineFormSet):
         ]
 
 
+class HistoryFormSet(RowFormSet):
+    """The rows of a RowHistory a person sees and sends: the newest ones and new ones. That no two begin at the same moment
+    is asked of every stored row, the older ones it does not hold too."""
+
+    moment = 'valid_from'
+
+    def clean(self):
+        super().clean()
+        kept = [form for form in self.forms if self.moment in form.cleaned_data and not form.cleaned_data.get('DELETE')]
+        taken = set(self.model.objects.filter(**{
+            self.fk.name: self.instance, f'{self.moment}__in': [form.cleaned_data[self.moment] for form in kept],
+        }).exclude(pk__in=[form.instance.pk for form in self.initial_forms if form.instance.pk])
+            .values_list(self.moment, flat=True))
+        for form in kept:
+            if form.cleaned_data[self.moment] in taken:
+                form.add_error(self.moment, self.get_unique_error_message([self.moment]))
+
+
 class RowList:
     """Rows a record owns that are edited as one list on a tab of the record's form and saved
     together, replacing the stored rows: a site's contacts, a feeder's calibrations. Saving needs the
@@ -469,6 +487,7 @@ class RowList:
     label = ''        # how the activity log names the list, e.g. _('Contacts')
     formset = None    # an inline formset over the row model (RowFormSet); the rows have `created_by`
     saved = ''        # the flash message: ngettext_lazy('%(count)d ... saved.', '...', 'count')
+    recent = None     # a history (RowHistory) shows and sends its newest rows only: how many
     question_field = None   # the box that answers what its save may ask first (`save`'s `seen`), when it may
     # Its panel on the record's page in the new look (core/formpanels.py), in the words its classic template says
     # (crud/_row_list.html's): the heading and tab, the help, the sentence of no rows, the two buttons, the sentence said
@@ -512,8 +531,20 @@ class RowList:
         return cls.formset.model.objects.filter(**{cls.formset.fk.name: obj})
 
     @classmethod
-    def summary(cls, obj):
-        return '; '.join(audit.names(row, cls.describe(row)) for row in cls.rows(obj)) or None
+    def editor(cls, obj, data=None):
+        """The formset of the rows a person edits, bound to what was sent (`data`)."""
+        return cls.formset(data, instance=obj, prefix=cls.key)
+
+    @classmethod
+    def read(cls, obj, number=None):
+        """The rows as the record's read page shows them (core/readable.py): (their formset, its page). `number`: the page
+        asked for; None is the only page of a list that is not a history."""
+        return cls.editor(obj), None
+
+    @classmethod
+    def summary(cls, obj, rows):
+        """These `rows` of `obj` as the activity log keeps them."""
+        return '; '.join(audit.names(row, cls.describe(row)) for row in rows) or None
 
     @classmethod
     def values(cls, user, row, fields):
@@ -529,21 +560,73 @@ class RowList:
         return AuditLog.Severity.NORMAL
 
     @classmethod
+    def write(cls, user, obj, formset, entity_type, **asked):
+        """Saves a valid `formset` on `obj` (locked by the caller)."""
+        cls.save(user, obj, formset.kept_rows(), entity_type, **asked)
+
+    @classmethod
     def save(cls, user, obj, rows, entity_type, seen=None):
         """Replaces the stored rows with `rows` (cleaned data) and logs the change on `obj`."""
+        cls.replace(user, obj, cls.rows(obj), rows, entity_type)
+
+    @classmethod
+    def replace(cls, user, obj, stored, rows, entity_type):
+        """Replaces the `stored` rows with `rows` (cleaned data) and logs on `obj` what was and what came for it."""
         model, link = cls.formset.model, cls.formset.fk.name
         # The row's own fields; an inline formset adds the link to its parent to the form's fields.
         fields = [name for name in cls.formset.form._meta.fields if name != link]
         with transaction.atomic(), audit.source_language():
-            before = cls.summary(obj)
-            cls.rows(obj).delete()
-            model.objects.bulk_create([
+            before = cls.summary(obj, stored)
+            stored.delete()
+            made = model.objects.bulk_create([
                 model(**{link: obj, 'created_by': user}, **cls.values(user, row, fields)) for row in rows
             ])
-            after = cls.summary(obj)
+            after = cls.summary(obj, cls.rows(obj).filter(pk__in=[row.pk for row in made]))
             if before != after:
                 audit.record(user, AuditLog.Action.UPDATE, obj, {str(cls.label): [before, after]},
                              entity_type=entity_type, severity=cls.severity(obj))
+
+
+class RowHistory(RowList):
+    """A RowList that grows for as long as the record is used (a channel's calibrations, one a week for years) and whose old
+    rows are evidence. A person sees and sends the newest `recent` rows and the last ENTERED ones, to correct, and new ones:
+    a row entered with a wrong, old day can be put right by the next look at the list. Every other row stays as it is, is
+    never sent, and is read page by page on the record's read page. So the list has no number of rows at which the next one
+    cannot be saved: the formset's `max_num` bounds one save. The formset is a HistoryFormSet, whose `moment` is the column
+    the rows are ordered by; the rows have `created_at`."""
+
+    recent = 10
+    ENTERED = 3
+    PAGE = 50
+
+    @classmethod
+    def newest(cls, obj):
+        return cls.rows(obj).order_by(f'-{cls.formset.moment}')
+
+    @classmethod
+    def editor(cls, obj, data=None):
+        rows = cls.rows(obj)
+        total, shown = rows.count(), {*cls.newest(obj).values_list('pk', flat=True)[:cls.recent],
+                                      *rows.order_by('-created_at', '-pk').values_list('pk', flat=True)[:cls.ENTERED]}
+        formset = cls.formset(data, instance=obj, prefix=cls.key,
+                              queryset=rows.filter(pk__in=shown).order_by(cls.formset.moment))
+        # said with the rows by both looks (templates/crud/_row_list.html, core/formpanels.py)
+        formset.older = {'text': _('The newest %(shown)d are here; the older ones are kept.') % {'shown': len(shown)},
+                         'label': _('Read all %(count)d') % {'count': total}} if total > len(shown) else None
+        return formset
+
+    @classmethod
+    def read(cls, obj, number=None):
+        page = Paginator(cls.newest(obj).values_list('pk', flat=True), cls.PAGE).get_page(number)
+        return cls.formset(instance=obj, prefix=cls.key, queryset=cls.newest(obj).filter(pk__in=list(page))), page
+
+    @classmethod
+    def write(cls, user, obj, formset, entity_type, **asked):
+        """Writes the rows that were added, changed or marked for removal, and logs those alone, before and after. A changed
+        row is made anew by whoever changed it; a row sent back as it was keeps who made it and when."""
+        written = [form for form in formset.forms if form.has_changed() and not form.cleaned_data.get('DELETE')]
+        gone = [form.instance.pk for form in (*written, *formset.deleted_forms) if form.instance.pk]
+        cls.replace(user, obj, cls.rows(obj).filter(pk__in=gone), [form.cleaned_data for form in written], entity_type)
 
 
 class Resource:
@@ -691,7 +774,7 @@ class Resource:
     @classmethod
     def edit_extras(cls, request, obj):
         """Extra context for the edit page: the formsets of its row lists, and whatever a tab adds."""
-        return {rows.key: rows.formset(instance=obj, prefix=rows.key) for rows in cls.row_lists if rows.applies_to(obj)}
+        return {rows.key: rows.editor(obj) for rows in cls.row_lists if rows.applies_to(obj)}
 
     # The context of the edit page (edit_extras) that `next_panels` draws, besides the formsets of its row lists.
     next_extras = frozenset()
@@ -1412,7 +1495,11 @@ class RowListView(ResourceView):
             raise Http404
         if not rows.allowed(request, obj):
             raise PermissionDenied
-        formset = rows.formset(request.POST, instance=obj, prefix=rows.key)
+        if rows.recent and not unchanged(request.POST.get('version'), obj):
+            # a history's newest rows are others by now: said so, not that a row sent is none of them
+            messages.error(request, changed_meanwhile(r.name))
+            return done(request, self.url('edit', pk), stay=True)
+        formset = rows.editor(obj, request.POST)
         if not formset.is_valid():
             page = UpdateView.as_page(r, request)
             return page.page(r.form(request, instance=obj), obj, **{rows.key: formset, 'open_tab': rows.tab})
@@ -1430,7 +1517,7 @@ class RowListView(ResourceView):
             try:
                 with transaction.atomic():
                     asked = {'seen': request.POST.get(rows.question_field, '')} if rows.question_field else {}
-                    rows.save(request.user, current, kept, r.entity_type(), **asked)
+                    rows.write(request.user, current, formset, r.entity_type(), **asked)
             except ValidationError as error:
                 # A list whose save asks something first (a medicine's withdrawal rows and the withdrawal guard): the
                 # page again with the reason and what was found (`withdrawal_change`), nothing saved.

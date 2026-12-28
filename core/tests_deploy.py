@@ -425,20 +425,74 @@ class WebHealthTests(TestCase):
 
 
 class AppendOnlyRightsTests(TestCase):
-    def test_the_app_role_may_change_no_row_of_an_append_only_table(self):
-        """deploy/db/sql/grants.sql, run here as the release runs it, against every table whose trigger refuses changes:
-        a new one that its REVOKE list does not name fails here. Only `alarms` keeps UPDATE (its row is locked)."""
+    """deploy/db/sql/grants.sql, run here as the release runs it, against every table whose trigger refuses changes: a new
+    one that its REVOKE lists do not name fails here."""
+
+    def rights(self, trigger):
+        """{table: [(whether its trigger refuses a DELETE, the rights balik_app has left of UPDATE and DELETE)]} of the
+        tables with a trigger of that name."""
         with connection.cursor() as cursor:
             cursor.execute("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'balik_app') THEN "
                            "CREATE ROLE balik_app; END IF; END $$")          # goes with the test's transaction
             cursor.execute((BASE / 'deploy' / 'db' / 'sql' / 'grants.sql').read_text(encoding='utf-8'))
-            cursor.execute("SELECT c.relname, array_remove(ARRAY[CASE WHEN has_table_privilege('balik_app', c.oid, "
-                           "'UPDATE') THEN 'UPDATE' END, CASE WHEN has_table_privilege('balik_app', c.oid, 'DELETE') "
-                           "THEN 'DELETE' END], NULL) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
-                           "WHERE NOT t.tgisinternal AND t.tgname ~ '_append_only$' ORDER BY 1")
-            rights = dict(cursor.fetchall())
-        self.assertGreaterEqual(len(rights), 13)
-        self.assertEqual({table: kept for table, kept in rights.items() if kept}, {'alarms': ['UPDATE']})
+            # tgtype: 8 is DELETE
+            cursor.execute("SELECT c.relname, t.tgtype & 8 > 0, array_remove(ARRAY[CASE WHEN has_table_privilege("
+                           "'balik_app', c.oid, 'UPDATE') THEN 'UPDATE' END, CASE WHEN has_table_privilege('balik_app', "
+                           "c.oid, 'DELETE') THEN 'DELETE' END], NULL) FROM pg_trigger t JOIN pg_class c ON c.oid = "
+                           "t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND "
+                           "NOT t.tgisinternal AND t.tgname ~ %s ORDER BY 1", [trigger])
+            return {table: (deleted, kept) for table, deleted, kept in cursor.fetchall()}
+
+    def test_the_app_role_may_change_no_row_of_an_append_only_table(self):
+        """Only `alarms` keeps UPDATE (its row is locked)."""
+        rights = self.rights('_append_only$')
+        self.assertGreaterEqual(len(rights), 24)
+        self.assertEqual({table: kept for table, (_deleted, kept) in rights.items() if kept}, {'alarms': ['UPDATE']})
+
+    def test_the_app_role_deletes_no_row_that_is_written_once(self):
+        """A row that is closed later keeps UPDATE (the trigger holds which columns); one that goes with its parent,
+        whose trigger lets a DELETE through, keeps both."""
+        rights = self.rights('_written_once$')
+        self.assertGreaterEqual(len(rights), 9)
+        self.assertEqual({table: kept for table, (deleted, kept) in rights.items() if deleted and kept != ['UPDATE']}, {})
+        self.assertEqual({table for table, (deleted, _kept) in rights.items() if not deleted},
+                         {'document_pages', 'probe_day_baselines', 'probe_day_catch_ups', 'sensors_binding'})
+
+    def test_the_app_role_writes_nothing_the_migrations_alone_write(self):
+        self.rights('_append_only$')
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT t, r FROM unnest(ARRAY['django_migrations', 'core_kept_tables']) t, "
+                           "unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) r WHERE has_table_privilege('balik_app', t, r)")
+            self.assertEqual(cursor.fetchall(), [])
+
+
+class LastingFunctionsTests(TestCase):
+    """deploy/db/sql/functions.sql: nothing a runtime role may call goes on, or lies in the database, after its session."""
+
+    SQL = BASE / 'deploy' / 'db' / 'sql'
+
+    def test_no_runtime_role_makes_a_job_or_a_large_object_and_the_migrations_role_makes_its_jobs(self):
+        with connection.cursor() as cursor:
+            for role in ('balik_app', 'balik_owner'):                           # they go with the test's transaction
+                cursor.execute(f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN "
+                               f"CREATE ROLE {role}; END IF; END $$")
+            wanted = ("SELECT p.proname FROM pg_proc p WHERE p.proname IN ('add_job', 'alter_job', 'delete_job', 'run_job', "
+                      "'lo_create', 'lo_creat', 'lo_from_bytea') AND has_function_privilege(%s, p.oid, 'EXECUTE') ORDER BY 1")
+            cursor.execute(wanted, ['balik_app'])
+            self.assertEqual(len(cursor.fetchall()), 7, 'open by default: else this test proves nothing')
+            text = (self.SQL / 'functions.sql').read_text(encoding='utf-8')
+            cursor.execute('\n'.join(line for line in text.splitlines() if not line.startswith('\\')))
+            cursor.execute(wanted, ['balik_app'])
+            self.assertEqual(cursor.fetchall(), [])
+            cursor.execute(wanted, ['balik_owner'])
+            self.assertEqual([name for name, in cursor.fetchall()], ['add_job', 'alter_job', 'delete_job', 'run_job'])
+
+    def test_it_is_run_at_the_first_start_and_after_an_update_of_the_extension(self):
+        first = (self.SQL / 'roles.sql').read_text(encoding='utf-8')
+        self.assertLess(first.index('CREATE EXTENSION IF NOT EXISTS timescaledb'), first.index('\n\\ir functions.sql\n'))
+        move = (BASE / 'deploy' / 'scripts' / 'timescaledb-move.sh').read_text(encoding='utf-8')
+        update = move[move.index('\nupdate() {'):]
+        self.assertIn('/../db/sql/functions.sql', update[:update.index('\n}\n')])
 
 
 class DevelopmentPortsTests(SimpleTestCase):

@@ -427,7 +427,7 @@ def _conversion(rows, today, closed):
         if not taken and own and ended is not None:
             row.unmeasured = _('%(tank)s has no weighing on %(day)s, its last day: the feed conversion is read from the weighing '
                                'of the first day to the weighing of the last.') % {
-                'tank': ended.unit.code, 'day': ended.last.isoformat()}
+                'tank': ended.unit.code, 'day': date_format(ended.last, 'DATE_FORMAT')}
 
 
 @dataclass

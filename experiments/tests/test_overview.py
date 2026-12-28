@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils.formats import date_format
 
 from farm.feeding import read as feeding_read, services as feeding_services
 from farm.models import StockMovement
@@ -145,7 +146,7 @@ class OverviewTests(RanTrialCase):
         self.assertEqual(self.row().conversion.biological, Decimal('1.3'))         # to the weighing of its last day
         ReplicateUnit.objects.filter(replicate__group__experiment=self.trial).update(until_on=self.day(8))
         self.assertIsNone(self.row().conversion.biological)         # no measured point on day 8 ago: no window, no guess
-        self.assertEqual(self.row().unmeasured, f'T-01 has no weighing on {self.day(8).isoformat()}, its last day: the feed '
+        self.assertEqual(self.row().unmeasured, f"T-01 has no weighing on {date_format(self.day(8), 'DATE_FORMAT')}, its last day: the feed "
                          'conversion is read from the weighing of the first day to the weighing of the last.')
         page = self.client.get(reverse('experiments:experiment_detail', args=[self.trial.pk]))
         self.assertContains(page, 'T-01 has no weighing on')                     # the dash says why, not "not weighed"

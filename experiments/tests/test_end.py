@@ -2,17 +2,20 @@
 (D-5): the fish that stay in it and the records that are no longer the experiment's, said in the Release, Replace and End
 dialogs before they are confirmed."""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from core import sealing
 from core.models import AuditLog
 from core.testing import DialogPages
 from farm.models import ProtocolAssignment
 from farm.models.site import zone_of
+from farm.stock import services as stock_services
 from farm.tests.helpers import may_record
 
 from .. import read, services
@@ -48,10 +51,36 @@ class EndTests(AmendTestCase):
             Experiment.objects.filter(pk=self.trial.pk).update(status='running')
 
     def test_its_figures_stay_as_they_were_read_to_the_last_day(self):
-        before = [(row.conversion and row.conversion.feed_kg, row.survival) for row in read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)]
+        """A running trial's conversion is read to the latest weighing, an ended one's to the weighing of the last day, as the
+        dialog says ("weigh the fish of every tank on it"): with it the figures stay, without it none is shown and the
+        overview says which tank was not weighed (test_a_figure_without_the_last_weighing_is_said_and_comes_back)."""
+        self.weigh_all()
+
+        def figures():
+            return [(row.conversion.feed_kg, row.conversion.gain_kg, row.survival) for row in
+                    read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)]
+        before = figures()
+        self.assertEqual([feed for feed, _gain, _survival in before], [26, 26, 26, 26])
         self.ends()
-        self.assertEqual([(row.conversion and row.conversion.feed_kg, row.survival) for row in
-                          read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)], before)
+        self.assertEqual(figures(), before)
+
+    def weigh_all(self):
+        for tank, batch in zip(self.tanks[:4], self.batches):
+            stock_services.record_weighing(self.user, unit=tank, batch=batch, day=self.today, avg_weight_g=Decimal(80))
+
+    def test_a_figure_without_the_last_weighing_is_said_and_comes_back(self):
+        self.ends()
+        rows = read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)
+        self.assertEqual([(row.gain_kg, row.conversion.windows) for row in rows], [(None, [])] * 4)
+        for row, code in zip(rows, ('T-01', 'T-02', 'T-03', 'T-04')):
+            self.assertIn(f"{code} has no weighing on {date_format(self.today, 'DATE_FORMAT')}, its last day", row.unmeasured)
+        self.client.force_login(self.user)
+        for look in ('classic', 'next'):                       # on the page, not in a title a phone never shows
+            self.assertContains(self.client.get(reverse('experiments:experiment_detail', args=[self.trial.pk]), {'ui': look}),
+                                f'notice-cell">{rows[0].unmeasured}')
+        self.weigh_all()                                       # recorded after the end, dated the last day
+        rows = read.overview(Experiment.objects.get(pk=self.trial.pk), self.today)
+        self.assertEqual([row.conversion.feed_kg for row in rows], [26, 26, 26, 26])
 
     def test_the_last_day_is_today_or_yesterday_and_the_reason_is_asked(self):
         for day, reason, said in (

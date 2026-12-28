@@ -86,7 +86,7 @@ dc up -d                                                           # 6. release 
 dc exec -T db psql -X -At -U postgres -d balik -f /etc/balik/sql/functions.sql -f /etc/balik/sql/limits.sql   # 8.
 sh scripts/check-roles.sh                                          #    the roles hold on the new tables
 dc run --rm --no-deps -T manage python manage.py check --database default --fail-level WARNING   # quiet: core.W003
-                                                                   #    to core.W008, alarms.W001, W002
+                                                                   #    to core.W008, alarms.W001, W002, sensors.W003, W004
 sh scripts/heartbeat.sh --say                                      #    no line that did not fail before
 ```
 
@@ -122,6 +122,14 @@ write those tables). The alarm worker runs the same check, on a thread of its ow
 hour, repairs what it finds and raises a critical alarm "The alarm queues were out of step" when it had to: a warning
 here that the worker has not yet repaired is repaired within the hour; run the statements by hand only with the worker
 stopped.
+
+Two warnings of the sensors are for a person to put right, once, before the readings can be trusted to arrive:
+sensors.W004 names the connections whose password file is not called `mqtt_...` (the ingest no longer reads such a file, so
+their devices send nothing: name the Docker secret so and write that name in Sensors › Connections), and sensors.W003 the
+devices whose topics can name the same message although they sign in differently (change one of the two topics, then
+`manage.py sensor_broker_sync`). The upgrade rehearsal (`scripts/upgrade_rehearsal.py settle`) does the first as it says
+and then asks for quiet. `scripts/upgrade.sh` stops at step 8 while one of them is there: put it right and run the same
+command again.
 
 Then sign in, open the pages of what the release changed, record one thing and look at it, and check that new sensor
 readings arrive (Sensors). Write the release and the date in the farm's record.

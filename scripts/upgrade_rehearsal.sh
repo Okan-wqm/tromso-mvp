@@ -9,9 +9,10 @@
 #      never the development database, the repository is public);
 #   4. this checkout's code (the head) runs the release's database steps as deploy/web/release.sh does on a farm:
 #      check_pending_constraints, then migrate;
-#   5. the head's database checks (check --database default --tag database --fail-level WARNING: core.W003 to W008,
-#      alarms.W001 and W002), the stock's and the store's checks (check_stock, check_inventory), and a crawl of every
-#      page as the world's platform admin (scripts/upgrade_rehearsal.py crawl).
+#   5. what the head's database checks ask a person to put right once is done as they say (scripts/upgrade_rehearsal.py
+#      settle), and then they must be quiet (check --database default --tag database --fail-level WARNING: core.W003 to
+#      W008, alarms.W001 and W002, sensors.W003 and W004); the stock's and the store's checks (check_stock,
+#      check_inventory), and a crawl of every page as the world's platform admin (scripts/upgrade_rehearsal.py crawl).
 # Any failure stops it (exit 1). The deploy check and the static files of release.sh are the go-live stack's to prove
 # (deploy/ci/stack.sh): they read settings and files, not rows. Everything it made is removed on every way out.
 # Both trees need their browser build (npm run build) for the pages the world posts and the crawl reads.
@@ -69,7 +70,8 @@ run_in "$BASE_TREE" "$BASE_IMAGE" sh -c 'python manage.py check_stock && python 
 echo "== 4. the tables this head's migrations change hold rows; its release steps (deploy/web/release.sh): the pending constraints, then migrate"
 run_in "$HEAD_TREE" "$HEAD_IMAGE" python /rehearsal.py touched
 run_in "$HEAD_TREE" "$HEAD_IMAGE" sh -c 'python manage.py check_pending_constraints && python manage.py migrate --no-input'
-echo "== 5. the head's database checks, stock and store checks"
+echo "== 5. what the head's checks ask a person to put right, done as they say; then its database, stock and store checks"
+run_in "$HEAD_TREE" "$HEAD_IMAGE" python /rehearsal.py settle
 run_in "$HEAD_TREE" "$HEAD_IMAGE" sh -c 'python manage.py check --database default --tag database --fail-level WARNING \
   && python manage.py check_stock && python manage.py check_inventory'
 echo "== 6. every page, as the world's platform admin"

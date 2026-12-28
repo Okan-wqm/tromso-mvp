@@ -1109,6 +1109,10 @@ msgid "%(density)s kg/m³"
 msgstr "%(density)s kg/m³"
 
 #, python-format
+msgid "%(density)s of at most %(most)s kg/m³ (akvakulturdriftsforskriften § 25)"
+msgstr "%(density)s av høyst %(most)s kg/m³ (akvakulturdriftsforskriften § 25)"
+
+#, python-format
 msgid "%(department)s (no site)"
 msgstr "%(department)s (uten lokalitet)"
 
@@ -1902,6 +1906,24 @@ msgstr "%(name)s per dag"
 #, python-format
 msgid "%(name)s per day, scrolls sideways"
 msgstr "%(name)s per dag, rulles sidelengs"
+
+#, python-format
+msgid ""
+"%(name)s would hold %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow at any time "
+"(MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway."
+msgstr ""
+"%(name)s ville hatt %(kilos)s kg den %(date)s, over de %(max)s kg tillatelsene gir rom for til "
+"enhver tid (MTB, akvakulturdriftsforskriften § 47). Kryss av i boksen under for å gå videre "
+"likevel."
+
+#, python-format
+msgid ""
+"%(name)s would hold an estimated %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow"
+" at any time (MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway."
+msgstr ""
+"%(name)s ville hatt anslagsvis %(kilos)s kg den %(date)s, over de %(max)s kg tillatelsene gir rom"
+" for til enhver tid (MTB, akvakulturdriftsforskriften § 47). Kryss av i boksen under for å gå "
+"videre likevel."
 
 #. Translators: %(name)s is the kind of record, capitalised (e.g. Site); %(object)s is the
 #. record; %(reasons)s are sentences saying what is in the way.
@@ -2701,6 +2723,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(unit)s would hold %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow "
+"trout may stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not "
+"bound by it). Tick the box below to go on anyway."
+msgstr ""
+"%(unit)s ville hatt %(density)s kg/m³ den %(date)s, over de %(max)s kg/m³ laks og regnbueørret "
+"kan stå ved i en åpen merd (akvakulturdriftsforskriften § 25; gjelder ikke en slaktemerd). Kryss "
+"av i boksen under for å gå videre likevel."
+
+#, python-format
+msgid ""
 "%(unit)s would hold %(fish)s fish on %(date)s, above the %(most)s fish one unit at sea may hold "
 "(akvakulturdriftsforskriften § 47a). Tick the box below to go on anyway."
 msgstr ""
@@ -2740,6 +2772,16 @@ msgid ""
 msgstr ""
 "%(unit)s ville hatt %(species)s %(date)s: en enhet har én art produksjonsfisk om gangen, ved "
 "siden av rensefisken."
+
+#, python-format
+msgid ""
+"%(unit)s would hold an estimated %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon "
+"and rainbow trout may stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter "
+"cage is not bound by it). Tick the box below to go on anyway."
+msgstr ""
+"%(unit)s ville hatt anslagsvis %(density)s kg/m³ den %(date)s, over de %(max)s kg/m³ laks og "
+"regnbueørret kan stå ved i en åpen merd (akvakulturdriftsforskriften § 25; gjelder ikke en "
+"slaktemerd). Kryss av i boksen under for å gå videre likevel."
 
 #, python-format
 msgid ""
@@ -3193,6 +3235,13 @@ msgstr "En innebygd mal kan ikke endres; kopier den for å lage din egen."
 
 msgid "A built-in template is never deleted; copy it to make one of your own."
 msgstr "En innebygd mal slettes aldri; kopier den for å lage din egen."
+
+msgid ""
+"A cage would hold more salmon or rainbow trout per m³ than the law allows, on a day in "
+"confidential work that is not shared with you. Tick the box below to go on anyway."
+msgstr ""
+"En merd ville hatt mer laks eller regnbueørret per m³ enn loven tillater, på en dag i fortrolig "
+"arbeid som ikke er delt med deg. Kryss av i boksen under for å gå videre likevel."
 
 msgid "A capacity needs its unit, and a unit its capacity."
 msgstr "En kapasitet trenger sin enhet, og en enhet sin kapasitet."
@@ -4331,6 +4380,13 @@ msgstr ""
 "enhet teller likt, og må være under grensen for voksne hunnlus per fisk som står ved siden av "
 "(Oppsett › Referansedata › Lusegrenser; lakselusforskriften § 8 og vedlegg 1). Den siste "
 "tellingen i hver enhet i uken gjelder."
+
+msgid ""
+"A site would hold more than its permits allow at any time (MTB), with fish in confidential work "
+"that is not shared with you. Tick the box below to go on anyway."
+msgstr ""
+"En lokalitet ville hatt mer enn tillatelsene gir rom for til enhver tid (MTB), med fisk i "
+"fortrolig arbeid som ikke er delt med deg. Kryss av i boksen under for å gå videre likevel."
 
 msgid ""
 "A snoozed alarm is still raised, kept and cleared; nobody is notified of it and it is not "
@@ -7212,6 +7268,9 @@ msgstr "Velg et prøvepunkt."
 
 msgid "Choose a screen, or another screen with its diagonal between 10 and 150 inches."
 msgstr "Velg en skjerm, eller en annen skjerm med diagonal mellom 10 og 150 tommer."
+
+msgid "Choose a shift, then the days"
+msgstr "Velg en vakt, og så dagene"
 
 msgid "Choose a site to list its sampling points."
 msgstr "Velg en lokalitet for å vise prøvepunktene."
@@ -10467,6 +10526,19 @@ msgstr "Oppfølging etter (sekunder)"
 msgid "Food fish (matfisk)"
 msgstr "Matfisk"
 
+msgid ""
+"Food fish and broodstock of salmon and rainbow trout that take a cage above this density are "
+"asked about before they are saved, at the estimated biomass, whatever max density the unit has. "
+"Never refused: the tick is kept with the operation. 25 is the law’s number for an open cage "
+"(akvakulturdriftsforskriften § 25); a slaughter cage and a closed unit are not bound by it. 1 to "
+"300."
+msgstr ""
+"Matfisk og stamfisk av laks og regnbueørret som bringer en merd over denne tettheten, blir det "
+"spurt om før de lagres, etter anslått biomasse, uansett enhetens maks. tetthet. Aldri avvist: "
+"avkryssingen lagres med operasjonen. 25 er lovens tall for en åpen merd "
+"(akvakulturdriftsforskriften § 25); det gjelder ikke en slaktemerd eller en lukket enhet. 1 til "
+"300."
+
 msgid "For"
 msgstr "For"
 
@@ -11060,8 +11132,8 @@ msgstr "Gitt sammen med andre, kombinasjon"
 msgid "Given: %(medicine)s"
 msgstr "Gitt: %(medicine)s"
 
-msgid "Go above what the unit or its system may hold"
-msgstr "Gå over det enheten eller systemet kan holde"
+msgid "Go above what the unit, its system or its site may hold"
+msgstr "Gå over det enheten, systemet eller lokaliteten kan holde"
 
 msgid "Go on"
 msgstr "Fortsett"
@@ -13741,6 +13813,9 @@ msgstr "Flere fisk enn i beholdningen"
 msgid "More fish than the unit or its system may hold, accepted"
 msgstr "Mer fisk enn enheten eller systemet kan holde, godtatt"
 
+msgid "More fish than the unit, its system or its site may hold, accepted"
+msgstr "Mer fisk enn enheten, systemet eller lokaliteten kan holde, godtatt"
+
 #, python-format
 msgid "More than %(count)d widgets: a card this full is hard to read from a distance."
 msgstr "Mer enn %(count)d elementer: et så fullt kort er vanskelig å lese på avstand."
@@ -13988,6 +14063,9 @@ msgid ""
 msgstr ""
 "Kreves for å slå av en standardregel: hva som da varsler om at en sonde for denne parameteren har"
 " sluttet å sende. Logges."
+
+msgid "Needed when you change a time: why it was corrected. It is not shown in the log."
+msgstr "Må fylles ut når du endrer et klokkeslett: hvorfor det ble rettet. Det vises ikke i loggen."
 
 msgid ""
 "Needed with a pH on another scale than NBS: the conversion takes the temperature and the salinity"
@@ -15981,6 +16059,10 @@ msgstr "Åpne alarmer"
 msgid "Open and closed"
 msgstr "Åpne og avsluttede"
 
+#, python-format
+msgid "Open cage: %(said)s"
+msgstr "Åpen merd: %(said)s"
+
 msgid "Open conversation"
 msgstr "Åpne samtale"
 
@@ -16493,9 +16575,6 @@ msgstr "Side(r)"
 
 msgid "Pages"
 msgstr "Sider"
-
-msgid "Paint"
-msgstr "Mal"
 
 msgid "Pale gills"
 msgstr "Bleke gjeller"
@@ -18033,6 +18112,9 @@ msgstr "Salinitetssensor"
 
 msgid "Salinity the oxygen is worked out with (‰)"
 msgstr "Saliniteten oksygenet regnes ut med (‰)"
+
+msgid "Salmon and rainbow trout in an open cage, at most (kg/m³)"
+msgstr "Laks og regnbueørret i en åpen merd, høyst (kg/m³)"
 
 msgid "Saltwater"
 msgstr "Saltvann"
@@ -22825,15 +22907,6 @@ msgstr ""
 " utkonkurrerer de små ved fôringen. Kryss av bare når det er meningen, f.eks. de dagene før en "
 "sortering."
 
-msgid ""
-"The unit will hold more fish than its max density allows or than one unit at sea may hold, or its"
-" system more than its max biomass. Tick it only when that is meant, e.g. for a few days before a "
-"split."
-msgstr ""
-"Enheten vil ha mer fisk enn maks. tetthet tillater eller enn én enhet i sjø kan ha, eller "
-"systemet mer enn sin maks. biomasse. Kryss av bare når det er meningen, f.eks. noen dager før en "
-"deling."
-
 #, python-format
 msgid "The units take %(placed)s fish, but %(count)s arrive: the split must add up."
 msgstr "Enhetene tar %(placed)s fisk, men %(count)s kommer: fordelingen må gå opp."
@@ -25066,6 +25139,15 @@ msgid ""
 msgstr ""
 "Det som er datert etter siste dag, hører ikke lenger til forsøket: alle som kan lese karet, leser"
 " det, også det som var planlagt eller skrevet for forsøket."
+
+msgid ""
+"What is gone past is said here: the unit’s max density, the law’s limits for a unit at sea, its "
+"system’s max biomass or what the site’s permits allow. Tick it only when that is meant, e.g. for "
+"a few days before a split. The tick is kept with the operation."
+msgstr ""
+"Her står det hva som overskrides: enhetens maks. tetthet, lovens grenser for en enhet i sjø, "
+"systemets maksimale biomasse eller det lokalitetens tillatelser gir rom for. Kryss av bare når "
+"det er meningen, f.eks. i noen dager før en deling. Avkryssingen lagres med operasjonen."
 
 #, python-format
 msgid ""

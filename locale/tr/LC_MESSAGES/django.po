@@ -1119,6 +1119,10 @@ msgid "%(density)s kg/m³"
 msgstr "%(density)s kg/m³"
 
 #, python-format
+msgid "%(density)s of at most %(most)s kg/m³ (akvakulturdriftsforskriften § 25)"
+msgstr "en fazla %(most)s kg/m³ olabilir, şu an %(density)s (akvakulturdriftsforskriften § 25)"
+
+#, python-format
 msgid "%(department)s (no site)"
 msgstr "%(department)s (sahasız)"
 
@@ -1918,6 +1922,24 @@ msgstr "Gün gün %(name)s"
 #, python-format
 msgid "%(name)s per day, scrolls sideways"
 msgstr "Gün gün %(name)s, yana kayar"
+
+#, python-format
+msgid ""
+"%(name)s would hold %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow at any time "
+"(MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway."
+msgstr ""
+"%(name)s %(date)s tarihinde %(kilos)s kg tutacak; izinleri herhangi bir anda en fazla %(max)s "
+"kg’ye izin veriyor (MTB, akvakulturdriftsforskriften § 47). Yine de devam etmek için aşağıdaki "
+"kutuyu işaretleyin."
+
+#, python-format
+msgid ""
+"%(name)s would hold an estimated %(kilos)s kg on %(date)s, above the %(max)s kg its permits allow"
+" at any time (MTB, akvakulturdriftsforskriften § 47). Tick the box below to go on anyway."
+msgstr ""
+"%(name)s %(date)s tarihinde tahminen %(kilos)s kg tutacak; izinleri herhangi bir anda en fazla "
+"%(max)s kg’ye izin veriyor (MTB, akvakulturdriftsforskriften § 47). Yine de devam etmek için "
+"aşağıdaki kutuyu işaretleyin."
 
 #. Translators: %(name)s is the kind of record, capitalised (e.g. Site); %(object)s is the
 #. record; %(reasons)s are sentences saying what is in the way.
@@ -2721,6 +2743,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(unit)s would hold %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon and rainbow "
+"trout may stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter cage is not "
+"bound by it). Tick the box below to go on anyway."
+msgstr ""
+"%(unit)s %(date)s tarihinde %(density)s kg/m³ tutacak; açık bir kafeste somon ve gökkuşağı "
+"alabalığı en fazla %(max)s kg/m³ yoğunlukta durabilir (akvakulturdriftsforskriften § 25; kesim "
+"kafesi için geçerli değildir). Yine de devam etmek için aşağıdaki kutuyu işaretleyin."
+
+#, python-format
+msgid ""
 "%(unit)s would hold %(fish)s fish on %(date)s, above the %(most)s fish one unit at sea may hold "
 "(akvakulturdriftsforskriften § 47a). Tick the box below to go on anyway."
 msgstr ""
@@ -2762,6 +2794,16 @@ msgid ""
 msgstr ""
 "%(unit)s, %(date)s tarihinde %(species)s tutardı: bir birimde temizleyici balıkların yanında aynı"
 " anda tek üretim balığı türü bulunur."
+
+#, python-format
+msgid ""
+"%(unit)s would hold an estimated %(density)s kg/m³ on %(date)s, above the %(max)s kg/m³ salmon "
+"and rainbow trout may stand at in an open cage (akvakulturdriftsforskriften § 25; a slaughter "
+"cage is not bound by it). Tick the box below to go on anyway."
+msgstr ""
+"%(unit)s %(date)s tarihinde tahminen %(density)s kg/m³ tutacak; açık bir kafeste somon ve "
+"gökkuşağı alabalığı en fazla %(max)s kg/m³ yoğunlukta durabilir (akvakulturdriftsforskriften § "
+"25; kesim kafesi için geçerli değildir). Yine de devam etmek için aşağıdaki kutuyu işaretleyin."
 
 #, python-format
 msgid ""
@@ -3215,6 +3257,14 @@ msgstr "Yerleşik bir şablon değiştirilemez; kendinize ait bir tane yapmak i�
 
 msgid "A built-in template is never deleted; copy it to make one of your own."
 msgstr "Yerleşik bir şablon asla silinmez; kendinize ait bir tane yapmak için kopyalayın."
+
+msgid ""
+"A cage would hold more salmon or rainbow trout per m³ than the law allows, on a day in "
+"confidential work that is not shared with you. Tick the box below to go on anyway."
+msgstr ""
+"Bir kafes, sizinle paylaşılmayan gizli bir çalışmanın bir gününde, m³ başına yasanın izin "
+"verdiğinden fazla somon veya gökkuşağı alabalığı tutacak. Yine de devam etmek için aşağıdaki "
+"kutuyu işaretleyin."
 
 msgid "A capacity needs its unit, and a unit its capacity."
 msgstr "Kapasitenin birimi, birimin de kapasitesi olmalı."
@@ -4356,6 +4406,14 @@ msgstr ""
 "ağırlıktadır ve yanındaki balık başına ergin dişi bit sınırının altında kalmalıdır (Kurulum › "
 "Referans verileri › Deniz biti sınırları; lakselusforskriften § 8 ve Vedlegg 1). Haftada her "
 "birimin son sayımı geçerlidir."
+
+msgid ""
+"A site would hold more than its permits allow at any time (MTB), with fish in confidential work "
+"that is not shared with you. Tick the box below to go on anyway."
+msgstr ""
+"Bir saha, sizinle paylaşılmayan gizli bir çalışmadaki balıklarla birlikte, izinlerinin herhangi "
+"bir anda izin verdiğinden (MTB) fazlasını tutacak. Yine de devam etmek için aşağıdaki kutuyu "
+"işaretleyin."
 
 msgid ""
 "A snoozed alarm is still raised, kept and cleared; nobody is notified of it and it is not "
@@ -7239,6 +7297,9 @@ msgstr "Bir numune noktası seçin."
 
 msgid "Choose a screen, or another screen with its diagonal between 10 and 150 inches."
 msgstr "Bir ekran seçin ya da köşegeni 10 ile 150 inç arasında olan başka bir ekran girin."
+
+msgid "Choose a shift, then the days"
+msgstr "Önce vardiyayı, sonra günleri seçin"
 
 msgid "Choose a site to list its sampling points."
 msgstr "Numune noktalarını listelemek için bir saha seçin."
@@ -10510,6 +10571,19 @@ msgstr "Takip mesajı sonrası (saniye)"
 msgid "Food fish (matfisk)"
 msgstr "Pazar balığı (matfisk)"
 
+msgid ""
+"Food fish and broodstock of salmon and rainbow trout that take a cage above this density are "
+"asked about before they are saved, at the estimated biomass, whatever max density the unit has. "
+"Never refused: the tick is kept with the operation. 25 is the law’s number for an open cage "
+"(akvakulturdriftsforskriften § 25); a slaughter cage and a closed unit are not bound by it. 1 to "
+"300."
+msgstr ""
+"Bir kafesi bu yoğunluğun üzerine çıkaran somon ve gökkuşağı alabalığı besi balığı ile "
+"damızlıkları, birimin azami yoğunluğu ne olursa olsun, tahmini biyokütleye göre kaydedilmeden "
+"önce sorulur. Asla reddedilmez: onay işlemle birlikte saklanır. 25, yasanın açık kafes için "
+"verdiği sayıdır (akvakulturdriftsforskriften § 25); kesim kafesi ve kapalı birim için geçerli "
+"değildir. 1 ile 300 arası."
+
 msgid "For"
 msgstr "İçin"
 
@@ -11104,8 +11178,8 @@ msgstr "Başkalarıyla birlikte yapıldı, kombinasyon"
 msgid "Given: %(medicine)s"
 msgstr "Verilen: %(medicine)s"
 
-msgid "Go above what the unit or its system may hold"
-msgstr "Birimin veya sisteminin tutabileceğinin üzerine çık"
+msgid "Go above what the unit, its system or its site may hold"
+msgstr "Birimin, sisteminin veya sahasının tutabileceğinin üzerine çık"
 
 msgid "Go on"
 msgstr "Devam et"
@@ -13803,6 +13877,9 @@ msgstr "Kayıttakinden çok balık"
 msgid "More fish than the unit or its system may hold, accepted"
 msgstr "Birimin veya sisteminin tutabileceğinden fazla balık, kabul edildi"
 
+msgid "More fish than the unit, its system or its site may hold, accepted"
+msgstr "Birimin, sisteminin veya sahasının tutabileceğinden fazla balık, kabul edildi"
+
 #, python-format
 msgid "More than %(count)d widgets: a card this full is hard to read from a distance."
 msgstr "%(count)d bileşenden fazla: bu kadar dolu bir kart uzaktan zor okunur."
@@ -14051,6 +14128,9 @@ msgid ""
 msgstr ""
 "Varsayılan kuralı kapatmak için gereklidir: bu parametrenin bir sondasının veri göndermeyi "
 "bıraktığını o zaman neyin bildireceği. Günlüğe yazılır."
+
+msgid "Needed when you change a time: why it was corrected. It is not shown in the log."
+msgstr "Bir saati değiştirdiğinizde gereklidir: neden düzeltildiği. Günlükte gösterilmez."
 
 msgid ""
 "Needed with a pH on another scale than NBS: the conversion takes the temperature and the salinity"
@@ -16032,6 +16112,10 @@ msgstr "Açık alarmlar"
 msgid "Open and closed"
 msgstr "Açık ve kapalı"
 
+#, python-format
+msgid "Open cage: %(said)s"
+msgstr "Açık kafes: %(said)s"
+
 msgid "Open conversation"
 msgstr "Konuşmayı aç"
 
@@ -16544,9 +16628,6 @@ msgstr "Sayfa(lar)"
 
 msgid "Pages"
 msgstr "Sayfalar"
-
-msgid "Paint"
-msgstr "Boya"
 
 msgid "Pale gills"
 msgstr "Solgun solungaçlar"
@@ -18086,6 +18167,9 @@ msgstr "Tuzluluk sensörü"
 
 msgid "Salinity the oxygen is worked out with (‰)"
 msgstr "Oksijenin hesaplandığı tuzluluk (‰)"
+
+msgid "Salmon and rainbow trout in an open cage, at most (kg/m³)"
+msgstr "Açık bir kafeste somon ve gökkuşağı alabalığı, en fazla (kg/m³)"
 
 msgid "Saltwater"
 msgstr "Tuzlu su"
@@ -22892,15 +22976,6 @@ msgstr ""
 "balıklar yemlemede küçükleri bastırır. Yalnızca bu isteniyorsa işaretleyin, ör. bir boylamadan "
 "önceki günler için."
 
-msgid ""
-"The unit will hold more fish than its max density allows or than one unit at sea may hold, or its"
-" system more than its max biomass. Tick it only when that is meant, e.g. for a few days before a "
-"split."
-msgstr ""
-"Birim, azami yoğunluğunun izin verdiğinden veya denizdeki tek bir birimin tutabileceğinden, ya da"
-" sistemi azami biyokütlesinden fazla balık tutacak. Yalnızca bu bilerek yapılıyorsa işaretleyin, "
-"örneğin bölmeden önceki birkaç gün için."
-
 #, python-format
 msgid "The units take %(placed)s fish, but %(count)s arrive: the split must add up."
 msgstr "Birimler %(placed)s balık alıyor, ama %(count)s balık geliyor: dağılımın toplamı tutmalı."
@@ -25137,6 +25212,15 @@ msgid ""
 msgstr ""
 "Son günden sonraki tarihli kayıtlar artık deneyin değildir: tankı okuyabilen herkes bunları okur,"
 " deney için planlanmış ya da yazılmış olanları da."
+
+msgid ""
+"What is gone past is said here: the unit’s max density, the law’s limits for a unit at sea, its "
+"system’s max biomass or what the site’s permits allow. Tick it only when that is meant, e.g. for "
+"a few days before a split. The tick is kept with the operation."
+msgstr ""
+"Neyin aşıldığı burada yazar: birimin azami yoğunluğu, yasanın denizdeki bir birim için sınırları,"
+" sisteminin azami biyokütlesi veya sahanın izinlerinin verdiği miktar. Yalnızca bu isteniyorsa "
+"işaretleyin, ör. bir bölmeden önceki birkaç gün için. Onay işlemle birlikte saklanır."
 
 #, python-format
 msgid ""

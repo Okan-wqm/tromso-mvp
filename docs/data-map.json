@@ -5236,6 +5236,7 @@
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_other_water.py",
         "farm/tests/test_partial_treatment.py",
+        "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_phosphate_unit.py",
         "farm/tests/test_plan_time.py",
@@ -7626,6 +7627,30 @@
           "unseen": ""
         },
         {
+          "name": "cage_max_density",
+          "field": "cage_max_density",
+          "type": "numeric(5, 2)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Sites at sea"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "core",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "the read page of platform settings",
+            "core",
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
+        },
+        {
           "name": "fallow_months",
           "field": "fallow_months",
           "type": "smallint",
@@ -7900,6 +7925,12 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_cage_max_density",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_chitin_months",
           "kind": "check",
           "fields": [],
@@ -8005,6 +8036,7 @@
             "salted_spread_hours": "Water",
             "device_offline_intervals": "Sensors",
             "sea_unit_max_fish": "Sites at sea",
+            "cage_max_density": "Sites at sea",
             "fallow_months": "Sites at sea",
             "chitin_months": "Sites at sea",
             "signin_tries": "Sign-in",
@@ -28209,12 +28241,14 @@
           "read_by": [
             "farm/health",
             "farm/models",
+            "farm/stock",
             "reports",
             "reports/compute"
           ],
           "shown_at": [
             "the read page of sites",
             "farm/health",
+            "farm/stock",
             "reports",
             "reports/compute"
           ],
@@ -32796,6 +32830,7 @@
         "farm/tests/test_opening_balance.py",
         "farm/tests/test_other_water.py",
         "farm/tests/test_overview_truth.py",
+        "farm/tests/test_permitted_biomass.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_protocols.py",
@@ -36656,6 +36691,7 @@
         "farm/tests/story_ch02_03.py",
         "farm/tests/story_ch06_08.py",
         "farm/tests/story_ch09_10.py",
+        "farm/tests/test_at_sea.py",
         "farm/tests/test_basis_voided.py",
         "farm/tests/test_calculator.py",
         "farm/tests/test_calculator_loaded_ph.py",

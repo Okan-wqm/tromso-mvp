@@ -10030,7 +10030,11 @@ backup and restore with the disk budget, monitoring and the outside heartbeat, s
 at (`core/tests_go_live.py`: a point it cannot answer is left to a person, never passed over). The backup proves itself: the
 service `proof` restores the repository's newest dump once a week into a throwaway database of its own, counts every table's
 rows against the dump's and removes it; the heartbeat says what it showed and how long ago (docs/ops/backup-and-restore.md,
-`core/tests_backup_proof.py`). The web image is
+`core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
+back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
+and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
+after a migration is a restore, says from when everything is lost and wants that moment typed (docs/ops/upgrade.md,
+`core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the
 release step (`deploy/web/release.sh`, as the database's owner role) runs, stopping at the first failure:

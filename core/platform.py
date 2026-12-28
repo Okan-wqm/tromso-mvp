@@ -90,6 +90,16 @@ def expiry_warning_days():
     return current().expiry_warning_days
 
 
+def unusual_loss_percent():
+    """Above how many percent of a batch's fish in a unit a loss, or a recount, is asked about (farm/stock/unusual.py)."""
+    return current().unusual_loss_percent
+
+
+def unusual_weight_percent():
+    """How many percent from the estimate a weight entered is asked about (farm/stock/unusual.py)."""
+    return current().unusual_weight_percent
+
+
 def ration_default_temperature_c():
     """The temperature (°C) a ration is read at without a measured one, a temperature profile or the species' optimum
     (farm/feeding/ration.py StandIn; the owner, 2026-12-01)."""

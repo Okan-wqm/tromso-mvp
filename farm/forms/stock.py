@@ -24,7 +24,7 @@ from ..models.stock import (
     WeightSource, arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
-from ..stock import read as stock_read, services
+from ..stock import read as stock_read, services, unusual
 from ..templatetags.stock import number
 
 DATE = DayInput()
@@ -224,7 +224,31 @@ class HandlingChecked:
         return self._handling
 
 
-class OperationForm(EnteredAgain, ServiceErrors, forms.Form):
+class LooksWrong:
+    """A dialog whose figures are asked about when they look typed wrong (farm/stock/unusual.py: a zero too many, the wrong
+    unit, yesterday's date): the box that says they are right, whose value is the fingerprint of the questions shown, and
+    the day the dialog was opened, at the farm, travelling hidden. Goes with `Acknowledged`, which shows the box once it
+    is asked for."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['unusual_ack'] = forms.CharField(
+            label=_('The figures are right'), required=False, widget=AcknowledgeInput,
+            help_text=_('Check them against the unit and what you counted or weighed. Going on is stored with what is shown '
+                        'here and logged as critical.'))
+        self.fields['opened_on'] = forms.DateField(required=False, widget=forms.HiddenInput)
+
+    def add_service_error(self, error):
+        self.fields['unusual_ack'].widget.fingerprint = getattr(error, 'unusual', '')
+        super().add_service_error(error)
+
+    @property
+    def answer(self):
+        """What the person says to the service's questions (farm.stock.unusual.Answer)."""
+        return unusual.Answer(self.cleaned_data['unusual_ack'], self.cleaned_data['opened_on'])
+
+
+class OperationForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, forms.Form):
     """An operation on the fish of one unit: the batch (to choose when the unit holds more than one), the
     date (the farm's today by default) and notes."""
 
@@ -235,6 +259,7 @@ class OperationForm(EnteredAgain, ServiceErrors, forms.Form):
 
     service_fields = {'unit': NON_FIELD_ERRORS, 'species': NON_FIELD_ERRORS, 'destinations': NON_FIELD_ERRORS,
                       'replaces': NON_FIELD_ERRORS}
+    ack_fields = ('unusual_ack',)
     rows = None          # the formset of the units the fish go into, for a transfer or a grading
     rows_label = ''
     # Fields whose change renders the dialog again from what was entered, saving nothing (data-refresh; a weighing
@@ -262,7 +287,9 @@ class OperationForm(EnteredAgain, ServiceErrors, forms.Form):
             field.help_text = batches_help(self.present.values())
         # The farm's today, while the unit holds fish. A unit that is empty now is recorded for a day it held them
         # (flow fault S-04): no day is assumed, the person gives it.
-        self.fields['date'].initial = None if self.past and len(self.past) == len(self.present) else             services.local_today(unit)
+        self.fields['date'].initial = None if self.past and len(self.past) == len(self.present) else \
+            services.local_today(unit)
+        self.fields['opened_on'].initial = services.local_today(unit)
         self.fields['token'].initial = uuid.uuid4()
         for name in self.refresh_on:
             self.fields[name].widget.attrs['data-refresh'] = DRAFT
@@ -325,7 +352,7 @@ class MortalityForm(OperationForm):
         return services.record_mortality(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], cause=data['cause'],
             measured_weight_kg=data['measured_weight_kg'], notes=data['notes'],
-            health_event=data.get('health_event'), replaces=data['replaces'], token=data['token'],
+            health_event=data.get('health_event'), replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -357,7 +384,7 @@ class CullForm(OperationForm):
         data = self.cleaned_data
         return services.record_cull(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], reason=data['reason'],
-            notes=data['notes'], health_event=data.get('health_event'), replaces=data['replaces'], token=data['token'],
+            notes=data['notes'], health_event=data.get('health_event'), replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -411,7 +438,7 @@ class WeighingForm(OperationForm):
         return services.record_weighing(
             user, unit=self.unit, batch=data['batch'], day=data['date'], avg_weight_g=data['avg_weight_g'],
             sample_count=data['sample_count'], sample_weight_kg=data['sample_weight_kg'], notes=data['notes'],
-            replaces=data['replaces'], token=data['token'],
+            replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'], source=data.get('weight_source'))
 
 
@@ -429,7 +456,7 @@ class SupplierChoice(forms.ModelChoiceField):
         return f'{supplier} · {supplier.get_status_display()}'
 
 
-class BatchInputForm(Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm):
+class BatchInputForm(LooksWrong, Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm):
     """A new batch: who the fish are and where they come from, how many arrive at what average weight;
     the units they go into are rows below it (InputLineFormSet), whose fish must add up to the fish
     arriving (the source never checked, STK-05)."""
@@ -443,7 +470,7 @@ class BatchInputForm(Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm
     over_capacity_ack = acknowledgement()
     size_mix_ack = size_mix_acknowledgement()
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'unusual_ack')
     service_fields = {'date': 'input_date', 'unit': NON_FIELD_ERRORS, 'batch': NON_FIELD_ERRORS,
                       'count': NON_FIELD_ERRORS, 'replaces': NON_FIELD_ERRORS}
 
@@ -473,7 +500,7 @@ class BatchInputForm(Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm
         super().__init__(*args, **kwargs)
         self.fields['input_stage'].initial = InputStage.FRY
         self.fields['origin'].initial = Origin.PURCHASED
-        self.fields['input_date'].initial = services.local_today(unit)
+        self.fields['input_date'].initial = self.fields['opened_on'].initial = services.local_today(unit)
         self.fields['token'].initial = uuid.uuid4()
         self.fields['supplier'].empty_label = _('None')
         self.fields['provenance'].choices = [('', _('Not given')), *self.fields['provenance'].choices[1:]]
@@ -513,7 +540,7 @@ class BatchInputForm(Acknowledged, EnteredAgain, ServiceErrors, BoundedModelForm
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], year_class=data['year_class'], ack=data['over_capacity_ack'],
-            size_mix_ack=data['size_mix_ack'], replaces=data['replaces'], token=data['token'],
+            size_mix_ack=data['size_mix_ack'], replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -557,7 +584,7 @@ class OpeningBalanceForm(BatchInputForm):
             strain=data['strain'].strip(), name=data['name'].strip(),
             expected_harvest_date=data['expected_harvest_date'], notes=data['notes'],
             provenance=data['provenance'], ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'],
-            replaces=data['replaces'], token=data['token'])
+            replaces=data['replaces'], answer=self.answer, token=data['token'])
 
 
 class BatchDetailsForm(ServiceErrors, BoundedModelForm):
@@ -665,7 +692,7 @@ class PlannedForm:
                                  'date': min(plan.date, today) if today is not None else plan.date})
 
 
-class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
+class TransferForm(PlannedForm, HandlingChecked, OperationForm):
     """Fish of one batch moved to one or several units (a split is a transfer into several). They leave at
     the batch's average in this unit and keep their batch. A transfer is a transport: the handling check
     runs its rule."""
@@ -679,7 +706,7 @@ class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
     service_fields = {**OperationForm.service_fields, 'plan_item': NON_FIELD_ERRORS}
     rows = LegFormSet
     rows_label = _('To units')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'unusual_ack')
     field_order = ['batch', 'date', 'reason', 'notes', 'over_capacity_ack', 'size_mix_ack']
 
     def save(self, user, rows):
@@ -689,11 +716,11 @@ class TransferForm(PlannedForm, HandlingChecked, Acknowledged, OperationForm):
             legs=[(row['unit'], row['count']) for row in rows], reason=data['reason'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
             plan_item=data['plan_item'],
-            replaces=data['replaces'], token=data['token'],
+            replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
-class GradingForm(HandlingChecked, Acknowledged, OperationForm):
+class GradingForm(HandlingChecked, OperationForm):
     """The fish of one batch graded by size into other units, each size class with its measured average;
     the fish that stay are weighed too. A grading moves the fish: the handling check takes the longer of
     the grading and the transport rules."""
@@ -709,7 +736,7 @@ class GradingForm(HandlingChecked, Acknowledged, OperationForm):
     service_fields = {**OperationForm.service_fields, 'avg_weight_g': 'remainder_avg_weight_g'}
     rows = OutputFormSet
     rows_label = _('Size classes')
-    ack_fields = ('over_capacity_ack', 'size_mix_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'unusual_ack')
     field_order = ['batch', 'date', 'remainder_avg_weight_g', 'notes', 'over_capacity_ack', 'size_mix_ack']
 
     def save(self, user, rows):
@@ -719,7 +746,7 @@ class GradingForm(HandlingChecked, Acknowledged, OperationForm):
             outputs=[(row['unit'], row['count'], row['avg_weight_g'], row['size_class'].strip()) for row in rows],
             remainder_avg_weight_g=data['remainder_avg_weight_g'], notes=data['notes'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], handling_ack=data['handling_ack'],
-            replaces=data['replaces'], token=data['token'],
+            replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
@@ -816,7 +843,7 @@ class HarvestForm(PlannedForm, HandlingChecked, OperationForm):
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'],
             measured_weight_kg=data['measured_weight_kg'], facility=data['facility'], transport=data['transport'],
             vessel=data['vessel'], everything=data['everything'], notes=data['notes'],
-            handling_ack=data['handling_ack'], plan_item=data['plan_item'], replaces=data['replaces'],
+            handling_ack=data['handling_ack'], plan_item=data['plan_item'], replaces=data['replaces'], answer=self.answer,
             token=data['token'], withdrawal_ack=data['withdrawal_ack'], purpose=data['purpose'],
             loss_reason=data['loss_reason'])
 
@@ -846,11 +873,11 @@ class EscapeForm(OperationForm):
         return services.record_escape(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'], cause=data['cause'],
             suspected=data['suspected'], found_time=data['found_time'], health_status=data['health_status'],
-            recaptured=data['recaptured'], notes=data['notes'], replaces=data['replaces'], token=data['token'],
+            recaptured=data['recaptured'], notes=data['notes'], replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 
-class CountCorrectionForm(Acknowledged, OperationForm):
+class CountCorrectionForm(OperationForm):
     """A recount that found fewer or more fish of a batch than the book (a vaccination count, a counter at a transfer:
     REVIEW-06-08 M3): the difference, either way, and why the counts differ (required). Never a mortality nor an
     escape: the monthly biomass report counts it as its counting error. Fish found are asked about as an arrival is."""
@@ -868,10 +895,10 @@ class CountCorrectionForm(Acknowledged, OperationForm):
     size_mix_ack = size_mix_acknowledgement()
     large_count_ack = forms.BooleanField(
         label=_('The count is right'), required=False,
-        help_text=_('More than a tenth of the book was found: tick it once the count is checked (the activity log marks '
+        help_text=_('Many more fish than the book were found: tick it once the count is checked (the activity log marks '
                     'it critical).'))
 
-    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'large_count_ack')
+    ack_fields = ('over_capacity_ack', 'size_mix_ack', 'large_count_ack', 'unusual_ack')
     field_order = ['batch', 'date', 'direction', 'count', 'reason', 'over_capacity_ack', 'size_mix_ack',
                    'large_count_ack']
 
@@ -881,7 +908,7 @@ class CountCorrectionForm(Acknowledged, OperationForm):
         return services.record_count_correction(
             user, unit=self.unit, batch=data['batch'], day=data['date'], count_delta=delta, reason=data['reason'],
             ack=data['over_capacity_ack'], size_mix_ack=data['size_mix_ack'], large_count_ack=data['large_count_ack'],
-            replaces=data['replaces'], token=data['token'], withdrawal_ack=data['withdrawal_ack'])
+            replaces=data['replaces'], answer=self.answer, token=data['token'], withdrawal_ack=data['withdrawal_ack'])
 
 
 class DeliveryForm(HandlingChecked, OperationForm):
@@ -910,7 +937,7 @@ class DeliveryForm(HandlingChecked, OperationForm):
             user, unit=self.unit, batch=data['batch'], day=data['date'], count=data['count'],
             destination=data['destination'], destination_site_number=data['destination_site_number'],
             measured_weight_kg=data['measured_weight_kg'], handling_ack=data['handling_ack'], notes=data['notes'],
-            replaces=data['replaces'], token=data['token'],
+            replaces=data['replaces'], answer=self.answer, token=data['token'],
             withdrawal_ack=data['withdrawal_ack'])
 
 

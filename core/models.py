@@ -416,6 +416,8 @@ FEED_PLAN_WARNING_DAYS = (0, 365)
 FEED_PLAN_ORDER_MARGIN_DAYS = (0, 365)
 # The store (inventory/read.py): how many days before a lot's expiry the overview lists it as expiring; a year at most.
 EXPIRY_WARNING_DAYS = (1, 366)
+UNUSUAL_LOSS_PERCENT = (1, 100)
+UNUSUAL_WEIGHT_PERCENT = (5, 1000)
 
 
 class PlatformSettings(AuditedModel):
@@ -513,6 +515,12 @@ class PlatformSettings(AuditedModel):
     expiry_warning_days = models.PositiveSmallIntegerField(
         _('Store: a lot is expiring this many days before its expiry date'), default=30,
         validators=[MinValueValidator(EXPIRY_WARNING_DAYS[0]), MaxValueValidator(EXPIRY_WARNING_DAYS[1])])
+    unusual_loss_percent = models.PositiveSmallIntegerField(
+        _('Ask about a loss or a recount above (% of the fish)'), default=10,
+        validators=[MinValueValidator(UNUSUAL_LOSS_PERCENT[0]), MaxValueValidator(UNUSUAL_LOSS_PERCENT[1])])
+    unusual_weight_percent = models.PositiveSmallIntegerField(
+        _('Ask about a weight this far from the estimate (%)'), default=50,
+        validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -568,7 +576,9 @@ class PlatformSettings(AuditedModel):
                                         ('feed_plan_default_days', FEED_PLAN_DEFAULT_DAYS),
                                         ('feed_plan_warning_days', FEED_PLAN_WARNING_DAYS),
                                         ('feed_plan_order_margin_days', FEED_PLAN_ORDER_MARGIN_DAYS),
-                                        ('expiry_warning_days', EXPIRY_WARNING_DAYS))],
+                                        ('expiry_warning_days', EXPIRY_WARNING_DAYS),
+                                        ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
+                                        ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT))],
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]

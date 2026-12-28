@@ -10,15 +10,13 @@ from core.models import AuditLog
 from ..models import StockOperation
 from ..stock import services
 from .helpers import role
-from .test_stock import STOCK_KEEPER, StockTestCase
+from .test_stock import STOCK_KEEPER
+from .test_stock_typed_wrong import MODAL, TypedWrongCase
 
-MODAL = {'X-Modal': '1'}
 
-
-class AtOnceCase(StockTestCase):
+class AtOnceCase(TypedWrongCase):
     def setUp(self):
         super().setUp()
-        self.batch = self.stock(count=1000, weight='100', days_ago=10)
         self.other = get_user_model().objects.create_user('kari', 'kari@example.com', 'x')
         self.other.groups.add(role('Stock keeper 2', *STOCK_KEEPER))
 

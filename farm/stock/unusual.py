@@ -1,0 +1,188 @@
+"""Figures that look typed wrong, asked about before a stock operation is written (audit STK-12; the field's list, point 6:
+"a zero too many, the wrong tank, yesterday's date"): THE one place that decides what is unusual. Asked, never refused: the
+book may be the wrong one. The person's answer is the fingerprint of the very questions they were shown, so a tick never
+answers a question that came up after it; what they went on past is kept word for word in the operation's log entry, which is
+then critical (services `_log`). A caller with no person at a page (a command, a test) has no answer and is asked nothing.
+
+Asked, in this order:
+- a dialog opened on an earlier day and still dated that day: a tablet left open overnight saves yesterday (STK-V7);
+- a loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
+  (core.platform.unusual_loss_percent); never one fish, nor exactly all of them: neither is a zero too many (STK-V3);
+- a sample of more fish than the unit holds (STK-12);
+- a weight further from the estimate of that day than the farm's limit (core.platform.unusual_weight_percent): a weighing,
+  each lot a grading weighed, the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the
+  small ones (STK-V2);
+- the same fish recorded already: the same kind, day, units, batch (a stocking's species) and numbers (STK-V4), with who
+  recorded it and when. A weighing recorded twice changes no figure and is not asked about.
+
+Fish a recount finds above the book have a question of their own, at the same share (services
+`_check_count_corrections`)."""
+import hashlib
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from django.utils import formats
+from django.utils.translation import gettext as _
+
+from core import audit, platform
+from core.templatetags.dates import site_clock
+
+from ..models import StockOperation
+from ..models.stock import AdjustmentReason, MovementKind, OperationKind
+from ..templatetags.stock import number
+from . import read
+
+LOSSES = (MovementKind.MORTALITY, MovementKind.CULL)
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What a person's dialog says with its save: the questions ticked (`ack`, their fingerprint; '' none) and the day it
+    was opened on, at the farm."""
+    ack: str = ''
+    opened: date | None = None
+
+
+def questions(kind, day, entries, answer, today, species=None):
+    """What looks typed wrong of an operation about to be written: a list of `() -> words`, each said in the language of
+    whoever reads it. Read before its rows are written: the book and the estimate are those without it. `species`: a
+    stocking's, whose batch is not there yet."""
+    found = []
+    if answer.opened is not None and day == answer.opened < today:
+        found.append(lambda: _('This was opened on %(opened)s and is still dated that day; today is %(today)s. Change the '
+                               'date if it happened today.') % {'opened': _day(day), 'today': _day(today)})
+    book = {}
+    for entry in entries:
+        key = _key(entry)
+        if entry.batch is not None and entry.count_delta <= 0 and key not in book:
+            book[key] = read.share_on(entry.unit.pk, entry.batch.pk, day).count
+    limit = platform.unusual_loss_percent()
+    for entry in entries:
+        if _is_loss(entry) and 1 < -entry.count_delta < book[_key(entry)] and (
+                -entry.count_delta * 100 > book[_key(entry)] * limit):
+            found.append(_loss(entry, day, book[_key(entry)], limit))
+    for entry in entries:
+        if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
+            found.append(_sample(entry, day, book[_key(entry)]))
+    found.extend(_weights(kind, day, entries))
+    found.extend(_twice(kind, day, entries, species))
+    return found
+
+
+def fingerprint(asked):
+    """What the tick of these questions carries; '' when nothing is asked."""
+    if not asked:
+        return ''
+    with audit.source_language():
+        words = '|'.join(say() for say in asked)
+    return hashlib.sha256(words.encode()).hexdigest()[:20]
+
+
+def _day(day):
+    return formats.date_format(day, 'DATE_FORMAT')
+
+
+def _key(entry):
+    return (entry.unit.pk, entry.batch.pk) if entry.batch is not None else None
+
+
+def _is_loss(entry):
+    return entry.count_delta < 0 and (entry.kind in LOSSES or (
+        entry.kind == MovementKind.ADJUSTMENT and entry.reason in (AdjustmentReason.ESCAPE,
+                                                                   AdjustmentReason.COUNT_CORRECTION)))
+
+
+def _loss(entry, day, book, limit):
+    return lambda: _('%(count)s fish is %(percent)s %% of the %(book)s fish of %(batch)s in %(unit)s on %(date)s (asked '
+                     'above %(limit)s %%). Check the number and the unit.') % {
+        'count': number(-entry.count_delta), 'percent': number(Decimal(-100 * entry.count_delta) / book),
+        'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code, 'date': _day(day), 'limit': limit}
+
+
+def _sample(entry, day, book):
+    return lambda: _('A sample of %(count)s fish is more than the %(book)s fish of %(batch)s in %(unit)s on %(date)s. '
+                     'Check the number of fish weighed and the unit.') % {
+        'count': number(entry.sample_count), 'book': number(book), 'batch': entry.batch.code, 'unit': entry.unit.code,
+        'date': _day(day)}
+
+
+def _entered(entry):
+    """The average weight in grams a line's figures say, or None."""
+    if entry.avg_weight_g is not None:
+        return entry.avg_weight_g
+    if entry.measured_weight_kg is not None and entry.count_delta:
+        return entry.measured_weight_kg * 1000 / -entry.count_delta
+    return None
+
+
+def _weights(kind, day, entries):
+    from ..feeding import read as feeding_read          # the feeding's walk reads the stock's fold
+    weighed = [entry for entry in entries if entry.batch is not None and _entered(entry) is not None]
+    if kind == OperationKind.INPUT or not weighed:
+        return []
+    limit = platform.unusual_weight_percent()
+    pairs = sorted({(entry.unit.pk, day) for entry in weighed}, key=str)
+    days = feeding_read.estimated([unit_id for unit_id, _date in pairs], pairs).days
+    found = []
+    for entry in weighed:
+        unit_day = days.get((entry.unit.pk, day))
+        expected = next((share.start_g for share in (unit_day.shares if unit_day else [])
+                         if share.batch_id == entry.batch.pk), None)
+        if not expected:
+            continue
+        percent = 100 * (_entered(entry) - expected) / expected
+        if percent > limit or (percent < -limit and entry.kind not in LOSSES):
+            found.append(_weight(entry, day, expected, percent, limit))
+    return found
+
+
+def _weight(entry, day, expected, percent, limit):
+    def say():
+        text = (_('An average of %(grams)s g is %(percent)s %% above the %(expected)s g estimated for %(batch)s in %(unit)s '
+                  'on %(date)s (asked above %(limit)s %%). Check the weight, the number of fish and the unit.')
+                if percent > 0 else
+                _('An average of %(grams)s g is %(percent)s %% below the %(expected)s g estimated for %(batch)s in %(unit)s '
+                  'on %(date)s (asked above %(limit)s %%). Check the weight, the number of fish and the unit.'))
+        return text % {'grams': number(_entered(entry), 1), 'percent': number(abs(percent)),
+                       'expected': number(expected, 1), 'batch': entry.batch.code, 'unit': entry.unit.code,
+                       'date': _day(day), 'limit': limit}
+    return say
+
+
+def _fish(lines, species):
+    """The fish of an operation's lines as compared: {(kind, unit, batch or a stocking's species, fish): how often}; an
+    escape is not a recount of as many fish."""
+    return Counter((line.kind, line.reason if line.kind == MovementKind.ADJUSTMENT else '', line.unit.pk,
+                    species.pk if species is not None else line.batch.pk, line.count_delta)
+                   for line in lines if line.reason != AdjustmentReason.UNACCOUNTED_LOSS)
+
+
+def _twice(kind, day, entries, species):
+    """The live operations that recorded the very same fish of that day."""
+    if not any(entry.count_delta for entry in entries):
+        return []
+    recorded = (StockOperation.objects.filter(kind=kind, date=day, movements__unit__in={entry.unit.pk for entry in entries})
+                .distinct().select_related('created_by').prefetch_related('movements__unit', 'movements__batch')
+                .order_by('created_at'))
+    found = []
+    for operation in recorded:
+        lines = list(operation.movements.all())
+        if species is not None and {line.batch.species_id for line in lines} != {species.pk}:
+            continue
+        if _fish(lines, species) == _fish(entries, species):
+            found.append(_again(operation, entries))
+    return found
+
+
+def _again(operation, entries):
+    units = ', '.join(dict.fromkeys(entry.unit.code for entry in entries))
+    fish = max(sum(entry.count_delta for entry in entries if entry.count_delta > 0),
+               -sum(entry.count_delta for entry in entries if entry.count_delta < 0))
+    site = entries[0].unit.production_department.site
+    return lambda: _('The same is recorded already: %(operation)s of %(date)s, %(count)s fish, %(units)s, by %(name)s '
+                     '%(moment)s. If these are the same fish, do not save this.') % {
+        'operation': operation.kind_label(), 'date': _day(operation.date), 'count': number(fish), 'units': units,
+        'name': operation.created_by.get_username() if operation.created_by else _('system'),
+        'moment': formats.date_format(site_clock(operation.created_at, site), 'DATETIME_FORMAT')}

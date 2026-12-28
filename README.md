@@ -661,8 +661,8 @@ death is added or taken away, no escape notice starts, and the monthly biomass r
 found missing as so many fish and kilos, fish found above the book as minus so many. Fish found were there all along, so
 the unit's status and a Closed site do not stop them (the coordinator's call of 2026-12-12), but they are asked about as
 an arrival is, above the max biomass or a size mix; a recount finds fish of a batch the unit holds that day, checked
-inside the write after its locks; one that finds more than a tenth of the book is asked again ("The count is right",
-REVIEW-1 of core-fixes-5, L2, as a day's feeding above 10 % is) and its log entry is critical. The write path takes a
+inside the write after its locks; one that finds more than the farm's share of the book (10 % until set otherwise, "Typed wrong?" on the
+platform settings) is asked again ("The count is right", REVIEW-1 of core-fixes-5, L2, as a day's feeding above 10 % is) and its log entry is critical. The write path takes a
 count adjustment only as an escape with its record or a count correction without one, refusing any other (`_check_adjustment`);
 `check_stock` takes a count correction without an escape record). A harvest shows the handling check (the medicine withdrawal and the fast) and a transfer, a grading and a
 delivery the fast alone (a medicine withdrawal is a meat withdrawal: it means nothing for live fish), and each asks for an
@@ -767,6 +767,17 @@ recount, a move dated before) that would leave fish the grading never weighed, o
 and the message names that grading or harvest, its day and what to do: void it first, then enter it again. The fold
 never makes a weight up: in a ledger that holds such a grading already, the fish it did not weigh keep the average the
 book had. `check_stock` names such an operation; it stops no other record of its fish.
+
+**Figures that look typed wrong are asked about** (audit STK-12, `farm/stock/unusual.py`: the one place that decides it): a
+loss (a mortality, a cull, an escape, fish a recount found missing) above the farm's share of the batch's fish in the unit
+(10 % until set otherwise; never one fish, nor exactly all of them), a sample of more fish than the unit holds, a weight
+further from that day's estimate than the farm's limit (50 %: a weighing, each lot of a grading, the kilos of a harvest or
+a delivery; dead fish only when heavier), the same fish recorded already by someone (the same kind, day, units, batch and
+numbers, with who and when; a stocking by its species), and a dialog opened on an earlier day and still dated that day.
+Nothing is refused: the box "The figures are right" appears with what was typed kept, its tick is the fingerprint of the
+questions shown (another figure asks again), and the operation's log entry keeps their words ("Unusual figures confirmed")
+as critical. A write with no person at a page (a command) is asked nothing. Two voids of one operation: the second says who
+voided it, when and why, and changes nothing.
 
 **A voided operation is entered again in its place** (audit STK-3; `farm/stock/again.py`). Operations have a day and no
 time: the fold reads a day's in the order they were entered. A correction, void and enter again, came last in its day
@@ -7059,6 +7070,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
   value the code held; plan/medicine-stock/SPEC.md 2.3): from how many days before its expiry the Storage overview lists
   a lot, a medicine's or a feed's, as expiring ("Expiring within 30 days"). `core.platform.expiry_warning_days()` is its
   one reader (`inventory/read.py` `overview`).
+- **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
+  another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
+  stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
 
 ## Roles and users
 

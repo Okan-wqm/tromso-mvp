@@ -184,9 +184,9 @@ VOLUME_FIELDS = ('shape', 'diameter', 'length', 'width', 'stated_volume_m3', 'de
 DEPTHS = ('depth', 'max_depth', 'max_submersion_depth')
 
 
-def deepest_of(measures):
-    """The greatest of the DEPTHS in `measures`, in m; None while none is given."""
-    return max((measures[name] for name in DEPTHS if measures[name] is not None), default=None)
+def deepest_of(*depths):
+    """The greatest of a unit's DEPTHS, in m; None while none is given."""
+    return max((depth for depth in depths if depth is not None), default=None)
 
 
 # The status machine, as the source has it (tank-status.policy.ts): from each status, the ones a unit
@@ -661,7 +661,7 @@ class Tank(CodedMixin, AuditedModel):
 
     def deepest(self):
         """How far down its water can be sampled, in m: the greatest of the depths it has; None while it has none."""
-        return deepest_of({name: getattr(self, name) for name in DEPTHS})
+        return deepest_of(self.depth, self.max_depth, self.max_submersion_depth)
 
     def _check_points(self, stored, errors):
         """A unit is not made shallower than an active depth point of it (FAC-7: saved, and the point could then not be
@@ -669,7 +669,7 @@ class Tank(CodedMixin, AuditedModel):
         deepest = self.deepest()
         if stored is None or deepest is None or 'depth' in errors:
             return
-        if deepest >= deepest_of(stored):
+        if deepest >= deepest_of(*(stored[name] for name in DEPTHS)):
             return
         points = list(self.sampling_points.filter(is_active=True, depth_m__gt=deepest).order_by('depth_m', 'name'))
         if points:

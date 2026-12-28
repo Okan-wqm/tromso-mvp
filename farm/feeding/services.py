@@ -69,6 +69,7 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         if unit.is_deleted:
             raise ValidationError({'unit': _('%(unit)s is deleted.') % {'unit': unit.code}})
         check_date(day, [unit])
+        _check_time(unit, day, time)
         feed = Feed.all_objects.get(pk=feed.pk)
         if feed.is_deleted or feed.status != Feed.Status.ACTIVE:
             raise ValidationError({'feed': _('%(feed)s is %(status)s: a new feeding takes an active feed.') % {
@@ -121,9 +122,18 @@ def record_feeding(user, *, unit, day, feed, amount_kg, time=None, meals=None, f
         return withdrawal.guarded(user, batch_ids, local_today(unit), write, seen=withdrawal_ack)
 
 
+def _check_time(unit, day, at):
+    """A feeding is entered once it is given: its time today is not later than now on the clock of the unit's site (8-G5: a
+    meal entered for 23:59 at noon counted as given, and the fish's fast from it). In the hour the clocks go back a time is
+    there twice: its first pass is asked, so a true feeding is never refused."""
+    if at is not None and on_clock_or_sooner(datetime.combine(day, at), zone_of(unit.production_department.site)
+                                             ) > timezone.now():
+        raise ValidationError({'time': _('The time cannot be in the future.')})
+
+
 def _high_rate(user, unit, day, target, book, ack):
     """Q-F5: whether the day's feedings of the target in the unit, the one just saved included (the unit is locked, so
-    two feedings of one day take turns; audit F-081), are above FEEDING_ACK_PERCENT of the biomass estimated at the start
+    two feedings of one day take turns; audit F-081), are above the platform owner's limit (%) of the biomass estimated at the start
     of the day (8-G2: the book does not grow between weighings), the estimate whose growth never goes above the ration
     (REVIEW-06-08 M5: read.threshold_of, as the system and of the fish at the start of the day); asked when they are and
     the person has not ticked it (`ack`). `book`: the target's fish of the day (fold.Day). The question's count of

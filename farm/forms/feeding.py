@@ -11,10 +11,10 @@ from core.crud import BoundedModelForm
 
 from ..feeding import read as feeding_read
 from ..feeding import services
-from ..models import Equipment, Feed, FeedingRecord
+from ..models import Batch, Equipment, Feed, FeedingRecord
 from ..models.feeding import FeedTarget, feeders_for
 from ..stock import read as stock_read
-from ..stock.dates import local_today
+from ..stock.dates import earliest, local_today
 from ..stock.services import GUARD
 from ..templatetags.feeding import amount
 from .stock import DATE, DECIMAL, NOTES, Acknowledged, ServiceErrors
@@ -30,6 +30,32 @@ def feed_label(feed):
 def suits(feed, species, weight_g):
     """Whether the feed's suitability rows say it suits fish of this species and average weight."""
     return any(row.species_id == species.pk and row.suits(weight_g) for row in feed.suitability.all())
+
+
+class DaysFish:
+    """The fish a feeding of `unit` on `day` is given to (farm.feeding.read.book_on: those there at the start of the day, or
+    at its end when there were none), each target's own: whose feed it is, which feeds suit them and how it is split are asked
+    of these, never of the fish there now (FED-4: yesterday's feeding of lumpfish culled today was stored as the salmon's).
+    The page asks `stock.read.day_shown` for the day first."""
+
+    def __init__(self, unit, day):
+        self.day, self.book = day, feeding_read.book_on(unit, day)
+        batches = (Batch.all_objects.select_related('species').in_bulk({*self.book.start, *self.book.end})
+                   if self.book.start or self.book.end else {})
+        self.of = {}                # target -> [(batch, its average weight in g)], heaviest first; only those with fish
+        for target in FeedTarget.values:
+            fish = self.book.of(target)
+            if fish.has_fish:
+                self.of[target] = [(batches[batch_id], grams / fish.fish[batch_id])
+                                   for batch_id, grams in sorted(fish.weights.items(), key=lambda item: -item[1])]
+
+    def species(self, target):
+        return self.of[target][0][0].species
+
+    def weight_g(self, target):
+        """Their average weight together (g)."""
+        fish = self.book.of(target)
+        return sum(fish.weights.values()) / sum(fish.fish.values())
 
 
 class FeedChoice(forms.ModelChoiceField):
@@ -79,33 +105,42 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         super().__init__(*args, instance=FeedingRecord(unit=unit), **kwargs)
         self.unit = unit
         # A new record: its own empty date would win over the field's. The unit's today while it holds fish; no day for
-        # a unit that is empty now (`stock` None: the feeding is of a day its fish were there, flow fault S-04).
-        self.initial['date'] = local_today(unit) if stock is not None else None
+        # a unit that is empty now (`stock` None: the feeding is of a day its fish were there, flow fault S-04). Entered
+        # again in a voided one's place (`initial`): on its day.
+        self.initial['date'] = (self.initial.get('date') if self.initial.get('replaces')
+                                else local_today(unit) if stock is not None else None)
         self.fields['token'].initial = uuid.uuid4()
         self.fields['feed'].queryset = Feed.objects.filter(status=Feed.Status.ACTIVE).prefetch_related('suitability')
-        self.fields['feed'].choices = self._feed_choices(stock)
+        self.fish, self.suiting, self.suiting_for = None, set(), {}
+        if not self.is_bound:                    # what was sent is read on the day it names (`clean_date`)
+            self._read_offered_day()
         self.fields['feeder'].queryset = feeders_for(unit).order_by('name')
-        if stock is not None and stock.cleaner:
-            # Cleaner fish beside the production fish (D-1): the person says whose feed it is, or leaves it to the feed.
-            self.fields['target'].choices = [('', _('As the feed suits')), *FeedTarget.choices]
-        else:
+        self._target = self.fields['target']
+        self._target.choices = [('', _('As the feed suits')), *FeedTarget.choices]
+        if not (any(share.cleaner for share in stock_read.offered(unit, stock, earliest(unit)))
+                or self.data.get(self.add_prefix('target'))):
+            # Cleaner fish in the unit now or on a day that may still be dated (D-1, FED-4): the person says whose feed it
+            # is, or leaves it to the day's fish and the feed. What was sent is never dropped: the service answers it.
             del self.fields['target']
 
-    def _feed_choices(self, stock):
-        """The active feeds; when the unit holds fish, those that suit their species and average weight
+    def _read_offered_day(self):
+        self.read_day(stock_read.day_shown([self.unit], self.initial['date'], FeedingRecord))
+
+    def read_day(self, day):
+        """Read the fish of `day` (DaysFish; None: no day yet, or one the person may not read) and put the feeds that suit
+        them first."""
+        self.fish = DaysFish(self.unit, day) if day is not None else None
+        self.fields['feed'].choices = self._feed_choices()
+
+    def _feed_choices(self):
+        """The active feeds; when the unit held fish on the day, those that suit their species and average weight
         first (of its production fish and of its cleaner fish), the others under "Other active feeds" (a choice
         among them is allowed: the page says so)."""
         feeds = list(self.fields['feed'].queryset)
-        self.suiting_for = {}       # target -> the feeds that suit those fish
-        self.species_for = {}       # target -> their species
-        for target in FeedTarget.values:
-            fish = stock.of(target) if stock is not None else None
-            if fish is not None and fish.batches:
-                self.species_for[target] = fish.batches[0].species
-                # A feed suits these fish when it suits any batch of them (several cleaner species may share a cage).
-                self.suiting_for[target] = {
-                    feed.pk for feed in feeds
-                    if any(suits(feed, share.batch.species, share.avg_weight_g) for share in fish.counted)}
+        # target -> the feeds that suit those fish: any batch of them (several cleaner species may share a cage)
+        self.suiting_for = {target: {feed.pk for feed in feeds if any(suits(feed, batch.species, weight_g)
+                                                                      for batch, weight_g in fish)}
+                            for target, fish in (self.fish.of if self.fish is not None else {}).items()}
         self.suiting = set().union(*self.suiting_for.values())
         choices = [('', '---------')]
         if not self.suiting:
@@ -122,24 +157,27 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
         day = self.cleaned_data['date']
         if stock_read.day_shown([self.unit], day, FeedingRecord) is None:
             raise ValidationError(GUARD)
+        self.read_day(day)
         return day
 
     def clean(self):
         cleaned = super().clean()
-        if 'target' not in self.fields:
-            cleaned['target'] = FeedTarget.PRODUCTION
-        elif not cleaned.get('target'):
-            # Left to the feed: the cleaner fish's when it suits them and not the production fish, the production
-            # fish's in the opposite case, and the cleaner fish's when the unit has no production fish (D-1). A feed
-            # that suits both or neither of them says nothing: the person is asked, never guessed for.
+        there = list(self.fish.of) if self.fish is not None else []
+        if self.fish is None:
+            self._read_offered_day()             # no day to read: shown again as it was offered
+        if not cleaned.get('target') and 'target' not in self.errors:
+            # Not said: the only fish there that day (D-1); of both, left to the feed: the cleaner fish's when it suits
+            # them and not the production fish, the production fish's in the opposite case. A feed that suits both or
+            # neither of them says nothing: the person is asked, never guessed for.
             feed = cleaned.get('feed')
             ours = feed is not None and feed.pk in self.suiting_for.get(FeedTarget.CLEANER_FISH, ())
             theirs = feed is not None and feed.pk in self.suiting_for.get(FeedTarget.PRODUCTION, ())
-            if FeedTarget.PRODUCTION not in self.species_for:
-                cleaned['target'] = FeedTarget.CLEANER_FISH
+            if len(there) < 2:
+                cleaned['target'] = there[0] if len(there) == 1 else FeedTarget.PRODUCTION
             elif ours != theirs:
                 cleaned['target'] = FeedTarget.CLEANER_FISH if ours else FeedTarget.PRODUCTION
             elif feed is not None and 'feed' not in self.errors:
+                self.fields.setdefault('target', self._target)
                 self.add_error('target', _('Say whom the feed is for: the production fish or the cleaner fish.'))
         # A feeding of a fast's first day without its time is the feeding service's refusal (fasting.time_needed),
         # shown on the time field (ServiceErrors), so every way in obeys it.
@@ -147,8 +185,10 @@ class FeedingForm(Acknowledged, ServiceErrors, BoundedModelForm):
 
     @property
     def fed_to(self):
-        """The fish the feeding is for, as entered (production fish until it is known)."""
-        return getattr(self, 'cleaned_data', {}).get('target') or FeedTarget.PRODUCTION
+        """The fish the feeding is for: as entered, or the only fish there that day (production fish until it is known)."""
+        there = list(self.fish.of) if self.fish is not None else []
+        return (getattr(self, 'cleaned_data', self.initial).get('target')
+                or (there[0] if len(there) == 1 else FeedTarget.PRODUCTION))
 
     def save(self, user):
         data = self.cleaned_data

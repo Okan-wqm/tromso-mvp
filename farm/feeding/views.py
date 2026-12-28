@@ -346,24 +346,22 @@ def choose_unit(request):
                for unit in units if unit.pk in stock or unit.pk in left]), pages.choose_props)
 
 
-def _split(unit, day, target=FeedTarget.PRODUCTION):
-    """The batches a feeding of `unit` on `day` for `target` would feed and their parts in %, when there are
-    several."""
-    book = read.book_on(unit, day).of(target)
-    weights = book.weights
-    if len(weights) < 2:
+def _split(fish, target):
+    """The batches a feeding of the form's day (forms.feeding.DaysFish; None: no day) for `target` would feed and their
+    parts in %, when there are several."""
+    if fish is None or len(fish.of.get(target, ())) < 2:
         return None
-    total = sum(weights.values())
-    batches = Batch.all_objects.in_bulk(weights)
-    return {'at_start': bool(book.start), 'day': day,
-            'parts': sorted(((batches[batch_id].code, 100 * part / total) for batch_id, part in weights.items()),
-                            key=lambda item: item[0])}
+    book = fish.book.of(target)
+    total = sum(book.weights.values())
+    return {'at_start': bool(book.start), 'day': fish.day,
+            'parts': sorted((batch.code, 100 * book.weights[batch.pk] / total) for batch, _weight in fish.of[target])}
 
 
-def _fasting(unit, day):
+def _fasting(unit, fish):
     """What the feeding dialog says of a fast on `day` (`fasting`), and whether the fish may still be fed then
     (`fasting_feeds`: the first day of a fast that starts inside it, before its start), when "A feeding can still be
     recorded." (a fasting day's) is not said beside "Feed until 12:00" (round 4 of core-fixes-2, N7)."""
+    day = fish.day if fish is not None else local_today(unit)
     stops = feeding_stops(unit, day)
     return {'fasting': fasting_on(unit, day),
             'fasting_feeds': stops is not None and elapsed.between(timezone.now(), stops) > timedelta(0)}
@@ -398,8 +396,8 @@ def record_feeding(request, pk):
                     # A feed among "Other active feeds" while some suit these fish: a notice, not a refusal.
                     messages.warning(request, _(
                         '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
-                        % {'feed': record.feed, 'species': form.species_for[record.target],
-                           'weight': grams(stock.of(record.target).avg_weight_g)})
+                        % {'feed': record.feed, 'species': form.fish.species(record.target),
+                           'weight': grams(form.fish.weight_g(record.target))})
                 # Fed after a planned fast of these fish began: recorded (a late, real entry must be), and how short it now
                 # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
                 broken = fast_broken(unit, record.date, read.fed_moment(record), record.target)
@@ -411,28 +409,27 @@ def record_feeding(request, pk):
                     messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '
                                                 'Treatments, or the fish’s withdrawal stays unknown.'))
                 return done(request, back)
-        day = form.cleaned_data.get('date') or local_today(unit)
         # Record meal refused: shown again with what it said of the meal, a stand-in's warning too (REVIEW-6 L-3)
         meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
         return dialogs.page(request, 'farm/feeding_form.html', {
-            **context, 'form': form, 'meal': meal, 'split': _split(unit, day, form.fed_to),
-            **_fasting(unit, day)}, refused=True)
-    form = FeedingForm(unit=unit, stock=stock)
+            **context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to),
+            **_fasting(unit, form.fish)}, refused=True)
     meal = next_meal(unit) if request.GET.get('meal') == 'next' else None
     replaced = _replaced(request, unit)
-    if replaced is not None:
-        # Enter again (the list's): the voided record's feeding, its place in the store's book kept on its day
-        form.initial.update({'replaces': replaced.pk, 'date': replaced.date, 'feed': replaced.feed_id,
-                             'amount_kg': replaced.amount_kg, 'meals': replaced.meals, 'time': replaced.time,
-                             'feeder': replaced.feeder_id, 'notes': replaced.notes, 'target': replaced.target})
+    # Enter again (the list's): the voided record's feeding, on its day and of its fish, its place in the store's book kept
+    # on its day
+    form = FeedingForm(unit=unit, stock=stock, initial={} if replaced is None else {
+        'replaces': replaced.pk, 'date': replaced.date, 'feed': replaced.feed_id, 'amount_kg': replaced.amount_kg,
+        'meals': replaced.meals, 'time': replaced.time, 'feeder': replaced.feeder_id, 'notes': replaced.notes,
+        'target': replaced.target})
     if meal is not None:
         # Record meal on the board: the next meal filled in; the feed only while it is active.
         feed = meal['feed']
         form.initial.update({'amount_kg': meal['amount_kg'], 'meals': meal['meals'], 'time': meal['time'],
                              **({'feed': feed.pk} if feed is not None and feed.status == Feed.Status.ACTIVE else {})})
     return dialogs.page(request, 'farm/feeding_form.html',
-                       {**context, 'form': form, 'meal': meal, 'split': _split(unit, local_today(unit)),
-                        **_fasting(unit, local_today(unit))})
+                       {**context, 'form': form, 'meal': meal, 'split': _split(form.fish, form.fed_to),
+                        **_fasting(unit, form.fish)})
 
 
 def _replaced(request, unit):

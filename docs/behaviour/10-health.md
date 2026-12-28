@@ -170,7 +170,8 @@ species; the salmon's assumed water temperature 4 °C; on 09.12 TT-01 at 11.0 °
 - **Degree-days over past days** (Tuesday 15.12, nothing measured since 09.12): 12 to 14.12 count at the salmon's
   assumed 4 °C (the cap, the coldest day measured before the gap, is 10.5): 12; the 157 left are projected at 10.5 from
   today, reached on 29.12: the bath's end slips to **harvest from about 30.12.2026**.
-- **The salmon's assumed temperature set to 30 °C** (4-G7: any species may take 0 to 40): a past day still counts at
+- **The salmon's assumed temperature set to 30 °C** (4-G7: any species may take 0 to 40, and a value above
+  its optimum is said after the save): a past day still counts at
   most at the cap, 10.5: 31.5, the 137.5 left reached on 28.12, **harvest from about 29.12** instead of 30.12. Fish
   held today would go sooner, so the species' form asks first; taken once its box carries what was shown.
 - **Both looks and three languages**: the Treatments list's "until about 28.12.2026 (harvest from about 29.12.2026)"

@@ -152,6 +152,19 @@ class Day:
         return self.of(FeedTarget.PRODUCTION)
 
     @property
+    def own(self):
+        """The target (FeedTarget) of the unit's own figures that day: the cleaner fish when it held no other fish, else the
+        production fish (D-1: cleaner fish alone in a unit are its production fish; projection.UnitDay.cleaner_alone)."""
+        held = {**self.start, **self.end}
+        return (FeedTarget.CLEANER_FISH if held and all(batch_id in self.cleaner for batch_id in held)
+                else FeedTarget.PRODUCTION)
+
+    def target_of(self, batch_id=None):
+        """The target of a handling of the unit that day, which names `batch_id` or none: the cleaner fish when the batch
+        named is one of them (lumpfish moved out of a cage of salmon), else the unit's own (`own`)."""
+        return FeedTarget.CLEANER_FISH if batch_id in self.cleaner else self.own
+
+    @property
     def weights(self):
         """What the day's feed is split by: the start, or the end when the unit was empty at the start."""
         return self.start or self.end

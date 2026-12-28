@@ -215,9 +215,11 @@ def _by_day(request):
         shares = unit_day.shares if unit_day else []
         if batch is not None and batch.pk not in {share.batch_id for share in shares} | set(unit_day.gone if unit_day else ()):
             continue
+        fed_kg, beside_kg = given.get((unit_id, day), 0), cleaner.get((unit_id, day), 0)
+        if unit_day is not None and unit_day.cleaner_alone:            # the unit's own fish: its given and its deviation
+            fed_kg, beside_kg = beside_kg, fed_kg
         rows.append({
-            'unit': by_id[unit_id], 'day': day, 'unit_day': unit_day, 'given_kg': given.get((unit_id, day), 0),
-            'cleaner_kg': cleaner.get((unit_id, day), 0),
+            'unit': by_id[unit_id], 'day': day, 'unit_day': unit_day, 'given_kg': fed_kg, 'cleaner_kg': beside_kg,
             # the first day of a fast that starts inside it: the fast and until when (review 3 of core-fixes-2, L2)
             'shares': [{'share': share, 'batch': batches[share.batch_id],
                         'why': share.end.why(batches[share.batch_id]),
@@ -272,7 +274,9 @@ def meal_board(request):
     chips = placements.of(stocked, request.user)
     projection = None
     if stocked:
-        projection = read.project([unit.pk for unit in stocked], [(unit.pk, today[unit.pk]) for unit in stocked])
+        # from the oldest measured point their fish run from: the very figures of every feeding since they came (FED-C2)
+        projection = read.project([unit.pk for unit in stocked], [(unit.pk, today[unit.pk]) for unit in stocked],
+                                  measured_from=True)
         # the size chip at the one estimate every threshold reads, computed as the system (REVIEW-1 of core-fixes-4, M4
         # and L11): the board's own walk when the person reads every row the system does (no part of the board prints
         # the estimate's sentence, so no person is named for its counts)
@@ -309,7 +313,7 @@ def next_meal(unit):
     dialog says of the meal's temperature (REVIEW-5 P5-1): each batch's source (`said`) and, for a stand-in, its
     warning (`stand_in`), as the meal board says them."""
     today = local_today(unit)
-    unit_day = read.project([unit.pk], [(unit.pk, today)]).days.get((unit.pk, today))
+    unit_day = read.project([unit.pk], [(unit.pk, today)], measured_from=True).days.get((unit.pk, today))
     if unit_day is None or unit_day.next_meal_kg is None:
         return None
     feeds = {share.end.band.feed for share in unit_day.production if share.next_meal_kg is not None}
@@ -396,12 +400,12 @@ def record_feeding(request, pk):
                         '%(feed)s is not listed as suitable for %(species)s at %(weight)s (Reference data › Feeds).')
                         % {'feed': record.feed, 'species': form.species_for[record.target],
                            'weight': grams(stock.of(record.target).avg_weight_g)})
-                # Fed after a planned fast began: recorded (a late, real entry must be), and how short it now is, from
-                # the fish's last feeding; a cleaner fish's feeding is not theirs (the handling check's rule, D-1)
-                broken = (fast_broken(unit, record.date, read.fed_moment(record))
-                          if record.target == FeedTarget.PRODUCTION else None)
+                # Fed after a planned fast of these fish began: recorded (a late, real entry must be), and how short it now
+                # is, from their last feeding; a cleaner fish's feeding is not the salmon's (the handling check's rule, D-1)
+                broken = fast_broken(unit, record.date, read.fed_moment(record), record.target)
                 if broken is not None:
-                    messages.warning(request, broken.broken_text(read.last_fed_at(unit, broken.on).moment))
+                    messages.warning(request, broken.broken_text(
+                        read.last_fed_at(unit, broken.on, batch=broken.item.batch).moment))
                 if record.feed.feed_type == Feed.Type.MEDICATED and not health_withdrawal.covered(record):
                     # Medicated feed holds the fish with an unknown withdrawal until its treatment is recorded.
                     messages.warning(request, _('No in-feed treatment covers this day: record it under Health › '

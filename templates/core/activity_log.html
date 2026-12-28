@@ -56,11 +56,13 @@
 
 {% include "core/_audit_entries.html" with entries=page.object_list show_record=True empty_text=_("No changes match these filters.") %}
 
-{% if page.paginator.num_pages > 1 %}
+{% if page.paginator.num_pages > 1 or before %}
 <nav class="pager" aria-label="{% trans "Pages" %}">
   {% if page.has_previous %}<a class="button button-ghost" href="?{{ query }}&page={{ page.previous_page_number }}">{% trans "Newer" %}</a>{% endif %}
-  <span>{% blocktrans trimmed with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktrans %}</span>
-  {% if page.has_next %}<a class="button button-ghost" href="?{{ query }}&page={{ page.next_page_number }}">{% trans "Older" %}</a>{% endif %}
+  {% if before %}<a class="button button-ghost" href="?{{ newest }}">{% trans "Newest" %}</a>
+  <span>{% blocktrans trimmed with moment=before.created_at|company_clock|date:"DATETIME_FORMAT" %}Entries older than {{ moment }}.{% endblocktrans %}</span>{% endif %}
+  <span>{% if page.paginator.more %}{% blocktrans trimmed with number=page.number %}Page {{ number }}. More than {{ most }} entries: choose the days to see fewer.{% endblocktrans %}{% else %}{% blocktrans trimmed with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktrans %}{% endif %}</span>
+  {% if page.has_next %}<a class="button button-ghost" href="?{{ query }}&page={{ page.next_page_number }}">{% trans "Older" %}</a>{% elif older %}<a class="button button-ghost" href="?{{ older }}">{% trans "Older" %}</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

@@ -1,5 +1,7 @@
+import html
 import io
 import re
+import uuid
 import warnings
 from datetime import datetime, timedelta, timezone as utc
 from unittest import mock
@@ -13,6 +15,7 @@ from django.core import mail
 from django.core.management import call_command
 from django.db import DatabaseError, connection, transaction
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -22,6 +25,7 @@ from farm.tests.helpers import site_data
 from . import access, audit, navigation
 from .crud import Resource
 from .audit import message
+from .dates import company_zone
 from .models import AuditedModel, AuditLog
 from core.testing import delete_confirmed
 
@@ -170,6 +174,82 @@ class AuditLogTests(TestCase):
         self.assertEqual(labels(**{'from': '02.03.2026', 'to': '02.03.2026'}), ['Night (NT)'])
         self.assertEqual(labels(**{'from': '01.03.2026', 'to': '01.03.2026'}), [])
         self.assertContains(self.client.get(url), '02.03.2026 00:30')
+
+
+class LongActivityLogTests(TestCase):
+    """A log kept for ten years is millions of entries: the page counts at most CountedPages.MOST of them (made three pages
+    here), says that there are more, and Older still leads to every entry."""
+    MOST = 150
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.reader = get_user_model().objects.create_user('leser', password='x')
+        cls.reader.user_permissions.add(Permission.objects.get(codename='view_auditlog'))
+        cls.url = reverse('core:activity_log')
+
+    def setUp(self):
+        self.client.force_login(self.reader)
+        limit = mock.patch('core.views.CountedPages.MOST', self.MOST)
+        limit.start()
+        self.addCleanup(limit.stop)
+
+    def write(self, number):
+        """`number` entries, seven written at one moment each time: a page may end between two of one moment."""
+        now = timezone.now()
+        for first in range(0, number, 7):
+            with mock.patch('django.utils.timezone.now', return_value=now - timedelta(minutes=first)):
+                AuditLog.objects.bulk_create(AuditLog(user_name='ali', action='update', entity_type='site', entity_id=str(n),
+                                                      entity_label=f'Site {n}') for n in range(first, min(first + 7, number)))
+
+    def older(self, page):
+        return re.findall(r'href="\?([^"]*)">Older<', page.content.decode())
+
+    def test_older_leads_through_every_entry_once_and_no_page_counts_more_than_the_most(self):
+        self.write(387)
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                seen, query, pages = [], f'ui={look}', 0
+                while query is not None:
+                    with CaptureQueriesContext(connection) as captured:
+                        page = self.client.get(f'{self.url}?{html.unescape(query)}')
+                    counts = [each['sql'] for each in captured if 'COUNT(' in each['sql'] and '"audit_log"' in each['sql']]
+                    self.assertEqual([f'LIMIT {self.MOST + 1}' in sql for sql in counts], [True])
+                    seen += [entry.entity_id for entry in page.context['page']]
+                    query, pages = next(iter(self.older(page)), None), pages + 1
+                self.assertEqual((len(seen), len({*seen}), pages), (387, 387, 8))
+
+    def test_the_page_says_that_there_are_more_and_what_it_goes_on_from(self):
+        self.write(151)
+        page = self.client.get(self.url)
+        self.assertContains(page, 'Page 1. More than 150 entries: choose the days to see fewer.')
+        last = self.client.get(self.url, {'page': 3, 'type': 'site'})
+        (older,) = self.older(last)
+        self.assertNotIn('page=', older)
+        self.assertIn('type=site', older)
+        rest = self.client.get(f'{self.url}?{html.unescape(older)}')
+        self.assertEqual(len(rest.context['page']), 1)
+        moment = last.context['page'][-1].created_at.astimezone(company_zone()).strftime('%d.%m.%Y %H:%M')
+        self.assertContains(rest, f'Entries older than {moment}.')
+        self.assertContains(rest, 'Page 1 of 1')
+        self.assertContains(rest, 'href="?type=site">Newest<')
+
+    def test_as_many_as_the_most_are_counted_exactly(self):
+        self.write(150)
+        self.assertContains(self.client.get(self.url), 'Page 1 of 3')
+        self.assertEqual(self.older(self.client.get(self.url, {'page': 3})), [])
+
+    def test_an_entry_that_is_none_to_go_on_from_is_no_filter(self):
+        self.write(3)
+        for value in ('', 'x', '0' * 36, str(uuid.uuid4())):
+            page = self.client.get(self.url, {'before': value})
+            self.assertEqual((len(page.context['page']), page.context['before']), (3, None), value)
+
+    def test_the_lists_name_each_person_and_record_type_of_the_log_once_in_order(self):
+        self.write(3)
+        AuditLog.objects.create(user_name='kari', action='create', entity_type='batch', entity_id='1', entity_label='B')
+        page = self.client.get(self.url, {'user': 'kari'})
+        self.assertEqual(page.context['users'], ['ali', 'kari'])
+        self.assertEqual([name for name, _shown in page.context['types']], ['batch', 'site'])
 
 
 def perms(*names):

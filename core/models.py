@@ -294,6 +294,8 @@ class AuditLog(models.Model):
         ordering = ['-created_at', '-id']
         indexes = [
             models.Index(fields=['entity_type', 'entity_id']),
+            # A person's entries, newest first, and who has written any (core.audit.values_told), without reading the whole log.
+            models.Index(fields=['user_name', '-created_at'], name='audit_log_person_idx'),
             # The few critical entries, newest first, without reading the whole log.
             models.Index(fields=['-created_at'], condition=models.Q(severity=AuditSeverity.CRITICAL),
                          name='audit_log_critical_idx'),

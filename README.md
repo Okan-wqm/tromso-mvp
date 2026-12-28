@@ -11,7 +11,10 @@ What works today:
   link that sets their password (see Email).
 - An activity log (`/activity/`): who created, changed or deleted which record, when, with the old
   and new value of every changed field. Rows are written in the same transaction as the change and a
-  database trigger refuses to update or delete them. Each record's form has a History tab, and its read page the
+  database trigger refuses to update or delete them. The page counts at most 10,000 of the entries the reader may see and says
+  "More than 10,000 entries" above that (a log of ten years is millions); *Older* on the last counted page goes on from the
+  entry it ended with, so every entry is still reached (`core.views.CountedPages`). Its lists of people and record types name
+  only what those entries hold (`core.audit.values_told`). Each record's form has a History tab, and its read page the
   same History (see Adding a tab: The read page). An entry where
   someone went on past a handling warning is marked critical.
 - Every page needs a signed-in user (`core.middleware.SignInRequiredMiddleware`: Django's `LoginRequiredMiddleware`, and a form sent after the session ended is said not saved) unless its view opts out.

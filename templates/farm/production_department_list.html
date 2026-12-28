@@ -29,7 +29,7 @@
       {% for department in objects %}
       <tr>
         <td>
-          {% if can_change %}<a class="row-title" href="{% url 'farm:productiondepartment_edit' department.pk %}" data-modal>{{ department.name }}</a>{% else %}<span class="row-title">{{ department.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title" href="{% url 'farm:productiondepartment_edit' department.pk %}" data-modal>{{ department.name }}</a>{% else %}<a class="row-title" href="{% url 'farm:productiondepartment_detail' department.pk %}" data-modal>{{ department.name }}</a>{% endif %}
           <span class="row-sub">{{ department.code }}</span>
         </td>
         <td>{{ department.get_type_display }}</td>

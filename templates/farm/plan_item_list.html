@@ -57,7 +57,7 @@
       {% for row in objects %}{% with item=row.item %}
       <tr{% if row.status == "cancelled" %} class="is-voided"{% endif %}>
         <td class="nowrap"><time datetime="{{ item.date|date:'Y-m-d' }}">{{ item.date|date:"DATE_FORMAT" }}</time>{% if item.time %}<span class="row-sub">{{ item.time|time:"TIME_FORMAT" }}</span>{% endif %}{% if item.slaughter_on %}<span class="row-sub">{% blocktrans trimmed with day=item.slaughter_on|date:"DATE_FORMAT" %}slaughter {{ day }}{% endblocktrans %}</span>{% endif %}</td>
-        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:handlingplanitem_edit' item.pk %}" data-modal>{{ item.get_kind_display }}</a>{% else %}<span class="row-title">{{ item.get_kind_display }}</span>{% endif %}</td>
+        <td>{% if can_change %}<a class="row-title" href="{% url 'farm:handlingplanitem_edit' item.pk %}" data-modal>{{ item.get_kind_display }}</a>{% else %}<a class="row-title" href="{% url 'farm:handlingplanitem_detail' item.pk %}" data-modal>{{ item.get_kind_display }}</a>{% endif %}</td>
         <td><span class="row-title">{{ item.unit.code }}</span><span class="row-sub nowrap">{{ item.unit.production_department.name }}{% if item.unit.production_department.site %} · {{ item.unit.production_department.site.name }}{% endif %}</span></td>
         <td class="nowrap">{{ item.batch.code }}<span class="row-sub">{{ item.batch.species.common_name }}</span></td>
         <td class="num">{% if item.planned_count %}{% blocktrans trimmed with fish=item.planned_count|fish %}{{ fish }} fish{% endblocktrans %}{% else %}—{% endif %}{% if item.planned_kg %}<span class="row-sub">{{ item.planned_kg|kilos }}</span>{% endif %}</td>

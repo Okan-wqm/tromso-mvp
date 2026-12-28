@@ -38,7 +38,7 @@
       <tr>
         <td class="depth-{% if system.depth > 5 %}5{% else %}{{ system.depth }}{% endif %}">
           {% if system.depth %}<span class="nested-mark" aria-hidden="true">↳</span>{% endif %}
-          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:system_edit' system.pk %}" data-modal>{{ system.name }}</a>{% else %}<span class="row-title row-title-inline">{{ system.name }}</span>{% endif %}
+          {% if can_change %}<a class="row-title row-title-inline" href="{% url 'farm:system_edit' system.pk %}" data-modal>{{ system.name }}</a>{% else %}<a class="row-title row-title-inline" href="{% url 'farm:system_detail' system.pk %}" data-modal>{{ system.name }}</a>{% endif %}
           <span class="row-sub">{{ system.code }}{% if system.parent %} · {% blocktrans with name=system.parent.name %}in {{ name }}{% endblocktrans %}{% endif %}</span>
         </td>
         <td>{{ system.get_type_display }}{% if system.water_flow_unstated %}<span class="row-sub text-warning">{% trans "Water flow not stated" %}</span>{% elif system.water_flow %}<span class="row-sub">{{ system.get_water_flow_display }}</span>{% endif %}</td>

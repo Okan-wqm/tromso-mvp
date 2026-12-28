@@ -357,9 +357,7 @@ class Map:
         """A tab as the place where something is done: its pages for the capability (read: its list, its read page
         and its form, which shows the record)."""
         names = {'create': ['create'], 'edit': ['edit'], 'delete': ['delete'], 'read': ['list', 'detail', 'edit']}
-        urls = [tab.url_name(action) for action in names[capability]
-                if action != 'detail' or tab.detail_template]
-        return self.url_paths('tab', f'{tab.plural} tab', urls)
+        return self.url_paths('tab', f'{tab.plural} tab', [tab.url_name(action) for action in names[capability]])
 
     def url_paths(self, how, label, names):
         return {'how': how, 'label': label, 'url_names': names, 'routes': [self.routes.by_name.get(n, '') for n in names]}
@@ -376,8 +374,7 @@ class Map:
                 paths['edit'].append(self.url_paths('tab', f'{name} tab', [tab.url_name('edit')]))
             if tab.allows('delete'):
                 paths['delete'].append(self.url_paths('tab', f'{name} tab', [tab.url_name('delete')]))
-            read = [tab.url_name('list')] + ([tab.url_name('detail')] if tab.detail_template else [])
-            paths['read'].append(self.url_paths('tab', f'{name} tab', read))
+            paths['read'].append(self.url_paths('tab', f'{name} tab', [tab.url_name('list'), tab.url_name('detail')]))
         for tab in Resource.registry:
             for rows in tab.row_lists:
                 if rows.formset.model is not model or not tab.allows('change'):
@@ -386,7 +383,7 @@ class Map:
                 saved = self.url_paths('rowlist', label, [tab.url_name(rows.key)])
                 for capability in ('create', 'edit', 'delete'):
                     paths[capability].append(saved)
-                paths['read'].append(self.url_paths('rowlist', label, [tab.url_name('edit')]))
+                paths['read'].append(self.url_paths('rowlist', label, [tab.url_name('detail'), tab.url_name('edit')]))
         for parent, link in m2m_links(model):
             for form in self.forms_with(parent, link.name):
                 label = f'field {link.name} of {form.__name__}'

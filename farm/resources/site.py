@@ -38,6 +38,8 @@ class SiteResource(Resource):
     row_lists = (SiteContacts,)
     # A person's address and number: private in the activity log like a contact's (ContactList.describe, F-059).
     private_fields = ('contact_email', 'contact_phone')
+    # Whom to call is what the page is opened for at night: first on it, for who may read the site (XCK-5).
+    read_private, read_first = private_fields, 'contact'
 
     @classmethod
     def next_panels(cls, view, form, obj, extra):

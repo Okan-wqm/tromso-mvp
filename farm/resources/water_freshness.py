@@ -37,7 +37,7 @@ class WaterFreshnessResource(Resource):
         return {
             'columns': [L.column('parameter', _('Parameter')), L.column('hours', _('Fresh for (hours)'), numeric=True)],
             'rows': [L.row(row.pk, {
-                'parameter': L.cell(row.get_parameter_display(), strong=True),
+                'parameter': L.title(view, context, row, row.get_parameter_display()),
                 'hours': L.cell(str(row.fresh_hours)),
             }, L.edit_delete(view, context, row, str(row))) for row in objects],
         }

@@ -11,7 +11,7 @@
     <tbody>
       {% for role in objects %}
       <tr>
-        <th scope="row">{% if can_change %}<a href="{% url 'core:group_edit' role.pk %}" data-modal>{{ role.name }}</a>{% else %}{{ role.name }}{% endif %}</th>
+        <th scope="row">{% if can_change %}<a href="{% url 'core:group_edit' role.pk %}" data-modal>{{ role.name }}</a>{% else %}<a href="{% url 'core:group_detail' role.pk %}" data-modal>{{ role.name }}</a>{% endif %}</th>
         <td class="num">{{ role.user_set.all|length }}</td>
         <td>{{ role.permissions.all|access_summary|default:_("Nothing yet") }}</td>
         <td class="row-actions">

@@ -11,7 +11,8 @@ What works today:
   link that sets their password (see Email).
 - An activity log (`/activity/`): who created, changed or deleted which record, when, with the old
   and new value of every changed field. Rows are written in the same transaction as the change and a
-  database trigger refuses to update or delete them. Each record's form has a History tab. An entry where
+  database trigger refuses to update or delete them. Each record's form has a History tab, and its read page the
+  same History (see Adding a tab: The read page). An entry where
   someone went on past a handling warning is marked critical.
 - Every page needs a signed-in user (`core.middleware.SignInRequiredMiddleware`: Django's `LoginRequiredMiddleware`, and a form sent after the session ended is said not saved) unless its view opts out.
 - Roles (`/roles/`) and users (`/users/`), managed by the platform admin only (see Roles and users).
@@ -7351,7 +7352,7 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
     that a value changed, and two equal digests mean "probably the same value"; whoever holds the key and the log can
     recover a short value (a phone number) by trying them all.
   - **The digest is stored, never shown.** `AuditLog.shown_changes` is the one place a stored value becomes text (the
-    activity log, and a record's History tab, which whoever may edit the record reads without the Activity log right),
+    activity log, and a record's History, which whoever may read the record reads without the Activity log right),
     and it never prints a digest: nobody types a guess, saves and compares it with a removed contact's. The database
     viewer masks `audit_log.changes` (`config/database.py`: cells, search, sort, filter and the CSV export), so the
     platform admin cannot either; a digest is read only with direct access to the database.
@@ -9048,6 +9049,23 @@ shows the current tab, the charts' text size):
   as the language writes them; three decimals after the separator would read as a thousands group. Masses are still
   recorded to the gram. **Things counted** (an item in units: doses, bottles) are shown as recorded, to their three
   decimals (`exact`): never rounded.
+
+### The read page
+
+Every tab has a read page (`<list>/<id>/view/`, `core.crud.DetailView`), in both looks, for whoever may read the tab:
+before it, a person with Read and without Edit saw what the list shows and nothing else (a site's night phone, a
+withdrawal's advice, a long note cut by the list). The list's title opens it for who may not edit (`core.listprops.opens`)
+and the form has "View" beside its buttons for who may. It is made from the tab's own form (`core/readable.py`), so a
+field a form gets is on it the same day and there is no second list of fields: the inner tabs are its parts, each field
+is its label and its stored value in the form's words, the row lists are tables, and the latest 20 changes stand below
+(`core.audit.about`, the seal's rules kept). An empty value is said ("–"), never left out. A private field
+(`private_fields`) says "Private text", as in the log, unless the tab names it in `read_private`: a site's and a
+supplier's contacts are there to be called, so their phone and e-mail are shown, as links that call and write. A tab
+says what else it needs: `read_first` (the part that stands first: a site's Contact), `read_words(obj)` (a value the form
+has no line for: a card template's layout) and `read_parts(request, obj)` (what the form does not show: a feeding
+protocol's table). An alarm's page shows its site's contacts by the same parts, to who may read the site. Six tabs with a
+read page of their own (documents, knowledge entries, reports, employees, leave requests, experiments) keep it.
+`core/tests_read_page.py` opens a record of every tab as a person with Read alone and requires every field of its form.
 
 ### Restoring
 

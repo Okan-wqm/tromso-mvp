@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.db.models import QuerySet
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
@@ -106,6 +107,39 @@ class SetupListsNextTests(FrozenClock, TestCase):
                 props = self.held(name, route, {'q': 'zz-no-such-record'}, 'en')
                 self.assertEqual(props['table']['rows'], [])
                 self.assertEqual(props['empty']['link']['href'], reverse(route))
+
+    def test_a_filter_nothing_matches_says_so_and_never_that_there_is_none_yet(self):
+        """FAC-9: a status no record has said "No units yet" with "Add unit". Both looks say what is true and lead back; with
+        no record at all it is "yet" whatever is chosen."""
+        from farm.models import SlaughterFacility
+        route = 'farm:slaughterfacility_list'
+        SlaughterFacility.objects.update(status='active')
+        said = {}
+        for language in ('en', 'nb', 'tr'):
+            with self.subTest(language=language):
+                props = self.held('setup-facilities', route, {'status': 'inactive'}, language)
+                self.assertEqual(props['table']['rows'], [])
+                self.assertEqual((props['empty']['link']['href'], props['empty']['add']), (reverse(route), None))
+                said[language] = props['empty']['title']
+        self.assertEqual(said['en'], 'No slaughter facilities match these filters')
+        old, _new = self.pages(route, {'status': 'inactive', 'q': 'zz-no-such-record'}, 'en')
+        self.assertIn('No slaughter facilities match “zz-no-such-record”', old)
+        SlaughterFacility.all_objects.update(is_deleted=True)
+        for query in ({}, {'status': 'inactive'}):
+            with self.subTest(query=query):
+                props = self.held('setup-facilities', route, query, 'en')
+                self.assertEqual(props['empty']['title'], 'No slaughter facilities yet')
+                self.assertTrue(props['empty']['add'])
+
+    def test_every_list_is_read_in_one_order_the_key_last(self):
+        """Rows that tie on a list's order (two rooms of one name on two sites) could come in another order on each page, one
+        twice and one never. The key ends every order, so there is one."""
+        for name, route in PAGES.items():
+            with self.subTest(page=name):
+                context = self.client.get(reverse(route), {'ui': 'classic'}).context
+                objects = context['page'].paginator.object_list if context['page'] else context['objects']
+                if isinstance(objects, QuerySet):
+                    self.assertEqual(objects.query.order_by[-1], 'pk')
 
     def test_sites_are_cards_and_water_limits_a_plate_per_species(self):
         _old, new = self.pages('farm:site_list', {}, 'en')

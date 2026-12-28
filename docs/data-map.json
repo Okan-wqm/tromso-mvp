@@ -3465,7 +3465,6 @@
         "alarms/tests/test_alarms.py",
         "alarms/tests/test_bounded_ammonia.py",
         "alarms/tests/test_clock.py",
-        "alarms/tests/test_clock_set_back.py",
         "alarms/tests/test_critical_stays.py",
         "alarms/tests/test_cross_review.py",
         "alarms/tests/test_deadman.py",
@@ -3962,7 +3961,9 @@
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
         "farm/tests/test_lice_reason.py",
+        "farm/tests/test_listed_disease.py",
         "farm/tests/test_loss_causes.py",
+        "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_opening_balance.py",
@@ -3982,11 +3983,16 @@
         "farm/tests/test_species.py",
         "farm/tests/test_species_size_limit.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_at_once.py",
+        "farm/tests/test_stock_entered_again.py",
+        "farm/tests/test_stock_unusual.py",
         "farm/tests/test_suppliers.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_paperwork.py",
+        "farm/tests/test_treatment_record.py",
         "farm/tests/test_treatment_source.py",
+        "farm/tests/test_unit_status_voided.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_freshness_asks.py",
         "farm/tests/test_water_points.py",
@@ -3999,6 +4005,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "farm/tests/test_withdrawal_rule_change.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "farm/tests/test_withdrawal_spread_matrix.py",
@@ -4009,6 +4016,7 @@
         "messaging/tests/test_services.py",
         "inventory/tests/test_delivery_acks.py",
         "inventory/tests/test_draws.py",
+        "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_pages.py",
         "inventory/tests/test_services.py",
@@ -5159,6 +5167,19 @@
           "why": ""
         },
         {
+          "name": "minimum_withdrawal_degree_days",
+          "field": "minimum_withdrawal_degree_days",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Records"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "clock_tolerance_seconds",
           "field": "clock_tolerance_seconds",
           "type": "integer",
@@ -5391,6 +5412,32 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "unusual_loss_percent",
+          "field": "unusual_loss_percent",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Typed wrong?"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "unusual_weight_percent",
+          "field": "unusual_weight_percent",
+          "type": "smallint",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "PlatformSettingsForm › Typed wrong?"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -5422,6 +5469,12 @@
         },
         {
           "name": "chk_platform_settings_unknown_withdrawal",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_minimum_withdrawal",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -5529,6 +5582,18 @@
           "conditional": false
         },
         {
+          "name": "chk_platform_settings_unusual_loss_percent",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_platform_settings_unusual_weight_percent",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_platform_settings_kept",
           "kind": "check",
           "fields": [],
@@ -5588,6 +5653,7 @@
             "correction_window_days": "Records",
             "second_approval_withdrawal": "Records",
             "unknown_withdrawal_days": "Records",
+            "minimum_withdrawal_degree_days": "Records",
             "clock_tolerance_seconds": "Clocks",
             "plan_horizon_days": "Plans",
             "ration_default_temperature_c": "Plans",
@@ -5606,6 +5672,8 @@
             "signin_wait_seconds": "Sign-in",
             "signin_wait_max_minutes": "Sign-in",
             "signin_log_days": "Sign-in",
+            "unusual_loss_percent": "Typed wrong?",
+            "unusual_weight_percent": "Typed wrong?",
             "version": ""
           }
         }
@@ -5643,10 +5711,12 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stale_temperature.py",
+        "farm/tests/test_stock_unusual.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_stock.py",
         "reports/tests/test_capped_estimate.py",
@@ -9491,6 +9561,25 @@
           "why": ""
         },
         {
+          "name": "medicine_before",
+          "field": "medicine_before",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "none",
+            "given",
+            "unknown"
+          ],
+          "link": null,
+          "on_form": [
+            "BatchDetailsForm",
+            "BatchInputForm",
+            "OpeningBalanceForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "input_date",
           "field": "input_date",
           "type": "date",
@@ -9574,6 +9663,12 @@
         },
         {
           "name": "chk_batches_origin_provenance",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_batches_medicine_before",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -9677,14 +9772,19 @@
           "why": ""
         }
       },
-      "note": "Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.",
+      "note": "Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given medicine before they came can be corrected afterwards.",
       "forms": [
         {
           "form": "BatchDetailsForm",
           "module": "farm.forms.stock",
           "fields": {
             "year_class": "",
-            "provenance": ""
+            "provenance": "",
+            "medicine_before": "",
+            "version": "",
+            "medicine_given": "",
+            "medicine_last_day": "",
+            "medicine_prescription": ""
           }
         },
         {
@@ -9699,13 +9799,19 @@
             "supplier_batch_ref": "",
             "strain": "",
             "year_class": "",
+            "medicine_before": "",
             "name": "",
             "input_date": "",
             "expected_harvest_date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "token": "",
             "count": "",
             "avg_weight_g": "",
+            "medicine_given": "",
+            "medicine_last_day": "",
+            "medicine_prescription": "",
             "over_capacity_ack": "",
             "size_mix_ack": ""
           }
@@ -9722,6 +9828,7 @@
             "supplier_batch_ref": "",
             "strain": "",
             "year_class": "",
+            "medicine_before": "",
             "name": "",
             "input_date": "",
             "expected_harvest_date": "",
@@ -9729,6 +9836,9 @@
             "token": "",
             "count": "",
             "avg_weight_g": "",
+            "medicine_given": "",
+            "medicine_last_day": "",
+            "medicine_prescription": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "day": "",
@@ -9761,7 +9871,9 @@
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_ledger_corrected.py",
         "farm/tests/test_lock_order.py",
+        "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_fast_maximum.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_opening_balance.py",
@@ -9770,6 +9882,7 @@
         "farm/tests/test_protocols.py",
         "farm/tests/test_size_mix.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_stock_dialogs_next.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_clocks.py",
@@ -9925,6 +10038,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "count": "",
             "measured_weight_kg": "",
             "destination": "",
@@ -12956,6 +13071,7 @@
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_cleaner_fish.py",
         "farm/tests/test_estimate_walk.py",
+        "farm/tests/test_estimated_density.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_fast_first_day.py",
         "farm/tests/test_fast_of_the_unit.py",
@@ -13701,6 +13817,7 @@
         "farm/tests/test_withdrawal_gate_coverage.py",
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "knowledge/tests/test_entries.py",
         "knowledge/tests/test_search.py",
         "messaging/tests/test_pages.py",
@@ -15133,6 +15250,19 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "emptied",
+          "field": "emptied",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "HarvestForm.everything"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -15224,6 +15354,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "count": "",
             "measured_weight_kg": "",
             "everything": "",
@@ -15908,7 +16040,10 @@
         "farm/tests/story_ch11_12.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_health_event_held.py",
+        "farm/tests/test_listed_disease.py",
         "farm/tests/test_overview_truth.py",
+        "farm/tests/test_treatment_event_choice.py",
         "reports/tests/test_at_once.py",
         "reports/tests/test_due.py",
         "reports/tests/test_labels.py",
@@ -15919,6 +16054,7 @@
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_crud_writes_sealed.py",
         "experiments/tests/test_guard_inputs_sealed.py",
+        "experiments/tests/test_listed_disease_sealed.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
@@ -16280,6 +16416,7 @@
         "farm/tests/story_ch09_10.py",
         "farm/tests/test_farm_dialogs_next.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_lice_weeks.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_oversee.py",
@@ -16356,6 +16493,22 @@
           "type": "smallint",
           "null": true,
           "choices": [],
+          "link": null,
+          "on_form": [
+            "MedicineWithdrawalForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "basis",
+          "field": "basis",
+          "type": "varchar(10)",
+          "null": false,
+          "choices": [
+            "label",
+            "vet"
+          ],
           "link": null,
           "on_form": [
             "MedicineWithdrawalForm"
@@ -16449,6 +16602,12 @@
           "kind": "check",
           "fields": [],
           "conditional": false
+        },
+        {
+          "name": "chk_medicine_withdrawals_basis",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
         }
       ],
       "screens": {
@@ -16527,6 +16686,7 @@
             "degree_days": "",
             "days": "",
             "safety_margin_pct": "",
+            "basis": "",
             "note": ""
           }
         },
@@ -16538,6 +16698,7 @@
             "degree_days": "",
             "days": "",
             "safety_margin_pct": "",
+            "basis": "",
             "note": ""
           }
         }
@@ -16561,9 +16722,11 @@
         "farm/tests/test_production_overview_next.py",
         "farm/tests/test_production_plans_reads.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
+        "farm/tests/test_withdrawal_floors.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_locks.py",
         "farm/tests/test_withdrawal_lots.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "inventory/tests/test_draw_locks.py"
       ]
     },
@@ -17038,6 +17201,7 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_health_pages_next.py",
+        "farm/tests/test_medicine_fixed.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_migration_withdrawals.py",
         "farm/tests/test_plan_days.py",
@@ -17046,6 +17210,7 @@
         "farm/tests/test_row_list_refused.py",
         "farm/tests/test_species.py",
         "farm/tests/test_treatment_draw_guards.py",
+        "farm/tests/test_treatment_record.py",
         "farm/tests/test_withdrawal_ceiling_said.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -17055,6 +17220,7 @@
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_draws.py",
         "inventory/tests/test_medicine_midnight.py",
+        "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py",
@@ -17187,6 +17353,7 @@
             "supplier_batch_ref": "",
             "strain": "",
             "year_class": "",
+            "medicine_before": "",
             "name": "",
             "input_date": "",
             "expected_harvest_date": "",
@@ -17194,6 +17361,9 @@
             "token": "",
             "count": "",
             "avg_weight_g": "",
+            "medicine_given": "",
+            "medicine_last_day": "",
+            "medicine_prescription": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
             "day": "",
@@ -20117,6 +20287,8 @@
         "farm/tests/test_fix_seed_size_mix.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_lice_page_filter.py",
+        "farm/tests/test_lice_weeks.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_altitude.py",
@@ -21321,6 +21493,7 @@
         "core/tests_workspaces.py",
         "farm/tests/helpers.py",
         "farm/tests/story_ch04_05.py",
+        "farm/tests/test_assumed_temperature.py",
         "farm/tests/test_cleaner_size_limit.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_e2e_ch04_05.py",
@@ -21344,6 +21517,7 @@
         "farm/tests/test_withdrawal_delivery_paths.py",
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_gate_coverage.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "farm/tests/test_withdrawal_whatif.py",
         "knowledge/tests/test_documents.py",
         "knowledge/tests/test_entries.py",
@@ -21586,6 +21760,37 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "status_before",
+          "field": "status_before",
+          "type": "varchar(20)",
+          "null": false,
+          "choices": [
+            "preparing",
+            "active",
+            "harvesting",
+            "cleaning",
+            "maintenance",
+            "fallow",
+            "quarantine",
+            "inactive"
+          ],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the status the operation moved its unit from, which a void puts back"
+        },
+        {
+          "name": "status_reason_before",
+          "field": "status_reason_before",
+          "type": "varchar(500)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "computed",
+          "why": "the reason of that status, put back with it"
         }
       ],
       "constraints": [
@@ -21663,6 +21868,12 @@
         },
         {
           "name": "chk_stock_movements_sample",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_movements_status_before",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -21822,6 +22033,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "reason": "",
             "over_capacity_ack": "",
             "size_mix_ack": ""
@@ -21843,6 +22056,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
             "size_mix_ack": ""
@@ -21866,6 +22081,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "count": "",
             "measured_weight_kg": "",
             "everything": "",
@@ -21884,6 +22101,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "count": "",
             "measured_weight_kg": "",
             "destination": "",
@@ -21955,6 +22174,7 @@
         "farm/tests/test_second_approval_said_first.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_typed_numbers.py",
+        "farm/tests/test_unit_status_voided.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_cleaner_fish.py",
         "farm/tests/test_withdrawal_gate.py",
@@ -22186,6 +22406,38 @@
           "why": ""
         },
         {
+          "name": "listed_disease_ack",
+          "field": "listed_disease_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm",
+            "GradingForm",
+            "HarvestForm",
+            "DeliveryForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "mattilsynet_permission",
+          "field": "mattilsynet_permission",
+          "type": "varchar(200)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm",
+            "GradingForm",
+            "HarvestForm",
+            "DeliveryForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
           "name": "health_event_id",
           "field": "health_event",
           "type": "uuid",
@@ -22215,6 +22467,32 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "replaces_id",
+          "field": "replaces",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "stock_operations",
+            "model": "farm.StockOperation",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
+        },
+        {
+          "name": "place",
+          "field": "place",
+          "type": "bigint",
+          "null": true,
+          "choices": [],
+          "link": null,
+          "on_form": [],
+          "how": "system",
+          "why": "not editable: set by the code"
         }
       ],
       "constraints": [
@@ -22243,7 +22521,25 @@
           "conditional": false
         },
         {
+          "name": "chk_stock_operations_listed_disease_ack",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_operations_mattilsynet_permission",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_stock_operations_health_event",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_stock_operations_place",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -22391,6 +22687,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "reason": "",
             "over_capacity_ack": "",
             "size_mix_ack": ""
@@ -22412,6 +22710,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
             "size_mix_ack": ""
@@ -22435,6 +22735,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "count": "",
             "measured_weight_kg": "",
             "everything": "",
@@ -22453,6 +22755,8 @@
             "batch": "",
             "date": "",
             "notes": "",
+            "listed_disease_ack": "",
+            "mattilsynet_permission": "",
             "count": "",
             "measured_weight_kg": "",
             "destination": "",
@@ -22538,6 +22842,9 @@
         "farm/tests/test_food_harvest_refused.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_ledger_corrected.py",
+        "farm/tests/test_listed_disease.py",
+        "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_feeding_acknowledgement.py",
         "farm/tests/test_migration_production_plan.py",
         "farm/tests/test_migration_purging.py",
@@ -22550,7 +22857,11 @@
         "farm/tests/test_size_mix.py",
         "farm/tests/test_size_mix_review.py",
         "farm/tests/test_stock.py",
+        "farm/tests/test_stock_at_once.py",
+        "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_stock_dialogs_next.py",
+        "farm/tests/test_stock_entered_again.py",
+        "farm/tests/test_stock_typed_wrong.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_combined.py",
         "farm/tests/test_withdrawal_delivery.py",
@@ -22564,6 +22875,7 @@
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_guard_inputs_sealed.py",
+        "experiments/tests/test_listed_disease_sealed.py",
         "experiments/tests/test_partial_shares.py",
         "experiments/tests/test_sealed_joins.py",
         "experiments/tests/world.py",
@@ -25036,7 +25348,9 @@
         "farm/tests/test_harvest.py",
         "farm/tests/test_harvest_pages_next.py",
         "farm/tests/test_health.py",
+        "farm/tests/test_health_event_held.py",
         "farm/tests/test_island_pages.py",
+        "farm/tests/test_ledger_corrected.py",
         "farm/tests/test_lock_order.py",
         "farm/tests/test_midnight_edges.py",
         "farm/tests/test_migration_fast_maximum.py",
@@ -25065,6 +25379,7 @@
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_tank_water_page.py",
         "farm/tests/test_tanks.py",
+        "farm/tests/test_unit_status_voided.py",
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water.py",
         "farm/tests/test_water_history_page.py",
@@ -26122,6 +26437,36 @@
               "routes": [
                 "/operations/health/treatments/new/"
               ]
+            },
+            {
+              "how": "m2m",
+              "label": "field units of TreatmentForm: farm.stock.views.stock_input",
+              "url_names": [
+                "farm:stock_input"
+              ],
+              "routes": [
+                "/operations/units/new-batch/"
+              ]
+            },
+            {
+              "how": "m2m",
+              "label": "field units of TreatmentForm: farm.stock.opening.opening_balance_create",
+              "url_names": [
+                "farm:opening_balance_create"
+              ],
+              "routes": [
+                "/administration/opening-balances/new/"
+              ]
+            },
+            {
+              "how": "m2m",
+              "label": "field units of TreatmentForm: farm.stock.views.batch_details",
+              "url_names": [
+                "farm:stock_batch"
+              ],
+              "routes": [
+                "/operations/units/batch/<uuid:pk>/"
+              ]
             }
           ],
           "why": ""
@@ -26509,6 +26854,21 @@
           "why": ""
         },
         {
+          "name": "before_batch_id",
+          "field": "before_batch",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "batches",
+            "model": "farm.Batch",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [],
+          "how": "system",
+          "why": "the batch whose stocking, opening balance or details said that it was given medicine before it came"
+        },
+        {
           "name": "medicine_source",
           "field": "medicine_source",
           "type": "varchar(20)",
@@ -26602,6 +26962,12 @@
         },
         {
           "name": "chk_treatments_reason",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_treatments_before_batch",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -26703,6 +27069,36 @@
               ],
               "routes": [
                 "/operations/health/treatments/new/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.stock_input",
+              "url_names": [
+                "farm:stock_input"
+              ],
+              "routes": [
+                "/operations/units/new-batch/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.opening.opening_balance_create",
+              "url_names": [
+                "farm:opening_balance_create"
+              ],
+              "routes": [
+                "/administration/opening-balances/new/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.views.batch_details",
+              "url_names": [
+                "farm:stock_batch"
+              ],
+              "routes": [
+                "/operations/units/batch/<uuid:pk>/"
               ]
             }
           ],
@@ -26827,9 +27223,12 @@
         "farm/tests/test_harvest_inside_withdrawal.py",
         "farm/tests/test_health.py",
         "farm/tests/test_loss_causes.py",
+        "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_treatment_source.py",
         "farm/tests/test_second_approval_said_first.py",
+        "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_treatment_paperwork.py",
+        "farm/tests/test_treatment_record.py",
         "farm/tests/test_treatment_source.py",
         "farm/tests/test_withdrawal_delivery_after.py",
         "farm/tests/test_withdrawal_gate.py",
@@ -26839,6 +27238,7 @@
         "inventory/tests/test_draw_pages.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
+        "inventory/tests/test_medicine_ordered_for.py",
         "reports/tests/test_lice.py",
         "experiments/tests/test_batch_survival_sealed.py",
         "experiments/tests/test_confidential.py",
@@ -28347,6 +28747,7 @@
         "farm/tests/test_degree_days_round3.py",
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_derived_fresh.py",
+        "farm/tests/test_fast_maximum.py",
         "farm/tests/test_harvest.py",
         "farm/tests/test_health.py",
         "farm/tests/test_migration_points.py",
@@ -29492,6 +29893,7 @@
         "core/tests_formpanels.py",
         "farm/tests/test_emptied_unit.py",
         "farm/tests/test_harvest_inside_withdrawal.py",
+        "farm/tests/test_medicine_before_arrival.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_withdrawal_ceiling.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -29500,6 +29902,7 @@
         "farm/tests/test_withdrawal_gate.py",
         "farm/tests/test_withdrawal_guard.py",
         "farm/tests/test_withdrawal_lots.py",
+        "farm/tests/test_withdrawal_minimum.py",
         "farm/tests/test_withdrawal_shared_unit.py",
         "experiments/tests/test_withdrawal_words_stored.py"
       ]
@@ -29709,6 +30112,7 @@
       "tests": [
         "farm/tests/test_degree_days_sources.py",
         "farm/tests/test_probe_day_catch_up.py",
+        "farm/tests/test_withdrawal_floors.py",
         "farm/tests/test_withdrawal_gate.py"
       ]
     },
@@ -33650,7 +34054,9 @@
             "quantity": "",
             "unit": "",
             "unit_cost": "",
-            "currency": ""
+            "currency": "",
+            "prescription_ref": "",
+            "ordered_for": ""
           }
         },
         {
@@ -33841,6 +34247,36 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "prescription_ref",
+          "field": "prescription_ref",
+          "type": "varchar(100)",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "ReceiptLineForm"
+          ],
+          "how": "form",
+          "why": ""
+        },
+        {
+          "name": "ordered_for_id",
+          "field": "ordered_for",
+          "type": "uuid",
+          "null": true,
+          "choices": [],
+          "link": {
+            "table": "sites",
+            "model": "farm.Site",
+            "on_delete": "PROTECT"
+          },
+          "on_form": [
+            "ReceiptLineForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -33864,6 +34300,12 @@
         },
         {
           "name": "chk_inventory_lines_cost",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_inventory_lines_ordered",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -33995,7 +34437,9 @@
             "quantity": "",
             "unit": "",
             "unit_cost": "",
-            "currency": ""
+            "currency": "",
+            "prescription_ref": "",
+            "ordered_for": ""
           }
         },
         {
@@ -34056,7 +34500,8 @@
             "replaces": "",
             "source": "",
             "quantity": "",
-            "destination": ""
+            "destination": "",
+            "medicine_ack": ""
           }
         },
         {
@@ -34093,6 +34538,7 @@
       "tests": [
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
+        "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_services.py",
         "inventory/tests/test_words.py"
@@ -34370,7 +34816,9 @@
             "quantity": "",
             "unit": "",
             "unit_cost": "",
-            "currency": ""
+            "currency": "",
+            "prescription_ref": "",
+            "ordered_for": ""
           }
         },
         {
@@ -34768,6 +35216,19 @@
           ],
           "how": "form",
           "why": ""
+        },
+        {
+          "name": "medicine_ack",
+          "field": "medicine_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm"
+          ],
+          "how": "form",
+          "why": ""
         }
       ],
       "constraints": [
@@ -34803,6 +35264,12 @@
         },
         {
           "name": "chk_inventory_operations_acks_on_receipt",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
+          "name": "chk_inventory_operations_medicine_ack",
           "kind": "check",
           "fields": [],
           "conditional": false
@@ -34986,7 +35453,8 @@
             "replaces": "",
             "source": "",
             "quantity": "",
-            "destination": ""
+            "destination": "",
+            "medicine_ack": ""
           }
         },
         {
@@ -35032,6 +35500,7 @@
         "inventory/tests/test_dialogs_next.py",
         "inventory/tests/test_draw_sealing.py",
         "inventory/tests/test_draws.py",
+        "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_place.py",
         "inventory/tests/test_overview.py",
@@ -35388,7 +35857,8 @@
             "side": "",
             "replaces": "",
             "source": "",
-            "quantity": ""
+            "quantity": "",
+            "medicine_ack": ""
           }
         }
       ],
@@ -35821,6 +36291,7 @@
         "inventory/tests/test_draw_locks.py",
         "inventory/tests/test_feed_plan.py",
         "inventory/tests/test_medicine_midnight.py",
+        "inventory/tests/test_medicine_ordered_for.py",
         "inventory/tests/test_medicine_stock.py",
         "inventory/tests/test_migration_medicine_items.py",
         "inventory/tests/test_migration_place.py",

@@ -69,8 +69,20 @@ def plan_batch_cells():
 
 
 def unknown_withdrawal_days():
-    """How many days after a course's last day a medicine withdrawal whose end is unknown holds fish."""
+    """How many days after a course's last day a medicine withdrawal whose end is unknown holds fish, at least."""
     return current().unknown_withdrawal_days
+
+
+def minimum_withdrawal_degree_days():
+    """The least degree-days a withdrawal holds that no product text gives: one the vet has set, and one whose end is
+    unknown (LAW-4; restkontrollforskriften § 9b: 500; 0: the farm has none)."""
+    return current().minimum_withdrawal_degree_days
+
+
+def unknown_withdrawal_rules():
+    """(the days, the degree-days) an unknown withdrawal end holds, whichever is later, in one read of the row."""
+    row = current()
+    return row.unknown_withdrawal_days, row.minimum_withdrawal_degree_days
 
 
 def plan_horizon_days():
@@ -112,6 +124,16 @@ def signin_wait():
 def signin_log_days():
     """For how many days the record of sign-ins is kept (core/signin.py)."""
     return current().signin_log_days
+
+
+def unusual_loss_percent():
+    """Above how many percent of a batch's fish in a unit a loss, or a recount, is asked about (farm/stock/unusual.py)."""
+    return current().unusual_loss_percent
+
+
+def unusual_weight_percent():
+    """How many percent from the estimate a weight entered is asked about (farm/stock/unusual.py)."""
+    return current().unusual_weight_percent
 
 
 def ration_default_temperature_c():

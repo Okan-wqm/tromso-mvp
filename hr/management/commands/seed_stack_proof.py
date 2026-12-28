@@ -83,7 +83,8 @@ class Command(StackProofCommand):
                 return unit
             today = local_today(unit)
             stock.record_input(by, species=species, input_stage='fry', origin='own_hatchery',
-                               day=today - timedelta(days=COURSE_DAYS + 5), lines=[(unit, 1000, Decimal('80'))])
+                               day=today - timedelta(days=COURSE_DAYS + 5), lines=[(unit, 1000, Decimal('80'))],
+                               medicine_before='none')
             medicine, _ = Medicine.objects.get_or_create(name='Stack bath', defaults={
                 'kind': 'lice', 'administration': 'bath', 'active_substance': 'azamethiphos',
                 'lice_report_code': 'AZAMETHIPHOS'})
@@ -91,7 +92,8 @@ class Command(StackProofCommand):
                 MedicineWithdrawal.objects.get_or_create(medicine=medicine, species=None,
                                                          defaults={'degree_days': 400})
             day = today - timedelta(days=COURSE_DAYS)
-            # from the farm's store, so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1)
+            # from the farm's store and prescribed, so its save asks nothing of its paperwork (plan/medicine-stock/SPEC.md 4.1)
             health.record_treatment(by, units=[unit], method='bath', reason='sea_lice', start_date=day, end_date=day,
-                                    medicine=medicine, medicine_source='store')
+                                    medicine=medicine, medicine_source='store', prescribed_by='Stack vet',
+                                    prescription_ref='RX-STACK')
         return unit

@@ -44,7 +44,7 @@ There is no export (5-G6). `manage.py check_inventory` checks the whole ledger f
   600 kg on its 600 not.
 - **Inactive:** takes no new stock (a delivery or a transfer into it is refused); what it holds still shows and can leave
   (inventory/models.py:69-70; inventory/services.py:296-300).
-- **Reorder levels:** one per feed per location, at most 100, saved as a list and logged on the location; below it the
+- **Reorder levels:** one per feed per location (a medicine has none: LAW-2, 5.6), at most 100, saved as a list and logged on the location; below it the
   overview says "low stock" (inventory/models.py:429-457; inventory/forms.py:86-126; inventory/resources.py:14-36;
   inventory/read.py:420-424). Walked: 1500 kg of the grower in the feed store, the log's words; 1500 on hand is not low,
   1490 is.
@@ -198,6 +198,11 @@ row) and reads the Storage page's menu word in English, Norwegian and Turkish (S
   A write leaving a hidden taking short is refused as "A taking for confidential work of … from …", never naming its
   kind or work (`_explain`). Enter again of a voided taking opens Take from the store for its treatment, or for the one
   recorded in its place once that is voided (`again_treatment`), within its confidential work, once.
+- **What it was ordered for** (LAW-2, 28.12.2026; inventory/ordered.py): a delivery's line keeps the prescription number
+  and the site it was ordered for (empty: its location's). Asked with a tick (`medicine_ack`), stored and logged as
+  critical, never refused: a taking of a lot ordered on another prescription or for another site, or left over from an
+  earlier treatment on another prescription, and a transfer to a site it was not ordered for. The Overview lists what is
+  left of a medicine once all its treatments are over, with Write off.
 - **Its lots need their number and expiry** (Q-S5; inventory/services.py `_check_lot`), on a delivery and on a count's
   found row. A label with a month only is entered as the month's last day, as the expiry field says (L5).
 - **It never leaves by an issue nor a return to the supplier** (SPEC D12): the dialogs do not offer its lots, the Stock

@@ -414,7 +414,7 @@ One time a condition held: a sensor rule's event (mirrored from sensors.AlarmEve
 - **read**: alarms.views.alarm_list (`/alarms/`); alarms.views.alarm_detail (`/alarms/<int:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Alarms › alarms
 - **constraints**: chk_alarms_source (check); chk_alarms_severity (check); chk_alarms_shape (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_matrix_notes.py` and 48 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_matrix_notes.py` and 47 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -473,7 +473,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 173 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 182 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -654,8 +654,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **how it works**: The platform owner's rules, read by core.platform only.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Administration › platform_settings
 - **forms**: `PlatformSettingsForm`
-- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_kept (check)
-- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 30 more
+- **constraints**: uq_platform_settings_singleton (unique: singleton); chk_platform_settings_singleton (check); chk_platform_settings_window (check); chk_platform_settings_clock_tolerance (check); chk_platform_settings_unknown_withdrawal (check); chk_platform_settings_minimum_withdrawal (check); chk_platform_settings_plan_horizon (check); chk_platform_settings_ration_temperature (check); chk_platform_settings_ration_temperature_age (check); chk_platform_settings_sensor_day_hours (check); chk_platform_settings_sensor_hold (check); chk_platform_settings_cap_days (check); chk_platform_settings_probe_tolerance (check); chk_platform_settings_plan_batch (check); chk_platform_settings_feed_plan_margin_days (check); chk_platform_settings_feed_plan_default_days (check); chk_platform_settings_feed_plan_warning_days (check); chk_platform_settings_feed_plan_order_margin_days (check); chk_platform_settings_expiry_warning_days (check); chk_platform_settings_signin_tries (check); chk_platform_settings_signin_wait_seconds (check); chk_platform_settings_signin_wait_max_minutes (check); chk_platform_settings_signin_log_days (check); chk_platform_settings_unusual_loss_percent (check); chk_platform_settings_unusual_weight_percent (check); chk_platform_settings_kept (check)
+- **tests that mention it**: `core/testing.py`, `core/tests_e2e_story.py`, `core/tests_kept_rows.py` and 32 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -672,6 +672,7 @@ The rules the platform owner (the customer the platform is given to) sets for th
 | correction_window_days | smallint |  |  | PlatformSettingsForm › Records |
 | second_approval_withdrawal | boolean |  |  | PlatformSettingsForm › Records |
 | unknown_withdrawal_days | smallint |  |  | PlatformSettingsForm › Records |
+| minimum_withdrawal_degree_days | smallint |  |  | PlatformSettingsForm › Records |
 | clock_tolerance_seconds | integer |  |  | PlatformSettingsForm › Clocks |
 | sensor_day_hours | smallint |  |  | PlatformSettingsForm › Degree-days |
 | sensor_hold_seconds | integer |  |  | PlatformSettingsForm › Degree-days |
@@ -690,6 +691,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
 | signin_wait_seconds | smallint |  |  | PlatformSettingsForm › Sign-in |
 | signin_wait_max_minutes | smallint |  |  | PlatformSettingsForm › Sign-in |
 | signin_log_days | smallint |  |  | PlatformSettingsForm › Sign-in |
+| unusual_loss_percent | smallint |  |  | PlatformSettingsForm › Typed wrong? |
+| unusual_weight_percent | smallint |  |  | PlatformSettingsForm › Typed wrong? |
 
 <a id="coreprofile"></a>
 ### core.Profile (`profiles`)
@@ -1036,11 +1039,11 @@ A group of fish that came in together: its identity and origin, no counts.
 - **edit**: farm.stock.views.batch_details (`/operations/units/batch/<uuid:pk>/`)
 - **delete**: farm.stock.views.void_operation (`/operations/units/void/<uuid:pk>/`)
 - **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
-- **how it works**: Voiding a stocking voids its batch. Only the year class and the provenance can be corrected afterwards.
+- **how it works**: Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given medicine before they came can be corrected afterwards.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › batches
 - **forms**: `BatchDetailsForm`, `BatchInputForm`, `OpeningBalanceForm`
-- **constraints**: uq_batches_code (unique: code); chk_batches_code (check); chk_batches_stage (check); chk_batches_origin (check); chk_batches_supplier (check); chk_batches_provenance (check); chk_batches_origin_provenance (check); chk_batches_year_class (check); chk_batches_harvest_after_input (check)
-- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_already.py` and 45 more
+- **constraints**: uq_batches_code (unique: code); chk_batches_code (check); chk_batches_stage (check); chk_batches_origin (check); chk_batches_supplier (check); chk_batches_provenance (check); chk_batches_origin_provenance (check); chk_batches_medicine_before (check); chk_batches_year_class (check); chk_batches_harvest_after_input (check)
+- **tests that mention it**: `core/test_datamap.py`, `core/test_world.py`, `core/tests_already.py` and 48 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1063,6 +1066,7 @@ A group of fish that came in together: its identity and origin, no counts.
 | provenance | varchar(12) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm |
 | year_class | smallint | yes |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm |
 | strain | varchar(100) |  |  | BatchInputForm, OpeningBalanceForm |
+| medicine_before | varchar(10) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm |
 | input_date | date |  |  | BatchInputForm, OpeningBalanceForm |
 | expected_harvest_date | date | yes |  | BatchInputForm, OpeningBalanceForm |
 | notes | varchar(2000) |  |  | BatchInputForm, OpeningBalanceForm |
@@ -1347,7 +1351,7 @@ Feed given to one unit on one day: the farm's feeding record.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › feeding_records
 - **forms**: `FeedingForm`
 - **constraints**: chk_feeding_records_amount (check); chk_feeding_records_target (check); chk_feeding_records_meals (check); chk_feeding_records_void_reason (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_workspaces.py` and 34 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_workspaces.py` and 35 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1387,7 +1391,7 @@ A feed the farm uses: its maker, what it is made for, its pellet and its analysi
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › feeds
 - **forms**: `FeedForm`
 - **constraints**: uq_feeds_code_live (unique: code); uq_feeds_name_live (unique: name); chk_feeds_code (check); chk_feeds_feed_type (check); chk_feeds_feed_form (check); chk_feeds_buoyancy (check); chk_feeds_status (check); chk_feeds_pellet_size (check); chk_feeds_protein_pct (check); chk_feeds_fat_pct (check); chk_feeds_nfe_pct (check); chk_feeds_fibre_pct (check); chk_feeds_ash_pct (check); chk_feeds_moisture_pct (check); chk_feeds_phosphorus_pct (check); chk_feeds_gross_energy_mj_kg (check); chk_feeds_digestible_energy_mj_kg (check); chk_feeds_fractions (check); chk_feeds_phosphorus_in_ash (check); chk_feeds_digestible_energy (check); chk_feeds_price (check); chk_feeds_price_currency (check); chk_feeds_lead_time (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 75 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_data_access.py`, `core/tests_erasure.py` and 76 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1550,6 +1554,7 @@ Where a harvest went: the slaughter facility (required) and, when someone else c
 | vessel | varchar(100) |  |  | HarvestForm |
 | purpose | varchar(12) |  |  | HarvestForm |
 | loss_reason | varchar(20) |  |  | HarvestForm |
+| emptied | boolean |  |  | HarvestForm.everything |
 
 <a id="farmhealthevent_units"></a>
 ### farm.HealthEvent_units (`health_event_units`)
@@ -1582,7 +1587,7 @@ A health observation, a vet or fish-health visit, a lab result or a rise in mort
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › health_events
 - **forms**: `HealthEventForm`
 - **constraints**: chk_health_events_kind (check); chk_health_events_signs (check); chk_health_events_diagnosis (check); chk_health_events_confirmation (check); chk_health_events_closed_on (check); chk_health_events_void_reason (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 23 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_data_access.py` and 27 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1623,7 +1628,7 @@ A sea-lice count in one unit (a cage) on one day, as lakselusforskriften's Vedle
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › lice_counts
 - **forms**: `LiceCountForm`
 - **constraints**: uq_lice_counts_unit_day (unique: unit, date); chk_lice_counts_fish (check); chk_lice_counts_lice (check); chk_lice_counts_void_reason (check)
-- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 10 more
+- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 11 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1656,8 +1661,8 @@ A medicine's withdrawal for one species, or for every species without a row of i
 - **read**: Withdrawal list on the medicines tab (`/medicines/<uuid:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › medicine_withdrawals
 - **forms**: `MedicineWithdrawalForm`, `MedicineWithdrawalForm`
-- **constraints**: uq_medicine_withdrawals_species (unique: medicine, species); chk_medicine_withdrawals_value (check); chk_medicine_withdrawals_degree_days (check); chk_medicine_withdrawals_days (check); chk_medicine_withdrawals_margin (check)
-- **tests that mention it**: `core/test_languages.py`, `farm/tests/story_ch09_10.py`, `farm/tests/test_health.py` and 8 more
+- **constraints**: uq_medicine_withdrawals_species (unique: medicine, species); chk_medicine_withdrawals_value (check); chk_medicine_withdrawals_degree_days (check); chk_medicine_withdrawals_days (check); chk_medicine_withdrawals_margin (check); chk_medicine_withdrawals_basis (check)
+- **tests that mention it**: `core/test_languages.py`, `farm/tests/story_ch09_10.py`, `farm/tests/test_health.py` and 10 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1666,6 +1671,7 @@ A medicine's withdrawal for one species, or for every species without a row of i
 | species_id | uuid | yes | species (PROTECT) | MedicineWithdrawalForm |
 | degree_days | numeric(7, 1) | yes |  | MedicineWithdrawalForm |
 | days | smallint | yes |  | MedicineWithdrawalForm |
+| basis | varchar(10) |  |  | MedicineWithdrawalForm |
 | safety_margin_pct | numeric(5, 1) |  |  | MedicineWithdrawalForm |
 | note | varchar(300) |  |  | MedicineWithdrawalForm |
 | created_at | timestamp with time zone |  |  | system: author, time, version or delete mark |
@@ -1683,7 +1689,7 @@ A medicine or vaccine the farm uses.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › medicines
 - **forms**: `MedicineForm`
 - **constraints**: uq_medicines_name_live (unique: name); chk_medicines_kind (check); chk_medicines_administration (check); chk_medicines_status (check); chk_medicines_lice_report_code (check); chk_medicines_strength (check); chk_medicines_strength_positive (check); chk_medicines_strength_unit (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_workspaces.py` and 31 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_workspaces.py` and 34 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -1968,7 +1974,7 @@ A physical facility (locality).
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › sites
 - **forms**: `SiteForm`
 - **constraints**: uq_sites_code_live (unique: code); uq_sites_name_live (unique: name); uq_sites_lokalitetsnummer_live (unique: lokalitetsnummer); chk_sites_lokalitetsnummer_range (check); chk_sites_organisation_number (check); chk_sites_production_form (check); chk_sites_latitude_range (check); chk_sites_longitude_range (check); chk_sites_altitude_range (check); chk_sites_coordinates_paired (check); chk_sites_sea_cage_location (check); chk_sites_timezone_given (check); chk_sites_lice_area (check)
-- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 138 more
+- **tests that mention it**: `core/test_catalogs.py`, `core/test_codes.py`, `core/test_database.py` and 140 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2081,7 +2087,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_rev.py` and 40 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_rev.py` and 42 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2123,8 +2129,8 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 - **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › stock_movements
 - **forms**: `MortalityForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`
-- **constraints**: chk_stock_movements_kind (check); chk_stock_movements_sign (check); chk_stock_movements_weight_positive (check); chk_stock_movements_weight_required (check); chk_stock_movements_weight_inherited (check); chk_stock_movements_pair (check); chk_stock_movements_measured (check); chk_stock_movements_reason (check); chk_stock_movements_escape_removes (check); chk_stock_movements_size_class (check); chk_stock_movements_harvest_weighed (check); chk_stock_movements_weight_source (check); chk_stock_movements_sample (check); uq_stock_movements_line (unique: operation, unit, batch, kind, pair)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_rev.py`, `farm/tests/test_cleaner_fish.py` and 27 more
+- **constraints**: chk_stock_movements_kind (check); chk_stock_movements_sign (check); chk_stock_movements_weight_positive (check); chk_stock_movements_weight_required (check); chk_stock_movements_weight_inherited (check); chk_stock_movements_pair (check); chk_stock_movements_measured (check); chk_stock_movements_reason (check); chk_stock_movements_escape_removes (check); chk_stock_movements_size_class (check); chk_stock_movements_harvest_weighed (check); chk_stock_movements_weight_source (check); chk_stock_movements_sample (check); chk_stock_movements_status_before (check); uq_stock_movements_line (unique: operation, unit, batch, kind, pair)
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_rev.py`, `farm/tests/test_cleaner_fish.py` and 28 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2142,6 +2148,8 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 | sample_count | integer | yes |  | WeighingForm |
 | sample_weight_kg | numeric(12, 4) | yes |  | WeighingForm |
 | weight_source_id | uuid | yes | weight_sources (PROTECT) | WeighingForm |
+| status_before | varchar(20) |  |  | computed: the status the operation moved its unit from, which a void puts back |
+| status_reason_before | varchar(500) |  |  | computed: the reason of that status, put back with it |
 
 <a id="farmstockoperation"></a>
 ### farm.StockOperation (`stock_operations`)
@@ -2154,8 +2162,8 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 - **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › stock_operations
 - **forms**: `MortalityForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`, `StockVoidForm`
-- **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_health_event (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 47 more
+- **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_listed_disease_ack (check); chk_stock_operations_mattilsynet_permission (check); chk_stock_operations_health_event (check); chk_stock_operations_place (check)
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 55 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2173,8 +2181,12 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 | notes | varchar(2000) |  |  | MortalityForm, CullForm, WeighingForm, TransferForm, GradingForm, HarvestForm, DeliveryForm, EscapeForm |
 | over_capacity_ack | boolean |  |  | TransferForm, GradingForm, CountCorrectionForm, StockVoidForm |
 | size_mix_ack | boolean |  |  | TransferForm, GradingForm, CountCorrectionForm, StockVoidForm |
+| listed_disease_ack | boolean |  |  | TransferForm, GradingForm, HarvestForm, DeliveryForm |
+| mattilsynet_permission | varchar(200) |  |  | TransferForm, GradingForm, HarvestForm, DeliveryForm |
 | health_event_id | uuid | yes | health_events (PROTECT) | MortalityForm, CullForm |
 | void_reason | varchar(500) |  |  | StockVoidForm.reason |
+| replaces_id | uuid | yes | stock_operations (PROTECT) | system: not editable: set by the code |
+| place | bigint | yes |  | system: not editable: set by the code |
 
 <a id="farmsuppliercontact"></a>
 ### farm.SupplierContact (`supplier_contacts`)
@@ -2310,7 +2322,7 @@ A unit fish are held in: a tank, a pond or a cage.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 122 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 125 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2453,7 +2465,7 @@ The water temperature over the fish's weight for one species: its points (Temper
 
 Which units each treatment was given in.
 
-- **create**: field units of TreatmentForm: farm.health.views.record_treatment (`/operations/health/treatments/new/`)
+- **create**: field units of TreatmentForm: farm.health.views.record_treatment (`/operations/health/treatments/new/`); field units of TreatmentForm: farm.stock.views.stock_input (`/operations/units/new-batch/`); field units of TreatmentForm: farm.stock.opening.opening_balance_create (`/administration/opening-balances/new/`); field units of TreatmentForm: farm.stock.views.batch_details (`/operations/units/batch/<uuid:pk>/`)
 - **edit**: none, by design: the units are chosen when the treatment is recorded; only its last day can be changed
 - **delete**: none, by design: the rows stay with the treatment, voided with it
 - **read**: farm.health.views.treatments (`/operations/health/treatments/`)
@@ -2472,15 +2484,15 @@ Which units each treatment was given in.
 
 One course given to the fish of one or more units of a site: a bath, a medicated feed, an injection (a vaccination is a treatment with a vaccine), or a treatment without a medicine (thermal, mechanical, freshwater).
 
-- **create**: farm.health.views.record_treatment (`/operations/health/treatments/new/`)
+- **create**: farm.health.views.record_treatment (`/operations/health/treatments/new/`); farm.stock.views.stock_input (`/operations/units/new-batch/`); farm.stock.opening.opening_balance_create (`/administration/opening-balances/new/`); farm.stock.views.batch_details (`/operations/units/batch/<uuid:pk>/`)
 - **edit**: farm.health.views.change_last_day (`/operations/health/treatments/<uuid:pk>/last-day/`)
 - **delete**: farm.health.views.void_treatment (`/operations/health/treatments/<uuid:pk>/void/`)
 - **read**: farm.health.views.treatments (`/operations/health/treatments/`); farm.stock.views.production_units (`/operations/units/`)
 - **how it works**: Only the last day of a course can be changed; anything else is a void and a new treatment.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › treatments
 - **forms**: `TreatmentForm`, `LastDayForm`
-- **constraints**: chk_treatments_method (check); chk_treatments_reason (check); chk_treatments_medicine (check); chk_treatments_dates (check); chk_treatments_dose (check); chk_treatments_amount (check); chk_treatments_dose_unit (check); chk_treatments_amount_unit (check); chk_treatments_bath_minutes (check); chk_treatments_dose_positive (check); chk_treatments_amount_positive (check); chk_treatments_source (check); chk_treatments_medicated_feed_source (check); chk_treatments_outside_fields (check); chk_treatments_store_amount (check); chk_treatments_void_reason (check)
-- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 30 more
+- **constraints**: chk_treatments_method (check); chk_treatments_reason (check); chk_treatments_before_batch (check); chk_treatments_medicine (check); chk_treatments_dates (check); chk_treatments_dose (check); chk_treatments_amount (check); chk_treatments_dose_unit (check); chk_treatments_amount_unit (check); chk_treatments_bath_minutes (check); chk_treatments_dose_positive (check); chk_treatments_amount_positive (check); chk_treatments_source (check); chk_treatments_medicated_feed_source (check); chk_treatments_outside_fields (check); chk_treatments_store_amount (check); chk_treatments_void_reason (check)
+- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 34 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2507,6 +2519,7 @@ One course given to the fish of one or more units of a site: a bath, a medicated
 | prescription_ref | varchar(100) |  |  | TreatmentForm |
 | vet_id | uuid | yes | suppliers (PROTECT) | TreatmentForm |
 | health_event_id | uuid | yes | health_events (PROTECT) | TreatmentForm |
+| before_batch_id | uuid | yes | batches (PROTECT) | system: the batch whose stocking, opening balance or details said that it was given medicine before it came |
 | medicine_source | varchar(20) |  |  | TreatmentForm |
 | outside_supplier_id | uuid | yes | suppliers (PROTECT) | TreatmentForm |
 | outside_lots | varchar(200) |  |  | TreatmentForm |
@@ -2588,7 +2601,7 @@ A water sample: what a person measured at one sampling point (a place on a unit,
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › water_measurements
 - **forms**: `WaterSampleForm`, `RoundForm`, `RoundRowForm`, `SampleVoidForm`
 - **constraints**: chk_water_measurements_any_value (check); chk_water_measurements_source (check); chk_water_measurements_void_reason (check); chk_water_measurements_temperature_c (check); chk_water_measurements_oxygen_mg_l (check); chk_water_measurements_oxygen_saturation_pct (check); chk_water_measurements_ph (check); chk_water_measurements_alkalinity_mg_l (check); chk_water_measurements_hardness_mg_l (check); chk_water_measurements_co2_mg_l (check); chk_water_measurements_tan_mg_l (check); chk_water_measurements_nitrite_n_mg_l (check); chk_water_measurements_nitrate_n_mg_l (check); chk_water_measurements_tgp_pct (check); chk_water_measurements_salinity_ppt (check); chk_water_measurements_conductivity_25_us_cm (check); chk_water_measurements_turbidity_ntu (check); chk_water_measurements_phosphate_p_mg_l (check); chk_water_measurements_ph_scale (check); chk_water_measurements_phosphate_unit (check); chk_water_measurements_oxygen_basis_temperature (check); chk_water_measurements_oxygen_basis_salinity (check)
-- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 40 more
+- **tests that mention it**: `core/test_languages.py`, `core/tests_data_access.py`, `core/tests_entry_key.py` and 41 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2712,7 +2725,7 @@ One warning a person went on past when a write changed a medicine withdrawal (th
 - **how it works**: One row for each warning of the withdrawal guard (farm.health.withdrawal.guarded) the person went on past: a harvest or a live delivery already recorded brought inside a withdrawal, fish held today freed by the write, or fish held again by a longer ceiling.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › withdrawal_acknowledgements (never shown: reason)
 - **constraints**: chk_withdrawal_acknowledgements_warning (check); chk_withdrawal_acknowledgements_harvest (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_formpanels.py`, `farm/tests/test_emptied_unit.py` and 11 more
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_formpanels.py`, `farm/tests/test_emptied_unit.py` and 13 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -2742,7 +2755,7 @@ A day before which one batch's withdrawal from one treatment does NOT end, whate
 - **how it works**: A day before which one batch's withdrawal from one treatment does not end, whatever the days add up to: a recorded decision, not a stored end.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › withdrawal_floors
 - **constraints**: chk_withdrawal_floors_origin (check); chk_withdrawal_floors_reason (check); chk_withdrawal_floors_lift (check)
-- **tests that mention it**: `farm/tests/test_degree_days_sources.py`, `farm/tests/test_probe_day_catch_up.py`, `farm/tests/test_withdrawal_gate.py`
+- **tests that mention it**: `farm/tests/test_degree_days_sources.py`, `farm/tests/test_probe_day_catch_up.py`, `farm/tests/test_withdrawal_floors.py` and 1 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3131,8 +3144,8 @@ A line of the store's ledger: a quantity of one lot into (+) or out of (−) one
 - **read**: inventory.views.storage (`/operations/storage/`); inventory.views.item_page (`/operations/storage/items/<uuid:pk>/`); inventory.views.lot_page (`/operations/storage/lots/<uuid:pk>/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Storage › inventory_lines
 - **forms**: `ReceiptLineForm`, `IssueForm`, `WriteOffForm`, `ReturnForm`, `TransferForm`, `CountLineForm`, `FoundLotForm`
-- **constraints**: chk_inventory_lines_kind (check); chk_inventory_lines_sign (check); chk_inventory_lines_pair (check); chk_inventory_lines_cost (check); uq_inventory_lines_line (unique: operation, lot, location, kind, pair)
-- **tests that mention it**: `inventory/tests/test_draw_sealing.py`, `inventory/tests/test_draws.py`, `inventory/tests/test_medicine_stock.py` and 2 more
+- **constraints**: chk_inventory_lines_kind (check); chk_inventory_lines_sign (check); chk_inventory_lines_pair (check); chk_inventory_lines_cost (check); chk_inventory_lines_ordered (check); uq_inventory_lines_line (unique: operation, lot, location, kind, pair)
+- **tests that mention it**: `inventory/tests/test_draw_sealing.py`, `inventory/tests/test_draws.py`, `inventory/tests/test_medicine_ordered_for.py` and 3 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3145,6 +3158,8 @@ A line of the store's ledger: a quantity of one lot into (+) or out of (−) one
 | pair | smallint | yes |  | system: ties the out line and the in line of a transfer |
 | unit_cost | numeric(14, 4) | yes |  | ReceiptLineForm |
 | currency | varchar(3) |  |  | ReceiptLineForm |
+| prescription_ref | varchar(100) |  |  | ReceiptLineForm |
+| ordered_for_id | uuid | yes | sites (PROTECT) | ReceiptLineForm |
 
 <a id="inventoryinventorylot"></a>
 ### inventory.InventoryLot (`inventory_lots`)
@@ -3187,8 +3202,8 @@ One thing a person did in the store, the unit of void and of the activity log: a
 - **read**: inventory.views.storage (`/operations/storage/`); inventory.views.item_page (`/operations/storage/items/<uuid:pk>/`); inventory.views.lot_page (`/operations/storage/lots/<uuid:pk>/`)
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Storage › inventory_operations
 - **forms**: `ReceiptForm`, `IssueForm`, `WriteOffForm`, `ReturnForm`, `TransferForm`, `CountForm`, `VoidForm`
-- **constraints**: chk_inventory_operations_kind (check); chk_inventory_operations_void_reason (check); chk_inventory_operations_supplier (check); chk_inventory_operations_reason (check); chk_inventory_operations_count_location (check); chk_inventory_operations_acks_on_receipt (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_entry_key.py`, `core/tests_newlook_coverage.py` and 13 more
+- **constraints**: chk_inventory_operations_kind (check); chk_inventory_operations_void_reason (check); chk_inventory_operations_supplier (check); chk_inventory_operations_reason (check); chk_inventory_operations_count_location (check); chk_inventory_operations_acks_on_receipt (check); chk_inventory_operations_medicine_ack (check)
+- **tests that mention it**: `core/test_world.py`, `core/tests_entry_key.py`, `core/tests_newlook_coverage.py` and 14 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|
@@ -3218,6 +3233,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 | supplier_ack | boolean |  |  | ReceiptForm |
 | expired_ack | boolean |  |  | ReceiptForm |
 | no_lot_ack | boolean |  |  | ReceiptForm |
+| medicine_ack | boolean |  |  | TransferForm |
 
 <a id="inventoryreorderlevel"></a>
 ### inventory.ReorderLevel (`inventory_reorder_levels`)
@@ -3275,7 +3291,7 @@ A place on a site where the farm keeps stock: a feed warehouse, a silo, a cold r
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Storage › storage_locations
 - **forms**: `StorageLocationForm`
 - **constraints**: uq_storage_locations_code_live (unique: code); uq_storage_locations_name_live (unique: site, name); chk_storage_locations_code (check); chk_storage_locations_kind (check); chk_storage_locations_status (check); chk_storage_locations_feeder (check); chk_storage_locations_capacity (check)
-- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 13 more
+- **tests that mention it**: `core/test_world.py`, `core/tests_workspaces.py`, `farm/tests/story_ch04_05.py` and 14 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not |
 |---|---|---|---|---|

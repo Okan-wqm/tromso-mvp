@@ -263,7 +263,7 @@ class GuardsOnTwoClocksTests(FrozenClock, ClocksCase):
         services.record_treatment(self.user, units=[self.t1], method='bath', reason='sea_lice',
                                   start_date=self.here - 9 * DAY, end_date=self.here - 9 * DAY, medicine=self.bath,
                                   **brought())
-        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'safety_margin_pct': '',
+        data = rows_data('withdrawals', [{'species': '', 'degree_days': '', 'days': '1', 'basis': 'label', 'safety_margin_pct': '',
                                           'note': ''}], 0, record=self.bath)
         refused = self.client.post(reverse('farm:medicine_withdrawals', args=[self.bath.pk]), data)
         self.assertEqual(refused.status_code, 422)

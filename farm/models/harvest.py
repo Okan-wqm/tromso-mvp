@@ -189,6 +189,11 @@ class HarvestRecord(models.Model):
     loss_reason = models.CharField(_('Why they do not go to food'), max_length=20, blank=True,
                                    choices=HarvestLossReason.choices)
 
+    # The person said the harvest emptied the unit of the batch ("this empties the unit"): fish the book held beyond the
+    # count are its unaccounted loss, and none of the batch are there after it. Kept as said (STK-4): from the loss line
+    # alone, a death voided later brought fish back into a unit the farm knew to be empty.
+    emptied = models.BooleanField(_('Emptied the unit of this batch'), default=False)
+
     objects = LiveHarvests()
     all_objects = SealedManager()
 

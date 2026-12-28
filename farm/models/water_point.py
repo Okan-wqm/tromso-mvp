@@ -220,7 +220,8 @@ class SamplingPoint(AuditedModel):
     share of the owner's outflow that leaves at an outlet (a side outlet 90, a bottom drain 10); neither is
     measured here. The owner's active outlet shares add up to at most 100, checked on save and reported when
     they do not add up to 100. A point that has samples is never deleted (they stay in the history): it is made
-    inactive, which keeps its samples and takes no new ones. Its samples are the unit's, the loop's or the
+    inactive, which keeps its samples, takes no new ones and leaves its owner's past water as it was (`inactive_since`).
+    Its samples are the unit's, the loop's or the
     equipment's, found through the point (farm/water/read.py)."""
 
     Kind, Role = PointKind, FlowRole
@@ -241,6 +242,10 @@ class SamplingPoint(AuditedModel):
     flow_share_pct = models.DecimalField(_('Share of the outflow (%)'), max_digits=5, decimal_places=2, null=True,
                                          blank=True, validators=[MinValueValidator(0), MaxValueValidator(100)])
     is_active = models.BooleanField(_('Active'), default=True)
+    # When it was made inactive, stamped by the database as the flag changes (migration 0081, whatever writes it) and
+    # emptied when it is made active again: before that moment it counts for its owner's past water as it did then
+    # (FAC-V2; farm/water/read.py). Empty for one inactive since before this was kept: it counts for no past day.
+    inactive_since = models.DateTimeField(_('Inactive since'), null=True, blank=True, editable=False)
     description = models.CharField(_('Description'), max_length=300, blank=True)
 
     objects = PointManager()

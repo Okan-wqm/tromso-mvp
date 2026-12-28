@@ -125,7 +125,7 @@ def booked_text(code, days):
     """The one sentence a booking by another experiment is said with: the tank or system and the days, never which
     experiment (it may be one the person may not read)."""
     return _('%(code)s is booked by another experiment from %(first)s to %(last)s.') % {
-        'code': code, 'first': days[0].isoformat(), 'last': days[1].isoformat()}
+        'code': code, 'first': date_format(days[0], 'DATE_FORMAT'), 'last': date_format(days[1], 'DATE_FORMAT')}
 
 
 def error_df(experiment):
@@ -590,7 +590,8 @@ def _transfers(placed, today):
         left, entered = ({cell.replicate.pk for cell in by_unit.get(unit_id, ()) if _at_a_move(cell, day)} for unit_id in ends)
         if left & entered:
             continue                                              # inside one replicate: a replacement's move
-        values = {'fish': move['fish'], 'out': codes[ends[0]], 'into': codes[ends[1]], 'day': day.isoformat()}
+        values = {'fish': move['fish'], 'out': codes[ends[0]], 'into': codes[ends[1]],
+                  'day': date_format(day, 'DATE_FORMAT')}
         outsider = next((unit_id for unit_id in ends if cover[unit_id] is None), None)
         if outsider is not None:
             values['tank'] = codes[outsider]
@@ -657,8 +658,8 @@ def _ration_off_diet(placed, protocols, presence, mine, units, today):
                         off.setdefault(row.protocol.name if row is not None else '', []).append(day)
         for actual, days in sorted(off.items()):
             for first, last in _runs(sorted(set(days))):
-                values = {'tank': cell.unit.code, 'protocol': wanted.name, 'first': first.isoformat(),
-                          'last': last.isoformat(), 'actual': actual}
+                values = {'tank': cell.unit.code, 'protocol': wanted.name, 'first': date_format(first, 'DATE_FORMAT'),
+                          'last': date_format(last, 'DATE_FORMAT'), 'actual': actual}
                 text = (_('The ration of %(tank)s follows %(actual)s, though %(protocol)s is the diet of its group, from '
                          '%(first)s to %(last)s.') if actual else
                         _('No feeding protocol reaches %(tank)s, though %(protocol)s is the diet of its group, from '

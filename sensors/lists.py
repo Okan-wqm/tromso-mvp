@@ -30,6 +30,13 @@ def active(is_active, yes=None, no=None):
 
 
 def connections(view, objects, context):
+    from .words import ingest_said
+    objects = list(objects)
+    ingest = ingest_said(objects)
+
+    def state(row):
+        kind, words, lines = ingest.get(row.pk, (None, '', ()))
+        return L.cell(chip=active(row.is_active), chips=[L.chip(kind, words)] if kind else (), sub=lines)
     return {'columns': [L.column('connection', _('Connection')), L.column('broker', _('Broker')),
                         L.column('client', _('Client id')), L.column('devices', _('Devices'), numeric=True),
                         L.column('state', _('State'))],
@@ -38,7 +45,7 @@ def connections(view, objects, context):
                 'broker': L.cell(f'{row.host}:{row.port}' + (' · TLS' if row.use_tls else '')),
                 'client': L.cell(row.client_id),
                 'devices': L.cell(row.device_count),
-                'state': L.cell(chip=active(row.is_active)),
+                'state': state(row),
             }, L.edit_delete(view, context, row, row.name)) for row in objects]}
 
 
@@ -58,13 +65,13 @@ def payload_formats(view, objects, context):
 
 def devices(view, objects, context):
     """The devices with where each is placed now and, for one whose clock is off past the alarm rules' warning limit, the
-    note saying how far (the classic list's `placed_and_clock`); a simulated device is marked so (the design's mark: its
+    note saying how far, and the messages counted of it (the classic list's `placed_and_clock`); a simulated device is marked so (the design's mark: its
     values are stored marked simulated and used nowhere)."""
     from .templatetags.sensors_places import placed_and_clock
 
     can_move = view.request.user.has_perm('sensors.add_binding')
     rows = []
-    for device, places, clock in placed_and_clock(objects):
+    for device, places, clock, counts in placed_and_clock(objects):
         title = L.title(view, context, device, device.name, sub=[
             device.code + (f' · {device.manufacturer} {device.model}' if device.manufacturer else '')])
         if device.is_simulated:
@@ -79,7 +86,8 @@ def devices(view, objects, context):
             'placed': L.cell(' · '.join(str(place) for place in places)) if places
             else L.cell(chip=L.chip('neutral', _('Not placed'))),
             'channels': L.cell(device.channel_count, href=f"{reverse('sensors:channel_list')}?device={device.pk}"),
-            'state': L.cell(chip=active(device.is_active), chips=[L.chip('warning', clock)] if clock else ()),
+            'state': L.cell(chip=active(device.is_active), chips=[L.chip('warning', clock)] if clock else (),
+                            sub=counts),
         }, moves + L.edit_delete(view, context, device, device.name)))
     return {'columns': [L.column('device', _('Device')), L.column('topic', _('Topic')),
                         L.column('connection', _('Connection')), L.column('site', _('Site')),

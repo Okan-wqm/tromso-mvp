@@ -32,6 +32,7 @@
     {% include "farm/_unit_metrics.html" with conversion=feeding.conversion %}
 
     {% include "farm/_unit_capacity.html" %}
+    {% include "farm/_system_loads.html" with loads=drawer_loads %}
 
     <section class="drawer-section">
       <h3>{% trans "Batches" %}</h3>
@@ -41,7 +42,7 @@
           <tbody>
             {% for share, fed in batch_rows %}
             <tr>
-              <td><span class="row-title">{{ share.batch.code }}</span><span class="row-sub">{{ share.batch.get_input_stage_display }} · {% blocktrans trimmed with date=share.since|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% if share.cleaner %} · {% trans "cleaner fish" %}{% endif %}{% if share.siblings > 1 %} · {{ share.percent_of_unit|percent }}{% endif %}</span><span class="row-sub">{% if share.batch.year_class %}{% trans "Year class" %} {{ share.batch.year_class }}{% else %}{% trans "No year class" %}{% endif %} · {% if share.batch.provenance %}{{ share.batch.get_provenance_display }}{% else %}{% trans "Farmed or wild-caught not given" %}{% endif %}{% if not share.batch.medicine_before %} · <span class="warn-text">{% trans "not asked whether they were given medicine before they came" %}</span>{% endif %}{% if can_record %} · <a href="{% url 'farm:stock_batch' share.batch.pk %}?unit={{ unit.pk }}" data-modal>{% trans "Batch details" %}</a>{% endif %}</span></td>
+              <td><span class="row-title">{{ share.batch.code }}</span><span class="row-sub">{{ share.batch.get_input_stage_display }} · {% blocktrans trimmed with date=share.since|date:"DATE_FORMAT" %}since {{ date }}{% endblocktrans %}{% if share.cleaner %} · {% trans "cleaner fish" %}{% endif %}{% if share.siblings > 1 %} · {{ share.percent_of_unit|percent }}{% endif %}</span><span class="row-sub">{% if share.batch.year_class %}{% trans "Year class" %} {{ share.batch.year_class }}{% else %}{% trans "No year class" %}{% endif %} · {% if share.batch.provenance %}{{ share.batch.get_provenance_display }}{% else %}{% trans "Farmed or wild-caught not given" %}{% endif %}{% if not share.batch.medicine_before %} · <span class="warn-text">{% trans "not asked whether they were given medicine before they came" %}</span>{% endif %} · <a href="{% url 'farm:stock_batch' share.batch.pk %}?unit={{ unit.pk }}" data-modal>{% trans "Batch details" %}</a></span></td>
               <td class="num">{{ share.count|fish }}</td>
               <td class="num">{{ share.avg_weight_g|grams }}<span class="row-sub">{{ share|weighed_said }}</span></td>
               <td class="num">{{ share.biomass_kg|kilos }}</td>
@@ -108,6 +109,7 @@
       <div><dt>{% trans "Max density" %}</dt><dd>{% blocktrans trimmed with density=unit.max_density_kg_m3|floatformat:"-2g" %}{{ density }} kg/m³{% endblocktrans %}</dd></div>
       <div><dt>{% trans "Max biomass" %}</dt><dd>{{ unit.max_biomass_kg|kilos }}</dd></div>
     </dl>
+    {% include "farm/_system_loads.html" with loads=drawer_loads %}
     {% if stock_url %}
     <a class="button button-inline" href="{{ stock_url }}" data-modal>{% trans "Stock this unit" %}</a>
     {% elif not takes_fish and not drawer_sealed %}
@@ -166,24 +168,21 @@
             {% if item.void_url %}<a class="op-void" href="{{ item.void_url }}" data-modal>{% trans "Void" %}</a>{% endif %}{% if item.again_url %}<a class="op-again" href="{{ item.again_url }}" data-modal>{% trans "Enter again" %}</a>{% endif %}
           </div>
           <ul class="op-lines" role="list">
-            {% for line in item.lines %}
-            <li>{% if line.unit_id != unit.pk %}{{ line.unit.code }} · {% endif %}{{ line.batch.code }}: {% if line.kind == "weighing" %}{% blocktrans trimmed with weight=line.avg_weight_g|grams %}average {{ weight }}{% endblocktrans %}{% else %}{% blocktrans trimmed with fish=line.count_delta|signed %}{{ fish }} fish{% endblocktrans %}{% if line.avg_weight_g %} · {{ line.avg_weight_g|grams }}{% endif %}{% if line.size_class %} · {{ line.size_class }}{% endif %}{% if line.reason %} · {{ line.reason_label }}{% endif %}{% if line.measured_weight_kg %} · {% blocktrans trimmed with kilos=line.measured_weight_kg|kilos %}{{ kilos }} weighed{% endblocktrans %}{% endif %}{% if line.kind == "harvest" and line.book %} · {% blocktrans trimmed with book=line.book.kg|kilos difference=line.book.difference_kg|signed_kilos percent=line.book.difference_pct|signed_percent %}book {{ book }} · {{ difference }} ({{ percent }}){% endblocktrans %}{% endif %}{% endif %}</li>
+            {% for line in item.said %}
+            <li>{{ line }}</li>
             {% endfor %}
           </ul>
-          {% if item.escape %}<p class="op-meta">{% if item.escape.suspected %}{% trans "Suspected escape" %} · {% endif %}{{ item.escape.cause }}{% if item.escape.found_time %} · {% blocktrans trimmed with time=item.escape.found_time|time:"TIME_FORMAT" %}found {{ time }}{% endblocktrans %}{% endif %}{% if item.escape.health_status %} · {{ item.escape.health_status }}{% endif %}{% if item.escape.recaptured is not None %} · {% blocktrans trimmed with fish=item.escape.recaptured|fish %}{{ fish }} recaptured{% endblocktrans %}{% endif %}</p>{% endif %}
-          {% if item.opening %}<p class="op-meta">{% blocktrans trimmed with date=item.lines.0.batch.input_date|date:"DATE_FORMAT" %}Taken over: stocked on {{ date }}{% endblocktrans %} · {{ item.opening.document }}</p>{% endif %}
-          {% if item.delivery %}<p class="op-meta">{% blocktrans trimmed with destination=item.delivery.destination %}To {{ destination }}{% endblocktrans %}{% if item.delivery.destination_site_number %} · {{ item.delivery.destination_site_number }}{% endif %}</p>{% endif %}
-          {% if item.record %}<p class="op-meta">{% blocktrans trimmed with facility=item.record.facility %}To {{ facility }}{% endblocktrans %}{% if item.record.transport %} · {{ item.record.transport.name }}{% endif %}{% if item.record.vessel %} · {{ item.record.vessel }}{% endif %}</p>{% endif %}
-          {% if operation.acknowledgements.all %}<p class="op-meta"><span class="badge badge-critical">{% trans "Handling warning acknowledged" %}</span></p>{% endif %}
-          {% if operation.listed_disease_ack %}<p class="op-meta">{% include "farm/_listed_disease.html" %}</p>{% endif %}
+          {% for fact in item.facts %}<p class="op-meta">{{ fact }}</p>{% endfor %}
+          {% if item.accepted %}<p class="op-meta">{% for said in item.accepted %}<span class="badge badge-critical">{{ said }}</span> {% endfor %}</p>{% endif %}
           {% for found in item.corrections %}<p class="op-meta">{% include "farm/_correction.html" with correction=found.correction batch=found.batch %}</p>{% endfor %}
-          <p class="op-meta">{% blocktrans trimmed with name=operation.created_by.get_username|default:"system" %}by {{ name }}{% endblocktrans %}{% if operation.notes %} · {{ operation.notes }}{% endif %}{% if operation.is_deleted %} · {% blocktrans trimmed with reason=operation.void_reason name=operation.deleted_by.get_username|default:"system" %}voided by {{ name }}: {{ reason }}{% endblocktrans %}{% endif %}</p>
+          <p class="op-meta">{{ item.recorded }}</p>
         </li>
         {% endwith %}{% endfor %}
       </ol>
       {% else %}
       <p class="muted">{% trans "Nothing recorded in this unit yet." %}</p>
       {% endif %}
+      <p><a href="{{ records_url }}">{% blocktrans trimmed with unit=unit.code %}All stock records of {{ unit }}{% endblocktrans %}</a></p>
     </section>
   </div>
 </aside>

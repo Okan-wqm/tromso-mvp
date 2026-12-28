@@ -25,11 +25,12 @@ report draw from one `Calculation`, so they never disagree; nothing is stored.
   the fish's limits: no query per unit."""
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import NamedTuple
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from ..models import SamplingPoint, System
+from ..models import SamplingPoint, System, Tank
 from ..models.water_point import owner_key, site_of
 from . import charts, chemistry, deffeyes, dosing, messages, native, parameters, read
 from .evaluate import Status, judge as judge_bounds
@@ -464,6 +465,32 @@ def scale_origin_of(owner):
     """The origin of a unit's, a system's or a sampling point's water for the pH-scale rule (read.scale_origin of the
     same units: salt added as soon as one unit of their water, a unit of their loop too, says so)."""
     return read.scale_origin(_units_of(owner))
+
+
+class SaidOfWater(NamedTuple):
+    """What the units of a water say of it: the salinity assumed where none was measured (`assumed_salinity_of`), where its
+    salt comes from (`origin_of`), and that for the pH-scale rule (`scale_origin_of`)."""
+    assumed: Decimal | None
+    origin: str
+    scale: str
+
+
+def waters_of(owner, since):
+    """moment -> SaidOfWater of a unit's, a system's or a sampling point's water, for the moments from `since` on: by the
+    units that shared it at the moment (farm.water.read.PastWaters: who was in which system then, FAC-1). While no unit
+    moved since, the units of now, read once."""
+    units = _units_of(owner)
+    past = read.PastWaters.of(
+        [owner] if isinstance(owner, SamplingPoint) else [], units if isinstance(owner, Tank) else [],
+        {owner.pk} if isinstance(owner, System) else {unit.system_id for unit in units if unit.system_id}, since)
+
+    def said(served, water):
+        return SaidOfWater(read.assumed_salinity(served, water), read.common_origin(served), read.scale_origin(served, water))
+
+    if past is None:
+        now = said(units, read.one_water(units))
+        return lambda moment: now
+    return lambda moment: said(past.served(owner, moment, moment), past.water(owner, moment, moment))
 
 
 def _units_of(owner):

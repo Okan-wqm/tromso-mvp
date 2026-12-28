@@ -30,9 +30,10 @@ from core import audit
 from core.models import AuditLog
 from farm import withdrawal_gate
 from farm.models import WaterMeasurement
+from farm.models.water_point import local_time
 
 from . import chemistry
-from .read import POINT_RELATED, Context, ph_on_nbs, scale_origin
+from .read import POINT_RELATED, Context, ph_on_nbs
 from .services import label
 
 # Why a sample's NBS pH was rewritten, as the activity log stores it (English at rest, shown translated).
@@ -81,11 +82,15 @@ def stale():
 def plan():
     """[Found] of every stale sample, nothing written."""
     samples = list(stale())
-    served = Context._served(list({sample.point_id: sample.point for sample in samples}.values())) if samples else {}
     found = []
+    if not samples:
+        return found
+    # who shared the water on the day of each sample (farm/loops.py), as the sample door asked it
+    context = Context(list({sample.point_id: sample.point for sample in samples}.values()),
+                      min(sample.measured_at for sample in samples), past=True)
     for sample in samples:
         converted = ph_on_nbs(sample.ph_as_measured, sample.ph_scale, sample.temperature_c, sample.salinity_ppt,
-                              scale_origin(served[sample.point_id]))
+                              context.scale_origin_at(sample.point, local_time(sample.measured_at, sample.point).date()))
         why = '' if converted.value is not None else (converted.error or converted.refused)
         found.append(Found(sample, sample.ph, sample.ph_converted_formula, converted.value, converted.formula, why))
     return found

@@ -262,6 +262,12 @@ SYSTEM_CALLS = {
                                     'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
+    'farm/stock/loops.py:limited': 'which units share a system\'s max biomass: the max is the loop\'s, whoever asks; no name or '
+                                   'figure leaves it (what is said is asked of the person\'s managers: loops.loads, '
+                                   'services._loop_questions)',
+    'farm/stock/loops.py:over': 'every batch in a system\'s units: a loop\'s kilos without some of its fish are a wrong '
+                                'figure; the question names none of them to a person who may not read one '
+                                '(services._loop_questions)',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
     'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '
@@ -283,8 +289,14 @@ SYSTEM_CALLS = {
     'farm/resources/medicine.py:MedicineWithdrawalList.save': 'the courses given with a medicine, as stored: the '
                                                               'withdrawal guard\'s inputs (an outsider\'s change moved a '
                                                               'trial\'s withdrawal unasked)',
-    'farm/water/services.py:units_reached': 'the units of a system whose water a sample, a probe day or a moved probe gives, '
-                                            'as stored: the withdrawal guard\'s inputs',
+    'farm/loops.py:_read': 'the systems a unit was in and those a system was nested in over time: which water a day was read '
+                           'from (a unit left out by the person reading lost its fish the withdrawal guard); the water, '
+                           'the systems and the points are read as the person',
+    'farm/loops.py:moved_since': 'whether anything of that changed since a moment, never shown',
+    'farm/loops.py:current': 'the stay a move ends, as stored: the unit or the system is the caller\'s own',
+    'farm/loops.py:_before': 'the stay before it, as stored: whether a correction makes the two one',
+    'farm/management/commands/loop_changes.py:Command.handle': 'a command of the server\'s operator: the loop changes the '
+                                                               'log has, for every unit',
     'farm/stock/services.py:locked': 'the locks a write takes: the rows in turn, as stored (a batch hidden from the '
                                      'writer, not locked, let their write and the team\'s cross: 6a fix-round check)',
     'farm/health/services.py:void_event': 'whether a record names the event, as stored (one hidden from the person still '
@@ -677,8 +689,8 @@ SEALED_JOINS = {
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
     **_joins('farm/stock/read.py:ledger', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
-    **_joins('farm/stock/views.py:_drawer', ('delivery_record', 'escape_record', 'harvest_record__facility',
-                                             'harvest_record__transport', 'opening_balance'),
+    **_joins('farm/stock/records.py:with_related', ('delivery_record', 'escape_record', 'harvest_record__facility',
+                                                     'harvest_record__transport', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
     **_joins('alarms/engine.py:_untold', ('clearance__cleared_at__gte',),
              f'an alarm\'s clearance, read by the pass as the system: {SAME_SEAL}'),

@@ -192,6 +192,14 @@ def first_taken(wall, zone):
     return ''
 
 
+def pass_of(moment, zone):
+    """Which of the two passes of a night the clocks go back a moment is on `zone`: 1 or 2; None for a time shown once."""
+    local = timezone.localtime(moment, zone)
+    if local.replace(fold=0).utcoffset() == local.replace(fold=1).utcoffset():
+        return None
+    return local.fold + 1
+
+
 def on_clock_or_later(wall, zone):
     """`on_clock`, never refused, the later instant where there are two: a wall time the clocks show twice (an autumn
     night) is its second pass, and one they skip (a spring night) is read at the offset before the change, as far past

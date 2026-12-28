@@ -367,7 +367,7 @@ def span(experiment):
 
 def tanks_of(item):
     """The tanks of a pool item: a tank is itself, a system the live tanks of it and of every system nested in it (a
-    system is only a shortcut: what is stored is its tanks, because `Tank.system` changes and keeps no history)."""
+    system is only a shortcut: what is stored is its tanks, because `Tank.system` changes)."""
     if isinstance(item, Tank):
         return [item]
     systems = [item, *item.descendants()]
@@ -425,7 +425,8 @@ def _wanted(experiment, places):
             errors.append(_('%(replicate)s: the last day comes on or after the first day.') % {'replicate': label})
         elif first < window[0] or last > window[1]:
             errors.append(_('%(replicate)s: the days are outside the experiment (%(first)s to %(last)s).') % {
-                'replicate': label, 'first': window[0].isoformat(), 'last': window[1].isoformat()})
+                'replicate': label, 'first': date_format(window[0], 'DATE_FORMAT'),
+                'last': date_format(window[1], 'DATE_FORMAT')})
         for tank in place.tanks:
             if tank.is_deleted:
                 errors.append(_('%(tank)s was deleted meanwhile.') % {'tank': tank.code})
@@ -478,7 +479,7 @@ def closed_site_refusal(code, site):
     catalogue 2-G11, review 1 of core-fixes-1, L5), from the day it is closed."""
     if site.closed_on is not None:
         return _('%(code)s is on %(site)s, which is closed from %(day)s: nothing on it is booked from that day.') % {
-            'code': code, 'site': site.name, 'day': site.closed_on.isoformat()}
+            'code': code, 'site': site.name, 'day': date_format(site.closed_on, 'DATE_FORMAT')}
     return _('%(code)s is on %(site)s, which is closed: nothing on a closed site is booked.') % {
         'code': code, 'site': site.name}
 
@@ -1052,10 +1053,11 @@ def release_unit(user, placement, last_day, reason, version):
                 raise _refused(_('The tank comes into the experiment on %(day)s: give that day as its last and it is free from '
                                  'the day after, or replace it with another tank from its first day.') % {
                     'day': date_format(row.from_on, 'DATE_FORMAT')})
-            raise _refused(_('The last day comes on or after the first day (%(day)s).') % {'day': row.from_on.isoformat()})
+            raise _refused(_('The last day comes on or after the first day (%(day)s).') % {
+                'day': date_format(row.from_on, 'DATE_FORMAT')})
         if last_day >= row.until_on:
             raise _refused(_('The tank is booked until %(day)s already: a placement is only ever shortened.') % {
-                'day': row.until_on.isoformat()})
+                'day': date_format(row.until_on, 'DATE_FORMAT')})
         if last_day < yesterday:
             raise _refused(_('The days before yesterday keep what happened in them: a tank leaves yesterday at the '
                              'earliest.'))
@@ -1102,10 +1104,10 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
             errors.append(_('The tank comes into the experiment on %(day)s: the new tank takes its place from that day, or a '
                             'later one.') % {'day': date_format(row.from_on, 'DATE_FORMAT')} if row.from_on > today else
                           _('The new tank comes in after the day the placement began (%(day)s).') % {
-                              'day': row.from_on.isoformat()})
+                              'day': date_format(row.from_on, 'DATE_FORMAT')})
         if from_day > row.until_on:
             errors.append(_('The new tank comes in on or before the last day of the placement (%(day)s).') % {
-                'day': row.until_on.isoformat()})
+                'day': date_format(row.until_on, 'DATE_FORMAT')})
         if errors:
             raise _refused(*dict.fromkeys(errors))
         held = read.booked([new_unit.pk], from_day, row.until_on).get(new_unit.pk)

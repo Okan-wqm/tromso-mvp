@@ -140,7 +140,7 @@ farm/tests/test_entering_questions.py records and voids every operation kind aga
 **Figures that look typed wrong** are asked about on every dialog that records stock (audit STK-12, farm/stock/unusual.py),
 never refused, with the box "The figures are right" (`unusual_ack`, the fingerprint of the questions shown): a loss above the
 farm's share of the batch's fish in the unit (platform setting, 10 %), a sample of more fish than the unit holds, a weight
-too far from the estimate (platform setting, 50 %), the same fish recorded already (by whom and when), a dialog opened on an
+too far from the estimate (platform setting, 50 %; a grading's lots together, and a light one alone), the same fish recorded already (by whom and when), a dialog opened on an
 earlier day and still dated that day. What was gone past is in the log entry, critical.
 
 ### Unit statuses follow the fish

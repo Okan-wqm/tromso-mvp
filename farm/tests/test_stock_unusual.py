@@ -9,7 +9,7 @@ from django.urls import reverse
 from core.models import AuditLog, PlatformSettings
 
 from ..stock import read, services
-from .helpers import make_facility
+from .helpers import make_facility, rows_data
 from .test_stock_at_once import AtOnceCase
 from .test_stock_typed_wrong import MODAL, TypedWrongCase
 
@@ -82,13 +82,17 @@ class SampleAndWeightTests(UnusualCase):
         self.assertIn('An average of 1,000.0 g is 900 % above', said)
         self.assertSaved('mortality', count='10', cause='disease', measured_weight_kg='0.2')   # the dead are the small ones
 
-    def test_each_lot_of_a_grading_is_compared(self):
+    def test_the_lots_of_a_grading_are_compared_together_and_a_light_one_alone(self):
         lots = self.rows({'unit': self.t2.pk, 'count': '300', 'avg_weight_g': '1400'},
                          {'unit': self.t3.pk, 'count': '300', 'avg_weight_g': '100'})
         said, *_rest = self.asked('grading', remainder_avg_weight_g='7', **lots)
         self.assertEqual(len(said), 2, said)
-        self.assertIn('An average of 1,400.0 g is 1,300 % above', said[0])
+        self.assertIn('The graded fish and those that stay average 452.8 g together, 353 % above', said[0])
         self.assertIn('An average of 7.0 g is 93 % below', said[1])
+
+    def test_the_large_lot_of_a_grading_is_no_question_when_the_lots_add_up(self):
+        lots = self.rows({'unit': self.t2.pk, 'count': '250', 'avg_weight_g': '180'})
+        self.assertSaved('grading', remainder_avg_weight_g='75', **lots)
 
 
 class LossTests(UnusualCase):
@@ -107,7 +111,7 @@ class LossTests(UnusualCase):
 
     def test_one_fish_and_all_of_them_are_not_a_zero_too_many(self):
         self.stock(self.t2, count=5, weight='100', days_ago=10)
-        batch = read.stock_of([self.t2])[self.t2.pk].batches[0].batch
+        batch = read.stock_of([self.t2])[self.t2.pk].shares[0].batch
         url = reverse('farm:stock_mortality', args=[self.t2.pk])
         for count in ('1', '4'):
             data = {**self.data(count=count, cause='disease'), 'batch': str(batch.pk)}
@@ -143,7 +147,7 @@ class YesterdayTests(UnusualCase):
     def test_a_new_batch_is_asked_too(self):
         data = {'token': '5c3f5a54-0c1e-4f7b-9d0e-6a8f1d2b3c4d', 'species': self.salmon.pk, 'input_stage': 'fry',
                 'origin': 'own_hatchery', 'input_date': self.day(1).isoformat(), 'opened_on': self.day(1).isoformat(),
-                'count': '10', 'avg_weight_g': '5', **self.rows({'unit': self.t2.pk, 'count': '10'})}
+                'count': '10', 'avg_weight_g': '5', **rows_data('units', [{'unit': self.t2.pk, 'count': '10'}])}
         url = reverse('farm:stock_input')
         answer = self.client.post(url, data, headers=MODAL)
         self.assertEqual(answer.status_code, 422)
@@ -184,7 +188,7 @@ class RecordedTwiceTests(AtOnceCase, UnusualCase):
                               lines=[(self.t2, 10, Decimal(5))])
         data = {'token': '5c3f5a54-0c1e-4f7b-9d0e-6a8f1d2b3c4d', 'species': self.salmon.pk, 'input_stage': 'fry',
                 'origin': 'own_hatchery', 'input_date': self.day(1).isoformat(), 'count': '10', 'avg_weight_g': '5',
-                **self.rows({'unit': self.t2.pk, 'count': '10'})}
+                **rows_data('units', [{'unit': self.t2.pk, 'count': '10'}])}
         answer = self.client.post(reverse('farm:stock_input'), data, headers=MODAL)
         self.assertEqual(answer.status_code, 422)
         [said] = answer.context['form'].errors['unusual_ack']

@@ -10,8 +10,8 @@ Asked, in this order:
   (core.platform.unusual_loss_percent); never one fish, nor exactly all of them: neither is a zero too many (STK-V3);
 - a sample of more fish than the unit holds (STK-12);
 - a weight further from the estimate of that day than the farm's limit (core.platform.unusual_weight_percent): a weighing,
-  each lot a grading weighed, the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the
-  small ones (STK-V2);
+  the kilos of a harvest or a delivery; dead fish only when heavier, as the dead are often the small ones (STK-V2). A
+  grading sorts by size, so its large lot is above the mean: its lots are compared together, and one alone only when lighter;
 - the same fish recorded already: the same kind, day, units, batch (a stocking's species) and numbers (STK-V4), with who
   recorded it and when. A weighing recorded twice changes no figure and is not asked about.
 
@@ -66,7 +66,7 @@ def questions(kind, day, entries, answer, today, species=None):
     for entry in entries:
         if entry.sample_count and entry.sample_count > book.get(_key(entry), 0) > 0:
             found.append(_sample(entry, day, book[_key(entry)]))
-    found.extend(_weights(kind, day, entries))
+    found.extend(_weights(kind, day, entries, book))
     found.extend(_twice(kind, day, entries, species))
     return found
 
@@ -117,7 +117,7 @@ def _entered(entry):
     return None
 
 
-def _weights(kind, day, entries):
+def _weights(kind, day, entries, book):
     from ..feeding import read as feeding_read          # the feeding's walk reads the stock's fold
     weighed = [entry for entry in entries if entry.batch is not None and _entered(entry) is not None]
     if kind == OperationKind.INPUT or not weighed:
@@ -132,20 +132,40 @@ def _weights(kind, day, entries):
                          if share.batch_id == entry.batch.pk), None)
         if not expected:
             continue
+        if kind == OperationKind.GRADING and entry is weighed[0]:       # one batch out of one unit: one estimate
+            together = _together(weighed, book[_key(entry)])
+            percent = 100 * (together - expected) / expected
+            if abs(percent) > limit:
+                found.append(_weight(entry, day, together, expected, percent, limit, graded=True))
         percent = 100 * (_entered(entry) - expected) / expected
-        if percent > limit or (percent < -limit and entry.kind not in LOSSES):
-            found.append(_weight(entry, day, expected, percent, limit))
+        if (percent > limit and kind != OperationKind.GRADING) or (percent < -limit and entry.kind not in LOSSES):
+            found.append(_weight(entry, day, _entered(entry), expected, percent, limit))
     return found
 
 
-def _weight(entry, day, expected, percent, limit):
+def _together(lots, book):
+    """The average weight in grams of a grading's lots together, the fish that stay among them."""
+    stay = book + sum(lot.count_delta for lot in lots)
+    fish = [(-lot.count_delta or stay, _entered(lot)) for lot in lots]
+    return sum(count * grams for count, grams in fish) / sum(count for count, _grams in fish)
+
+
+def _weight(entry, day, grams, expected, percent, limit, graded=False):
     def say():
-        text = (_('An average of %(grams)s g is %(percent)s %% above the %(expected)s g estimated for %(batch)s in %(unit)s '
-                  'on %(date)s (asked above %(limit)s %%). Check the weight, the number of fish and the unit.')
-                if percent > 0 else
-                _('An average of %(grams)s g is %(percent)s %% below the %(expected)s g estimated for %(batch)s in %(unit)s '
-                  'on %(date)s (asked above %(limit)s %%). Check the weight, the number of fish and the unit.'))
-        return text % {'grams': number(_entered(entry), 1), 'percent': number(abs(percent)),
+        if graded:
+            text = (_('The graded fish and those that stay average %(grams)s g together, %(percent)s %% above the '
+                      '%(expected)s g estimated for %(batch)s in %(unit)s on %(date)s (asked above %(limit)s %%). Check the '
+                      'weights and the numbers of fish.') if percent > 0 else
+                    _('The graded fish and those that stay average %(grams)s g together, %(percent)s %% below the '
+                      '%(expected)s g estimated for %(batch)s in %(unit)s on %(date)s (asked above %(limit)s %%). Check the '
+                      'weights and the numbers of fish.'))
+        else:
+            text = (_('An average of %(grams)s g is %(percent)s %% above the %(expected)s g estimated for %(batch)s in '
+                      '%(unit)s on %(date)s (asked above %(limit)s %%). Check the weight, the number of fish and the unit.')
+                    if percent > 0 else
+                    _('An average of %(grams)s g is %(percent)s %% below the %(expected)s g estimated for %(batch)s in '
+                      '%(unit)s on %(date)s (asked above %(limit)s %%). Check the weight, the number of fish and the unit.'))
+        return text % {'grams': number(grams, 1), 'percent': number(abs(percent)),
                        'expected': number(expected, 1), 'batch': entry.batch.code, 'unit': entry.unit.code,
                        'date': _day(day), 'limit': limit}
     return say

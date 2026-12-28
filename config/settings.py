@@ -97,6 +97,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Every response says where its page may load from (SECURE_CSP below).
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    # A form the page sends itself is told where to go next, so the page stays until the answer has come (frontend/save.ts).
+    'core.middleware.StayMiddleware',
     # A NUL character in an address or a cookie is dropped before anything reads them, the session included.
     'core.middleware.NulMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

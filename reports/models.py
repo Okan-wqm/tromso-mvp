@@ -10,11 +10,11 @@ from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core.dates import day_name
 from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
 from farm.models.harvest import HarvestLossReason
 from farm.models.stock import AdjustmentReason, CullReason, MortalityCause, MovementKind
-from farm.stock.dates import titled
 
 from . import periods
 from .kinds import BY_FACILITY, EVENTS, KINDS, PERIODIC, ReportKind, info
@@ -209,13 +209,8 @@ class Report(AuditedModel):
 
     def __str__(self):
         where = self.site or self.facility
-        when = self.period.label() if self.period else (self.occurred_on.isoformat() if self.occurred_on else '')
+        when = self.period.label() if self.period else day_name(self.occurred_on)
         return ' · '.join(str(part) for part in (self.get_kind_display(), where, when) if part)
-
-    @property
-    def title(self):
-        """The report as its pages name it; `__str__`, with the day of a notice as ISO, is what the activity log keeps."""
-        return titled(self, self.occurred_on) if self.occurred_on else str(self)
 
     # ---- what it is -----------------------------------------------------------------------------------
     @property
@@ -568,7 +563,7 @@ class DueClosure(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.get_kind_display()} · {self.site or self.facility} · {self.period_start.isoformat()}'
+        return f'{self.get_kind_display()} · {self.site or self.facility} · {day_name(self.period_start)}'
 
 
 # ---- the answers no record holds (row lists of a report) --------------------------------------------------
@@ -677,7 +672,7 @@ class SensitivityTest(ReportRow):
         ]
 
     def __str__(self):
-        return f'{self.tested_on.isoformat()} · {self.laboratory} · {self.get_substance_display()}'
+        return f'{day_name(self.tested_on)} · {self.laboratory} · {self.get_substance_display()}'
 
 
 class TreatmentAnswer(ReportRow):

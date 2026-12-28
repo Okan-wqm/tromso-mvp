@@ -7,6 +7,8 @@ from django.db.models import F, Func, IntegerField, Q
 from django.db.models.lookups import GreaterThanOrEqual, LessThanOrEqual
 from django.utils.translation import gettext_lazy as _
 
+from core.dates import moment_name
+
 
 MAX_PAYLOAD = 4096                 # the bytes of a dead message kept, but for one refused as too old
 # The largest message the ingest takes (sensors-ingest decode::MAX_PAYLOAD): a dead letter refused as too old holds
@@ -182,7 +184,7 @@ class KeptLossAck(models.Model):
         constraints = [models.CheckConstraint(condition=Q(total__gte=1), name='chk_sensors_kept_loss_acks_total')]
 
     def __str__(self):
-        return f'{self.total} · {self.acknowledged_at:%Y-%m-%d %H:%M}'
+        return f'{self.total} · {moment_name(self.acknowledged_at)}'
 
 
 class DeadReason(models.TextChoices):

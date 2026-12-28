@@ -10,17 +10,20 @@ from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
+import django
 from babel.messages.mofile import write_mo
+from babel.messages.pofile import read_po
+from django.apps import apps
 from django.conf import settings
 from django.core.management import call_command
 from django.db import models
-from django.forms import ChoiceField, ModelChoiceField, ModelMultipleChoiceField
+from django.forms import BaseForm, ChoiceField, ModelChoiceField, ModelMultipleChoiceField
 from django.test import SimpleTestCase, override_settings
 from django.utils import translation
 from django.utils.functional import Promise
 from django.utils.module_loading import import_string
 
-from . import audit, catalogs
+from . import audit, catalogs, django_texts
 from .crud import Resource, tab_fields
 from .models import AuditedModel
 
@@ -83,6 +86,28 @@ class CatalogCompletenessTests(SimpleTestCase):
                         if not isinstance(message.id, tuple):
                             self.assertEqual(named_placeholders(text), allowed)
                             self.assertEqual(tags(text), tags(message.id))
+
+    def test_what_a_form_of_django_says_is_translated_or_named_for_our_catalogs(self):
+        """UI-10: "- Select an option -" stood in English on 90 Norwegian pages, and a password that was too short was
+        refused in English: Django's own Norwegian catalog lacks them."""
+        shown = ('core/validators.py', 'db/models/', 'forms/', 'contrib/auth/password_validation.py',
+                 'contrib/auth/validators.py', 'contrib/postgres/')
+        never = {'String (unlimited)'}       # a column's description, on no page
+        named = {*django_texts.FORM_TEXTS, *django_texts.COUNTED_TEXTS}
+        root, found = Path(django.__file__).parent, 0
+        for part in ('conf', 'contrib/auth', 'contrib/postgres'):
+            def read(language, part=part):
+                with open(root / part / f'locale/{language}/LC_MESSAGES/django.po', 'rb') as file:
+                    return [message for message in read_po(file) if message.id]
+            texts = [forms_of(message.id)[0] for message in read('en')
+                     if any(name.startswith(shown) for name, _line in message.locations)]
+            found += len(texts)
+            for language in catalogs.languages():
+                translated = {forms_of(message.id)[0] for message in read(language)
+                              if all(forms_of(message.string)) and not message.fuzzy}
+                with self.subTest(language=language, part=part):
+                    self.assertEqual(sorted(set(texts) - translated - never - named), [])
+        self.assertGreater(found, 100)
 
     def test_no_turkish_suffix_is_glued_to_a_value_filled_in_later(self):
         """A Turkish case suffix follows the sound of the word it is put on (#3’ün, #6’nın; T-01’de, B-2026-002’nin),
@@ -228,6 +253,21 @@ class TabTranslationTests(SimpleTestCase):
                     for value, text in field.choices:
                         if re.search('[A-Za-z]', str(text)) and value != '':
                             self.assertTranslatable(text, f'{where} choice {value!r}')
+
+    def test_no_form_shows_a_doubled_percent_sign(self):
+        """UI-11: a label or a help text is never formatted, so a "%%" in it is shown as it is, in every language."""
+        import_module(settings.ROOT_URLCONF)
+        found, left = set(), [BaseForm]
+        while left:
+            for form in left.pop().__subclasses__():
+                if form not in found:
+                    found.add(form)
+                    left.append(form)
+        ours = [form for form in found if apps.is_installed(form.__module__.split('.')[0])]
+        self.assertGreater(len(ours), 100)
+        self.assertEqual(sorted(f'{form.__name__}.{name}' for form in ours
+                                for name, field in getattr(form, 'base_fields', {}).items()
+                                if '%%' in f'{field.label} {field.help_text}'), [])
 
     def test_a_tabs_model_texts_are_translatable(self):
         for tab in self.tabs:

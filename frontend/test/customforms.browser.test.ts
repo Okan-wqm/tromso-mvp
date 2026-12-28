@@ -17,7 +17,7 @@ import type { Page } from 'playwright-core';
 
 import { BROWSERS, browser as launch, skipWithout } from './browsers.js';
 import { cutByCards } from './checks.js';
-import { axe, islandPage, serve, watchCsp } from './island-page.js';
+import { axe, islandPage, serve, watchCsp, fieldsOf } from './island-page.js';
 
 const LANGUAGES = ['en', 'nb', 'tr'];
 type Props = { panels: { key: string; label: string | null; tab: string | null }[]; form: { tabs: { key: string }[] } };
@@ -134,16 +134,19 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       const sent: { url: string; body: URLSearchParams }[] = [];
       await tab.route('**/*', async (route) => {
         if (route.request().method() !== 'POST') return route.continue();
-        sent.push({ url: new URL(route.request().url()).pathname, body: new URLSearchParams(route.request().postData() ?? '') });
-        return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>sent</title>sent' });
+        const body = fieldsOf(route.request().postData() ?? '', route.request().headers()['content-type'] ?? '');
+        sent.push({ url: new URL(route.request().url()).pathname, body });
+        if (body.has('_draft')) return route.fulfill({ response: await tab.request.get(tab.url()) });    // the form, drawn again
+        return route.fulfill({ status: 204, headers: { 'X-Go-To': '/sent' } });      // core.middleware.StayMiddleware
       });
+      await tab.route('**/sent', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>sent</title>sent' }));
       return sent;
     };
     const press = async (tab: Page, panel: string | null, button: string) => {
       if (panel) await tab.click(`[role="tab"][data-key="${panel}"]`);
       await tab.locator(`button[type="submit"]:visible:has-text("${button}")`).first().click();
-      await tab.waitForFunction(() => document.title === 'sent');
     };
+    const answered = (tab: Page) => tab.waitForFunction(() => document.title === 'sent');
 
     for (const [label, expected] of [['Randomise', ['action', 'randomise']], ['Save places', ['action', 'save']],
       ['Add factor', ['_draft', 'add_factor']]] as const) {
@@ -153,6 +156,9 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
         const { tab } = await open(name);
         const sent = await caught(tab);
         await press(tab, label === 'Add factor' ? 'design' : 'places', label);
+        // a draft is drawn in place, the page stays; a sending is answered by a page
+        if (label === 'Add factor') await tab.waitForSelector('form[action$="/design/"]:not([data-drafting])');
+        else await answered(tab);
         assert.equal(sent.length, 1);
         assert.deepEqual(sent[0]?.body.getAll(expected[0]), [expected[1]]);
         assert.ok(sent[0]?.body.get('version'), 'the record\'s version goes with it');
@@ -166,6 +172,7 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       const { tab } = await open(name);
       const sent = await caught(tab);
       await press(tab, 'contact', 'Save contacts');
+      await answered(tab);
       const rows = sent.at(-1);
       assert.match(rows?.url ?? '', /contacts\/$/);
       assert.equal(rows?.body.get('contacts-TOTAL_FORMS'), '1');
@@ -177,32 +184,28 @@ test('every form with panels of its own in a browser', { skip: skipWithout(BROWS
       const review = await open(entry);
       const posted = await caught(review.tab);
       await press(review.tab, 'review', 'Mark as reviewed');
+      await answered(review.tab);
       assert.equal(posted.at(-1)?.body.get('status'), 'reviewed');
       assert.ok(posted.at(-1)?.body.get('version'));
       await review.tab.close();
     });
 
-    await t.test('a draft refresh of a form of its own posts its marker once; back from history the marker is gone', async () => {
+    await t.test('a form of its own asks for its draft once, and is drawn in place', async () => {
       const name = pageOf('FeedingProtocolResource edit', '"temperatures"');
       assert.ok(name);
       const { tab } = await open(name);
       const sent = await caught(tab);
       await tab.click('[role="tab"][data-key="table"]');
-      await tab.fill('input[name="temperatures"]', '8 12 16');
-      await tab.locator('input[name="temperatures"]').dispatchEvent('change');
-      await tab.waitForFunction(() => document.title === 'sent');
-      assert.deepEqual(sent.at(-1)?.body.getAll('_draft'), ['temperatures']);
+      await tab.click('input[name="temperatures"]');
+      await tab.locator('input[name="temperatures"]').selectText();
+      await tab.keyboard.type('8 12 16');
+      await tab.keyboard.press('Tab');
+      await tab.waitForSelector('form[data-drafting]');
+      await tab.waitForSelector('form[data-drafting]', { state: 'detached' });
+      assert.deepEqual(sent.map((each) => each.body.getAll('_draft')), [['temperatures']]);
+      assert.equal(sent[0]?.body.get('temperatures'), '8 12 16');
+      assert.equal(await tab.getAttribute('[role="tab"][data-key="table"]', 'aria-selected'), 'true', 'the tab in sight stays');
       await tab.close();
-      // the same, the browser's sending held, so the page stays as a return from history finds it
-      const again = await open(name);
-      await again.tab.evaluate(() => document.querySelectorAll('form').forEach((form) => form.addEventListener('submit', (event) => event.preventDefault())));
-      await again.tab.click('[role="tab"][data-key="table"]');
-      await again.tab.fill('input[name="temperatures"]', '8 12 16');
-      await again.tab.locator('input[name="temperatures"]').dispatchEvent('change');
-      assert.equal(await again.tab.locator('input[name="_draft"]').count(), 1);
-      await again.tab.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-      await again.tab.waitForFunction(() => !document.querySelector('input[name="_draft"]'));
-      await again.tab.close();
     });
 
     await t.test('a refused save asks the guard\'s question: the box with its fingerprint, or a second person and no box', async () => {

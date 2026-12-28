@@ -24,6 +24,7 @@ from django.utils.text import get_text_list
 from django.utils.translation import gettext, gettext_lazy as _
 
 from core import sealing
+from core.dates import day_name
 from core.models import AuditedModel
 from core.ranges import DateRange
 
@@ -162,7 +163,7 @@ class TargetedAssignment(AuditedModel):
     def __str__(self):
         target = ' · '.join(part for part in (self.unit.code if self.unit_id else '',
                                                self.batch.code if self.batch_id else '') if part)
-        return f'{self.subject} · {target} · {self.valid_from.isoformat()}'
+        return f'{self.subject} · {target} · {day_name(self.valid_from)}'
 
     @property
     def scope(self):

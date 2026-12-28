@@ -7,7 +7,7 @@
     <span class="ui-audit-head">
       <strong class="ui-audit-action">{{ entry.get_action_display }}</strong>
       {% if entry.severity == "critical" %}{% trans "Critical" as critical %}{% include "ui/_chip.html" with kind="critical" text=critical %}{% endif %}
-      {% if show_record %}<span class="ui-audit-record">{{ entry.shown_type|capfirst }} · {{ entry.entity_label }}</span>{% endif %}
+      {% if show_record %}<span class="ui-audit-record">{{ entry.shown_type|capfirst }} · {{ entry.shown_label }}</span>{% endif %}
       <span class="ui-audit-who">{% blocktrans trimmed with name=entry.user_name %}by <strong>{{ name }}</strong>{% endblocktrans %} · <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|company_clock|date:"DATETIME_FORMAT" }}</time></span>
     </span>
     {% if entry.changes %}
@@ -29,7 +29,7 @@
     <div class="audit-head">
       <span class="audit-action">{{ entry.get_action_display }}</span>
       {% if entry.severity == "critical" %}<span class="badge badge-critical">{% trans "Critical" %}</span>{% endif %}
-      {% if show_record %}<span class="audit-record">{{ entry.shown_type|capfirst }} · {{ entry.entity_label }}</span>{% endif %}
+      {% if show_record %}<span class="audit-record">{{ entry.shown_type|capfirst }} · {{ entry.shown_label }}</span>{% endif %}
       <span class="audit-meta">{% blocktrans trimmed with name=entry.user_name %}by <strong>{{ name }}</strong>{% endblocktrans %} · <time datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|company_clock|date:"DATETIME_FORMAT" }}</time></span>
     </div>
     {% if entry.changes %}

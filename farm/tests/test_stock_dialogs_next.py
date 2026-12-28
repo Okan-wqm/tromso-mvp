@@ -83,7 +83,6 @@ class StockDialogsNextTests(DialogPages, FrozenClock, TestCase):
         hidden = {each['name']: each['value'] for each in props_of(drafted.content.decode(), 'record-form')['form']['hidden']}
         self.assertEqual(str(hidden['token']), data['token'])
         self.assertEqual(props_of(drafted.content.decode(), 'record-form')['focus'], 'avg_weight_g')
-        self.assertEqual(props['updating'], 'Updating…')       # said while a draft loads (role status)
         self.assertEqual(props['stopped'], 'The save was stopped; it may already be recorded: check the list before saving '
                                            'again.')                # said when Esc stops a save (role alert)
         # a draft marker that names no field of the form (a button's, as an experiment's Add factor) says no focus

@@ -16,7 +16,7 @@ from django.test.utils import CaptureQueriesContext
 from ..health import withdrawal
 from ..models import Species
 from ..stock import services as stock_services
-from ..water.degree_days import ASSUMED, CAPPED, DAY, NOTHING, PROJECTED, SAMPLES, BatchWater
+from ..water.degree_days import ASSUMED, CAPPED, NOTHING, PROJECTED, SAMPLES, BatchWater
 from .helpers import make_facility
 from .test_health import HealthTestCase
 from .test_stock import make_unit

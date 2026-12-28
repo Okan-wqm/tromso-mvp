@@ -136,6 +136,8 @@
 }
 @media (pointer: coarse) {
   :is(.field input:not([type="checkbox"], [type="radio"]), .field select, .ui-control, .ui-select, .search input, .ui-toolbar :is(input, select)) { min-height: var(--control-h-coarse); }
+  /* a list of boxes to tick (the tanks of a treatment): a row a thumb hits, and only that one */
+  :is(fieldset.field, .ui-checks, .choices) label:has(> :is([type="checkbox"], [type="radio"])) { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; margin: 0; }
 }
 
 /* ================================================================================================ Filter bar ===
@@ -249,6 +251,8 @@
   background: var(--surface-sunken); color: var(--text-1);
   font-size: var(--fs-head); font-weight: 600; line-height: 1.2; white-space: nowrap; vertical-align: middle;
 }
+/* on a phone a chip takes a second line outside a table, before its words are cut at a plate's edge (UI-14) */
+@media (max-width: 640px) { :is(.ui-chip, .badge):not(td *, th *) { flex: 0 1 auto; max-width: 100%; white-space: normal; } }
 :is(.ui-chip, .badge) .icon, .ui-chip .ui-icon { width: var(--icon-inline); height: var(--icon-inline); stroke-width: 2; }
 .ui-chip[data-status="ok"] { padding: 0; background: none; color: var(--ok); }
 .ui-chip[data-status="ok"] > span { color: var(--text-1); }
@@ -402,6 +406,7 @@
 /* Fields: label above (13/600), help below (12, text-3), the unit inside the control's frame, the error in words with
    the octagon and a 2 px critical edge. */
 [data-ui="next"] .field { margin-bottom: 0; display: flex; flex-direction: column; gap: 6px; }
+[data-ui="next"] .form-grid { row-gap: var(--space-4); }      /* a label right under another box is read as that box's */
 [data-ui="next"] :is(.field label, .field > legend, .field .field-label) { margin: 0; font-size: var(--fs-label); font-weight: 600; line-height: 1.3; color: var(--text-1); }
 [data-ui="next"] :is(.field input:not([type="checkbox"], [type="radio"], [type="hidden"]), .field select, .field textarea, .ui-control, .ui-select, .search input,
     :is(.ui-toolbar, .toolbar, .filters, .filter-bar) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select)) {
@@ -902,3 +907,9 @@ a.ui-chart-mark { cursor: pointer; }
 .ui-meter-bar[data-status="warning"] { fill: var(--warn); }
 .ui-meter-tick { stroke: var(--text-1); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
+
+/* Under 16 px Safari on a phone zooms in on a box that is touched and the rest of the form leaves the screen. Last in the
+   sheet: every control's size, in both looks. */
+@media (pointer: coarse) {
+  :is([data-ui="next"] .content, .content, .modal) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: var(--fs-body-coarse); }
+}

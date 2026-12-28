@@ -2609,7 +2609,7 @@ The judge's rule for each point (`judge.point_verdict`):
       and is not counted); a salt-free conductivity measured here ends this warning" (the owner's decision of
       2026-12-02, as the coordinator reads it: review 10, R10-2; reviews 11 and 12; alarms/sources.py
       `_salted_subjects`). It holds on the proofs of a salted run within the calendar week (today and the 6 local days
-      before it) whose first and last are more than 24 h apart: one bath across midnight, a weekly bath, or a run of
+      before it) whose first and last are more than 24 h apart (both the owner's: Platform settings › Water): one bath across midnight, a weekly bath, or a run of
       less than a day never counts, and a gap or a dip in a run changes nothing. The proofs are the conductivities typed
       at the unit's own points and the hours of the probe the read takes for it, from the 1 h rollup, its own or a
       serving system's or loop's (one sensor per system, the owner's R6-4), counted from the last change of its water
@@ -5068,7 +5068,7 @@ on chosen weekdays, or **monthly** every N months on a day of the month (the 29t
 month's last day), from a first day (and up to a last day, if it has one), with an optional due time and its
 own checklist, copied to each task. The dates are worked out from the first day on the site's calendar, so
 nothing drifts and a daylight-saving weekend moves nothing (`TaskSeries.dates`). Its tasks are **real tasks**,
-made up to `TASK_HORIZON_DAYS` (14) ahead; the first time, or after a gap, the missed days are made back to
+made as many days ahead as Platform settings › Tasks says (14); the first time, or after a gap, the missed days are made back to
 at most `TASK_BACKFILL_DAYS` (7), and they are overdue (owner decision 3). They are made when a recurring
 task is saved and by the task job, `manage.py generate_tasks`. The server's jobs run it every hour once the
 production deployment (wip/go-live) has landed; until then nothing in the repository schedules it, and it is run by
@@ -5679,9 +5679,13 @@ frozen: its content, with a hash that is also in the activity log, and the hash 
 records change afterwards (a void, a backdated record, a unit moved to another site) its page says "the records no longer give
 what was filed: a correction is needed", figure by figure, each named as the page names it, the unit by its number ("Unit K-02 ·
 Fish at the month’s end: 500 → 1000", `reports/labels.py`), never a key of the content; a correction is a new report of the same key that replaces it.
-Figures read again under a rule or a setting changed since, with not one record the report read changed (its sources'
-fingerprint, by the scope it was filed under: a measured temperature's age for the ration, the default temperature for
-rations, a species' optimum), are said as such: "None of the records this report read has changed since it was filed:
+The comparison reads the platform settings as they were at the filing, kept with it (`ReportSnapshot.rules`,
+`core.platform.as_they_were`): how long a weighing counts, the default temperature for rations or any other setting changed
+later says nothing of a filed month, and a record corrected afterwards is named alone. A correction is a filing of its own,
+by the settings of the day it is filed. Of a report filed before the settings were kept (`reports 0018`) only the weighing's
+days are known (30, what the code held). Figures read again under a rule changed since, with not one record the report read
+changed (its sources' fingerprint, by the scope it was filed under: a species' optimum, a cause's category, another setting
+for such an older report), are said as such: "None of the records this report read has changed since it was filed:
 the figures differ because a setting or a rule they are computed by changed" (REVIEW-1 of core-fixes-5, L4), so a
 correction is not filed to the authority for a setting; what was filed never changes (`reports 0002`). The monthly
 biomass report's projected biomass is the estimate every figure of the stock reads (`ShareDay.capped_factor`, growth never
@@ -6196,9 +6200,10 @@ What works:
 - **Setup**: Connections (the MQTT brokers; the ingest's own sign-in is a secret *file* name, never a secret), Payload
   formats (how a kind of device writes its messages: one object with a value per channel, or a list of named items;
   where the device time and the sequence number are, as JSON pointers; no time: the receive time, flagged), Devices (one
-  topic each, at a site (the site of where it is placed), optionally the instrument of a piece of equipment; offline after three intervals without a
-  message; its State counts its messages since the ingest first heard it: taken, of those late and sent again, and
-  refused, `sensors.words.counts_said`), Channels (what a value measures, from the quantity catalogue `sensors/quantities.py`; a pH channel's pH
+  topic each, at a site (the site of where it is placed), optionally the instrument of a piece of equipment; offline after the
+  intervals Platform settings › Sensors says, three, without a message; its State counts its messages since the ingest first
+  heard it: taken, of those late and sent again, and refused, `sensors.words.counts_said`), Channels (what a value measures,
+  from the quantity catalogue `sensors/quantities.py`; a pH channel's pH
   scale, NBS unless set, its values put on the NBS scale where the water is read and the ones from before a change of
   scale used nowhere (Water chemistry, after the water-chemistry audit of 2026-11-19); where it is in the
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
@@ -7496,6 +7501,21 @@ The rules the platform owner (the customer the platform is given to) sets for th
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
   `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
+- **Limits the code held until 2026-12**, each with the value it had, its one reader in `core.platform`:
+  - **Reports**: for how many days a weighing counts for the monthly biomass report (1 to 366, 30; `report_weighing_days`,
+    `reports/compute/biomass.py`; a filed report keeps what it was filed with), and how many days before its deadline a
+    yearly duty is due soon (1 to 366, 60; `duty_soon_days`, `reports/duties.py`).
+  - **Tasks**: how many days ahead a recurring task's tasks are made (1 to 366, 14; `task_ahead_days`,
+    `tasks/services.py`). A shorter plan removes no task that is made.
+  - **Water**: by how much an oxygen typed in mg/L and in % may disagree before the page says to check the meter and judges
+    neither (1 to 100 %, 10; `oxygen_tolerance`, `farm/water/read.py`); and when a unit marked fresh water looks salted
+    (`salted_rules`, `alarms/sources.py`): proofs of salt within the last 7 days (2 to 31), the first and the last more
+    than 24 hours apart (1 to 720, and less than the window holds: a database check, since hours that fit in no window
+    would turn the warning off without a word).
+  - **Sensors**: how many of its expected intervals a device may miss before it is offline (1 to 100, 3;
+    `device_offline_intervals`, `sensors/read.py`).
+
+The page lists every setting the form has (`core.readable`), so a new one is on it the day it is on the form.
 
 ## Roles and users
 
@@ -7839,7 +7859,7 @@ there, a number, a choice, a date or a tick does. What is missing is said in `Sc
 - `machine(why)`: for the code or for whoever runs the server. `private(why)`: words only some may read;
 - `elsewhere(why)`: read or shown by a name made when the code runs, which no reading of the files finds: say where;
 - `given('XCK-7: ...')`: its reader is being built, with the item. The test asks for the entry to be removed as soon as
-  the reader is there, so none stays behind.
+  a reader that names the table is there, so none stays behind.
 
 What it cannot see: a column whose only use is to be drawn in a list counts as read (a system's status), and in a file that
 names two tables a shared name proves both.

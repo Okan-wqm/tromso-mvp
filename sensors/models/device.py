@@ -34,7 +34,7 @@ class Device(CodedMixin, AuditedModel):
     place, followed by a move (sensors/bindings.py `move_device`) and held by the database (migration 0007); out of the
     water, the site it was taken out at. It may be the instrument a piece of equipment lists, and then a deleted piece of
     equipment leaves the device in place, its history kept. A device that sends nothing for
-    three times its expected interval is offline."""
+    as many expected intervals as the platform owner says is offline (core.platform.device_offline_intervals)."""
 
     connection = models.ForeignKey(Connection, on_delete=models.CASCADE, related_name='devices',
                                    verbose_name=_('Connection'))

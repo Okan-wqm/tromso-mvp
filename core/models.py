@@ -469,6 +469,17 @@ SIGNIN_WAIT_MAX_MINUTES = (1, 60)
 SIGNIN_LOG_DAYS = (30, 1095)
 UNUSUAL_LOSS_PERCENT = (1, 100)
 UNUSUAL_WEIGHT_PERCENT = (5, 1000)
+# Limits the code held until 2026-12 (the cross check, XCK-10): a weighing counts for the monthly report (reports/compute/
+# biomass.py), a yearly duty is due soon (reports/duties.py), a repeating task's tasks are made ahead (tasks/services.py),
+# the oxygen's two units may differ (farm/water/read.py), a unit marked fresh water looks salted (alarms/sources.py), a
+# device is offline (sensors/read.py).
+REPORT_WEIGHING_DAYS = (1, 366)
+DUTY_SOON_DAYS = (1, 366)
+TASK_AHEAD_DAYS = (1, 366)
+OXYGEN_TOLERANCE_PCT = (1, 100)
+SALTED_WINDOW_DAYS = (2, 31)         # today and the days before it
+SALTED_SPREAD_HOURS = (1, 720)       # and less than the window holds
+DEVICE_OFFLINE_INTERVALS = (1, 100)
 
 
 class PlatformSettings(AuditedModel):
@@ -512,6 +523,13 @@ class PlatformSettings(AuditedModel):
     - Signing in (core/signin.py): how many wrong passwords before the next try waits (5), how long it waits first (30 s,
       doubled by each wrong one after it) and at most (15 min), and for how many days the record of sign-ins is kept
       (365). NIST SP 800-63B's shape: a wait that grows and a success that clears it, never a lock.
+    - The reports: how many days before a month's end a weighing still counts as the month's biomass (30, D-7), and how many
+      days before its deadline a yearly duty is said to be due soon (60).
+    - Tasks: how many days ahead a repeating task's tasks are made (14, owner decision 3).
+    - Water: by how much an oxygen typed in mg/L and in % may disagree before both are said to be unsure (10 %); and when a
+      unit marked fresh water looks salted (the owner's decision of 2026-12-02): conductivities that prove salt within the
+      last days (7), the first and the last more than some hours apart (24).
+    - Sensors: how many of its expected intervals a device may miss before it is offline (3).
     The alarms' rules (delays, escalation, deadbands) are the alarms app's own reference data, per severity and per
     parameter (alarms.SeverityPolicy, alarms.ParameterDeadband)."""
 
@@ -603,6 +621,27 @@ class PlatformSettings(AuditedModel):
     unusual_weight_percent = models.PositiveSmallIntegerField(
         _('Ask about a weight this far from the estimate (%)'), default=50,
         validators=[MinValueValidator(UNUSUAL_WEIGHT_PERCENT[0]), MaxValueValidator(UNUSUAL_WEIGHT_PERCENT[1])])
+    report_weighing_days = models.PositiveSmallIntegerField(
+        _('Monthly report: a weighing counts for (days)'), default=30,
+        validators=[MinValueValidator(REPORT_WEIGHING_DAYS[0]), MaxValueValidator(REPORT_WEIGHING_DAYS[1])])
+    duty_soon_days = models.PositiveSmallIntegerField(
+        _('Yearly duties: due soon this many days before'), default=60,
+        validators=[MinValueValidator(DUTY_SOON_DAYS[0]), MaxValueValidator(DUTY_SOON_DAYS[1])])
+    task_ahead_days = models.PositiveSmallIntegerField(
+        _('Recurring tasks are planned ahead (days)'), default=14,
+        validators=[MinValueValidator(TASK_AHEAD_DAYS[0]), MaxValueValidator(TASK_AHEAD_DAYS[1])])
+    oxygen_tolerance_pct = models.PositiveSmallIntegerField(
+        _('Oxygen in mg/L and in % may differ by (%)'), default=10,
+        validators=[MinValueValidator(OXYGEN_TOLERANCE_PCT[0]), MaxValueValidator(OXYGEN_TOLERANCE_PCT[1])])
+    salted_window_days = models.PositiveSmallIntegerField(
+        _('Looks salted: proofs of salt within the last (days)'), default=7,
+        validators=[MinValueValidator(SALTED_WINDOW_DAYS[0]), MaxValueValidator(SALTED_WINDOW_DAYS[1])])
+    salted_spread_hours = models.PositiveSmallIntegerField(
+        _('Looks salted: the first and last proof more than (hours) apart'), default=24,
+        validators=[MinValueValidator(SALTED_SPREAD_HOURS[0]), MaxValueValidator(SALTED_SPREAD_HOURS[1])])
+    device_offline_intervals = models.PositiveSmallIntegerField(
+        _('A device is offline after (missed intervals)'), default=3,
+        validators=[MinValueValidator(DEVICE_OFFLINE_INTERVALS[0]), MaxValueValidator(DEVICE_OFFLINE_INTERVALS[1])])
 
     class Meta:
         db_table = 'platform_settings'
@@ -669,11 +708,23 @@ class PlatformSettings(AuditedModel):
                                         ('signin_wait_max_minutes', SIGNIN_WAIT_MAX_MINUTES),
                                         ('signin_log_days', SIGNIN_LOG_DAYS),
                                         ('unusual_loss_percent', UNUSUAL_LOSS_PERCENT),
-                                        ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT))],
+                                        ('unusual_weight_percent', UNUSUAL_WEIGHT_PERCENT),
+                                        ('report_weighing_days', REPORT_WEIGHING_DAYS),
+                                        ('duty_soon_days', DUTY_SOON_DAYS), ('task_ahead_days', TASK_AHEAD_DAYS),
+                                        ('oxygen_tolerance_pct', OXYGEN_TOLERANCE_PCT),
+                                        ('salted_window_days', SALTED_WINDOW_DAYS),
+                                        ('salted_spread_hours', SALTED_SPREAD_HOURS),
+                                        ('device_offline_intervals', DEVICE_OFFLINE_INTERVALS))],
             models.CheckConstraint(
                 condition=models.Q(weigh_soon_days__lt=models.F('weigh_now_days')),
                 name='chk_platform_settings_weigh_order',
                 violation_error_message=_('“Weigh soon” comes before “Weigh now”.')),
+            # proofs further apart than the window are never found: the warning would be off without a word
+            models.CheckConstraint(
+                condition=models.Q(salted_spread_hours__lt=models.F('salted_window_days') * 24),
+                name='chk_platform_settings_salted',
+                violation_error_message=_('The first and last proof of salt must fit in the window: fewer hours apart '
+                                          'than its days hold.')),
             # Changed, never deleted: a DELETE is refused by the database too (core 0015, KeepRows).
             models.CheckConstraint(condition=models.Q(is_deleted=False), name='chk_platform_settings_kept'),
         ]

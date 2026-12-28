@@ -11,7 +11,7 @@ from django.utils import formats
 from django.utils.html import strip_tags
 from django.utils.translation import gettext, gettext_lazy as _, ngettext, ngettext_lazy
 
-from core import formpanels, listprops as L, ui
+from core import formpanels, listprops as L, platform, ui
 from core.crud import Resource, RowList
 from core.dates import read_day
 from core.widgets import NONE
@@ -271,7 +271,7 @@ class TaskSeriesResource(Resource):
             today = site_today(series.place_site)
             series.next_on = series.next_date(today - timedelta(days=1)) if series.is_active else None
         return objects, {'state': state, 'tasks_url': ui.url_open(request.user, 'tasks:task_list'),
-                         'unplanned': len(read.unplanned())}
+                         'ahead_days': platform.task_ahead_days(), 'unplanned': len(read.unplanned())}
 
     # The new look (core/listprops.py): the classic list's words (tasks/series_list.html), its rows as the island's.
     search_placeholder = _('Search recurring tasks')
@@ -312,9 +312,9 @@ class TaskSeriesResource(Resource):
             }, actions))
         # the classic page's note, its link to the Tasks page in the tabs above
         notice = strip_tags(gettext(
-            'A recurring task plans its tasks up to two weeks ahead; they are on the <a href="%(url)s">Tasks</a> page. '
+            'A recurring task plans its tasks up to %(days)s days ahead; they are on the <a href="%(url)s">Tasks</a> page. '
             'Changing or pausing it plans the tasks from today on that nobody has touched again; the others stay as they '
-            'are.') % {'url': context['tasks_url']})
+            'are.') % {'url': context['tasks_url'], 'days': context['ahead_days']})
         notices = [L.notice('plan', 'neutral', notice)]
         if context.get('unplanned'):
             # the task job behind (tasks.read.unplanned), as the classic page's tasks/_unplanned.html says it

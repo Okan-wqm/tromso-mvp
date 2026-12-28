@@ -9,7 +9,7 @@ with a copied name (TSK-01, TSK-02, TSK-12).
 
 A recurring task (`TaskSeries`) is a rule anchored to its first day: every N days, every N weeks on
 chosen weekdays, or every N months on a day of the month. Its tasks are real rows, made ahead up to
-TASK_HORIZON_DAYS and, after a gap, back at most TASK_BACKFILL_DAYS (tasks/services.py, `materialise`);
+core.platform.task_ahead_days and, after a gap, back at most TASK_BACKFILL_DAYS (tasks/services.py, `materialise`);
 one row per recurring task and day, a unique key. A planned task nobody has touched (open, never edited,
 no tick, no note) is only the rule's projection: changing, pausing or deleting the recurring task replaces
 or removes those from today on, and keeps every other one.

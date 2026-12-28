@@ -4,8 +4,8 @@
 // templates/farm write them. It holds: the panel has the focus when its page comes and gives it back to its row when it is
 // closed; Escape closes it, but not from a box that is typed in, nor when a menu over it takes the key; nothing behind it is
 // reached, and what the page says stands in it when it covers the page (frontend/panel.ts);
-// closed, the phone's menu takes no focus (static/css/app.css); a link that stands by itself is 24 px high for a thumb, and
-// its line stands where it stood (static/css/ds.css). Test code only.
+// closed, the phone's menu takes no focus (static/css/app.css); every control is 44 px for a gloved thumb, in both looks and
+// all six themes, and no row grows (static/css/ds.css). Test code only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,6 +20,18 @@ import { policy } from './csp.js';
 const TYPES: Record<string, string> = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const LOOKS = ['classic', 'next'] as const;
 type Look = typeof LOOKS[number];
+/** The themes, from the one place that names them (core/theme.py). */
+const THEMES = [...(/^THEMES = \((.*)\)$/m.exec(readFileSync(resolve('core/theme.py'), 'utf8'))?.[1] ?? '').matchAll(/\('([a-z]+)',/g)].map((match) => match[1] as string);
+
+/** What a page asks a thumb for: the controls of the lists, the panels, a fact's telephone number, a message's bin. */
+const CONTROLS = `<link rel="stylesheet" href="/static/css/messages.css"><div class="toolbar"><form class="ui-search"><input type="search" name="q" aria-label="Search"></form>
+<div class="ui-seg filter-group"><a href="/?a" aria-pressed="true">All</a><a href="/?b">TT</a></div><form class="toolbar-filter"><select name="site" aria-label="Site"><option>All sites</option></select>
+<label class="date-filter">From <input type="text" name="from"></label></form></div><details><summary>How it is judged</summary><p>Words.</p></details>
+<a class="icon-button" href="/edit/" title="Edit"><svg class="icon" viewBox="0 0 24 24"></svg></a><div class="ui-row-actions"><a class="icon-button" href="/open/" title="Open"><svg class="icon" viewBox="0 0 24 24"></svg></a></div>
+<dl class="facts"><dt>Telephone</dt><dd><a href="tel:+4700000000">+47 00 00 00 00</a></dd></dl><p class="in-a-sentence">See <a href="/plan/">the plan</a> for the day.</p>
+<ul class="chat-messages"><li class="msg msg-mine"><p class="msg-meta"><strong class="msg-author">Me</strong><a class="msg-delete" href="/delete/" title="Delete message"><svg class="icon" viewBox="0 0 24 24"></svg></a></p><p class="msg-body">Words</p></li></ul>
+<div class="field"><label class="check tick"><input type="checkbox" name="ok"> Ok</label></div><div class="field"><label for="go">The figures are right</label><input type="checkbox" name="go" id="go"><p class="help">Check them.</p></div><div class="ui-form-grid-rows"><input type="number" name="rows-0-count" aria-label="Count"></div>
+<fieldset class="field"><label class="tick"><input type="checkbox" name="unit"> T-01</label></fieldset>`;
 
 /** The panel's own opening tag and Close link, from the look's template: the test follows the templates' attributes. */
 function panel(look: Look, key: string, unit: boolean): string {
@@ -38,7 +50,7 @@ function content(look: Look, url: URL): string {
 <p><a class="alone" href="/plan/">The harvest plan</a></p><div class="ui-list-main"><span><a class="alone" href="/entry/">An entry</a></span></div>`;
   const late = url.searchParams.has('late');         // the rows an island draws, after the page
   return `${url.searchParams.has('said') ? '<div class="flash-list" role="status"><p class="flash flash-success">Saved.</p></div>' : ''}<h1>Tasks</h1>
-<div id="rows">${late ? '' : list}</div>${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked, url.searchParams.has('unit')) : ''}`;
+<div id="rows">${late ? '' : list}</div>${url.searchParams.has('controls') ? CONTROLS : ''}${late ? `<template id="late">${list}</template>` : ''}${picked ? panel(look, picked, url.searchParams.has('unit')) : ''}`;
 }
 
 function serve(look: Look): Promise<{ server: Server; origin: string }> {
@@ -224,19 +236,31 @@ test('closed, the phone\'s menu takes no focus; open, it has it', { skip: skipWi
   });
 });
 
-test('a link that stands by itself is 24 px high for a thumb, and its line stands where it stood', { skip: skipWithout(BROWSERS) }, async () => {
+test('for a gloved thumb every control is 44 px each way, in both looks and all six themes, and no row grows', { skip: skipWithout(BROWSERS) }, async () => {
   await each(async (look, origin, browser) => {
     const heights: Record<string, number[]> = {};
     for (const touch of [true, false]) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
       const tab = await context.newPage();
-      await tab.goto(`${origin}/`);
-      heights[String(touch)] = await tab.evaluate(() => [...document.querySelectorAll('tbody tr')].map((row) => Math.round(row.getBoundingClientRect().height)));
-      if (touch) {
-        const small = await tab.evaluate(() => [...document.querySelectorAll('.ui-cell-strong > a, .op-void, .alone')]
-          .map((link) => [link.textContent, link.getBoundingClientRect().height] as const).filter(([, height]) => height < 24));
-        assert.deepEqual(small, [], look);
+      await tab.goto(`${origin}/?controls`);
+      heights[String(touch)] = await tab.evaluate(() => [...document.querySelectorAll('#rows tbody tr')].map((row) => Math.round(row.getBoundingClientRect().height)));
+      for (const theme of touch ? THEMES : []) {
+        const small = await tab.evaluate((name) => {
+          document.documentElement.dataset.theme = name;
+          return [...document.querySelectorAll<HTMLElement>('.topbar button, main a[href], main button, main input, main select, main summary')]
+            .filter((control) => control.getClientRects().length > 0 && !control.closest('[hidden], .in-a-sentence, .menu-panel'))
+            .map((control) => {
+              // a box to tick is as large as its words, where they are beside it
+              const box = control.getBoundingClientRect();
+              const words = control.closest('label.tick') ?? (control.id ? document.querySelector(`label[for="${control.id}"]`) : null);
+              const all = words?.getBoundingClientRect();
+              const { width, height } = all && all.top <= box.top && all.bottom >= box.bottom && all.left <= box.left ? all : box;
+              return [control.textContent?.trim() || control.className || control.tagName, Math.round(width), Math.round(height)] as const;
+            }).filter(([, width, height]) => width < 44 || height < 44);
+        }, theme);
+        assert.deepEqual(small, [], `${look} ${theme}`);
       }
+      assert.ok(await tab.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${look}: nothing is wider than the phone`);
       await context.close();
     }
     assert.deepEqual(heights['true'], heights['false'], `${look}: the rows are as high as before`);

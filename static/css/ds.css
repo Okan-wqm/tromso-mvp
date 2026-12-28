@@ -929,11 +929,32 @@ td[data-status="warning"] { color: var(--warn-text); font-weight: 600; }
 @media (pointer: coarse) {
   :is([data-ui="next"] .content, .content, .modal) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { font-size: var(--fs-body-coarse); }
 
-  /* A link that stands by itself (a row's title, a plate's link, the way back, a message's bin) was 18 to 22 px high for a
-     thumb: it reaches over the room round it, and its line stands where it stood. */
-  .content :is(.ui-cell-strong > a, td > a:first-child, th > a:first-child, td > span > a:first-child, p > a:only-child, .ui-list-main > span > a:first-child, .ui-plate-link, .ui-plate-body > a:only-of-type, .op-void, .chat-back, .chat-more > a, .msg-delete):not(.ui-btn, .button, .icon-button) {
-    padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3));
+  /* A gloved thumb: every control is 44 px each way. The ones the shared rules above do not reach: the boxes and lists over a
+     table and in a row of a form, the segments, a box to tick, the icon buttons (a panel's Close, a row's pencil), a help
+     mark, the shifts to choose from, the languages and the person's menu in the bar. */
+  :root { --control-h-row: 44px; }
+  :is(.content, .modal) :is(input:not([type="checkbox"], [type="radio"]), select) { min-height: var(--control-h-coarse); }
+  :is(.content, .modal) .ui-search { min-height: var(--control-h-coarse); }
+  :is(.content, .modal) .ui-search input:not([type="hidden"]) { min-height: calc(var(--control-h-coarse) - 3px); }
+  :is(.content, .modal) :is(.ui-seg, .ui-segmented) > :is(a, button), .topbar .user-trigger { justify-content: center; min-width: 44px; min-height: 44px; }
+  .icon-button.icon-button, :is(.content, .modal) :is(.ui-btn, .roster-add, .roster-paint .shift-chip), :is(.reveal, .language-switch button, .theme-switch button):is(button) { min-width: 44px; min-height: 44px; }
+  :is(.content, .modal) label.check.check { min-width: 44px; min-height: 44px; }
+  .content .calc-fields.calc-fields > .field > input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
+  /* a box that stands by itself (the question before an unusual loss is saved) was 18 px, its words above it: its words stand
+     beside it, and the whole row ticks it */
+  .field:has(> label + input[type="checkbox"]) { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; }
+  .field:has(> label + input[type="checkbox"]) > * { grid-column: 1 / -1; }
+  .field > label:has(+ input[type="checkbox"]) { grid-row: 1; display: flex; align-items: center; min-height: 44px; margin: 0; padding-left: 44px; }
+  .field > label + input[type="checkbox"] { grid-row: 1; grid-column: 1; justify-self: center; width: 24px; height: 24px; }
+  .ui-note-toggle { position: relative; }
+  .ui-note-toggle::before { content: ""; position: absolute; inset: -10px; }
+
+  /* A link that stands by itself (a row's title, a plate's link, a telephone number, a message's bin) was 18 to 22 px high: it
+     reaches over the room round it, and its line stands where it stood. */
+  .content :is(.ui-cell-strong > a, td > a:first-child, th > a:first-child, td span > a:first-child, h2 > a, dd > a, p > a:only-of-type, .ui-list-main > span > a:first-child, .ui-plate-link, .ui-plate-body > a:only-of-type, .chat-back, .chat-more > a):not(.ui-btn, .button, .icon-button, .row-link, .msg-delete, .op-void, .shift-chip, .roster-link, .roster-add) {
+    padding: 14px var(--space-1); margin: -14px calc(-1 * var(--space-1));
   }
-  .content .msg-delete { padding-right: var(--space-3); margin-right: calc(-1 * var(--space-3)); }
+  .content .msg-delete { padding: 15px; margin-block: -13px; margin-right: -13px; }
+  .content .op-void { padding: 14px var(--space-3); margin-block: -14px; margin-right: calc(-1 * var(--space-3)); }
   .content summary { padding-block: var(--space-3); margin-block: calc(-1 * var(--space-3)); }
 }

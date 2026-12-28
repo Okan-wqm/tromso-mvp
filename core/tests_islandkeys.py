@@ -23,7 +23,7 @@ def unread(sent, *files):
     text = '\n'.join((Path(settings.BASE_DIR) / 'frontend' / 'islands' / name).read_text(encoding='utf-8') for name in files)
     text = re.sub(r'/\*.*?\*/|(?<![:\'"])//[^\n]*', '', text, flags=re.DOTALL)
     named = ' '.join(re.findall(r'\{([^{}]*)\}: \w*Props\)', text))
-    return sorted(key for key in sent if not re.search(rf'\.{key}\b', text) and not re.search(rf'\b{key}\b', named))
+    return sorted(key for key in sent if not re.search(rf'(?<!\.)\.{key}\b', text) and not re.search(rf'\b{key}\b', named))
 
 
 class IslandKeysTests(WaterTestCase):

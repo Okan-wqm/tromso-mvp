@@ -10,11 +10,12 @@ bare figure) inside one (`unsaid`). Text the old page draws from several values 
 The comparison runs in one test on one fixture, the old page and the new one side by side, so nothing is recorded and
 nothing ages: a page that drops a fact (a column, a warning, a count, a link) fails, a page that adds one does not."""
 import json
-import re
 from collections import Counter
 from html.parser import HTMLParser
 
 SILENT = {'script', 'style', 'template'}
+FRAME = 'page-old'                        # the frame's own lines about the page (templates/app_base.html: signed out, of
+                                          # another day), hidden and the same in both looks: no page's content
 VALUE_CELLS = {'td', 'dd', 'output'}      # cells that hold a value: one holding only "—" says "no value"
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 
@@ -27,6 +28,7 @@ class _Main(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.depth, self.silent, self.stack, self.items = 0, 0, [], []
+        self.frame = None           # how deep the frame's own lines stand, while they are read
         self.cells = []             # the words of the value cells open now (td, dd, output): [[text, …], …]
 
     def handle_starttag(self, tag, attrs):
@@ -37,6 +39,9 @@ class _Main(HTMLParser):
             return
         if tag in SILENT:
             self.silent += 1
+        if attrs.get('id') == FRAME:
+            self.silent += 1
+            self.frame = len(self.stack)
         if not self.silent:
             if tag == 'a' and attrs.get('href'):
                 self.items.append(('href', attrs['href']))
@@ -66,6 +71,9 @@ class _Main(HTMLParser):
                 self.items.append(('text', words))
         while self.stack and self.stack.pop() != tag:
             pass
+        if self.frame is not None and len(self.stack) <= self.frame:
+            self.silent -= 1
+            self.frame = None
 
     def handle_data(self, data):
         # A run of only punctuation or symbols ("·" between two facts, "→" from an old value to a new one) is a separator,
@@ -77,15 +85,10 @@ class _Main(HTMLParser):
             self.items.append(('text', squash(data)))
 
 
-# The frame's own lines for a page left open (templates/app_base.html, frontend/stale.ts): hidden until they are true, the
-# same in both looks, and nothing the page itself says.
-FRAMES_LINES = re.compile(r'<div class="flash-list" id="page-old".*?</div>', re.S)
-
-
 def says(html):
     """[(kind, value)] of a page's <main>, in reading order: 'text' runs, 'href' addresses, 'control' names."""
     parser = _Main()
-    parser.feed(FRAMES_LINES.sub('', html if isinstance(html, str) else html.decode()))
+    parser.feed(html if isinstance(html, str) else html.decode())
     parser.close()
     return parser.items
 

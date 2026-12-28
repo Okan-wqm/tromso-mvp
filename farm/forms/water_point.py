@@ -11,7 +11,7 @@ middle point per owner, a kind its owner can have); the database holds the rules
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from core.crud import Fieldset, TabbedForm
+from core.crud import INFORMATION, Fieldset, TabbedForm
 
 from ..models import Equipment, SamplingPoint, System, Tank
 from ..models.water_point import (EQUIPMENT, OUTLET_KINDS, OWNER_FIELDS, STREAM_KINDS, SYSTEM, UNIT, PointKind,
@@ -31,9 +31,8 @@ TABS = [
         'owner_type', 'unit', 'system', 'equipment', 'name', 'kind', 'is_active', 'description',
         Fieldset(_('Depth'), ['depth_m']),
         Fieldset(_('Stream'), ['flow_m3_h', 'flow_share_pct'],
-                 _('For the mass balance later: the design or last-known flow of the stream here, and for an outlet '
-                   'the share of the owner’s outflow that leaves here (a side outlet 90, a bottom drain 10). '
-                   'Nothing here is measured.')),
+                 _('The design or last-known flow of the stream here, and for an outlet the share of the owner’s outflow '
+                   'that leaves here (a side outlet 90, a bottom drain 10): typed, not measured.')),
     ]),
 ]
 
@@ -42,6 +41,7 @@ class SamplingPointForm(TabbedForm):
     tabs = TABS
     fixed_after_creation = ('owner_type', *OWNER_FIELDS)
     refresh_on = ('owner_type', *OWNER_FIELDS, 'kind')
+    words_only = {'flow_share_pct': INFORMATION}
 
     owner_type = forms.ChoiceField(label=_('Owner'), choices=OWNER_TYPES, initial=UNIT)
 

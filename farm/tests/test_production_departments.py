@@ -86,7 +86,7 @@ class DepartmentValidationTests(ProductionDepartmentTestCase):
 
     def test_name_is_unique_within_a_site_only(self):
         self.make(name='Hatchery hall', code='X1')
-        errors = self.errors(site=self.bergen, code='X2')
+        errors = self.errors(site=self.bergen, name='HATCHERY Hall', code='X2')
         self.assertEqual(errors['name'], ['This site already has a production department with this name.'])
         self.client.post(reverse('farm:productiondepartment_create'), production_department_data(self.tromso, code='X3'))
         self.assertTrue(ProductionDepartment.objects.filter(site=self.tromso, name='Hatchery hall').exists())

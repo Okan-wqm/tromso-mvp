@@ -109,6 +109,11 @@ class BookedSystemTests(TestCase):
                 self.assertIn(tank.code, page)
                 self.assertNotIn('XQZ loop', page)
                 self.assertIn(HIDDEN, page)
+                # what the unit was in over time, on its own page, names it no more than the list does (FAC-1)
+                part = next(part for part in client.get(reverse('farm:tank_detail', args=[tank.pk]),
+                                                        {'ui': look}).context['parts'] if part['key'] == 'stays')
+                self.assertIn(HIDDEN, str(part))
+                self.assertNotIn('XQZ', str(part))
         response = self.post(self.worker, 'farm:tank_edit', tank.pk, notes='Cleaned')
         self.assertIn(response.status_code, (200, 302))
         self.assertEqual(self.stored(Tank, tank.pk, 'notes', 'system_id'), ('Cleaned', self.sealed_system.pk))

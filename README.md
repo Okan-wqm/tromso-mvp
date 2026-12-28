@@ -56,7 +56,7 @@ delete is a soft delete. Differences from the source:
 - Satellite monitoring is not ported (monitoring radius, monitoring area, its revision trigger).
 - The jsonb `location` and `address` are flat columns (latitude, longitude, altitude, street, city,
   state, postal code); the source kept city and country twice.
-- Code, name and lokalitetsnummer are unique among live sites and at most one contact is primary,
+- Code, name (whatever its case) and lokalitetsnummer are unique among live sites and at most one contact is primary,
   as database constraints; the source enforced most of this only in service code.
 - Column lengths win where the source's form allowed longer values (name 150, code 20, email 150).
 - Editing is guarded by the `version` column: a save based on an old version is refused.
@@ -108,6 +108,10 @@ delete is a soft delete. Differences from the source:
   shown is the moment's on that site's clock, the rule the HR services, the attendance list and the board read). The server refuses to
   start on a zone that is not one a site may have (system check `farm.E001`). Migration `farm/0028_site_timezone_required`
   gives every site without a zone the company's, and refuses such a zone rather than write it.
+- Basic info also has the **water capacity** (all the water the site can hold), **in use since** and **notes** (2-G3 of the
+  behaviour catalogue). The first two are information only, and say so. Four columns that came with the source's table
+  are on no page: `is_active` (the Status says whether a site is in use; the rail's foot, which read it, reads the
+  Status now), `facilities`, `settings` and `metadata` (no meaning here). What is stored in them is kept.
 - The Location tab has the sea-lice limit area (Nord-Trøndelag and southwards, or Nordland, Troms and Finnmark),
   which decides the weeks of the lower spring limit (see Operations › Health).
 - The Reports tab has what the regulatory reports need of the site (see Production › Reports): its **organisation
@@ -146,7 +150,7 @@ the source:
   unit's save locks its site and department (the order a site's delete takes them), and `check_stock` names live units
   in deleted departments and live departments on deleted sites (cross review F1).
 - The source's `administration` type is not carried over: an administrative department is an organisational one.
-- Code is unique among live production departments and a name is unique within a site, as database
+- Code is unique among live production departments and a name (whatever its case) is unique within a site, as database
   constraints; capacity cannot be negative.
 - Not carried over: `settings` and `area` (accepted but never stored), the second status flag
   `isActive`, the load figure that was never filled in. Notes can be shown and cleared.
@@ -232,6 +236,9 @@ Differences from the source:
     figure changed as it landed. Earlier moves are not guessed: `manage.py loop_changes` lists those the activity log has
     for fish on the farm now, to be put right on the form (first the earlier system with "It was entered wrongly", then the
     present one with "Moved on").
+  - **Shown on the unit's and the system's page** (View): the systems a unit was in, a system's parents, from when until when,
+    the newest first (`farm/resources/stays.py`). A system hidden from the person is said as "In a system not shown to
+    you", as everywhere. The History line of a move says the day it was entered for.
   - Not kept over time: which systems a piece of equipment serves, and a sampling point's kind and owner (both are read as
     they are now).
 
@@ -331,8 +338,9 @@ The volume, the water volume and the max biomass are **generated columns**: the 
 from the measures on every write (`Tank.water_surface()`: π·d²/4, L·W, an ellipse π·L·W/4, a D-ended
 tank (L − W)·W + π·W²/4, a pond's area), so a stored volume always matches its unit, whatever wrote the
 row. The max biomass is the water volume (else the volume) times the max density. The status follows the
-source's status machine, in one place (`TRANSITIONS`), with one move added: maintenance → active, the way back for
-a unit serviced with its fish in it (F-166); a new unit holds no fish, so it starts as
+source's status machine, in one place (`TRANSITIONS`), with two moves added, the way back for a unit with its fish still
+in it: maintenance → active, serviced with them (F-166), and harvesting → active, after a harvest of some of them or a
+wrong click; a new unit holds no fish, so it starts as
 preparing, fallow, maintenance or inactive; the form offers the current status and where it can go.
 Every rule that needs the fish in a unit asks `Tank.has_stock()`, which asks the stock reader (`farm.stock.read.present`,
 the one definition of "fish present now": every count of fish now, a form's batches in stock, a task's stocked batches,
@@ -369,9 +377,10 @@ Differences from the source:
   sea water and the value says so. A loop or a sampling point takes its units' origin when they all say the same.
 - The code is unique among live units. The regulatory unit ID is the locality's own number (merd 1 on two sites
   is two units): unique among the live units of a site, held by the database per production department and by the
-  form across the site. A unit with stock records stays on its site, and so does a production department whose
-  units have some, since moved, their past figures would be reported for another locality. A deleted unit can
-  be restored from the admin.
+  form across the site. A unit with stock or water records stays on its site, and so do a production department whose
+  units have some and equipment with water records at its own points: moved, their past figures would be reported for
+  another locality. A unit is not made shallower than an active depth point of it (inactive ones hold nothing). A deleted
+  unit can be restored from the admin.
 - A site with live units is not deleted (F-212); the source deactivated their tanks. A unit is in a production
   department on a site: one left without a site before (see Production departments) is not offered for a new unit,
   and the unit is moved to a department on a site the next time it is saved.
@@ -427,9 +436,9 @@ code, filters by category, water environment, cleaner fish (any, lumpfish, wrass
 - **Status and notes**: active, experimental, inactive or discontinued; notes. Active and
   experimental species are the ones a new batch can take (Production units).
 
-The species catalogue (`farm/species_catalog.py`) knows the 13 species Norwegian farms grow or stock
+The species catalogue (`farm/species_catalog.py`) knows the 14 species Norwegian farms grow or stock
 (salmon, rainbow and brown trout, Arctic char, cod, halibut, turbot, seabass, seabream, lumpfish and
-three wrasses). When a species is created under one of these scientific names, or renamed to one,
+four wrasses). When a species is created under one of these scientific names, or renamed to one,
 the fields left blank are filled in from it (local name in Norwegian, family, water environments
 when none is ticked, cleaner-fish type, official code) and the message after saving lists them;
 a typed value is never replaced, and an edit that keeps the name fills nothing, so every field can
@@ -3542,7 +3551,8 @@ tabs (General: site, name, code, kind, status, feeder; Capacity and notes) and a
 saved as a list (one row per feed: the quantity below which the overview says the stock is low; a medicine has none, see
 **What a medicine was ordered for**). The site is
 chosen once, at creation. A silo is a location, not equipment, and may name the feeder it fills (a feeder of
-its site; only a silo has one). The capacity is optional, in kg or in units counted (owner decision Q-S2):
+its site; only a silo has one; that feeder is not moved to another site nor made another kind of equipment until the silo
+names another). The capacity is optional, in kg or in units counted (owner decision Q-S2):
 above it the overview warns and nothing is refused. An inactive location takes no new stock; what it holds
 still shows and can leave. Code unique among live locations, name unique within its site, capacity and its
 unit together, the feeder only on a silo: database checks, with the message on the field. Every optional
@@ -3978,7 +3988,8 @@ before the rule (their facility is unknown).
 **The harvest dialog** (a unit's drawer, or "Record harvest" on a plan) asks the fish, the **round weight
 (kg)**, the live weight as weighed before bleeding and gutting (the old label "Weighed (kg)" did not say which
 weight it was), "this empties the unit", the facility (active ones that take the batch's species, or that
-list no species), the transport and the vessel, and shows the handling check (below). After saving, the drawer
+list no species; a deleted species is still one it lists, said as "(deleted)", never "every species"), the transport and
+the vessel, and shows the handling check (below). After saving, the drawer
 shows the harvest as "520 kg weighed · book 500 kg · +20 kg (+4.0 %)" and "To Fjord Slakteri (M123) ·
 Brønnbåt AS · MS Ronja".
 
@@ -4172,10 +4183,10 @@ checked with your veterinarian.** Migration `0017` writes four general rules, ea
 
 | Handling | Hours | Why |
 |---|---|---|
-| harvest | 72 | Mattilsynet asks for no feed left in stomach and gut at slaughter (an outcome, no hours). Gut-clearing feed withdrawal is typically 48–72 h ([Hvas et al. 2024, *Reviews in Aquaculture*](https://munin.uit.no/handle/10037/33239)), slower in cold water; [BIM 2024](https://bim.ie/wp-content/uploads/2024/05/BIM-Fish-Welfare-During-Handling.pdf) and RSPCA (2015) advise no more than 72 h before harvest. |
-| transport | 24 | BIM 2024: feed withdrawal at least 24 to 48 h before crowding, by water temperature and fish size. RSPCA (2015, T 2.9) caps pre-transport fasting at 48 h unless a vet specifies it: a maximum, not a minimum. |
-| grading | 24 | BIM 2024: at least 24 to 48 h before grading; RSPCA (2015, FW 6.2): not above 48 h. A grading is also checked against the transport rule; the longer applies (owner). |
-| treatment | 24 | BIM 2024: commonly 24 to 48 h before handling; RSPCA (2024): at most 48 h before physical delousing, 72 h before a freshwater bath. The medicine's product information wins. |
+| harvest | 72 | Mattilsynet asks for no feed left in stomach and gut at slaughter (an outcome, no hours). Gut-clearing feed withdrawal is typically 48–72 h ([Hvas et al. 2024, *Reviews in Aquaculture*](https://munin.uit.no/handle/10037/33239)), slower in cold water; [BIM 2022](https://bim.ie/wp-content/uploads/2024/05/BIM-Fish-Welfare-During-Handling.pdf) and RSPCA (2015) advise no more than 72 h before harvest. |
+| transport | 24 | BIM 2022: feed withdrawal at least 24 to 48 h before crowding, by water temperature and fish size. RSPCA (2015, T 2.9) caps pre-transport fasting at 48 h unless a vet specifies it: a maximum, not a minimum. |
+| grading | 24 | BIM 2022: at least 24 to 48 h before grading; RSPCA (2015, FW 6.2): not above 48 h. A grading is also checked against the transport rule; the longer applies (owner). |
+| treatment | 24 | BIM 2022: commonly 24 to 48 h before handling; RSPCA (2024): at most 48 h before physical delousing, 72 h before a freshwater bath. The medicine's product information wins. |
 
 **The handling check** (`farm/handling/`, one for every dialog): before fish are harvested, is a medicine
 withdrawal in force, and before they are harvested, transported (a transfer), graded or treated (the health tab's
@@ -7927,14 +7938,18 @@ every field of its form (The read page); words (a note, a street) need no other 
 there, a number, a choice, a date or a tick does. What is missing is said in `Screen`:
 
 - `information(why)`: it looks like a rule or a figure and nothing works with it. The form then says "Information only:
-  nothing is worked out from it." beside the box, by itself (`core.crud.INFORMATION`): the declaration is the one place;
+  nothing is worked out from it." beside the box, by itself (`core.crud.INFORMATION`), and the read page "Information only"
+  beside the value: the declaration is the one place;
 - `machine(why)`: for the code or for whoever runs the server. `private(why)`: words only some may read;
 - `elsewhere(why)`: read or shown by a name made when the code runs, which no reading of the files finds: say where;
 - `given('XCK-7: ...')`: its reader is being built, with the item. The test asks for the entry to be removed as soon as
   a reader that names the table is there, so none stays behind.
 
 What it cannot see: a column whose only use is to be drawn in a list counts as read (a system's status), and in a file that
-names two tables a shared name proves both.
+names two tables a shared name proves both. A box of that sort is named by its form with its sentence
+(`TabbedForm.words_only`), which the read page follows too: a system's and a piece of equipment's status ("nothing stops
+or warns by it"), a sampling point's share of the outflow, a sensor channel's protocol and address ("for whoever sets up
+the gateway"); a system's links to its equipment say it of their role and criticality.
 
 `core.test_datamap.DataMapTests` enforces it: a model with no create, edit, delete or read path, a column on no form
 with no reason, a form field that is no column, a declaration for what is not there or already covered, a declared

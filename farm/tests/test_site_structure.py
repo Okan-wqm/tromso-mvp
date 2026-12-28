@@ -554,7 +554,7 @@ class ResitingTests(SiteStructureTestCase):
         stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
         self.leave()
         self.assertEqual(self.errors(self.tromso),
-                         ['Its units have stock records on Bergen (BG): restore that site and choose it.'])
+                         ['Its units have stock or water records on Bergen (BG): restore that site and choose it.'])
         Site.all_objects.filter(pk=self.bergen.pk).update(is_deleted=False)
         self.assertIsNone(self.errors(Site.objects.get(pk=self.bergen.pk)))
 
@@ -562,7 +562,7 @@ class ResitingTests(SiteStructureTestCase):
         stock_fish(self.user, self.unit, species=self.salmon, days_ago=3)
         leave_without_site(self.hall)
         self.assertEqual(self.errors(self.tromso),
-                         ['Its units have stock records, and the site they were recorded on is not known: it cannot be '
+                         ['Its units have stock or water records, and the site they were recorded on is not known: it cannot be '
                           'put on another one.'])
 
 

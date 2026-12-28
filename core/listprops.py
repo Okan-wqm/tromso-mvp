@@ -265,12 +265,16 @@ def toolbar(view, context, filters, keep=()):
 
 
 def empty(view, context):
-    """What an empty list says (crud/list.html): none matching the search with the way back, or none yet with what to do."""
+    """What an empty list says (crud/list.html): none matching the search or the filters with the way back, or none yet with
+    what to do."""
     r, query = view.resource, context.get('query', '')
     if query:
         return {'title': _('No %(plural)s match “%(query)s”') % {'plural': r.plural, 'query': query},
                 'text': _('Try another search.'),
                 'link': {'href': context['list_url'], 'label': _('Show all %(plural)s') % {'plural': r.plural}}, 'add': None}
+    if context.get('filtered_out'):
+        return {'title': _('No %(plural)s match these filters') % {'plural': r.plural}, 'text': None,
+                'link': {'href': context['list_url'], 'label': _('Clear filters')}, 'add': None}
     return {'title': _('No %(plural)s yet') % {'plural': r.plural},
             'text': str(r.empty_text) if r.empty_text else _('Add the first %(name)s.') % {'name': r.name},
             'link': None,

@@ -16,7 +16,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.utils import isolate_apps
 
 from . import datamap, readers
-from .crud import INFORMATION
+from .crud import INFORMATION, Resource
 from .datamap import Screen, computed, gap, no
 
 
@@ -31,6 +31,10 @@ def messages(screens=None, **patched):
         return datamap.build()[0].problems
 
 
+# What a form is told before it draws every box it has.
+TOLD = {'farm.Tank': [{'kind': 'tank'}, {'kind': 'pond', 'pond_type': 'lined'}, {'kind': 'cage'}]}
+
+
 class InformationTests(TestCase):
     """Forms ask the database for their choices, so these need one."""
 
@@ -43,10 +47,25 @@ class InformationTests(TestCase):
                     continue
                 for tab in datamap.tabs_of(model):
                     with self.subTest(column=f'{label}.{name}'):
-                        form = tab.form_class()
-                        self.assertIn(str(INFORMATION), str(form.fields[name].help_text))
+                        # a unit's form draws the boxes of the kind it is told
+                        forms = [tab.form_class(initial=told) for told in TOLD.get(label, [{}])]
+                        boxes = [form.fields[name] for form in forms if name in form.fields]
+                        self.assertTrue(boxes, 'no form draws its box')
+                        for box in boxes:
+                            self.assertIn(str(INFORMATION), str(box.help_text))
                         marked += 1
         self.assertGreater(marked, 5)
+
+    def test_a_box_no_rule_follows_says_so_too(self):
+        """A column a list shows or a check reads (a system's status, a sensor's address) has a reader, so the map cannot
+        name it: its form does (TabbedForm.words_only)."""
+        named = {f'{tab.model._meta.label}.{name}': str(tab.form_class().fields[name].help_text)
+                 for tab in Resource.registry for name in getattr(tab.form_class, 'words_only', ())}
+        self.assertLessEqual({'farm.System.status', 'farm.Equipment.status', 'farm.SamplingPoint.flow_share_pct',
+                              'sensors.Channel.address_protocol', 'sensors.Channel.address'}, set(named))
+        for name, text in named.items():
+            with self.subTest(box=name):
+                self.assertIn('Information only', text)
 
 
 class DataMapTests(SimpleTestCase):

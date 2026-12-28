@@ -33,6 +33,8 @@ EXECUTED = {
     ('farm', '0056_row_versions'): 'farm/tests/test_migration_row_versions.py',
     ('farm', '0063_feeding_entered_again'): 'inventory/tests/test_migration_place.py',
     ('farm', '0064_plan_time_fast_maximum'): 'farm/tests/test_migration_fast_maximum.py',
+    ('farm', '0084_names_whatever_their_case'): 'farm/tests/test_migration_names.py',
+    ('farm', '0085_bim_guide_of_2022'): 'farm/tests/test_migration_bim_year.py',
     ('farm', '0066_withdrawal_words_sealed'): 'farm/tests/test_migration_withdrawal_words.py',
     ('experiments', '0016_copied_words_sealed'): 'experiments/tests/test_migration_copied_words.py',
     ('reports', '0015_loss_categories'): 'reports/tests/test_migration_losses.py',

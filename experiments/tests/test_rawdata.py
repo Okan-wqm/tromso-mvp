@@ -15,6 +15,8 @@ from core.models import AccessEvent
 from farm import withdrawal_gate
 from farm.models import Feed, FeedingRecord, SamplingPoint, Tank, WaterMeasurement
 
+from farm.tests.helpers import always_in
+
 from .. import rawdata
 from ..models import ExperimentShare
 from . import world
@@ -72,16 +74,18 @@ class RawDataTests(TestCase):
         def measured(moment, value):
             WaterMeasurement.objects.create(point=loop, measured_at=moment, source='manual', temperature_c=value,
                                             created_by=self.lead)
-        moved, stays = self.sealed_tanks[:2]
+        moved = self.sealed_tanks[2]                    # booked by itself, so a loop outside the trial can hold it
         with sealing.system('test fixture'), withdrawal_gate.opened('test fixture'):
-            loop, _made = SamplingPoint.objects.get_or_create(system=self.sealed_system, kind='middle',
+            loop, _made = SamplingPoint.objects.get_or_create(system=self.open_system, kind='middle',
                                                               defaults={'name': 'Loop'})
+        always_in(self.open_system, moved)
+        with sealing.system('test fixture'), withdrawal_gate.opened('test fixture'):
             measured(timezone.now() - timedelta(days=1), '11.3')
             Tank.objects.filter(pk=moved.pk).update(system=None)
             measured(timezone.now(), '12.7')
         rows = self.table(self.download(self.lead))[1:]
         found = {(row[4], row[8]) for row in rows if row[5] == 'water' and row[7] == 'temperature_c'}
-        self.assertLessEqual({(moved.code, '11.3'), (stays.code, '11.3'), (stays.code, '12.7')}, found)
+        self.assertIn((moved.code, '11.3'), found)
         self.assertNotIn((moved.code, '12.7'), found)
 
     def test_every_download_is_in_the_read_log_the_teams_too(self):

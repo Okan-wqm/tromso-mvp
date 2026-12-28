@@ -126,6 +126,9 @@
     {% if query %}
     <p class="ui-empty-title">{% blocktrans trimmed %}No {{ plural }} match “{{ query }}”{% endblocktrans %}</p>
     <p class="ui-empty-text">{% trans "Try another search." %} <a href="{{ list_url }}">{% blocktrans trimmed %}Show all {{ plural }}{% endblocktrans %}</a></p>
+    {% elif filtered_out %}
+    <p class="ui-empty-title">{% blocktrans trimmed %}No {{ plural }} match these filters{% endblocktrans %}</p>
+    <p class="ui-empty-text"><a href="{{ list_url }}">{% trans "Clear filters" %}</a></p>
     {% else %}
     <p class="ui-empty-title">{% blocktrans trimmed %}No {{ plural }} yet{% endblocktrans %}</p>
     <p class="ui-empty-text">{% trans "A report to Mattilsynet or Fiskeridirektoratet, computed from the records: you check it, file it yourself and record here that you did." %}</p>

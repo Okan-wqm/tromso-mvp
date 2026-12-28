@@ -318,9 +318,8 @@ class SamplingPoint(AuditedModel):
         if self.kind == PointKind.DEPTH:
             if self.depth_m is None:
                 errors['depth_m'] = _('A depth point has a depth.')
-            elif isinstance(owner, Tank):
-                deepest = max((value for value in (owner.depth, owner.max_depth, owner.max_submersion_depth)
-                               if value is not None), default=None)
+            elif isinstance(owner, Tank) and self.is_active:       # an inactive one is the unit's past (Tank._check_points)
+                deepest = owner.deepest()
                 if deepest is not None and self.depth_m > deepest:
                     errors['depth_m'] = ValidationError(
                         _('%(unit)s is %(depth)s m deep: the point cannot be deeper.'),

@@ -62,6 +62,10 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
         return objects          # the search is part of the week's read (it narrows the people)
 
     @classmethod
+    def filtered_out(cls, request, everything):
+        return bool(request.GET.get('department'))      # the week is what it shows, not a filter
+
+    @classmethod
     def filter_list(cls, request, objects):
         week = objects
         for row in week.rows:
@@ -237,6 +241,6 @@ class ShiftAssignmentResource(services.PersonFirst, Resource):
             'notices': {'title': words('What the marks say'), 'rows': [
                 {'key': str(index), 'name': name, 'text': f'{when}: {said}'}
                 for index, (name, when, said) in enumerate(week.notices)]} if week.notices else None,
-            'empty': None if rows else {'title': nothing['title'], 'text': nothing['text']},
+            'empty': None if rows else {'title': nothing['title'], 'text': nothing['text'] or ''},
             'crew': crew_props,
         }

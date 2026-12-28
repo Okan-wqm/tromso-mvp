@@ -3646,6 +3646,9 @@ msgstr ""
 "enheten er feil. Det avvises aldri: personen krysser av for at det er riktig, og aktivitetsloggen"
 " beholder det som kritisk. 1 til 100 %; 10 til du setter noe annet."
 
+msgid "A move cannot lie in the future."
+msgstr "En flytting kan ikke ligge fram i tid."
+
 msgid "A new experiment"
 msgstr "Et nytt forsøk"
 
@@ -9737,6 +9740,10 @@ msgstr "Sluttfôr"
 msgid "First"
 msgstr "Første"
 
+#, python-format
+msgid "First %(when)s"
+msgstr "Først %(when)s"
+
 msgid "First at"
 msgstr "Først sett"
 
@@ -9840,6 +9847,13 @@ msgid ""
 msgstr ""
 "Fisk av samme art med svært ulik vekt holdes ikke i samme enhet: de store utkonkurrerer de små "
 "ved fôringen."
+
+msgid ""
+"Fish on the farm lived in units of this system before those were moved out of it: the water of "
+"that time is read from it. Set its status to Offline instead."
+msgstr ""
+"Fisk på anlegget levde i enheter i dette systemet før enhetene ble flyttet ut av det: vannet fra "
+"den tiden leses fra det. Sett statusen til Ute av drift i stedet."
 
 msgid "Fish on the takeover day"
 msgstr "Fisk på overtakelsesdagen"
@@ -11526,6 +11540,9 @@ msgstr "Inaktiv"
 msgid "Inactive people cannot sign in."
 msgstr "Inaktive personer kan ikke logge inn."
 
+msgid "Inactive since"
+msgstr "Inaktiv siden"
+
 msgid "Inactive: kept for the people in it, not offered for others."
 msgstr "Inaktiv: beholdes for personene i den, tilbys ikke for andre."
 
@@ -11696,6 +11713,14 @@ msgid_plural "It has %(count)d water samples in the history: make it inactive in
 msgstr[0] "Det har %(count)d vannprøve i historikken: gjør det inaktivt i stedet."
 msgstr[1] "Det har %(count)d vannprøver i historikken: gjør det inaktivt i stedet."
 
+#, python-format
+msgid ""
+"It has been where it is since %(moment)s, so a move is after that. If it never was there, choose "
+"“It was entered wrongly” instead."
+msgstr ""
+"Det har vært der det er siden %(moment)s, så en flytting må være etter det. Hvis det aldri var "
+"der, velg «Det var ført feil» i stedet."
+
 msgid ""
 "It has feed calibrations, which only a feeder has: remove them on the Feed calibration tab before"
 " choosing another kind of type."
@@ -11788,6 +11813,12 @@ msgid "It may count as fresh for that long"
 msgstr "Den kan regnes som fersk så lenge"
 
 #, python-format
+msgid ""
+"It never was in %(place)s: the days since that was entered are read from the water chosen here "
+"instead."
+msgstr "Det var aldri i %(place)s: dagene siden det ble ført, leses i stedet fra vannet som velges her."
+
+#, python-format
 msgid "It operates %(count)d slaughter facility: keep “%(category)s” ticked."
 msgid_plural "It operates %(count)d slaughter facilities: keep “%(category)s” ticked."
 msgstr[0] "Den driver %(count)d slakteri: la «%(category)s» stå avkrysset."
@@ -11819,6 +11850,9 @@ msgstr "Det ble besvart samme dag som det ble stilt eller senere."
 msgid "It was copied from an experiment that is not shared with you."
 msgstr "Det ble kopiert fra et forsøk som ikke er delt med deg."
 
+msgid "It was entered wrongly"
+msgstr "Det var ført feil"
+
 msgid "It was filed already."
 msgstr "Den er allerede sendt inn."
 
@@ -11827,6 +11861,13 @@ msgstr "Den er sendt inn og kan ikke endres: start en korrigering i stedet."
 
 msgid "It was filed: start a correction instead."
 msgstr "Den er sendt inn: start en korrigering i stedet."
+
+msgid ""
+"It was in the system chosen here all along: the days since its last change are read from its "
+"water."
+msgstr ""
+"Det var i systemet som velges her hele tiden: dagene siden den siste endringen leses fra vannet "
+"der."
 
 msgid "It was reviewed; after this change it is a draft again, until it is reviewed anew."
 msgstr "Den var gjennomgått; etter denne endringen er den et utkast igjen, til den gjennomgås på nytt."
@@ -12139,6 +12180,10 @@ msgid "Last good value at"
 msgstr "Siste gode verdi tidspunkt"
 
 #, python-format
+msgid "Last heartbeat %(when)s"
+msgstr "Siste livstegn %(when)s"
+
+#, python-format
 msgid "Last known position · old: %(values)s"
 msgstr "Siste kjente posisjon · gammelt: %(values)s"
 
@@ -12150,6 +12195,10 @@ msgstr "Siste tap"
 
 msgid "Last message at"
 msgstr "Siste melding"
+
+#, python-format
+msgid "Last message stored %(when)s"
+msgstr "Siste melding lagret %(when)s"
 
 msgid "Last movement"
 msgstr "Siste bevegelse"
@@ -12952,6 +13001,14 @@ msgstr ""
 "Meldinger eldre enn grensen for sen ankomst (%(amount)s) avvises og beholdes som ulagrede "
 "meldinger: enhetsklokken går etter, eller en gammel kø spilles av på nytt"
 
+#, python-format
+msgid "Messages refused: %(dead)s"
+msgstr "Meldinger avvist: %(dead)s"
+
+#, python-format
+msgid "Messages taken: %(accepted)s (late: %(late)s, sent again: %(ignored)s)"
+msgstr "Meldinger tatt imot: %(accepted)s (sene: %(late)s, sendt på nytt: %(ignored)s)"
+
 msgid "Messages the database refused"
 msgstr "Meldinger databasen avviste"
 
@@ -12960,6 +13017,10 @@ msgstr "Meldinger innhentingstjenesten ikke kunne lagre, beholdt som dokumentasj
 
 msgid "Messages waiting"
 msgstr "Ventende meldinger"
+
+#, python-format
+msgid "Messages waiting in the ingest: %(count)s"
+msgstr "Meldinger som venter i innhentingen: %(count)s"
 
 msgid "Metadata"
 msgstr "Metadata"
@@ -13103,6 +13164,9 @@ msgstr "Flyttet selv om en listeført sykdom er mistenkt eller bekreftet"
 
 msgid "Moved in"
 msgstr "Flyttet inn"
+
+msgid "Moved on"
+msgstr "Flyttet"
 
 msgid "Moved out"
 msgstr "Flyttet ut"
@@ -13761,6 +13825,9 @@ msgstr "Ingen høsting registrert ennå"
 msgid "No harvest to this facility is planned in the week."
 msgstr "Ingen høsting til dette slakteriet er planlagt i uken."
 
+msgid "No heartbeat"
+msgstr "Ingen livstegn"
+
 msgid "No heartbeat yet"
 msgstr "Ingen hjerteslag ennå"
 
@@ -13831,6 +13898,12 @@ msgstr ""
 "Ingen tilbakeholdelsestid er registrert, og det ble ikke spurt om denne fisken fikk legemidler "
 "før den ble tatt inn (%(batches)s): spør den som leverte fisken, og svar på det i fiskegruppens "
 "detaljer (Produksjonsenheter)."
+
+msgid "No message stored yet"
+msgstr "Ingen melding lagret ennå"
+
+msgid "No message yet"
+msgstr "Ingen melding ennå"
 
 msgid "No messages yet"
 msgstr "Ingen meldinger ennå"
@@ -14318,6 +14391,9 @@ msgstr "Ikke valgt ennå"
 
 msgid "Not confirmed by the authority"
 msgstr "Ikke bekreftet av myndigheten"
+
+msgid "Not connected to the broker"
+msgstr "Ikke koblet til brokeren"
 
 msgid "Not counted"
 msgstr "Regnes ikke med"
@@ -16960,11 +17036,19 @@ msgstr "Løs"
 msgid "Resolved"
 msgstr "Løst"
 
+#, python-format
+msgid "Resolved %(when)s"
+msgstr "Løst %(when)s"
+
 msgid "Resolved at"
 msgstr "Løst tidspunkt"
 
 msgid "Resolved by"
 msgstr "Løst av"
+
+#, python-format
+msgid "Resolved by %(who)s, %(when)s"
+msgstr "Løst av %(who)s, %(when)s"
 
 msgid "Resolved ones too"
 msgstr "Også løste"
@@ -17344,6 +17428,9 @@ msgstr "Skriv hva det var: årsaken er «annet»."
 
 msgid "Say when it was found."
 msgstr "Si når det ble funnet."
+
+msgid "Say when it was moved, or that it was entered wrongly, not both."
+msgstr "Oppgi når det ble flyttet, eller at det var ført feil, ikke begge deler."
 
 msgid ""
 "Say where this withdrawal is from: the product text of the medicine, or the vet when the product "
@@ -24168,6 +24255,9 @@ msgstr "Når en gjenfangst starter og når den slutter"
 msgid "When and who"
 msgstr "Når og hvem"
 
+msgid "When it happened, on the clock of the site; empty: now. The days before keep the water they had."
+msgstr "Når det skjedde, etter klokken på anlegget; tomt: nå. Dagene før beholder vannet de hadde."
+
 msgid "When it was found, on the site’s clock."
 msgstr "Når det ble funnet, på lokalitetens klokke."
 
@@ -26711,6 +26801,9 @@ msgstr "over horisonten"
 msgid "over the horizon, to %(date)s"
 msgstr "over horisonten, til %(date)s"
 
+msgid "over: a pass has finished since"
+msgstr "over: en gjennomgang er fullført siden"
+
 msgid "owed once the month or week now running has closed"
 msgstr "forfaller når måneden eller uken som pågår er over"
 
@@ -26805,6 +26898,12 @@ msgstr "pH, advarsel over (NBS-skala)"
 
 msgid "pH, warning below (NBS scale)"
 msgstr "pH, advarsel under (NBS-skala)"
+
+msgid "parent of a system over time"
+msgstr "overordnet system til et system over tid"
+
+msgid "parents of systems over time"
+msgstr "overordnede systemer til systemer over tid"
 
 #, python-format
 msgid "part of %(code)s"
@@ -27170,11 +27269,17 @@ msgstr "systemkobling"
 msgid "system links"
 msgstr "systemkoblinger"
 
+msgid "system of a unit over time"
+msgstr "systemet til en enhet over tid"
+
 msgid "system sensor"
 msgstr "systemsensor"
 
 msgid "systems"
 msgstr "systemer"
+
+msgid "systems of units over time"
+msgstr "systemene til enheter over tid"
 
 msgid "t"
 msgstr "t"
@@ -27462,6 +27567,10 @@ msgstr "brukere"
 #, python-format
 msgid "valid until %(day)s"
 msgstr "gyldig til %(day)s"
+
+#, python-format
+msgid "version %(version)s"
+msgstr "versjon %(version)s"
 
 #, python-format
 msgid "via %(batch)s in %(unit)s"

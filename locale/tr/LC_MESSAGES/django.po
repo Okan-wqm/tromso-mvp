@@ -26322,6 +26322,9 @@ msgstr "tasarlanan yerleşim"
 msgid "the measured %(temperature)s °C of %(when)s is older than %(hours)s h"
 msgstr "%(when)s tarihli ölçülen %(temperature)s °C, %(hours)s sa'ten eski"
 
+msgid "the new batch"
+msgstr "yeni parti"
+
 #, python-format
 msgid "the oldest since %(since)s"
 msgstr "en eskisi %(since)s itibarıyla"

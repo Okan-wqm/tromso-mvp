@@ -56,12 +56,13 @@ from django.utils import formats
 from django.utils.translation import gettext as _
 
 from farm.feeding.read import handled, handled_of, last_fed_at, last_fed_of
-from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, StockMovement, Treatment
+from farm.models import Batch, FeedingRecord, HandlingAcknowledgement, Treatment
 from farm.models.handling import AcknowledgedWarning, HandlingKind, HandlingRule, WithdrawalWarning
 from farm.models.stock import MovementKind, OperationKind
 from core import audit, elapsed, sealing
 from core.platform import unknown_withdrawal_days
 from farm.stock.dates import local_today, start_of
+from farm.stock import read as stock_read
 from farm.stock.read import Presence
 from farm.water.degree_days import BatchWater, accrual_text, degree_days_text
 
@@ -389,10 +390,9 @@ def _not_asked(batches, day):
     blank = [batch for batch in batches if not batch.medicine_before]
     if not blank:
         return []
-    came = set(StockMovement.objects.filter(
-        batch__in=blank, kind=MovementKind.INPUT, operation__is_deleted=False,
-        operation__date__gte=day - unknown_withdrawal_days() * DAY).values_list('batch_id', flat=True))
-    return sorted(batch.code for batch in blank if batch.pk in came)
+    came = stock_read.arrivals(batch.pk for batch in blank)
+    since = day - unknown_withdrawal_days() * DAY
+    return sorted(batch.code for batch in blank if batch.pk in came and came[batch.pk][0] >= since)
 
 
 def _withdrawal(result, batches=()):

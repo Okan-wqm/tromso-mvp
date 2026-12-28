@@ -1902,7 +1902,8 @@ def floor_sentence(withdrawal):
 
 def _shown(model, codes):
     """{code: what to print}: a unit's or a batch's code when whoever is looking may see it, else "a restricted unit"
-    or "a restricted batch" (core.sealing: a hold caused through a sealed tank names neither the tank nor its fish)."""
+    or "a restricted batch" (core.sealing: a hold caused through a sealed tank names neither the tank nor its fish). A
+    batch no row has is the one being stocked: the question about it is said after its save was taken back."""
     codes = [code for code in codes if code]
     sealing.name(model, codes, field='code')                    # words being stored name what they say
     if sealing.who() is None:                                   # the system: every code is said
@@ -1910,7 +1911,11 @@ def _shown(model, codes):
     seen = sealing.memo(('codes seen', model._meta.label),          # once a request, however many holds are said
                         lambda: set(model.all_objects.values_list('code', flat=True)))
     other = _('a restricted unit') if model is Tank else _('a restricted batch')
-    return {code: code if code in seen else other for code in codes}
+    said = {code: code if code in seen else other for code in codes}
+    if model is Batch and any(code not in seen for code in codes):
+        stored = stock_read.stored_codes(codes)
+        said.update({code: _('the new batch') for code in codes if code not in stored and code not in seen})
+    return said
 
 
 def _code(model, code):

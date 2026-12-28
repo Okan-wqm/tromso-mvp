@@ -26264,6 +26264,9 @@ msgstr "oppsettet som utformes"
 msgid "the measured %(temperature)s °C of %(when)s is older than %(hours)s h"
 msgstr "den målte %(temperature)s °C fra %(when)s er eldre enn %(hours)s t"
 
+msgid "the new batch"
+msgstr "den nye fiskegruppen"
+
 #, python-format
 msgid "the oldest since %(since)s"
 msgstr "det eldste siden %(since)s"

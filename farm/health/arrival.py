@@ -23,8 +23,9 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _, gettext_lazy
 
 from core import audit
-from farm.models import StockMovement, Treatment
-from farm.models.stock import MedicineBefore, MovementKind
+from farm.models import Treatment
+from farm.models.stock import MedicineBefore
+from farm.stock import read as stock_read
 from farm.stock.dates import shown_date
 
 FIELDS = ['units', 'before_batch', 'method', 'medicine', 'start_date', 'end_date', 'prescription_ref']
@@ -32,10 +33,8 @@ FIELDS = ['units', 'before_batch', 'method', 'medicine', 'start_date', 'end_date
 
 def came(batch):
     """(the day the batch's fish came: the date of its stocking, the takeover day of an opening balance; the ids of the
-    units they were stocked into), from the ledger as stored."""
-    lines = list(StockMovement.objects.filter(batch=batch, kind=MovementKind.INPUT, operation__is_deleted=False)
-                 .values_list('operation__date', 'unit_id'))
-    return min((day for day, _unit in lines), default=None), {unit_id for _day, unit_id in lines}
+    units they were stocked into), from the ledger as stored; (None, none) once its stocking is voided."""
+    return stock_read.arrivals([batch.pk]).get(batch.pk, (None, set()))
 
 
 def rows(batch):

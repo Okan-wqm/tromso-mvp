@@ -181,6 +181,38 @@ def batches_in_stock():
     return found - sealing.hidden_among(Batch, found)
 
 
+def arrivals(batch_ids):
+    """{batch id: (the first day its fish came, the ids of the units they were put into)} from the live lines that took them
+    in (a stocking, or the takeover of an opening balance), as stored: a rule about what the fish brought with them asks
+    it (farm/health/arrival.py). A batch whose stocking is voided is left out."""
+    found = {}
+    with sealing.system('the day and the units a batch came into, as stored'):
+        lines = live_lines().filter(batch__in=list(batch_ids), kind=MovementKind.INPUT).values_list(
+            'batch_id', 'operation__date', 'unit_id')
+        for batch_id, day, unit_id in lines:
+            first, units = found.get(batch_id, (day, set()))
+            found[batch_id] = (min(first, day), units | {unit_id})
+    return found
+
+
+def naming_event(event):
+    """The live mortalities and culls that name a health event, earliest first: a queryset, read as whoever evaluates it."""
+    return StockOperation.objects.filter(health_event=event).order_by('date')
+
+
+def units_naming_event(event):
+    """The units of those operations: a queryset, read as whoever evaluates it (a unit is found through an operation they
+    may read only)."""
+    return Tank.objects.filter(movements__operation__in=naming_event(event).order_by()).distinct().order_by('code')
+
+
+def stored_codes(codes):
+    """Those of these codes a batch has, a voided one too, as stored: tells the code of a batch hidden from the person from
+    that of one being stocked, whose save was taken back."""
+    with sealing.system('whether a batch is a hidden one or the one being stocked'):
+        return set(Batch.all_objects.filter(code__in=codes).values_list('code', flat=True))
+
+
 def batches_ever_in(unit_ids):
     """The ids of every batch that ever had a live line in these units: found as stored, less those the person looking
     may not read. A batch they read elsewhere is found by its hidden lines too: its fish here are counted by the fold of

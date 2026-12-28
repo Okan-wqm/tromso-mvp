@@ -375,16 +375,20 @@ def tanks_of(item):
 
 
 def describe_places(experiment):
-    """The placements as the activity log keeps them, in English: one line a replicate with tanks."""
-    lines = []
+    """The placements as the activity log keeps them, in English: one line a replicate with tanks, a system booked whole
+    with its days when they are not the experiment's."""
+    lines, window = [], span(experiment)
     for replicate, rows in itertools.groupby(read.cells(experiment), key=lambda cell: cell.replicate):
         rows = list(rows)
         windows = {(row.first, row.last) for row in rows}
         days = f' ({rows[0].first.isoformat()} to {rows[0].last.isoformat()})' if len(windows) == 1 else ''
         tanks = ', '.join(row.unit.code if len(windows) == 1 else
                           f'{row.unit.code} ({row.first.isoformat()} to {row.last.isoformat()})' for row in rows)
-        systems = ', '.join(booking.system.code for booking in ReplicateSystem.objects.filter(replicate=replicate)
-                            .select_related('system').order_by('system__code'))
+        systems = ', '.join(
+            booking.system.code + ('' if (booking.from_on, booking.until_on) == window else
+                                   f' ({booking.from_on.isoformat()} to {booking.until_on.isoformat()})')
+            for booking in ReplicateSystem.objects.filter(replicate=replicate).select_related('system')
+            .order_by('system__code'))
         whole_systems = f' (whole: {systems})' if systems else ''
         lines.append(f'{replicate.group.name} R{replicate.number}: {tanks}{days}{whole_systems}')
     return '\n'.join(lines) or None
@@ -950,6 +954,45 @@ def _end_diet(user, row, protocol, last_day):
             assignments.end(user, assignment, max(last_day, assignment.valid_from))
 
 
+def _end_bookings(user, row, reason):
+    """After the tank of placement `row` left: the whole-system booking it was a tank of ends with the last tank of that
+    system and of the systems booked with it (nested in it, or it in them), so that the loop does not stay closed to the
+    farm to the experiment's last day with nothing of the experiment in it. All of them end on the last of the tanks' days; when
+    no tank was ever in (each was replaced before its first day) they are taken back, as the placements were. The tanks
+    first: the database holds a booking to the days of its tanks."""
+    if row.booking_id is None:
+        return
+    bookings = {booking.system_id: booking for booking in ReplicateSystem.objects.filter(replicate=row.replicate)
+                .select_related('system')}
+
+    def top(system_id):
+        parent = bookings[system_id].system.parent_id
+        return top(parent) if parent in bookings else system_id
+    of = {booking.pk: top(system_id) for system_id, booking in bookings.items()}
+    together = [booking for booking in bookings.values() if of[booking.pk] == of[row.booking_id]]
+    last = max(ReplicateUnit.objects.filter(booking__in=together).values_list('until_on', flat=True), default=None)
+    now = {'left_reason': reason, 'updated_by': user, 'updated_at': timezone.now()}
+    for booking in together:
+        if last is None:
+            left = {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user}
+        elif last < booking.until_on:
+            left = {'until_on': max(last, booking.from_on)}
+        else:
+            continue
+        ReplicateSystem.objects.filter(pk=booking.pk).update(**left, **now, version=booking.version + 1)
+
+
+def _leave(user, row, protocol, last_day, reason):
+    """The placement ends on `last_day` with its reason, or, when its first day is still ahead, is taken back (kept as
+    deleted: migration 0012); its whole-system booking and its diet with it (`_end_bookings`, `_end_diet`)."""
+    left = ({'until_on': last_day} if last_day >= row.from_on
+            else {'is_deleted': True, 'deleted_at': timezone.now(), 'deleted_by': user})
+    ReplicateUnit.objects.filter(pk=row.pk).update(
+        **left, left_reason=reason, version=row.version + 1, updated_by=user, updated_at=timezone.now())
+    _end_bookings(user, row, reason)
+    _end_diet(user, row, protocol, last_day)
+
+
 def _log_amendment(user, experiment, before, reason, unit):
     after = describe_places(experiment)
     experiment.version += 1
@@ -963,7 +1006,8 @@ def release_unit(user, placement, last_day, reason, version):
     """A tank leaves a running experiment: its placement ends on `last_day` (the last day it was in it; never later than
     it was, never before the placement began, and yesterday at the earliest, the farm's rule for ending a row that has
     started), with the `reason`, which is needed. The diet's assignment row for it ends the same day (the farm's own
-    `assignments.end`, logged as an edit of the assignment). The replicate keeps its number, and what the tank gave up to
+    `assignments.end`, logged as an edit of the assignment), and a system booked whole with the last of its tanks
+    (`_end_bookings`). The replicate keeps its number, and what the tank gave up to
     its last day stays in its figures. Logged on the experiment as "Places" and "Reason it left"; the tank is locked before
     the experiment."""
     access.require(user, CHANGE)
@@ -983,10 +1027,7 @@ def release_unit(user, placement, last_day, reason, version):
                              'earliest.'))
         with audit.source_language():
             before = describe_places(locked)
-            ReplicateUnit.objects.filter(pk=row.pk).update(
-                until_on=last_day, left_reason=reason, version=row.version + 1, updated_by=user,
-                updated_at=timezone.now())
-            _end_diet(user, row, protocol, last_day)
+            _leave(user, row, protocol, last_day, reason)
             _log_amendment(user, locked, before, reason, row.unit)
         return locked
 
@@ -1045,10 +1086,7 @@ def replace_unit(user, placement, new_unit, from_day, reason, version):
                 raise _refused(*dict.fromkeys(f'{new_unit.code}: {error.message}' for error in found))
         with audit.source_language():
             before = describe_places(locked)
-            ReplicateUnit.objects.filter(pk=row.pk).update(
-                until_on=from_day - timedelta(days=1), left_reason=reason, version=row.version + 1, updated_by=user,
-                updated_at=timezone.now())
-            _end_diet(user, row, protocol, from_day - timedelta(days=1))
+            _leave(user, row, protocol, from_day - timedelta(days=1), reason)
             try:
                 with transaction.atomic():
                     ReplicateUnit.objects.create(replicate=row.replicate, unit=new_unit, from_on=from_day,

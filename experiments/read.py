@@ -96,6 +96,30 @@ def ids_of(items):
     return [getattr(item, 'pk', item) for item in items]
 
 
+def system_booked_until(system_ids, below=False):
+    """The last day of the bookings that hold any of these systems, or one above it (with `below`, one below it too), from its
+    site's today on: when a tank may join or leave it, a system be put under another (the triggers of migration 0004,
+    whose question this is). None when no booking does. Read as the system, as `booked`: the day, never which work."""
+    with sealing.system('the bookings that hold a system'):
+        parents = dict(System.objects.values_list('pk', 'parent_id'))
+        wanted, ahead = set(), list(system_ids)
+        while ahead:
+            pk = ahead.pop()
+            if pk is not None and pk not in wanted:
+                wanted.add(pk)
+                ahead.append(parents.get(pk))
+        ahead = list(system_ids) if below else []
+        while ahead:
+            pk = ahead.pop()
+            nested = [each for each, parent in parents.items() if parent == pk and each not in wanted]
+            wanted.update(nested)
+            ahead += nested
+        return max((booking.until_on for booking in ReplicateSystem.objects.filter(
+            system__in=wanted, replicate__is_deleted=False, replicate__group__is_deleted=False,
+            replicate__group__experiment__is_deleted=False).select_related('system__site')
+            if booking.until_on >= experiments_sealing.today(booking.system.site)), default=None)
+
+
 def booked_text(code, days):
     """The one sentence a booking by another experiment is said with: the tank or system and the days, never which
     experiment (it may be one the person may not read)."""

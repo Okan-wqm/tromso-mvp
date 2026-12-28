@@ -136,7 +136,7 @@ class TankResource(WithdrawalInput, Resource):
                     part for part in (unit.code, unit.regulatory_unit_id) if part)]),
                 'kind': L.cell(unit.get_kind_display(), sub=[unit.subtype()]),
                 'department': department(unit),
-                'system': L.cell(unit.system.name if unit.system else '–'),
+                'system': L.cell(unit.system_said() or '–'),
                 'volume': figure(unit.volume_m3),
                 'water_volume': figure(unit.water_volume_m3),
                 'density': figure(unit.max_density_kg_m3),

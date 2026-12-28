@@ -5,8 +5,10 @@ from django.db import models, transaction
 from django.db.models import Case, F, Q, Value, When
 from django.db.models.functions import Coalesce, Round
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core import sealing
 from core.models import AuditedModel, CodedMixin
 
 from .production_department import ProductionDepartment
@@ -538,10 +540,11 @@ class Tank(CodedMixin, AuditedModel):
 
     # ---- status -----------------------------------------------------------------------------------
     def stored(self):
-        """The status and the measures as the database holds them now; None for a new unit."""
+        """The status, the system and the measures as the database holds them now; None for a new unit."""
         if self._state.adding:
             return None
-        return type(self).all_objects.filter(pk=self.pk).values('status', 'status_reason', *VOLUME_FIELDS).first()
+        return type(self).all_objects.filter(pk=self.pk).values(
+            'status', 'status_reason', 'system_id', *VOLUME_FIELDS).first()
 
     def status_blocker(self, status):
         """Why the unit cannot be given `status` now, for its fish; None when it can."""
@@ -604,6 +607,30 @@ class Tank(CodedMixin, AuditedModel):
                 _('The system belongs to another production department: %(department)s.'),
                 params={'department': system.production_department})
 
+    def _check_booked(self, stored, errors):
+        """A tank neither joins nor leaves a system that is booked whole (farm.placements; the database holds it too): said
+        here with the day it ends, on the field."""
+        was = stored['system_id'] if stored else None
+        if 'system' in errors or self.system_id == was:
+            return
+        from .. import placements
+        day = placements.booked_until([was, self.system_id])
+        if day is not None:
+            errors['system'] = ValidationError(
+                _('The system is booked to an experiment until %(day)s: a unit joins or leaves it after that day.'),
+                params={'day': date_format(day, 'DATE_FORMAT')})
+
+    def system_said(self):
+        """The system it is in, by name, as a list says it: "In a system not shown to you" for one hidden from the person
+        looking (a trial books it), '' for none."""
+        if self.system_id is None:
+            return ''
+        if any(sealing.reach().hidden.values()):
+            shown = sealing.memo('the systems shown', lambda: frozenset(System.objects.values_list('pk', flat=True)))
+            if self.system_id not in shown:
+                return gettext('In a system not shown to you')
+        return self.system.name
+
     def _check_measures(self, errors):
         if self.water_depth is not None and self.water_depth <= 0:
             errors['water_depth'] = _('Leave the water depth empty, or give one above 0.')
@@ -628,6 +655,7 @@ class Tank(CodedMixin, AuditedModel):
         self._check_status(stored, errors)
         self._check_department(errors)
         self._check_system(errors)
+        self._check_booked(stored, errors)
         self._check_measures(errors)
         if stored and self.has_stock() and any(getattr(self, name) != stored[name] for name in VOLUME_FIELDS):
             errors[NON_FIELD_ERRORS] = _('Fish are in it, so its size cannot change: move or harvest them first.')

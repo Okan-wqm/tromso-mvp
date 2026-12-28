@@ -54,7 +54,7 @@
         </td>
         <td>{{ unit.get_kind_display }}<span class="row-sub">{{ unit.subtype }}</span></td>
         <td>{{ unit.production_department.name }}<span class="row-sub">{% if unit.production_department.site %}{{ unit.production_department.site.name }}{% else %}<span class="text-warning">{% trans "No site" %}</span>{% endif %}</span></td>
-        <td>{% if unit.system %}{{ unit.system.name }}{% else %}–{% endif %}</td>
+        <td>{{ unit.system_said|default:"–" }}</td>
         <td class="num">{{ unit.volume_m3|floatformat:"-2g" }}</td>
         <td class="num">{% if unit.water_volume_m3 is not None %}{{ unit.water_volume_m3|floatformat:"-2g" }}{% else %}–{% endif %}</td>
         <td class="num">{{ unit.max_density_kg_m3|floatformat:"-2g" }}</td>

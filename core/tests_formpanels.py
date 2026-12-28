@@ -200,10 +200,10 @@ class PortedFormTests(TestCase):
                 with self.subTest(tab=resource.__name__, action=block['action']):
                     rows = next(each for each in resource.row_lists
                                 if block['action'] == reverse(resource.url_name(each.key), args=[record.pk]))
-                    before = rows.summary(record)
+                    before = rows.summary(record, rows.rows(record))
                     response = self.client.post(block['action'], rows_posted(block))
                     self.assertEqual(response.status_code, 302, response.content.decode()[:2000])
-                    self.assertEqual(rows.summary(record), before)
+                    self.assertEqual(rows.summary(record, rows.rows(record)), before)
                     saved += 1
         self.assertGreaterEqual(saved, 9)
 

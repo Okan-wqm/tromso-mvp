@@ -9,7 +9,7 @@
   <a class="button button-ghost" href="{% querystring week=week.previous|date:'Y-m-d' page=None ui=None %}">{% trans "Previous week" %}</a>
   <strong class="week-title">{{ week.start|date:"DATE_FORMAT" }} – {{ week.end|date:"DATE_FORMAT" }}</strong>
   <a class="button button-ghost" href="{% querystring week=week.next|date:'Y-m-d' page=None ui=None %}">{% trans "Next week" %}</a>
-  {% if can_add %}<a class="button button-ghost" href="{% url 'hr:roster_copy'|mounted:request %}?week={{ week.start|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}" data-modal>{% trans "Copy this week" %}</a>{% endif %}
+  {% if can_add %}<a class="ui-btn" href="{% url 'hr:roster_copy'|mounted:request %}?week={{ week.start|date:'Y-m-d' }}{% if chosen_department %}&department={{ chosen_department|urlencode }}{% endif %}" data-modal>{% trans "Copy this week" %}</a>{% endif %}
   <button type="button" class="button button-ghost" data-print hidden>{% include "icons/_icon.html" with name="printer" %}{% trans "Print" %}</button>
 </nav>
 {% if can_add or can_change or can_delete %}

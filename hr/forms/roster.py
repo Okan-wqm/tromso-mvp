@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 from django import forms
 from django.db.models import Q
@@ -93,7 +93,7 @@ class CopyWeekForm(forms.Form):
         return f'{row.employee.full_name}: {said}'
 
     def clean_to(self):
-        return date.fromisoformat(self.cleaned_data['to'])
+        return self.monday          # the choice is one of the weeks offered, and this one was read for it
 
     def marked(self):
         """[(row, [sentence])] of the people whose copied days break a rule, the ones it stops first."""

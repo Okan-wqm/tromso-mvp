@@ -99,7 +99,7 @@ class StatusPutBackTests(StockTestCase):
         """7-G8: the unit's log read as if the person had set the status."""
         batch = self.stock()
         harvest = self.harvest(batch)
-        entries = AuditLog.objects.filter(entity_id=str(self.t1.pk), action='update').order_by('pk')
+        entries = AuditLog.objects.filter(entity_id=str(self.t1.pk), action='update').order_by('created_at')
         self.assertEqual(entries.last().changes, {'Status': [message('Active'), message('Fallow')],
                                                   'Stock operation': [None, services.label(harvest)]})
         services.void(self.user, harvest, 'the wrong unit')

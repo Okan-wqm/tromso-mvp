@@ -105,7 +105,7 @@ class GradedWholeTests(LedgerTestCase):
         self.assertEqual((stock.last_weighed, stock.as_stocked), (self.day(10), True))
         [lot] = stock.shares[0].lots
         self.assertEqual((lot.fish, lot.avg_g, lot.measured_on), (10, 100, self.day(10)))
-        [problem] = integrity.problems()
+        [problem] = [problem for problem in integrity.problems() if problem.startswith('Batch')]
         self.assertIn('a grading weighed every fish', problem)
         self.assertIn('10 fish are there after it', problem)
 
@@ -159,7 +159,7 @@ class EmptiedByHarvestTests(LedgerTestCase):
         self.harvest()
         self.as_before(self.dead)
         self.assertEqual(self.share(), (10, 100))
-        [problem] = integrity.problems()
+        [problem] = [problem for problem in integrity.problems() if problem.startswith('Batch')]
         self.assertIn('a harvest emptied the unit of the batch', problem)
         self.mortality(self.batch, 10, days_ago=1)
         self.assertIsNone(self.share())

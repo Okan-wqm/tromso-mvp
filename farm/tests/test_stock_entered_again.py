@@ -98,7 +98,7 @@ class PlaceInTheDayTests(EnteredAgainCase):
         weighed = self.weigh(510)
         self.void(weighed)
         self.weigh(150, replaces=weighed)
-        entry = AuditLog.objects.filter(entity_type='stock operation', action='create').order_by('-pk').first()
+        entry = AuditLog.objects.filter(entity_type='stock operation', action='create').latest('created_at')
         self.assertEqual(entry.changes['Entered again in place of'], [None, services.label(weighed)])
 
 
@@ -209,6 +209,7 @@ class EnterAgainPageTests(EnteredAgainCase):
         items, page = self.drawer()
         self.assertContains(page, escape(items[weighed.pk]['again_url']))
         self.assertContains(page, 'Enter again')
+        self.user.user_permissions.clear()                          # what the set-up gave them to record with
         self.user.groups.set([role('Reader', 'view_stockoperation', 'delete_stockoperation')])
         self.assertEqual(self.drawer()[0][weighed.pk]['again_url'], '')
         self.user.groups.set([role('Recorder', 'view_stockoperation', 'add_stockoperation')])

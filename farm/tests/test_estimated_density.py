@@ -23,10 +23,12 @@ from django.urls import reverse
 from config.company import overview as company_overview
 from core.island_props import props_of
 from core.models import PlatformSettings
+from farm import withdrawal_gate
 
 from ..feeding import read as feeding_read
 from ..models import FeedingRecord
 from ..stock import read as stock_read, services as stock_services
+from .helpers import role
 from .test_protocols import ProtocolTestCase
 from .test_production_plan import shown
 
@@ -66,11 +68,14 @@ class EstimatedDensityTests(ProtocolTestCase):
             self.assertEqual((overview.context['stock']['biomass']['count'], str(overview.context['stock']['biomass']['sub'])),
                              ('590 kg', said))
             self.assertContains(overview, said)
+        self.user.groups.add(role('Sites reader', 'view_site'))
+        self.user = type(self.user).objects.get(pk=self.user.pk)      # its rights read again
         [row] = [row for row in company_overview(self.user)['sites']['rows'] if row['units_stocked']]
         self.assertEqual((row['biomass_kg'], row['estimated']), (590, True))
 
     def test_a_total_of_the_books_alone_says_nothing(self):
-        FeedingRecord.objects.all().delete()
+        with withdrawal_gate.opened('test fixture: the feed never recorded'):
+            FeedingRecord.objects.all().delete()
         page = self.client.get(reverse('farm:production_units'), {'ui': 'classic'})
         self.assertEqual((page.context['biomass'], page.context['biomass_estimated']), (500, False))
         self.assertNotContains(page, '500 kg estimated')

@@ -80,6 +80,7 @@ class SeverityPolicyResource(Resource):
     # Each setting of a severity as a column of its list: (key, its column's words, the field).
     SETTINGS = (('on', _('Raise after (seconds)'), 'on_delay_seconds'), ('off', _('Clear after (seconds)'), 'off_delay_seconds'),
                 ('escalate', _('Escalate after (minutes)'), 'escalation_minutes'),
+                ('repeat', _('Tell again after (minutes)'), 'repeat_minutes'),
                 ('attempts', _('Delivery attempts'), 'delivery_attempts'), ('retry', _('Retry after (seconds)'), 'retry_seconds'),
                 ('snooze', _('Longest snooze (minutes)'), 'shelve_max_minutes'),
                 ('flood', _('A flood from (alarms)'), 'flood_count'), ('window', _('Flood window (seconds)'), 'flood_window_seconds'),

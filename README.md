@@ -1496,11 +1496,14 @@ in `status` and `point_status`) makes it critical: the Small and Big cards, the 
 it holds), the water page's row (in both looks; a unit's row is the point that stands for it, `read.anchors`: its middle point,
 else an outlet, review 6, M2), Production units and the production overview say "Critical, no recent data" with that
 sentence. The alarms say it too, once per unit: a silent oxygen probe is its default "No fresh value" rule's critical
-alarm (Sensors); a typed oxygen sample grown old, or a unit with no oxygen probe watched by a "No fresh value" rule, is a
+alarm (Sensors); a typed oxygen sample grown old, or a unit whose oxygen no open critical of a sensor rule speaks for, is a
 critical alarm of the alarm system, "T-01: Dissolved oxygen (mg/L O₂): no recent data, 1 day old" (`alarms/sources.py`
-`_silent_subjects`, subject `system:unit:<unit>:no_fresh_oxygen`), never a second one beside the probe's where a rule
-that raises a critical at the channel's freshness covers it (`sensors.alarms.watched`; a farm's own warning or delayed
-rule, or the default lowered to a warning, never makes the critical wait or weaken: review 6, M1); it ends once the oxygen is fresh again, or "no fish in the unit any more". **Fish present
+`_silent_subjects`, subject `system:unit:<unit>:no_fresh_oxygen`), never raised beside the probe's own critical while that
+one IS open (`_silence_said`): a rule that only could raise one leaves it to the alarm system (a farm's own warning or
+delayed rule, the default lowered to a warning: review 6, M1; a rule raised back to critical, or a probe bound a moment
+ago that never sent: audit of 2026-12-26, ALM-1 and ALM-V1). Once open it ends only when the oxygen is fresh again, or
+"no fish in the unit any more", never because another alarm opened (`alarms/tests/test_critical_stays.py` keeps the table
+of every change that touches a silent probe). **Fish present
 guard** (the coordinator's call of 2026-11-23, against false alarms): all of it only where the unit holds fish; a fallow
 or empty unit stays grey "no recent data" and raises no alarm, and so do the sensors' default "No fresh value" rules
 (they hold only where their place's water concerns fish, `farm.water.read.with_fish`; a farm's own rule holds whatever
@@ -5334,10 +5337,16 @@ history. An alarm that names no place must be declared farm-wide by its producer
 where no rule names a person who may see a sealed alarm, its keepers are told (the experiment's lead and the Oversee
 holders of the cells of its opening day, read on each cell's site's clock; on a level whose rule names those on shift,
 the keepers on shift first), each on one channel that can leave: the level's first connected rule channel, else the
-first connected channel. A critical alarm nobody was told of at its current level raises the alarm system's own
-critical alarm ("one or more critical alarms reached nobody", no count), which names none of them and goes to the rules' people
-and every Oversee holder, each on the rule's channel and on every connected channel besides (the alarm that says
-notifications cannot leave is never sent only on the channel that cannot). Once a transport is connected only a notification on a connected
+first connected channel. Each critical alarm nobody was told of at its current level raises a critical alarm of the
+alarm system of its own ("a critical alarm reached nobody at its level", subject `system:alarms_unreached:<alarm id>`),
+which names nothing of it and goes to the rules' people and every Oversee holder, each on the rule's channel and on every
+connected channel besides (the alarm that says notifications cannot leave is never sent only on the channel that
+cannot); when those rules name only the people on shift and nobody is, to everybody they name. It was one alarm for the
+whole farm, so a second critical nobody heard of was never said while the first one's was open (audit of 2026-12-26,
+ALM-2, HR-V1); many at once reach a person as a flood. A notification to a person since deactivated is not telling
+(it leaves the queue, said why). When even that alarm told nobody for longer than the critical escalation time (no rule
+names anyone, nobody holds Oversee), it is counted with the undeliverable notifications on the worker's row, so the
+pages' notice, the health check and the dead man say it, once a channel is connected. Once a transport is connected only a notification on a connected
 channel counts as telling; while none is, the alarm system raises its own standing "no notification channel is
 connected" instead, and the net counts only who was queued. While no recipient rule is active at all, it raises "no
 alarm recipient rule is active" (the coordinator's decisions of 2026-11-26, reviews 3 and 4). Which channels are
@@ -5363,8 +5372,9 @@ cell's site's clock (`core.sealing._cell_day` and `day_on`). The attention count
 - A write made by a database trigger or outside the platform is not seen by the request that is running (review S3).
 - alarms 0023 places an alarm whose summary names a unit code several units of its site have had nowhere, and counts it
   in its log entry (review 3, S7): it fails open for those old, closed alarms.
-- The alarm "N critical alarm(s) reached nobody" is seen by everyone its rules reach: an outsider who sees it and no such
-  alarm on their own list learns that a hidden critical alarm is open (review 3, S8): safety over secrecy.
+- The alarm "A critical alarm reached nobody" is seen by everyone its rules reach: an outsider who sees it and no such
+  alarm on their own list learns that a hidden critical alarm is open, and by their number how many (review 3, S8):
+  safety over secrecy.
 - A sensor rule and its channel stay sealed by the channel's history (any binding ever on a cell), while their events
   and alarms are sealed by their own place: after a probe moves from a sealed tank to an open one, the open tank's people
   get its alarms but cannot open the rule that raises them (review 3, S9).
@@ -5933,8 +5943,8 @@ What works:
   and there exactly when the place's value is no longer fresh, at the channel's own freshness (its heartbeat times its fresh heartbeats,
   tuned per channel), counted as the page counts it (the older of the value's device time and its receipt: a backlog
   replayed at a reconnect keeps it open, as the page keeps saying "no recent data"): the page and the alarm agree to
-  the second, a restart or a change of a pH channel's scale opens or closes nothing, and the alarm closes with the
-  probe's next fresh value. Whatever the pH scale: a stale total-scale pH is no "cannot be evaluated" any more (Water
+  the second, a restart or a change of a pH channel's scale opens or closes nothing, and the alarm closes once the probe
+  has been fresh again for the severity's "Clear after". Whatever the pH scale: a stale total-scale pH is no "cannot be evaluated" any more (Water
   chemistry). The alarm says the rule, the channel and its place: "pH (NBS scale): No fresh value · PROBE-1 › PH:
   S-01 › Middle". The farm sets its severity; it stays at the freshness (no time past it, no threshold), and switching
   it off takes the Delete right on Alarm rules (said under the area in the role matrix) and a reason, logged as
@@ -5946,6 +5956,15 @@ What works:
   same as the classic one: the Default chip, "at the channel's freshness", the reason under Inactive, no Delete, and
   that warning. Going back past sensors 0015 leaves the rules as ordinary ones (their
   alarms are history); going forward again marks them the default once more.
+  **How long "For" lasts** (audit of 2026-12-26, ALM-3, MON-5, `sensors.alarms._past_for`): an above or below rule holds
+  once the value has been past its threshold for the time, by the values' own times: the value holds from one reading to
+  the next (a probe that reports only changes, or once in 15 min, is judged as one that reports every second), and one
+  reading back inside begins the time again. A state written over between two passes is still found in the readings. Per
+  rule and place a row (`AlarmRuleWatch`, sensors 0025) keeps since when it is past, so a restart or a change of the
+  rule's time loses nothing. A gap between two readings past the threshold counts as past: the "No fresh value" rule
+  says the gap. A rate compares with a value that was fresh then. A deactivated device's channels raise nothing, by a
+  rule of the channel's own too (ALM-10, MON-8), and a rate's furthest value is the one furthest from where the move
+  began (MON-11).
   **One alarm per silent probe** (the review of 2026-11-23, F4, the coordinator's call): where the farm has its own
   active "No fresh value" rule of the quantity, or of the channel, the default stands aside there (`sensors.alarms._aside`;
   an open event of the default closes), so the farm's rule is the one alarm; switched off, the default comes back. An
@@ -6753,9 +6772,14 @@ from which device, how late) is logged. The server side is built; the push trans
   own, restored when they answer (defect 3). A clearance says why. The timers are each subject's row
   (`alarm_subject_state`), so a restart loses none; its open alarm is a unique column set by one compare-and-set
   statement, so a subject never has two open alarms (defect 6). A warning is not notified while its critical is open.
+  A sensor alarm rule's event waits for the same off-delay once its rule no longer holds (`sensors.alarms._over_for`,
+  `AlarmEvent.clear_since`; audit of 2026-12-26, section D: a flow between 49.9 and 50.1 made 20 alarms in 200 s): one
+  alarm for a value on its threshold. Raising never waits, nor does an event whose place, fish, device or rule is gone.
 - **The rules are the user's reference data** (owner, alarm plan §7c): per severity the on-delay, the off-delay, the
   escalation time and the delivery attempts (Alarm severity rules, one row each: critical 0 s, 30 s, 5 min, 5; warning 30 s,
-  30 s, 30 min, 5), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze
+  30 s, 30 min, 5), how long after its last level was told an alarm nobody acknowledged is told to that level again, and
+  again (critical 15 min, at most 240; warning 0, never; `alarms` 0031, `engine._repeat`; not while a word about it still
+  waits for that person, nor while it is snoozed), the time between two attempts (critical 30 s, warning 120 s; `alarms` 0016), the longest snooze
   (critical 240 min, warning 720 min, owner decision Q5; `alarms` 0017; bounded at 480 and 1440) and a flood (3 alarms of
   one kind within 120 s, both severities; `alarms` 0018) with a critical's follow-up time (5 s, at most 8 s; a
   warning's 0; `alarms` 0021), per parameter the deadband (Alarm deadbands: dissolved oxygen 0.2 mg/L and 2 %, temperature 0.3 °C, pH
@@ -6833,10 +6857,15 @@ from which device, how late) is logged. The server side is built; the push trans
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
+  A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
+  anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
+  "Critical, now cleared" (`engine._untold`, ALM-V2). Every message says when the alarm opened, since its figure is the
+  one of that moment (ALM-V3).
 - **Escalation**: an open alarm nobody has acknowledged goes on to the next level with a rule that reaches it once its
   level was first notified its severity's escalation time ago (Alarm severity rules), or at once when
   nobody could be notified at its level. An alarm nobody can be notified of says so. A cleared or acknowledged alarm is
-  never escalated.
+  never escalated. After the last level nobody else is left: that level is told again every "Tell again after" of the
+  severity (`engine._repeat`).
 - **The outbox**: one notification per alarm, person, channel and level (push only; channels are pluggable). A transport
   per channel is named in `settings.ALARM_TRANSPORTS` (`alarms/transports.py`, an interface with a test double); none is
   connected, so nothing is sent anywhere, every notification waits, and the pages say so. A pass only queues; the
@@ -6882,7 +6911,8 @@ from which device, how late) is logged. The server side is built; the push trans
   went while the push service failed is told once it answers, "Critical, now cleared"). Once its alarm is acknowledged
   it has its delivery attempts like a warning's, which are tried their retry time apart and then failed (its alarm's
   page says so). A critical notification of an unacknowledged alarm (open or cleared) that has failed for longer than
-  the escalation time cannot be delivered: a critical alarm of the alarm system says so ("notifications_undeliverable"; a snoozed alarm's never counts), and the pages' notice and the
+  the escalation time cannot be delivered: a critical alarm of the alarm system says so, one per such alarm
+  ("notifications_undeliverable"; a snoozed alarm's never counts, nor its own), and the pages' notice and the
   health check too. **A critical is never behind a round of warnings** (F5): a round ends at `ALARM_WORKER_SEND_ROUND`
   (5 s), and before a warning's group when a critical was queued since it began; the next round, a tick later, starts
   with it (a critical that joins the queue during the round, whatever time it is stamped with). A round sends the
@@ -6917,7 +6947,8 @@ from which device, how late) is logged. The server side is built; the push trans
 - **Snooze** (ISA-18.2 shelving; owner decision Q5): who holds Alarm snoozes: Create snoozes an open alarm from its page
   for 1 to its severity's longest snooze, saying why; one at a time, all the snoozes of one alarm together at most that
   longest (so a snooze is never renewed past it), never an alarm about the alarm system's own health (`alarms/health.py`:
-  not checked for a while, a step failing, notifications undeliverable, rules incomplete, and the sensors that cannot
+  not checked for a while, a step failing, notifications undeliverable, a critical that reached nobody, no recipient
+  rule or no channel at all, rules incomplete, its queues repaired, and the sensors that cannot
   be read, the farm being blind then; its alarms about one place, an oxygen with no fresh value, a unit or a value that
   cannot be evaluated, are snoozed like any); ended early from the
   same page. The people notified of the alarm are told who snoozed it, until when and why. While it lasts the alarm is
@@ -6953,7 +6984,8 @@ from which device, how late) is logged. The server side is built; the push trans
   page names a flood of open alarms above the list; an alarm's history says "in a flood message of N alarms".
 - **Acknowledgement**: who, when, from which device and app ('console' from these pages, the app's name later), the
   notification answered (without one, the person's own); once per person; the delay is computed from the alarm's
-  opening. Who holds Alarms: Edit may acknowledge, and so may anyone the alarm was sent to: one rule
+  opening. Who holds Alarms: Edit may acknowledge, and so may anyone the alarm was sent to, who opens that alarm's page
+  without Alarms: Read (`alarms.views._alarm_of`): one rule
   (`alarms.read.may_acknowledge`), asked by the service itself (`alarms.services.acknowledge`), whoever calls it. The
   sensors' Alarm events page acknowledges through the same service and the same rule (Alarm events has Read only; the
   data-layering audit, L-5): the event's own acknowledgement columns were carried over by a migration and removed.
@@ -6962,8 +6994,13 @@ from which device, how late) is logged. The server side is built; the push trans
   a critical alarm). The Alarms page lists them, open first; an alarm's page shows its whole history in time order.
   Above them it names the units that need a look on the Monitoring screen, from the new look's strip's own reading
   (`alarms.views.units_note`, README › The new look), with how many of them have critical or warning water and no open
-  water alarm at their own points (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
+  alarm of their own of that level (`Attention.unalarmed`); nothing is said of the rungs the engine never raises an alarm
   for (blind, no limit, over capacity, weigh now), and nothing is promised.
+- **A clock set back** (audit of 2026-12-26, ALM-4). A time the alarms stamped more than 10 s ahead of the clock is one a
+  fast clock wrote (`core.elapsed.since`, `ahead`): the wait counted from it is over, so an escalation, a retry, a raise
+  and "cannot be delivered" go at the first pass after the clock is right, and a worker whose last pass is still to come
+  reads as not checking. An off-delay begins again (an alarm never ends sooner for it). A snooze by the fast clock has
+  ended: its people are told the alarm is still open, and it does not come into force when the clock reaches it.
 - **The pass** (`alarms/engine.py`) checks the sensor rules and the water limits, queues and escalates. Each step
   (sensor rules, sensor events, water, device clocks, notify, and the supervision last) runs in its own transaction under
   one advisory lock, so two passes never queue twice and a failing step rolls back alone, logged and said in the pass's

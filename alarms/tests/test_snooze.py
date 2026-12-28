@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connection, transaction
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core import access, navigation
 from core.models import AuditLog, Profile
@@ -43,6 +44,40 @@ class SnoozeCase(AlarmsCase):
 
     def snooze(self, minutes=60, reason='Probe being cleaned', at=1, alarm=None):
         return services.shelve(alarm or self.alarm, self.snoozer, minutes, reason, at=self.at(at))
+
+
+class PageTests(SnoozeCase):
+    def test_the_page_says_each_snoozes_state_in_both_looks(self):
+        """ALM-7: the new look answered 500 from the moment a snooze had run out."""
+        services.shelve(self.alarm, self.snoozer, 5, 'ran out', at=timezone.now() - timedelta(minutes=10))
+        early = services.open_alarm(source='system', farm_wide=True, parameter='early', severity='critical',
+                                    at=self.now, summary='Ended early')
+        services.shelve(early, self.snoozer, 60, 'early', at=timezone.now() - timedelta(minutes=10))
+        services.unshelve(early, self.snoozer, at=timezone.now() - timedelta(minutes=5))
+        running = services.open_alarm(source='system', farm_wide=True, parameter='running', severity='critical',
+                                      at=self.now, summary='Still snoozed')
+        services.shelve(running, self.snoozer, 60, 'running', at=timezone.now() - timedelta(minutes=1))
+        self.client.force_login(self.snoozer)
+        for look in ('', '?ui=next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('alarms:alarm_snoozes') + look)
+                for said in ('Ran out', 'Ended early by Siri', 'In force'):
+                    self.assertContains(page, said)
+
+
+class FirstToldAtItsEndTests(SnoozeCase):
+    def test_a_person_first_told_when_the_snooze_is_over_is_told_once(self):
+        """ALM-14: they got the alarm and "Still open after its snooze" in one breath."""
+        self.snooze(minutes=20, at=1)
+        self.rule(user=self.keeper)                                  # joins while it is snoozed
+        self.loop(minutes=10)
+        self.assertFalse(Notification.objects.filter(recipient=self.keeper).exists())
+        for minutes in (22, 23, 40):
+            self.loop(minutes=minutes)
+        told = Notification.objects.filter(alarm=self.alarm, level=0)
+        self.assertEqual(list(told.filter(recipient=self.keeper).values_list('kind', flat=True)), ['alarm'])
+        self.assertEqual(sorted(told.filter(recipient=self.operator).values_list('kind', flat=True)),
+                         ['alarm', 'resumed', 'snoozed'])
 
 
 class RuleTests(SnoozeCase):

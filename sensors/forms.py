@@ -647,8 +647,9 @@ class AlarmRuleForm(TabbedForm):
                                       'a pH among them, takes no above or below here: the water limits judge its level '
                                       '(a pH on the NBS scale). A rate of pH is about the same on every scale, and does '
                                       'not compare a value with one from before the channel’s pH scale was changed.'),
-            'for_s': gettext_lazy('Above or below: every value of this time must be past the threshold. No fresh value: '
-                                  'this long past the channel’s freshness. A rate: the change over this time.'),
+            'for_s': gettext_lazy('Above or below: the value must have been past the threshold for this whole time. No '
+                                  'fresh value: this long past the channel’s freshness. A rate: the change over this '
+                                  'time.'),
             'hysteresis': gettext_lazy('An open alarm closes only once the value is back past the threshold by this much.'),
             'off_reason': gettext_lazy('Needed to switch a default rule off: what then tells that a probe of this '
                                        'quantity stopped sending. Logged.'),

@@ -11,7 +11,7 @@ from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core import access, audit
+from core import access, audit, durations
 from core.models import AuditLog
 from sensors.models.alarm import Severity
 
@@ -310,7 +310,7 @@ def acknowledge(alarm, user, *, at=None, device='', app='console', notification=
                                              app=_fit(Acknowledgement, 'app', app), notification=notification)
         with audit.source_language():
             audit.record_create(user, ack, {str(_('Device')): device or None, str(_('App')): app,
-                                            str(_('Delay')): str(ack.delay)}, label=alarm.summary)
+                                            str(_('Delay')): durations.span_said(ack.delay)}, label=alarm.summary)
         return ack
 
 

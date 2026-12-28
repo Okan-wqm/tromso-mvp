@@ -11,7 +11,7 @@ def uncovered_channels(app_configs, **kwargs):
     """The channels of a quantity the water limits judge that no active "No fresh value" rule covers (sensors/alarms.py
     `uncovered`: its default rule switched off, with its reason, and no rule of the channel's own; never the dissolved
     oxygen's, which the alarm system says for a unit with fish all the same wherever no critical rule at the freshness
-    covers its probe: sensors.alarms.watched): a probe of theirs that stops sending
+    covers its probe: alarms.sources._silence_said): a probe of theirs that stops sending
     raises no alarm of its own. Listed for the alarm admin to review; nothing is changed."""
     from django.db import DatabaseError
 

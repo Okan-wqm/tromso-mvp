@@ -107,8 +107,8 @@ WRITES_ALLOWED = {
     'farm/health/withdrawal.py': (4, 'the withdrawal acknowledgements and their approvals (2), and the what-if of a '
                                      "moved or restored record (2, an UPDATE rolled back: L-7's design takes them off)"),
     'farm/water/rederive.py': (1, 'the pH re-derivation behind the gate, a reason and a log entry per sample'),
-    'sensors/alarms.py': (3, "the sensor rules' events opened and closed, the sensors' own state (their alarm, logged, "
-                             'is alarms.services.open_alarm)'),
+    'sensors/alarms.py': (5, "the sensor rules' events opened, over and closed and the timers of the rules with a time, the "
+                             "sensors' own state (their alarm, logged, is alarms.services.open_alarm)"),
 }
 
 # ---- rule R ------------------------------------------------------------------------------------------------------------
@@ -237,7 +237,7 @@ SECOND_WRITER_TABS = {
 }
 # {(module, model): (count, reason)}: an undeclared service-written model built or written by name outside its service.
 BUILT_ELSEWHERE = {
-    ('alarms/engine.py', 'Notification'): (2, "the pass builds the notifications alarms.services.queue_many writes"),
+    ('alarms/engine.py', 'Notification'): (3, "the pass builds the notifications alarms.services.queue_many writes"),
     ('alarms/engine.py', 'Escalation'): (1, "the pass builds the escalations alarms.services writes in one statement"),
     ('alarms/sources.py', 'AlarmSubjectState'): (1, "a subject's state built for the pass; alarms.services writes them"),
     ('farm/forms/feeding.py', 'FeedingRecord'): (1, "the feeding form's empty instance on its unit; the save is the "

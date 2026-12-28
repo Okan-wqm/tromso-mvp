@@ -1,4 +1,4 @@
-{% load i18n dates water health %}{% comment %} The body of Production › Overview (production_home.html; config.views.production_home), a dashboard drawn with the
+{% load alarm_watch i18n dates water health %}{% comment %} The body of Production › Overview (production_home.html; config.views.production_home), a dashboard drawn with the
    Tailwind build (tw: utilities over the role tokens, docs/design/system/tailwind.md) and the ui-* parts. First the day's
    figures as metric cards (_metric_card.html) on one board, several to a row (two on a phone, five from 768 px); then what
    needs attention in compact rows, and beside it (from 1024 px) the farm's structure as cards and the reports due. Every
@@ -60,7 +60,7 @@
     {% if water or tasks or upcoming %}
     <section class="tw:grid tw:gap-x-4 tw:gap-y-2 tw:min-w-0 tw:items-baseline tw:sm:grid-cols-[auto_minmax(0,1fr)]" aria-labelledby="attention-title">
       <h2 id="attention-title" class="tw:m-0 tw:text-h2">{% trans "Needs attention" %}</h2>
-      {% if water %}<p class="ui-safety tw:m-0 tw:sm:justify-self-end">{% include "icons/_icon.html" with name="alert" %}{% trans "Nobody is alerted: critical values are shown here, not sent." %}</p>{% else %}<span></span>{% endif %}
+      <div class="tw:grid tw:gap-2 tw:min-w-0 tw:sm:justify-self-end">{% if water %}{% alarm_watch sent_note=True %}{% endif %}</div>
       {% if water.sensors_failed %}<p class="notice notice-warning tw:m-0 tw:sm:col-span-2" role="status">{% trans "The live sensor values could not be read: the values below come from the water samples only." %}</p>{% endif %}
       {% if water.alerts or water.unevaluated or late_tasks or upcoming.late or upcoming.late_duties or at_once or not_set_up or unmeasured or holds %}
       <ul class="ui-sheet tw:m-0 tw:p-0 tw:list-none tw:divide-y tw:divide-hair tw:overflow-hidden tw:sm:col-span-2" role="list">

@@ -53,6 +53,11 @@ class correction_window(ContextDecorator):
     def __init__(self, days):
         self.days = days
 
+    def __call__(self, test):
+        if isinstance(test, type):          # a class so decorated is a function, and unittest passes over its tests in silence
+            raise TypeError('correction_window goes on a test, or in setUp: self.enterContext(correction_window(...)).')
+        return super().__call__(test)
+
     def __enter__(self):
         from core.models import PlatformSettings
         self.before = PlatformSettings.get().correction_window_days

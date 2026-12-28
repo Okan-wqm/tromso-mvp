@@ -12,7 +12,10 @@ unit's max density is; each number is the platform owner's, seeded with the law'
   nor a recount or a void. `standing` is what the site's card and an empty unit's drawer say, "not known" where the ledger has
   no production fish of the site that left.
 
-Fish taken over with an opening balance were at the site from the day they were stocked, not from the day they were typed.
+Fish taken over with an opening balance were at the site from the day they were stocked, not from the day they were typed: the
+farm had them all along, and the ledger was the one that did not. So a takeover is asked about only when that day falls in the
+fallow, and one stocked before the last fish left says that the site was never empty. That they stood on another site
+meanwhile the ledger cannot know: such fish are a transfer.
 A voided operation counts for nothing. The ledger does not know when the nets were up and the site was cleaned, which
 Mattilsynet can count a coordinated fallow from: the day said is the earliest."""
 from calendar import monthrange

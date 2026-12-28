@@ -881,7 +881,8 @@ until set otherwise:
   own (`fallow_ack`, farm 0083, a database check keeps it to a stocking, a transfer and a grading; an opening balance is a
   stocking). Not asked: the next round of a cycle, put beside fish that are there; a move inside the site; cleaner fish, which
   may stay in the fallow and neither start nor end a cycle; a site on land. A voided operation counts for nothing, and fish
-  taken over with an opening balance were there from the day they were stocked. What the ledger cannot know: whether fish put
+  taken over with an opening balance were there from the day they were stocked, so one is asked about only when that day falls
+  in the fallow. What the ledger cannot know: whether fish put
   beside older ones are a new generation, when the nets were up and the site was cleaned (Mattilsynet can count a coordinated
   fallow from there, so the day said is the earliest), and a longer or shorter fallow Mattilsynet has decided for one site.
 

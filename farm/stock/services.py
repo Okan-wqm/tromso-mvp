@@ -369,6 +369,12 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                 kind=kind, date=day, notes=notes, health_event=health_event, listed_disease_ack=bool(stopped),
                 mattilsynet_permission=(mattilsynet_permission or '').strip() if stopped else '', replaces=replaces,
                 place=place, created_by=user, updated_by=user)
+            if opening is not None:             # before the questions: they read its fish from the day they were stocked
+                if kind != OperationKind.INPUT:
+                    raise ValueError('An opening balance is a stocking.')
+                record = OpeningBalance(operation=operation, **opening)
+                record.full_clean()
+                record.save()
             if token is not None:
                 EntryKey.note(token, operation)
             # every weighing line says how it was measured: by hand unless the entry names another source
@@ -432,12 +438,6 @@ def _commit(user, kind, day, entries, *, notes='', ack=False, size_mix_ack=False
                     record = model(operation=operation, **given)
                     record.full_clean()
                     record.save()
-            if opening is not None:
-                if kind != OperationKind.INPUT:
-                    raise ValueError('An opening balance is a stocking.')
-                record = OpeningBalance(operation=operation, **opening)
-                record.full_clean()
-                record.save()
             if assessment is not None and assessment.warnings:
                 check.acknowledge(operation, assessment)
             _log(user, AuditLog.Action.CREATE, operation, assessment, large_count=large, looks_wrong=looks_wrong,

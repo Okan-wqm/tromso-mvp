@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase
 from django.urls import reverse
 
+from core.island_props import props_of
 from core.models import AuditLog, PlatformSettings
 
 from .. import withdrawal_gate
@@ -119,10 +120,10 @@ class MonthsTests(SimpleTestCase):
             self.assertEqual(at_sea.months_after(day, months), end)
 
 
-@correction_window(200)
 class FallowTests(SeaTestCase):
     def setUp(self):
         super().setUp()
+        self.enterContext(correction_window(200))           # (written over the class, it makes a function of it: no test runs)
         self.facility = make_facility()
         self.first = self.stock(unit=self.m1, count=1000, weight='100', days_ago=150)
         self.leave(self.m1, self.first, 100)
@@ -180,9 +181,10 @@ class FallowTests(SeaTestCase):
         self.asked(services.record_opening_balance, self.user, stocked_on=self.day(90), **taken)
 
     def test_fish_taken_over_were_there_from_the_day_they_were_stocked(self):
+        """Taken over inside the days the ledger had the site empty: it was not, so nothing is asked and no fallow is said."""
         self.user.user_permissions.add(Permission.objects.get(codename='change_platformsettings'))
         services.record_opening_balance(self.user, species=self.salmon, input_stage='smolt', origin='own_hatchery',
-                                        stocked_on=self.day(140), day=self.day(2), year_class=2026, document='Count sheet',
+                                        stocked_on=self.day(140), day=self.day(96), year_class=2026, document='Count sheet',
                                         lines=[(self.m2, 100, Decimal(300))])
         self.restock(95, unit=self.m1)                              # the site was never empty: a round beside them
         self.assertEqual(self.standing(), f'Production fish since {self.shown(self.day(150))}')
@@ -238,8 +240,9 @@ class FallowTests(SeaTestCase):
             self.assertContains(answer, 'Outer sound stands fallow until', status_code=422)
             self.assertContains(answer, 'Put fish on the site before its fallow is over', status_code=422)
         self.assertEqual(self.client.post(url, {**data, 'fallow_ack': 'on'}, headers=MODAL).status_code, 204)
-        for look in ('classic', 'next'):
-            self.assertContains(self.client.get(reverse('farm:stock_records'), {'ui': look}), FALLOW)
+        self.assertContains(self.client.get(reverse('farm:stock_records'), {'ui': 'classic'}), FALLOW)
+        page = props_of(self.client.get(reverse('farm:stock_records'), {'ui': 'next'}).content.decode(), 'list-page')
+        self.assertIn(FALLOW, [chip['text'] for row in page['table']['rows'] for chip in row['cells']['operation']['chips']])
 
     @withdrawal_gate.opened('test fixture: a stock operation written straight in the database')
     def test_the_database_keeps_the_tick_to_the_operations_that_put_fish_somewhere(self):

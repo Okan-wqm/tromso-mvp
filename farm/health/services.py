@@ -43,7 +43,7 @@ from core.models import AuditLog, EntryKey
 from core.softdelete import reaches_hidden
 from farm.feeding import read as feeding_read
 from farm.handling import check
-from farm.health import arrival, chitin, lice, partial, read as health_read, store, withdrawal
+from farm.health import arrival, chitin, dose, lice, partial, read as health_read, store, withdrawal
 from farm import withdrawal_gate as gate
 from farm.models import HealthEvent, LiceCount, Medicine, Tank, Treatment, WithdrawalFloor
 from farm.models.handling import HandlingKind
@@ -258,13 +258,14 @@ def paperwork(units, last_day, medicine, source, supplier, amount=None, prescrib
 
 
 def handling(units, day, method, medicine=None, reason=None, source='', supplier=None, last_day=None, amount=None,
-             prescribed_by='', prescription_ref='', partial_reason=''):
+             prescribed_by='', prescription_ref='', partial_reason='', amount_unit='', dose_value=None, dose_unit=''):
     """What a treatment of `units` from `day` to `last_day` with `medicine` for `reason` asks before it is saved
     (TreatmentHandling): the fast before it (nothing for medicated feed, which is the feeding itself), whether the weekly
     sea-lice report leaves it out, a chitin synthesis inhibitor used again too soon or too near a shrimp field
     (farm.health.chitin), the other cages of the site when sea lice are treated in some (farm.health.partial;
-    `partial_reason`: why they are left out), and what its medicine record does not say (`paperwork`: where the medicine
-    came from, the amount, the prescription); no fast before a day is chosen."""
+    `partial_reason`: why they are left out), an amount far from what its dose gives (farm.health.dose, which says what it
+    cannot compare), and what its medicine record does not say (`paperwork`: where the medicine came from, the amount, the
+    prescription); no fast before a day is chosen."""
     units = sorted(units, key=lambda unit: unit.code)
     reported = []
     if reason and lice.left_out_of_lice_report(medicine, reason):
@@ -276,6 +277,9 @@ def handling(units, day, method, medicine=None, reason=None, source='', supplier
                         prescribed_by, prescription_ref)
     away = {unit.production_department.site for unit in units} if reason == TreatmentReason.SEA_LICE else ()
     said = [not_at_sea(site) for site in sorted(away, key=str) if not lice.at_sea(site)]
+    off, unchecked = dose.compare(units, day, last_day, method, medicine, dose_value, dose_unit, amount, amount_unit)
+    reported += [off] if off is not None else []
+    said += [unchecked] if unchecked else []
     if day is None or not units or method == TreatmentMethod.IN_FEED:
         return TreatmentHandling(reported=reported, paperwork=missing, said=said)
     return TreatmentHandling([check.assess(HandlingKind.TREATMENT, unit, day) for unit in units], reported, missing, said)
@@ -362,7 +366,8 @@ def record_treatment(user, *, units, method, reason, start_date, end_date, medic
             raise ValidationError(refused)
         checked = handling(locked_units, start_date, method, medicine, reason, medicine_source, outside_supplier,
                            last_day=end_date, amount=amount_value, prescribed_by=prescribed_by,
-                           prescription_ref=prescription_ref, partial_reason=partial_reason)
+                           prescription_ref=prescription_ref, partial_reason=partial_reason, amount_unit=amount_unit,
+                           dose_value=dose_value, dose_unit=dose_unit)
         check.require_acknowledged(checked, handling_ack, user=user)
 
         def write():
@@ -470,7 +475,10 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
     last day. Logged with the old and new day; refused for a voided treatment, and outside the backdating
     window (neither the old nor the new last day may be older than it). Through the withdrawal guard: a longer
     withdrawal that reaches over a harvest already recorded, or a shorter one that frees fish held today, is asked
-    about. The units and their batches are locked first, as a harvest locks them."""
+    about. The units and their batches are locked first, as a harvest locks them.
+    The day said while it is asked whether the course was given as planned (the suggestions, A8; read.last_day_open) is the
+    answer, kept with who and when: the planned day itself, however old by then (it moves nothing), or the day it was really
+    last given. A day still to come takes an answer back: it is asked again on that day."""
     access.require(user, TREATMENTS['change'])
     with transaction.atomic():
         start = Treatment.all_objects.filter(pk=treatment.pk).values_list('start_date', flat=True).first()
@@ -484,21 +492,29 @@ def change_last_day(user, treatment, end_date, withdrawal_ack=None):
         _not_before_they_came(treatment)
         _takings_hold(treatment, end_date)
         _check_last_day(treatment.start_date, end_date, units)
+        as_planned = end_date == treatment.end_date
+        if as_planned and not health_read.last_day_open(treatment):
+            return treatment
         first = max(earliest(unit) for unit in units)
-        if min(end_date, treatment.end_date) < first:
+        if not as_planned and min(end_date, treatment.end_date) < first:
             raise ValidationError({'end_date': _('A last day older than %(date)s cannot be changed.') % {
                 'date': shown_date(first)}})
-        if end_date == treatment.end_date:
-            return treatment
 
         def write():
             with audit.source_language():
-                before = audit.snapshot(treatment, ['end_date'])
+                given = end_date <= earliest_today(units)
+                # the planned day confirmed is logged as that, and an answer taken back; another day said is that change
+                said = (['end_date', 'end_confirmed_at'] if as_planned or (treatment.end_confirmed_at and not given)
+                        else ['end_date'])
+                before = audit.snapshot(treatment, said)
                 treatment.end_date = end_date
+                treatment.end_confirmed_at = timezone.now() if given else None
+                treatment.end_confirmed_by = user if given else None
                 treatment.updated_by = user
                 treatment.version += 1
-                treatment.save(update_fields=['end_date', 'updated_by', 'version', 'updated_at'])
-                audit.record_update(user, treatment, before, audit.snapshot(treatment, ['end_date']),
+                treatment.save(update_fields=['end_date', 'end_confirmed_at', 'end_confirmed_by', 'updated_by', 'version',
+                                              'updated_at'])
+                audit.record_update(user, treatment, before, audit.snapshot(treatment, said),
                                     label=treatment_label(treatment, units))
             return treatment
 
@@ -532,13 +548,14 @@ def void_treatment(user, treatment, reason, withdrawal_ack=None):
 
 def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=None, outside_lots='',
                        outside_reference='', amount_value=None, amount_unit='', prescribed_by='', prescription_ref='',
-                       withdrawal_ack=None):
+                       dose_ack=False, withdrawal_ack=None):
     """Complete the paperwork (plan/medicine-stock/SPEC.md 4.7; N1; LAW-6): the details of a treatment's medicine record
     (where the medicine came from, the amount used, the prescription) that were not said when it was saved past their
     warning, or not known before its course was over, filled in later with Treatments: Edit. It fills empty
     fields only: the source is set only from blank, and a value already recorded is never changed nor cleared (void the
     treatment and record it again), so no taking from the store ends on a treatment whose source is not the store. The
-    completed record is held to the same rules as a new one (source_errors). Refused for a voided treatment; logged
+    completed record is held to the same rules as a new one (source_errors), and an amount far from what the dose gives is
+    asked about as there (`dose_ack`, the person's tick; the log entry is then critical). Refused for a voided treatment; logged
     with the old and new values. A write of a treatment goes through the withdrawal guard (the gate counts every one);
     these fields change no withdrawal, so it asks nothing."""
     access.require(user, TREATMENTS['change'])
@@ -577,6 +594,9 @@ def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=
             raise ValidationError(refused)
         if not changes:
             return treatment
+        off = dose.of(treatment, amount, unit)[0] if 'amount_value' in changes else None
+        if off is not None and not dose_ack:
+            raise ValidationError({'dose_ack': off.message()})
 
         def write():
             with audit.source_language():
@@ -587,8 +607,11 @@ def complete_paperwork(user, treatment, *, medicine_source='', outside_supplier=
                 treatment.updated_by = user
                 treatment.version += 1
                 treatment.save(update_fields=[*changes, 'updated_by', 'version', 'updated_at'])
-                audit.record_update(user, treatment, before, audit.snapshot(treatment, list(PAPERWORK_FIELDS)),
-                                    label=treatment_label(treatment, units))
+                after = audit.snapshot(treatment, list(PAPERWORK_FIELDS))
+                if off is not None:
+                    after[str(gettext_lazy('Warnings acknowledged'))] = off.message()
+                audit.record_update(user, treatment, before, after, label=treatment_label(treatment, units),
+                                    severity=AuditLog.Severity.CRITICAL if off is not None else AuditLog.Severity.NORMAL)
             return treatment
 
         return withdrawal.guarded(user, batch_ids, _today(units), write, seen=withdrawal_ack)

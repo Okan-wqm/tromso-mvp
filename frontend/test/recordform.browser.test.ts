@@ -413,7 +413,8 @@ test('the record form in a browser', { skip: skipWithout(BROWSERS) }, async (t) 
     await t.test('a whole page that answers a draft gives the field that changed the focus; a switched-off submit cannot be pressed', async () => {
       const page = await opened(browser, weighing({ focus: 'avg_weight_g', submitDisabled: true }));
       try {
-        await page.tab.waitForFunction(() => document.activeElement?.getAttribute('name') === 'avg_weight_g', undefined, { timeout: 5000 });
+        await page.tab.waitForFunction(() => document.activeElement?.getAttribute('name') === 'avg_weight_g', undefined, { timeout: 5000 })
+          .catch(() => assert.fail('the field that asked for the draft does not have the focus'));
         assert.equal(await page.tab.evaluate(() => (document.querySelector('button[type="submit"]') as HTMLButtonElement).disabled), true);
       } finally {
         await page.close();

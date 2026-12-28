@@ -44,7 +44,7 @@ class EndTests(AmendTestCase):
             unit=self.tanks[1]).values_list('valid_until', flat=True)), {self.today})
         entry = AuditLog.objects.filter(entity_id=str(self.trial.pk), changes__has_key='Reason it ended').get()
         self.assertEqual(entry.changes['Reason it ended'], [None, 'The fish are needed elsewhere'])
-        self.assertEqual(entry.changes['Status'], [{'msgid': 'Running'}, {'msgid': 'Closed'}])
+        self.assertEqual(entry.changes['Status'], [{'msgid': 'Running'}, {'msgid': 'Closed', 'context': 'experiment status'}])
         self.assertIn(f'Control R1: T-01 ({self.first.isoformat()} to {self.today.isoformat()})', entry.changes['Places'][1])
         self.assertEqual(self.refused(self.ends), ['The experiment is not running: only a running experiment is ended.'])
         with self.assertRaises(IntegrityError), transaction.atomic():

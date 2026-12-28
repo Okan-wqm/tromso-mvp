@@ -110,6 +110,26 @@ allowed balik_app "SELECT count(*) FROM core_row_versions"
 refused balik_app "BEGIN; CREATE TEMP TABLE handling_rules (LIKE public.handling_rules INCLUDING DEFAULTS); CREATE TRIGGER forged AFTER UPDATE ON pg_temp.handling_rules FOR EACH ROW EXECUTE FUNCTION public.core_row_version('id'); ROLLBACK"
 refused balik_app "BEGIN; CREATE TEMP TABLE core_row_versions (LIKE public.core_row_versions INCLUDING DEFAULTS); ROLLBACK"
 allowed balik_app "BEGIN; DO \$\$ DECLARE before bigint; after bigint; BEGIN SELECT count(*) INTO before FROM public.core_row_versions WHERE table_name = 'handling_rules'; UPDATE public.handling_rules SET version = version + 1 WHERE id = (SELECT id FROM public.handling_rules ORDER BY id LIMIT 1); SELECT count(*) INTO after FROM public.core_row_versions WHERE table_name = 'handling_rules'; IF after <= before THEN RAISE EXCEPTION 'no version kept'; END IF; END \$\$; ROLLBACK"
+# The rows written once (core.operations.WrittenOnce, grants.sql): the facts of the stock, the store, the withdrawals and
+# the tasks are never changed or deleted by the app; of the others a few columns are written later (its trigger holds
+# which), and none is deleted. What the migrations alone write is not the app's either.
+for table in stock_movements harvest_records escape_records delivery_records opening_balances handling_acknowledgements \
+             probe_day_closings inventory_lines inventory_treatment_draws sensors_kept_loss_acks task_notes; do
+  refused balik_app "DO \$\$ BEGIN EXECUTE (SELECT format('UPDATE $table SET %1\$I = %1\$I WHERE false', attname) FROM pg_attribute WHERE attrelid = '$table'::regclass AND attnum = 1); END \$\$"
+  refused balik_app "DELETE FROM $table WHERE false"
+done
+for table in water_measurements probe_days withdrawal_floors messages experiment_shares; do
+  refused balik_app "DELETE FROM $table WHERE false"
+done
+for table in django_migrations core_kept_tables; do refused balik_app "DELETE FROM $table WHERE false"; done
+# Nothing that runs on, or lies there, after the session (functions.sql): no job of TimescaleDB's, no large object.
+for role in balik_app sensors_ingest balik_backup; do
+  equals "$role" "SELECT string_agg(p.oid::regprocedure::text, ', ') FROM pg_proc p WHERE (p.pronamespace = 'public'::regnamespace AND p.proname IN ('add_job', 'alter_job', 'delete_job', 'run_job') OR p.pronamespace = 'pg_catalog'::regnamespace AND p.proname IN ('lo_create', 'lo_creat', 'lo_from_bytea')) AND has_function_privilege('$role', p.oid, 'EXECUTE')" ""
+done
+refused balik_app "BEGIN; SELECT add_job('core_rev_flush', '1 hour'); ROLLBACK"
+refused balik_app "BEGIN; SELECT lo_from_bytea(0, 'check-roles'); ROLLBACK"
+# ... and none was left before the functions were taken (0; else as postgres: delete_job, lo_unlink)
+equals balik_app "SELECT (SELECT count(*) FROM timescaledb_information.jobs WHERE owner::text IN ('balik_app', 'sensors_ingest', 'balik_backup')) + (SELECT count(*) FROM pg_largeobject_metadata)" 0
 # The app role's transactions are kept short (roles.sql; review 3 of production-plan, M1): a session idle in one is ended
 # after 5 minutes, a transaction after an hour.
 equals balik_app "SHOW idle_in_transaction_session_timeout" 5min
@@ -137,6 +157,7 @@ echo "== the owner role (balik_owner): owns the tables, is no superuser"
 equals balik_owner "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> 'balik_owner'" 0
 equals balik_owner "SELECT string_agg(rolname || ':' || rolsuper || rolcreaterole || rolcreatedb, ',' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('balik_owner', 'balik_app', 'sensors_ingest', 'balik_backup')" \
   "balik_app:falsefalsefalse,balik_backup:falsefalsefalse,balik_owner:falsefalsefalse,sensors_ingest:falsefalsefalse"
+allowed balik_owner "BEGIN; CREATE PROCEDURE check_roles(job_id int, config jsonb) LANGUAGE SQL AS 'SELECT 1'; SELECT delete_job(add_job('check_roles', '1 hour')); ROLLBACK"
 refused balik_owner "CREATE ROLE check_roles"
 refused balik_owner "ALTER ROLE balik_app SUPERUSER"
 

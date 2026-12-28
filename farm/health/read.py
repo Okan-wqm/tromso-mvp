@@ -22,7 +22,7 @@ from farm.models import HealthEvent, LiceCount, StockMovement, Tank, Treatment, 
 from farm.models.health import AmountUnit, MedicineSource
 from farm.models.stock import MovementKind
 from farm.stock import read as stock_read
-from farm.stock.dates import earliest_today, local_today, shown_date
+from farm.stock.dates import day_of, earliest_today, local_today, shown_date
 
 from . import diseases, lice
 
@@ -317,6 +317,27 @@ def ever_given(medicine):
 def running(treatment):
     """Whether a live treatment has days still to come: its last day is after today on the clock of its units' site."""
     return not treatment.is_deleted and treatment.end_date > earliest_today(treatment.units.all())
+
+
+def last_day_open(treatment):
+    """Whether it is still to be said that a course was given as planned (the suggestions, A8): live, given here, its last day
+    come on the clock of its units' site, planned ahead when it was recorded, and confirmed by nobody (`change_last_day`
+    keeps the answer). Its withdrawal counts from the planned day all the while."""
+    if treatment.is_deleted or treatment.before_batch_id is not None or treatment.end_confirmed_at is not None:
+        return False
+    units = list(treatment.units.all())
+    recorded = max((day_of(treatment.created_at, unit) for unit in units), default=day_of(treatment.created_at, None))
+    return recorded < treatment.end_date <= earliest_today(units)
+
+
+def last_days_open():
+    """The treatments the person looking may see whose last day is still to be confirmed (`last_day_open`), oldest first: what
+    waits for a person with Treatments: Edit. Hidden ones are neither listed nor counted (core.sealing)."""
+    asked = (Treatment.objects.filter(before_batch__isnull=True, end_confirmed_at__isnull=True,
+                                      end_date__gte=F('created_at__date'), end_date__lte=local_today() + timedelta(days=1))
+             .select_related('medicine').prefetch_related('units__production_department__site')
+             .order_by('end_date', 'created_at'))              # a day to spare either way: a site's clock is not the company's
+    return [treatment for treatment in asked if last_day_open(treatment)]
 
 
 def treatments_on(unit, first, last):

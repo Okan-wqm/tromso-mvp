@@ -23,7 +23,7 @@ from django.utils import translation
 from core import access, database, navigation, softdelete
 from core.models import AuditLog, Profile
 from core.softdelete import plan_delete
-from core.testing import delete_confirmed, BAD_HOURS, FrozenClock
+from core.testing import delete_confirmed, BAD_HOURS, FrozenClock, rewriting
 
 from ..handling import check as handling_check, withdrawal as registry
 from ..handling.withdrawal import WithdrawalBlock
@@ -236,7 +236,8 @@ class WithdrawalTests(HealthTestCase):
         self.assertFalse(held.projected_at_assumed)
         self.assertIn('Projected at the mean water temperature of the last days measured.', withdrawal.describe(held))
         # An assumed 0 °C cannot project an end.
-        WaterMeasurement.objects.all().delete()
+        with rewriting(WaterMeasurement):
+            WaterMeasurement.objects.all().delete()
         Species.objects.filter(pk=self.salmon.pk).update(withdrawal_temperature_c=Decimal('0.0'))
         [held] = self.held()
         self.assertEqual((held.until, held.projected_at_assumed), (None, False))

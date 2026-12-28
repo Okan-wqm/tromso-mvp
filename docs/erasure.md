@@ -107,10 +107,14 @@ not emptied; a completion note may be emptied). The last statement writes the lo
 this system does (the shape of `core/migrations/_log.system_entry`): the task, that it was erased on request, never the
 words. Its label is `Erased on request`, not `Note`: a task's `Note` is a private label, and a plain sentence under it
 would be reported by the check core.W004 as a value left behind and turned into "Private text" by the command it names.
+The database refuses every change of a note (README, Written once), so its trigger is set aside for that one statement and put
+back before the end of the transaction: run it as the tables' owner, whole (`tasks/tests/test_erased_words.py` runs it as it stands).
 
 ```sql
 BEGIN;
+ALTER TABLE task_notes DISABLE TRIGGER trg_task_notes_append_only;
 UPDATE task_notes SET body = '[Erased on request, 2026-11-10]' WHERE id IN (...);
+ALTER TABLE task_notes ENABLE TRIGGER trg_task_notes_append_only;
 UPDATE tasks SET completion_note = '' WHERE id IN (...);
 UPDATE tasks SET cancel_reason = '[Erased on request, 2026-11-10]' WHERE id IN (...);
 INSERT INTO audit_log (id, created_at, user_name, action, entity_type, entity_id, entity_label, changes, severity)
@@ -122,6 +126,10 @@ COMMIT;
 ```
 
 (Erasing a note through a page is not built: it needs the owner's word on who may do it.)
+
+A person's words in another row the database holds as written (a message's text, a water sample's note, the reason of a
+void: README, Written once) are replaced the same way, on the same instruction and with the same row in the log: the
+table's trigger `trg_<table>_append_only` or `trg_<table>_written_once` set aside for that one statement.
 
 ## A stranger's address: an invitation sent to a mistyped address
 

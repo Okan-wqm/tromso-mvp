@@ -64,6 +64,17 @@ class RuleTests(SimpleTestCase):
         lax = replace(SETTINGS, min_rest_minutes=480)
         self.assertEqual(self.found(plan, settings=lax), [])                      # exactly the minimum is enough
 
+    def test_the_rest_rule_decides_the_short_rest_and_nothing_else(self):
+        """1-G12: the setting offered to block a long week and too many days in a row too, which it never did."""
+        monday = date(2026, 3, 2)
+        long_day = SimpleNamespace(starts_at=time(6), ends_at=time(20), break_minutes=0)
+        plan = [planned(monday + timedelta(days=n), long_day) for n in range(7)]          # 14 hours a day, 10 between, seven days
+        warned, blocked = ({(code, severity) for code, severity, *_rest in self.found(
+            plan, holidays=[monday], settings=replace(SETTINGS, rest_rule=rule))} for rule in ('warn', 'block'))
+        self.assertEqual({code for code, _severity in warned}, {
+            rules.REST_SHORT, rules.WEEK_HOURS, rules.DAY_HOURS, rules.CONSECUTIVE_DAYS, rules.WEEKLY_REST, rules.HOLIDAY_WORK})
+        self.assertEqual(blocked - warned, {(rules.REST_SHORT, 'block')})
+
     def test_the_rest_on_the_night_the_clocks_change_is_read_in_real_time(self):
         # 22:00-06:00 from the 28th (7 h of night), then 17:00 the same day it ends: the gap is 11 h of real time
         plan = [planned(date(2026, 3, 28), NIGHT), planned(date(2026, 3, 29), SimpleNamespace(

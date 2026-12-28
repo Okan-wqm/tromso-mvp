@@ -4,6 +4,7 @@ from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
 
 from core.models import AuditLog
+from core.pagesays import says
 from farm.models import Site
 
 from ..models import Holiday, SchedulingSettings, Shift
@@ -160,6 +161,21 @@ class SettingsRowTests(SettingsTestCase):
                           row.long_day_minutes, row.long_break_minutes), (510, 2160, time(15), 300, 450, 45))
         self.assertEqual(self.client.get('/hr/settings/scheduling/new/').status_code, 404)
         self.assertEqual(delete_confirmed(self.client, f'/hr/settings/scheduling/{row.pk}/delete/').status_code, 404)
+
+    def test_the_rest_rule_is_named_for_the_one_thing_it_decides(self):
+        """1-G12: it was called "A short rest, a long week or too many days in a row", so Block read as a week too long
+        being refused. What it decides: hr/tests/test_clock_rules.py."""
+        SchedulingSettings.objects.update(rest_rule='block')
+        row = SchedulingSettings.objects.get()
+        name = 'A rest shorter than the minimum'
+        form = self.client.get(reverse('hr:schedulingsettings_edit', args=[row.pk])).context['form']['rest_rule']
+        self.assertEqual(form.label, name)
+        self.assertIn('the hours, the weekly rest, the days in a row and holidays always warn', str(form.help_text))
+        for look in ('classic', 'next'):
+            with self.subTest(look=look):
+                page = self.client.get(reverse('hr:schedulingsettings_list'), {'ui': look}).content.decode()
+                said = [value for kind, value in says(page) if kind == 'text']
+                self.assertEqual([said[index - 1] for index, value in enumerate(said) if value == 'Block'], [name])
 
     def test_the_form_and_the_database_hold_every_limit(self):
         row = SchedulingSettings.objects.get()

@@ -19,7 +19,7 @@ from django.db.models.fields.json import KeyTransform
 from django.db.models.functions import Cast, Coalesce, Lower
 from django.db.models.lookups import Exact, LessThanOrEqual
 from django.utils.formats import number_format
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _, pgettext_lazy
 
 from core.models import AuditedModel, SealedManager
 from farm.models import Species, System, Tank
@@ -326,7 +326,7 @@ class CardTemplateAssignment(AuditedModel):
                                related_name='card_assignments', verbose_name=_('System'))
     system_type = models.CharField(_('System type'), max_length=20, null=True, blank=True, choices=System.Type.choices)
     species = models.ForeignKey(Species, null=True, blank=True, on_delete=models.DO_NOTHING,
-                                related_name='card_assignments', verbose_name=_('Species'))
+                                related_name='card_assignments', verbose_name=pgettext_lazy('singular', 'Species'))
     kind = models.CharField(_('Unit kind'), max_length=10, null=True, blank=True, choices=Tank.Kind.choices)
 
     class Meta:

@@ -2,9 +2,10 @@
 change is never stored without its log row (or the other way round).
 
 The log is language-neutral at rest: labels, record types and enumerated values are stored as their
-English msgids whatever language the person who made the change was using, and shown translated
-(AuditLog.shown_changes). Build every snapshot inside `source_language()` (core.crud does); a person's
-own text (names, descriptions) is stored as written and never translated."""
+English msgids whatever language the person who made the change was using, an enumerated value with the
+context of its label, and shown translated (AuditLog.shown_changes). Build every snapshot inside
+`source_language()` (core.crud does); a person's own text (names, descriptions) is stored as written and
+never translated."""
 import contextvars
 import functools
 import hashlib
@@ -21,8 +22,9 @@ from django.db.models import Max
 from django.db.models.functions import Cast
 from django.db.models.signals import m2m_changed, pre_delete, pre_save
 from django.utils import translation
+from django.utils.functional import Promise
 from django.utils.text import capfirst
-from django.utils.translation import gettext_lazy as _, gettext_noop
+from django.utils.translation import gettext, gettext_lazy as _, gettext_noop, pgettext
 
 from . import sealing
 from .models import AuditLog
@@ -425,10 +427,47 @@ def english(text):
         return str(text)
 
 
+def context_of(text):
+    """What a label says it is a word of (`pgettext_lazy('leave status', 'Approved')`: a leave's status), None for a plain one.
+    Read from the lazy label itself: words already made of it (`str`, `get_status_display()`) no longer know."""
+    if not isinstance(text, Promise):
+        return None
+    made_by, args, named = text.__reduce__()[1][:3]
+    return (args[0] if args else named['context']) if made_by is pgettext else None
+
+
 def message(text):
-    """An enumerated value (a choice, yes/no): stored as its msgid, shown translated. Only these are
-    translated, so a site that happens to be called "Pond" keeps its name in every language."""
-    return {'msgid': english(text)}
+    """An enumerated value (a choice, yes/no): stored as its msgid, with its context when the label has one, and shown
+    translated (`in_words`). Only these are translated, so a site that happens to be called "Pond" keeps its name in every
+    language. Give it the label itself (`Status.CLOSED.label`, or `choice` for a record's field), never the words of
+    `get_…_display()`: they have lost their context, and one English word is two in Norwegian."""
+    context = context_of(text)
+    return {'msgid': english(text), **({'context': context} if context else {})}
+
+
+def in_words(value):
+    """A stored `message` in the active language: with the context it was stored with, or as the plain word where it has none
+    (an entry written before the context was kept). `of` says what it is a value of (`private`)."""
+    msgid, context, what = value['msgid'], value.get('context'), value.get('of')      # names: the extraction reads literals
+    words = pgettext(context, msgid) if context else gettext(msgid)
+    return f'{gettext(what)}: {words}' if what else words
+
+
+@functools.cache
+def _named_with_a_context():
+    """{(kind of record, label): (context, msgid)}: the columns whose name says what it is a word of (a site's "State" is a
+    county, not a status). An entry's labels are its keys, plain words that others search it by, so the context of one is
+    found here when it is shown."""
+    with source_language():
+        return {(str(model._meta.verbose_name), capfirst(str(field.verbose_name))): (context, str(field.verbose_name))
+                for model in apps.get_models() for field in model._meta.fields
+                if (context := context_of(field.verbose_name))}
+
+
+def label_in_words(entity_type, label):
+    """The name of a changed value in the active language."""
+    context, msgid = _named_with_a_context().get((entity_type, label), (None, label))
+    return capfirst(pgettext(context, msgid)) if context else gettext(label)
 
 
 def _display(instance, field):
@@ -445,13 +484,18 @@ def _display(instance, field):
     if isinstance(field, models.BooleanField):
         return message(_('Yes') if value else _('No'))
     if field.choices and value not in (None, ''):
-        return message(dict(field.flatchoices).get(value, value))
+        return message(dict(field.flatchoices).get(value, value))      # the label, lazy: it knows its context
     if value in (None, ''):
         return None
     if isinstance(field, models.DecimalField):
         # The same amount must read the same whether it came from a form (100) or the database (100.00).
         return f'{value:.{field.decimal_places}f}'
     return str(value)
+
+
+def choice(instance, name):
+    """The value of a record's enumerated field `name` as the log keeps it (`message`), None when it is empty."""
+    return _display(instance, instance._meta.get_field(name))
 
 
 def digest_key():

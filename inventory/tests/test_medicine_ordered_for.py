@@ -11,6 +11,7 @@ from django.urls import reverse
 
 from core import audit
 from core.models import AuditLog
+from core.testing import rewriting
 from farm.models import Treatment
 from farm.stock.dates import shown_date
 
@@ -66,9 +67,10 @@ class DeliveryTests(OrderedFixtures):
 
     def test_the_database_keeps_it_to_delivered_lines(self):
         operation = self.take()
-        for fields in ({'prescription_ref': 'RX-1'}, {'ordered_for': self.tromso}):
-            with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
-                InventoryLine.objects.filter(operation=operation).update(**fields)
+        with rewriting(InventoryLine):
+            for fields in ({'prescription_ref': 'RX-1'}, {'ordered_for': self.tromso}):
+                with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
+                    InventoryLine.objects.filter(operation=operation).update(**fields)
         with self.assertRaises(IntegrityError), transaction.atomic():
             InventoryOperation.objects.filter(kind='receipt').update(medicine_ack=True)
 

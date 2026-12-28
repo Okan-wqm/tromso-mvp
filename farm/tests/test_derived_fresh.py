@@ -3,6 +3,7 @@ freshness is the earliest moment any of the values it was worked out with stops 
 `derived_until`, the inputs each parameter declares in farm/water/parameters.py), never later than its own row's hours.
 An NH₃ worked out from a 5-day-old pH was fresh for its own 168 h while the pH it came from was fresh for 72 h. Every
 reader asks `read.Reading.fresh` / `fresh_until`, so the pages, the cards and the alarms say it the same way."""
+from core.testing import rewriting
 import contextlib
 from datetime import timedelta
 from unittest import mock
@@ -419,7 +420,8 @@ class ShellParityTests(WaterTestCase):
         base = samples[0].created_at
         for index, sample in enumerate(samples):
             entered = base if index >= 6 else base + timedelta(minutes=(index * 7) % 5)
-            WaterMeasurement.objects.filter(pk=sample.pk).update(created_at=entered)
+            with rewriting(WaterMeasurement):
+                WaterMeasurement.objects.filter(pk=sample.pk).update(created_at=entered)
         self.assertEqual([each.expression.name for each in read.ORDER], list(judge.ORDER_FIELDS))
         self.assertEqual(read.ORDER_BY, tuple(f'-{name}' for name in judge.ORDER_FIELDS))
         context = read.Context([self.mid1], self.now - read.WINDOW)

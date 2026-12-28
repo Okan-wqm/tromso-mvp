@@ -1,6 +1,6 @@
 """The sensors' checks of the database (`manage.py check --database default`, as core.W003 and core.W004): channels a
 probe's silence raises no alarm for (sensors.W001), the sensor data's storage (sensors.W002), devices of two gateways whose
-topics can name the same message (sensors.W003)."""
+topics can name the same message (sensors.W003), and connections whose password file is not a broker's (sensors.W004)."""
 from django.core.checks import Tags, Warning, register
 
 # How many channels the warning names; the rest are counted.
@@ -71,3 +71,26 @@ def gateways_apart(app_configs, **kwargs):
         f'{named}{more}. A gateway of one may send values of the other.',
         hint='In Sensors › Devices, change one of the two topics, or give both devices the same credential; then run '
              '`manage.py sensor_broker_sync`.', id='sensors.W003')]
+
+
+@register(Tags.database)
+def broker_secrets(app_configs, **kwargs):
+    """Connections whose secret file is not named as a broker's password file (mqtt_...): refused since sensors 0029, and by the
+    ingest, which does not read them. One from before is kept as it is and named here."""
+    from django.db import DatabaseError
+    from django.db.models import Q
+
+    from .models.connection import SECRET_FILE, Connection
+    try:
+        found = list(Connection.objects.exclude(Q(secret_file='') | Q(secret_file__regex=SECRET_FILE)).order_by('name')
+                     .values_list('name', flat=True))
+    except DatabaseError:
+        return []
+    if not found:
+        return []
+    more = f' and {len(found) - NAMED} more' if len(found) > NAMED else ''
+    return [Warning(
+        f'{len(found)} connection(s) name a secret file that does not begin with mqtt_: {", ".join(found[:NAMED])}{more}. '
+        f'The ingest does not read it, so their devices send nothing.',
+        hint='Give the ingest that password as a Docker secret named mqtt_... (the compose file) and write that name in '
+             'Sensors › Connections.', id='sensors.W004')]

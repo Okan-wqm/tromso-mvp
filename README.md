@@ -4545,7 +4545,18 @@ details are not changed; void it and record it again."), and the completed recor
 It writes through the withdrawal guard (the gate counts every treatment write) and asks nothing: these fields change
 no withdrawal. What contradicts itself is refused, by the write path and by four database checks (a source only with a
 medicine, medicated feed only in feed, the outside details only for a brought medicine, no typed amount from the store);
-the rule of what is missing is one function, `farm.health.read.missing_details`. **A store treatment's amount used**
+the rule of what is missing is one function, `farm.health.read.missing_details`. **The dose is compared with the amount**
+(`farm/health/dose.py`, the one place that works it out; the owner's suggestions, A1): mg/kg a day × the fish's estimated
+biomass of the first day (`farm.feeding.read.thresholds_of`, what the question about a day's feed reads) × the days, mg/L ×
+the units' water × the days (a bath only), or mL × the fish (each once), divided by the medicine's strength. An amount
+further from that than the farm's limit (Settings › Typed wrong?, 50 % until set otherwise, to be confirmed with the vet)
+is a question gone past with the dialog's box, never a refusal, and the log entry is critical; it is asked with the
+treatment, in Complete the paperwork (`dose_ack`), and in Take from the store of all its takings together. Too little is not
+asked about in a bath (the water is lowered, or the bath is in a tarpaulin or a wellboat: what the amount is enough for is
+said) nor of a taking (the next may bring the rest). What cannot be compared is said with its reason after the save, and
+before a taking: no dose, no strength, a strength per mL of an amount that is weighed, no volume. A percent counts as
+grams in 100 mL for an amount in litres. The amount is the medicine's, the dose the active substance's (in mL, the
+medicine's). **A store treatment's amount used**
 is what its live takings took (`farm.health.read.amount_used`, summed in kg or L, the lice report's units; read through
 the store hook, so the lice report's system block counts a confidential taking too), never typed: the list says "0.4 L
 from the store: lot S-2611 (TMC-1, 11.12.2026)" or, amber, "Not taken from the store yet", with **Take from the store**
@@ -4568,10 +4579,17 @@ they entered and left that day too, HLT-10); the other
 way round, a stock operation that would leave a treatment (or a lice count) without fish on its day is refused,
 naming it, and `check_stock` reports one. **No
 batch is stored**: the batches treated are the ones the stock ledger has in its units from its first to its last
-day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today" and
+day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
 "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
 farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record.
+**Was it given as planned?** (the owner's suggestions, A8). The last day may be planned 28 days ahead, and a course stopped early
+kept its planned day when nobody thought of it. From the last day on (the site's clock), a course that was planned ahead when it was
+recorded waits: the list marks it "Given as planned?" and its Last day dialog asks. The planned day kept is the answer, however old
+the course is by then; another day is the change of the last day as always, the withdrawal guard with it. Who said so and when is
+kept (`treatments.end_confirmed_at`, `end_confirmed_by`), shown and logged; a day still to come takes the answer back. Until it is
+answered nothing is blocked and the withdrawal counts from the planned day. One reader, `farm.health.read.last_days_open`, only the
+treatments the person looking may see; `?show=last-day` lists them.
 **The list reads the fish on the day of the site they are on now** (the owner's decision of 12.11.2026: everything
 is read on the site's own day, by the site's own clock; the company's day plays no part in whether fish are held).
 `farm.health.withdrawal.of_treatments` reads each batch a treatment reached or holds on today of the site its held fish are on now,
@@ -5011,6 +5029,15 @@ on 2026-11-03) has them:
   smaller sample is pointed out; how many of the units with production fish that week were counted is shown. The weekly table is always the
   site's whole weeks: the filters of the list below choose which sites and weeks it shows (a unit: its site; a date
   range: the weeks it touches), never which counts make an average (audit F-082).
+
+Below the averages the page names the units that **wait for their count this week** (the owner's suggestions, C8), each with the last
+count of the fish in it, the day the next one falls due, "Overdue" once that day has passed, and Record count for whoever may record
+one. § 6: 7 days after the last count, or after the fish came when they were never counted; 14 when this week's sea temperature at 3 m
+depth is below 4 °C, and 7 when there is none, which the page says. Broodstock below 4 °C and a site whose every fish is planned for
+slaughter within 14 days owe none, and the page says so; fish taken over with an opening balance and not counted since are "Not
+known", and so are the units whose fish are of a species without its official code (Reference data › Species). **One rule, `farm/health/lice_due.py`**, which the weekly report reads too (`_coverage` of `reports/compute/lice.py` holds only
+the report's words), so the page and the report never name different units. A unit with a stock line or a count in confidential work
+that is hidden from the reader is not named to them.
 
 Over the limit is a warning on the page; nobody is alerted yet. The weekly report to Mattilsynet (§ 10) is under Production ›
 Reports.
@@ -6385,7 +6412,7 @@ What works:
   scale used nowhere (Water chemistry, after the water-chemistry audit of 2026-11-19); where it is in the
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
   per heartbeat; fresh for its own number of heartbeats (`fresh_heartbeats`, 3 by default, 1 to 20); a range outside which a value is stored but flagged and used nowhere;
-  maintenance and retired states; calibrations as a list on the site's clock, applied by the ingest at the device time,
+  maintenance and retired states; calibrations on the site's clock, any number of them (the newest to correct, all read on the channel's page), applied by the ingest at the device time,
   never rewriting stored values), Bindings (where a channel's values belong over time: a sampling point or a system for a
   water value, a piece of equipment or a system for a process value; one primary and one backup per place and quantity;
   a move ends one binding and starts the next, so a sensor's earlier values stay with the tank they were taken in; a
@@ -6796,7 +6823,8 @@ the device.
   again by its connection's client id, its format's name and its credential's user name), and `--remove` deletes exactly that.
 - `manage.py check_sensors [--loop 60]` checks the alarm rules; `manage.py check --database default` warns of a channel of
   a judged water quantity without an active "No fresh value" rule (`sensors.W001`), of the sensor data's storage
-  (`sensors.W002`, Storage) and of devices of two gateways whose topics can name the same message (`sensors.W003`); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
+  (`sensors.W002`, Storage), of devices of two gateways whose topics can name the same message (`sensors.W003`) and of a
+  connection whose secret file is not a broker's password file, `mqtt_...` (`sensors.W004`: the ingest reads no other file for a broker); `manage.py sensors_housekeeping` (daily) deletes dead letters older than 90 days, never
   one refused as too old (it holds a reading, kept for ever like the readings).
 - `manage.py sensors_storage --check` checks the sensor data's storage (Storage: no job deletes it by age, the readings
   and every rollup compressed per channel), one line and exit 0 when it holds, a line per problem and exit 1 when not;
@@ -6965,7 +6993,13 @@ lies behind today a new start, end or break is refused (set the shift inactive a
 how many coming days now break a rule, and which (`hr.services.shift_changed`). A shift with too short a break for the
 settings is saved with a warning. **Holidays** (`/hr/settings/holidays/`): a day, a name and a site or every site, one per day for
 every site and one per site (`nulls_distinct=False`); typed in by HR, never seeded, because the country's days are the
-owner's data. A site with holidays is not deleted.
+owner's data. A site with holidays is not deleted. **Add Norway's public holidays** (`/hr/settings/holidays/norway/`, above the
+list, for who may add a holiday) saves typing them: the days of a year worked out from the calendar's rules (`hr/norway.py`, Easter
+with them; two on one day are one holiday with both names), shown with a tick each before anything is saved. Ticked are the days
+to come; a day already gone and one the company took away before are offered without a tick, and a day that is in the list
+already is named and left as it is. Each ticked day becomes a holiday of every site like one typed in, under the name it is read
+under, all or none; it is changed or deleted like any other. The eves are no public holidays and are typed in where the company
+gives them.
 
 ### Time & shifts › Shift schedule (`/hr/schedule/`)
 
@@ -7014,6 +7048,15 @@ changed between the click and the service's lock. The version is asked last, und
 and the reach of the day, so a lead's delete of their own plan is a 403 however it is posted. A
 planned day is read on the clock, and with
 the holidays, of the site the person is placed on that day (`hr.read.planned_shifts`), in the save and in the grid.
+
+**Copy this week** (`/hr/schedule/copy/?week=`, beside the week's name, for who may add a plan; the schedule's department filter
+goes with it) plans another week like the one shown: `hr.services.week_copy` works out what would be planned, `copy_week` writes it
+through the same one writer as a batch (the same rules, reach, limit of days and log). Only days without a plan are filled; a
+shift, and a planned day off, goes to the same weekday; notes are not copied. The page shows first, for the week chosen, each
+person with how many days, what is left out and why (a plan is there already, a shift no longer in use, a person not the viewer's
+to plan or not employed then) and what the rules say of the plan it would make. A person the rules stop (a day of approved
+leave, a rest set to block) is not ticked, and what is ticked is copied whole or not at all: a day planned meanwhile refuses the
+copy instead of being written over. Nobody copies their own week.
 
 ### Time & shifts › Leave requests (`/hr/leave/`) and Leave types
 
@@ -7723,7 +7766,10 @@ The rules the platform owner (the customer the platform is given to) sets for th
 - **Typed wrong?** (audit STK-12): **Ask about a loss or a recount above (% of the fish)**, 1 to 100, 10 until the owner sets
   another, and **Ask about a weight this far from the estimate (%)**, 5 to 1000, 50 until the owner sets another: when a
   stock dialog asks whether a figure is right before it saves it (`farm/stock/unusual.py`; read through
-  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`).
+  `core.platform.unusual_loss_percent()` and `unusual_weight_percent()`). **Ask about an amount of medicine this far from its
+  dose (%)**, 10 to 1000, 50 until the owner sets another, confirmed with the farm's vet (`unusual_dose_percent()`,
+  `farm/health/dose.py`): half as much again is let through, as the fish's weight is an estimate and a pack is seldom used
+  to the gram; from 100 % only too much is asked about.
 - **Sites at sea** (LAW-7, LAW-9, LAW-10): the most fish in one production unit (1 to 10,000,000, 200,000; `sea_unit_max_fish`),
   the most salmon or rainbow trout per m³ of an open cage (1 to 300 kg/m³, 25; `cage_max_density`) and
   the months a site stands fallow after a production cycle (1 to 24, 2; `fallow_months`): what akvakulturdriftsforskriften
@@ -8292,6 +8338,25 @@ profiles with their points, the planned harvests and transports, and the handlin
 - **No private text** is kept: a test refuses a kept table whose tab declares a person's own words (`private_fields`);
   the free text the kept tables hold (a plan's notes, a cancellation's reason) is kept for good (docs/erasure.md).
 
+## Written once (`core.operations.WrittenOnce`)
+
+A row whose model calls it "never edited" is held so by the database, not by the code's word: a BEFORE trigger refuses the
+UPDATE and the DELETE, from a page, a command or a statement by hand. So no later mistake in the program, and nobody who
+gets hold of the app's sign-in, rewrites what was harvested, given, measured or taken from the store.
+
+- **Nothing changes** (`trg_<table>_append_only`): the stock ledger's lines, a harvest's, an escape's, a delivery's and an
+  opening balance's record, the handling acknowledgements, a probe day's closing, the store's lines and takings for treatments,
+  a task's notes, who acknowledged a loss of messages. The app role has no UPDATE or DELETE on them either (grants.sql).
+- **Closed once** (`trg_<table>_written_once`, `once`): who voided a water sample or a probe day, lifted a withdrawal floor,
+  revoked an experiment's share or deleted a message, when and why, is written on a row that has none, and then stays.
+- **May change** (`may_change`): a sample's pH on the NBS scale, which `rederive_ph` works out again from what was measured; a
+  binding's end and note. **May go** (`removable`): a document's pages with its file, the demo's bindings, a catch-up's notes.
+- **What must rewrite one all the same** (a migration, the erasure of a person's words: docs/erasure.md) runs as the tables'
+  owner, sets that trigger aside for its own statement and puts it back in the same transaction. `core.testing.rewriting(Model)`
+  does so for a test that arranges a past.
+- `core/tests_written_once.py` finds the models by what they say (never edited, changed, updated; append-only) and fails on one
+  without the trigger; `core.tests_deploy` holds the app's rights to the triggers.
+
 ## Local setup
 
 ```
@@ -8590,7 +8655,7 @@ language of the cookie set by the switch, otherwise of the browser, otherwise En
 person's choice is also saved on their account (`Profile`) and the admin can set it on the user form,
 so an invitation email arrives in the new person's language, and the page its link opens is shown in it
 (`core.views.SetPasswordView`). Numbers and dates follow the language
-(`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated.
+(`60,3913`); a date is shown and typed the European way in every language (`02.11.2026`, `02.11.2026 13:05`, owner rule). The activity log is stored in English and shown translated, each choice as the word it was written as (one English word can be two in Norwegian: [docs/i18n.md](docs/i18n.md)).
 
 GNU gettext is not needed: `manage.py update_catalogs` and `manage.py compile_catalogs` (Babel) do
 what `makemessages` and `compilemessages` do; they skip the system checks, so they run without the
@@ -9159,7 +9224,7 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   as the tab's attributes (the same msgids). What the list page gained for them, each with its unit test: a check box
   filter ("Show voided", `listprops.check`), a day's meals as pips (`listprops.pips`, `ui/Pips.tsx`, the classic
   `.ui-pips`, named by "2 meals done, 4 planned"), a cell's figure drawn large (`figure`, the classic `.ui-readout`: the meal
-  board's next meal) and tables of their own above the list (`listprops.section`: Sea-lice counts' weekly averages).
+  board's next meal) and tables of their own above the list (`listprops.section`: Sea-lice counts' weekly averages and the units that wait for a count).
   The Meal board is a row per batch line, the unit's own cells (code, fed today, water, Record meal) on its first line;
   a line without a ration says why where its next meal would be, never a figure; a temperature that is not fresh is its
   stale chip with the classic warning; "Weigh now" critical, "Weigh soon" and an incomplete estimate warnings. Harvested's
@@ -9628,7 +9693,11 @@ What one tab needed and the next ones will too lives in `core/`:
   list, never on a refusal (`CreateView.created`, `hr/tests/test_after_create.py`).
 - `RowList` (`core/crud.py`): rows a record owns, edited as one list on a tab and saved together,
   replacing the stored rows, logged on the record (a site's contacts, a feeder's calibrations, a feed's
-  suitability). A refused list shows the record's edit page again from the list's address; the record's own form
+  suitability). A list that grows for as long as the record is used is a `RowHistory` (a channel's calibrations): the
+  newest `recent` rows and the last ones entered (one with a wrong, old day too) are shown and sent, to correct, with the new ones; only what changed is written and logged; the
+  older rows are never sent, are read page by page on the record's read page, and are asked too whether two begin at the same
+  moment. Its formset's `max_num` bounds one save, never the history: a plain `RowList` with rows that come with time would
+  refuse the next record once it is full (`sensors/tests/test_calibration_history.py`). A refused list shows the record's edit page again from the list's address; the record's own form
   posts to the record's own address whatever address the page came from (`FormView.page` gives `form_action`, never
   "this page's address"), so "Save" after a refused list saves the record (`farm/tests/test_row_list_refused.py`). A record's contact persons are one shape for every record that has them
   (`farm/models/contact.py`, `farm/forms/contact.py`, `farm/resources/contact.py`,
@@ -9970,7 +10039,12 @@ serve the new ends before the floors exist.
 
 The production stack is `deploy/compose.yml`, with its runbooks in `docs/ops/` (install, first admin, upgrade,
 backup and restore with the disk budget, monitoring and the outside heartbeat, secrets, incidents and break glass, access
-(WireGuard recommended), one installation per farm, the go-live checklist). The web image is
+(WireGuard recommended), one installation per farm, the go-live checklist). Before a farm goes live
+`sh deploy/scripts/go-live.sh` reads that checklist and says in about a minute what is missing and what a person has to look
+at (`core/tests_go_live.py`: a point it cannot answer is left to a person, never passed over). The backup proves itself: the
+service `proof` restores the repository's newest dump once a week into a throwaway database of its own, counts every table's
+rows against the dump's and removes it; the heartbeat says what it showed and how long ago (docs/ops/backup-and-restore.md,
+`core/tests_backup_proof.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the
 release step (`deploy/web/release.sh`, as the database's owner role) runs, stopping at the first failure:
@@ -10185,7 +10259,7 @@ runs the server:
 | `farm/models/stock.py`, `farm/stock/` | The stock ledger: batches, operations and their lines; the fold (`fold.py`), reading it (`read.py`), the one write path (`services.py`), the integrity check (`integrity.py`, `manage.py check_stock`), the Production units page and dialogs (`views.py`, `farm/forms/stock.py`, `farm/templatetags/stock.py`) |
 | `farm/models/feeding.py`, `farm/feeding/` | The feeding records: the walk of the feed along the stock's timeline (`fold.py`), reading it for the pages, FCR and the feed rate (`read.py`), the one write path (`services.py`), the Meal board, Records and the dialogs (`views.py`, `farm/forms/feeding.py`, `farm/templatetags/feeding.py`); the farm's dates shared with the stock (`farm/stock/dates.py`) |
 | `farm/models/feeding_protocol.py`, `farm/feeding/` | Feeding protocols and assignments: the one rule that turns feed into growth, pure (`growth.py`), the ration on read (`ration.py`), the estimated weight kept along the walk (`projection.py`), the measured points of a batch in a unit (`read.measured_points`), the temperature a ration reads (`temperature.py`), the table's write path and Duplicate (`protocols.py`), the assignments' rows and write path that the dialog and an experiment's start share (`assignments.py`); the tabs (`farm/resources/feeding_protocol.py`, `farm/forms/feeding_protocol.py`) |
-| `farm/models/health.py`, `farm/health/`, `farm/handling/` | Fish health: medicines, treatments, health events, lice counts; the disease catalogue (`diseases.py`), the statutory lice rules (`lice.py`), the withdrawal worked out on read (`withdrawal.py`), the lice weeks and the records' days (`read.py`), the one write path (`services.py`), the pages and dialogs (`views.py`, `farm/forms/health.py`, `farm/resources/medicine.py`, `farm/resources/health_event.py`, `farm/templatetags/health.py`); the withdrawal registry the harvest side reads (`farm/handling/withdrawal.py`) |
+| `farm/models/health.py`, `farm/health/`, `farm/handling/` | Fish health: medicines, treatments, health events, lice counts; the disease catalogue (`diseases.py`), the statutory lice rules (`lice.py`), which cages are due a count (`lice_due.py`), the dose against the amount (`dose.py`), the withdrawal worked out on read (`withdrawal.py`), the lice weeks and the records' days (`read.py`), the one write path (`services.py`), the pages and dialogs (`views.py`, `farm/forms/health.py`, `farm/resources/medicine.py`, `farm/resources/health_event.py`, `farm/templatetags/health.py`); the withdrawal registry the harvest side reads (`farm/handling/withdrawal.py`) |
 | `farm/models/water_point.py`, `farm/water/points.py`, `farm/forms/water_point.py`, `farm/resources/water_point.py` | Sampling points: the model with its kinds, flow roles and rules, the default points and the share report, the form and the tab |
 | `farm/models/water.py`, `farm/water/` | Water chemistry: samples and limits; the parameters (`parameters.py`), the chemistry worked out from a sample or the calculator (`chemistry.py`), judging on read (`evaluate.py`), the one read API of the samples: the latest values, the history, a unit's water and where its temperature is read from (`read.py`), the one write path (`services.py`), the Water Quality Management Chart (`deffeyes.py`), the small charts (`charts.py`), the dosing (`dosing.py`), the calculator's one calculation and a point's values for it (`calculation.py`), the page, the calculator and the dialogs (`views.py`, `farm/forms/water.py`, `farm/templatetags/water.py`) |
 | `chemcore/`, `farm/water/native.py`, `docker/testrunner.Dockerfile` | The water-chemistry core in Rust (server only): the chemistry crate, the PyO3 module, the gates (`chemcore/scripts/test.sh`), the handshake file `chemcore/EXPECTED`; the one door Django calls it through; the image that builds it |
@@ -10714,7 +10788,7 @@ a pull request, so run `scripts/test.sh` on the branch before asking for a merge
 | `rust` | in `sensors-ingest/`, on the toolchain of `rust-toolchain.toml` (1.88.0, the release image's and the crate's `rust-version`): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --all-targets` against a TimescaleDB service migrated by Django (`manage.py migrate` in the test runner's image, the server's own packages) and a Mosquitto broker (`REQUIRE_DB=1`: the database and broker tests run, never skip), `cargo deny --locked check --deny index-failure` (licences, bans, sources, RustSec advisories, and yanked crates against a crates.io index fetched anew in the step: the cached copy removed, then `cargo fetch --locked`; a crate without an index entry fails instead of skipping its yank check), `THIRD_PARTY` equal to what `Cargo.lock` says | `sensors-ingest/tests/run.sh` (its yank check reads the index kept in its `si-cargo` volume) |
 | `chemcore` | `chemcore/scripts/test.sh` in the `chemcore-tools` stage of `docker/testrunner.Dockerfile` (its layers cached): rustfmt, clippy, `cargo test`, libm the chemistry's only dependency, no WebAssembly, `cargo deny` with advisories, `chemcore/THIRD_PARTY`, `docker/requirements.lock` naming the pins of `requirements.txt`; the built module's handshake with `chemcore/EXPECTED` (core.E001) is the checks job's `check`. | the same `docker run` as the script's header |
 | `security` | `pip-audit --strict` on `requirements.txt` and the test runner's, and with `--require-hashes` on what the runner image installs (`docker/requirements.lock`) and the chemcore wheel's build tool (`docker/chemcore-build.lock`, maturin); the Python licence gate (`pip-licenses --allow-only`, the licences [`THIRD_PARTY.md`](THIRD_PARTY.md) allows: AGPL, SSPL, BUSL, non-commercial or any unreviewed licence fails); the banned components, MinIO and rodbus, whatever licence a client library carries (a Python or npm package, or an image a compose file or Dockerfile names; the crates are denied in `deny.toml`); `npm audit --omit=dev --audit-level=high` | see below |
-| `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own once it is on `main`): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat (`deploy/scripts/heartbeat.sh`), green and then red for each real failure made (a failing WAL archiver, a job of the jobs' loop failing, named, and its service unhealthy, a failed, a late and an overlong TimescaleDB job, a dead man missing once required) and green again, the alarm worker as the app role (holding its lock, the stack's own alarms raised, stopped and red, started again with the alarm naming the stretch), the probe days of 60 days without the jobs closed by one run, timed, a backup taken while a writer adds readings (its row counts in its own snapshot) and shipped to a runner folder, a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
+| `go-live-stack` | by hand only (`gh workflow run ci.yml --ref <branch> -f stack=true`, calling `.github/workflows/go-live-stack.yml`, which is also dispatched on its own once it is on `main`): the production stack of `deploy/compose.yml` built and started on a throwaway runner with throwaway secrets and synthetic data (`deploy/ci/stack.sh`): every service healthy, the database roles (`deploy/scripts/check-roles.sh`), HTTPS, headers, hashed static files, sign-in and a crawl of the pages (`deploy/ci/smoke.py`), MQTT over TLS with client certificates, the heartbeat (`deploy/scripts/heartbeat.sh`), green and then red for each real failure made (a failing WAL archiver, a job of the jobs' loop failing, named, and its service unhealthy, a failed, a late and an overlong TimescaleDB job, a dead man missing once required) and green again, the alarm worker as the app role (holding its lock, the stack's own alarms raised, stopped and red, started again with the alarm naming the stretch), the probe days of 60 days without the jobs closed by one run, timed, a backup taken while a writer adds readings (its row counts in its own snapshot) and shipped to a runner folder, the backup's own proof (`deploy/backup/agent.sh proof`), green, then red for no room and for a row missing, what is missing before going live by name (`deploy/scripts/go-live.sh`), a restore into a second installation with every table's row count, the owner's prune and check, a point-in-time restore, a database password rotated (`docs/ops/`). On the production database image (TimescaleDB 2.32.1); `-f pg_image=<that image>` runs the whole suite on it too | none: no local Docker runs of the stack; on a farm's server `docs/ops/install.md`, step 7 |
 
 The ingest's tests, bench and end-to-end runs make their configuration in SQL of their own (`sensors-ingest/tests/common/mod.rs`,
 `bench/seed.sql`, `bench/multisource_setup.py`, `e2e/seed.sql`) on the schema Django migrates, so a migration breaks them

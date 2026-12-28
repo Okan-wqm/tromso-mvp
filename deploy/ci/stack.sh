@@ -31,7 +31,9 @@
 #   backup   a dump whose tables stay locked gives up within its wait and leaves no holder behind; a dump, a base
 #            backup and a ship now while a writer adds readings and every service runs (the dump's row counts are its
 #            own snapshot's, which the restore compares); then a marker row, its WAL archived and shipped (for the PITR
-#            step)
+#            step); that snapshot restored and counted by the service proof, which refuses without room and is red for a
+#            row that is missing, each said by the heartbeat; then scripts/go-live.sh: every point of the checklist
+#            answered or left for a person, and what this stack lacks (no farm: no monitor, no channel) named, no more
 #   restore  a second, empty installation (project farm-restore): the latest snapshot fetched from the repository,
 #            the dump restored, every table's row count equal to the backup's, the application's migrations all applied,
 #            the stack's mark not carried (its seeder refused there); its alarm worker, named to `run` or to `up -d`,
@@ -53,7 +55,7 @@ ROOT=$PWD
 DC=(docker compose --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yml" -f "$ROOT/deploy/ci/compose.ci.yml")
 RC=(env EDGE_SUBNET=172.31.251.0/24 WEB_FRONT_ADDRESS=172.31.251.10 MQTT_EDGE_SUBNET=172.31.253.0/24 docker compose -p farm-restore --env-file "$ENV_FILE" -f "$ROOT/deploy/compose.yml"
     -f "$ROOT/deploy/ci/compose.ci.yml" -f "$ROOT/deploy/restore-test.yml" --profile ops)
-SERVICES=(db web jobs alarms proxy mosquitto ingest backup)
+SERVICES=(db web jobs alarms proxy mosquitto ingest backup proof)
 ADMIN_PASSWORD_FILE=$T/admin_password
 
 say() { echo "== $*"; }
@@ -93,6 +95,7 @@ MQTT_BIND_ADDRESS=127.0.0.1
 RESTIC_REPOSITORY=/offsite/repo
 RESTORE_FROM_HOST_TAG=farm-ci
 BACKUP_SHIP_MINUTES=600
+BACKUP_PROOF_HOUR=$(( (10#$(date -u +%H) + 12) % 24 ))
 DB_MEMORY=2g
 DB_SHARED_BUFFERS=256MB
 WEB_MEMORY=1g
@@ -136,6 +139,18 @@ up() {
 
 roles() {
   COMPOSE="${DC[*]}" sh deploy/scripts/check-roles.sh
+  # What people typed is in the program's statements: none of it may be in the server's log (deploy/compose.yml, `db`).
+  say "a refused and a slow statement: the error is in the database's log, no value of either is; the slow one is counted"
+  psql_as balik_app db_app_password "INSERT INTO django_session (session_key, session_data) VALUES ('stack-canary', 'stack-canary')" \
+    > /dev/null 2>&1 && { echo "FAIL: a session without its date was taken"; exit 1; }
+  psql_as balik_app db_app_password "SELECT pg_sleep(2.5) FROM (SELECT 'stack-canary') AS said" > /dev/null
+  "${DC[@]}" logs db 2>&1 | grep -qF 'null value in column "expire_date"' || { echo "FAIL: the refusal is not in the database's log"; exit 1; }
+  if "${DC[@]}" logs db 2>&1 | grep -F stack-canary; then echo "FAIL: a value is in the database's log"; exit 1; fi
+  local slow
+  slow=$(COMPOSE="${DC[*]}" sh deploy/scripts/slow-queries.sh)
+  echo "$slow"
+  case "$slow" in *stack-canary*) echo "FAIL: a value is in the list of slow queries"; exit 1 ;; *"pg_sleep(\$1)"*) ;;
+    *) echo "FAIL: the slow query is not counted"; exit 1 ;; esac
 }
 
 network() {
@@ -258,13 +273,16 @@ except OSError as error:                                  # no name, no route, n
   probe backup tcp db 5432 open
   probe backup tcp mosquitto 1883 unreachable
   probe backup tcp web 8000 closed
-  # outside names: answered for the three with a way out; for the others, not even a name (DNS is a way out too)
+  probe proof tcp db 5432 unreachable
+  probe proof tcp ingest 8080 unreachable
+  probe proof tcp mosquitto 1883 unreachable
+  # outside names: answered for the four with a way out; for the others, not even a name (DNS is a way out too)
   probe proxy name web 8000 open
-  for service in web backup alarms; do probe "$service" name example.com 443 open; done
+  for service in web backup alarms proof; do probe "$service" name example.com 443 open; done
   for service in db jobs proxy mosquitto ingest; do probe "$service" name example.com 443 unreachable; done
-  # the way out, TCP, UDP and IPv6, for every running service: only the web server (mail), the backup agent (the
-  # repository) and the alarm worker (its dead man, the notifications) have one
-  for service in web backup alarms; do
+  # the way out, TCP, UDP and IPv6, for every running service: only the web server (mail), the backup agent and its
+  # proof (the repository) and the alarm worker (its dead man, the notifications) have one
+  for service in web backup alarms proof; do
     probe "$service" tcp 1.1.1.1 443 open
     udp_way "$service" 1.1.1.1
     if [ "$way" = shut ]; then echo "FAIL  $way_line (expected a way out)"; failures=$((failures + 1))
@@ -766,6 +784,63 @@ backup() {
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh ship
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh snapshots
   "${DC[@]}" exec -T backup sh /usr/local/lib/balik-backup/agent.sh health
+  backup_proof
+  go_live
+}
+
+go_live() {
+  # The one command before going live, on a stack that is no farm's: what it lacks must be named, each once and nothing
+  # else. The runner's own host (its clock, updates, ssh and Docker) is asked and shown, and may be whatever it is.
+  say "what is missing before going live (scripts/go-live.sh): this stack's own gaps, by name, and no other"
+  local out=$T/go-live.out begun
+  begun=$(date +%s)
+  if sudo env COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/go-live.sh > "$out" 2>&1; then
+    cat "$out"; echo "FAIL: nothing missing on a stack without a monitor and a channel"; exit 1
+  fi
+  sed 's/^FAIL  /expected: missing: /' "$out"
+  echo "answered in $(( $(date +%s) - begun )) s"
+  sed '/^== Missing/,$d' "$out" | grep '^FAIL  ' \
+    | grep -vE '^FAIL  (the clock is|unattended security|sshd? |ssh lets|Docker Engine )' | cut -c7- \
+    | sed 's/ is not enabled (.*/ is not enabled/' | sort > "$T/go-live.missing"
+  sort > "$T/go-live.expected" <<EOF
+$ENV_FILE is readable for others: chmod 600 $ENV_FILE
+DJANGO_HSTS_SECONDS is 3600: 31536000 once https is confirmed
+HEARTBEAT_URL is not set in $ENV_FILE
+HEARTBEAT_FAIL_URL is not set in $ENV_FILE
+HEARTBEAT_REQUIRE_DEADMAN=1 is not in $ENV_FILE
+HEARTBEAT_REQUIRE_KEPT_LOSS_CHECK=1 is not in $ENV_FILE
+alarms dead man: none (ALARM_DEADMAN_URL unset): nobody is called when the server or the worker dies
+kept loss check: none (HEARTBEAT_KEPT_LOSS_URL and HEARTBEAT_KEPT_LOSS_FAIL_URL unset): a loss not acknowledged is said on the main check, and holds it down
+no notification channel is connected: the console tells nobody of an alarm
+the MQTT CA's ca.key is still on this server: move it off
+balik-docker-user is not enabled
+balik-heartbeat.timer is not enabled
+EOF
+  diff "$T/go-live.expected" "$T/go-live.missing" || { echo "FAIL: not what this stack lacks (< expected, > said)"; exit 1; }
+}
+
+backup_proof() {
+  local agent=/usr/local/lib/balik-backup/agent.sh rows said
+  say "the backup proves itself: that snapshot's dump restored by the service proof in a database of its own, and counted"
+  "${DC[@]}" exec -T proof sh $agent proof
+  said=$("${DC[@]}" exec -T proof sh $agent proof-health)
+  rows=$("${DC[@]}" exec -T backup sh -c 'cat "$(ls -1 /backups/dumps/balik-*Z.dump | tail -n 1).counts"' \
+    | awk '!/^chunks:/ {n++; s += $2} END {print "(" n " tables, " s " rows)"}')
+  echo "$said"
+  case "$said" in "ok the dump of "*"$rows"*) ;; *) echo "FAIL: expected ok, with $rows"; exit 1 ;; esac
+  "${DC[@]}" exec -T proof sh -c '[ ! -e /proof/work ] && ! pgrep -x postgres' || { echo "FAIL: the proof left something behind"; exit 1; }
+  say "no room for it: not started, and the heartbeat says so"
+  refused "not started: the disk is" "${DC[@]}" exec -T -e HEARTBEAT_DISK_PERCENT=1 proof sh $agent proof
+  heartbeat_red "^FAIL  backup proof: failed at .*: not started: the disk is" "a proof without room"
+  say "a snapshot whose dump lacks a row of its counts: the proof fails and names the table"
+  "${DC[@]}" exec -T backup sh -c 'cd /backups/dumps && f=$(ls -1 balik-*Z.dump | tail -n 1).counts && cp "$f" /tmp/counts.kept \
+    && awk '"'"'$1 == "sensors_reading" {$2 += 1} {print}'"'"' /tmp/counts.kept > "$f" && sh '"$agent"' ship'
+  refused "+sensors_reading " "${DC[@]}" exec -T proof sh $agent proof
+  heartbeat_red "^FAIL  backup proof: failed at .*: row counts differ from .*+sensors_reading " "a proof that found a row missing"
+  "${DC[@]}" exec -T backup sh -c 'cd /backups/dumps && cp /tmp/counts.kept "$(ls -1 balik-*Z.dump | tail -n 1).counts" && sh '"$agent"' ship'
+  "${DC[@]}" exec -T proof sh $agent proof
+  for _ in $(seq 1 70); do [ "$(health farm-ci-proof-1)" = healthy ] && break; sleep 5; done
+  COMPOSE="${DC[*]}" ENV_FILE="$ENV_FILE" sh deploy/scripts/heartbeat.sh | grep "^ok    backup proof: the dump of "
 }
 
 backup_locked() {

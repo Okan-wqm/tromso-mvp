@@ -7,14 +7,22 @@ REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM balik_a
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO balik_app;
 REVOKE UPDATE ON ALL SEQUENCES IN SCHEMA public FROM balik_app;
 -- The append-only tables (a trigger refuses every UPDATE and DELETE: the activity log, who opened what, the
--- alarms' history and shelving, the withdrawal acknowledgements, the filed reports' snapshots) lose the rights too, so
--- that the refusal is the database's rights before it is the trigger's (security review S3; core.tests_deploy
--- AppendOnlyRightsTests holds this list to the tables with such a trigger). `alarms` keeps UPDATE: the alarm service locks
--- an alarm's row (SELECT ... FOR UPDATE), which needs it; its trigger still refuses every change.
+-- alarms' history and shelving, the withdrawal acknowledgements, the filed reports' snapshots, and the facts of the stock,
+-- the store, the withdrawals and the tasks: core.operations.WrittenOnce) lose the rights too, so that the refusal is the
+-- database's rights before it is the trigger's (security review S3; core.tests_deploy AppendOnlyRightsTests holds this list
+-- to the tables with such a trigger). `alarms` keeps UPDATE: the alarm service locks an alarm's row (SELECT ... FOR
+-- UPDATE), which needs it; its trigger still refuses every change.
 REVOKE UPDATE, DELETE ON audit_log, core_access_events, alarm_clearances, alarm_notifications, alarm_delivery_attempts,
   alarm_escalations, alarm_acknowledgements, alarm_acknowledgement_notes, alarm_shelves, alarm_shelve_ends,
-  withdrawal_acknowledgements, regulatory_report_snapshots FROM balik_app;
+  withdrawal_acknowledgements, regulatory_report_snapshots, stock_movements, harvest_records, escape_records, delivery_records, opening_balances,
+  handling_acknowledgements, probe_day_closings, inventory_lines, inventory_treatment_draws, sensors_kept_loss_acks,
+  task_notes FROM balik_app;
 REVOKE DELETE ON alarms FROM balik_app;
+-- Rows written once, of which a few columns may be written later (who voided one, when and why: the trigger
+-- `trg_<table>_written_once` lets those through and no other): the app never deletes one.
+REVOKE DELETE ON water_measurements, probe_days, withdrawal_floors, messages, experiment_shares FROM balik_app;
+-- What the migrations alone write: which of them ran, and since when a table's versions are kept.
+REVOKE INSERT, UPDATE, DELETE ON django_migrations, core_kept_tables FROM balik_app;
 -- The rows' versions (core.versions) are written by the kept tables' triggers alone, whose functions run as their
 -- owner (core.operations.DefinerTrigger, farm migration 0056: core_row_version, core_row_versions_truncated): the app
 -- role reads them and may not insert, change or delete one, nor make a temporary table that would hand one of those

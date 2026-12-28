@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from core.audit import message
 from core.models import AuditLog
+from core.testing import rewriting
 from farm import withdrawal_gate
 
 from ..models import StockMovement, Tank
@@ -91,7 +92,8 @@ class StatusPutBackTests(StockTestCase):
         self.set_status(Status.QUARANTINE, 'IPN suspected')
         harvest = self.harvest(batch)
         with withdrawal_gate.opened('test fixture: a row as an older version left it'):
-            StockMovement.objects.update(status_before='', status_reason_before='')
+            with rewriting(StockMovement):
+                StockMovement.objects.update(status_before='', status_reason_before='')
         services.void(self.user, harvest, 'the wrong unit')
         self.assertEqual(self.status(), ('active', ''))
 

@@ -10,10 +10,10 @@ from decimal import Decimal
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy, ngettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy
 
 from core import platform
-from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, RowFormSet, TabbedForm, tab_fields
+from core.crud import DRAFT, BoundedModelForm, CodedFormMixin, HistoryFormSet, TabbedForm, tab_fields
 from core.dates import on_clock
 from core.fields import StoredJSONField
 from core.formsets import inlineformset_factory
@@ -410,16 +410,11 @@ class CalibrationForm(BoundedModelForm):
         self.fields['valid_from'] = SiteClockDateTimeField(label=self.fields['valid_from'].label, zone=zone)
 
     def validate_constraints(self):
-        # One row per moment spans the whole list, saved as a full replace: the formset checks it, the database backs it.
+        # One row per moment spans the channel's whole history: the formset checks it, the database backs it.
         pass
 
 
-class BaseCalibrationFormSet(RowFormSet):
-    default_error_messages = {
-        'too_many_forms': ngettext_lazy('A channel has at most %(num)d calibration.',
-                                        'A channel has at most %(num)d calibrations.', 'num'),
-    }
-
+class BaseCalibrationFormSet(HistoryFormSet):
     def get_form_kwargs(self, index):
         kwargs = super().get_form_kwargs(index)
         kwargs['zone'] = zone_of(self.instance.device.site) if self.instance.pk else None
@@ -431,7 +426,7 @@ class BaseCalibrationFormSet(RowFormSet):
 
 CalibrationFormSet = inlineformset_factory(
     Channel, Calibration, form=CalibrationForm, formset=BaseCalibrationFormSet,
-    can_delete=True, max_num=200,
+    can_delete=True, max_num=200,       # of one save: the channel may have any number (core.crud.RowHistory)
 )
 
 CREDENTIAL_TABS = [('general', gettext_lazy('General'), ['username', 'is_enabled'])]

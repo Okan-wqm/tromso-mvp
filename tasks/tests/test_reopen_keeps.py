@@ -4,10 +4,10 @@ exist nowhere. They are kept on the task as notes by the person who wrote them, 
 erasure procedure removes a person's words (docs/erasure.md, task_notes)."""
 from django.urls import reverse
 
-from core.audit import private
+from core.audit import message, private
 from core.models import AuditLog
 
-from ..models import TaskNote
+from ..models import Status, TaskNote
 from . import TasksTestCase
 
 FOUND = '14 dead fish removed, two with wounds'
@@ -38,7 +38,7 @@ class ReopenKeepsTheWordsTests(TasksTestCase):
             self.assertIn(words, drawer)
         # and the log still holds none of the words: the reopening says each was cleared, by its digest
         cleared = [entry.changes for entry in AuditLog.objects.filter(entity_id=str(task.pk), action='update')
-                   .order_by('created_at') if entry.changes.get('Status', [None, {}])[1] == {'msgid': 'Open'}]
+                   .order_by('created_at') if entry.changes.get('Status', [None, {}])[1] == message(Status.OPEN.label)]
         self.assertEqual([change.get('Reason for cancelling') or change.get('Completion note') for change in cleared],
                          [[private(WHY), None], [private(FOUND), None]])
         everything = str(list(AuditLog.objects.values_list('changes', flat=True)))

@@ -1,7 +1,8 @@
 {% extends base_template %}
 {% load i18n health dates farm_words %}
 {% comment %} Operations › Sea-lice counts (farm.health.views.lice_counts): each site's weekly averages against the statutory
-   limit of lakselusforskriften § 8, worked out from the counts (Vedlegg 1 point 6), then every count. An
+   limit of lakselusforskriften § 8, worked out from the counts (Vedlegg 1 point 6), the units that wait for their count this week
+   (farm.health.lice_due, § 6), then every count. An
    average at or over the limit is a warning; nobody is alerted.{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ eyebrow }}{% endblock %}
@@ -62,6 +63,35 @@
   </div>
 </section>
 {% endif %}
+
+{% if waiting %}
+<section class="drawer-section">
+  <h2>{{ fw.waiting_for_this_weeks_count }}</h2>
+  {% for each in owed %}{% for line in each.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}{% endfor %}
+  <div class="ui-table-wrap">
+    <table class="ui-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ fw.unit }}</th>
+          <th scope="col">{{ fw.last_counted }}</th>
+          <th scope="col">{{ fw.count_by }}</th>
+          <th scope="col"><span class="sr-only">{% trans "Actions" %}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in waiting %}{% with waits=row.waits %}
+        <tr>
+          <td><span class="row-title">{{ waits.unit.code }}</span><span class="row-sub">{{ waits.unit.production_department.name }} · {{ waits.unit.production_department.site.name }}</span></td>
+          <td class="nowrap">{% if waits.counted %}{{ waits.counted|date:"DATE_FORMAT" }}{% elif waits.by %}{{ fw.never_counted }}{% else %}—{% endif %}</td>
+          <td>{% if waits.by %}{{ waits.by|date:"DATE_FORMAT" }}{% else %}{{ fw.not_known }}<span class="row-sub">{{ waits.why }}</span>{% endif %}{% if waits.overdue %} {% include "ui/_chip.html" with kind="warning" text=fw.overdue %}{% endif %}</td>
+          <td>{% if row.record_url %}<a class="ui-btn" href="{{ row.record_url }}" data-modal>{{ fw.record_count }}</a>{% endif %}</td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}{% for each in owed %}{% for line in each.lines %}<p class="panel-help">{{ line }}</p>{% endfor %}{% endfor %}{% endif %}
 
 <p class="units-count">{{ count_line }}</p>
 

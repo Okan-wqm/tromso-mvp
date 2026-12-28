@@ -15,8 +15,8 @@ Rotate on a schedule (yearly), when a person who could read a secret leaves, and
 | Django's secret key | `django_secret_key` | web, jobs, alarms, release | new value (below), recreate web, jobs and alarms | everyone is signed out; links in invitations and reset mails already sent stop working (send again) |
 | The log's digest key | `django_audit_digest_key` | web, jobs, alarms, release | **only on suspicion** (below) | the private values logged before can no longer be compared with new ones |
 | SMTP password | `email_password` | web, jobs, alarms, release | change it at the mail provider, write the file, recreate web, jobs and alarms | mails between the two steps fail and show on the user's row |
-| Backup repository password | `restic_password` | backup, restore | `restic key add` / `key remove` (below) | none; the old password stops opening the repository |
-| Backup repository access keys | `backup.env` | backup, restore | new key at the provider, write the file, recreate backup, delete the old key at the provider | none |
+| Backup repository password | `restic_password` | backup, proof, restore | `restic key add` / `key remove` (below) | none; the old password stops opening the repository |
+| Backup repository access keys | `backup.env` | backup, proof, restore | new key at the provider, write the file, recreate backup and proof, delete the old key at the provider | none |
 | The ingest's broker password | `mqtt_ingest`, `mqtt_passwd_extra` | ingest; jobs (writes the broker's users) | delete both files, `sh scripts/make-secrets.sh`, recreate jobs, then ingest | the ingest reconnects; the broker keeps its queue |
 | A device's broker password | the device's Credential (Sensors pages) | the device | new secret on the Credential's page, then on the device | that device is cut off until it has the new one |
 | Console certificate | `tls/fullchain.pem`, `tls/privkey.pem` | proxy | replace both, `dc exec proxy nginx -s reload` | none |
@@ -63,7 +63,7 @@ Same commands as the secret key, with `django_audit_digest_key` (48 characters o
 dc run --rm --no-deps -v "$SECRETS_DIR/restic_password.new:/run/new:ro" backup restic key add --new-password-file /run/new
 dc run --rm --no-deps backup restic key list                   # two keys now
 mv -f "$SECRETS_DIR/restic_password.new" "$SECRETS_DIR/restic_password"
-dc up -d --no-deps --force-recreate backup
+dc up -d --no-deps --force-recreate backup proof
 dc run --rm --no-deps backup restic key list                   # note the old key's id (not marked current)
 dc run --rm --no-deps backup restic key remove <old key id>
 ```

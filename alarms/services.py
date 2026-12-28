@@ -49,7 +49,7 @@ def open_alarms(specs, keys=None):
               **{key: value for key, value in spec.items() if key not in ('at', 'summary', 'place', 'farm_wide')})
         for spec, (unit, system) in zip(specs, place.places(specs, keys))])
     with audit.source_language():
-        _log([audit.created(None, alarm, {str(_('Severity')): audit.message(alarm.get_severity_display()),
+        _log([audit.created(None, alarm, {str(_('Severity')): audit.choice(alarm, 'severity'),
                                           str(_('What')): alarm.summary, str(_('Opened at')): alarm.opened_at.isoformat()},
                             label=alarm.summary, severity=_severity(alarm)) for alarm in alarms])
     return alarms
@@ -117,7 +117,7 @@ def clear_many(clearances):
     with audit.source_language():
         _log([audit.entry(None, AuditLog.Action.UPDATE, row.alarm, {
             str(_('Cleared at')): [None, row.cleared_at.isoformat()],
-            str(_('Why')): [None, audit.message(row.get_cause_display())],
+            str(_('Why')): [None, audit.choice(row, 'cause')],
             **{str(label): [None, text] for label, text in (detail or {}).items()}}, label=row.alarm.summary)
             for row, (_alarm, _at, _cause, detail) in zip(rows, clearances)])
     return rows
@@ -136,11 +136,16 @@ def queue_many(notifications):
     with audit.source_language():
         _log([audit.created(None, notification, {
             str(_('Recipient')): notification.recipient.get_username(),
-            str(_('Channel')): audit.message(notification.get_channel_display()), str(_('Level')): str(notification.level),
-            **({str(_('Kind')): audit.message(notification.get_kind_display())}
+            str(_('Channel')): audit.choice(notification, 'channel'), str(_('Level')): str(notification.level),
+            **({str(_('Kind')): audit.choice(notification, 'kind')}
                if notification.kind != NotificationKind.ALARM else {})},
             label=f'{notification.alarm.summary} → {notification.recipient.get_username()}') for notification in made])
     return made
+
+
+def _became_of(attempt):
+    """What became of a sending, as the log says it: its outcome as an enumerated value, and what the transport said."""
+    return {label: [None, value] for label, value in audit.snapshot(attempt, ['outcome', 'detail']).items() if value}
 
 
 def give_up_said(notifications, detail, now):
@@ -153,8 +158,7 @@ def give_up_said(notifications, detail, now):
                             detail=_fit(DeliveryAttempt, 'detail', detail)) for notification in notifications])
         OutboxEntry.objects.filter(notification__in=notifications).delete()
         with audit.source_language():
-            _log([audit.entry(None, AuditLog.Action.UPDATE, notification,
-                              {str(_('Delivery')): [None, f'{Outcome.FAILED}: {row.detail}']},
+            _log([audit.entry(None, AuditLog.Action.UPDATE, notification, _became_of(row),
                               label=f'{notification.alarm.summary} → {notification.recipient.get_username()}')
                   for notification, row in zip(notifications, made)])
     return made
@@ -282,8 +286,7 @@ def attempt(notification, result, now, *, flood_key='', flood_size=None, grouped
         if outcome != Outcome.FAILED:
             OutboxEntry.objects.filter(notification=notification).delete()
         with audit.source_language():
-            audit.record(None, AuditLog.Action.UPDATE, notification,
-                         {str(_('Delivery')): [None, f'{outcome}: {row.detail}' if row.detail else outcome]},
+            audit.record(None, AuditLog.Action.UPDATE, notification, _became_of(row),
                          label=f'{notification.alarm.summary} → {notification.recipient.get_username()}')
     return row
 

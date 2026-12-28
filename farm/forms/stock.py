@@ -534,7 +534,8 @@ class BatchInputForm(LooksWrong, DiseaseAsked, EnteredAgain, ServiceErrors, Boun
     arriving (the source never checked, STK-05)."""
 
     token = forms.UUIDField(widget=forms.HiddenInput)
-    species = SpeciesChoice(label=_('Species'), queryset=Species.objects.filter(status__in=services.STOCKABLE_SPECIES))
+    species = SpeciesChoice(label=pgettext_lazy('singular', 'Species'),
+                            queryset=Species.objects.filter(status__in=services.STOCKABLE_SPECIES))
     count = FishField(label=_('Fish arriving'))
     avg_weight_g = forms.DecimalField(
         label=_('Average weight (g)'), max_digits=12, decimal_places=4, min_value=Decimal('0.0001'), localize=True,

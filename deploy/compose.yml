@@ -94,6 +94,11 @@ services:
     # A session whose client has gone (a job killed at its time limit: deploy/web/jobs.sh) is found within
     # client_connection_check_interval even in the middle of a statement, so its transaction is rolled back and its
     # locks go then, not when the statement would have ended.
+    # The server's log holds no value anybody typed: the program writes the values into its statements (names, a leave's
+    # reason, a password's hash, a session's key), and Docker keeps this log for months, outside the activity log's rules on
+    # privacy and erasure. So a refused statement is logged by its error alone (no text: log_min_error_statement; no row in
+    # a DETAIL line: terse), and no slow statement is written there. Which queries are slow is counted by
+    # pg_stat_statements, with $1 in place of every value: scripts/slow-queries.sh reads it.
     command:
       - postgres
       - -c
@@ -111,7 +116,13 @@ services:
       - -c
       - shared_buffers=${DB_SHARED_BUFFERS:-1GB}
       - -c
-      - log_min_duration_statement=${DB_LOG_SLOW_MS:-2000}
+      - log_min_error_statement=panic
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - shared_preload_libraries=timescaledb,pg_stat_statements
+      - -c
+      - pg_stat_statements.track_utility=off
       - -c
       - client_connection_check_interval=10s
     volumes:
@@ -478,6 +489,51 @@ services:
     logging: *logging
     networks: [data, egress]
 
+  # The backup proves itself (docs/ops/backup-and-restore.md): once a week, at night, the newest dump is fetched from the
+  # repository and restored into a throwaway database inside this container, its rows counted against the dump's, and all
+  # of it removed. It has the repository's keys and nothing else of the farm: no password of the database, no network to
+  # it, no mount of the backups on the server.
+  proof:
+    image: ${BACKUP_IMAGE:-balik-backup:local}
+    command: ["proof-run"]
+    restart: unless-stopped
+    env_file:
+      - ${SECRETS_DIR:-./secrets}/backup.env
+    environment:
+      PGHOST: /var/run/postgresql
+      PGDATABASE: ${DB_NAME:-balik}
+      PGUSER: postgres
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY in farm.env}
+      RESTIC_PASSWORD_FILE: /run/secrets/restic_password
+      RESTIC_CACERT: ${RESTIC_CACERT:-}
+      RESTIC_CACHE_DIR: /proof/.restic-cache
+      BACKUP_HOST_TAG: ${COMPOSE_PROJECT_NAME:-farm}
+      BACKUP_PROOF_DAYS: ${BACKUP_PROOF_DAYS:-7}
+      BACKUP_PROOF_HOUR: ${BACKUP_PROOF_HOUR:-1}
+      BACKUP_PROOF_MINUTES: ${BACKUP_PROOF_MINUTES:-180}
+      # the disk stays under the heartbeat's own limit, or the proof does not start (or stops)
+      HEARTBEAT_DISK_PERCENT: ${HEARTBEAT_DISK_PERCENT:-80}
+    secrets: [restic_password, backup_ca]
+    volumes:
+      - backup-proof:/proof
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/lib/balik-backup/agent.sh", "proof-health"]
+      interval: 5m
+      timeout: 30s
+      retries: 2
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1"
+    logging: *logging
+    networks: [egress]
+
   restore:
     image: ${BACKUP_IMAGE:-balik-backup:local}
     profiles: [ops]
@@ -566,6 +622,7 @@ volumes:
   pgdata: {}
   wal-archive: {}
   backups: {}
+  backup-proof: {}
   media: {}
   static: {}
   broker-auth: {}

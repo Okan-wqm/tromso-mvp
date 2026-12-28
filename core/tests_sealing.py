@@ -528,6 +528,8 @@ SEALED_PAST_THE_SEAL = {
     'farm/health/withdrawal.py:blockers_while_live': 'the what-if of a record the caller holds, by its own id, rolled '
                                                      'back',
     'farm/health/withdrawal.py:weighed': 'the what-if of a record the caller holds, by its own id, rolled back',
+    'farm/models/species.py:SpeciesLinked.linked_species': 'the link rows of a document or an entry the caller holds, by its own '
+                                                           'id, to species: reference data, which no seal hides',
     'farm/feeding/services.py:record_feeding': 'the once check of a feeding entered again: whether any record, one the '
                                                 'person may not see too, already replaces the voided one (else the '
                                                 'one-to-one refused it with a server error)',

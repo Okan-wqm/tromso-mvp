@@ -43,8 +43,8 @@ class NumbersPastTheSealTests(TestCase):
         sent = self.client.post(reverse('farm:stock_input'), {
             'token': str(uuid.uuid4()), 'species': str(self.salmon.pk), 'input_stage': 'fry', 'origin': 'own_hatchery',
             'input_date': self.today.isoformat(), 'count': '10', 'avg_weight_g': '50', 'supplier': '', 'name': '',
-            'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '0', 'lines-MIN_NUM_FORMS': '0',
-            'lines-MAX_NUM_FORMS': '50', 'lines-0-unit': str(self.open_tank.pk), 'lines-0-count': '10'})
+            'units-TOTAL_FORMS': '1', 'units-INITIAL_FORMS': '0', 'units-MIN_NUM_FORMS': '0',
+            'units-MAX_NUM_FORMS': '50', 'units-0-unit': str(self.open_tank.pk), 'units-0-count': '10'})
         self.assertEqual(sent.status_code, 302, getattr(sent, 'context', None) and sent.context['form'].errors)
         self.assertEqual(len(self.stored(Batch) - before), 1)
 

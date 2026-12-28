@@ -99,7 +99,7 @@ class ShareTests(SchemaCase):
         self.refuses(self.share, valid_until=database_now() + timedelta(days=732, hours=2))
         self.refuses(self.share, reason='')
         self.refuses(self.share, revoked_at=timezone.now())                      # revoked by nobody
-        self.share(valid_until=database_now() + timedelta(days=730))
+        self.share(valid_until=database_now() + timedelta(days=732))              # the longest: two years with a 29 February
 
     def test_one_live_share_a_part_a_grantee_and_a_revoked_one_frees_it(self):
         first = self.share()

@@ -91,6 +91,10 @@ class AttendanceRecordForm(TabbedForm):
         cleaned['clock_out'] = ended.astimezone(utc.utc) if ended is not None else None
         return started, ended
 
+    def _get_validation_exclusions(self):
+        """A time `instants` took out is not judged once more as a missing one: only what is wrong is said."""
+        return super()._get_validation_exclusions() | ({'clock_in', 'clock_out'} - set(self.cleaned_data))
+
     def clean(self):
         placed = self.instants(self.cleaned_data)
         if placed is not None:

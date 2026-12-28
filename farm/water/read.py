@@ -76,7 +76,7 @@ from typing import NamedTuple
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
-from django.db.models import Count, F, Func, Q, UUIDField, Window
+from django.db.models import Count, F, Func, OuterRef, Q, Subquery, UUIDField, Window
 from django.db.models.functions import RowNumber
 from django.utils import timezone
 from django.utils.formats import number_format
@@ -1000,10 +1000,15 @@ class Series:
                 rows = rows.filter(measured_at__lte=until)
             found = list(rows.order_by('measured_at').values_list('point_id', 'measured_at', code))
             if carry:
-                before = (WaterMeasurement.objects.filter(point__in=chosen, measured_at__lt=since, **measured)
-                          .order_by('point_id', '-measured_at').distinct('point_id')
-                          .values_list('point_id', 'measured_at', code))
-                found = [*before, *found]
+                # Asked point by point, so the database takes the newest from its index and stops: as one list of every
+                # sample before `since`, ten years were read and sorted to keep one a point.
+                before = (WaterMeasurement.objects.filter(point=OuterRef('pk'), measured_at__lt=since, **measured)
+                          .order_by(*ORDER_BY))
+                newest = (sealing.unsealed(SamplingPoint).filter(pk__in=chosen)
+                          .annotate(newest_at=Subquery(before.values('measured_at')[:1]),
+                                    newest_value=Subquery(before.values(code)[:1]))
+                          .values_list('pk', 'newest_at', 'newest_value'))
+                found = [*(row for row in newest if row[1] is not None), *found]
             for point_id, moment, value in found:
                 self.moments[point_id].append(moment)
                 self.values[point_id].append(value)

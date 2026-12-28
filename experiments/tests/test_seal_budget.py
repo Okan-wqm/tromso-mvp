@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from core import audit, sealing
 from core.models import AuditLog
+from core.testing import reads
 from farm import withdrawal_gate
 from farm.models import Tank, WaterMeasurement
 
@@ -140,27 +141,11 @@ class ForgetTests(TestCase):
             self.assertFalse(self.sees())
 
 
-def rows_examined(rows):
-    """The rows the database looked at in its tables to answer the queryset `rows`, those it left out by a condition too,
-    where it may use its indexes (the tables of a test are so small that it would read them whole)."""
-    sql, params = rows.query.sql_with_params()
-    with connection.cursor() as cursor:
-        cursor.execute('SET LOCAL enable_seqscan = off')
-        cursor.execute(f'EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) {sql}', params)
-        (plan,), = cursor.fetchall()
-        cursor.execute('RESET enable_seqscan')
-
-    def looked_at(node):
-        own = sum(node.get(name, 0) for name in ('Actual Rows', 'Rows Removed by Filter', 'Rows Removed by Index Recheck'))
-        return ((own * node['Actual Loops'] if 'Relation Name' in node else 0)
-                + sum(looked_at(child) for child in node.get('Plans', ())))
-    return looked_at(plan[0]['Plan'])
-
-
 class OldRecordsTests(TestCase):
     """The seal asks of the rows a read finds (the ten-year speed work, cause 3): records of years ago, in the sealed trial's
-    tank and beside it, add no row to what an outsider's read of the newest ones looks at. Rows, never time. Before, the hidden
-    rows of the whole table were listed for each read: with ten years of samples and entries, over a minute."""
+    tank and beside it, add no row to what the database reads for an outsider's look at the newest ones. Rows, never time.
+    Before, the hidden rows of the whole table were listed for each read: with ten years of samples and entries, over a
+    minute."""
     ADDED = 200
 
     @classmethod
@@ -168,28 +153,39 @@ class OldRecordsTests(TestCase):
         world.build_open(cls)
         world.build_sealed(cls)
 
-    def add_old_samples(self):
-        """ADDED samples at each of the two tanks, a day apart, from two months ago back, and the entries of their making."""
+    def add_old_samples(self, days_ago=60):
+        """ADDED samples at each of the two tanks, a day apart, from `days_ago` back, and the entries of their making."""
         now = timezone.now()
         for point in (self.sample.point, world.point_of(self.open_tank)):
             with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
                 samples = WaterMeasurement.objects.bulk_create(
-                    WaterMeasurement(point=point, measured_at=now - timedelta(days=60 + n), temperature_c=12)
+                    WaterMeasurement(point=point, measured_at=now - timedelta(days=days_ago + n), temperature_c=12)
                     for n in range(self.ADDED))
-            with mock.patch('django.utils.timezone.now', return_value=now - timedelta(days=60)):
+            with mock.patch('django.utils.timezone.now', return_value=now - timedelta(days=days_ago)):
                 AuditLog.objects.bulk_create(
                     AuditLog(user_name='boss', action='create', entity_type=audit.entity_type_of(sample),
                              entity_id=str(sample.pk), entity_label='Old sample') for sample in samples)
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE water_measurements, audit_log')
+
+    def look(self, read):
+        """(the keys the outsider reads, the rows the database read of the samples (their chunks) and of the log)."""
+        with sealing.as_viewer(self.researcher), reads() as found:
+            keys = list(read().values_list('pk', flat=True))
+        chunks = sum(count for table, count in found.reads().items() if table.split('.')[-1].startswith('_hyper_'))
+        return keys, chunks, found.read('audit_log')
 
     def assert_no_more_rows(self, read):
-        with sealing.as_viewer(self.researcher):
-            before, first = rows_examined(read()), list(read().values_list('pk', flat=True))
-        self.assertTrue(first)
         self.add_old_samples()
-        with sealing.as_viewer(self.researcher):
-            after, then = rows_examined(read()), list(read().values_list('pk', flat=True))
+        self.look(read)                     # the planner's first look at fresh indexes reads rows of its own
+        first, samples, entries = self.look(read)
+        self.assertTrue(first)
+        self.add_old_samples(60 + self.ADDED)
+        self.look(read)
+        then, more_samples, more_entries = self.look(read)
         self.assertEqual(then, first)
-        self.assertLess(after, before + self.ADDED / 4)
+        self.assertLess(more_samples, samples + self.ADDED / 4)
+        self.assertLess(more_entries, entries + self.ADDED / 4)
 
     def test_the_newest_samples(self):
         since = timezone.now() - timedelta(days=30)

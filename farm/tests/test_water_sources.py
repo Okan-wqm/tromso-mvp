@@ -17,9 +17,14 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
+from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 
+from core.testing import reads
+
+from .. import withdrawal_gate
+from ..models import WaterMeasurement
 from ..water import calculation, read, sources
 from ..water.evaluate import Status, is_fresh
 from ..water.parameters import get
@@ -319,6 +324,52 @@ class SeriesCostTests(SourcesCase):
         series = read.Series([self.mid1, self.mid2], 'temperature_c', self.now - timedelta(days=7), self.now, live=True)
         self.assertIsNotNone(series.latest(self.mid2.pk, self.now, timedelta(days=7)))
         self.assertIn(('value_at', 'temperature_c'), self.provider.asked)
+
+
+class NewestBeforeTests(SourcesCase):
+    """The newest sample before a series' own days (`carry`, the ration's temperature: owner amendment A11), however old: found
+    point by point from the newest back, never by reading the point's history (the ten-year speed work). Rows, never time."""
+    ADDED = 200
+
+    def add_samples(self, days_ago, celsius):
+        """ADDED samples a day apart at each of the two middle points, from `days_ago` back."""
+        with withdrawal_gate.opened('test fixture: samples of years ago written straight in the database'):
+            WaterMeasurement.objects.bulk_create(
+                WaterMeasurement(point=point, measured_at=self.now - timedelta(days=days_ago + n), temperature_c=celsius + index)
+                for index, point in enumerate((self.mid1, self.mid2)) for n in range(self.ADDED))
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE water_measurements')
+
+    def look(self):
+        """({point id: the value found now}, the rows the database read of the samples' chunks)."""
+        with reads() as found:
+            series = read.Series([self.mid1, self.mid2], 'temperature_c', self.now - timedelta(days=7), self.now, carry=True)
+        values = {point.pk: series.latest(point.pk, self.now, None) for point in (self.mid1, self.mid2)}
+        return ({pk: (each.at, each.value) for pk, each in values.items()},
+                sum(count for table, count in found.reads().items() if table.split('.')[-1].startswith('_hyper_')))
+
+    def test_each_point_has_its_newest_one_and_its_history_is_not_read(self):
+        self.add_samples(60, D(10))
+        self.look()                         # the planner's first look at fresh indexes reads rows of its own
+        found, rows = self.look()
+        at = self.now - timedelta(days=60)
+        self.assertEqual(found, {self.mid1.pk: (at, D(10)), self.mid2.pk: (at, D(11))})
+        self.add_samples(60 + self.ADDED, D(20))
+        self.look()
+        then, more = self.look()
+        self.assertEqual(then, found)
+        self.assertLess(rows, self.ADDED / 4)
+        self.assertLess(more, self.ADDED / 4)
+
+    def test_of_two_of_one_moment_the_one_entered_last(self):
+        at = self.now - timedelta(days=30)
+        with withdrawal_gate.opened('test fixture: two samples of one moment'):
+            for celsius in ('9.0', '8.0'):
+                WaterMeasurement.objects.create(point=self.mid1, measured_at=at, temperature_c=D(celsius))
+        series = read.Series([self.mid1, self.mid2], 'temperature_c', self.now - timedelta(days=7), self.now, carry=True)
+        found = series.latest(self.mid1.pk, self.now, None)
+        self.assertEqual((found.at, found.value), (at, D('8.0')))
+        self.assertIsNone(series.latest(self.mid2.pk, self.now, None))
 
 
 class NoLimitTests(SourcesCase):

@@ -22,6 +22,12 @@ def minutes_said(minutes):
     return sign + said
 
 
+def span_said(span):
+    """How long something took, a timedelta: "2 min", "1 h 5 min"; under a minute its seconds, "49 s"."""
+    seconds = int(span.total_seconds())
+    return _('%(seconds)d s') % {'seconds': seconds} if abs(seconds) < 60 else minutes_said(seconds // 60)
+
+
 def hours_said(minutes, signed=False):
     """A duration as hours with at most one decimal ("37.5 h"); `signed`: a difference, "+10 h", "−7.5 h", "0 h"."""
     hours = (Decimal(int(minutes)) / 60).quantize(Decimal('0.1'))

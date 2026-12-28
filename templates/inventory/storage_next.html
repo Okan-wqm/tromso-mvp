@@ -21,7 +21,7 @@
 
 {% if tab == "overview" %}{% with summary as s %}
 {% for row in s.undelivered %}
-<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} <a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a></div></div>
+<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with kilos=row.kilos|quantity feed=row.feed site=row.site.name date=row.since|date:"DATE_FORMAT" %}{{ kilos }} of {{ feed }} fed at {{ site }} since {{ date }}, and none of it was ever delivered to the store: the store is {{ kilos }} short of it. Record its delivery, dated on or before that day.{% endblocktrans %} {% if feeding_url %}<a href="{{ feeding_url }}?feed={{ row.feed.pk }}">{% trans "See the feedings" %}</a>{% endif %}</div></div>
 {% endfor %}
 {% for row in s.stranded %}
 <div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with held=row.quantity|quantity:row.item.get_unit_display item=row.item lot=row.lot location=row.location.code site=row.site.name %}By the book {{ location }} ({{ site }}) holds {{ held }} of {{ item }}, lot {{ lot }}, and {{ location }} is deleted. Ask the platform admin to restore it, then count, move or write off what is there.{% endblocktrans %}</div></div>
@@ -201,7 +201,7 @@
     <table class="ui-table">
       <thead><tr><th scope="col">{% trans "Date" %}</th><th scope="col">{% trans "Site" %}</th><th scope="col">{% trans "Feed" %}</th><th scope="col" class="num">{% trans "Feed given" %}</th><th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th></tr></thead>
       <tbody>
-        {% for row in feeding_rows %}<tr><th scope="row" class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</th><td>{{ row.site.name }}</td><td>{{ row.feed }}</td><td class="num">{{ row.kilos|feed_kg }}</td><td class="ui-actions"><a href="{{ row.url }}">{% trans "Feeding records" %}</a></td></tr>{% endfor %}
+        {% for row in feeding_rows %}<tr><th scope="row" class="nowrap">{{ row.date|date:"DATE_FORMAT" }}</th><td>{{ row.site.name }}</td><td>{{ row.feed }}</td><td class="num">{{ row.kilos|feed_kg }}</td><td class="ui-actions">{% if row.url %}<a href="{{ row.url }}">{% trans "Feeding records" %}</a>{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

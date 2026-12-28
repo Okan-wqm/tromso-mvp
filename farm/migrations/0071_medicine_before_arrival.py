@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0068_loss_causes'),
+        ('farm', '0070_batch_number_taken_message'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

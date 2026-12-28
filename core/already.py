@@ -45,8 +45,8 @@ from django.utils.translation import gettext as _
 from core.dates import read_day, show_day, stored_moment
 
 # A form's own bookkeeping, never what a person entered: its one-time key, its version, the rows' management.
-BOOKKEEPING = frozenset({'token', 'entry_key', 'version', 'DELETE', 'ORDER', 'TOTAL_FORMS', 'INITIAL_FORMS',
-                         'MIN_NUM_FORMS', 'MAX_NUM_FORMS'})
+BOOKKEEPING = frozenset({'token', 'entry_key', 'version', 'shown_mark', 'DELETE', 'ORDER', 'TOTAL_FORMS',
+                         'INITIAL_FORMS', 'MIN_NUM_FORMS', 'MAX_NUM_FORMS'})
 # The text fields kept as typed (named back in the warning), each a code or a number typed as text, by name: every other
 # text field of a sending is kept as a digest (core.tests_already holds each name to a field of a sending's form).
 CLEAR = frozenset({'lot_number', 'reference', 'supplier_batch_ref', 'size_class', 'currency', 'prescription_ref'})

@@ -9,21 +9,30 @@ reports. An app that keeps notices registers a provider in its `ready()`:
     notices.register(provider)
 
 A provider has two methods: `told(events)` gives {event id: Notified} for the events of which Mattilsynet has been
-told (a notice filed for it), and `start_url(event, user)` the address a person who may start a notice for the event
-opens ('' for one who may not). With no provider registered `told` is None: "not checked", which the pages never
-read as "not notified"."""
-from dataclasses import dataclass
+told (a notice filed for it), with the diagnoses it was told of, and `start_url(event, user)` the address a person who may
+start a notice for the event opens ('' for one who may not). With no provider registered `told` is None: "not checked",
+which the pages never read as "not notified".
+
+A notice tells of the diagnosis it named, not of the event for ever: when the event's diagnosis is another listed disease
+than the one told, or none was named, the duty is there again (`told_of`), and `told_otherwise` says what was told."""
+from dataclasses import dataclass, replace
 from datetime import datetime
 
-from django.utils.translation import gettext_noop
+from django.utils import formats
+from django.utils.translation import gettext as _, gettext_noop
+
+from core.templatetags.dates import site_clock
+
+from . import diseases
 
 _providers = []
 
 
 @dataclass(frozen=True)
 class Notified:
-    at: datetime            # when it was told: the time the notice was filed
+    at: datetime            # when it was told: the time the first notice was filed
     reference: str = ''     # the receipt or case number the authority gave
+    diagnoses: frozenset = frozenset()      # the diagnoses the notices name as they were last filed; none: no disease was told
 
 
 def register(provider):
@@ -34,24 +43,50 @@ def register(provider):
 
 def told(events):
     """{event id: Notified} of these events Mattilsynet has been told of; None when no provider is registered. The
-    earliest telling counts when several providers know one."""
+    earliest telling counts when several providers know one, and every diagnosis any of them was told of."""
     if not _providers:
         return None
     found = {}
     for provider in _providers:
         for event_id, notified in provider.told(events).items():
-            if event_id not in found or notified.at < found[event_id].at:
-                found[event_id] = notified
+            other = found.get(event_id)
+            if other is not None:
+                notified = replace(min(notified, other, key=lambda one: one.at),
+                                   diagnoses=notified.diagnoses | other.diagnoses)
+            found[event_id] = notified
     return found
 
 
+def told_of(told, event):
+    """The Notified of an event whose diagnosis Mattilsynet was told of (`told`, as told() gives it), else None: a notice
+    of another diagnosis, or of none, did not tell of this one."""
+    notified = (told or {}).get(event.pk)
+    return notified if notified is not None and event.diagnosis in notified.diagnoses else None
+
+
+def told_otherwise(told, event):
+    """What Mattilsynet was told of an event instead of its diagnosis: "told as Bacterial kidney disease (BKD) on 12.12.2026;
+    now Infectious salmon anaemia (ISA)". '' when it was told of this diagnosis, or of nothing."""
+    notified = (told or {}).get(event.pk)
+    if notified is None or event.diagnosis in notified.diagnoses:
+        return ''
+    names = dict(diseases.CHOICES)
+    said = {'day': formats.date_format(site_clock(notified.at, event.site), 'DATE_FORMAT'),
+            'now': event.get_diagnosis_display(),
+            'told': ', '.join(sorted(str(names.get(code, code)) for code in notified.diagnoses))}
+    if not notified.diagnoses:
+        return _('a notice filed on %(day)s named no diagnosis; now %(now)s') % said
+    return _('told as %(told)s on %(day)s; now %(now)s') % said
+
+
 def pending(events):
-    """The live events with a listed diagnosis Mattilsynet has not been told of, in the order given; None when not
-    checked."""
+    """The live events whose listed diagnosis Mattilsynet has not been told of (never told, or told of another), in the
+    order given; None when not checked."""
     notified = told(events)
     if notified is None:
         return None
-    return [event for event in events if event.notifiable and not event.is_deleted and event.pk not in notified]
+    return [event for event in events
+            if event.notifiable and not event.is_deleted and told_of(notified, event) is None]
 
 
 def start_url(event, user):

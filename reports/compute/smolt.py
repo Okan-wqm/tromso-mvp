@@ -15,6 +15,7 @@ from farm.harvest.read import not_for_food
 from farm.models import Batch, Tank
 from farm.models.stock import MovementKind
 from farm.stock import read
+from farm.stock.dates import shown_date
 
 from . import stock
 from .common import Result, identity, species_code, text, unit_number
@@ -77,12 +78,12 @@ def compute(site, period):
                 count = max(before - moved_within, 0)
                 warnings.append(_('%(unit)s was emptied on %(date)s: the fish and the average weight just before are '
                                   'reported (whether Mattilsynet wants that count or 0 is to be confirmed).') % {
-                    'unit': unit.code, 'date': found.day.isoformat()})
+                    'unit': unit.code, 'date': shown_date(found.day)})
                 if moved_within:
                     warnings.append(_('%(fish)d of the fish of %(unit)s were moved on %(date)s to other units of the '
                                       'site: they are in those units’ counts, not in this one’s (its average weight is '
                                       'the one just before).') % {'fish': moved_within, 'unit': unit.code,
-                                                                  'date': found.day.isoformat()})
+                                                                  'date': shown_date(found.day)})
             else:
                 count = 0
             # Fish moved to another site, and fish delivered out of the company (D-10).

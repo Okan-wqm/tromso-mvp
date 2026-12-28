@@ -80,9 +80,12 @@ class CopyTests(StartTestCase):
         new = self.copy()
         entry = AuditLog.objects.get(entity_id=str(new.pk), action='create')
         self.assertEqual((entry.entity_type, entry.entity_label), ('experiment', f'{new.code} · Repeat'))
-        self.assertEqual(entry.changes['Copied from'], [None, str(self.trial)])
+        # what came from the source is kept sealed with it (EXP-5), and shown to who may read it
+        shown = {label: new for label, _old, new in entry.shown_changes()}
+        self.assertEqual(shown['Copied from'], str(self.trial))
+        self.assertEqual(entry.changes['Copied from'][1]['sealed'], [['experiments.Experiment', str(self.trial.pk)]])
         self.assertEqual(entry.changes['Name'], [None, 'Repeat'])
-        self.assertTrue(entry.changes['Design'][1].startswith('Factors: Diet (diet)\nControl (control group): Diet = '))
+        self.assertTrue(shown['Design'].startswith('Factors: Diet (diet)\nControl (control group): Diet = '))
         second = self.copy(name='Another')
         self.assertEqual(int(second.code[-3:]), int(new.code[-3:]) + 1)
 

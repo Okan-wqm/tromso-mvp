@@ -18,6 +18,7 @@ from farm.models import Batch, Feed, FeedingRecord
 from farm.models.feed import FeedForm
 from farm.models.stock import CLEANER_CULL_REASONS, MovementKind
 from farm.stock import read
+from farm.stock.dates import shown_date
 
 from . import stock
 from .common import Result, identity, note, species_code, taken_over, text, unit_number, whole
@@ -76,13 +77,13 @@ def compute(site, period, report=None):
             else:
                 problems.append(_('A cull of %(batch)s on %(date)s has the reason “%(reason)s”, which is none of '
                                   'Mattilsynet’s six causes for cleaner fish.') % {
-                    'batch': batches[line.batch_id].code, 'date': line.date.isoformat(), 'reason': line.reason})
+                    'batch': batches[line.batch_id].code, 'date': shown_date(line.date), 'reason': line.reason})
         elif line.kind == MovementKind.ADJUSTMENT:
             figures['adjusted'] += line.count
             figures['adjusted_down'] += min(line.count, 0)
         elif line.kind == MovementKind.HARVEST:
             problems.append(_('%(batch)s was harvested on %(date)s: cleaner fish are culled, not harvested.') % {
-                'batch': batches[line.batch_id].code, 'date': line.date.isoformat()})
+                'batch': batches[line.batch_id].code, 'date': shown_date(line.date)})
     content_rows = {}
     for unit_id, unit_row in rows.items():
         for figures in unit_row['species'].values():

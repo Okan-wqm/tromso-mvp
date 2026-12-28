@@ -30,6 +30,15 @@
     <div><dt>{% trans "Probe and samples may differ by (°C)" %}</dt><dd>{{ row.probe_sample_tolerance_c }}</dd></div>
   </dl>
 {% endplate %}
+{% trans "Sign-in" as part %}{% plate part %}
+  <p class="muted">{% trans "What happens after wrong passwords, and how long it is kept who signed in." %}</p>
+  <dl class="facts">
+    <div><dt>{% trans "Wrong passwords before a wait" %}</dt><dd>{{ row.signin_tries }}</dd></div>
+    <div><dt>{% trans "The first wait (seconds)" %}</dt><dd>{{ row.signin_wait_seconds }}</dd></div>
+    <div><dt>{% trans "The longest wait (minutes)" %}</dt><dd>{{ row.signin_wait_max_minutes }}</dd></div>
+    <div><dt>{% trans "Sign-ins are kept for (days)" %}</dt><dd>{{ row.signin_log_days }}</dd></div>
+  </dl>
+{% endplate %}
 {% if can_change and not UI_NEXT %}<p><a class="button button-inline" href="{% url 'core:platformsettings_edit' row.pk %}" data-modal>{% include "icons/_icon.html" with name="pencil" %}{% trans "Edit the settings" %}</a></p>{% endif %}
 {% endfor %}
 {% if UI_NEXT %}</div>{% endif %}

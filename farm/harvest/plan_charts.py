@@ -3,7 +3,7 @@
 decisions 5, 10, 12, 17 and 18): the plan a day at a time, and its charts.
 
 `days` is the one reader of the plan a day at a time: the start, then a row per day ahead, every figure rounded as the file
-gives it. The file (plan_page.csv_response) writes its rows and the charts draw them, so a chart can never show another
+gives it. The file (plan_page.file_response) writes its rows and the charts draw them, so a chart can never show another
 number than the file (a test holds every series against the file's columns).
 
 The charts (core/chartprops.py, drawn by frontend/islands/ui/Charts.tsx), on one time axis on the site's clock:

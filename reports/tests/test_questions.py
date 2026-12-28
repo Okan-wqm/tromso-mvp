@@ -62,6 +62,17 @@ class QuestionTests(ReportTestCase):
         self.assertFalse(OpenQuestion.objects.filter(code='Q20').exists())
         self.assertEqual(plan_delete(OpenQuestion.all_objects.get(pk=question.pk)).blockers, [])
 
+    def test_a_question_is_answered_as_the_report_does_or_differently(self):
+        question = OpenQuestion.objects.get(code='Q1')
+        self.client.post(reverse('reports:openquestion_edit', args=[question.pk]), self.data(
+            code='Q1', status='differs', answer='The active substance', answered_on='2026-11-05', version=str(question.version)))
+        question.refresh_from_db()
+        self.assertEqual((question.status, question.get_status_display()), ('differs', 'Answered: differently'))
+        for look in ('classic', 'next'):
+            page = self.client.get(reverse('reports:openquestion_list'), {'ui': look, 'status': 'differs'})
+            self.assertEqual(list(page.context['objects']), [question])
+            self.assertContains(page, 'Answered: differently')
+
     def test_what_the_form_refuses(self):
         response = self.client.post(reverse('reports:openquestion_create'), self.data(code='Q1'))
         self.assertEqual(response.context['form'].errors['code'] if 'code' in response.context['form'].errors
@@ -74,6 +85,7 @@ class QuestionTests(ReportTestCase):
     def test_the_database_holds_the_answer_rule_and_the_days(self):
         base = {'code': 'Q30', 'question': 'x', 'authority': 'y', 'affects': 'z'}
         for fields in ({'status': 'answered'},                                   # no answer
+                       {'status': 'differs'},
                        {'status': 'answered', 'answer': 'a'},                    # no day
                        {'status': 'open', 'answered_on': date(2026, 11, 5)},     # a day without an answer
                        {'status': 'maybe'},

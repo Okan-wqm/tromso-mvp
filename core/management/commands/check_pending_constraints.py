@@ -15,7 +15,10 @@ here (a TimescaleDB continuous aggregate is made outside any transaction, sensor
 table or column an earlier one makes), so running the step alone on today's schema proves nothing either way. What
 holds it instead: a test that every `corrects` name is a CHECK its own migration adds after a step that can change
 rows (sensors/tests/test_contract.py), and each such migration's own test that the step corrects every row the CHECK
-refuses (0020: every late limit the old CHECK allowed)."""
+refuses (0020: every late limit the old CHECK allowed).
+
+A migration that stops on rows of another kind (two accounts of one name, core 0032) says which by its own `preflight`
+(connection -> sentences), asked here too."""
 from django.core.exceptions import FieldError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, DatabaseError, connections, models, transaction
@@ -98,6 +101,16 @@ def pending_checks(connection, plan=None):
     return found
 
 
+def preflights(connection):
+    """[(migration, sentence)] of what the unapplied migrations' own `preflight` finds in the rows there are; the tables a
+    new database does not have yet hold none."""
+    if 'django_migrations' not in connection.introspection.table_names():
+        return []
+    executor = MigrationExecutor(connection)
+    return [(migration, sentence) for migration, backwards in executor.migration_plan(executor.loader.graph.leaf_nodes())
+            if not backwards and hasattr(migration, 'preflight') for sentence in migration.preflight(connection)]
+
+
 def refused(found):
     """The entries of `pending_checks` that stop a release: rows break the CHECK and the migration does not correct
     them itself."""
@@ -105,7 +118,8 @@ def refused(found):
 
 
 class Command(BaseCommand):
-    help = 'Tries every CHECK constraint the unapplied migrations add against the rows there are now (reads only).'
+    help = ('Tries every CHECK constraint the unapplied migrations add, and what a migration asks of the rows itself, '
+            'against the rows there are now (reads only).')
 
     def add_arguments(self, parser):
         parser.add_argument('--database', default=DEFAULT_DB_ALIAS)
@@ -122,6 +136,12 @@ class Command(BaseCommand):
                                  else f'{count} row(s) break it' if count else 'every row holds'))
         if not found:
             self.stdout.write('No unapplied migration adds a CHECK constraint.')
+        said = preflights(connections[options['database']])
+        for migration, sentence in said:
+            self.stdout.write(f'{migration.app_label}.{migration.name}: {sentence}')
+        if said and not broken:
+            raise CommandError(f'{len(said)} finding(s) above would stop the unapplied migrations: put those rows right '
+                               'through the pages before migrating.')
         if broken:
             raise CommandError(f'{len(broken)} constraint(s) of the unapplied migrations would be refused by the rows '
                                'there are: correct those rows (through the pages, or the release notes say how) '

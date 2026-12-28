@@ -8,6 +8,7 @@ from django.template.defaultfilters import floatformat
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_lazy as _
 
+from core import sealing
 from core.crud import CodedFormMixin, Fieldset, TabbedForm
 from core.widgets import DayInput, DependentSelect, Output
 
@@ -178,10 +179,19 @@ class TankForm(CodedFormMixin, TabbedForm):
         systems = System.objects.select_related('site').order_by('site__name', 'name')
         system_field = self.fields['system']
         system_field.queryset = systems
-        system_field.empty_label = _('Not in a system')
+        # The system it is in may be one the person is not shown (a trial books it): the form says so and keeps it
+        # (`clean`); "Not in a system" was sent back as an empty choice and taken the tank out of it.
+        self.system_kept = unit.system_id is not None and bool(sealing.hidden_among(System, [unit.system_id]))
+        system_field.empty_label = _('In a system not shown to you') if self.system_kept else _('Not in a system')
         DependentSelect.apply(system_field, 'production_department', {
             str(system.pk): [str(system.production_department_id)] if system.production_department_id
             else on_site.get(system.site_id, []) for system in systems})
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.system_kept and cleaned.get('system') is None:
+            cleaned.pop('system', None)                           # left as it is stored
+        return cleaned
 
     def _dimensions(self, unit, adding):
         """The fields of the kind the form has now, with that kind's choices, bounds and words."""

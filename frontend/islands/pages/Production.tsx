@@ -23,7 +23,7 @@ interface Row {
 export interface ProductionProps {
   empty: { title: string; text: string } | null;
   today: { title: string; meta: string; tiles: TileData[] } | null;
-  attention: { title: string; safety: string | null; failed: string | null; rows: Row[]; more: Link | null;
+  attention: { title: string; failed: string | null; rows: Row[]; more: Link | null;
     nothing: { chip: string; text: string } | null } | null;
   farm: { title: string; source: string; tiles: TileData[]; groups: { title: string; tiles: TileData[] }[] } | null;
   reports: { title: string; badge: string | null; items: { key: string; text: string; sub: string; link: Link | null }[];
@@ -66,7 +66,7 @@ export function Production({ empty, today, attention, farm, reports, team }: Pro
       ) : null}
 
       {attention ? (
-        <Plate title={attention.title} safety={attention.safety ?? undefined} span={farm ? 8 : 12}
+        <Plate title={attention.title} span={farm ? 8 : 12}
           foot={attention.more ? <a href={attention.more.href}>{attention.more.label}</a> : undefined}>
           {attention.failed ? <Notice tone="warning">{attention.failed}</Notice> : null}
           {attention.nothing ? (

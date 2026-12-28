@@ -247,7 +247,7 @@ class LastOwnTests(WhoEndsALevelCase):
         summaries = {alarm.severity: alarm.summary for alarm in self.levels()}
         self.assertEqual(set(summaries), {'critical', 'warning'})
         for summary in summaries.values():
-            self.assertTrue(summary.startswith(f'T-02 · Middle: Un-ionised ammonia (mg/L NH₃ as N) 0.0011 (critical); '
+            self.assertTrue(summary.startswith(f'T-02 · Middle: Un-ionised ammonia (mg/L NH₃ as N) 0.8924 (critical); '
                                                f'{self.SAID}'), summary)
             self.assertTrue(summary.endswith(self.TAIL), summary)
 

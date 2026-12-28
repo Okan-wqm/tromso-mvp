@@ -41,16 +41,17 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from core import audit, sealing
-from farm.models import Tank, WaterLimit
+from core import audit, elapsed, sealing
+from farm.models import SamplingPoint, Tank, WaterLimit
 from farm.stock import read as stock_read
 from farm.templatetags.water import figure_past
 from farm.models.water_point import site_of
 from farm.water import judge as water_judge, messages as water_messages, parameters, read as water_read
 from farm.water.read import LIMITED, OXYGEN
 from farm.water.evaluate import ALERTS, RANK, Status, judge, judge_range, worst
-from sensors import alarms as sensor_alarms, clock as sensor_clock
-from sensors.models import AlarmEvent, Binding, Channel, Device
+from sensors import alarms as sensor_alarms, clock as sensor_clock, quantities
+from sensors.models import AlarmEvent, AlarmKind, Binding, Channel, Device
+from sensors.models.alarm import THRESHOLD_KINDS
 
 from . import clock, services
 from .place import UNIT_PREFIXES, bound, names_unit, unit_of_key, unit_subject, water_key, water_key_parts
@@ -78,16 +79,33 @@ def _department_at(binding):
     return getattr(place, 'production_department', None)
 
 
+def _rule_said(event):
+    """What a sensor rule's event is about, in words a person at the tank can act on (its message is only these and when
+    it opened): the quantity with its unit, and for a threshold the value it opened with and the threshold. The rule's
+    own name said "PROBE-1 › FLOW: Below"."""
+    rule = event.rule
+    said = {'quantity': quantities.get(rule.quantity_code).label, 'seconds': rule.for_s}
+    if rule.kind not in THRESHOLD_KINDS or event.peak is None:
+        return f"{said['quantity']}: {rule.get_kind_display()}"
+    said |= {'value': f'{event.peak:g}', 'threshold': f'{rule.threshold:g}'}
+    if rule.kind == AlarmKind.RATE:
+        return _('%(quantity)s: %(value)s, changed by more than %(threshold)s in %(seconds)d s') % said
+    return (_('%(quantity)s: %(value)s, above %(threshold)s') if rule.kind == AlarmKind.HIGH
+            else _('%(quantity)s: %(value)s, below %(threshold)s')) % said
+
+
 def mirror(event):
     """The alarm of a sensor rule's event, opened at the event's moment where its channel's device is (and cleared at once
-    when the event has closed already). It says the rule, the channel and the place it was bound to ('pH (NBS scale): No
-    fresh value · PROBE-1 › PH: S-01 › Middle'), in English at rest: a rule of every channel of a quantity (a default
-    "No fresh value") names no channel itself."""
+    when the event has closed already). It says what the rule found (`_rule_said`), the channel and the place it was bound
+    to ('pH (NBS scale): No fresh value · PROBE-1 › PH: S-01 › Middle'), in English at rest; of a system its site too: two
+    sites may have a system of the same code, a unit's or an equipment's code is one."""
     channel = Channel.all_objects.select_related('device__site').filter(channel_no=event.channel_no).first()
     with audit.source_language():
         where = (str(event.binding) if event.binding is not None
                  else channel.device.code if channel is not None else f'#{event.channel_no}')
-        summary = f'{event.rule} · {where}'[:SUMMARY_LENGTH]
+        if event.binding is not None and event.binding.system_id:
+            where = f'{where}, {event.binding.system.site.name}'
+        summary = f'{_rule_said(event)} · {where}'[:SUMMARY_LENGTH]
     alarm = services.open_alarm(
         at=event.opened_at, severity=event.rule.severity, summary=summary,
         site=channel.device.site if channel is not None else None,
@@ -136,31 +154,35 @@ UNJUDGED = (Status.NO_LIMIT, Status.NOT_MEASURED)
 
 
 def _summary(point, reading, unit=None):
-    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)', in English at rest. A reading without a value of its own that
-    another fresh value judged (`decided`) names that value; a refused one judged on its limits' basis says "at least"
-    before it, as the page does; one whose status the unit's own stale value keeps says "last own value …, measure this
-    unit" (read.last_own)."""
+    """'T-01 · Middle: pH (NBS scale) 5.50 (critical)', in English at rest: the value that decided the level and the point
+    it was measured at (`Reading.worse`: another value of the unit's water judged worse than the one shown, audit UI-V2;
+    a reading without a value of its own), never a healthy figure beside "critical". A refused one judged on its limits'
+    basis says "at least" before it, as the page does; one whose status the unit's own stale value keeps says "last own
+    value …, measure this unit" (read.last_own)."""
+    shown = reading.worse or reading
+    if reading.worse is not None:
+        at = shown.point if isinstance(shown.point, SamplingPoint) else None
+        point = at if at is None or not shown.sample.live or water_read.bound_at(shown) == at.pk else None
     owner = point.owner if point is not None else None
     with audit.source_language():
         label = str(parameters.get(reading.code).label)
         status = str(Status(reading.judged).label).lower()
-        shown = reading if reading.value is not None else reading.worse
         value = figure_past(shown) or shown.value        # a value judged past a bound says the decimals that prove it
-        if reading.value is not None and reading.refused and reading.derived:   # its limits' basis alone (F3-5)
+        if shown.refused and shown.derived:                                     # its limits' basis alone (F3-5)
             value = _('at least %(value)s') % {'value': value}
-        elif shown is reading and reading.bounds is not None and reading.bounds_why:
+        elif shown.bounds is not None and shown.bounds_why:
             # known only within bounds (an NH₃ whose salinity is not known): never its least as the value (R5-6)
             value = (f"{_('at least %(value)s') % {'value': value}} "
-                     f"({water_messages.judged_within(reading.bounds, reading.parameter.decimals, 'mg/L')})")
-        through = reading.through
-        if shown is reading and through is not None and (through.value is not None or through.bounds is not None):
+                     f"({water_messages.judged_within(shown.bounds, shown.parameter.decimals, 'mg/L')})")
+        through = shown.through
+        if through is not None and (through.value is not None or through.bounds is not None):
             # judged in its other unit (read.Context.judge): its figure, or its range within bounds (reviews 3 and 4, nits)
             unit_said = 'mg/L' if through.code == parameters.OXYGEN_MG_L else '%'
             value = (f'{value} ({figure_past(through) or through.value} {unit_said})' if through.value is not None else
                      f'{value} ({water_messages.judged_within(through.bounds, through.parameter.decimals, unit_said)})')
-        if shown is reading and reading.may_be:
-            status = str(water_messages.may_be_worse(reading.judged, reading.may_be, (reading.through or reading).bounds_for))
-        if point is None:                       # a unit read at its system's probes, no point anywhere (M1)
+        if shown.may_be:
+            status = str(water_messages.may_be_worse(shown.judged, shown.may_be, (shown.through or shown).bounds_for))
+        if point is None:                       # its system's own probes, which hang at no point (M1)
             said = f'{unit.code}, from its system: {label} {value} ({status})'
         else:
             said = f'{getattr(owner, "code", owner)} · {point.name}: {label} {value} ({status})'
@@ -295,8 +317,8 @@ def advance(state, holds, clear_ok, bad_at, severity, rules, now, structural=Fal
         state.last_bad_at = max(filter(None, (state.last_bad_at, bad_at)))
         if state.open_alarm_id is None:
             state.pending_since = state.pending_since or bad_at
-            step.raise_alarm = now - state.pending_since >= (on_delay if on_delay is not None
-                                                             else rules.on_delay(severity))
+            step.raise_alarm = elapsed.since(state.pending_since, now) >= (on_delay if on_delay is not None
+                                                                           else rules.on_delay(severity))
         return step
     state.pending_since = None
     if state.open_alarm_id is None:
@@ -304,7 +326,8 @@ def advance(state, holds, clear_ok, bad_at, severity, rules, now, structural=Fal
     if structural:
         step.clear_cause = ClearCause.STRUCTURAL
     elif clear_ok:
-        state.clear_since = state.clear_since or now
+        # A clear time ahead of a clock set back since (ALM-4): the off-delay begins again, never skipped.
+        state.clear_since = now if state.clear_since is None or elapsed.ahead(state.clear_since, now) else state.clear_since
         if now - state.clear_since >= rules.off_delay(severity):
             step.clear_cause = ClearCause.RETURNED
     else:
@@ -369,14 +392,16 @@ def settle(subjects, now, rules):
     return len(raises), len(clears)
 
 
-def _unreached():
-    """How many open critical alarms, not acknowledged, nobody was told of at their CURRENT level (the highest it has
-    escalated to, 0 before any; review 3, S1): an alarm on confidential work whose rules and keepers name nobody who may
-    see it, an alarm no rule reaches. Once a channel is connected, only a notification on a connected channel counts
-    (S3: one waiting on an unconnected channel reaches nobody); while none is, the alarm system says that alone
-    (NO_CHANNEL) and this counts who was queued at all (review 4, R3), so it still shows a sealed alarm that reached
-    nobody who may see it. The alarm saying so names none of them (they may be sealed). Counted on a farm with no
-    recipient rule too (S2): its Oversee holders are told."""
+def _unreached(own=False):
+    """The open critical alarms, not acknowledged, nobody was told of at their CURRENT level (the highest it has
+    escalated to, 0 before any; review 3, S1), oldest first: an alarm on confidential work whose rules and keepers name
+    nobody who may see it, an alarm no rule reaches, one told only to people since deactivated (audit of 2026-12-26,
+    ALM-11). Once a channel is connected, only a notification on a connected channel counts (S3: one waiting on an
+    unconnected channel reaches nobody); while none is, the alarm system says that alone (NO_CHANNEL) and this reads who
+    was queued at all (review 4, R3), so it still shows a sealed alarm that reached nobody who may see it. The alarm
+    saying so names none of them (they may be sealed). Read on a farm with no recipient rule too (S2): its Oversee
+    holders are told. `own`: of the alarms that say so and their like (TO_OVERSEERS) instead, which nothing else says
+    (`untold`)."""
     from django.db.models import Exists, Max, OuterRef, Subquery
     from django.db.models.functions import Coalesce
 
@@ -386,12 +411,46 @@ def _unreached():
     with sealing.system('the alarm system supervises itself: the critical alarms told to nobody'):
         level = Coalesce(Subquery(Escalation.objects.filter(alarm=OuterRef('pk')).order_by().values('alarm')
                                   .annotate(top=Max('level')).values('top')[:1]), 0)
-        told = Notification.objects.filter(alarm=OuterRef('pk'), level=OuterRef('current'))
+        told = Notification.objects.filter(alarm=OuterRef('pk'), level=OuterRef('current'), recipient__is_active=True)
         if connected:
             told = told.filter(channel__in=connected)
-        return (Alarm.objects.filter(OPEN, severity=Severity.CRITICAL).exclude(parameter__in=TO_OVERSEERS)
-                .exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
-                .annotate(current=level).exclude(Exists(told)).count())
+        about = Q(source=Source.SYSTEM, parameter__in=TO_OVERSEERS)
+        return list(Alarm.objects.filter(OPEN, about if own else ~about, severity=Severity.CRITICAL)
+                    .exclude(Exists(Acknowledgement.objects.filter(alarm=OuterRef('pk'))))
+                    .annotate(current=level).exclude(Exists(told)).order_by('opened_at', 'id'))
+
+
+def untold(rules, now):
+    """The alarm system's own critical alarms about who it reached (TO_OVERSEERS) that told nobody themselves for longer
+    than the escalation time: no rule names anyone and nobody holds Oversee, or their only people were deactivated. No
+    alarm can say it, so the worker's row counts them with the undeliverable ones: the pages' notice, the health check
+    and the dead man say it (audit of 2026-12-26, ALM-2). Only while a channel is connected: without one no alarm leaves
+    the system, which its standing alarm (NO_CHANNEL) says."""
+    from .transports import connected_channels
+    if not connected_channels():
+        return []
+    since = now - rules.escalation_after(Severity.CRITICAL)
+    return [alarm for alarm in _unreached(own=True) if alarm.opened_at < since or elapsed.ahead(alarm.opened_at, now)]
+
+
+def _ended(prefix, subjects, now, severity, clear_ok=True):
+    """A subject that no longer holds for each open alarm of the kind whose key begins with `prefix` and that no subject
+    of the pass names any more: it ends "Restored" (while `clear_ok`)."""
+    named = {subject.key for subject in subjects}
+    return [Subject(key, False, clear_ok, now, severity, None, cause=ClearCause.RESTORED)
+            for key in AlarmSubjectState.objects.filter(key__startswith=f'system:{prefix}', open_alarm__isnull=False)
+            .values_list('key', flat=True) if key not in named]
+
+
+def _each(kind, alarms, now):
+    """One critical subject of the alarm system per alarm it is about, `system:<kind>:<alarm id>` ({alarm id: the text}),
+    and the end of the ones it no longer names (the one subject the kind had for the whole farm before too): a second
+    critical nobody hears of is a new alarm with its own messages, whatever became of the first one's (audit of
+    2026-12-26, ALM-2: one subject for all stayed silent about every later one). Many at once reach a person as a flood
+    (alarms/floods.py)."""
+    subjects = [system_subject(f'{kind}:{pk}', True, Severity.CRITICAL, text, now, parameter=kind, farm_wide=True)
+                for pk, text in alarms.items()]
+    return subjects + _ended(kind, subjects, now, Severity.CRITICAL)
 
 
 def system_subject(name, holds, severity, summary, now, *, parameter=None, where=None, bad_at=None, clear_ok=None,
@@ -843,22 +902,30 @@ def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels
     quantity) is a CRITICAL alarm of the alarm system, one per unit (subject `system:unit:<unit>:no_fresh_oxygen`), on
     the unit's site: "<unit>: Dissolved oxygen (mg/L O₂): no recent data, 3 hours old". Its on-delay runs from when the
     oxygen stopped being fresh (read.Silence.since). It stands aside, so one problem is one alarm:
-    - where an oxygen probe is bound to the unit's water (its own points or its system's) and a "No fresh value" rule
-      that raises a critical at the freshness covers it (sensors.alarms.watched; never a warning or delayed rule, nor
-      a default standing aside for one: review 6 of the branch, M1): that rule's alarm says it;
+    - while a sensor rule's critical "No fresh value" alarm about an oxygen probe of the unit's water (its own points or
+      its system's) IS open (`_silence_said`): that alarm says it. A rule that only could raise one says nothing yet: a
+      warning or delayed rule, a rule raised to critical while its warning is open, a probe bound a moment ago that never
+      sent (audit ALM-1, ALM-V1). The pass mirrors the sensor rules first, so there is no moment without either;
     - while the CRITICAL level of the water limits holds or is open on the unit's oxygen (`oxygen_levels`: an old
       oxygen value past its critical limit keeps that level, an alarm of its own; review 2 of the branch, R4 p5). An old
       value only past its warning limit is a warning level, so the critical stays here (review 3, N1).
-    It ends "restored" once the oxygen is fresh again (or something else says it), "no fish in the unit any more" once
+    It stands aside when it would be raised, never once it is open: an alarm of the unit's oxygen ends when the oxygen is
+    known again, not because another alarm opened beside it (its people would read "Restored" of a silent tank).
+    It ends "restored" once the oxygen is fresh again, "no fish in the unit any more" once
     the unit holds none, and never on a pass that could not read the unit or the live values."""
     oxygen = (parameters.OXYGEN_MG_L, parameters.OXYGEN_PCT)
-    watched = sensor_alarms.watched(oxygen, now)
+    said = _silence_said(oxygen)
+    already = set(AlarmSubjectState.objects.filter(key__in=[f'system:{unit_subject(unit.pk, NO_FRESH_OXYGEN)}'
+                                                           for unit in units], open_alarm__isnull=False)
+                  .values_list('key', flat=True))
     subjects = []
     for unit in units:
         found = found_water.get(unit.pk)
         looked = found is not None and unit.pk not in unevaluated
         silence = found.silent_oxygen if looked else None
-        holds = silence is not None and not (found.targets & watched) and str(unit.pk) not in oxygen_levels
+        holds = silence is not None and (
+            f'system:{unit_subject(unit.pk, NO_FRESH_OXYGEN)}' in already
+            or not (found.targets & said) and str(unit.pk) not in oxygen_levels)
         summary = ''
         if holds:
             with audit.source_language():
@@ -871,6 +938,15 @@ def _silent_subjects(units, found_water, unevaluated, failed, now, oxygen_levels
             subject.structural = ClearCause.STRUCTURAL
         subjects.append(subject)
     return subjects + _probe_subjects(oxygen_pass or sensor_alarms.OxygenPass(now), failed, now)
+
+
+def _silence_said(codes):
+    """The places (sensors.alarms.place_of) a sensor rule's CRITICAL "No fresh value" alarm about a probe of a quantity of
+    `codes` is open for now. One query."""
+    return {sensor_alarms.place_of(alarm.sensor_event.binding) for alarm in Alarm.objects.filter(
+                OPEN, source=Source.SENSOR_RULE, severity=Severity.CRITICAL, sensor_event__closed_at__isnull=True,
+                sensor_event__rule__kind=AlarmKind.NO_DATA, sensor_event__binding__isnull=False,
+                sensor_event__binding__channel__quantity__in=list(codes)).select_related('sensor_event__binding')}
 
 
 PROBE_PREFIX = f'{OXYGEN_PROBE_SILENT}:'
@@ -887,11 +963,10 @@ def _probe_subjects(oxygen_pass, failed, now):
     this one ends "restored", as it does once the probe sends again, is moved or taken out (its open row is visited
     though the probe is no longer listed); never on a pass that could not read the live values."""
     probes, known = oxygen_pass.probes(), oxygen_pass.known()          # read once in the pass (`OxygenPass`)
-    subjects, seen = [], set()
+    subjects = []
     for place, bindings in probes.items():
         for binding in bindings:
             channel = binding.channel
-            seen.add(f'system:{PROBE_PREFIX}{channel.channel_no}')
             holds = place in known
             summary = ''
             if holds:
@@ -904,11 +979,7 @@ def _probe_subjects(oxygen_pass, failed, now):
                 parameter=OXYGEN_PROBE_SILENT, clear_ok=not failed and not holds, place=bound(binding),
                 farm_wide=not any(bound(binding)),          # a probe bound to equipment: plant, no unit or system
                 where={'site': channel.device.site, 'production_department': _department_at(binding)} if holds else None))
-    for key in AlarmSubjectState.objects.filter(key__startswith=f'system:{PROBE_PREFIX}',
-                                                open_alarm__isnull=False).values_list('key', flat=True):
-        if key not in seen:
-            subjects.append(Subject(key, False, not failed, now, Severity.WARNING, None, cause=ClearCause.RESTORED))
-    return subjects
+    return subjects + _ended(PROBE_PREFIX, subjects, now, Severity.WARNING, clear_ok=not failed)
 
 
 def _oxygen_levels(subjects):
@@ -1017,6 +1088,8 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     """The alarm system's own subjects at the end of a pass (EEMUA 191: the alarm system supervises itself):
     - a step of the pass that failed (`steps`, their names; `failed_steps`, those that failed) is a critical system alarm
       from the pass it fails in until it passes again (cross review F3);
+    - each critical alarm nobody was told of (`_unreached`), and each whose notifications cannot be delivered
+      (outbox.stuck), is a critical alarm of its own (`_each`), until somebody was;
     - a severity whose rule row is missing (alarms.rules: the safest values stand in, cross review F6) is a critical
       configuration alarm until the row is back;
     - `unchecked` (from, to): the alarm worker's first pass after a stretch with no pass (it was stopped, killed or could
@@ -1034,12 +1107,12 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
     subjects = [system_subject(ALARM_RULES, bool(rules.missing), Severity.CRITICAL, _text(_(
         'The alarm rules are incomplete (no rule row for: %(severities)s): the safest values are used until the rows '
         'are restored.'), severities=missing or '-'), now, farm_wide=True)]
-    unreached = _unreached()
-    # No count in the text (review 4, R3; review 3, S8): everyone the rules reach sees this alarm.
-    subjects.append(system_subject(UNREACHED, bool(unreached), Severity.CRITICAL, _text(_(
-        'One or more critical alarms reached nobody at their level: no recipient rule names a person who may see them, '
-        'or their notifications cannot leave. A person who holds Oversee sees them on Alarms: tell the people who keep '
-        'those fish.')), now, farm_wide=True))
+    # Nothing of the alarm in the text (review 4, R3; review 3, S8): everyone the rules reach sees this one.
+    unreached = _text(_(
+        'A critical alarm reached nobody at its level: no recipient rule names a person who may see it, or its '
+        'notifications cannot leave. A person who holds Oversee sees it on Alarms: tell the people who keep those '
+        'fish.'))
+    subjects += _each(UNREACHED, {alarm.pk: unreached for alarm in _unreached()}, now)
     from .transports import connected_channels
     subjects.append(system_subject(NO_CHANNEL, not connected_channels(), Severity.CRITICAL, _text(_(
         'No notification channel is connected: no alarm leaves this system. Every alarm is shown on the pages only, '
@@ -1051,11 +1124,15 @@ def supervise(now, rules, steps, failed_steps, unchecked=None, unlooked=()):
                                            'recipient rules (Company › Alarms › Alarm recipients).')), now,
                                    farm_wide=True))
     from . import outbox
-    stuck = outbox.stuck(rules, now)
-    subjects.append(system_subject(UNDELIVERABLE, bool(stuck), Severity.CRITICAL, _text(_(
-        '%(count)d critical notification(s) cannot be delivered, the oldest queued %(since)s: the people of those '
-        'alarms are not reached, nor would the next level be. Look at the alarms and tell them another way.'),
-        count=len(stuck), since=_clock(min((row.queued_at for row in stuck), default=now))), now, farm_wide=True))
+    stuck = {}
+    for row in outbox.stuck(rules, now):
+        # Never one about itself: its own notifications fail the same way, and each would raise the next one.
+        if not (row.alarm.source == Source.SYSTEM and row.alarm.parameter == UNDELIVERABLE):
+            stuck.setdefault(row.alarm_id, []).append(row.queued_at)
+    subjects += _each(UNDELIVERABLE, {pk: _text(_(
+        'The notifications of a critical alarm cannot be delivered (%(count)d, the oldest queued %(since)s): its people '
+        'are not reached, nor would the next level be. Look at the alarms and tell them another way.'),
+        count=len(queued), since=_clock(min(queued))) for pk, queued in stuck.items()}, now)
     start, end = unchecked or (now, now)
     subjects.append(system_subject(ALARMS_UNCHECKED, unchecked is not None, Severity.CRITICAL, _text(_(
         'The alarms were not checked from %(start)s to %(end)s (the alarm worker was not running): no alarm was raised '

@@ -97,6 +97,8 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Every response says where its page may load from (SECURE_CSP below).
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
+    # A NUL character in an address or a cookie is dropped before anything reads them, the session included.
+    'core.middleware.NulMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # The language comes from the cookie, then the browser's Accept-Language, then LANGUAGE_CODE.
     'django.middleware.locale.LocaleMiddleware',
@@ -384,13 +386,14 @@ for _name, _value in (('ACCOUNT_LINK_HOURS', PASSWORD_RESET_TIMEOUT), ('EMAIL_TI
 #   - the origins a form may be posted from (CSRF) are DJANGO_CSRF_TRUSTED_ORIGINS (comma separated) or, unset, the
 #     public address; each must be https (core.E008).
 # The production server runs `check --deploy --fail-level WARNING` before it starts (deploy/web/gunicorn.conf.py), so
-# an unsafe value stops it: a missing or development key, `*` among the hosts (core.E007), no own digest key (core.E009),
+# an unsafe value stops it: a missing or development key, `*` among the hosts (core.E012), no own digest key (core.E009),
 # an http public address (core.E004). The policy above (SECURE_CSP) is the same in both.
 _production = not DEBUG
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https') if _production else None
 SECURE_SSL_REDIRECT = _production
 SESSION_COOKIE_SECURE = _production
 CSRF_COOKIE_SECURE = _production
+CSRF_FAILURE_VIEW = 'core.views.not_saved'
 SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '3600')) if _production else 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_HSTS_INCLUDE_SUBDOMAINS', '1') == '1'
 SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_HSTS_PRELOAD', '0') == '1'

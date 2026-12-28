@@ -12,7 +12,7 @@
 {% block above %}{% endblock %}
 <div class="toolbar">
   <form method="get" class="search" role="search">
-    {% for key, value in request.GET.items %}{% if key != "q" and key != "page" %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+    {% for key, value in kept %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
     {% include "icons/_icon.html" with name="search" %}
     <label class="sr-only" for="list-search">{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}</label>
     <input id="list-search" type="search" name="q" value="{{ query }}" placeholder="{% block search_placeholder %}{% blocktrans trimmed %}Search {{ plural }}{% endblocktrans %}{% endblock %}">

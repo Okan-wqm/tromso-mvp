@@ -1,9 +1,14 @@
 """The error pages (templates/403.html, 404.html, 500.html): a refused, a missing or a broken page says what happened and
 offers the way back, in the console's shell for a person signed in (the menu stays), never a bare "403 Forbidden"."""
+import re
+
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+
+from farm.models import Site
+from farm.tests.helpers import site_data
 
 
 @override_settings(DEBUG=False)
@@ -49,3 +54,54 @@ class ErrorPageTests(TestCase):
             self.assertNotContains(response, 'class="rail"', status_code=status)
             self.assertContains(response, 'class="modal-head"', status_code=status)
             self.assertContains(response, words, status_code=status)
+
+
+@override_settings(DEBUG=False)
+class NotSavedTests(TestCase):
+    """COR-2: a form whose page was opened before the last sign-in on that browser (another tab, the next person on a shared
+    tablet) was refused as "You do not have permission", or, in the new look, by a bare page without the console."""
+
+    def setUp(self):
+        self.person = get_user_model().objects.create_superuser('ali', 'ali@example.com', 'x')
+        self.client = Client(enforce_csrf_checks=True)
+        self.client.force_login(self.person)
+        self.url = reverse('farm:site_create')
+        self.before = self.token()
+        self.client.force_login(self.person)
+        self.client.cookies['csrftoken'] = 'b' * 32       # a sign-in changes the browser's secret (rotate_token)
+
+    def token(self):
+        return re.search(r'name="csrfmiddlewaretoken" value="(\w+)"', self.client.get(self.url).content.decode()).group(1)
+
+    def test_it_says_that_nothing_was_saved_in_both_looks_and_leads_back(self):
+        for look in ('classic', 'next'):
+            for language, words in (('en', 'What you entered was NOT saved'), ('nb', 'ble IKKE lagret')):
+                with self.subTest(look=look, language=language):
+                    page = self.client.post(f'{self.url}?ui={look}', {'name': 'Bergen', 'csrfmiddlewaretoken': self.before},
+                                            headers={'accept-language': language})
+                    self.assertContains(page, words, status_code=403)
+                    self.assertContains(page, 'class="rail"' if look == 'classic' else 'ui-', status_code=403)
+                    self.assertContains(page, f'href="{self.url}?ui={look}"', status_code=403)
+        self.assertFalse(Site.objects.exists())
+
+    def test_a_dialog_gets_the_mark_the_sentence_and_the_token_of_now_and_is_saved_when_pressed_again(self):
+        sent = {**site_data(), 'csrfmiddlewaretoken': self.before}
+        page = self.client.post(self.url, sent, headers={'X-Modal': '1'})
+        self.assertEqual((page.status_code, page.headers['X-Not-Saved']), (403, '1'))
+        self.assertContains(page, 'data-not-saved>Someone signed in on this browser after this page was opened', status_code=403)
+        self.assertNotContains(page, 'class="rail"', status_code=403)
+        self.assertFalse(Site.objects.exists())                      # never sent again by itself
+        self.client.post(self.url, {**sent, 'csrfmiddlewaretoken': page.headers['X-CSRFToken']}, headers={'X-Modal': '1'})
+        self.assertTrue(Site.objects.exists())
+
+    def test_another_sites_form_gets_no_token(self):
+        page = self.client.post(self.url, {'csrfmiddlewaretoken': self.before}, headers={'Origin': 'https://elsewhere.example'})
+        self.assertContains(page, 'its cookies may be switched off', status_code=403)
+        self.assertFalse({'X-CSRFToken', 'X-Not-Saved'} & set(page.headers))
+
+    def test_the_sign_in_page_sent_from_an_old_tab_says_so_too(self):
+        visitor = Client(enforce_csrf_checks=True)
+        visitor.cookies['csrftoken'] = 'b' * 32
+        page = visitor.post(reverse('login'), {'username': 'ali', 'password': 'x', 'csrfmiddlewaretoken': self.before})
+        self.assertContains(page, 'Not saved', status_code=403)
+        self.assertNotContains(page, 'Open the page again', status_code=403)

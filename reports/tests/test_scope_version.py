@@ -1,6 +1,6 @@
 """The rows a report reads for its fingerprint changed for the weekly lice report (F-206: earlier counts, the harvest
 plans; F-239: lice medicines given for another reason) and the planned slaughter (F-085: the harvests its plans were
-recorded as). A report filed before keeps being compared by the rule it was filed under, so the deploy does not flag
+recorded as; 12a-G3: the plans where they count). A report filed before keeps being compared by the rule it was filed under, so the deploy does not flag
 every recent filing as "records changed since filing" (cross-review 2, 12)."""
 from datetime import datetime, timezone as utc
 
@@ -29,7 +29,7 @@ class ScopeVersionTests(LiceTestCase):
     def test_a_filing_keeps_the_scope_version_it_was_fingerprinted_with(self):
         snapshot = self.file()
         self.assertEqual(snapshot.scope_version, compute.SCOPE_VERSIONS['sea_lice'])
-        self.assertEqual(compute.SCOPE_VERSIONS, {'sea_lice': 2, 'slaughter_planned': 2, 'biomass': 2})
+        self.assertEqual(compute.SCOPE_VERSIONS, {'sea_lice': 2, 'slaughter_planned': 3, 'biomass': 2})
 
     def test_the_biomass_report_reads_the_temperature_profiles_from_version_2(self):
         # REVIEW-4 P4-4: its PROJECTED figure is the estimate, which a temperature profile caps where nothing is measured

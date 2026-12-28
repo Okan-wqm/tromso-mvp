@@ -7,7 +7,7 @@ force whatever is in front (defence in depth).
 ## People: the recommendation, and the other ways
 
 **For the pilot: WireGuard for people and sensors alike (B).** The console's sign-in has a password and nothing more
-(no second factor, no lockout: [first-admin.md](first-admin.md)), so the network in front is the second lock. With
+(no second factor; wrong passwords wait, they do not lock: [first-admin.md](first-admin.md)), so the network in front is the second lock. With
 WireGuard nobody outside the VPN even reaches the sign-in page, no third party sees the traffic, and one mechanism
 serves the staff and the sensors. Cloudflare Access (A) is the option for staff who cannot run a VPN app, with a second
 factor required there. Public HTTPS (C) is not for this console.

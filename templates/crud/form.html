@@ -22,7 +22,7 @@
 
 <form method="post" action="{{ form_action }}" class="record-form"{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>
   {% csrf_token %}
-  {% if form.version %}{{ form.version }}{% endif %}{% if form.entry_key %}{{ form.entry_key }}{% endif %}
+  {% if form.version %}{{ form.version }}{% endif %}{% if form.entry_key %}{{ form.entry_key }}{% endif %}{% if form.shown_mark %}{{ form.shown_mark }}{% endif %}
   {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   {% if withdrawal_change and question_template %}{% include question_template %}{% endif %}
   {% for tab in tabs %}
@@ -50,7 +50,7 @@
 {% if object %}
 <section class="tab-panel history" role="tabpanel" data-panel="history">
   <h3 class="panel-title">{% trans "History" %}</h3>
-  <p class="panel-help">{% blocktrans trimmed %}The latest changes to this {{ name }}.{% endblocktrans %} <a href="{% url 'core:activity_log' %}?type={{ resource.entity_type|urlencode }}&amp;q={{ object|urlencode }}">{% trans "See all in the activity log" %}</a></p>
+  <p class="panel-help">{% blocktrans trimmed %}The latest changes to this {{ name }}.{% endblocktrans %}{% if history_url %} <a href="{{ history_url }}">{% trans "See all in the activity log" %}</a>{% endif %}</p>
   {% include "core/_audit_entries.html" with entries=history empty_text=_("No changes recorded yet.") %}
 </section>
 {% endif %}

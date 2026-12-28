@@ -370,7 +370,10 @@ def record_feeding(request, pk):
     unit = get_object_or_404(Tank.objects.select_related('production_department__site'), pk=pk)
     stock = stock_read.stock_of([unit]).get(unit.pk)
     back = _back(request, unit)
-    context = _context(unit=unit, stock=stock, heading=_('Record feeding'), back_url=back)
+    withheld = bool(stock_read.withheld([unit]))
+    context = _context(unit=unit, stock=stock, heading=_('Record feeding'), back_url=back, withheld=withheld)
+    if withheld and request.method == 'GET':
+        return dialogs.page(request, 'farm/stock_operation.html', context)        # says why nothing is recorded here
     if request.method == 'POST':
         form = FeedingForm(request.POST, unit=unit, stock=stock)
         if form.is_valid():

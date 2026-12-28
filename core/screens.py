@@ -67,6 +67,15 @@ SCREENS = {
              '"Forgot your password?" a reset. Never the link or its token.',
         columns={'*': system('written by core.accountmail when the mail is sent')},
     ),
+    'SignIn': Screen(
+        create=('login', 'logout'),
+        edit=no('a try is written before its password is tried and becomes a sign-in when it was right (core.signin)'),
+        delete=no('no page deletes one; the daily job does, after the days Platform settings › Sign-in says'),
+        read=(UserResource,),
+        note='What the wait after wrong passwords counts; shown on the person\'s page, tab Sign-in, to the platform admin. '
+             'Never the text of a name no account has.',
+        columns={'*': system('written by core.signin')},
+    ),
     'Rev': Screen(
         create=no('written by the database: a trigger of each tracked table moves its revision at commit (core.rev)'),
         edit=no('written by the database; `manage.py core_rev_rebuild` moves every revision after a restore'),

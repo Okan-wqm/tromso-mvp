@@ -73,7 +73,7 @@ class DraftTests(ReportPagesTestCase):
                                                  None))
         page = self.client.get(reverse('reports:report_detail', args=[report.pk]))
         self.assertContains(page, 'As the records give it now')
-        self.assertContains(page, '3850')
+        self.assertContains(page, '3,850')
         self.assertEqual(page.context['deadline'], day(11, 7))
         self.client.post(reverse('reports:report_edit', args=[report.pk]), report_data(
             contact_phone='+47 12345678', notes='Checked', version='1'))
@@ -274,7 +274,7 @@ class FilingTests(ReportPagesTestCase):
         self.assertIn(f'/units/{self.k2.pk}/fish_at_end', paths)
         self.assertIn(f'/units/{self.k2.pk}/moved_out_of_site', paths)
         # Said as the figures are named on the page, the unit by its number, never as a key of the content.
-        self.assertContains(page, '<li>Unit K-02 · Fish at the month’s end: 500 → 1000</li>', html=True)
+        self.assertContains(page, '<li>Unit K-02 · Fish at the month’s end: 500 → 1,000</li>', html=True)
         self.assertContains(page, '<li>Unit K-02 · Moved out of the site: 500 → 0</li>', html=True)
         self.assertNotContains(page, f'/units/{self.k2.pk}/')
         response = self.client.post(reverse('reports:report_correct', args=[report.pk]))

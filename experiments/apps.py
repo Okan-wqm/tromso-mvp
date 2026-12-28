@@ -13,3 +13,5 @@ class ExperimentsConfig(AppConfig):
 
         # The chip beside a tank booked to an experiment on Production units, the meal board and the drawer (it fails open).
         placements.register(read.chips)
+        # Until when a system is booked, said by the forms of a tank and of a system before the database refuses a move.
+        placements.register_bookings(read.system_booked_until)

@@ -1,4 +1,4 @@
-"""core.W006 (core/checks.py invalid_indexes): an index a concurrent build left invalid is named, with the command that
+"""core.W008 (core/checks.py invalid_indexes): an index a concurrent build left invalid is named, with the command that
 removes it, by `manage.py check --database default`; the check is quiet once it is gone. The index is made invalid
 the way it happens on a farm: a CREATE INDEX CONCURRENTLY that fails part-way (a unique index over a duplicate)."""
 from django.db import IntegrityError, connection
@@ -26,7 +26,7 @@ class InvalidIndexCheckTests(TransactionTestCase):
             with self.assertRaises(IntegrityError):                   # the duplicate: the build fails part-way
                 cursor.execute('CREATE UNIQUE INDEX CONCURRENTLY w006_probe_x ON w006_probe (x)')
         (warning,) = checks.invalid_indexes(None)
-        self.assertEqual(warning.id, 'core.W006')
+        self.assertEqual(warning.id, 'core.W008')
         self.assertIn('public.w006_probe_x', warning.msg)
         self.assertIn('DROP INDEX CONCURRENTLY IF EXISTS public.w006_probe_x;', warning.hint)
         with connection.cursor() as cursor:                           # the remedy, as the hint says it

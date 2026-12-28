@@ -195,11 +195,17 @@ SYSTEM_CALLS = {
                                   'never named',
     'experiments/read.py:booked': 'the booking check: a booking holds its tank whoever may read it, and is said with '
                                   'its days only',
+    'experiments/services.py:sealed_with_source': 'what a copy took from its source, compared to seal it in the copy’s log '
+                                                  'with the source; nothing of it is shown',
+    'experiments/read.py:system_booked_until': 'until when a system is booked, for the forms of a tank and of a system: the '
+                                               'day alone, as the booking check says it',
     'experiments/read.py:cards': 'the oversee card, which says only the trial, its lead, its approval, its days and '
                                  'its care instructions',
     'experiments/preflight.py:report': 'the report before confidentiality goes live: counts and names every experiment',
     'reports/compute/__init__.py:compute': 'a regulatory report counts every unit (a legal figure is never partial); '
                                            'who opens it is the right to read reports (owner amendment C1)',
+    'reports/compute/__init__.py:_notice_owed': 'from when a notice is owed at once, over the fish of every unit, as the notice '
+                                                'itself counts them',
     'reports/compute/common.py:fingerprint': 'the fingerprint of the rows a filed report read, as compute read them',
     'farm/health/withdrawal.py:Reader': 'the medicine withdrawal holds fish wherever they went, over every unit '
                                         '(reads_as_system on its reader); what is printed is read as the person',
@@ -240,12 +246,18 @@ SYSTEM_CALLS = {
     'reports/due.py:due': 'the regulatory due list: a duty is owed whoever looks (a sealed tank’s notifiable '
                           'disease too)',
     'reports/due.py:no_longer_match': 'the due list’s duties that no longer match, over every unit',
-    'alarms/sources.py:_unreached': 'the alarm system supervises itself: how many critical alarms were told to nobody '
-                                    '(a count, no alarm named)',
+    'alarms/sources.py:_unreached': 'the alarm system supervises itself: the critical alarms told to nobody (each an '
+                                    'alarm of its own that names nothing of it)',
     'experiments/sealing.py:keepers_of': 'the alarms’ fallback: who keeps the fish of a sealed cell (its lead, the '
                                       'Oversee holders), asked by the alarm loop',
     'farm/stock/read.py:ledger': 'the stock fold: a fold over part of a batch’s lines is a wrong figure; what is '
                                  'shown of it is narrowed where it is shown',
+    'farm/stock/read.py:fish_now': 'where fish are now: a fact the rules of a unit and its pages start from; a unit holding '
+                                   'a batch hidden from the person says only that its fish data is not shared '
+                                   '(read.withheld), never empty (EXP-17)',
+    'farm/stock/read.py:unit_counts': 'the count of a unit a rule asks about (its status after a write), never shown',
+    'farm/stock/read.py:has_lines': 'whether a unit has stock history: it stays on its site whoever moves it',
+    'farm/stock/read.py:batches_ever_in': 'the batches that were in a unit, less those hidden from the person',
     'farm/stock/read.py:spans': 'the stock fold’s spans, over every line of a batch',
     'farm/stock/services.py:lock_fish.present': 'the fish a write reaches, locked and asked of the withdrawal guard as '
                                                 'stored '
@@ -319,6 +331,7 @@ RAW_SQL = {
     'core/rev.py:rev': 'the revision counters of core_rev',
     'core/rev.py:settle': 'the revision counters of core_rev',
     'core/rev.py:stamp': 'the revision counters of core_rev',
+    'core/signin.py:begin': 'the lock that lets one try of a name in at a time: no row is read',
     'core/versions.py:as_of': 'the versions of kept rows (core_row_versions); a sealed model’s are those its sealed '
                               'manager’s own query returns, run over each version as it was and over the row now',
     'core/versions.py:HiddenVersions.as_sql': 'the database viewer’s versions narrowed: the seal’s own condition '
@@ -327,7 +340,7 @@ RAW_SQL = {
     'inventory/feed_plan.py:snapshot': 'the isolation of the feed plan’s answer (one read-only snapshot), no rows',
     'inventory/services.py:item_for': 'an advisory lock, no rows',
     'knowledge/search.py:parse': 'the text search configuration’s stems of the typed words, no rows',
-    'sensors/alarms.py:_extremes': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
+    'sensors/alarms.py:_last_inside': 'the readings of a channel a sensor alarm rule watches, evaluated as the system',
     'farm/water/services.py:catch_up_probe_days': 'the advisory lock of the daily closing, no rows',
     'sensors/services.py:ack_kept_loss': 'the advisory lock of an acknowledgement of kept messages lost, no rows',
     'sensors/provider.py:SensorSource.covered': 'the readings of the bindings the sealed Binding manager returned (asked '
@@ -601,7 +614,7 @@ def _joins(site, paths, why):
 
 
 SEALED_JOINS = {
-    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__attempted_at', 'attempts__outcome'),
+    **_joins('alarms/outbox.py:_annotated', ('attempts', 'attempts__outcome'),
              f'an alarm\'s delivery attempts: {SAME_SEAL}'),
     **_joins('alarms/read.py:listing', ('acknowledgements', 'escalations__level', 'notifications'),
              f'an alarm\'s acknowledgements, notifications and escalations: {SAME_SEAL}'),
@@ -626,6 +639,8 @@ SEALED_JOINS = {
     **_joins('farm/stock/views.py:_drawer', ('delivery_record', 'escape_record', 'harvest_record__facility',
                                              'harvest_record__transport', 'opening_balance'),
              f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('alarms/engine.py:_untold', ('clearance__cleared_at__gte',),
+             f'an alarm\'s clearance, read by the pass as the system: {SAME_SEAL}'),
     **_joins('alarms/floods.py:recent', ('notification__alarm__clearance__cleared_at',),
              f'an attempt\'s notification\'s alarm\'s clearance, each sealed via its parent: {SAME_SEAL}'),
     **_joins('alarms/read.py:ended', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
@@ -635,6 +650,7 @@ SEALED_JOINS = {
              f'a notification\'s attempts: {SAME_SEAL}'),
     **_joins('alarms/services.py:shelve', ('end',), f'a snooze\'s end: {SAME_SEAL}'),
     **_joins('alarms/views.py:alarm_snoozes', ('end', 'end__user'), f'a snooze\'s end: {SAME_SEAL}'),
+    **_joins('reports/compute/slaughter.py:plans', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_planned', ('operation__harvest_record__facility',), REPORT),
     **_joins('farm/health/read.py:concerning', ('units__in', 'units__isnull'), TREATMENT_UNITS),
     **_joins('farm/health/read.py:dated_records', ('units__in',), TREATMENT_UNITS),
@@ -652,12 +668,16 @@ SEALED_JOINS = {
     **_joins('reports/compute/cleaner.py:scope', ('feedings__date__gte', 'feedings__date__lte', 'feedings__unit__in'),
              REPORT),
     **_joins('reports/compute/lice.py:left_out', ('units__production_department__site',), REPORT),
+    **_joins('reports/compute/lice.py:_stays', ('operation__opening_balance__isnull',), REPORT),
+    **_joins('reports/due.py:_site_notices', ('operation__movements__unit__production_department__site',),
+             'the regulatory due list, read as the system (SYSTEM_CALLS): the deliveries of every unit of the site'),
     **_joins('reports/compute/lice.py:scope', ('plan_items__in', 'treatments__in', 'units__production_department__site'),
              REPORT),
     **_joins('reports/compute/lice.py:week_treatments', ('units__production_department__site',), REPORT),
-    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'plan_items__date__gte',
-                                                    'plan_items__date__lte', 'plan_items__facility', 'plan_items__kind'),
+    **_joins('reports/compute/slaughter.py:scope', ('harvest_record__facility', 'operation__harvest_record__facility',
+                                                    'plan_items__date__range', 'plan_items__facility', 'plan_items__kind'),
              REPORT),
+    **_joins('reports/compute/slaughter.py:_units_before_version_3', ('operation__harvest_record__facility',), REPORT),
     **_joins('reports/compute/slaughter.py:_harvests_of', ('harvest_record__facility',), REPORT),
     **_joins('reports/compute/stock.py:scope_rows', ('batches__in', 'movements__batch_id__in'), REPORT),
     # The store (medicine stock SPEC 2.8a): its book's joins count every line, as the book does (a stock figure); its

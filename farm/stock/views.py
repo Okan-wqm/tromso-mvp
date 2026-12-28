@@ -26,6 +26,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy, ngettext, pgettext
 
 from core import already, dialogs, navigation, sealing
+from core.find import matches
 from core.ui import is_next
 from core.crud import DRAFT, done, render_page
 from core.platform import correction_window_days
@@ -106,7 +107,7 @@ def _matches(unit, stock, params, sealed=False):
             for batch in (share.batch for share in stock.shares):
                 words += [batch.code, batch.name, batch.species.common_name, batch.species.local_name,
                           batch.species.scientific_name]
-        return any(query.lower() in word.lower() for word in words if word)
+        return matches(query, *words)
     return True
 
 
@@ -508,13 +509,14 @@ def record_operation(request, pk, kind):
     if form_class is HarvestForm:
         present = [share for share in present if not share.cleaner]      # cleaner fish are culled, not harvested
     plan = _plan(request, unit, form_class)
+    withheld = bool(read.withheld([unit]))
     context = _context(unit=unit, stock=stock, heading=heading, back_url=_back(request, unit), plan=plan,
-                       window_days=correction_window_days(),
+                       window_days=correction_window_days(), withheld=withheld,
                        stopped=health_read.movement_warnings([unit], request.user) if issubclass(form_class, DiseaseAsked)
                        else ())
-    if not present:
-        # No fish now and none on a day that may still be dated: said, on a GET and on a POST alike (a POST saves
-        # nothing, and says so with a refusal's status).
+    if not present or (withheld and request.method == 'GET'):
+        # No fish now and none on a day that may still be dated, or fish whose data the person may not read: said, on a
+        # GET and on a POST alike (a POST saves nothing, and says so with a refusal's status).
         response = dialogs.page(request, 'farm/stock_operation.html', context)
         if request.method == 'POST':
             response.status_code = 422

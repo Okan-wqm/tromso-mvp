@@ -709,10 +709,11 @@ class PlannedForm:
             queryset=HandlingPlanItem.objects.filter(kind=self.plan_kind, unit=self.unit), required=False,
             widget=forms.HiddenInput)
         if plan is not None:
-            # Recorded on the planned day, or today when it is done before it.
-            today = self.fields['date'].initial
-            self.initial.update({'plan_item': plan.pk, 'batch': str(plan.batch_id),
-                                 'date': min(plan.date, today) if today is not None else plan.date})
+            # The day is today's, as of every operation, never the plan's (11-G2): a plan that slipped, saved on the day it
+            # was meant for, passed the fast check on feedings it could not see. The planned day is named beside it.
+            self.initial.update({'plan_item': plan.pk, 'batch': str(plan.batch_id)})
+            self.fields['date'].help_text = _('Planned for %(date)s.') % {
+                'date': formats.date_format(plan.date, 'DATE_FORMAT')}
 
 
 class TransferForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
@@ -842,9 +843,9 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
 
     @property
     def handling(self):
-        """The handling check, and a note when the harvest is recorded from a plan in another ISO week or at another
-        facility than planned: it stays the plan's in the planned-slaughter report (reports.compute.slaughter.plans_of,
-        audit F-227). Said, never refused."""
+        """The handling check, and a note when the harvest is recorded from a plan on another day or at another
+        facility than planned: the planned-slaughter report counts it as it is recorded (reports.compute.slaughter.placed,
+        12a-G3). Said, never refused."""
         found = HandlingChecked.handling.fget(self)
         if self.plan is not None and not getattr(self, '_plan_noted', False):
             self._plan_noted = True
@@ -852,11 +853,11 @@ class HarvestForm(PlannedForm, HandlingChecked, DiseaseAsked, OperationForm):
             day = data.get('date') or self.initial.get('date') or self.fields['date'].initial
             facility = data.get('facility')
             facility_id = facility.pk if facility is not None else self.initial.get('facility')
-            if day is not None and (day.isocalendar()[:2] != self.plan.date.isocalendar()[:2]
-                                    or facility_id != self.plan.facility_id):
-                found.notes.append(_('Planned for %(date)s to %(facility)s: recorded on another week or at another '
-                                     'facility, this harvest is still reported in the planned-slaughter notice of the '
-                                     'plan’s week and facility; correct that notice if it was filed.') % {
+            planned = self.plan.slaughter_on or self.plan.date
+            if day is not None and (max(day, self.plan.slaughter_on or day) != planned or facility_id != self.plan.facility_id):
+                found.notes.append(_('Planned for %(date)s to %(facility)s: the planned-slaughter notice reports this harvest '
+                                     'on the day and at the facility it is recorded with here; correct the notice if it was '
+                                     'filed.') % {
                     'date': formats.date_format(self.plan.date, 'DATE_FORMAT'), 'facility': self.plan.facility})
         return found
 

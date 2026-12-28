@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('farm', '0070_withdrawal_minimum'),
+        ('farm', '0072_withdrawal_minimum'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

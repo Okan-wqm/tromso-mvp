@@ -263,6 +263,7 @@ STOCKED = _('Stocked')
 WEIGHED = _('Weighed')
 HARVESTED_OUT = _('Harvested out')
 DOWNLOAD_EVERY_DAY_CSV = _('Download every day (CSV)')
+FOR_EXCEL = _('For Excel')
 BACK_TO_PRODUCTION_PLANS = _('Back to Production plans')
 NO_DAY_IS_PLANNED = _('No day is planned.')
 THE_PLAN_AHEAD_COUNTS = _('Every day of the plan counts the day’s ration as given. A past day is never planned: the '

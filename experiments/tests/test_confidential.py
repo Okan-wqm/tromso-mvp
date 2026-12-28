@@ -557,12 +557,12 @@ class NonInterferenceTests(TestCase):
         return response.status_code, normal(content(response))
 
     def beside(self):
-        """What the guard reads besides the lists: the feed plan's file, and the page and file of each of its rows (a
+        """What the guard reads besides the lists: the feed plan's files, and the page and files of each of its rows (a
         feed at a site), the rows of world B (world.build_feed)."""
-        found = [('inventory:feed_plan', reverse('inventory:feed_plan') + '?format=csv')]
+        found = [('inventory:feed_plan', reverse('inventory:feed_plan') + f'?format={form}') for form in ('csv', 'excel')]
         for feed in (self.plan_feed, self.spare_feed):
             page = reverse('inventory:feed_plan_line', args=[self.site.pk, feed.pk])
-            found += [('inventory:feed_plan_line', page), ('inventory:feed_plan_line', page + '?format=csv')]
+            found += [('inventory:feed_plan_line', page + query) for query in ('', '?format=csv', '?format=excel')]
         return found
 
     def lists(self, user, look=''):

@@ -14,6 +14,7 @@ from core.models import AuditedModel
 from farm.models import EscapeRecord, HealthEvent, SlaughterFacility, Site, Tank, Treatment
 from farm.models.harvest import HarvestLossReason
 from farm.models.stock import AdjustmentReason, CullReason, MortalityCause, MovementKind
+from farm.stock.dates import titled
 
 from . import periods
 from .kinds import BY_FACILITY, EVENTS, KINDS, PERIODIC, ReportKind, info
@@ -52,9 +53,23 @@ MONTHLY = tuple(kind for kind in PERIODIC if KINDS[kind].grain == periods.MONTH)
 YEARLY = tuple(kind for kind in PERIODIC if KINDS[kind].grain == periods.YEAR)
 
 
-def _check(name, condition, message=None):
-    return models.CheckConstraint(condition=condition, name=f'chk_regulatory_reports_{name}',
-                                  **({'violation_error_message': message} if message else {}))
+class PeriodStartCheck(models.CheckConstraint):
+    """A check of the day a period starts on. A notice has none: the database passes such a row, and asked in Python with a
+    NULL that has no type it logs an error and checks nothing, so it is not asked (HRP-C9). In the migrations and the database it
+    is the plain check it was."""
+
+    def deconstruct(self):
+        _path, args, kwargs = super().deconstruct()
+        return 'django.db.models.CheckConstraint', args, kwargs
+
+    def validate(self, model, instance, *args, **kwargs):
+        if instance.period_start is not None:
+            super().validate(model, instance, *args, **kwargs)
+
+
+def _check(name, condition, message=None, kind=models.CheckConstraint):
+    return kind(condition=condition, name=f'chk_regulatory_reports_{name}',
+                **({'violation_error_message': message} if message else {}))
 
 
 class Report(AuditedModel):
@@ -118,7 +133,7 @@ class Report(AuditedModel):
     # kilos the farm holds (compute.biomass.HARVEST_CONDITION, audit F-086).
     no_cleaner_feed = models.BooleanField(_('No feed was given to the cleaner fish'), default=False)
     # Set when the filing is recorded: the deadline then, and whether the filing came after it (the day in Oslo). Empty for a
-    # notice (filed at once) and for a filing recorded before this was kept.
+    # notice (filed at once), for a correction (its first filing's, compute.deadline) and for a filing recorded before this was kept.
     deadline_on = models.DateField(_('Deadline'), null=True, blank=True)
     filed_late = models.BooleanField(_('Filed late'), null=True, blank=True)
 
@@ -135,9 +150,9 @@ class Report(AuditedModel):
             _check('when', Q(kind__in=PERIODIC, period_start__isnull=False, occurred_on__isnull=True)
                    | Q(kind__in=EVENTS, period_start__isnull=True),
                    _('A report is for a period, a notice for an event.')),
-            _check('week', ~Q(kind__in=WEEKLY) | Q(period_start__iso_week_day=1)),
-            _check('month', ~Q(kind__in=MONTHLY) | Q(period_start__day=1)),
-            _check('year', ~Q(kind__in=YEARLY) | Q(period_start__day=1, period_start__month=1)),
+            _check('week', ~Q(kind__in=WEEKLY) | Q(period_start__iso_week_day=1), kind=PeriodStartCheck),
+            _check('month', ~Q(kind__in=MONTHLY) | Q(period_start__day=1), kind=PeriodStartCheck),
+            _check('year', ~Q(kind__in=YEARLY) | Q(period_start__day=1, period_start__month=1), kind=PeriodStartCheck),
             _check('site_notice', ~Q(kind__in=SITE_NOTICES) | Q(occurred_on__isnull=False)),
             _check('escape', Q(kind=ReportKind.ESCAPE, escape__isnull=False)
                    | (~Q(kind=ReportKind.ESCAPE) & Q(escape__isnull=True)),
@@ -195,6 +210,11 @@ class Report(AuditedModel):
         when = self.period.label() if self.period else (self.occurred_on.isoformat() if self.occurred_on else '')
         return ' · '.join(str(part) for part in (self.get_kind_display(), where, when) if part)
 
+    @property
+    def title(self):
+        """The report as its pages name it; `__str__`, with the day of a notice as ISO, is what the activity log keeps."""
+        return titled(self, self.occurred_on) if self.occurred_on else str(self)
+
     # ---- what it is -----------------------------------------------------------------------------------
     @property
     def info(self):
@@ -216,10 +236,16 @@ class Report(AuditedModel):
 
     @cached_property
     def deadline(self):
-        """The authority's deadline (a date in Oslo); None for a notice, which is filed at once: the one function every
+        """The authority's deadline (a date in Oslo); None for a notice not filed yet, owed at once: the one function every
         reader asks (reports.compute.deadline, audit F-101)."""
         from .compute import deadline
         return deadline(self)
+
+    @cached_property
+    def overdue(self):
+        """Whether it is not filed yet and past its deadline, now (reports.compute.overdue)."""
+        from .compute import overdue
+        return overdue(self)
 
     @property
     def is_submitted(self):
@@ -304,13 +330,20 @@ class ReportSnapshot(models.Model):
 
 class QuestionStatus(models.TextChoices):
     OPEN = 'open', _('Open')
-    ANSWERED = 'answered', _('Answered')
+    ANSWERED = 'answered', _('Answered: as the report does')
+    DIFFERS = 'differs', _('Answered: differently')
+
+
+# The questions a person confirms by hand at every filing that rests on them: the open ones, and those the authority answered
+# differently from what the report does, until the report is changed (HRP-C6).
+ASKED_AT_FILING = (QuestionStatus.OPEN, QuestionStatus.DIFFERS)
 
 
 class OpenQuestion(AuditedModel):
     """A question only the authority can answer, on which a rule of a report rests (docs/regulatory-reports.md, section 7):
     the owner's work list for Mattilsynet, Fiskeridirektoratet or the county. While it is open the report rule it affects is
-    unverified and the pages say so; the answer, who asked and when are kept here."""
+    unverified and the pages say so; the answer, who asked and when are kept here, and whether it is what the report does:
+    one answered differently is asked at every filing like an open one (ASKED_AT_FILING)."""
 
     code = models.CharField(_('Number'), max_length=10)
     question = models.CharField(_('Question'), max_length=1000)
@@ -332,7 +365,8 @@ class OpenQuestion(AuditedModel):
                                     violation_error_message=_('Another question has this number.')),
             models.CheckConstraint(condition=Q(status__in=QuestionStatus.values), name='chk_open_questions_status'),
             models.CheckConstraint(
-                condition=Q(status=QuestionStatus.ANSWERED, answer__gt='', answered_on__isnull=False)
+                condition=Q(status__in=(QuestionStatus.ANSWERED, QuestionStatus.DIFFERS), answer__gt='',
+                            answered_on__isnull=False)
                 | Q(status=QuestionStatus.OPEN, answered_on__isnull=True),
                 name='chk_open_questions_answer',
                 violation_error_message=_('An answered question has its answer and the day it came; an open one has '
@@ -345,6 +379,13 @@ class OpenQuestion(AuditedModel):
 
     def __str__(self):
         return f'{self.code} · {self.question[:60]}'
+
+    def asked(self):
+        """The question as a filing asks it to be confirmed; with the answer when it is not what the report does."""
+        if self.status != QuestionStatus.DIFFERS:
+            return self.question
+        return gettext('%(question)s The authority answered differently from what the report does: %(answer)s') % {
+            'question': self.question, 'answer': self.answer}
 
 
 class LossKind(models.TextChoices):

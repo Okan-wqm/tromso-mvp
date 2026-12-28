@@ -112,7 +112,8 @@ All under Operations › Health (config/navigation.py:128-132).
   by the farm's rule when it is entered or changed (farm/forms/health.py:165-214).
 - A listed disease is notified to Mattilsynet at once, on suspicion (dyrehelseforskriften § 7); sea lice are the
   exception, reported weekly (farm/health/diseases.py:1-15). That Mattilsynet was told is the filing of a notice, not a
-  field of the event (farm/health/notices.py:1-13).
+  field of the event (farm/health/notices.py:1-13), and it was told of the diagnosis the notice names: another listed disease
+  on the same event is owed again, as a correction of that notice (HLT-1; reports/tests/test_told_diagnosis.py).
 - While a listed disease (the EU list or category F, sea lice left out) is suspected or confirmed at a site and its event is
   open, fish are not taken out of the site or into it, nor slaughtered, without Mattilsynet's permission (dyrehelseforskriften
   § 9 and § 12). The dialogs that move fish say it when they open; the save asks for a tick and the permission, stores both and

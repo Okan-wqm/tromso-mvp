@@ -14,6 +14,8 @@ from collections import Counter
 from html.parser import HTMLParser
 
 SILENT = {'script', 'style', 'template'}
+FRAME = 'page-old'                        # the frame's own lines about the page (templates/app_base.html: signed out, of
+                                          # another day), hidden and the same in both looks: no page's content
 VALUE_CELLS = {'td', 'dd', 'output'}      # cells that hold a value: one holding only "—" says "no value"
 VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
 
@@ -26,6 +28,7 @@ class _Main(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.depth, self.silent, self.stack, self.items = 0, 0, [], []
+        self.frame = None           # how deep the frame's own lines stand, while they are read
         self.cells = []             # the words of the value cells open now (td, dd, output): [[text, …], …]
 
     def handle_starttag(self, tag, attrs):
@@ -36,6 +39,9 @@ class _Main(HTMLParser):
             return
         if tag in SILENT:
             self.silent += 1
+        if attrs.get('id') == FRAME:
+            self.silent += 1
+            self.frame = len(self.stack)
         if not self.silent:
             if tag == 'a' and attrs.get('href'):
                 self.items.append(('href', attrs['href']))
@@ -65,6 +71,9 @@ class _Main(HTMLParser):
                 self.items.append(('text', words))
         while self.stack and self.stack.pop() != tag:
             pass
+        if self.frame is not None and len(self.stack) <= self.frame:
+            self.silent -= 1
+            self.frame = None
 
     def handle_data(self, data):
         # A run of only punctuation or symbols ("·" between two facts, "→" from an old value to a new one) is a separator,

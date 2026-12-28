@@ -5215,6 +5215,7 @@
         "farm/tests/test_migration_altitude.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_opening_balance.py",
+        "farm/tests/test_other_water.py",
         "farm/tests/test_ph_scale.py",
         "farm/tests/test_phosphate_unit.py",
         "farm/tests/test_plan_time.py",
@@ -5235,6 +5236,7 @@
         "farm/tests/test_stock_entered_again.py",
         "farm/tests/test_stock_unusual.py",
         "farm/tests/test_suppliers.py",
+        "farm/tests/test_system_biomass.py",
         "farm/tests/test_systems.py",
         "farm/tests/test_tanks.py",
         "farm/tests/test_treatment_paperwork.py",
@@ -12350,6 +12352,7 @@
           "choices": [],
           "link": null,
           "on_form": [
+            "BatchDetailsForm",
             "BatchInputForm",
             "OpeningBalanceForm"
           ],
@@ -12493,12 +12496,15 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "farm",
             "farm/health",
             "farm/stock",
             "farm/water"
           ],
           "shown_at": [
+            "farm",
             "farm/health",
+            "farm/stock",
             "farm/water"
           ],
           "unread": "",
@@ -12516,13 +12522,20 @@
             "on_delete": "PROTECT"
           },
           "on_form": [
+            "BatchDetailsForm",
             "BatchInputForm",
             "OpeningBalanceForm"
           ],
           "how": "form",
           "why": "",
-          "read_by": [],
-          "shown_at": [],
+          "read_by": [
+            "farm",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/stock"
+          ],
           "unread": "given: XCK-6: the dialog Batch details will show and correct it",
           "unseen": "given: XCK-6: the dialog Batch details will show and correct it"
         },
@@ -12534,13 +12547,20 @@
           "choices": [],
           "link": null,
           "on_form": [
+            "BatchDetailsForm",
             "BatchInputForm",
             "OpeningBalanceForm"
           ],
           "how": "form",
           "why": "",
-          "read_by": [],
-          "shown_at": [],
+          "read_by": [
+            "farm",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/stock"
+          ],
           "unread": "given: XCK-6: the dialog Batch details will show and correct it",
           "unseen": "given: XCK-6: the dialog Batch details will show and correct it"
         },
@@ -12617,13 +12637,20 @@
           "choices": [],
           "link": null,
           "on_form": [
+            "BatchDetailsForm",
             "BatchInputForm",
             "OpeningBalanceForm"
           ],
           "how": "form",
           "why": "",
-          "read_by": [],
-          "shown_at": [],
+          "read_by": [
+            "farm",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/stock"
+          ],
           "unread": "given: XCK-6: the dialog Batch details will show and correct it",
           "unseen": "given: XCK-6: the dialog Batch details will show and correct it"
         },
@@ -12698,15 +12725,18 @@
           "choices": [],
           "link": null,
           "on_form": [
+            "BatchDetailsForm",
             "BatchInputForm",
             "OpeningBalanceForm"
           ],
           "how": "form",
           "why": "",
           "read_by": [
+            "farm",
             "farm/resources"
           ],
           "shown_at": [
+            "farm",
             "farm/resources"
           ],
           "unread": "",
@@ -12720,6 +12750,7 @@
           "choices": [],
           "link": null,
           "on_form": [
+            "BatchDetailsForm",
             "BatchInputForm",
             "OpeningBalanceForm"
           ],
@@ -12727,6 +12758,7 @@
           "why": "",
           "read_by": [
             "experiments",
+            "farm",
             "farm/feeding",
             "farm/handling",
             "farm/management/commands",
@@ -12735,6 +12767,7 @@
             "reports/compute"
           ],
           "shown_at": [
+            "farm",
             "farm/feeding",
             "farm/handling",
             "farm/resources",
@@ -12883,6 +12916,16 @@
             },
             {
               "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "farm.harvest.views.harvests",
               "url_names": [
                 "farm:harvests"
@@ -12895,15 +12938,21 @@
           "why": ""
         }
       },
-      "note": "Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given medicine before they came can be corrected afterwards.",
+      "note": "Voiding a stocking voids its batch. Its origin, species, stage and stocking date are the stocking’s; the rest, and whether the fish were given medicine before they came, is corrected on Batch details.",
       "forms": [
         {
           "form": "BatchDetailsForm",
           "module": "farm.forms.stock",
           "fields": {
+            "name": "",
+            "supplier": "",
+            "supplier_batch_ref": "",
+            "strain": "",
             "year_class": "",
             "provenance": "",
             "medicine_before": "",
+            "expected_harvest_date": "",
+            "notes": "",
             "version": "",
             "medicine_given": "",
             "medicine_last_day": "",
@@ -12936,7 +12985,8 @@
             "medicine_last_day": "",
             "medicine_prescription": "",
             "over_capacity_ack": "",
-            "size_mix_ack": ""
+            "size_mix_ack": "",
+            "water_type_ack": ""
           }
         },
         {
@@ -12964,6 +13014,7 @@
             "medicine_prescription": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
+            "water_type_ack": "",
             "day": "",
             "document": ""
           }
@@ -13072,13 +13123,11 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/health",
             "farm/models",
             "farm/stock"
           ],
           "shown_at": [
-            "farm",
             "farm/health",
             "farm/stock"
           ],
@@ -13098,12 +13147,10 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock",
             "reports/compute"
           ],
           "shown_at": [
-            "farm",
             "farm/stock",
             "reports/compute"
           ],
@@ -14509,12 +14556,10 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock",
             "reports/compute"
           ],
           "shown_at": [
-            "farm",
             "farm/stock",
             "reports/compute"
           ],
@@ -14534,13 +14579,11 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock",
             "reports",
             "reports/compute"
           ],
           "shown_at": [
-            "farm",
             "farm/stock",
             "reports",
             "reports/compute"
@@ -14561,13 +14604,12 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock",
             "reports",
             "reports/compute"
           ],
           "shown_at": [
-            "farm",
+            "farm/stock",
             "reports",
             "reports/compute"
           ],
@@ -14587,13 +14629,11 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock",
             "reports",
             "reports/compute"
           ],
           "shown_at": [
-            "farm",
             "farm/stock",
             "reports",
             "reports/compute"
@@ -14614,12 +14654,10 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock",
             "reports/compute"
           ],
           "shown_at": [
-            "farm",
             "farm/stock",
             "reports/compute"
           ],
@@ -14684,6 +14722,16 @@
               ],
               "routes": [
                 "/operations/units/"
+              ]
+            },
+            {
+              "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
               ]
             }
           ],
@@ -23309,6 +23357,7 @@
             "medicine_prescription": "",
             "over_capacity_ack": "",
             "size_mix_ack": "",
+            "water_type_ack": "",
             "day": "",
             "document": ""
           }
@@ -24270,8 +24319,14 @@
           "on_form": [],
           "how": "computed",
           "why": "what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with",
-          "read_by": [],
-          "shown_at": [],
+          "read_by": [
+            "farm",
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm",
+            "farm/stock"
+          ],
           "unread": "given: XCK-7: the page of the temperature days used for withdrawal will show it",
           "unseen": ""
         },
@@ -27795,6 +27850,7 @@
             "farm/health",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "reports",
             "reports/compute"
           ],
@@ -27805,6 +27861,7 @@
             "farm/harvest",
             "farm/health",
             "farm/resources",
+            "farm/stock",
             "reports",
             "reports/compute"
           ],
@@ -28779,7 +28836,9 @@
           ],
           "how": "form",
           "why": "",
-          "read_by": [],
+          "read_by": [
+            "farm/models"
+          ],
           "shown_at": [
             "the read page of species"
           ],
@@ -28817,7 +28876,9 @@
           ],
           "how": "form",
           "why": "",
-          "read_by": [],
+          "read_by": [
+            "farm/models"
+          ],
           "shown_at": [
             "the read page of species"
           ],
@@ -29019,6 +29080,7 @@
             "farm/handling",
             "farm/harvest",
             "farm/resources",
+            "farm/stock",
             "reports/compute"
           ],
           "shown_at": [
@@ -29027,6 +29089,7 @@
             "farm/handling",
             "farm/harvest",
             "farm/resources",
+            "farm/stock",
             "reports/compute"
           ],
           "unread": "",
@@ -29238,6 +29301,7 @@
         "farm/tests/test_migration_row_versions.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_migration_withdrawals.py",
+        "farm/tests/test_other_water.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_protocols.py",
         "farm/tests/test_restore.py",
@@ -29551,7 +29615,6 @@
           "why": "",
           "read_by": [
             "experiments",
-            "farm",
             "farm/feeding",
             "farm/harvest",
             "farm/resources",
@@ -29560,7 +29623,6 @@
           ],
           "shown_at": [
             "experiments",
-            "farm",
             "farm/feeding",
             "farm/harvest",
             "farm/resources",
@@ -29630,11 +29692,9 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm",
             "farm/stock"
           ],
           "shown_at": [
-            "farm",
             "farm/stock"
           ],
           "unread": "",
@@ -29944,6 +30004,16 @@
             },
             {
               "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "farm.harvest.views.harvests",
               "url_names": [
                 "farm:harvests"
@@ -30011,7 +30081,8 @@
             "mattilsynet_permission": "",
             "reason": "",
             "over_capacity_ack": "",
-            "size_mix_ack": ""
+            "size_mix_ack": "",
+            "water_type_ack": ""
           }
         },
         {
@@ -30034,7 +30105,8 @@
             "mattilsynet_permission": "",
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
-            "size_mix_ack": ""
+            "size_mix_ack": "",
+            "water_type_ack": ""
           }
         },
         {
@@ -30457,7 +30529,9 @@
           "read_by": [
             "farm/stock"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "farm/stock"
+          ],
           "unread": "",
           "unseen": "given: XCK-7: the page Warnings gone past will show it"
         },
@@ -30479,9 +30553,33 @@
           "read_by": [
             "farm/stock"
           ],
-          "shown_at": [],
+          "shown_at": [
+            "farm/stock"
+          ],
           "unread": "",
           "unseen": "given: XCK-7: the page Warnings gone past will show it"
+        },
+        {
+          "name": "water_type_ack",
+          "field": "water_type_ack",
+          "type": "boolean",
+          "null": false,
+          "choices": [],
+          "link": null,
+          "on_form": [
+            "TransferForm",
+            "GradingForm"
+          ],
+          "how": "form",
+          "why": "",
+          "read_by": [
+            "farm/stock"
+          ],
+          "shown_at": [
+            "farm/stock"
+          ],
+          "unread": "",
+          "unseen": ""
         },
         {
           "name": "listed_disease_ack",
@@ -30500,11 +30598,13 @@
           "why": "",
           "read_by": [
             "farm",
-            "farm/harvest"
+            "farm/harvest",
+            "farm/stock"
           ],
           "shown_at": [
             "farm",
-            "farm/harvest"
+            "farm/harvest",
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -30531,7 +30631,8 @@
           ],
           "shown_at": [
             "farm",
-            "farm/harvest"
+            "farm/harvest",
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -30694,6 +30795,12 @@
           "conditional": false
         },
         {
+          "name": "chk_stock_operations_water_type_ack_on_placing",
+          "kind": "check",
+          "fields": [],
+          "conditional": false
+        },
+        {
           "name": "chk_stock_operations_listed_disease_ack",
           "kind": "check",
           "fields": [],
@@ -30797,6 +30904,16 @@
             },
             {
               "how": "view",
+              "label": "farm.stock.records.stock_records",
+              "url_names": [
+                "farm:stock_records"
+              ],
+              "routes": [
+                "/operations/units/records/"
+              ]
+            },
+            {
+              "how": "view",
               "label": "farm.harvest.views.harvests",
               "url_names": [
                 "farm:harvests"
@@ -30864,7 +30981,8 @@
             "mattilsynet_permission": "",
             "reason": "",
             "over_capacity_ack": "",
-            "size_mix_ack": ""
+            "size_mix_ack": "",
+            "water_type_ack": ""
           }
         },
         {
@@ -30887,7 +31005,8 @@
             "mattilsynet_permission": "",
             "remainder_avg_weight_g": "",
             "over_capacity_ack": "",
-            "size_mix_ack": ""
+            "size_mix_ack": "",
+            "water_type_ack": ""
           }
         },
         {
@@ -31023,6 +31142,7 @@
         "farm/tests/test_migration_purging.py",
         "farm/tests/test_migration_withdrawal_words.py",
         "farm/tests/test_opening_balance.py",
+        "farm/tests/test_other_water.py",
         "farm/tests/test_overview_truth.py",
         "farm/tests/test_production_plan.py",
         "farm/tests/test_production_plans_reads.py",
@@ -31034,6 +31154,7 @@
         "farm/tests/test_stock_dialog_questions.py",
         "farm/tests/test_stock_dialogs_next.py",
         "farm/tests/test_stock_entered_again.py",
+        "farm/tests/test_stock_records.py",
         "farm/tests/test_stock_typed_wrong.py",
         "farm/tests/test_window_refusals.py",
         "farm/tests/test_withdrawal_combined.py",
@@ -31672,6 +31793,7 @@
             "farm/health",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "inventory"
           ],
           "shown_at": [
@@ -31681,6 +31803,7 @@
             "farm/harvest",
             "farm/health",
             "farm/resources",
+            "farm/stock",
             "inventory"
           ],
           "unread": "",
@@ -31702,12 +31825,14 @@
             "farm",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "inventory"
           ],
           "shown_at": [
             "the read page of suppliers",
             "farm",
             "farm/resources",
+            "farm/stock",
             "inventory"
           ],
           "unread": "",
@@ -32033,11 +32158,13 @@
           "how": "form",
           "why": "",
           "read_by": [
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "shown_at": [
             "the read page of suppliers",
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -32424,6 +32551,7 @@
             "farm",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "sensors",
@@ -32434,6 +32562,7 @@
             "experiments",
             "farm",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "sensors",
@@ -32464,6 +32593,7 @@
             "farm",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "sensors",
@@ -32474,6 +32604,7 @@
             "experiments",
             "farm",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "sensors",
@@ -32504,6 +32635,7 @@
             "farm",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "farm/water"
           ],
           "shown_at": [
@@ -32511,6 +32643,7 @@
             "config",
             "farm",
             "farm/resources",
+            "farm/stock",
             "farm/water"
           ],
           "unread": "",
@@ -32536,6 +32669,7 @@
             "farm/feeding",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "hr",
             "hr/resources",
@@ -32578,6 +32712,7 @@
             "farm",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "sensors",
@@ -32588,6 +32723,7 @@
             "experiments",
             "farm",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "sensors",
@@ -32689,6 +32825,7 @@
             "farm",
             "farm/models",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "sensors",
             "tasks"
@@ -32765,12 +32902,14 @@
           "why": "",
           "read_by": [
             "farm",
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "shown_at": [
             "the read page of systems",
             "farm",
-            "farm/resources"
+            "farm/resources",
+            "farm/stock"
           ],
           "unread": "",
           "unseen": ""
@@ -32940,6 +33079,7 @@
         "farm/tests/test_salinity_followups.py",
         "farm/tests/test_salt_added_salinity.py",
         "farm/tests/test_suppliers.py",
+        "farm/tests/test_system_biomass.py",
         "farm/tests/test_system_salinity.py",
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_systems.py",
@@ -32956,6 +33096,7 @@
         "experiments/tests/test_booked_system.py",
         "experiments/tests/test_confidential.py",
         "experiments/tests/test_design.py",
+        "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_places.py",
         "experiments/tests/test_preflight.py",
         "experiments/tests/test_sealed_restore.py",
@@ -33543,6 +33684,7 @@
             "alarms",
             "farm",
             "farm/resources",
+            "farm/stock",
             "farm/water",
             "monitoring",
             "monitoring/cards"
@@ -34269,6 +34411,7 @@
             "farm/health",
             "farm/management/commands",
             "farm/resources",
+            "farm/stock",
             "monitoring",
             "sensors"
           ],
@@ -34276,6 +34419,7 @@
             "the read page of units",
             "farm/feeding",
             "farm/resources",
+            "farm/stock",
             "monitoring",
             "sensors"
           ],
@@ -34713,6 +34857,7 @@
         "farm/tests/test_species_size_limit.py",
         "farm/tests/test_stock.py",
         "farm/tests/test_stock_dialogs_next.py",
+        "farm/tests/test_system_biomass.py",
         "farm/tests/test_system_salinity.py",
         "farm/tests/test_system_water_next.py",
         "farm/tests/test_tank_water_page.py",
@@ -34743,6 +34888,7 @@
         "experiments/tests/test_design.py",
         "experiments/tests/test_deviations.py",
         "experiments/tests/test_estimate_withheld.py",
+        "experiments/tests/test_guard_inputs_sealed.py",
         "experiments/tests/test_one_clock.py",
         "experiments/tests/test_oversee.py",
         "experiments/tests/test_partial_shares.py",
@@ -48957,6 +49103,7 @@
             "inventory"
           ],
           "shown_at": [
+            "farm/stock",
             "inventory"
           ],
           "unread": "",
@@ -56239,10 +56386,12 @@
           "why": "the person who recorded it",
           "read_by": [
             "farm",
+            "farm/stock",
             "reports"
           ],
           "shown_at": [
             "farm",
+            "farm/stock",
             "reports"
           ],
           "unread": "",
@@ -59349,7 +59498,6 @@
           "why": "",
           "read_by": [
             "core",
-            "farm",
             "farm/models",
             "farm/stock",
             "reports",
@@ -59357,7 +59505,6 @@
           ],
           "shown_at": [
             "core",
-            "farm",
             "farm/stock",
             "reports",
             "reports/compute"

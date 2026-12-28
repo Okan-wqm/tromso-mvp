@@ -473,7 +473,7 @@ Who did what to which record, with old and new values.
 - **how it works**: A record's own rows are also shown on the History tab of its edit page.
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Administration › audit_log (never shown: changes)
 - **constraints**: chk_audit_log_severity (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 189 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/tests.py` and 191 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -1041,8 +1041,8 @@ A group of fish that came in together: its identity and origin, no counts.
 - **create**: farm.stock.views.stock_input (`/operations/units/new-batch/`); farm.stock.opening.opening_balance_create (`/administration/opening-balances/new/`)
 - **edit**: farm.stock.views.batch_details (`/operations/units/batch/<uuid:pk>/`)
 - **delete**: farm.stock.views.void_operation (`/operations/units/void/<uuid:pk>/`)
-- **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
-- **how it works**: Voiding a stocking voids its batch. Only the year class, the provenance and whether the fish were given medicine before they came can be corrected afterwards.
+- **read**: farm.stock.views.production_units (`/operations/units/`); farm.stock.records.stock_records (`/operations/units/records/`); farm.harvest.views.harvests (`/operations/harvests/`)
+- **how it works**: Voiding a stocking voids its batch. Its origin, species, stage and stocking date are the stocking’s; the rest, and whether the fish were given medicine before they came, is corrected on Batch details.
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › batches
 - **forms**: `BatchDetailsForm`, `BatchInputForm`, `OpeningBalanceForm`
 - **constraints**: uq_batches_code (unique: code); chk_batches_code (check); chk_batches_stage (check); chk_batches_origin (check); chk_batches_supplier (check); chk_batches_provenance (check); chk_batches_origin_provenance (check); chk_batches_medicine_before (check); chk_batches_year_class (check); chk_batches_harvest_after_input (check)
@@ -1060,19 +1060,19 @@ A group of fish that came in together: its identity and origin, no counts.
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
 | code | varchar(30) |  |  | system: not editable: set by the code | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, inventory, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, sensors-ingest/src, tasks, templates | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/templatetags, farm/water, inventory, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute, tasks, templates |
-| name | varchar(100) |  |  | BatchInputForm, OpeningBalanceForm | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, reports, reports/compute |
+| name | varchar(100) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src | config, experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, reports, reports/compute |
 | species_id | uuid |  | species (PROTECT) | BatchInputForm, OpeningBalanceForm | experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/management/commands, farm/models, farm/resources, farm/stock, farm/water, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/handling, farm/harvest, farm/health, farm/resources, farm/stock, farm/water, monitoring, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
 | input_stage | varchar(20) |  |  | BatchInputForm, OpeningBalanceForm | farm | farm |
-| origin | varchar(20) |  |  | BatchInputForm, OpeningBalanceForm | farm/health, farm/stock, farm/water | farm/health, farm/water |
-| supplier_id | uuid | yes | suppliers (PROTECT) | BatchInputForm, OpeningBalanceForm | given: XCK-6: the dialog Batch details will show and correct it | given: XCK-6: the dialog Batch details will show and correct it |
-| supplier_batch_ref | varchar(100) |  |  | BatchInputForm, OpeningBalanceForm | given: XCK-6: the dialog Batch details will show and correct it | given: XCK-6: the dialog Batch details will show and correct it |
+| origin | varchar(20) |  |  | BatchInputForm, OpeningBalanceForm | farm, farm/health, farm/stock, farm/water | farm, farm/health, farm/stock, farm/water |
+| supplier_id | uuid | yes | suppliers (PROTECT) | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/stock | farm, farm/stock |
+| supplier_batch_ref | varchar(100) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/stock | farm, farm/stock |
 | provenance | varchar(12) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/calculator, farm/stock, farm/water, monitoring/cards, reports/compute | farm, farm/calculator, farm/stock, farm/water, monitoring/cards, reports/compute |
 | year_class | smallint | yes |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/stock, reports, reports/compute | farm, farm/stock, reports, reports/compute |
-| strain | varchar(100) |  |  | BatchInputForm, OpeningBalanceForm | given: XCK-6: the dialog Batch details will show and correct it | given: XCK-6: the dialog Batch details will show and correct it |
+| strain | varchar(100) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/stock | farm, farm/stock |
 | medicine_before | varchar(10) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/handling, farm/health, farm/stock | farm, farm/handling, farm/health |
 | input_date | date |  |  | BatchInputForm, OpeningBalanceForm | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/stock | farm, farm/feeding, farm/harvest, farm/health, farm/stock |
-| expected_harvest_date | date | yes |  | BatchInputForm, OpeningBalanceForm | farm/resources | farm/resources |
-| notes | varchar(2000) |  |  | BatchInputForm, OpeningBalanceForm | experiments, farm/feeding, farm/handling, farm/management/commands, farm/resources, farm/stock, reports/compute | farm/feeding, farm/handling, farm/resources, farm/stock, reports/compute |
+| expected_harvest_date | date | yes |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | farm, farm/resources | farm, farm/resources |
+| notes | varchar(2000) |  |  | BatchDetailsForm, BatchInputForm, OpeningBalanceForm | experiments, farm, farm/feeding, farm/handling, farm/management/commands, farm/resources, farm/stock, reports/compute | farm, farm/feeding, farm/handling, farm/resources, farm/stock, reports/compute |
 
 <a id="farmdeliveryrecord"></a>
 ### farm.DeliveryRecord (`delivery_records`)
@@ -1091,8 +1091,8 @@ Where live fish were delivered out of the company (a customer's site, a sale of 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | operation_id | uuid |  | stock_operations (PROTECT) | system: primary key |  |  |
-| destination | varchar(200) |  |  | DeliveryForm | farm, farm/health, farm/models, farm/stock | farm, farm/health, farm/stock |
-| destination_site_number | integer | yes |  | DeliveryForm | farm, farm/stock, reports/compute | farm, farm/stock, reports/compute |
+| destination | varchar(200) |  |  | DeliveryForm | farm/health, farm/models, farm/stock | farm/health, farm/stock |
+| destination_site_number | integer | yes |  | DeliveryForm | farm/stock, reports/compute | farm/stock, reports/compute |
 
 <a id="farmequipment"></a>
 ### farm.Equipment (`equipment`)
@@ -1191,7 +1191,7 @@ What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c,
 - **create**: farm:stock_escape (`/operations/units/<uuid:pk>/escape/`)
 - **edit**: none, by design: a ledger is never edited: a mistake is voided and recorded again
 - **delete**: with StockOperation: farm.stock.views.void_operation (`/operations/units/void/<uuid:pk>/`)
-- **read**: farm.stock.views.production_units (`/operations/units/`)
+- **read**: farm.stock.views.production_units (`/operations/units/`); farm.stock.records.stock_records (`/operations/units/records/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › escape_records
 - **forms**: `EscapeForm`
 - **constraints**: chk_escape_records_cause (check)
@@ -1200,11 +1200,11 @@ What a line cannot say of an escape (akvakulturdriftsforskriften § 38, § 41 c,
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
 | operation_id | uuid |  | stock_operations (PROTECT) | system: primary key |  |  |
-| found_time | time | yes |  | EscapeForm | farm, farm/stock, reports/compute | farm, farm/stock, reports/compute |
-| suspected | boolean |  |  | EscapeForm | farm, farm/stock, reports, reports/compute | farm, farm/stock, reports, reports/compute |
-| cause | varchar(2000) |  |  | EscapeForm | farm, farm/stock, reports, reports/compute | farm, reports, reports/compute |
-| health_status | varchar(1000) |  |  | EscapeForm | farm, farm/stock, reports, reports/compute | farm, farm/stock, reports, reports/compute |
-| recaptured | integer | yes |  | EscapeForm | farm, farm/stock, reports/compute | farm, farm/stock, reports/compute |
+| found_time | time | yes |  | EscapeForm | farm/stock, reports/compute | farm/stock, reports/compute |
+| suspected | boolean |  |  | EscapeForm | farm/stock, reports, reports/compute | farm/stock, reports, reports/compute |
+| cause | varchar(2000) |  |  | EscapeForm | farm/stock, reports, reports/compute | farm/stock, reports, reports/compute |
+| health_status | varchar(1000) |  |  | EscapeForm | farm/stock, reports, reports/compute | farm/stock, reports, reports/compute |
+| recaptured | integer | yes |  | EscapeForm | farm/stock, reports/compute | farm/stock, reports/compute |
 
 <a id="farmfeedsuitability"></a>
 ### farm.FeedSuitability (`feed_suitability`)
@@ -1839,7 +1839,7 @@ One CLOSED day of one temperature probe at one place: a stored fact, like a wate
 | how | varchar(12) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/management/commands, farm/stock, farm/water, reports, reports/compute, sensors-ingest/src | farm, farm/stock, farm/water, reports, reports/compute |
 | note | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/water |  |
 | voided_at | timestamp with time zone | yes |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm/management/commands, farm/water, sensors | farm/water, sensors |
-| voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | given: XCK-7: the page of the temperature days used for withdrawal will show it |  |
+| voided_by_id | integer | yes | auth_user (PROTECT) | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | farm, farm/stock | farm, farm/stock |
 | void_reason | varchar(500) |  |  | computed: what the probe's good readings of the day gave when it was closed, and the hours and the hold it was closed with | given: XCK-7: the page of the temperature days used for withdrawal will show it |  |
 
 <a id="farmproductiondepartment"></a>
@@ -2049,7 +2049,7 @@ A slaughterhouse harvested fish go to: its name, Mattilsynet's approval number, 
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| name | varchar(150) |  |  | SlaughterFacilityForm › Basic info | crud, farm, farm/harvest, farm/health, farm/models, farm/resources, reports, reports/compute | the read page of slaughter facilities, crud, farm, farm/harvest, farm/health, farm/resources, reports, reports/compute |
+| name | varchar(150) |  |  | SlaughterFacilityForm › Basic info | crud, farm, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | the read page of slaughter facilities, crud, farm, farm/harvest, farm/health, farm/resources, farm/stock, reports, reports/compute |
 | approval_number | varchar(6) |  |  | SlaughterFacilityForm › Basic info | farm, farm/harvest, farm/models, farm/resources, reports, reports/compute | the read page of slaughter facilities, farm, farm/harvest, farm/resources, reports, reports/compute |
 | operator_id | uuid | yes | suppliers (PROTECT) | SlaughterFacilityForm › Basic info | farm, farm/resources, reports/compute, sensors-ingest/src | the read page of slaughter facilities, farm, farm/resources, reports/compute |
 | address | varchar(255) |  |  | SlaughterFacilityForm › Location | farm, farm/resources | the read page of slaughter facilities, farm, farm/resources |
@@ -2090,7 +2090,7 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › species
 - **forms**: `SpeciesForm`
 - **constraints**: uq_species_code_live (unique: code); uq_species_scientific_name_live (unique: scientific_name); chk_species_scientific_name (check); chk_species_code (check); chk_species_official_code (check); chk_species_category (check); chk_species_status (check); chk_species_cleaner_fish_type (check); chk_species_withdrawal_temperature (check); chk_species_optimum_temperature (check); chk_species_max_weight_ratio (check); chk_species_water (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_rev.py` and 43 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_rev.py` and 44 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2110,16 +2110,16 @@ A species the farm grows or stocks, with its names, codes and the water it lives
 | official_code | varchar(3) |  |  | SpeciesForm › Regulatory | farm, farm/models, farm/resources, reports, reports/compute | the read page of species, farm, farm/resources, reports, reports/compute |
 | description | varchar(1000) |  |  | SpeciesForm › Basic info |  | the read page of species |
 | category | varchar(20) |  |  | SpeciesForm › Classification | farm, farm/resources, reports, reports/compute | the read page of species, farm, farm/resources, reports, reports/compute |
-| freshwater | boolean |  |  | SpeciesForm › Classification | given: XCK-3: stocking will ask whether the species lives in the unit’s water | the read page of species |
+| freshwater | boolean |  |  | SpeciesForm › Classification | farm/models | the read page of species |
 | brackish | boolean |  |  | SpeciesForm › Classification | given: XCK-3: stocking will ask whether the species lives in the unit’s water | the read page of species |
-| saltwater | boolean |  |  | SpeciesForm › Classification | given: XCK-3: stocking will ask whether the species lives in the unit’s water | the read page of species |
+| saltwater | boolean |  |  | SpeciesForm › Classification | farm/models | the read page of species |
 | family | varchar(100) |  |  | SpeciesForm › Classification | farm, farm/resources | the read page of species, farm, farm/resources |
 | status | varchar(20) |  |  | SpeciesForm › Status and notes | alarms, experiments, farm, farm/feeding, farm/models, farm/resources, farm/stock, farm/templatetags, farm/water, knowledge/models, knowledge/resources, reports | the read page of species, experiments, farm, farm/feeding, farm/resources, farm/stock, farm/templatetags, farm/water, knowledge/resources, reports |
 | cleaner_fish_type | varchar(20) |  |  | SpeciesForm › Regulatory | farm, farm/feeding, farm/management/commands, farm/models, farm/resources, farm/stock | the read page of species, farm, farm/feeding, farm/resources, farm/stock |
 | withdrawal_temperature_c | numeric(4, 1) | yes |  | SpeciesForm › Regulatory | farm, farm/models, farm/water | the read page of species, farm/water |
 | optimum_temperature_c | numeric(4, 1) | yes |  | SpeciesForm › Stocking | farm/feeding, farm/models | the read page of species, farm/feeding |
 | max_weight_ratio | numeric(6, 2) | yes |  | SpeciesForm › Stocking | farm, farm/resources, farm/stock | the read page of species, farm, farm/resources, farm/stock |
-| notes | varchar(2000) |  |  | SpeciesForm › Status and notes | experiments, farm/feeding, farm/handling, farm/harvest, farm/resources, reports/compute | the read page of species, farm/feeding, farm/handling, farm/harvest, farm/resources, reports/compute |
+| notes | varchar(2000) |  |  | SpeciesForm › Status and notes | experiments, farm/feeding, farm/handling, farm/harvest, farm/resources, farm/stock, reports/compute | the read page of species, farm/feeding, farm/handling, farm/harvest, farm/resources, farm/stock, reports/compute |
 
 <a id="farmstockmovement"></a>
 ### farm.StockMovement (`stock_movements`)
@@ -2129,7 +2129,7 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 - **create**: with StockOperation: farm.stock.views.stock_input (`/operations/units/new-batch/`); with StockOperation: farm.stock.views.record_operation (`/operations/units/<uuid:pk>/count/`, `/operations/units/<uuid:pk>/cull/`, `/operations/units/<uuid:pk>/delivery/`, `/operations/units/<uuid:pk>/escape/`, `/operations/units/<uuid:pk>/grading/`, `/operations/units/<uuid:pk>/harvest/`, `/operations/units/<uuid:pk>/mortality/`, `/operations/units/<uuid:pk>/transfer/`, `/operations/units/<uuid:pk>/weighing/`)
 - **edit**: none, by design: a ledger is never edited: a mistake is voided and recorded again
 - **delete**: with StockOperation: farm.stock.views.void_operation (`/operations/units/void/<uuid:pk>/`)
-- **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
+- **read**: farm.stock.views.production_units (`/operations/units/`); farm.stock.records.stock_records (`/operations/units/records/`); farm.harvest.views.harvests (`/operations/harvests/`)
 - **delete kind**: no soft-delete column: a row goes, or stays, with what owns it; **database viewer**: Facility › stock_movements
 - **forms**: `MortalityForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`
 - **constraints**: chk_stock_movements_kind (check); chk_stock_movements_sign (check); chk_stock_movements_weight_positive (check); chk_stock_movements_weight_required (check); chk_stock_movements_weight_inherited (check); chk_stock_movements_pair (check); chk_stock_movements_measured (check); chk_stock_movements_reason (check); chk_stock_movements_escape_removes (check); chk_stock_movements_size_class (check); chk_stock_movements_harvest_weighed (check); chk_stock_movements_weight_source (check); chk_stock_movements_sample (check); chk_stock_movements_status_before (check); uq_stock_movements_line (unique: operation, unit, batch, kind, pair)
@@ -2144,10 +2144,10 @@ A line of the stock ledger: fish of one batch into (+) or out of (−) one unit,
 | kind | varchar(12) |  |  | computed: the kind of operation the line is part of | farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports | farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports |
 | count_delta | integer |  |  | MortalityForm.count, CullForm.count, LegForm.count, OutputForm.count, HarvestForm.count, DeliveryForm.count, EscapeForm.count, CountCorrectionForm.count, InputLineForm.count | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/health, farm/resources, farm/stock, reports, reports/compute |
 | avg_weight_g | numeric(12, 4) | yes |  | WeighingForm, OutputForm | experiments, farm, farm/feeding, farm/harvest, farm/management/commands, farm/models, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/stock, monitoring/widgets, monitoring/widgets/next, reports, reports/compute |
-| measured_weight_kg | numeric(14, 3) | yes |  | MortalityForm, HarvestForm, DeliveryForm | experiments, farm, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute | experiments, farm, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute |
+| measured_weight_kg | numeric(14, 3) | yes |  | MortalityForm, HarvestForm, DeliveryForm | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute | experiments, farm/feeding, farm/harvest, farm/resources, farm/stock, reports/compute |
 | pair | smallint | yes |  | system: ties the out line and the in line of a transfer | farm/feeding, farm/stock | farm/feeding, farm/stock |
 | reason | varchar(20) |  |  | CullForm, TransferForm, CountCorrectionForm | farm/health, farm/models, farm/stock | farm/health, farm/stock |
-| size_class | varchar(30) |  |  | OutputForm | farm, farm/stock | farm, farm/stock |
+| size_class | varchar(30) |  |  | OutputForm | farm/stock | farm/stock |
 | sample_count | integer | yes |  | WeighingForm | experiments, farm/feeding, farm/harvest, farm/models, farm/stock | experiments, farm/feeding, farm/harvest, farm/stock |
 | sample_weight_kg | numeric(12, 4) | yes |  | WeighingForm | experiments, farm/feeding, farm/harvest, farm/models, farm/stock | experiments, farm/feeding, farm/harvest, farm/stock |
 | weight_source_id | uuid | yes | weight_sources (PROTECT) | WeighingForm | farm/resources, farm/stock | farm/resources, farm/stock |
@@ -2162,11 +2162,11 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 - **create**: farm.stock.views.stock_input (`/operations/units/new-batch/`); farm.stock.views.record_operation (`/operations/units/<uuid:pk>/count/`, `/operations/units/<uuid:pk>/cull/`, `/operations/units/<uuid:pk>/delivery/`, `/operations/units/<uuid:pk>/escape/`, `/operations/units/<uuid:pk>/grading/`, `/operations/units/<uuid:pk>/harvest/`, `/operations/units/<uuid:pk>/mortality/`, `/operations/units/<uuid:pk>/transfer/`, `/operations/units/<uuid:pk>/weighing/`)
 - **edit**: none, by design: a ledger is never edited: a mistake is voided and recorded again
 - **delete**: farm.stock.views.void_operation (`/operations/units/void/<uuid:pk>/`)
-- **read**: farm.stock.views.production_units (`/operations/units/`); farm.harvest.views.harvests (`/operations/harvests/`)
+- **read**: farm.stock.views.production_units (`/operations/units/`); farm.stock.records.stock_records (`/operations/units/records/`); farm.harvest.views.harvests (`/operations/harvests/`)
 - **delete kind**: soft delete through the delete plan; not restored: listed read-only in the admin: a voided record is entered again on its page, where the checks run; **database viewer**: Facility › stock_operations
 - **forms**: `MortalityForm`, `CullForm`, `WeighingForm`, `TransferForm`, `LegForm`, `GradingForm`, `OutputForm`, `HarvestForm`, `DeliveryForm`, `EscapeForm`, `CountCorrectionForm`, `InputLineForm`, `StockVoidForm`
-- **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_listed_disease_ack (check); chk_stock_operations_mattilsynet_permission (check); chk_stock_operations_health_event (check); chk_stock_operations_place (check)
-- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 55 more
+- **constraints**: chk_stock_operations_kind (check); chk_stock_operations_void_reason (check); chk_stock_operations_ack_on_arrival (check); chk_stock_operations_size_mix_ack_on_arrival (check); chk_stock_operations_water_type_ack_on_placing (check); chk_stock_operations_listed_disease_ack (check); chk_stock_operations_mattilsynet_permission (check); chk_stock_operations_health_event (check); chk_stock_operations_place (check)
+- **tests that mention it**: `core/tests_data_access.py`, `core/tests_entry_key.py`, `core/tests_newlook_reads.py` and 57 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2182,10 +2182,11 @@ One thing a person did to the stock (a stocking, a mortality, a weighing), the u
 | kind | varchar(12) |  |  | computed: which dialog was used: stocking, mortality, cull, weighing, transfer, grading, harvest, delivery, escape or count correction | experiments, farm, farm/models, farm/stock, inventory, reports/compute | experiments, farm/stock, inventory, reports/compute |
 | date | date |  |  | MortalityForm, CullForm, WeighingForm, TransferForm, GradingForm, HarvestForm, DeliveryForm, EscapeForm, CountCorrectionForm | experiments, farm/harvest, farm/health, farm/management/commands, farm/models, farm/stock, farm/water, inventory, reports, reports/compute | experiments, farm/harvest, farm/health, farm/stock, farm/water, inventory, reports, reports/compute |
 | notes | varchar(2000) |  |  | MortalityForm, CullForm, WeighingForm, TransferForm, GradingForm, HarvestForm, DeliveryForm, EscapeForm | farm, farm/harvest, farm/stock, inventory, reports/compute | farm, farm/harvest, farm/stock, inventory, reports/compute |
-| over_capacity_ack | boolean |  |  | TransferForm, GradingForm, CountCorrectionForm, StockVoidForm | farm/stock | given: XCK-7: the page Warnings gone past will show it |
-| size_mix_ack | boolean |  |  | TransferForm, GradingForm, CountCorrectionForm, StockVoidForm | farm/stock | given: XCK-7: the page Warnings gone past will show it |
-| listed_disease_ack | boolean |  |  | TransferForm, GradingForm, HarvestForm, DeliveryForm | farm, farm/harvest | farm, farm/harvest |
-| mattilsynet_permission | varchar(200) |  |  | TransferForm, GradingForm, HarvestForm, DeliveryForm | farm, farm/harvest, farm/stock | farm, farm/harvest |
+| over_capacity_ack | boolean |  |  | TransferForm, GradingForm, CountCorrectionForm, StockVoidForm | farm/stock | farm/stock |
+| size_mix_ack | boolean |  |  | TransferForm, GradingForm, CountCorrectionForm, StockVoidForm | farm/stock | farm/stock |
+| water_type_ack | boolean |  |  | TransferForm, GradingForm | farm/stock | farm/stock |
+| listed_disease_ack | boolean |  |  | TransferForm, GradingForm, HarvestForm, DeliveryForm | farm, farm/harvest, farm/stock | farm, farm/harvest, farm/stock |
+| mattilsynet_permission | varchar(200) |  |  | TransferForm, GradingForm, HarvestForm, DeliveryForm | farm, farm/harvest, farm/stock | farm, farm/harvest, farm/stock |
 | health_event_id | uuid | yes | health_events (PROTECT) | MortalityForm, CullForm | farm/health, farm/stock, reports/compute | farm/health, farm/stock, reports/compute |
 | void_reason | varchar(500) |  |  | StockVoidForm.reason | farm, farm/harvest, farm/stock, inventory | farm, farm/harvest, farm/stock, inventory |
 | replaces_id | uuid | yes | stock_operations (PROTECT) | system: not editable: set by the code | farm/stock, inventory | farm/stock |
@@ -2259,8 +2260,8 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| name | varchar(200) |  |  | SupplierForm › Basic info | crud, farm, farm/harvest, farm/health, farm/models, farm/resources, inventory | the read page of suppliers, crud, farm, farm/harvest, farm/health, farm/resources, inventory |
-| code | varchar(20) |  |  | SupplierForm › Basic info | farm, farm/models, farm/resources, inventory | the read page of suppliers, farm, farm/resources, inventory |
+| name | varchar(200) |  |  | SupplierForm › Basic info | crud, farm, farm/harvest, farm/health, farm/models, farm/resources, farm/stock, inventory | the read page of suppliers, crud, farm, farm/harvest, farm/health, farm/resources, farm/stock, inventory |
+| code | varchar(20) |  |  | SupplierForm › Basic info | farm, farm/models, farm/resources, farm/stock, inventory | the read page of suppliers, farm, farm/resources, farm/stock, inventory |
 | organisation_number | varchar(50) |  |  | SupplierForm › Basic info | farm, farm/models, farm/resources, reports/compute | the read page of suppliers, farm, farm/resources, reports/compute |
 | supplies | text[] |  |  | SupplierForm › Basic info | farm/models, farm/resources, inventory | the read page of suppliers, farm/resources, inventory |
 | status | varchar(20) |  |  | SupplierForm › Basic info | farm, farm/models, farm/resources, inventory | the read page of suppliers, farm, farm/resources |
@@ -2274,7 +2275,7 @@ A company the farm buys from: what it supplies (goods, live fish, services), how
 | country | varchar(100) |  |  | SupplierForm › Address | farm, farm/models, farm/resources | the read page of suppliers, farm, farm/resources |
 | payment_terms | varchar(100) |  |  | SupplierForm › Terms and notes |  | the read page of suppliers |
 | lead_time_days | smallint |  |  | SupplierForm › Terms and notes | farm/models | the read page of suppliers |
-| notes | varchar(2000) |  |  | SupplierForm › Terms and notes | farm/resources | the read page of suppliers, farm/resources |
+| notes | varchar(2000) |  |  | SupplierForm › Terms and notes | farm/resources, farm/stock | the read page of suppliers, farm/resources, farm/stock |
 
 <a id="farmsystem"></a>
 ### farm.System (`systems`)
@@ -2288,7 +2289,7 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › systems
 - **forms**: `SystemForm`
 - **constraints**: uq_systems_site_code_live (unique: site, code); chk_systems_total_volume (check); chk_systems_max_biomass (check); chk_systems_water_flow (check); chk_systems_not_its_own_parent (check)
-- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_deletepayload.py` and 67 more
+- **tests that mention it**: `core/test_languages.py`, `core/test_world.py`, `core/tests_deletepayload.py` and 69 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2301,17 +2302,17 @@ A production system of a site: a RAS, a pond, a cage line, a hatchery.
 | is_deleted | boolean |  |  | system: author, time, version or delete mark |  |  |
 | deleted_at | timestamp with time zone | yes |  | system: author, time, version or delete mark |  |  |
 | deleted_by_id | integer | yes | auth_user (SET_NULL) | system: author, time, version or delete mark |  |  |
-| site_id | uuid |  | sites (CASCADE) | SystemForm › Details | alarms, experiments, farm, farm/models, farm/resources, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/water, monitoring, sensors, tasks |
-| production_department_id | uuid | yes | production_departments (SET_NULL) | SystemForm › Details | alarms, experiments, farm, farm/models, farm/resources, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/water, monitoring, sensors, tasks |
-| parent_id | uuid | yes | systems (CASCADE) | SystemForm › Details | config, experiments, farm, farm/models, farm/resources, farm/water | the read page of systems, config, farm, farm/resources, farm/water |
-| name | varchar(100) |  |  | SystemForm › Details | alarms, crud, experiments, farm, farm/feeding, farm/models, farm/resources, farm/water, hr, hr/resources, monitoring, sensors, tasks | the read page of systems, crud, experiments, farm, farm/feeding, farm/resources, farm/water, hr, hr/resources, monitoring, sensors, tasks |
-| code | varchar(20) |  |  | SystemForm › Details | alarms, experiments, farm, farm/models, farm/resources, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/water, monitoring, sensors, tasks |
+| site_id | uuid |  | sites (CASCADE) | SystemForm › Details | alarms, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks |
+| production_department_id | uuid | yes | production_departments (SET_NULL) | SystemForm › Details | alarms, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks |
+| parent_id | uuid | yes | systems (CASCADE) | SystemForm › Details | config, experiments, farm, farm/models, farm/resources, farm/stock, farm/water | the read page of systems, config, farm, farm/resources, farm/stock, farm/water |
+| name | varchar(100) |  |  | SystemForm › Details | alarms, crud, experiments, farm, farm/feeding, farm/models, farm/resources, farm/stock, farm/water, hr, hr/resources, monitoring, sensors, tasks | the read page of systems, crud, experiments, farm, farm/feeding, farm/resources, farm/water, hr, hr/resources, monitoring, sensors, tasks |
+| code | varchar(20) |  |  | SystemForm › Details | alarms, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks | the read page of systems, experiments, farm, farm/resources, farm/stock, farm/water, monitoring, sensors, tasks |
 | type | varchar(20) |  |  | SystemForm › Details | farm, farm/models, farm/resources, monitoring, monitoring/cards | the read page of systems, farm, farm/resources, monitoring, monitoring/cards |
 | water_flow | varchar(20) |  |  | SystemForm › Details | farm, farm/models, farm/resources | the read page of systems, farm, farm/resources |
-| status | varchar(20) |  |  | SystemForm › Details | alarms, config, experiments, farm, farm/models, farm/resources, farm/water, sensors, tasks | the read page of systems, config, experiments, farm, farm/resources, farm/water, sensors |
+| status | varchar(20) |  |  | SystemForm › Details | alarms, config, experiments, farm, farm/models, farm/resources, farm/stock, farm/water, sensors, tasks | the read page of systems, config, experiments, farm, farm/resources, farm/water, sensors |
 | description | varchar(1000) |  |  | SystemForm › Details | farm/resources | the read page of systems, farm/resources |
 | total_volume_m3 | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources | the read page of systems, farm, farm/resources |
-| max_biomass_kg | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources | the read page of systems, farm, farm/resources |
+| max_biomass_kg | numeric(12, 2) | yes |  | SystemForm › Details | farm, farm/resources, farm/stock | the read page of systems, farm, farm/resources, farm/stock |
 
 <a id="farmtank"></a>
 ### farm.Tank (`tanks`)
@@ -2325,7 +2326,7 @@ A unit fish are held in: a tank, a pond or a cage.
 - **delete kind**: soft delete through the delete plan; restored in the admin; **database viewer**: Facility › tanks
 - **forms**: `TankForm`
 - **constraints**: uq_tanks_code_live (unique: code); uq_tanks_regulatory_unit_id_live (unique: production_department, regulatory_unit_id); chk_tanks_kind (check); chk_tanks_status (check); chk_tanks_water_type (check); chk_tanks_water_origin (check); chk_tanks_shape_by_kind (check); chk_tanks_material_by_kind (check); chk_tanks_pond_type_by_kind (check); chk_tanks_liner_type_by_kind (check); chk_tanks_water_source_by_kind (check); chk_tanks_cage_type_by_kind (check); chk_tanks_frame_type_by_kind (check); chk_tanks_net_material_by_kind (check); chk_tanks_tank_required (check); chk_tanks_pond_required (check); chk_tanks_cage_required (check); chk_tanks_diameter_by_shape (check); chk_tanks_length_by_shape (check); chk_tanks_stated_volume_m3_by_shape (check); chk_tanks_width_by_shape (check); chk_tanks_square_sides (check); chk_tanks_long_side_first (check); chk_tanks_water_depth (check); chk_tanks_max_depth (check); chk_tanks_liner_by_pond_type (check); chk_tanks_liner_thickness (check); chk_tanks_submersion (check); chk_tanks_diameter_range (check); chk_tanks_length_range (check); chk_tanks_width_range (check); chk_tanks_stated_volume_m3_range (check); chk_tanks_depth_range (check); chk_tanks_surface_area_m2_range (check); chk_tanks_max_depth_range (check); chk_tanks_mesh_size_mm_range (check); chk_tanks_max_submersion_depth_range (check); chk_tanks_max_density_kg_m3_range (check)
-- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 131 more
+- **tests that mention it**: `core/test_database.py`, `core/test_languages.py`, `core/test_lean_endpoints.py` and 133 more
 
 | Column | Type | Null | Link (on delete) | On a form / why not | Read by | Shown at |
 |---|---|---|---|---|---|---|
@@ -2346,7 +2347,7 @@ A unit fish are held in: a tank, a pond or a cage.
 | status | varchar(20) |  |  | TankForm › General | alarms, config, experiments, farm, farm/feeding, farm/health, farm/models, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, sensors, tasks | the read page of units, alarms, config, experiments, farm, farm/feeding, farm/resources, farm/stock, farm/water, inventory, monitoring, reports, sensors |
 | status_changed_at | timestamp with time zone | yes |  | system: not editable: set by the code | farm | the read page of units, farm |
 | status_reason | varchar(500) |  |  | TankForm › General | farm/models, farm/stock | the read page of units |
-| water_type | varchar(20) |  |  | TankForm › General | alarms, farm, farm/resources, farm/water, monitoring, monitoring/cards | the read page of units, farm, farm/resources, farm/water, monitoring, monitoring/cards |
+| water_type | varchar(20) |  |  | TankForm › General | alarms, farm, farm/resources, farm/stock, farm/water, monitoring, monitoring/cards | the read page of units, farm, farm/resources, farm/water, monitoring, monitoring/cards |
 | water_origin | varchar(12) |  |  | TankForm › General | farm/water | the read page of units, farm/water |
 | regulatory_unit_id | varchar(50) |  |  | TankForm › General | farm, farm/models, farm/resources, reports/compute | the read page of units, farm, farm/resources, reports/compute |
 | shape | varchar(20) |  |  | TankForm | farm/models | the read page of units |
@@ -2374,7 +2375,7 @@ A unit fish are held in: a tank, a pond or a cage.
 | max_biomass_kg | numeric(14, 2) |  |  | system: not editable: set by the code | farm, farm/management/commands, farm/resources, farm/stock, monitoring, reports/compute | the read page of units, farm, farm/resources, farm/stock, monitoring, reports/compute |
 | installation_date | date | yes |  | TankForm › Details | given: XCK-13: shown on the read page; the unit’s form will say that it is information only | the read page of units |
 | description | varchar(1000) |  |  | TankForm › Details | farm/resources | the read page of units, farm/resources |
-| notes | varchar(2000) |  |  | TankForm › Details | experiments, farm/feeding, farm/health, farm/management/commands, farm/resources, monitoring, sensors | the read page of units, farm/feeding, farm/resources, monitoring, sensors |
+| notes | varchar(2000) |  |  | TankForm › Details | experiments, farm/feeding, farm/health, farm/management/commands, farm/resources, farm/stock, monitoring, sensors | the read page of units, farm/feeding, farm/resources, farm/stock, monitoring, sensors |
 
 <a id="farmtemperatureprofileassignment"></a>
 ### farm.TemperatureProfileAssignment (`temperature_profile_assignments`)
@@ -3306,7 +3307,7 @@ One thing a person did in the store, the unit of void and of the activity log: a
 | legacy | boolean |  |  | system: not editable: set by the code | inventory | inventory |
 | placed_by | timestamp with time zone | yes |  | system: not editable: set by the code | inventory | inventory |
 | entered | bigint |  |  | system: not editable: set by the code | farm/water, inventory | farm/water, inventory |
-| replaces_id | uuid | yes | inventory_operations (PROTECT) | system: not editable: set by the code | farm/stock, inventory | inventory |
+| replaces_id | uuid | yes | inventory_operations (PROTECT) | system: not editable: set by the code | farm/stock, inventory | farm/stock, inventory |
 | supplier_ack | boolean |  |  | ReceiptForm | inventory | elsewhere: the movement says what was accepted (InventoryOperation.accepted) |
 | expired_ack | boolean |  |  | ReceiptForm | inventory | elsewhere: the movement says what was accepted (InventoryOperation.accepted) |
 | no_lot_ack | boolean |  |  | ReceiptForm | inventory | elsewhere: the movement says what was accepted (InventoryOperation.accepted) |
@@ -3866,7 +3867,7 @@ A person's record that an annual duty outside this system was done for a site an
 | year | smallint |  |  | system: the year the link names | reports | reports |
 | done_on | date |  |  | DutyDoneForm | reports | reports |
 | reference | varchar(200) |  |  | DutyDoneForm | reports | reports |
-| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, reports | farm, reports |
+| recorded_by_id | integer | yes | auth_user (SET_NULL) | system: the person who recorded it | farm, farm/stock, reports | farm, farm/stock, reports |
 | recorded_at | timestamp with time zone |  |  | system: set when saved | machine: when it was recorded: the activity log says it with who |  |
 
 <a id="reportslosscategory"></a>
@@ -4117,7 +4118,7 @@ A report to an authority for a site (a slaughter facility for the planned slaugh
 | facility_id | uuid | yes | slaughter_facilities (PROTECT) | ReportForm › Report | reports, reports/compute | reports, reports/compute |
 | period_start | date | yes |  | ReportForm › Report | reports | reports |
 | health_event_id | uuid | yes | health_events (PROTECT) | ReportForm › Report | reports, reports/compute | reports, reports/compute |
-| escape_id | uuid | yes | escape_records (PROTECT) | ReportForm › Report | core, farm, farm/models, farm/stock, reports, reports/compute | core, farm, farm/stock, reports, reports/compute |
+| escape_id | uuid | yes | escape_records (PROTECT) | ReportForm › Report | core, farm/models, farm/stock, reports, reports/compute | core, farm/stock, reports, reports/compute |
 | occurred_on | date | yes |  | ReportForm › Report | reports, reports/compute | reports, reports/compute |
 | contact_name | varchar(255) |  |  | ReportForm › Contact person | reports, reports/compute | reports, reports/compute |
 | contact_email | varchar(255) |  |  | ReportForm › Contact person | reports, reports/compute | reports, reports/compute |

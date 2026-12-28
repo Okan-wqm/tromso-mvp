@@ -1444,6 +1444,10 @@ msgid "%(kilos)s of an expired lot"
 msgstr "%(kilos)s fra et utløpt parti"
 
 #, python-format
+msgid "%(kilos)s of max %(max)s"
+msgstr "%(kilos)s av maks. %(max)s"
+
+#, python-format
 msgid "%(kilos)s over the ration"
 msgstr "%(kilos)s over rasjonen"
 
@@ -3515,6 +3519,16 @@ msgstr "Et lengre skift uten pause lagres med en advarsel. Starter på 5 t 30 mi
 msgid "A lot of %(category)s needs its number and its expiry date."
 msgstr "Et parti %(category)s trenger nummer og utløpsdato."
 
+#, python-format
+msgid ""
+"A lot of %(count)s fish of %(batch)s was entered at %(grams)s g. The largest %(count)s of "
+"%(book)s fish that average %(mean)s g would average %(most)s g at most, where weights spread by "
+"%(limit)s %%. Check the weight and the number of fish of that lot."
+msgstr ""
+"Et parti på %(count)s fisk av %(batch)s ble registrert med %(grams)s g. De %(count)s største av "
+"%(book)s fisk med snitt %(mean)s g ville hatt et snitt på høyst %(most)s g når vektene sprer seg "
+"med %(limit)s %%. Kontroller vekten og antallet fisk i partiet."
+
 msgid "A measured temperature gives the ration for (hours)"
 msgstr "En målt temperatur gir rasjonen i (timer)"
 
@@ -4141,6 +4155,13 @@ msgstr ""
 msgid "A system stays on the site it was created on."
 msgstr "Et system blir værende på lokaliteten det ble opprettet på."
 
+msgid ""
+"A system would be over its max biomass, with fish in confidential work that is not shared with "
+"you. Tick the box below to go on anyway."
+msgstr ""
+"Et system ville komme over sin maksimale biomasse, med fisk i konfidensielt arbeid som ikke er "
+"delt med deg. Kryss av i boksen under for å gå videre likevel."
+
 #, python-format
 msgid "A table has at most %(count)d temperature columns."
 msgstr "En tabell har høyst %(count)d temperaturkolonner."
@@ -4471,12 +4492,18 @@ msgstr "Over"
 msgid "Above 0: every water would be critical, and the chart cannot draw a border at 0."
 msgstr "Over 0: alt vann ville vært kritisk, og diagrammet kan ikke tegne en grense ved 0."
 
+msgid "Above its max"
+msgstr "Over maks."
+
 msgid ""
 "Above or below: the value must have been past the threshold for this whole time. No fresh value: "
 "this long past the channel’s freshness. A rate: the change over this time."
 msgstr ""
 "Over eller under: verdien må ha vært forbi terskelen i hele dette tidsrommet. Ingen fersk verdi: "
 "så lenge forbi kanalens ferskhet. En endringsrate: endringen over dette tidsrommet."
+
+msgid "Above the max density or the system’s max biomass, accepted"
+msgstr "Over maks. tetthet eller systemets maks. biomasse, godtatt"
 
 msgid "Above the max density, accepted"
 msgstr "Over maks. tetthet, godtatt"
@@ -4998,6 +5025,13 @@ msgstr "Alle arter"
 msgid "All statuses"
 msgstr "Alle statuser"
 
+#, python-format
+msgid "All stock records of %(unit)s"
+msgstr "Alle beholdningsregistreringer for %(unit)s"
+
+msgid "All strains"
+msgstr "Alle stammer"
+
 msgid "All suppliers"
 msgstr "Alle leverandører"
 
@@ -5217,6 +5251,10 @@ msgstr "Et rømmingsvarsel gjelder en rømming, ingen annen rapport gjør det."
 
 msgid "An estimate from the database’s statistics"
 msgstr "Et anslag fra databasens statistikk"
+
+#, python-format
+msgid "An estimated %(kilos)s of max %(max)s"
+msgstr "Anslått %(kilos)s av maks. %(max)s"
 
 msgid "An event is closed on or after its date."
 msgstr "En hendelse avsluttes på eller etter datoen sin."
@@ -8283,6 +8321,9 @@ msgstr "Last ned de tegnede verdiene (CSV)"
 msgid "Download the raw data (CSV)"
 msgstr "Last ned rådataene (CSV)"
 
+msgid "Download the records (CSV)"
+msgstr "Last ned registreringene (CSV)"
+
 #, python-format
 msgid "Download the rows below as CSV, up to %(limit)s rows"
 msgstr "Last ned radene nedenfor som CSV, opptil %(limit)s rader"
@@ -8989,6 +9030,9 @@ msgstr ""
 "Hver linje er planen framover fra dagens estimat, etter protokollen og temperaturprofilen som "
 "gjelder for gruppen i den enheten; uten en, enhetens målte temperatur, holdt; uten noen av dem, "
 "artens optimum eller standardtemperaturen for rasjoner (hver enhets kort sier hvilken)."
+
+msgid "Every line of these records is in the file."
+msgstr "Hver linje i disse registreringene er med i filen."
 
 #, python-format
 msgid "Every month on day %(day)d"
@@ -9731,6 +9775,9 @@ msgstr "Det er fisk i den, så målene kan ikke endres: flytt eller høst fisken
 #, python-format
 msgid "Fish are in the unit, so it cannot be %(status)s: move or harvest them first."
 msgstr "Det er fisk i enheten, så den kan ikke være %(status)s: flytt eller høst fisken først."
+
+msgid "Fish are recorded from their unit on Production units."
+msgstr "Fisk registreres fra enheten sin på Produksjonsenheter."
 
 msgid "Fish arriving"
 msgstr "Fisk som kommer"
@@ -13754,6 +13801,9 @@ msgstr "Ingen grense"
 msgid "No limit for these fish, so no border is drawn: %(limits)s."
 msgstr "Ingen grense for denne fisken, så ingen grenselinje er tegnet: %(limits)s."
 
+msgid "No limit set"
+msgstr "Ingen grense satt"
+
 msgid "No lines yet. Use “Add line” to add one."
 msgstr "Ingen linjer ennå. Bruk «Legg til linje» for å legge til en."
 
@@ -13931,6 +13981,12 @@ msgstr ""
 
 msgid "No species yet. Use “Add species” to add a row."
 msgstr "Ingen arter ennå. Bruk «Legg til art» for å legge til en rad."
+
+msgid "No stock record matches these filters."
+msgstr "Ingen beholdningsregistrering passer til disse filtrene."
+
+msgid "No stock record yet."
+msgstr "Ingen beholdningsregistreringer ennå."
 
 msgid "No suspicion. Use “Add suspicion” to add a row."
 msgstr "Ingen mistanke. Bruk «Legg til mistanke» for å legge til en rad."
@@ -14401,6 +14457,9 @@ msgstr "Ikke satt opp for rapporter"
 #, python-format
 msgid "Not shown: %(why)s."
 msgstr "Ikke vist: %(why)s."
+
+msgid "Not shown: a unit of it is in confidential work"
+msgstr "Vises ikke: en av enhetene er i konfidensielt arbeid"
 
 msgid "Not started yet"
 msgstr "Ikke begynt ennå"
@@ -16312,6 +16371,9 @@ msgstr "Push: mobilappen. Ingenting sendes før push-transporten er koblet til."
 
 msgid "Put batches of different sizes together"
 msgstr "Sett sammen grupper av ulik størrelse"
+
+msgid "Put the fish in this water"
+msgstr "Sett fisken i dette vannet"
 
 msgid "QoS 0 messages dropped on a full queue"
 msgstr "QoS 0-meldinger forkastet fordi køen var full"
@@ -18511,8 +18573,8 @@ msgstr "Fortsatt åpen etter slumringen (åpnet %(opened)s): %(summary)s"
 msgid "Stock"
 msgstr "Beholdning"
 
-msgid "Stock above the max density"
-msgstr "Sett ut over maks. tetthet"
+msgid "Stock above the max density or biomass"
+msgstr "Sett ut over maks. tetthet eller biomasse"
 
 msgid "Stock another batch"
 msgstr "Sett ut en fiskegruppe til"
@@ -18532,6 +18594,9 @@ msgstr "Beholdningslinjer"
 
 msgid "Stock operation"
 msgstr "Beholdningsoperasjon"
+
+msgid "Stock records"
+msgstr "Beholdningsregistreringer"
 
 #, python-format
 msgid "Stock records at %(clock)s"
@@ -18764,6 +18829,26 @@ msgid ""
 msgstr ""
 "Systemet %(system)s har kar fra ulike grupper (%(groups)s): vannet, og en behandling i det, deles"
 " mellom dem."
+
+#, python-format
+msgid ""
+"System %(system)s would hold %(kilos)s kg on %(date)s, above its max biomass of %(max)s kg. Tick "
+"the box below to go on anyway."
+msgstr ""
+"System %(system)s ville holdt %(kilos)s kg den %(date)s, over sin maksimale biomasse på %(max)s "
+"kg. Kryss av i boksen under for å gå videre likevel."
+
+#, python-format
+msgid ""
+"System %(system)s would hold an estimated %(kilos)s kg on %(date)s, above its max biomass of "
+"%(max)s kg. Tick the box below to go on anyway."
+msgstr ""
+"System %(system)s ville holdt anslagsvis %(kilos)s kg den %(date)s, over sin maksimale biomasse "
+"på %(max)s kg. Kryss av i boksen under for å gå videre likevel."
+
+#, python-format
+msgid "System %(system)s: %(said)s"
+msgstr "System %(system)s: %(said)s"
 
 msgid "System (its loop)"
 msgstr "System (kretsløpet)"
@@ -20626,6 +20711,13 @@ msgstr ""
 "Den alminnelige arbeidstiden for en type arbeid (uken, over hvor mange uker den "
 "gjennomsnittsberegnes, den lengste dagen), for dem som ikke har standarduken."
 
+msgid ""
+"The origin, the species, the stage and the stocking date are the stocking’s: to change one, void "
+"the stocking and stock the fish again. A change here is logged on the batch."
+msgstr ""
+"Opprinnelse, art, stadium og utsettsdato hører til utsettet: for å endre en av dem, annuller "
+"utsettet og sett ut fisken på nytt. En endring her logges på fiskegruppen."
+
 #, python-format
 msgid "The outlets of %(owner)s take %(total)s %% of its outflow, not 100 %%."
 msgstr "Utløpene på %(owner)s tar %(total)s %% av utstrømmen, ikke 100 %%."
@@ -21715,11 +21807,11 @@ msgstr ""
 "sortering."
 
 msgid ""
-"The unit will hold more fish than its max density allows. Tick it only when that is meant, e.g. "
-"for a few days before a split."
+"The unit will hold more fish than its max density allows, or its system more than its max "
+"biomass. Tick it only when that is meant, e.g. for a few days before a split."
 msgstr ""
-"Enheten vil ha mer fisk enn maks. tetthet tillater. Kryss bare av når det er meningen, f.eks. "
-"noen dager før en splitting."
+"Enheten vil holde mer fisk enn maks. tetthet tillater, eller systemet mer enn sin maks. biomasse."
+" Kryss av bare når det er meningen, f.eks. noen dager før en deling."
 
 #, python-format
 msgid "The units take %(placed)s fish, but %(count)s arrive: the split must add up."
@@ -21845,6 +21937,14 @@ msgid ""
 "The water limits judge a water value above or below: set them on the Water limits page, for the "
 "species."
 msgstr "Vanngrensene avgjør om en vannverdi er over eller under: sett dem på Vanngrenser-siden, for arten."
+
+#, python-format
+msgid ""
+"The water of %(unit)s is “%(water)s”, and %(species)s is not marked for it (Species: %(marked)s)."
+" Check the unit and the fish, or tick the box below to go on."
+msgstr ""
+"Vannet i %(unit)s er «%(water)s», og %(species)s er ikke merket for det (Arter: %(marked)s). "
+"Kontroller enheten og fisken, eller kryss av i boksen under for å gå videre."
 
 msgid ""
 "The water of the units it applies to. A row for a unit’s water type wins over the row for any "
@@ -22053,13 +22153,6 @@ msgid ""
 msgstr ""
 "Årsklassen rapportene oppgir, for eksempel 2026. Om det er klekkeåret eller året fisken kom i "
 "sjøen, er ikke bekreftet med myndighetene: oppgi det slik anlegget regner det."
-
-msgid ""
-"The year class and whether the fish are farmed or wild-caught are what the reports ask of a "
-"batch. A change is logged on the batch."
-msgstr ""
-"Årsklasse og om fisken er oppdrett eller villfanget er det rapportene spør om for en gruppe. En "
-"endring logges på gruppen."
 
 msgid "The year it was published."
 msgstr "Året det ble publisert."
@@ -22767,6 +22860,13 @@ msgstr "Kryss av bare når det er ment. Aktivitetsloggen merker det som kritisk.
 
 msgid "Tick it only when the amount is right, e.g. for fry that are fed more."
 msgstr "Kryss av bare når mengden er riktig, f.eks. for yngel som fôres mer."
+
+msgid ""
+"Tick it only when the unit and the fish are right. When the species does live in this water, mark"
+" it on Species, and it is not asked again."
+msgstr ""
+"Kryss av bare når enheten og fisken er riktige. Hvis arten lever i dette vannet, merk det under "
+"Arter, så blir det ikke spurt igjen."
 
 msgid "Tick it when an escape is suspected but not confirmed: the number is then an estimate."
 msgstr "Kryss av når en rømming er mistenkt, men ikke bekreftet: tallet er da et anslag."
@@ -23711,6 +23811,9 @@ msgstr "Vannprøver, rulles sidelengs"
 
 msgid "Water source"
 msgstr "Vannkilde"
+
+msgid "Water the species is not marked for, accepted"
+msgstr "Vann arten ikke er merket for, godtatt"
 
 msgid "Water treatment"
 msgstr "Vannbehandling"

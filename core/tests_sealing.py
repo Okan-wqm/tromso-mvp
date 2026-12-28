@@ -280,6 +280,10 @@ SYSTEM_CALLS = {
     'farm/stock/services.py:void': 'a void reads every line of its operation as stored: read as the person, the leg of a '
                                    'move into a trial’s tank escaped the guard and the stock check (REVIEW-1 of '
                                    'core-fixes-6a, M4)',
+    'farm/stock/services.py:_entered_again': 'the units of the voided operation entered again, as stored: the write guard\'s '
+                                             'input (refuse_withheld), refused before anything of it is said',
+    'farm/stock/services.py:_moved_back': 'the status a void gives a unit back is the one its last operation moved it from, '
+                                          'whoever voids: a fact of the unit, which the guard let the person write',
     'farm/stock/services.py:_validate': 'the stock check of a write: every feeding and health record that needs the '
                                         'fish protects them whoever writes; one the writer may not read is named '
                                         'without its unit or day (core-fixes-6 A1)',
@@ -509,6 +513,10 @@ SEALED_PAST_THE_SEAL = {
     'experiments/services.py:is_lead': 'whether a person is an experiment’s live lead: the lead’s own rule',
     'experiments/services.py:take_lead': 'the platform admin takes the lead of an experiment with none: its team as '
                                          'stored, written in one transaction',
+    'farm/stock/again.py:_entered_again': 'which voided operations are entered again already, one hidden from the person too: '
+                                          'the place is taken; only that no link is offered shows',
+    'farm/stock/services.py:_entered_again': 'whether the voided operation is entered again already, as stored (once, as the '
+                                             'column holds): the refusal says neither where nor by whom',
 }
 
 
@@ -634,7 +642,15 @@ SEALED_JOINS = {
     **_joins('farm/health/withdrawal.py:_harvest_lines', ('operation__delivery_record',
                                                           'operation__harvest_record__facility'),
              'the withdrawal\'s facts, read as the system (SYSTEM_CALLS): the harvests of every unit'),
-    **_joins('farm/stock/read.py:ledger', ('operation__opening_balance',),
+    **_joins('farm/stock/again.py:asked', ('delivery_record', 'escape_record', 'harvest_record', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('farm/stock/services.py:_entered_again', ('escape_record', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('farm/stock/unusual.py:_twice', ('movements__unit__in',),
+             f'an operation\'s lines, read as the person: {SAME_SEAL}'),
+    **_joins('farm/stock/views.py:void_operation', ('escape_record', 'opening_balance'),
+             f'an operation\'s own records, each sealed via its operation: {SAME_SEAL}'),
+    **_joins('farm/stock/read.py:ledger', ('operation__harvest_record__emptied', 'operation__opening_balance'),
              'the stock fold, read as the system (SYSTEM_CALLS)'),
     **_joins('farm/stock/views.py:_drawer', ('delivery_record', 'escape_record', 'harvest_record__facility',
                                              'harvest_record__transport', 'opening_balance'),

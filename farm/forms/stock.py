@@ -20,7 +20,7 @@ from ..models import Batch, HandlingPlanItem, HealthEvent, SlaughterFacility, Sp
 from ..models.handling import HandlingKind
 from ..models.harvest import NOT_FOR_FOOD, HarvestLossReason, HarvestPurpose, offered_facilities
 from ..models.stock import (
-    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, StockOperation, TransferReason,
+    PROVENANCE_OF_ORIGIN, CullReason, InputStage, MortalityCause, OperationKind, Origin, TransferReason,
     WeightSource, arrivals_from, arriving,
 )
 from ..models.supplier import SupplyCategory
@@ -112,7 +112,7 @@ class EnteredAgain:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['replaces'] = forms.ModelChoiceField(
-            queryset=StockOperation.all_objects.filter(is_deleted=True), required=False, widget=forms.HiddenInput)
+            queryset=stock_read.voided(), required=False, widget=forms.HiddenInput)
 
 
 def acknowledgement():

@@ -44,9 +44,9 @@ DAY = timedelta(days=1)
 PENDING = ContextVar('ledger_pending', default=frozenset())
 
 
-def _column(migration, path):
-    """The ledger's column at `path`, or nothing on a database `migration` has not run on (PENDING)."""
-    return F(path) if migration not in PENDING.get() else Value(None, output_field=IntegerField())
+def _column(migration, column):
+    """The ledger's `column`, or nothing on a database `migration` has not run on (PENDING)."""
+    return column if migration not in PENDING.get() else Value(None, output_field=IntegerField())
 
 
 def ledger(batch_ids, include_op=None):
@@ -58,9 +58,9 @@ def ledger(batch_ids, include_op=None):
     # of it is narrowed where it is shown (the units they may see, core.sealing).
     with sealing.system('the stock fold'):
         rows = list(StockMovement.objects.filter(live, batch_id__in=batch_ids).annotate(
-            opening=_column('opening_balances', 'operation__opening_balance'),
-            empties=_column('harvest_emptied', 'operation__harvest_record__emptied'),
-            place=_column('stock_entered_again', 'operation__place')).values_list(
+            opening=_column('opening_balances', F('operation__opening_balance')),
+            empties=_column('harvest_emptied', F('operation__harvest_record__emptied')),
+            place=_column('stock_entered_again', F('operation__place'))).values_list(
             'id', 'operation_id', 'operation__kind', 'operation__date', 'unit_id', 'batch_id', 'kind', 'count_delta',
             'avg_weight_g', 'pair', 'measured_weight_kg', 'reason', 'batch__species__cleaner_fish_type',
             'opening', 'batch__input_date', 'empties', 'place'))
@@ -75,7 +75,6 @@ def ledger(batch_ids, include_op=None):
                                       stocked_on if opening else None, bool(empties)))
         lines.append(Line(line_id, op, unit_id, batch_id, kind, delta, weight, pair, measured, reason, bool(cleaner)))
     return lines
-
 
 
 class Measured(NamedTuple):
@@ -776,6 +775,11 @@ class UnitStock:
 
     def days(self, today):
         return (today - self.since).days if self.since else None
+
+
+def voided():
+    """The voided operations the person may read: what a dialog can enter again (farm/stock/again.py)."""
+    return StockOperation.all_objects.filter(is_deleted=True)
 
 
 def operations_as_of(operation_ids, moment):

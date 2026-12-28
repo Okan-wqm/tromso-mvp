@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from ..models import Batch, HandlingPlanItem, StockOperation
 from ..models.stock import MovementKind, OperationKind
+from . import read
 
 
 def dialog_of(operation):
@@ -56,7 +57,7 @@ def asked(request, dialog, unit=None):
     """The voided operation `?replaces=` names, for its own dialog (of its own `unit`), not entered again yet, or None."""
     value = request.GET.get('replaces', '')
     try:
-        operation = (StockOperation.all_objects.filter(pk=value, is_deleted=True)
+        operation = (read.voided().filter(pk=value)
                      .select_related('harvest_record', 'escape_record', 'delivery_record', 'opening_balance').first())
     except (ValueError, ValidationError):           # no id at all
         return None

@@ -3,10 +3,12 @@
     Olsen, B. E., & Hansen, K. (2019). Carbon dioxide and growth of Atlantic salmon. Aquaculture, 512(3),
     45–67. https://doi.org/10.1016/j.aquaculture.2019.01.001
 
-and as a text cites it in passing: "Olsen & Hansen (2019)", "Olsen et al. (2019)".
+and as a text cites it in passing: "Olsen and Hansen (2019)", "Olsen et al. (2019)" ("&" stands only in the list and
+between brackets).
 
 Authors are the document's lines, family name first ("Olsen, Bjørn Erik"); a line without a comma (an
-organisation, "Mattilsynet") is cited as it is written. The venue (the journal) and its volume are in italics;
+organisation, "Mattilsynet") is cited as it is written, and so is one in quotation marks, without them: an organisation
+with a comma in its name (“Norwegian Ministry of Trade, Industry and Fisheries”). The venue (the journal) and its volume are in italics;
 a document without authors is cited by its title, one without a year with "n.d.". One builder serves the HTML
 of the pages and the plain text an agent will quote, so the two never differ.
 """
@@ -17,6 +19,13 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
 DOI_LINK = 'https://doi.org/'
+# The quotation marks an organisation's name is put in, the opening with its closing ones.
+QUOTED = re.compile(r'^(?:"(.+)"|[“”„](.+)[“”]|«(.+)»|»(.+)«|[‘’‚](.+)[‘’]|\'(.+)\')$')
+HYPHENS = '-\u2010\u2011'         # as typed or as a PDF has them: the plain one, the hyphen, the one that never breaks
+# Two page numbers with something between them ("12–13", "4, 7", "iv-vi"); "A-12" is one page, an appendix's.
+_NUMBER = r'(?:[0-9]+|[ivxlcdm]+)'
+RANGE = re.compile(rf'(?<=[0-9ivxlcdm])\s*[{HYPHENS}]\s*(?=[A-Za-z]{{0,2}}[0-9]|[ivxlcdm])')
+SEVERAL = re.compile(rf'(?<![A-Za-z]){_NUMBER}\s*(?:[{HYPHENS}\u2012-\u2014,;&]|\s(?:and|og|ve)\s)\s*[A-Za-z]{{0,2}}{_NUMBER}')
 APA_LISTED = 20     # APA 7 lists up to 20 authors; beyond that the first 19, an ellipsis and the last
 
 
@@ -25,18 +34,31 @@ def author_lines(text):
     return [line.strip() for line in (text or '').splitlines() if line.strip()]
 
 
+def organisation(line):
+    """The name of an organisation written in quotation marks, without them; None for any other line."""
+    found = QUOTED.match(line)
+    return next(name for name in found.groups() if name).strip() if found else None
+
+
+def names(text):
+    """The authors as they are cited, to tell whether two texts name the same ones: quotation marks change nobody."""
+    return [organisation(line) or line for line in author_lines(text)]
+
+
 def family_name(line):
-    return line.split(',', 1)[0].strip()
+    return organisation(line) or line.split(',', 1)[0].strip()
 
 
 def initials(given):
-    """'Bjørn Erik' as 'B. E.', 'Bjørn-Erik' as 'B.-E.', 'B.E.' as 'B. E.'."""
-    names = [name for name in re.split(r'[\s.]+', given) if name]
-    return ' '.join('-'.join(f'{part[0]}.' for part in name.split('-') if part) for name in names)
+    """'Bjørn Erik' as 'B. E.', 'Bjørn-Erik' and 'B.-E.' as 'B.-E.', 'B.E.' as 'B. E.'."""
+    parts = re.findall(rf'([{HYPHENS}]?)([^{HYPHENS}\s.]+)', given)
+    return ''.join(f'{"-" if hyphen else " "}{name[0]}.' for hyphen, name in parts).lstrip(' -')
 
 
 def apa_author(line):
     """'Olsen, Bjørn Erik' as 'Olsen, B. E.'; an organisation as written."""
+    if organisation(line):
+        return organisation(line)
     if ',' not in line:
         return line
     family, given = (part.strip() for part in line.split(',', 1))
@@ -55,15 +77,29 @@ def apa_authors(lines):
 
 
 def short_authors(lines):
-    """How a text names the authors in passing: 'Olsen', 'Olsen & Hansen', 'Olsen et al.'."""
+    """How a text names the authors in passing: 'Olsen', 'Olsen and Hansen', 'Olsen et al.'."""
     families = [family_name(line) for line in lines]
     if len(families) > 2:
         return _('%(first)s et al.') % {'first': families[0]}
-    return ' & '.join(families)
+    if len(families) == 2:
+        return _('%(first)s and %(second)s') % {'first': families[0], 'second': families[1]}
+    return ''.join(families)
 
 
 def year_of(document):
     return str(document.year) if document.year else _('n.d.')
+
+
+def dashed(pages):
+    """Page numbers with a dash between the first and the last: '45-67' as '45–67'."""
+    return RANGE.sub('–', pages)
+
+
+def pages(typed):
+    """The pages a text cites: 'p. 4', 'pp. 12–13', 'pp. 4, 7'."""
+    if SEVERAL.search(typed):
+        return _('pp. %(pages)s') % {'pages': dashed(typed)}
+    return _('p. %(page)s') % {'page': typed}
 
 
 def sentence(text):
@@ -99,7 +135,7 @@ def _build(document, text, italic, linked):
         volume = italic(document.volume) if document.volume else ''
         source.append(volume + (f'({text(document.issue)})' if document.issue else ''))
     if document.page_range:
-        source.append(text(document.page_range))
+        source.append(text(dashed(document.page_range)))
     parts = [head]
     if source:
         parts.append(', '.join(source) + '.')

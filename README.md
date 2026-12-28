@@ -5974,12 +5974,13 @@ fish, and it belongs to the organisation, so it sits in the **Company** panel, i
 **The Library** holds documents: articles, reports, books, guidelines, regulations. A document has its
 reference (title; authors, one per line, family name first, in their order; year; where it was published;
 volume, issue and pages; DOI and web address), its abstract, language, topics, species and optionally its
-PDF. The list (50 a page) shows each document with how a text cites it ("Olsen & Hansen (2019)"), its year,
+PDF. The list (50 a page) shows each document with how a text cites it ("Olsen and Hansen (2019)"), its year,
 topics, species, the PDF with its page count and whether its text was found, and how many knowledge entries
 cite it; filters by topic, species and year; a search over everything, PDFs included. The read page
 (`/knowledge/library/<id>/view/`, for everyone who may read the library) shows the full reference in APA 7 form
 (`knowledge/citation.py`: "Olsen, B. E., & Hansen, K. (2019). Title. *Aquaculture*, *512*(3), 45–67.
-https://doi.org/…"; a document without authors is cited by its title, one without a year with "n.d."), the
+https://doi.org/…"; a document without authors is cited by its title, one without a year with "n.d."; an
+organisation with a comma in its name is typed in quotation marks and cited as written, without them), the
 abstract and details, **Open the PDF** and **Download**, what reading its text gave, after a search the pages
 where the words are with their passages, and the knowledge entries taken from it with **Add knowledge from this
 document**. **Read the text, page by page** shows what was read from the PDF, 20 pages a screen.
@@ -6041,7 +6042,7 @@ The form shows the fields of the kind chosen (choosing another renders the form 
 empties the fields of the other kinds (`KnowledgeEntry.clean`). The database holds it whatever writes the row:
 one check per kind says that kind has what it needs and that the other kinds' fields are empty, a check keeps
 the kind in its list and the quote away from an observation. The list (50 a page) shows each statement with its
-source in a line ("Olsen & Hansen (2019), p. 4, 3.2 Results") and its status; filters by topic, species, kind of
+source in a line ("Olsen and Hansen (2019), p. 4, 3.2 Results", "pp. 12–13" for several pages) and its status; filters by topic, species, kind of
 source and status; the read page shows the statement, the source (the document's full reference, linked to it
 for people who may read the library) and the quote.
 

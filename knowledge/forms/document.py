@@ -53,7 +53,8 @@ class DocumentForm(TabbedForm):
         help_texts = {
             'title': _('As the document itself gives it.'),
             'authors': _('One author per line, in the order of the document, family name first: “Olsen, Bjørn '
-                         'Erik”. An organisation as it is named: “Mattilsynet”.'),
+                         'Erik”. An organisation as it is named: Mattilsynet; one with a comma in its name in quotation '
+                         'marks: “Ministry of Trade, Industry and Fisheries”.'),
             'year': _('The year it was published.'),
             'venue': _('The journal, book, conference, report series or publisher.'),
             'volume': _('The journal’s volume.'),

@@ -7,12 +7,13 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import Truncator
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext_lazy as _
 
 from core.fields import ChoiceArrayField
 from core.models import AuditedModel
 from farm.models.species import Species, SpeciesLinked
 
+from .. import citation
 from .common import Topic, search_vector, topic_labels
 from .document import Document
 
@@ -139,12 +140,16 @@ class KnowledgeEntry(SpeciesLinked, AuditedModel):
     def topic_labels(self):
         return topic_labels(self.topics)
 
+    def page_label(self):
+        """'p. 4', 'pp. 12–13'; '' without a page."""
+        return citation.pages(self.pages) if self.pages else ''
+
     def source_label(self):
         """The source in a line: 'Olsen et al. (2019), p. 4', the citation or address, 'Kari Nordmann, 3 Oct 2026'."""
         if self.source_kind == SourceKind.DOCUMENT and self.document_id:
             where = [self.document.short_citation()]
             if self.pages:
-                where.append(gettext('p. %(page)s') % {'page': self.pages})
+                where.append(self.page_label())
             if self.section:
                 where.append(self.section)
             return ', '.join(where)

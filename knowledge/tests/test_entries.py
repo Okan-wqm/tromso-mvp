@@ -67,7 +67,7 @@ class EntryRoundTripTests(EntryTestCase):
         # Read: listed with its source, its page shows the source and the review, the form is filled
         listing = self.client.get(reverse('knowledge:knowledgeentry_list'))
         self.assertEqual(list(listing.context['objects']), [entry])
-        self.assertContains(listing, 'Olsen &amp; Hansen (2019), p. 4, 3.2 Results')
+        self.assertContains(listing, 'Olsen and Hansen (2019), p. 4, 3.2 Results')
         detail = self.client.get(reverse('knowledge:knowledgeentry_detail', args=[entry.pk]))
         self.assertContains(detail, 'Above 15 mg/L, nephrocalcinosis was seen in all tanks.')
         self.assertContains(detail, 'Olsen, B., &amp; Hansen, K. (2019). Carbon dioxide and growth.')
@@ -214,7 +214,7 @@ class SourceRuleTests(EntryTestCase):
         form = self.client.get(reverse('knowledge:knowledgeentry_create')).context['form']
         self.assertEqual(list(form.fields['document'].queryset), [self.document])
         self.assertEqual(form.fields['document'].label_from_instance(self.document),
-                         'Olsen & Hansen (2019) · Carbon dioxide and growth')
+                         'Olsen and Hansen (2019) · Carbon dioxide and growth')
 
     def test_the_database_holds_exactly_one_source(self):
         cases = {

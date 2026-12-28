@@ -61,7 +61,7 @@
     {% for entry in entries %}
     <li>
       <a href="{% url 'knowledge:knowledgeentry_detail' entry.pk %}">{{ entry.statement }}</a>
-      <span class="row-sub">{% if entry.pages %}{% blocktrans with page=entry.pages %}p. {{ page }}{% endblocktrans %} · {% endif %}<span class="badge badge-{{ entry.status }}">{{ entry.get_status_display }}</span></span>
+      <span class="row-sub">{% if entry.pages %}{{ entry.page_label }} · {% endif %}<span class="badge badge-{{ entry.status }}">{{ entry.get_status_display }}</span></span>
     </li>
     {% endfor %}
   </ul>

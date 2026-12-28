@@ -130,7 +130,7 @@ Production workspace; Library and Knowledge entries under Knowledge in the Compa
 - **The search**: each word stemmed in English, Norwegian and Turkish and as written, each a prefix; every word must match the
   record (an entry: itself or the document it cites; a document: itself or one of its pages); ranked by where it matched
   (knowledge/search.py:1-24, 127-163).
-- **How a source reads**: "Test & Test (2027), p. 4, Test 2.1" (two authors joined by &, more as "et al.")
+- **How a source reads**: "Test and Test (2027), p. 4, Test 2.1" (two authors joined by "and", in the reference by "&"; more as "et al."; several pages as "pp. 12–13")
   (knowledge/models/entry.py:142-155; knowledge/citation.py:57-62, 76-80).
 
 ### How people are named
@@ -177,7 +177,7 @@ test.reader@example.com on the Users page first, so a page that named her by it 
 - **The library**: the reader 403. A document "Test notifiable diseases of salmonids": the year 2028 refused ("The year
   cannot be later than next year (in press)."), 2027 taken; its DOI stored as **10.1000/TEST.BKD**, its authors as "Test,
   A." and "Test, B."; no file.
-- **An entry** opened from the document (its source filled in): a draft, its source "**Test & Test (2027), p. 4, Test
+- **An entry** opened from the document (its source filled in): a draft, its source "**Test and Test (2027), p. 4, Test
   2.1**"; reviewed by the owner; its statement edited: a draft again, and said. The reader, given Knowledge entries: Edit
   (a role, Test librarian), reviews it: the list names its reviewer **test.reader**, her username, not Test Reader as
   Tasks and Messages do (12b-G2). Found by "kidneys"; listed "Added by test.owner"; the document's delete refused ("1

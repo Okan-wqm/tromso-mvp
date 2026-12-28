@@ -131,7 +131,7 @@ class RegistryTests(DatabaseViewerTestCase):
     def test_tables_come_from_the_models_of_the_listed_apps(self):
         expected = {model._meta.db_table
                     for label in ('farm', 'inventory', 'knowledge', 'messaging', 'reports', 'tasks', 'experiments',
-                                  'monitoring', 'hr', 'sensors', 'alarms', 'core', 'auth')
+                                  'monitoring', 'hr', 'sensors', 'alarms', 'seamap', 'core', 'auth')
                     for model in apps.get_app_config(label).get_models(include_auto_created=True)} - set(database.viewer().excluded)
         self.assertEqual(set(names()), expected)
         self.assertTrue({'sites', 'site_contacts', 'production_departments', 'audit_log', 'auth_user',
@@ -577,7 +577,7 @@ class StructureTests(DatabaseViewerTestCase):
                 self.assertEqual(found.type, {
                     'character varying': f'varchar({length})', 'numeric': f'numeric({precision},{scale})',
                     'timestamp with time zone': 'timestamptz', 'uuid': 'uuid', 'boolean': 'boolean', 'text': 'text',
-                    'integer': 'integer', 'jsonb': 'jsonb', 'date': 'date',
+                    'integer': 'integer', 'smallint': 'smallint', 'jsonb': 'jsonb', 'date': 'date',
                 }[data_type])
 
     def test_columns_are_matched_with_the_model(self):

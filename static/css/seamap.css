@@ -23,7 +23,7 @@
 .sea-water { margin: 0; padding: 0; list-style: none; }
 .sea-water > li { border-bottom: 1px solid var(--line-hair); }
 .sea-water-row {
-  display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); align-items: baseline; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: baseline; width: 100%;
   padding: var(--space-2) var(--space-4); border: 0; background: none; color: var(--text-1); font: inherit; text-align: left; cursor: pointer;
 }
 .sea-water-row:hover { background: var(--surface-sunken); }

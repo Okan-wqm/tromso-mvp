@@ -5,7 +5,8 @@ A cell is a unit or a system booked to a confidential piece of work for a range 
 experiment's placements and system bookings). A record on a cell, dated inside it, does not exist for someone the work's
 owner has not granted: no page, list, count, export, choice or search shows it. This module knows nothing of experiments:
 the provider that knows what a cell is and who is granted registers itself (experiments/sealing.py, `register_provider`),
-and each app declares how its models are sealed (`declare`, from its AppConfig.ready).
+and each app declares how its models are sealed (`declare_all` in its module `sealing`, called before anything reads one:
+`declare_every_app`).
 
 The rule is applied in one place, the managers: a model declared with a filtering seal gets `SealedMixin` on its managers
 (`objects` and `all_objects`), so every read through them is narrowed for the viewer of the moment. Django's base manager,
@@ -18,6 +19,7 @@ from `SealingMiddleware`; management commands (but runserver) and the test runne
 a few named reads that must count everything (a legal figure, a fold, the delete plan, the booking check) run inside
 `system(reason)`, and a test names every such call site."""
 import contextvars
+import functools
 from datetime import date
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -45,6 +47,11 @@ KEYED = ('farm.Tank', 'farm.System', 'farm.Batch', 'farm.SamplingPoint', 'farm.E
 
 class NoViewer(RuntimeError):
     """A sealed model was read with nobody looking: no request's viewer, no `as_viewer`, no `system(...)`."""
+
+
+class NotDeclared(RuntimeError):
+    """A model that reaches a unit, a system or another keyed record was read through its managers before its seal was
+    declared: the queryset would carry none for as long as it is kept (a form's choices are made once)."""
 
 
 class NoReach(RuntimeError):
@@ -623,8 +630,21 @@ class Seal:
 _registry = {}
 
 
+def declare_every_app():
+    """Declares every app's seals (its module `sealing`, `declare_all`), first of all in core's ready: a form's choices are
+    made when its module is imported, which an app's ready may do for any other (its tabs, its dialogs), and a queryset made
+    before its model's seal was declared carries none (SEC-5; `narrow` refuses it)."""
+    from importlib import import_module
+
+    from django.apps import apps
+    from django.utils.module_loading import module_has_submodule
+    for config in apps.get_app_configs():
+        if config.name != 'core' and module_has_submodule(config.module, 'sealing'):
+            import_module(f'{config.name}.sealing').declare_all()
+
+
 def declare(model, **options):
-    """Declares how `model` is sealed (from the app's AppConfig.ready)."""
+    """Declares how `model` is sealed (from its app's `declare_all`)."""
     seal = Seal(model, **options)
     if seal.mode == ROW and not (seal.unit or seal.system or seal.work is not None or seal.via or seal.any_of
                                  or seal.hidden_with):
@@ -667,10 +687,16 @@ def reaches_keyed(model, keyed=KEYED):
     return False
 
 
+@functools.cache
+def _needs_a_seal(model):
+    """Whether `model` must declare a seal (`undeclared`'s question of one model, asked by every read of one without)."""
+    return not model._meta.abstract and not model._meta.proxy and reaches_keyed(model)
+
+
 def undeclared(model_list):
     """The labels of the models that reach a keyed record and declare no seal."""
     return [model._meta.label for model in model_list
-            if not model._meta.abstract and not model._meta.proxy and reaches_keyed(model) and seal_of(model) is None]
+            if _needs_a_seal(model) and seal_of(model) is None]
 
 
 @checks.register()
@@ -681,7 +707,7 @@ def check_registry(app_configs=None, models=None, **kwargs):
     # Many-to-many tables Django makes on its own count too (a treatment's units: review T4, L8).
     model_list = models if models is not None else apps.get_models(include_auto_created=True)
     errors = [checks.Error(f'{label} reaches a unit, a system or another sealed record and declares no seal.',
-                           hint='Declare it with core.sealing.declare(...) in its app\'s ready(), or exempt it with a '
+                           hint='Declare it with core.sealing.declare(...) in its app\'s sealing.py, or exempt it with a '
                                 'reason.', id='core.E101')
               for label in undeclared(model_list)]
     for seal in registry():
@@ -1053,6 +1079,8 @@ def narrow(queryset, part=None):
     seal = seal_of(queryset.model)
     if seal is not None and seal.mode == ABOUT:
         return seal.rows(queryset)
+    if seal is None and _needs_a_seal(queryset.model):
+        raise NotDeclared(f'{queryset.model._meta.label} is read before its seal is declared (core.sealing.declare_every_app).')
     if seal is None or not seal.filters:
         return queryset
     if _building.get():

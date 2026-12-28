@@ -318,12 +318,16 @@ class Provider:
 
 
 def register():
-    """The provider, and the seals of the experiments' own records: the experiment itself is shown to anyone granted any
-    part of it; its design (factors, levels, groups, replicates) with the design; its placements and bookings with the
-    systems; its team and shares with the shell (the lead's page says who may read it)."""
-    from . import models as m
+    """What a sealed cell is and who is granted what, from this app's ready."""
     Provider.grant_tables = _grant_tables()
     sealing.register_provider(Provider)
+
+
+def declare_all():
+    """The seals of the experiments' own records: the experiment itself is shown to anyone granted any part of it; its
+    design (factors, levels, groups, replicates) with the design; its placements and bookings with the systems; its team
+    and shares with the shell (the lead's page says who may read it)."""
+    from . import models as m
     # Its own log entries hold its design (the factors, the hypothesis, the allocation) and its places (the tanks): shown
     # to whoever reads both (review L6), never on the shell alone.
     sealing.declare(m.Experiment, part=SHELL, cls=sealing.SCIENCE, work='', log_parts=('design', 'systems'))

@@ -5469,7 +5469,10 @@ past an Oslo site's midnight and let tanks go on a site west of UTC on the booki
 by a test on Kiritimati and Pago Pago, whose day differs from UTC's at every hour). The rule is applied in one
 place: every manager of a sealed model narrows its rows for the person looking, with what they are granted read inside
 the same SQL statement (no query of its own). Every model that reaches a unit, a system or another sealed record
-declares its seal in its app's `sealing.py`; a new one that does not fails the system check (`core.E101`, `core.E102`).
+declares its seal in its app's `sealing.py` (`declare_all`); a new one that does not fails the system check (`core.E101`,
+`core.E102`). All of them are declared first of all, before anything imports a form (`core.sealing.declare_every_app`, in
+core's `ready`): a form's choices are made once, when its module is imported, and 27 of 54 had been made without the seal
+(SEC-5). A read of such a model before its seal is declared raises `NotDeclared`.
 A few named reads see everything (`sealing.system(reason)`: the stock fold, the booking check, the delete plan, the
 oversee card, the preflight report) and every place that reads with SQL of its own is named with why
 (`core/tests_sealing.py`). Management commands but `runserver` read as the system; a read with nobody looking fails.

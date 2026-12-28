@@ -2,11 +2,15 @@
 point, a sensor channel or binding, a stock operation, a health event, a task, a report or an experiment, says how it is
 sealed (filtered by the cells, following its parent, or exempt with a written reason). A model added later with such a
 link and no declaration fails here and in the system check, so no new table can read past the seal."""
+from unittest import mock
+
 from django.apps import apps
 from django.db import models
+from django.forms import BaseForm
 from core.testing import is_test_module
 from django.test import SimpleTestCase, TestCase
 from django.test.utils import isolate_apps
+from django.urls import get_resolver
 
 from core import sealing
 from farm.models import Tank
@@ -53,6 +57,40 @@ class RegistryTests(SimpleTestCase):
                          ['core.Weighing', 'core.WeighingNote'])
         errors = sealing.check_registry(models=[Weighing])
         self.assertEqual([error.id for error in errors], ['core.E101'])
+
+
+class DeclaredInTimeTests(SimpleTestCase):
+    """SEC-5: a form's choices are made once, when its module is imported. Every app's seals are declared before anything
+    imports a form (core.sealing.declare_every_app, first in core's ready), and a read before that is refused."""
+
+    def test_a_model_read_before_its_seal_is_declared_is_refused(self):
+        late = {label: seal for label, seal in sealing._registry.items() if label != 'farm.Tank'}
+        with mock.patch.object(sealing, '_registry', late):
+            for manager in (Tank.objects, Tank.all_objects):
+                with self.assertRaisesMessage(sealing.NotDeclared, 'farm.Tank is read before its seal is declared'):
+                    manager.all()
+            apps.get_model('farm', 'Species').objects.all()              # no seal to wait for
+
+    def test_every_forms_choices_of_a_sealed_model_carry_the_seal(self):
+        get_resolver().url_patterns                                      # every page's module, and so its forms
+
+        def below(form):
+            for each in form.__subclasses__():
+                yield each
+                yield from below(each)
+
+        asked, bare = 0, []
+        for form in {*below(BaseForm)}:
+            for name, field in getattr(form, 'base_fields', {}).items():
+                rows = getattr(field, 'queryset', None)
+                seal = None if rows is None else sealing.seal_of(rows.model)
+                if seal is None or not seal.filters or rows.query.is_empty():
+                    continue
+                asked += 1
+                if 'HiddenRows' not in repr(rows.query.where):
+                    bare.append(f'{form.__module__}.{form.__name__}.{name}')
+        self.assertGreater(asked, 20)
+        self.assertEqual(sorted(bare), [])
 
 
 class ViewerTests(SimpleTestCase):

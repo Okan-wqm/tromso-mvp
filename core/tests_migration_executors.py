@@ -38,6 +38,7 @@ EXECUTED = {
     ('inventory', '0004_place_existing'): 'inventory/tests/test_migration_place.py',
     ('alarms', '0007_subjects_by_unit'): 'alarms/tests/test_migration_subjects.py',
     ('alarms', '0023_alarm_place'): 'alarms/tests/test_migration_place.py',
+    ('alarms', '0031_tell_again'): 'alarms/tests/test_migration_tell_again.py',
     ('sensors', '0008_alarm_acknowledgements_moved'): 'alarms/tests/test_migration.py',
     ('sensors', '0024_broker_user_once'): 'sensors/tests/test_broker_user_once.py',
 }

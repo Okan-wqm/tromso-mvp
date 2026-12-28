@@ -1,5 +1,6 @@
 {% extends "farm/stock_void.html" %}
-{% load i18n health %}
+{% load i18n health farm_words %}
 {% comment %} Voiding a treatment (farm.health.views.void_treatment): the stock's void dialog; the treatment stops counting,
    its withdrawal is lifted, and it stays in the history, struck through, with its reason.{% endcomment %}
-{% block entry %}{% include "farm/_treatment_void_entry.html" %}{% endblock %}
+{% block entry %}{% farm_words as fw %}{% include "farm/_treatment_void_entry.html" %}{% if again_url %}
+<p><a class="ui-btn" href="{{ again_url }}" data-modal>{{ fw.correct }}</a></p>{% endif %}{% endblock %}

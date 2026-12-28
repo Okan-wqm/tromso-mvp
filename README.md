@@ -4582,7 +4582,15 @@ batch is stored**: the batches treated are the ones the stock ledger has in its 
 day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
 "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
-farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record.
+farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record, and the program makes
+the two for the person (the owner's suggestions, C5; `treatments.replaces`, one new record for each voided one, the link stock
+operations and feedings have). **Correct**, in the Void dialog of a live treatment for whoever may record one too, opens Record treatment with what
+it says and asks what was wrong; saving voids it and records the new one in one write, so the withdrawal guard sees one change: the
+fish are held without a gap, and only what the correction itself does to a withdrawal is asked about. **Enter again**, on a voided one,
+opens the same dialog. A medicine off the list since, or an event closed since, can still be named by the correction of the treatment
+that named it. A floor that holds the replaced treatment's fish goes with it to the new one, with its day and its reason, and is
+lifted as before: a corrected number is no reason for an earlier end. A treatment that took medicine from the store is corrected once that issue is voided, as it is voided; the issue is
+then entered again for the new one (Storage › Movements).
 **Was it given as planned?** (the owner's suggestions, A8). The last day may be planned 28 days ahead, and a course stopped early
 kept its planned day when nobody thought of it. From the last day on (the site's clock), a course that was planned ahead when it was
 recorded waits: the list marks it "Given as planned?" and its Last day dialog asks. The planned day kept is the answer, however old
@@ -10161,7 +10169,7 @@ runs the server:
 | `/slaughter-facilities/` | Harvest and logistics › Slaughter facilities |
 | `/handling-rules/` | Reference data › Handling rules |
 | `/medicines/` | Reference data › Medicines |
-| `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
+| `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit, `?replaces=<id>` corrects one in its place), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
 | `/operations/health/events/` | Operations › Health events; `<id>/void/` voids one |
 | `/operations/health/lice/` | Operations › Sea-lice counts; `new/` records one (`?unit=<id>` chooses the unit), `<id>/void/` voids it |
 | `/operations/health/warnings/` | Operations › Warnings gone past: what somebody was warned of and went on with |

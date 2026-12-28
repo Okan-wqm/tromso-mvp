@@ -50,6 +50,7 @@
           {% if can_change and not event.is_deleted %}<a class="row-title" href="{% url 'farm:healthevent_edit' event.pk %}" data-modal>{{ event.get_kind_display }}</a>{% elif event.is_deleted %}<span class="row-title">{{ event.get_kind_display }}</span>{% else %}<a class="row-title" href="{% url 'farm:healthevent_detail' event.pk %}" data-modal>{{ event.get_kind_display }}</a>{% endif %}
           {% if event.diagnosis %}<span class="row-sub">{{ event.get_diagnosis_display }} · {{ event.get_confirmation_display }}{% with disease=event.disease %}{% if disease.local_name %} ({{ disease.local_name }}){% endif %} · {{ disease.listing_label }}{% endwith %}</span>{% endif %}
           {% if event.findings %}<span class="row-sub">{{ event.findings|truncatechars:120 }}</span>{% endif %}
+          {% if event.recommendations %}<span class="row-sub">{% blocktrans trimmed with text=event.recommendations|truncatechars:200 %}Recommendations: {{ text }}{% endblocktrans %}</span>{% endif %}
         </td>
         <td>{{ event.site.name }}<span class="row-sub">{% for unit in event.units.all %}{% if not forloop.first %}, {% endif %}{{ unit.code }}{% empty %}{{ fw.whole_site }}{% endfor %}</span></td>
         <td>{% for label in event.sign_labels %}{% if not forloop.first %}, {% endif %}{{ label }}{% empty %}—{% endfor %}</td>

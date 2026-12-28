@@ -4997,7 +4997,8 @@ record in confidential work not shared with the person is said to be that, not n
 
 **The unit's drawer** on Production units has a **Health** section: the withdrawal of each batch with why, the
 open health events that concern the unit (of its site, naming it or no unit: one rule, `farm.health.read.concerns` and
-`concerning`, which the mortality, cull and treatment choices read too), its treatments of the last 90 days, its latest lice count, and Record
+`concerning`, which the mortality, cull and treatment choices read too) with their findings and the vet's recommendations whole
+(XCK-5; the list's row says their start), its treatments of the last 90 days, its latest lice count, and Record
 treatment, Record sea-lice count and Record health event with the unit chosen.
 
 **Who may do what**: the areas Medicines (Production · Setup · Reference data: read, create, edit, delete),

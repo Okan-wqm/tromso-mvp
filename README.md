@@ -5865,8 +5865,10 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
 - Only the members of a conversation read and write it: to anyone else it does not exist (404 on every
   page and fragment, also for the platform admin, who is not a member of other people's conversations).
 - A channel's owners add people, remove members and make members owners or owners members; anyone leaves.
-  A channel with members keeps an owner: the last one cannot leave, be removed or step down while others
-  remain. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
+  A channel with members keeps an owner who can use Messages: the last one cannot leave, be removed or step down while
+  others remain. When none of its owners can use Messages any more (deactivated, or without the right), the member who has
+  been in it the longest and can manages it: the page says so, and their first change of the members makes them an owner,
+  logged. A channel its last member leaves is deleted with that membership at one moment (logged; its messages stay with
   it, and the admin's restore brings it back with that member), so its name is free again (F-110, cross review F5).
   Channel names are unique among live channels, whatever their case.
 - The same form sent again, because the network was cut before its answer came, writes its message once: the form carries
@@ -5876,7 +5878,8 @@ Times are on the company's clock (`COMPANY_TIME_ZONE`, the `company_clock` filte
   The author deletes a message: the row stays with who deleted it and when, and everyone sees "Message
   deleted", never the text again (in the conversation, the list, the polls).
 - Only people who may use Messages (an active account with the area's Read) are offered or accepted as the
-  other party or as members; they could never read what is written to them otherwise.
+  other party or as members; they could never read what is written to them otherwise. When the other party of a direct
+  conversation can no longer use Messages, the page says so above the compose box; what is written is kept.
 
 **Unread** for a participant: the messages of the conversation after their read pointer, written by someone
 else, not deleted. Opening a conversation (and each poll of it) moves the pointer to the last message it

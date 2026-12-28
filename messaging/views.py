@@ -73,6 +73,15 @@ def inbox(request):
     return render_page(request, _inbox_template(request), _context(**_list_context(request.user)))
 
 
+def _cannot_read(participant):
+    """The other person of a direct conversation when they can no longer use Messages, else None: said above the form, for
+    what is written now is not read."""
+    if participant.conversation.is_channel:
+        return None
+    other = read.other_party(participant)
+    return None if other.user_id is None or services.contacts().filter(pk=other.user_id).exists() else other
+
+
 @permission_required(USE, raise_exception=True)
 def conversation(request, pk, form=None):
     """A conversation the person is a member of, beside their list: its latest messages (or the ones before
@@ -93,7 +102,7 @@ def conversation(request, pk, form=None):
             {'before': shown[0].pk, **({'new': first_new} if above else {})}) if earlier else '',
         latest_url=conversation_url(pk) if not reading_latest else '',
         poll_url=f"{reverse('messaging:poll', args=[pk])}?{urlencode({'after': last_id})}" if reading_latest else '',
-        poll_messages=POLL_MESSAGES, form=form or MessageForm(),
+        poll_messages=POLL_MESSAGES, form=form or MessageForm(), unread_by=_cannot_read(participant),
         members=read.members(participant.conversation) if participant.conversation.is_channel else [],
         **_list_context(request.user, open_id=pk, reading_id=pk if reading_latest else None))
     if form is not None:
@@ -194,9 +203,9 @@ def _members_page(request, pk, form=None, error=None):
     channel = participant.conversation
     if not channel.is_channel:
         return redirect(conversation_url(pk))
-    owner = participant.is_owner
+    owner, taking_over = services.manages(participant), services.acting_owner(channel)
     context = _context(heading=_('Members of %(channel)s') % {'channel': channel.name}, conversation=channel,
-                       participant=participant, members=read.members(channel), is_owner=owner,
+                       participant=participant, members=read.members(channel), is_owner=owner, taking_over=taking_over,
                        form=(form or AddMembersForm(conversation=channel)) if owner else None, error=error,
                        back_url=conversation_url(pk))
     if form is not None or error is not None:

@@ -245,6 +245,19 @@ class ConversationPageTests(PageTestCase):
             written.append('Tank 5 too')
         self.assertEqual([message.body for message in Message.objects.order_by('pk')], written)
 
+    def test_a_person_who_can_no_longer_read_is_named_above_the_form(self):
+        """12b-G8: a direct conversation with someone whose account was deactivated took messages without a word."""
+        said = 'Egon Berg can no longer use Messages: what you write is kept here, but they do not see it.'
+        for look in ('classic', 'next'):
+            url = f'{conversation_url(self.direct)}?ui={look}'
+            self.assertNotContains(self.client.get(url), 'can no longer use Messages')
+            get_user_model().objects.filter(pk=self.egon.pk).update(is_active=False)
+            self.assertContains(self.client.get(url), said)
+            get_user_model().objects.filter(pk=self.egon.pk).update(is_active=True)
+        self.egon.groups.clear()
+        self.assertContains(self.client.get(conversation_url(self.direct)), said)
+        self.assertEqual(self.post_message(self.direct, 'For when you are back').status_code, 302)       # never blocked
+
 
 class DialogTests(PageTestCase):
     def test_new_message_opens_the_one_conversation_with_that_person(self):
@@ -315,6 +328,27 @@ class DialogTests(PageTestCase):
         self.assertEqual(response['X-Modal-Redirect'], reverse('messaging:inbox'))
         self.assertEqual([p.user for p in channel.participants.all()], [self.ali])
         self.assertEqual(self.client.get(conversation_url(channel)).status_code, 404)
+
+
+    def test_the_member_who_takes_over_a_channel_manages_it_through_its_page(self):
+        channel = services.create_channel(self.ali, 'Hall A', [self.egon])
+        services.add_members(self.ali, channel.pk, [self.kari])
+        members, egon = reverse('messaging:members', args=[channel.pk]), Participant.objects.get(user=self.egon)
+        self.as_user(self.egon)
+        self.assertNotContains(self.client.get(members), 'Make owner')
+        get_user_model().objects.filter(pk=self.ali.pk).update(is_active=False)
+        for look in ('classic', 'next'):
+            page = self.client.get(f'{members}?ui={look}')
+            self.assertContains(page, 'You have been in it the longest, so you manage it now.')
+            self.assertContains(page, 'Make owner')
+        self.as_user(self.kari)
+        self.assertContains(self.client.get(members), 'Egon Berg has been in it the longest and can manage it now.')
+        self.assertNotContains(self.client.get(members), 'Make owner')
+        self.as_user(self.egon)
+        self.client.post(reverse('messaging:remove_member', args=[channel.pk, Participant.objects.get(user=self.ali).pk]))
+        egon.refresh_from_db()
+        self.assertTrue(egon.is_owner)
+        self.assertNotContains(self.client.get(members), 'manage it now')
 
 
 class SecondPersonWritesToTheAdminTests(PageTestCase):

@@ -35,6 +35,7 @@
     </ol>
     {% if latest_url %}<div class="ui-plate-body"><a href="{{ latest_url }}">{% trans "Back to the latest messages" %}</a></div>{% endif %}
     <div class="ui-plate-body">
+      {% if unread_by %}<div class="ui-notice" data-tone="warning" role="status">{% include "icons/_icon.html" with name="alert" %}<div class="ui-notice-body">{% blocktrans trimmed with name=unread_by %}{{ name }} can no longer use Messages: what you write is kept here, but they do not see it.{% endblocktrans %}</div></div>{% endif %}
       <form method="post" action="{% url 'messaging:post' conversation.pk %}" id="latest" novalidate>
         {% csrf_token %}{% entry_key %}
         {% if form.non_field_errors %}<div class="ui-notice" data-tone="critical" role="alert">{% include "icons/_icon.html" with name="octagon" %}<div class="ui-notice-body">{{ form.non_field_errors }}</div></div>{% endif %}

@@ -75,13 +75,16 @@ def inbox(user):
     return rows
 
 
+def other_party(participant):
+    """The other participant of a direct conversation."""
+    return (Participant.all_objects.select_related('user', 'assistant').exclude(pk=participant.pk)
+            .get(conversation=participant.conversation_id))
+
+
 def title(participant):
     """What the person sees as the conversation's name: a channel's name, or the other party's."""
     conversation = participant.conversation
-    if conversation.is_channel:
-        return conversation.name
-    return str(Participant.all_objects.select_related('user', 'assistant')
-               .exclude(pk=participant.pk).get(conversation=conversation))
+    return conversation.name if conversation.is_channel else str(other_party(participant))
 
 
 def members(conversation):

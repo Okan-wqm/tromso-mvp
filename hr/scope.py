@@ -19,6 +19,7 @@ from django.db.models import Exists, OuterRef, Q
 from farm.stock.dates import site_today
 
 from .models import Employee, OfficeDepartment, Posting
+from .names import by_name
 
 ALL = 'hr.all_employee'
 ALL_PRODUCTION = 'hr.all_production_employee'
@@ -163,15 +164,15 @@ def sees_reason(user, employee):
 
 def team(user, day=None, realm=None):
     """The employees `user` may reach on `day` (the company's today by default), only those in `realm` that day if one is
-    given: live rows only. Path joins bypass the soft-delete manager, so a deleted department or placement is left out
-    explicitly."""
+    given, by name (hr.names): live rows only. Path joins bypass the soft-delete manager, so a deleted department or
+    placement is left out explicitly."""
     day = day or site_today(None)
     if user.has_perm(ALL):
         people = Employee.objects.all()
     else:
         members = Posting.objects.filter(managed(user) & covering(day)).values('employee')
         people = Employee.objects.filter(Q(user=user) | Q(pk__in=members))
-    return people.filter(in_realm(realm, day)) if realm is not None else people
+    return (people.filter(in_realm(realm, day)) if realm is not None else people).order_by(*by_name())
 
 
 def can_reach(user, employee, day=None):

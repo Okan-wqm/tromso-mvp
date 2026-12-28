@@ -15,6 +15,7 @@ from .. import leave, scope, services
 from ..forms.leave import LeaveRequestForm, LeaveTypeForm
 from ..models import LeaveRequest, LeaveType, SchedulingSettings
 from ..models.leave import LeaveStatus
+from ..names import by_name, person_match
 from ..placed import placements, site_of_day
 
 TABS = [('pending', _('Pending')), ('approved', _('Approved')), ('rejected', _('Rejected')), ('all', _('All'))]
@@ -111,8 +112,7 @@ class LeaveRequestResource(services.PersonFirst, Resource):
 
     @classmethod
     def search(cls, objects, query):
-        return objects.filter(matching(query, 'employee__employee_number', 'employee__first_name', 'employee__last_name',
-                                       'employee__user__username')
+        return objects.filter(person_match(query, 'employee__')
                               | (matching(query, 'leave_type__name') & Q(type_shown=True)))
 
     LIMIT = 200       # the requests of a tab shown at once; the page says how many there are

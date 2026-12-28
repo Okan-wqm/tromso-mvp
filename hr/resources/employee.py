@@ -10,6 +10,7 @@ from farm.stock.dates import site_today
 from .. import scope, services, units
 from ..forms import EmployeeForm
 from ..models import Employee, EmploymentType, Posting
+from ..names import NAMES, by_name
 
 STATUSES = [('current', _('Working here')), ('left', _('Left'))]
 
@@ -27,8 +28,7 @@ class EmployeeResource(Resource):
     url_prefix = 'hr/team'
     mounts = (Mount(scope.PRODUCTION, 'production/team/people'),)
     actions = ('add', 'change')
-    search_fields = ['employee_number', 'first_name', 'last_name', 'user__username', 'user__first_name',
-                     'user__last_name']
+    search_fields = list(NAMES)
     list_template = 'hr/employee_list.html'
     detail_template = 'hr/employee_detail.html'
     page_size = 50

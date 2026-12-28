@@ -12,8 +12,7 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from core.dates import company_zone
-from core.find import matching
+from core.dates import company_zone, on_clock_or_earlier
 from core.models import in_tree_order
 from core.navigation import Badge
 from farm.clocks import clocks
@@ -22,6 +21,7 @@ from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
 from . import clock, leave, rules, scope, units
+from .names import by_name, person_match
 from .placed import placed_on, placements, site_of_day, site_of_posting
 from .models import (AttendanceRecord, Employee, Holiday, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
                      ShiftAssignment)
@@ -268,9 +268,8 @@ def week(user, week_start, department=None, page=1, per_page=50, query='', realm
         people = people.filter(pk__in=Posting.objects.filter(
             scope.overlapping(days[0], days[-1]), **{field_name: department}).values('employee'))
     if query:
-        people = people.filter(matching(query, 'employee_number', 'first_name', 'last_name', 'user__username',
-                                        'user__first_name', 'user__last_name'))
-    people = people.select_related('user').order_by('last_name', 'first_name', 'employee_number')
+        people = people.filter(person_match(query))
+    people = people.select_related('user').order_by(*by_name())
     paginator = Paginator(people, per_page)
     shown = paginator.get_page(page)
     employees = list(shown.object_list)
@@ -348,8 +347,7 @@ def crew_week(user, week_start):
     if not crew:
         return CrewWeek(days, [])
     people = list(Employee.objects.filter(pk__in=list(crew), joined_on__lte=days[-1]).filter(
-        Q(left_on__isnull=True) | Q(left_on__gte=days[0])).select_related('user').order_by(
-        'last_name', 'first_name', 'employee_number'))
+        Q(left_on__isnull=True) | Q(left_on__gte=days[0])).select_related('user').order_by(*by_name()))
     ids = [person.pk for person in people]
     plan = {(row.employee_id, row.day): row.shift for row in ShiftAssignment.objects.filter(
         employee__in=ids, day__range=(days[0], days[-1]), shift__isnull=False).select_related('shift')}
@@ -655,12 +653,6 @@ class Node:
     manager_title: str = ''                         # the manager's placement title today, for who may read people
 
 
-def name_order(person):
-    """Last name, first name, number: the account's names for a person with an account (Employee.full_name)."""
-    names = person.user if person.user_id else person
-    return (names.last_name.casefold(), names.first_name.casefold(), person.employee_number)
-
-
 def chart_people(user, realm, day):
     """({(kind, department id): [Person]}, {(user id, kind, department id) or (user id, None, None): title}): the people
     placed in each department on `day` among those `user` may reach in `realm` (the scope of head_counts, so the cards are
@@ -670,8 +662,8 @@ def chart_people(user, realm, day):
         return {}, {}
     people = defaultdict(list)
     placed = (Posting.objects.filter(scope.covering(day), employee__in=scope.team(user, day, realm).values('pk'))
-              .select_related('employee__user'))
-    for posting in sorted(placed, key=lambda posting: name_order(posting.employee)):
+              .select_related('employee__user').order_by(*by_name('employee__')))
+    for posting in placed:
         kind = PRODUCTION if posting.production_department_id else OFFICE
         department = posting.production_department_id or posting.office_department_id
         people[(kind, department)].append(Person(posting.employee.full_name, posting.title))

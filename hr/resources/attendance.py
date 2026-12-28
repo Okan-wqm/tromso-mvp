@@ -7,7 +7,6 @@ from django.utils.translation import gettext_lazy as _
 from core import listprops as L, navigation
 from core.crud import Mount, Resource
 from core.dates import read_day
-from core.find import matching
 from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
@@ -15,6 +14,7 @@ from .. import clock, read, rules, scope, services
 from ..templatetags.hr import on_clock
 from ..forms.attendance import AttendanceRecordForm
 from ..models import AttendanceRecord, SchedulingSettings
+from ..names import person_match
 
 
 class AttendanceRecordResource(services.PersonFirst, Resource):
@@ -78,8 +78,7 @@ class AttendanceRecordResource(services.PersonFirst, Resource):
 
     @classmethod
     def search(cls, objects, query):
-        return objects.filter(matching(query, 'employee__employee_number', 'employee__first_name', 'employee__last_name',
-                                       'employee__user__username'))
+        return objects.filter(person_match(query, 'employee__'))
 
     @classmethod
     def filter_list(cls, request, objects):

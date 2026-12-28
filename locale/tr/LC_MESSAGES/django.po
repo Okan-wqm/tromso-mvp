@@ -7181,7 +7181,7 @@ msgid ""
 "corrected afterwards (manage.py probe_days correct)."
 msgstr ""
 "O saatten sonraki ölçümlerini içeren kapatılmış günler: %(places)s. Oldukları gibi kalırlar ve "
-"oranın suyu olarak sayılmaya devam ederler; bu yüzden oradaki balıkların bekleme süresi çok erken"
+"oranın suyu olarak sayılmaya devam ederler; bu yüzden oradaki balıkların arınma süresi çok erken"
 " bitebilir. Sonradan düzeltilmelerini sağlayın (manage.py probe_days correct)."
 
 msgid "Closed from"

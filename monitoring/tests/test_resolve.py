@@ -18,7 +18,7 @@ from .. import read
 from ..cards import builtin, resolve
 from ..cards.resolve import Choice
 from ..models import CardTemplate, CardTemplateAssignment, MonitorBoard, MonitorBoardUnit
-from . import ALL_RIGHTS, MonitoringCase
+from . import ALL_RIGHTS, MonitoringCase, settings_read_once
 
 PEOPLE = itertools.count()
 TASKS_ONLY = {'schema': 1, 'widgets': [{'id': 'w1', 'type': 'tasks', 'x': 0, 'y': 0, 'w': 6, 'h': 2}]}
@@ -237,7 +237,7 @@ class BudgetWithTemplatesTests(MonitoringCase):
     def count(self, units, choice):
         user = self.as_person(f'budget-{next(PEOPLE)}', *ALL_RIGHTS)
         read.sections_for(user)
-        with CaptureQueriesContext(connection) as log:
+        with CaptureQueriesContext(connection) as log, settings_read_once():
             read.cards(units, user, choice)
         return len(log)
 

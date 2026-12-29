@@ -278,6 +278,12 @@ PAPERWORK_HELP = {
 }
 
 
+# What a treatment entered again is offered of the one it stands in for (its units apart).
+OFFERED_AGAIN = ('method', 'medicine', 'reason', 'start_date', 'end_date', 'dose_value', 'dose_unit', 'amount_value', 'amount_unit',
+                 'bath_minutes', 'medicine_source', 'outside_supplier', 'outside_lots', 'outside_reference', 'prescribed_by',
+                 'prescription_ref', 'vet', 'health_event', 'partial_reason', 'notes')
+
+
 class TreatmentForm(ServiceErrors, BoundedModelForm):
     """A treatment: the units (those with fish now or on a day that may still be dated, of one site), how and with what, its first and last day,
     the dose and the amount used, the prescription and the vet, where the medicine came from (with who supplied one
@@ -310,9 +316,14 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
                                 'unnecessary in the others (lakselusforskriften § 9).'),
         }
 
-    def __init__(self, *args, units, unit=None, **kwargs):
+    def __init__(self, *args, units, unit=None, replaced=None, **kwargs):
+        """`replaced`: the treatment it is entered again in place of, corrected (`?replaces=`): what that one said is offered, and
+        a live one, voided in the same save, asks what was wrong with it."""
         super().__init__(*args, instance=Treatment(), **kwargs)
         self.fields['token'].initial = uuid.uuid4()
+        self.fields['replaces'] = forms.ModelChoiceField(queryset=health_read.enterable_again(), required=False,
+                                                         widget=forms.HiddenInput)
+        self.replaced = replaced
         self.fields['units'].queryset = units
         self.fields['handling_ack'] = handling_ack_field(HandlingKind.TREATMENT)
         self._handling = None
@@ -321,12 +332,18 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         self.initial.update({'start_date': today, 'end_date': today})
         if unit is not None:
             self.initial['units'] = [unit.pk]
-        self.fields['medicine'].queryset = Medicine.objects.filter(status=Medicine.Status.ACTIVE).prefetch_related(
-            'withdrawals__species')
+        active = Medicine.objects.filter(status=Medicine.Status.ACTIVE)
+        if replaced is not None:
+            if replaced.medicine_id:
+                active |= Medicine.objects.filter(pk=replaced.medicine_id)    # what was given may be off the list since
+            self.initial.update({'replaces': replaced.pk, 'units': [each.pk for each in replaced.units.all()],
+                                 **{name: getattr(replaced, Treatment._meta.get_field(name).attname) for name in OFFERED_AGAIN}})
+        self.fields['medicine'].queryset = active.prefetch_related('withdrawals__species')
         # the events that concern the treated units (farm.health.read.concerning, the one rule), open or closed within the
         # backdating window, as a mortality or a cull offers them: a treatment recorded late names the event it answered
         since = min(map(site_earliest, set(sites_of(units))), default=site_earliest(None))
-        self.fields['health_event'].queryset = health_read.concerning(units.values('pk'), closed_since=since).select_related(
+        self.fields['health_event'].queryset = health_read.concerning(
+            units.values('pk'), closed_since=since, named=replaced.health_event_id if replaced is not None else None).select_related(
             'site')
         self.fields['method'].choices = [('', _('Select a method'))] + list(Treatment.Method.choices)
         self.fields['reason'].choices = [('', _('Select a reason'))] + list(Treatment.Reason.choices)
@@ -337,6 +354,10 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
         self.fields['medicine_source'].choices = source_choices()
         self.fields['outside_supplier'].empty_label = _('Not said')
         self.fields['outside_supplier'].label_from_instance = supplier_label
+        if replaced is not None and not replaced.is_deleted:
+            self.fields['void_reason'] = Treatment._meta.get_field('void_reason').formfield(
+                required=True, label=_('What was wrong'),
+                help_text=_('The treatment recorded before is voided with this reason when you save.'))
 
     @property
     def handling(self):
@@ -360,6 +381,7 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
                 ('last_day', 'end_date'), ('amount', 'amount_value'), ('amount_unit', 'amount_unit'),
                 ('dose_value', 'dose_value'), ('dose_unit', 'dose_unit'), ('prescribed_by', 'prescribed_by'),
                 ('prescription_ref', 'prescription_ref'), ('partial_reason', 'partial_reason'))}
+            said['without'] = self.replaced.pk if self.replaced is not None else None
             self._handling = services.handling(list(units), day, method, medicine,
                                                reason if reason in Treatment.Reason.values else None,
                                                source if source in MedicineSource.values else '', supplier, **said)
@@ -384,7 +406,8 @@ class TreatmentForm(ServiceErrors, BoundedModelForm):
             medicine_source=data['medicine_source'], outside_supplier=data['outside_supplier'],
             outside_lots=data['outside_lots'], outside_reference=data['outside_reference'],
             partial_reason=data['partial_reason'], notes=data['notes'], handling_ack=data['handling_ack'],
-            token=data['token'], withdrawal_ack=data['withdrawal_ack'])
+            token=data['token'], withdrawal_ack=data['withdrawal_ack'], replaces=data['replaces'],
+            void_reason=data.get('void_reason', ''))
 
 
 def dose_acknowledgement():

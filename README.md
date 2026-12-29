@@ -4582,7 +4582,15 @@ batch is stored**: the batches treated are the ones the stock ledger has in its 
 day. The list filters by site, unit, batch, method, medicine, dates, "under withdrawal today", "last day to confirm" and
 "vaccinations", shows every batch a treatment reached with the withdrawal it puts on it, and offers **Last day**
 (the course ended earlier or goes on: Edit, logged with the old and new day) and **Void** (with a reason, the
-farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record.
+farm's window; it lifts the withdrawal). Nothing else is edited: a correction is a void and a new record, and the program makes
+the two for the person (the owner's suggestions, C5; `treatments.replaces`, one new record for each voided one, the link stock
+operations and feedings have). **Correct**, in the Void dialog of a live treatment for whoever may record one too, opens Record treatment with what
+it says and asks what was wrong; saving voids it and records the new one in one write, so the withdrawal guard sees one change: the
+fish are held without a gap, and only what the correction itself does to a withdrawal is asked about. **Enter again**, on a voided one,
+opens the same dialog. A medicine off the list since, or an event closed since, can still be named by the correction of the treatment
+that named it. A floor that holds the replaced treatment's fish goes with it to the new one, with its day and its reason, and is
+lifted as before: a corrected number is no reason for an earlier end. A treatment that took medicine from the store is corrected once that issue is voided, as it is voided; the issue is
+then entered again for the new one (Storage › Movements).
 **Was it given as planned?** (the owner's suggestions, A8). The last day may be planned 28 days ahead, and a course stopped early
 kept its planned day when nobody thought of it. From the last day on (the site's clock), a course that was planned ahead when it was
 recorded waits: the list marks it "Given as planned?" and its Last day dialog asks. The planned day kept is the answer, however old
@@ -6270,6 +6278,13 @@ was and that smaller files can be read, in the reader's language (`extraction.sa
 2,000 full pages (8.8 million characters) read in 9 s and saved in 5 s more; the largest text the limits allow, every word
 a new one, saved in 10 s.
 
+*So many at once* (`KNOWLEDGE_READ_AT_ONCE`, in the environment beside `GUNICORN_WORKERS` and `GUNICORN_THREADS`): a reading holds
+one of the web server's threads, so the whole server reads a quarter of its threads' number at a time (3 with the usual 12),
+whoever sends the PDFs; half of the threads or more is refused at the start (`knowledge.E001`). One more is refused before
+anything is saved: the form stays with what was typed and the chosen file, and says why and to save again in a minute. The
+places are advisory locks of the requests' own database sessions, tried and never waited for, so they hold across the
+server's processes and containers, and the place of one that dies is free again by itself.
+
 **Searching** (`knowledge/search.py`). Every searchable text is a `tsvector` in a **generated column**, so the
 database keeps it in step with the text whatever writes the row, each with a GIN index: a document's own
 (title weighted A, authors B, abstract C, venue D), one per page of its PDF (so a hit names its page; of a page of more
@@ -7049,6 +7064,15 @@ and the reach of the day, so a lead's delete of their own plan is a 403 however 
 planned day is read on the clock, and with
 the holidays, of the site the person is placed on that day (`hr.read.planned_shifts`), in the save and in the grid.
 
+**Copy this week** (`/hr/schedule/copy/?week=`, beside the week's name, for who may add a plan; the schedule's department filter
+goes with it) plans another week like the one shown: `hr.services.week_copy` works out what would be planned, `copy_week` writes it
+through the same one writer as a batch (the same rules, reach, limit of days and log). Only days without a plan are filled; a
+shift, and a planned day off, goes to the same weekday; notes are not copied. The page shows first, for the week chosen, each
+person with how many days, what is left out and why (a plan is there already, a shift no longer in use, a person not the viewer's
+to plan or not employed then) and what the rules say of the plan it would make. A person the rules stop (a day of approved
+leave, a rest set to block) is not ticked, and what is ticked is copied whole or not at all: a day planned meanwhile refuses the
+copy instead of being written over. Nobody copies their own week.
+
 ### Time & shifts › Leave requests (`/hr/leave/`) and Leave types
 
 **Leave types** (`/hr/settings/leave-types/`, no menu line, reached from Scheduling settings, which lists them and
@@ -7163,6 +7187,18 @@ polls (`data-poll`, 30 seconds) and the server draws every number and every time
 **Clock in** and **Clock out** buttons need Read on Attendance and an employee row of their own, and are refused while a stretch is open
 or none is.
 
+**People on site** (`/hr/today/on-site/`, a button on Today; `hr.read.on_site`) is the list by name for an evacuation, to read out or
+print (on paper with a box to tick before each name). Site by site: who is clocked in and since when, a forgotten clock-out last and
+said as such; then who is planned now and not clocked in, of whom it says that nobody knows. The names and the count of On site
+now are the same people at the same sites: `muster` counts the rows of the one reader of who is where (`hr.read.DutyRoster`), so
+a night begun at one site stays there after midnight, in the count too. The whole farm is on it from either panel. **Whose names**: the
+people the viewer reaches today, for who has Read on Attendance or on the Shift schedule; the others are counted, never left out
+without a word. **Names on site**, a right of its own under Attendance in the role matrix (it includes Read there), gives every
+name; no preset and no role that exists holds it, so an administrator gives it to who leads an evacuation. The page says the
+moment it was read, on the company's clock, and does not change by itself: Read it again draws a new one. It also says what it
+cannot know: who did not clock in, visitors, who helps at another site than the one they are placed at, who is placed at no site.
+Every opening is a row of the read log (`core_access_events`: who, when, every name or their own people).
+
 **A forgotten clock-out** (owner decision F-095, 2026-11-10; `hr.rules.forgotten`, the one rule): a clock-in still open longer
 than the limit of Scheduling settings (16 hours until HR sets another, never a figure in the code). Nobody knows when the person
 left, so nothing is assumed in either direction and no hours are invented:
@@ -7180,6 +7216,14 @@ left, so nothing is assumed in either direction and no hours are invented:
   all the same is refused with the same sentence and writes nothing (`hr.services.forgotten_refusal`). A clock-out now would store
   the days since as worked; a second clock-in cannot stand beside an open stretch (the table's exclusion constraint), and closing
   the old one for them would invent the time they left.
+- **The person says when they left** (Give the time you left, under that sentence; `hr.services.propose_clock_out`): one time a
+  forgotten stretch, theirs to change until it is closed, on the clock of the site and by the rule of a typed time below. It is a
+  row of its own (`hr.ClockOutProposal`: who, when, which time; each step in the activity log), never the attendance record: the
+  stretch stays open, so the person still counts as on site and still cannot clock in. "Time given by the person: …" stands
+  beside the forgotten clock-out on Today, on the Attendance page and on People on site. Whoever may close the stretch has
+  **Close with this time** there: both times, and the reason filled in, theirs to change (`hr.services.confirm_clock_out`,
+  which closes it through `correct_presence`, by its right, its reach and its checks; a time or a stretch changed since the page
+  was opened is said, and nothing is written). Closed with another time, the Attendance page keeps the person's beside it.
 - **The lead closes it** on the Attendance page: whoever may correct that person's attendance (Edit on Attendance, never
   one's own stretch without Everyone) types the real clock-out and the reason. **An open stretch is reached by whoever
   reaches the person today as well as on its first day** (`hr.scope.stretches`, the one rule of who reaches a stretch): a
@@ -7452,6 +7496,20 @@ from which device, how late) is logged. The server side is built; the push trans
   least severity, a level 0 to 9, a role or one person, only while on shift by the HR roster (`hr.read.on_shift`, the
   board's own rule and the one reader of who is on shift, `DutyRoster`), the channel). Level 0 is notified when the alarm opens; a rule added later still reaches an alarm that
   is open.
+  Above the rules the page says **who would be told now** (`alarms.read.told_now`, both looks): per site, and per
+  department a rule names, whom a critical and a warning alarm opened at that moment would reach first and whom after them
+  while nobody acknowledges it, with a level that names nobody now and a place where nobody is told marked. It asks
+  `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
+  named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
+  else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
+  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it and, to
+  who plans those people, on the Shift schedule: only where a rule tells people on shift only and none at its level tells
+  somebody always. A time the plan leaves without any of them, a plan not made yet and rules that name nobody who can be
+  on shift are three different sentences, each with what an alarm does then (it goes past that level at once, or reaches
+  nobody by the rules). How far ahead is "Warn of an empty shift ahead" of the severity (Alarm severity rules: critical 7
+  days, warning 0 = never, at most 28; `alarms` 0033): a farm that plans two weeks ahead never reads it. The plan is read
+  by `hr.read.DutyRoster` alone. A farm whose nights are empty on purpose sets 0. It is no alarm: a critical that did
+  reach nobody raises one of its own.
   A warning whose critical is open waits for it, acknowledged or not (ALM-9). A critical that opened and cleared before
   anyone was told of it, because the notifying step failed or the worker died in between, is still told for a day,
   "Critical, now cleared" (`engine._untold`, ALM-V2). Every message says when the alarm opened, since its figure is the
@@ -7766,12 +7824,40 @@ The rules the platform owner (the customer the platform is given to) sets for th
     would turn the warning off without a word).
   - **Sensors**: how many of its expected intervals a device may miss before it is offline (1 to 100, 3;
     `device_offline_intervals`, `sensors/read.py`).
+- **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
+  `core/server.py`): Server page.
 
 The page lists every setting the form has (`core.readable`), so a new one is on it the day it is on the form.
 
+## Server page (Company › Administration, `/administration/server/`)
+
+What the farm's server says of itself, for the person at the farm who answers for the platform and does not sign in to the
+server: when it was last heard, the last backup, the last copy off the server, the last backup that was restored and
+counted, how full the disk is, and every check of its heartbeat with what it means for the farm when it is not in order (the
+services, the scheduled jobs, the alarm worker, the certificates, an upgrade left half done). `core/server.py`, one
+server-drawn body for both looks (`templates/core/_server.html`), asked for again every minute while the page is in view. An
+access area of its own (**Server**, Read only): whoever a role gives it, nobody by default but the platform admin.
+
+- **One set of checks.** The page checks nothing. The server's heartbeat (`deploy/scripts/heartbeat.sh`, every five minutes,
+  docs/ops/monitoring.md) judges, tells its outside monitor, and writes each check's name and state to `core_server_lines`
+  (`core.models.ServerLine`), the rows of the run before replaced in one transaction. The page is no monitor: a server that is down shows
+  no page, and the outside monitor calls somebody.
+- **A silent server is not known.** With no word for longer than **The server is silent after (minutes)** (Platform settings ›
+  Server, 10 to 1440, 20 until the owner sets another: four runs missed in a row; `core.platform.server_silent_minutes()`)
+  the page says so, how long, and that how the server is now is not known: every check and every figure reads "Not known",
+  with what it said last named as that. A word dated ahead of the clock counts as silent too (`core.elapsed.since`), and a
+  server never heard is said as that. A run by hand (`heartbeat.sh --say`) writes nothing, so it cannot make a stopped timer
+  look alive.
+- **Never a line's words.** The heartbeat's own lines may name the server's folders, addresses and devices; they stay on the
+  server and with its monitor. What the page says of a check is its own words (`core.server.CHECKS`), true of every way the
+  check fails, "could not be asked" included. A check without words here fails `core/tests_server_page.py`.
+- **One role writes the table.** The heartbeat signs in as the database's backup role, which may replace these rows and
+  write nothing else, and not date them (`said_at` is the database's own clock). The app may only read them, so no page or
+  script can make a server look well (`deploy/db/sql/grants.sql`; `check-roles.sh` tries it on a farm).
+
 ## Roles and users
 
-There are no built-in roles. The platform admin (a Django superuser) can open everything (but a private experiment,
+There are no built-in roles; there are ready ones to start from (below). The platform admin (a Django superuser) can open everything (but a private experiment,
 whose lead keeps it from them: Research › Experiments, Confidentiality) and is the only one who manages roles and
 users; everyone else gets exactly what their roles allow. The Oversee column (Experiments) is under that section too.
 
@@ -7791,9 +7877,9 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (read the page, a report and its exports; create = start a report, a notice or a correction; edit = fill in a draft and
   record it as filed; delete = discard a draft), Messages (read =
   use Messages, create = also create channels), Sea-lice limits and Health controls (read, create, edit, delete), Library and Knowledge entries (read, create, edit, delete; Edit
-  also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
+  also reviews an entry), Employees (read, create, edit, All production and Everyone), Departments (the office departments: read, create, edit, delete), Shift schedule (and Crew), Attendance (read = Today & attendance and the Attendance page, create = enter presence by hand, edit = correct, delete = void, Names on site = every name on the list for an evacuation), Leave requests (read, create, edit = also approves, rejects and cancels), Leave types, Shifts and Holidays (read, create, edit, delete; on the schedule Edit changes a plan and Delete clears a cell) and Scheduling settings (read, edit), Alarms (read, edit = acknowledge), Alarm snoozes (read, create = snooze an alarm and end a snooze), Alarm recipients (read, create, edit, delete), Alarm severity rules (read, edit), Alarm deadbands (read, create, edit, delete),
   Platform settings (read, edit: the platform owner's right), Opening balances (read; registering one is the platform owner's
-  right) and Activity log (read).
+  right), Activity log (read) and Server (read).
   A new tab appears in the matrix by
   adding its line there. The matrix groups the areas where the menu puts their pages (e.g.
   `Production · Setup · Facility structure`); the grouping is not written a second time. Roles and
@@ -7808,10 +7894,46 @@ users; everyone else gets exactly what their roles allow. The Oversee column (Ex
   (`core/tests_matrix_notes.py`).
 - **Roles** (`/roles/`, Django `Group`): a table with each role's users and what it allows; the
   dialog has the name and a permission matrix (areas by group, columns Read / Create / Edit /
-  Delete, and Crew, All production and Everyone where an area offers them: see Row scope). Create, Edit and Delete include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
+  Delete, and Crew, All production, Names on site and Everyone where an area offers them: see Row scope, and for Names on site People on site). Create, Edit, Delete and Names on site include Read: the form adds it and the browser ticks it. Crew, All production and Everyone include nothing: they widen whose rows the role's other rights reach, so a role saved in the matrix keeps exactly what it had (the Production manager preset has All production without the Team list, `hr/roles.py`). **Deploying this rule:** a role saved before it kept the Read the old rule added; migration `hr/0010_restore_preset_rights` puts the two presets back to exactly their rights, and `manage.py check --database default` lists any other role whose Read on an area may come only from it (core.W003: Read and All production or Everyone, no Create, Edit or Delete there) for the administrator to review in Roles. Crew is not such a column: it is drawn only on the Shift schedule's own page, which needs Read on that area, so Read beside Crew is how it works at all (the Production worker preset) and the check leaves it alone (`core.access.OWN_PAGE`). Saving
   sets exactly the ticked boxes (the model's standard view/add/change/delete permissions). The
   activity log shows permission changes as "Sites: read, create; Activity log: read". Deleting a
   role removes it from its people: the confirmation names them, and each one's History and the role's own entry say it.
+- **Ready roles** (`/roles/ready/`, "Start from a ready role" on Roles; `core/roles.py`, the company's in `config/roles.py`):
+  a proposal to choose from and change. The page says in plain words what each is for and what it leaves out, with its
+  rights as the list of roles says them; "Start from this role" opens the new-role form filled in, and what the platform
+  admin saves there is a role like any other. Nothing is made by itself, on migrate or for a person, and a role that has the
+  name (in any of the three languages, whatever its letters) is named there and left as it is. `manage.py ready_roles`
+  lists them, `manage.py ready_roles fish-health store-keeper --language nb` makes those as they are, each logged.
+
+  | Ready role | Is for | Leaves out |
+  |---|---|---|
+  | Site manager | The farm's day: records on the fish, feedings, water, sea lice, health events and the store, and voids any of these typed wrong; plans harvests and production, gives out tasks, acknowledges alarms | Treatments, deleting plans or tasks, the setup, people, regulatory reports |
+  | Fish keeper | The daily round: records on the fish, feedings, water samples, sea lice; their own tasks | Voiding (the site manager does), health events and treatments, plans, the store, people, reports |
+  | Fish health | The vet or fish-health biologist: treatments, health events and sea lice (record and void, the first two also edit); reads the fish, water, feeding, harvests, limits, library | Recording or voiding deaths, feedings or water, voiding what a treatment took from the store (the site manager does, before the treatment can be voided), the medicines' and limits' own lists, the store, people, reports |
+  | Store keeper | Deliveries, issues, moves, write-offs and counts; reads the feed plan, feeds, medicines, suppliers | Voiding (the site manager does), feedings, the lists it reads, the pages of the fish |
+  | HR | People, office departments, shifts, holidays, leave types and working-time settings, deciding leave; reads everybody's plan, attendance and leave with its reason | Deleting, planning shifts, attendance, the fish, accounts and roles |
+  | Visitor, read only | Reads sites, tanks, equipment, the fish, feeding, water, harvests | Writing anything, health, the store, alarms, reports, library, people, confidential experiments' fish |
+  | Production manager, Production worker | The people of Production › Team, and one's own shifts and leave there (`hr/roles.py`) | The pages of the fish, the office's people |
+  | Research collaborator | The experiments shared with an outside researcher (`experiments/roles.py`) | Every farm page |
+
+  **A wrong figure never waits for the platform admin**: on a farm built from these roles alone the site manager voids what
+  the daily round and the store typed ("100 dead" for 10), fish health its treatments, events and counts, each with its reason,
+  logged, asked about where it would lift a withdrawal; the roles that record and may not void say who does. A test holds it:
+  every record a ready role can make, a ready role can take back.
+
+  Each errs on the side of less: none of the first six deletes anything, changes the setup (HR its own), or opens the
+  activity log, the platform's settings, the Server page, the regulatory reports, the sensors' setup or the alarms' rules; the page names
+  the areas no ready role opens (`config.roles.LEFT_OUT`). The three that record on the fish have Experiments: Oversee, as
+  every such role (owner decision C2.3), so no tank is out of sight of who keeps its fish alive. A role holds for the whole
+  company, never one site. **A new area must be decided about**: `core/tests_ready_roles.py` fails until it is in a ready role
+  or in `LEFT_OUT`, and when a ready role names a right the matrix does not offer.
+- **What a role opens, on paper** (`/roles/<id>/opens/`, the printer on a role's row; `core.access.opened_by`): every page of
+  the menu its rights open, under the menu's headings, with what may be done there in the matrix's words (and the area's name
+  where the page has another: Feed plan is Storage's), who a line is not offered to, and the rights that open no page of their
+  own but widen others (Oversee without Read). It asks the menu's own entries (`core.navigation.opens`: the `offered_to` and
+  `allowed_for` the rail asks) with the role's rights and no person behind them (`core.access.Holding`), so the paper cannot
+  say otherwise than the menu, and nobody looks through somebody else's eyes. It names nobody and says its moment; a right a
+  role got outside the matrix is said too (`core/tests_ready_roles.py` holds it to the menu of a person with each ready role).
 - **Users** (`/users/`): username, name, email, roles, active, invitation, last sign-in, and a Platform admin
   badge. **A username is never an e-mail address** (REVIEW-12b M1, 12b-G1; a go-live gate: before the first real
   account): every row of the activity log keeps the username of who wrote it for good (`user_name`,
@@ -8323,9 +8445,11 @@ gets hold of the app's sign-in, rewrites what was harvested, given, measured or 
 
 - **Nothing changes** (`trg_<table>_append_only`): the stock ledger's lines, a harvest's, an escape's, a delivery's and an
   opening balance's record, the handling acknowledgements, a probe day's closing, the store's lines and takings for treatments,
-  a task's notes, who acknowledged a loss of messages. The app role has no UPDATE or DELETE on them either (grants.sql).
+  a task's notes. The app role has no UPDATE or DELETE on them either (grants.sql).
 - **Closed once** (`trg_<table>_written_once`, `once`): who voided a water sample or a probe day, lifted a withdrawal floor,
   revoked an experiment's share or deleted a message, when and why, is written on a row that has none, and then stays.
+- **An account removed** (`people`): a row's link to the account that recorded it goes to nothing, where the model says SET_NULL,
+  and to no other account; who it was stays in the activity log.
 - **May change** (`may_change`): a sample's pH on the NBS scale, which `rederive_ph` works out again from what was measured; a
   binding's end and note. **May go** (`removable`): a document's pages with its file, the demo's bindings, a catch-up's notes.
 - **What must rewrite one all the same** (a migration, the erasure of a person's words: docs/erasure.md) runs as the tables'
@@ -10021,7 +10145,11 @@ backup and restore with the disk budget, monitoring and the outside heartbeat, s
 at (`core/tests_go_live.py`: a point it cannot answer is left to a person, never passed over). The backup proves itself: the
 service `proof` restores the repository's newest dump once a week into a throwaway database of its own, counts every table's
 rows against the dump's and removes it; the heartbeat says what it showed and how long ago (docs/ops/backup-and-restore.md,
-`core/tests_backup_proof.py`). The web image is
+`core/tests_backup_proof.py`). An upgrade is one command, `sh deploy/scripts/upgrade.sh to <release tag>`, and so is the way
+back (`back`): it runs the runbook's steps in their order, stops at the first that fails and says what state the farm is in
+and what to do; a server that restarts in the middle says `HALF DONE` in the heartbeat until somebody goes on; going back
+after a migration is a restore, says from when everything is lost and wants that moment typed (docs/ops/upgrade.md,
+`core/tests_upgrade.py`). The web image is
 the `web` stage of `docker/testrunner.Dockerfile`: gunicorn (`deploy/web/gunicorn.conf.py`, threaded workers), the
 catalogs and the static files under hashed names built in, run as an unprivileged user. Before anything serves, the
 release step (`deploy/web/release.sh`, as the database's owner role) runs, stopping at the first failure:
@@ -10051,7 +10179,10 @@ behind the stack's TLS proxy, which ends HTTPS, overwrites `X-Forwarded-Proto` a
 - a slow or unfinished connection holds no thread of the web server, which has twelve (`deploy/proxy`, held by
   `core/tests_deploy.py` and the stack's smoke test): the proxy takes every form and upload in whole before gunicorn sees
   any of it, and takes an answer off gunicorn whole however slowly its reader takes it. One address may have 20 forms and 4
-  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A connection
+  library uploads under way at once; past that it is told so in words (429) and its form stays as it was typed. A request that
+  only reads (GET, HEAD) is not counted and none is expected to bring a body: one that does is refused (413). Every location
+  that asks the web server is held to this (`deploy/ci/proxy_bodies.py`: on the templates in every test run, on nginx's own
+  configuration in the stack's smoke test), so a new one includes `farm-proxy.inc`. A connection
   silent for 30 seconds is let go, and there is no least speed: a phone at sea that gets anything through every 30 seconds is
   waited for, up to the page's own ten minutes for a file (`UPLOAD_WAIT` in `frontend/save.ts`), so 10 MB arrives at 140 kbit/s.
   Bodies and pages wait in spaces of their own in the proxy's memory (160 and 64 MB). A library file waits nowhere: the
@@ -10161,7 +10292,7 @@ runs the server:
 | `/slaughter-facilities/` | Harvest and logistics › Slaughter facilities |
 | `/handling-rules/` | Reference data › Handling rules |
 | `/medicines/` | Reference data › Medicines |
-| `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
+| `/operations/health/treatments/` | Operations › Treatments; `new/` records one (`?unit=<id>` ticks a unit, `?replaces=<id>` corrects one in its place), `<id>/last-day/` changes its last day, `<id>/void/` voids it |
 | `/operations/health/events/` | Operations › Health events; `<id>/void/` voids one |
 | `/operations/health/lice/` | Operations › Sea-lice counts; `new/` records one (`?unit=<id>` chooses the unit), `<id>/void/` voids it |
 | `/operations/health/warnings/` | Operations › Warnings gone past: what somebody was warned of and went on with |
@@ -10198,12 +10329,13 @@ runs the server:
 | `/knowledge/entries/new/?document=<id>` | A new entry whose source is that document |
 | `/knowledge/entries/<id>/review/` | Marks an entry reviewed, or takes it back to draft (POST) |
 | `/activity/` | Activity log |
+| `/administration/server/` | Administration › Server: what the farm's server said of itself last, and how long ago; `now/` its body again, for the poll |
 | `/administration/platform-settings/` | Administration › Platform settings (the platform owner's rules) |
 | `/alarms/` | Alarms › Alarms (`?state=all` lists the cleared ones too); `<id>/` an alarm's history, `<id>/acknowledge/` and `<id>/note/` (POST) |
 | `/alarms/recipients/` | Alarms › Alarm recipients (who is notified of which alarms) |
 | `/alarms/severity-rules/`, `/alarms/deadbands/` | Alarms › Alarm severity rules and Alarm deadbands (the alarm rules, the user's reference data) |
 | `/administration/opening-balances/` | Administration › Opening balances; `new/` registers one (the platform owner's right) |
-| `/roles/` | Administration › Roles (platform admin) |
+| `/roles/` | Administration › Roles (platform admin); `ready/` the ready roles in words, `new/?ready=<role>` a new role filled in from one, `<id>/opens/` what a role opens, to print |
 | `/users/` | Administration › Users (platform admin); `<id>/invite/` sends a person their invitation (again; POST) |
 | `/database/` | Administration › Database: every table (platform admin) |
 | `/database/<table>/` | One table: Data and Structure tabs; `export.csv` below it downloads the filtered rows |
@@ -10261,6 +10393,7 @@ runs the server:
 | `core/datamap.py`, `<app>/screens.py`, `core/test_datamap.py`, `docs/data-map.md`, `docs/data-map.json` | The data map: every table's screens, read from the code and the declarations; `manage.py data_map [--check]` |
 | `core/database.py`, `config/database.py` | The database viewer's tables (from the models), their structure (from the database), sections, descriptions and masked columns |
 | `core/dbgrid.py`, `core/dbview.py`, `templates/core/database/` | The viewer's grid (search, filters, sort, cells, export) and its three pages |
+| `core/server.py`, `templates/core/server.html`, `templates/core/_server.html` | The Server page: the heartbeat's last word (`core_server_lines`), its age, and what each check means (README, Server page) |
 | `core/softdelete.py` | The delete plan: what deleting a record does to the records that point at it |
 | `core/crud.py`, `templates/crud/`, `templates/modal_base.html`, `frontend/components.ts` | One format for every tab: list, form, delete, dialog, permissions, audit |
 | `core/navigation.py`, `config/navigation.py`, `core/middleware.py` | The menu as data: panels (workspaces) with main headings, groups and entries, filtered by permission; the panel in use is remembered; where a page sits (`place`) for the role matrix and page headings |
@@ -10328,6 +10461,7 @@ under the wrong kind, fails.
 | `sensors_storage` | sensors | product | Reads only: with `--check` the sensor data's storage rules (no job deletes it by age, the readings and every rollup compressed per channel; exit 1 on a problem); with `--too-old MINUTES` the devices whose messages were refused as too old lately (exit 1 when any); without, the stored readings per channel and day over the last `--days` (7) days and the sizes on disk, the pilot's week-1 measurement | The heartbeat (`--check`, every 5 minutes); an operator in the pilot's first week (GO-LIVE-CHECKLIST) |
 | `sensor_broker_sync` | sensors | product | Writes the MQTT broker's passwd and acl files from the sensors configuration | The server's jobs, every minute; an operator after the sensors configuration changed (the broker reloads the files) |
 | `sensors_ingest_role` | sensors | product | Lets the ingest's database role sign in with the password in a file, or stops it | An operator, at set-up |
+| `ready_roles` | core | product | Lists the ready roles in words; with names (`fish-health store-keeper`, `--language nb`) creates those when no role has the name, gives them to nobody, never overwrites a role (Roles and users) | The platform admin, at set-up |
 | `hr_roles` | hr | product | Creates the Production manager and Production worker roles when missing | An operator, at set-up |
 | `check_pending_constraints` | core | product | Tries every CHECK constraint the unapplied migrations add against the rows there are now, with the SQL the migration will add (inside a `SeparateDatabaseAndState` too; a migration that puts the rows right itself first names the CHECK in its `corrects`); each CHECK is read on the model as its migration's earlier steps leave it, so a CHECK on a column the same migration adds is left to the migration (`checks_in_order`: the populated upgrade rehearsal found the pre-flight stopping with a FieldError on farm 0065, and 0064 has the same shape; `core/tests_pending_checks.py`); asks a migration's own `preflight` too (core 0032: two accounts or roles of one name, by name); names each broken one and exits 1; reads only | The release step, before `migrate` (`deploy/web/release.sh`); an operator before an upgrade |
 | `private_log_values` | core | product | The conversion of migration `core/0011` again: plain values under private labels in the activity log made private (`--dry-run`) | The database administrator (docs/erasure.md) |

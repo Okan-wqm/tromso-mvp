@@ -12,7 +12,8 @@
    forms is rate limited per client (429), reading them is not; a path with a dot segment is refused. The words sent
    here in queries and as the page before (LEFT_OUT) must be in no log: stack.sh looks for them after this;
 7. forms and uploads that are begun and not finished hold no thread of the web server: more of them than it has threads, and
-   the sign-in page answers; past its share of them an address is told so (429, in words);
+   the sign-in page answers; past its share of them an address is told so (429, in words). A request that only reads and
+   brings a body all the same is refused, wherever it goes, and one that brings none is answered as ever;
 8. a file of the library goes in through its form and comes out whole, with the application's headers, a part of it by Range
    and nothing when the browser has it already; without a session it does not. The proxy's own address of the uploads
    answers nobody: stack.sh asks for the very file there after this.
@@ -74,6 +75,26 @@ def unfinished_uploads(host, context, get):
         finally:
             for connection in begun:
                 connection.close()
+
+
+def reading_with_a_body(host, context):
+    """Section 7: no page reads the body of a GET or a HEAD, so none is taken in (deploy/ci/proxy_bodies.py)."""
+    def status(method, path, body, **headers):
+        connection = http.client.HTTPSConnection(host, context=context, timeout=30)
+        try:
+            connection.request(method, path, body=body, headers=headers, encode_chunked='Transfer-Encoding' in headers)
+            return connection.getresponse().status
+        finally:
+            connection.close()
+
+    for path in ('/', '/accounts/login/', '/knowledge/library/', '/admin/'):
+        plain = {method: status(method, path, None) for method in ('GET', 'HEAD')}
+        for method, usual in plain.items():
+            found = (status(method, path, b'x' * 2000), status(method, path, iter([b'x' * 2000]), **{'Transfer-Encoding': 'chunked'}),
+                     status(method, path, iter([]), **{'Transfer-Encoding': 'chunked'}))
+            wanted = (413, 403 if path == '/admin/' else 413, usual)
+            check(usual in (200, 302, 403) and found == wanted,
+                  f'{method} {path}: {usual}; with a body {found[0]} and {found[1]}, with an empty one {found[2]}')
 
 
 def library_file(base, get, token, stranger):
@@ -240,6 +261,7 @@ def main():
 
     print('== 7. uploads that are not finished')
     unfinished_uploads(options.host, context, get)
+    reading_with_a_body(options.host, context)
 
     print('== 8. a file of the library')
     library_file(base, get, next((cookie.value for cookie in jar if cookie.name == 'csrftoken'), ''),

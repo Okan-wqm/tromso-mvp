@@ -87,6 +87,8 @@ NOT_A_WRITER = {
 ROW_RULED = {
     'hr.services.cancel_leave': 'a person cancels their own pending request with no right at all, a decider any they '
                                 'may decide (hr.services.can_cancel, held by the HR leave tests)',
+    'alarms.services.write_note': "a person writes on their own acknowledgement alone, whoever else's is refused "
+                                  '(alarms.tests.test_acknowledge_note)',
 }
 
 

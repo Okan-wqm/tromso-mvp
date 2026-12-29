@@ -129,6 +129,7 @@ class AFeedingIsGivenTests(FeedingTestCase):
                              ['The time cannot be in the future.'])
             self.record(kilos='1', days_ago=0, time=time(11, 30))
             self.record(kilos='1', days_ago=1, time=time(23, 59))                        # yesterday's evening
+            self.client.force_login(self.user)          # the held moment may be longer after the set-up than a session lives
             answer = self.client.post(self.url(), {**self.data(date=day.isoformat(), time='14:00'), 'amount_kg': '1'},
                                       headers={'X-Modal': '1'})
             self.assertEqual((answer.status_code, answer.context['form'].errors['time']),

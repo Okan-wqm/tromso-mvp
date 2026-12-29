@@ -1,12 +1,7 @@
-# How a request goes on to gunicorn (included by farm.conf). X-Forwarded-Proto is always written here, never passed
-# through: Django believes it (SECURE_PROXY_SSL_HEADER) because nothing else can reach the web container.
-proxy_pass $farm_web;
-proxy_http_version 1.1;
-proxy_set_header Host $host;
-proxy_set_header X-Forwarded-Proto https;
-proxy_set_header X-Forwarded-For $remote_addr;
-proxy_set_header X-Real-IP $remote_addr;
-proxy_redirect off;
-proxy_connect_timeout 5s;
-proxy_send_timeout 130s;
-proxy_read_timeout 130s;
+# What every location of farm.conf that asks the web server includes. A request that only reads goes on from the location's
+# $reading_place, where no body has room; every other one has been counted (farm.conf, $sending_key) and goes on from here.
+# It leaves before the location's own allow and deny are asked: a location with such rules names a reading place that has them
+# too (/admin/). deploy/ci/proxy_bodies.py holds every location to this, on the configuration as nginx reads it.
+error_page 418 = $reading_place;
+if ($reads) { return 418; }
+include /etc/nginx/conf.d/farm-web.inc;

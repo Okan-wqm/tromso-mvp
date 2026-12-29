@@ -47,5 +47,6 @@
 </fieldset>
 {% with field=form.partial_reason %}{% include "registration/_field.html" %}{% endwith %}
 {% with field=form.notes %}{% include "registration/_field.html" %}{% endwith %}
+{% if form.void_reason %}{% with field=form.void_reason %}{% include "registration/_field.html" %}{% endwith %}{% endif %}
 {% include "farm/_handling_panel.html" %}
 {% endblock %}

@@ -24,7 +24,7 @@ from farm.stock.dates import site_today
 from . import clock, leave, rules, scope, units
 from .names import by_name, person_match
 from .placed import placed_on, placements, site_of_day, site_of_posting
-from .models import (AttendanceRecord, Employee, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
+from .models import (AttendanceRecord, ClockOutProposal, Employee, LeaveRequest, OfficeDepartment, Posting, SchedulingSettings,
                      ShiftAssignment)
 from .models.leave import LeaveStatus
 from .scope import OFFICE, PRODUCTION      # the two kinds of department are the two realms
@@ -445,6 +445,8 @@ class BoardRow:
     zone: object
     open_record: object = None   # the id of the stretch left open, when the state is a forgotten clock-out
     close_url: str = ''          # where the viewer closes it, when they may correct this person's attendance (the view)
+    said_left: object = None     # when the person says they left (`said_left`), and where the viewer closes it with that
+    confirm_url: str = ''
 
     @property
     def state(self):
@@ -595,6 +597,7 @@ class DutyRow:
     posting: object
     presence: str | None = None
     since: object = None
+    said_left: object = None      # of a forgotten clock-out, when they say they left: read by `on_site` alone
 
     @property
     def on_shift(self):
@@ -803,26 +806,120 @@ def board(user, moment=None, realm=None):
             unplanned_done += 1
         else:
             unplanned += 1
+    given = said_left([row.employee.pk for row in rows if row.open_record is not None])
+    for row in rows:
+        row.said_left = given.get(row.employee.pk)
     on_site, muster_sites, forgotten_open = muster(moment, hr_settings.forgotten_after_hours)
     return Board(rows, dict(counts), planned, moment, unplanned, unplanned_done, on_site, muster_sites, forgotten_open,
                  hr_settings.forgotten_after_hours, unplanned_forgotten)
 
 
+def said_left(employee_ids):
+    """{employee id: when they say they left} of the people with a forgotten clock-out who have given a time nobody has closed
+    it with yet (ClockOutProposal). It is what they say, never a clock-out: no figure and no state is read from it."""
+    if not employee_ids:
+        return {}
+    return dict(ClockOutProposal.objects.filter(
+        record__employee__in=employee_ids, record__clock_out__isnull=True, record__is_deleted=False).values_list(
+        'record__employee_id', 'left_at'))
+
+
 def muster(moment, forgotten_after_hours):
     """(every open clock-in on the farm at `moment`, ((site name, count), ...) of every site someone is on, one or more, how
     many of them are forgotten clock-outs, rules.forgotten): the emergency headcount, whoever looks, so never names. A forgotten
-    one is still counted: the count must never miss a person who is there. A person's site is the one they are placed on
-    the company's day (none: "Not placed")."""
-    open_now = list(AttendanceRecord.objects.filter(clock_out__isnull=True, clock_in__lte=moment).values_list(
-        'employee_id', 'clock_in'))
-    day = timezone.localdate(moment, zone_of(None))
-    placed = placements({employee_id for employee_id, _start in open_now}, day, day)
+    one is still counted: the count must never miss a person who is there. Counted from the rows the list by name shows
+    (`on_site`), so the two cannot disagree: who is in, and the site they are at, are `DutyRoster`'s."""
+    here = [each for each in DutyRoster(moment, people=Employee.all_objects.filter(_still_in(moment))).at() if _here(each)]
     by_site = defaultdict(int)
-    for employee_id, _start in open_now:
-        site = site_of_day(placed[employee_id], day)
-        by_site[site.name if site is not None else _('Not placed')] += 1
-    return len(open_now), tuple(sorted(by_site.items())), sum(1 for _id, start in open_now
-                                      if rules.forgotten(start, None, moment, forgotten_after_hours))
+    for each in here:
+        by_site[_site_name(each)] += 1
+    return len(here), tuple(sorted(by_site.items())), sum(1 for each in here
+                                      if rules.forgotten(each.since, None, moment, forgotten_after_hours))
+
+
+def _still_in(moment):
+    """Employees with a clock-in open at `moment`, whatever became of their own record: nobody who is in is ever missed."""
+    return Exists(AttendanceRecord.objects.filter(employee=OuterRef('pk'), clock_out__isnull=True, clock_in__lte=moment))
+
+
+def _here(row):
+    return row.presence in (IN, FORGOTTEN)
+
+
+def _site_name(row):
+    return row.site.name if row.site is not None else _('Not placed')
+
+
+# The right to every name on the evacuation list; without it a person reads the names they may read elsewhere: of the people
+# they reach (hr.scope), for who reads the attendance or the shift schedule.
+EVERY_NAME = 'hr.on_site_attendancerecord'
+READS_PEOPLE = ('hr.view_attendancerecord', 'hr.view_shiftassignment')
+
+
+@dataclass(frozen=True)
+class SitePeople:
+    """One site of the evacuation list (`on_site`): who is clocked in, and whose shift runs though they are not. By name the
+    ones the viewer may read ([DutyRow]), the others as a number: never left out without a word."""
+    name: str
+    zone: object               # the site's clock; the company's for the people placed at no site
+    here: list
+    here_unnamed: int
+    not_in: list
+    not_in_unnamed: int
+
+    @property
+    def count(self):
+        return len(self.here) + self.here_unnamed
+
+    @property
+    def not_in_count(self):
+        return len(self.not_in) + self.not_in_unnamed
+
+
+@dataclass(frozen=True)
+class OnSite:
+    moment: object
+    zone: object               # the company's clock, which the list's own time is said on
+    sites: list                # [SitePeople] by name, the people placed at no site last
+    every_name: bool           # the viewer holds EVERY_NAME
+
+    @property
+    def count(self):
+        return sum(site.count for site in self.sites)
+
+    @property
+    def unnamed(self):
+        return sum(site.here_unnamed + site.not_in_unnamed for site in self.sites)
+
+
+def on_site(user, moment=None):
+    """Who is on site at `moment`, site by site, for an evacuation: the people the count of On site now counts (`muster`), and
+    beside them the people planned now who are not clocked in, of whom nobody knows. Everybody of the farm, whichever panel it
+    is opened from: a list that left some out would be read as whole. The names are those of the board's people (whom the
+    viewer reaches today, `_on_the_board`), or every one with EVERY_NAME."""
+    moment = moment or timezone.now()
+    roster = DutyRoster(moment, people=Employee.all_objects.filter(Q(is_deleted=False) | _still_in(moment)))
+    every_name = user.has_perm(EVERY_NAME)
+    named = set()
+    if not every_name and any(user.has_perm(permission) for permission in READS_PEOPLE):
+        low, high = roster._days(moment)
+        named = set(_on_the_board(user, low, high, None).values_list('pk', flat=True))
+    sites = {}
+    for each in roster.at():
+        if _here(each) or (each.on_shift and each.presence == OUT):
+            sites.setdefault((each.site is None, _site_name(each)), []).append(each)
+
+    def split(rows):
+        shown = [each for each in rows if every_name or each.employee.pk in named]
+        return shown, len(rows) - len(shown)
+    given = said_left([each.employee.pk for rows in sites.values() for each in rows
+                       if each.presence == FORGOTTEN and (every_name or each.employee.pk in named)])
+    found = []
+    for (_nowhere, name), rows in sorted(sites.items(), key=lambda each: each[0]):
+        here = sorted((replace(each, said_left=given.get(each.employee.pk)) for each in rows if _here(each)),
+                      key=lambda each: each.presence == FORGOTTEN)
+        found.append(SitePeople(name, zone_of(rows[0].site), *split(here), *split([each for each in rows if not _here(each)])))
+    return OnSite(moment, zone_of(None), found, every_name)
 
 
 # ---- the team overview and the organisation chart -------------------------------------------------------------------

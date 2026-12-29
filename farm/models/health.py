@@ -468,6 +468,11 @@ class Treatment(AuditedModel):
     partial_reason = models.CharField(_('Why not every unit of the site'), max_length=500, blank=True)
     notes = models.CharField(_('Notes'), max_length=2000, blank=True)
     void_reason = models.CharField(_('Reason for voiding'), max_length=500, blank=True)
+    # Entered again in place of a voided treatment (`replaces`, once), as a stock operation and a feeding are
+    # (farm/health/services.py, `record_treatment`).
+    replaces = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='entered_again_as', editable=False,
+                                    verbose_name=_('Entered again in place of'))
 
     class Meta:
         db_table = 'treatments'

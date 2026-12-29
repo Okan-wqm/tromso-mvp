@@ -4,7 +4,8 @@ whose author wrote the words and forgot the trigger fails here; what the trigger
 import re
 
 from django.apps import apps
-from django.db import IntegrityError, connection, transaction
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, connection, models, transaction
 from django.test import SimpleTestCase, TestCase
 
 from core.operations import WrittenOnce
@@ -55,6 +56,26 @@ class SaidAndHeldTests(TestCase):
             bare.append(f'{model._meta.label} says "{words}", and {model._meta.db_table} has no trigger for it')
         self.assertEqual(bare, [], 'Give the table core.operations.WrittenOnce in a migration, or say otherwise.')
 
+    def test_an_account_removed_leaves_every_held_row_with_no_name(self):
+        """Django sets the link to NULL itself (SET_NULL) before the account goes: a trigger that refused it would keep the
+        account of a person who is to be removed."""
+        user, there, refusing = get_user_model(), triggers(), []
+        for model in apps.get_models():
+            table = model._meta.db_table
+            links = [field.column for field in model._meta.concrete_fields
+                     if field.is_relation and field.related_model is user and field.remote_field.on_delete is models.SET_NULL]
+            if not links or not any(HELD.match(trigger) for trigger in there.get(table, {})):
+                continue
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT prosrc FROM pg_proc WHERE proname = %s", [f'{table}_written_once'])
+                source = ' '.join(row[0] for row in cursor.fetchall())
+            def named(before):
+                return {name for names in re.findall(before + r'ARRAY\[([^\]]*)\]', source) for name in re.findall(r"'(\w+)'", names)}
+            # A column written once lets a name in, not out again: it is named among the people as well.
+            let = (named('') - named(r'SELECT 1 FROM unnest\(')) | named(r'INTO will FROM unnest\(')
+            refusing += [f'{table}.{column}' for column in links if column not in let]
+        self.assertEqual(refusing, [], 'Name the column in WrittenOnce(people=...).')
+
     def test_a_model_named_otherwise_still_says_it(self):
         self.assertEqual(set(OTHERWISE) - {model._meta.label for model in said()}, set())
 
@@ -100,6 +121,23 @@ class OperationTests(TestCase):
         for change in ("reason = 'another'", "voided = false, voided_at = NULL, reason = ''", "voided_at = '2026-11-02'"):
             self.refused(f'UPDATE kept_sheets SET {change}', 'closed once')
 
+    def test_a_removed_account_leaves_the_row_without_its_name_and_no_other_account_takes_its_place(self):
+        with connection.cursor() as cursor:
+            cursor.execute('ALTER TABLE kept_sheets ADD COLUMN made_by int, ADD COLUMN voided_by int')
+            cursor.execute('ALTER TABLE kept_sheets DISABLE TRIGGER trg_kept_sheets_written_once')
+            cursor.execute("UPDATE kept_sheets SET made_by = 7, voided_by = 8, voided = true, voided_at = '2026-11-01'")
+            for statement in [*self.held.sql_backwards(), *WrittenOnce(
+                    'kept_sheets', once=('voided', 'voided_at', 'reason', 'voided_by'),
+                    people=('made_by', 'voided_by')).sql_forwards()]:
+                cursor.execute(statement)
+        self.refused('UPDATE kept_sheets SET made_by = 9', 'never edited')
+        self.refused('UPDATE kept_sheets SET voided_by = 9', 'closed once')
+        self.refused('UPDATE kept_sheets SET made_by = NULL, figure = 9', 'never edited')
+        self.refused("UPDATE kept_sheets SET voided_by = NULL, reason = 'x'", 'closed once')
+        self.assertEqual(self.write('UPDATE kept_sheets SET made_by = NULL'), 1)
+        self.assertEqual(self.write('UPDATE kept_sheets SET voided_by = NULL'), 1)
+        self.refused('UPDATE kept_sheets SET made_by = 9', 'never edited')
+
     def test_a_table_whose_rows_go_with_something_else_refuses_the_change_alone(self):
         with connection.cursor() as cursor:
             for statement in [*self.held.sql_backwards(), *WrittenOnce('kept_sheets', removable=True).sql_forwards()]:
@@ -109,7 +147,7 @@ class OperationTests(TestCase):
 
     def test_the_name_says_whether_anything_may_change(self):
         self.assertEqual(WrittenOnce('kept_sheets').trigger, 'trg_kept_sheets_append_only')
-        for given in ({'once': ('a',)}, {'may_change': ('a',)}, {'removable': True}):
+        for given in ({'once': ('a',)}, {'may_change': ('a',)}, {'people': ('a',)}, {'removable': True}):
             self.assertEqual(WrittenOnce('kept_sheets', **given).trigger, 'trg_kept_sheets_written_once')
         with self.assertRaises(ValueError):
             WrittenOnce('kept-sheets')

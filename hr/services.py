@@ -9,6 +9,7 @@ demonstration's seed calls these functions, and the admin has no restore of such
 and every page, command or later caller runs the same one. Rule S of core/tests_data_access.py reads every production
 module for another writer. The person's form, the attendance form, the
 leave form and the plan's dialog only read what was typed."""
+from dataclasses import dataclass
 from datetime import timedelta, timezone as utc
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -27,8 +28,8 @@ from farm.models.site import zone_of
 from farm.stock.dates import site_today
 
 from . import clock, leave, read, rules, scope, units
-from .models import (AttendanceRecord, Employee, LeaveRequest, LeaveType, Posting, SchedulingSettings,
-                     ShiftAssignment)
+from .models import (AttendanceRecord, ClockOutProposal, Employee, LeaveRequest, LeaveType, Posting,
+                     SchedulingSettings, ShiftAssignment)
 from .models.leave import LeaveStatus
 from .placed import placements
 
@@ -503,14 +504,15 @@ def plan_shifts(user, cells, shift):
     rules run for each person; a blocking finding refuses the whole batch and names the first conflicting cells. At most
     the platform's number of cells in one call (core.platform.plan_batch_cells). Returns the warnings as
     [(employee, Finding)], which are also written into the audit rows."""
-    return _plan(user, cells, shift, most=plan_batch_cells)[1]
+    _verb(user, PLAN_PERMISSIONS)
+    return _plan(user, [(employee, day, shift) for employee, day in cells], most=plan_batch_cells)[1]
 
 
 def clear_shifts(user, cells):
     """Clears every cell, (employee, day), of a selection, as `plan_shifts` does with CLEAR. Returns how many had a plan: an
     empty one has nothing to clear."""
     _verb(user, PLAN_PERMISSIONS)
-    return len(_plan(user, cells, CLEAR, most=plan_batch_cells)[0])
+    return len(_plan(user, [(employee, day, CLEAR) for employee, day in cells], most=plan_batch_cells)[0])
 
 
 def clear_day(user, record, seen):
@@ -518,7 +520,7 @@ def clear_day(user, record, seen):
     confirmation showed (`seen`), read again under the person's lock, asked after the user's own days and the reach
     (core.confirmed.as_confirmed). A cell cleared, replanned or changed meanwhile is left as it is, with the reason."""
     _verb(user, PLAN_PERMISSIONS)              # before the record is read (core/tests_service_rights.py)
-    _plan(user, [(record.employee, record.day)], CLEAR, expected=record, seen=seen)
+    _plan(user, [(record.employee, record.day, CLEAR)], expected=record, seen=seen)
 
 
 def plan_day(user, employee, day, shift, note, expected=None):
@@ -527,7 +529,7 @@ def plan_day(user, employee, day, shift, note, expected=None):
     plan being edited from its own. A live plan there that is not the expected one was saved meanwhile (another lead, a
     batch) and is not overwritten: refused with the table's sentence. Returns (the plan as saved, its warnings
     [Finding])."""
-    rows, warnings = _plan(user, [(employee, day)], shift, note, expected)
+    rows, warnings = _plan(user, [(employee, day, shift)], note, expected)
     return rows[(employee.pk, day)], [finding for _person, finding in warnings]
 
 
@@ -536,14 +538,15 @@ ONE_PLAN = next(constraint for constraint in ShiftAssignment._meta.constraints
                 if constraint.name == 'uq_shift_assignments_employee_day')
 
 
-def _plan(user, cells, shift, note=KEEP, expected=WHATEVER, most=None, seen=None):
+def _plan(user, cells, note=KEEP, expected=WHATEVER, most=None, seen=None):
+    """Writes every cell, (employee, day, shift), or none: `plan_shifts`, `copy_week`, `plan_day`, the clears."""
     _verb(user, PLAN_PERMISSIONS)              # who may plan no cell at all is refused before the cells are read
     bound = most() if most is not None else None
     if bound is not None and len(cells) > bound:
         raise ValidationError(_('At most %(most)s days can be planned at once: select fewer and repeat.')
                               % {'most': bound})
     by_person = {}
-    for employee, day in cells:
+    for employee, day, shift in cells:
         by_person.setdefault(employee.pk, (employee, {}))[1][day] = shift
     with transaction.atomic():
         warnings, blocking, writes = [], [], []
@@ -557,7 +560,7 @@ def _plan(user, cells, shift, note=KEEP, expected=WHATEVER, most=None, seen=None
         for employee, changes in by_person.values():
             existing = {row.day: row for row in ShiftAssignment.objects.select_for_update().filter(
                 employee=employee, day__in=list(changes))}
-            for day in changes:
+            for day, shift in changes.items():
                 row = existing.get(day)
                 if not user.has_perm(_cell_permission(row, shift)):
                     raise PermissionDenied
@@ -569,11 +572,10 @@ def _plan(user, cells, shift, note=KEEP, expected=WHATEVER, most=None, seen=None
                     raise ValidationError({'day': ONE_PLAN.violation_error_message})
                 if shift is not CLEAR:
                     check_employed(employee, day)
-            if shift is CLEAR:
-                # Clearing a selection clears its filled cells: an empty one has nothing to clear (F-024).
-                changes = {day: value for day, value in changes.items() if day in existing}
-                if not changes:
-                    continue
+            # Clearing a selection clears its filled cells: an empty one has nothing to clear (F-024).
+            changes = {day: value for day, value in changes.items() if value is not CLEAR or day in existing}
+            if not changes:
+                continue
             writes.append((employee, changes, existing))
         judged = evaluate_all({employee.pk: changes for employee, changes, _existing in writes}) if writes else {}
         for employee, _changes, _existing in writes:
@@ -589,10 +591,79 @@ def _plan(user, cells, shift, note=KEEP, expected=WHATEVER, most=None, seen=None
             codes.setdefault(employee.pk, set()).add(item.code)
         rows = {}
         for employee, changes, existing in writes:
-            for day in changes:
+            for day, shift in changes.items():
                 rows[(employee.pk, day)] = _write_cell(user, employee, day, shift, existing.get(day),
                                                        codes.get(employee.pk, ()), note)
     return rows, warnings
+
+
+COPY_PERMISSIONS = ('hr.add_shiftassignment',)      # a copy fills empty days only
+EVERYBODY = 100_000                                 # a week's people on one page: a copy is of all of them
+
+
+@dataclass(frozen=True)
+class CopyRow:
+    """What a copy of a week does for one person: the days it would plan, {day: shift (None: off)}, how many days of the copied
+    week it leaves out (a plan is there already; the shift is no longer in use; the person is not the user's to plan or not
+    employed that day), and what the rules say of the plan it would make (hr.rules.Finding)."""
+    employee: object
+    changes: dict
+    planned: int
+    unused: int
+    not_theirs: int
+    findings: list
+
+    @property
+    def blocks(self):
+        return any(item.blocks for item in self.findings)
+
+
+def week_copy(user, start, to, department=None, realm=None):
+    """[CopyRow] of the plan of the week from `start`, copied to the week from `to` (Mondays): a row for each person with a
+    plan in it whom the user plans, by name, their own row left out. Read as the schedule shows both weeks (hr.read.week);
+    only days without a plan are filled, and the notes stay where they are. Nothing is written."""
+    _verb(user, COPY_PERMISSIONS)
+    source, target = (read.week(user, monday, department, per_page=EVERYBODY, realm=realm) for monday in (start, to))
+    there = {row.employee.pk: row.cells for row in target.rows}
+    found = []
+    for row in source.rows:
+        planned = [(n, cell.shift) for n, cell in enumerate(row.cells) if cell.assignment is not None]
+        if not planned or own_record(user, row.employee):
+            continue
+        changes, left = {}, {'planned': 0, 'unused': 0, 'not_theirs': 0}
+        for n, shift in planned:
+            cell = there[row.employee.pk][n] if row.employee.pk in there else None
+            if cell is None or not cell.visible or not _employed(row.employee, cell.day):
+                left['not_theirs'] += 1
+            elif cell.assignment is not None:
+                left['planned'] += 1
+            elif shift is not None and shift.status != shift.Status.ACTIVE:
+                left['unused'] += 1
+            else:
+                changes[cell.day] = shift
+        found.append((row.employee, changes, left))
+    judged = evaluate_all({employee.pk: changes for employee, changes, _left in found if changes}) \
+        if any(changes for _employee, changes, _left in found) else {}
+    return [CopyRow(employee, changes, **left, findings=judged.get(employee.pk, [])) for employee, changes, left in found]
+
+
+def _employed(employee, day):
+    return employee.joined_on <= day and (employee.left_on is None or day <= employee.left_on)
+
+
+def copy_week(user, start, to, people, department=None, realm=None):
+    """Copies the plan of the week from `start` to the week from `to` for `people` (employee ids), as `week_copy` shows it:
+    all of it or none, by the rules, the reach and the limit of `plan_shifts`. A day planned meanwhile is not written over:
+    the whole copy is refused. Returns (how many days were planned, the warnings [(employee, Finding)])."""
+    _verb(user, COPY_PERMISSIONS)
+    with transaction.atomic():
+        lock_people(people)
+        cells = [(row.employee, day, shift) for row in week_copy(user, start, to, department, realm)
+                 if row.employee.pk in people for day, shift in row.changes.items()]
+        if not cells:
+            return 0, []
+        rows, warnings = _plan(user, cells, expected=None, most=plan_batch_cells)
+    return len(rows), warnings
 
 
 def _plan_values(row):
@@ -1078,6 +1149,73 @@ def correct_presence(user, record, clock_in_at, clock_out_at, note):
         current.updated_by, current.version = user, current.version + 1
         _save_punch(user, current, False, before)
         return current
+
+
+PROPOSAL_FIELDS = ['record', 'left_at']
+
+
+def _proposal_values(proposal):
+    with audit.source_language():
+        return audit.snapshot(proposal, PROPOSAL_FIELDS)
+
+
+def propose_clock_out(user, left_at):
+    """The person says when they left (an instant), for their own forgotten clock-out: a proposal a lead reads
+    (ClockOutProposal), logged; the stretch is not touched, so they count as on site and cannot clock in until it is closed.
+    Given again it changes the one there is. The rights of clocking in; the time by the rule of a time typed by a lead
+    (`check_times`). Refused when nothing is forgotten: an open clock-in under the limit is clocked out of."""
+    if not user.has_perm('hr.view_attendancerecord'):
+        raise PermissionDenied
+    with transaction.atomic():
+        employee = own_employee(user)
+        if employee is None:
+            raise PermissionDenied
+        employee = lock_person(employee.pk)
+        record = open_stretch(employee)
+        if forgotten_refusal(record) is None:
+            raise ValidationError(nothing_forgotten())
+        check_times(record.clock_in, left_at)
+        proposal = ClockOutProposal.objects.filter(record=record).first()
+        if proposal is not None and proposal.left_at == left_at:
+            return proposal
+        before = None
+        if proposal is None:
+            proposal = ClockOutProposal(record=record, created_by=user)
+        else:
+            before = _proposal_values(proposal)
+            proposal.version += 1
+        proposal.left_at, proposal.updated_by = left_at, user
+        proposal.save()
+        entity_type = audit.entity_type_of(ClockOutProposal)
+        if before is None:
+            audit.record_create(user, proposal, _proposal_values(proposal), entity_type=entity_type)
+        else:
+            audit.record_update(user, proposal, before, _proposal_values(proposal), entity_type=entity_type)
+        return proposal
+
+
+def nothing_forgotten():
+    return _('You have no forgotten clock-out to give a time for. It may have been closed meanwhile.')
+
+
+def shown_proposal(proposal):
+    """What the lead's page carries of what it showed: the stretch's version and the proposal's."""
+    return f'{proposal.record.version}.{proposal.version}'
+
+
+def confirm_clock_out(user, record, seen, note):
+    """A lead closes a forgotten stretch with the time its person gave: `correct_presence`, with its right, its reach, its
+    checks and its reason, and nothing of its own. Only for the time and the stretch the lead was shown (`seen`,
+    `shown_proposal`): changed or closed since, it is said and nothing is written."""
+    _verb(user, ('hr.change_attendancerecord',))
+    with transaction.atomic():
+        lock_person(record.employee_id)
+        proposal = ClockOutProposal.objects.filter(record=record, record__clock_out__isnull=True).select_related(
+            'record').first()
+        if proposal is None or shown_proposal(proposal) != seen:
+            raise ValidationError(_('The time or the stretch was changed while you were looking at it. Nothing was saved: look '
+                                    'at it again.'))
+        return correct_presence(user, proposal.record, proposal.record.clock_in, proposal.left_at, note)
 
 
 def void_presence(user, record, seen):

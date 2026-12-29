@@ -121,6 +121,13 @@ def lice(request, context):
 # The voids: what is voided (the classic dialog's own entry), the reason, Void as the danger button.
 register('farm/stock_void.html')(voiding('farm/_stock_void_entry.html'))
 register('farm/feeding_void.html')(voiding('farm/_feeding_void_entry.html'))
-register('farm/treatment_void.html')(voiding('farm/_treatment_void_entry.html'))
 register('farm/lice_void.html')(voiding('farm/_lice_void_entry.html'))
 register('farm/health_event_void.html')(voiding('farm/_event_void_entry.html'))
+
+
+@register('farm/treatment_void.html')
+def treatment_void(request, context):
+    """The void of a treatment, with the way to correct one instead (`again_url`, for whoever may record one)."""
+    correct = formpanels.link(context['again_url'], words.CORRECT, 'pencil') if context.get('again_url') else None
+    return dialogs.props(request, context, [*said(request, 'farm/_treatment_void_entry.html', context), correct],
+                         submit=words.VOID, danger=True)

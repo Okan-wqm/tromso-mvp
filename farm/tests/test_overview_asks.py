@@ -79,11 +79,12 @@ class OverduePlansOnTheOverviewTests(Asks, PlanCase):
 
     def test_the_overview_reads_no_more_as_plans_pass(self):
         reader = self.someone('planner', 'view_handlingplanitem')
-        self.plan(-1)
+        for days in range(1, 7):                                 # more than the row names, so they are counted
+            self.plan(-days)
         self.page(reader, 'classic')                             # what the first request reads once
         with CaptureQueriesContext(connection) as few:
             self.page(reader, 'classic')
-        for days in range(2, 40):
+        for days in range(7, 40):
             self.plan(-days)
         with CaptureQueriesContext(connection) as many:
             self.page(reader, 'classic')

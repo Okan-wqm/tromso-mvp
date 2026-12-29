@@ -20,12 +20,14 @@ from core.crud import render_page
 from core.dates import read_day
 from core.ui import is_next
 
+from .. import words
 from ..handling import check, fasting
 from ..models import (
     Batch, HandlingPlanItem, ProductionDepartment, SlaughterFacility, Site, Species, StockMovement,
     Tank,
 )
 from ..models.handling import HandlingKind
+from ..models.harvest import NOT_FOR_FOOD
 from ..models.stock import MovementKind
 from ..stock.dates import earliest, local_today
 from . import forecast, read
@@ -33,7 +35,7 @@ from . import forecast, read
 VIEW = 'farm.view_harvestrecord'
 PLAN, TARGETS = 'farm.view_handlingplanitem', 'farm.view_productionplan'
 VOID = 'farm.delete_stockoperation'
-FILTERS = ('site', 'department', 'unit', 'batch', 'species', 'facility', 'from', 'to', 'voided')
+FILTERS = ('site', 'department', 'unit', 'batch', 'species', 'facility', 'food', 'from', 'to', 'voided')
 PAGE_SIZE = 50
 
 
@@ -79,6 +81,13 @@ def _filtered(params, request):
             lines = lines.filter(**{lookup: params[key]})
         else:
             params[key] = ''
+    choices['food'] = [('yes', _('For food')), ('no', str(words.NOT_FOR_FOOD))]
+    if params['food'] not in dict(choices['food']):
+        params['food'] = ''
+    elif params['food'] == 'no':
+        lines = lines.filter(operation__harvest_record__purpose__in=NOT_FOR_FOOD)
+    else:                                            # as read.not_for_food: a harvest without a record is for food
+        lines = lines.exclude(operation__harvest_record__purpose__in=NOT_FOR_FOOD)
     for key, lookup in (('from', 'operation__date__gte'), ('to', 'operation__date__lte')):
         day = read_day(params[key], request)
         params[key] = day or ''          # a date: the input shows it as the language writes it
@@ -185,7 +194,6 @@ def batch_plan(request):
     chooses none), every unit it is in with its plan ahead and the feed it will consume (farm/harvest/batch_plan.py).
     Read with the production plans' right."""
     from . import batch_plan as page
-    from .. import words
     choices = page.batches()
     batch = next((each for each in choices if str(each.pk) == request.GET.get('batch', '')), None)
     made, plan = page.parts(request, batch) if batch is not None else ([], None)

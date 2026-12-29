@@ -779,8 +779,9 @@ SEALED_JOINS = {
     **_joins('experiments/resources.py:ShareForm.__init__', ('groups__isnull',), ROLES),
     **_joins('farm/forms/water.py:RoundScopeForm.points', ('system_links__system',), CHOSEN_SYSTEM),
     **_joins('farm/harvest/views.py:_filtered', ('batches__movements__in', 'harvests__operation__movements__in',
-                                                 'movements__in', 'production_departments__tanks__movements__in',
-                                                 'tanks__movements__in'), HARVESTED),
+                                                 'movements__in', 'operation__harvest_record__purpose__in',
+                                                 'production_departments__tanks__movements__in', 'tanks__movements__in'),
+             HARVESTED),
     # The tonnes planned for one slaughter day at a facility: the plans the reader may see, each with its own harvest.
     **_joins('farm/harvest/read.py:day_loads', ('operation__harvest_record__facility', 'operation__harvest_record__facility__in'),
              'the plans are read through their sealed manager; the harvest joined is the plan’s own, of the same unit and day'),

@@ -4009,8 +4009,8 @@ department and site, batch and species, fish, round weight, average weight (roun
 rest of the book), the **difference** in kg and % of the book, the unaccounted loss of a harvest that emptied
 the unit (its fish and book kilos), facility and approval number, transport and vessel, who recorded it, the
 plan it fulfilled and a badge when a handling warning was acknowledged. Filters in the address: site,
-production department, unit, batch, species, facility, from and to, and "Show voided" (struck through with
-the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
+production department, unit, batch, species, facility, where the fish go (for food, or not), from and to, and "Show voided"
+(struck through with the reason, counted nowhere); 50 a page; the count line ("2 harvests · 510 kg round weight, 490 kg in the
 book") and **totals per batch and per site** of the filtered rows (harvests, fish, round weight, average, book,
 difference). Fish that were destroyed or sent to ensilage are never added up with fish for food: the count line says their
 kilos apart ("· 190 kg not for food") and a batch or a site that has both has two totals (HRP-3; `not_for_food` is the one

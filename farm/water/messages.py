@@ -550,6 +550,23 @@ def no_fresh_oxygen(silence):
                                                           'age': timesince(reading.at, silence.now, depth=1)}
 
 
+def waits_for(place):
+    """What a place waits for (farm/water/due.py Waiting), a line a parameter: "Temp. (°C): last 02.11.2026 10:00"."""
+    from ..models.water_point import local_time
+    return tuple(str(_('%(label)s: last %(time)s') if wait.last else _('%(label)s: none in the last year')) % {
+        'label': wait.parameter.short,
+        'time': local_time(wait.last, place.owner).strftime('%d.%m.%Y %H:%M') if wait.last else ''} for wait in place.waits)
+
+
+def sampled_every(intervals):
+    """How often the farm samples what it is reminded of (farm/water/due.py intervals: {parameter: days})."""
+    if not intervals:
+        return _('No parameter has a sampling interval (Reference data › Water freshness), so no unit is said to wait.')
+    return _('Units with fish and their loops, by the farm’s own intervals (Reference data › Water freshness): %(rules)s.') % {
+        'rules': ', '.join(ngettext('%(label)s every day', '%(label)s every %(days)d days', days)
+                           % {'label': parameters.get(code).short, 'days': days} for code, days in intervals.items())}
+
+
 def last_at_point(reading):
     """What the page, the card and the alarm say of a worked-out value at one of the unit's own points that keeps its
     status after it went stale (farm/water/judge.py place_verdict `held`; the review of 2026-11-26, F1): only a fresh worked-out value at THAT

@@ -267,6 +267,8 @@ SYSTEM_CALLS = {
                                              'holding the fish, whoever may see them',
     'farm/health/lice_due.py:_hidden_counts': 'which units have a lice count hidden from the person: left out of the units that '
                                               'are said to wait for one',
+    'farm/water/due.py:_hidden': 'which sampling points have a sample hidden from the person: left out of the places that are said to '
+                                 'wait for one',
     'farm/health/sign.py:of_sites': 'what holds the fish of a site, wherever they were treated; what is told of it is only what '
                                     'the person may read (`_readable`)',
     'inventory/ordered.py:order_of': 'the store’s deliveries of a lot (a delivery is never hidden): what it was ordered for',

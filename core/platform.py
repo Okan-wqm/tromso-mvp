@@ -16,7 +16,8 @@ read, so a rule that depends on one cannot read it its own way.
 - `report_weighing_days()`, `duty_soon_days()`: the reports' (reports/compute/biomass.py, reports/duties.py);
   `task_ahead_days()`: how far ahead a repeating task's tasks are made (tasks/services.py); `oxygen_tolerance()`: the
   share an oxygen's two units may differ by (farm/water/read.py); `salted_rules()`: when a unit marked fresh water looks
-  salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline (sensors/read.py);
+  salted (alarms/sources.py); `device_offline_intervals()`: when a device is offline, and
+  `calibration_soon_days()`: how long before its day a probe's calibration is said (sensors/read.py);
   `server_silent_minutes()`: when the farm's server counts as silent (core/server.py);
 - `sea_unit_max_fish()`, `cage_max_density()`, `fallow_months()`: the fish one unit at sea may hold, the density of salmon and
   rainbow trout in an open cage and the fallow of a site at sea, all the law's figures until the owner sets another
@@ -142,6 +143,11 @@ def salted_rules():
 def device_offline_intervals():
     """How many of its expected intervals a device may miss before it is offline (sensors/read.py)."""
     return current().device_offline_intervals
+
+
+def calibration_soon_days():
+    """How many days before its calibration day a probe is said to be due (sensors/read.py calibration_days)."""
+    return current().calibration_soon_days
 
 
 def server_silent_minutes():

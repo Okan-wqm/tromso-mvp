@@ -509,7 +509,8 @@ def kept_loss_ack(request):
 def state_tiles(user, now):
     """What the overview says of the sensors now, each for the right that may read it: whether the ingest works
     (sensors.read.ingest_state), how many devices are online, how many are not placed (out of the water), how many
-    active channels of active devices have no fresh value, and how many dead letters came in the last day."""
+    active channels of active devices have no fresh value, how many probes are to be calibrated (read.calibration_days: once
+    a channel has a calibration day), and how many dead letters came in the last day."""
     tiles = []
     if user.has_perm('sensors.view_connection'):
         ingest = read.ingest_state(now)
@@ -552,6 +553,12 @@ def state_tiles(user, now):
                     if not state.fresh)
         tiles.append({'key': 'stale', 'label': _('Channels without a fresh value'), 'count': stale,
                       'url': reverse('sensors:channel_list')})
+    if user.has_perm('sensors.change_channel'):            # who can record the calibration
+        days = read.calibration_days(now=now)
+        if days:                                           # nothing is said until a channel has a calibration day
+            tiles.append({'key': 'calibration', 'label': _('Probes to calibrate'),
+                          'url': f'{reverse("sensors:channel_list")}?calibration=due',
+                          'count': sum(1 for day in days.values() if day.state)})
     if user.has_perm('sensors.view_alarmevent'):
         open_events = AlarmEvent.objects.filter(closed_at__isnull=True)
         tiles.append({'key': 'alarms', 'label': _('Open alarms'), 'url': reverse('sensors:alarm_events'),

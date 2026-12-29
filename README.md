@@ -6466,10 +6466,19 @@ What works:
   message; the unit conversion; how it is stored: every value, or a value that moves past the deadband and at least once
   per heartbeat; fresh for its own number of heartbeats (`fresh_heartbeats`, 3 by default, 1 to 20); a range outside which a value is stored but flagged and used nowhere;
   maintenance and retired states; calibrations on the site's clock, any number of them (the newest to correct, all read on the channel's page), applied by the ingest at the device time,
-  never rewriting stored values), Bindings (where a channel's values belong over time: a sampling point or a system for a
+  never rewriting stored values; and, once the farm gives a channel an interval, its calibration day, below), Bindings (where a channel's values belong over time: a sampling point or a system for a
   water value, a piece of equipment or a system for a process value; one primary and one backup per place and quantity;
   a move ends one binding and starts the next, so a sensor's earlier values stay with the tank they were taken in; a
   whole device moves at once, between sites too, or is taken out of the water: see Portable sensors).
+- **A probe's calibration day** (`sensors.read.calibration_days`): a channel may say how often its probe is calibrated (Calibrate
+  every (days), 1 to 3650, on its Calibration tab over the calibrations). Empty, as every channel starts, nothing is said of
+  it anywhere: how often is the maker's word and the farm's, so the platform guesses none. The day counts from the last
+  calibration, on the site's clock; a channel never calibrated counts from the day it was made and says "Never calibrated",
+  never a day nobody entered. It is said on Channels (with a filter, To calibrate) and on the channel's form; marked
+  from the days before it that Platform settings › Sensors says (7), and never before half the interval is over, or a
+  weekly probe would be marked all week; and counted on the Sensors overview (Probes to calibrate) for whoever may edit
+  channels, who is the one that records a calibration. A retired channel and one whose device or connection is switched off say nothing.
+  It is a mark: no alarm and no task is made of it, and no value is held back.
 - **Operations**: Charts (a place and a quantity over a preset or chosen time, drawn by the server; the CSV is exactly
   the drawn buckets; `sensors:chart_data` gives the same chart as data for the redesigned page behind `?ui=next`:
   `sensors/chart.py` `data`, exactly what the SVG draws, each manual sample with its source, meter or lab, the fish's
@@ -7877,6 +7886,8 @@ The rules the platform owner (the customer the platform is given to) sets for th
     would turn the warning off without a word).
   - **Sensors**: how many of its expected intervals a device may miss before it is offline (1 to 100, 3;
     `device_offline_intervals`, `sensors/read.py`).
+- **A probe's calibration is said ahead (days)**, 0 to 90, 7 until the owner sets another (`calibration_soon_days`, on the
+  Sensors tab; `sensors/read.py`): a week is a choice, not a source, so that somebody can be planned and the buffers bought.
 - **The server is silent after (minutes)**, 10 to 1440, 20 until the owner sets another (`server_silent_minutes`,
   `core/server.py`): Server page.
 

@@ -171,6 +171,8 @@ class TaskResource(Resource):
             params['location'] = ''
         if params['assignee'] == ME:
             objects = objects.filter(assignees=request.user)
+        elif params['assignee'] == NONE:
+            objects = objects.filter(read.to_nobody())
         elif params['assignee'] in {str(pk) for pk in people.values_list('pk', flat=True)}:
             objects = objects.filter(assignees=params['assignee'])
         else:
@@ -188,7 +190,7 @@ class TaskResource(Resource):
                 params[key] = ''
 
         counts = read.counts(objects)
-        shown = read.view(objects, chosen)
+        shown = read.view(objects, chosen).prefetch_related('checklist')     # what a row asks (services.asks)
         params['view'] = chosen if chosen != read.TODAY else ''
         base = reverse(cls.url_name('list'))
 

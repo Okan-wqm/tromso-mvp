@@ -4,7 +4,8 @@
 {% comment %} Operations › Tasks (tasks.resources.TaskResource): three views, each a query of its own paged on the
    server (Today: overdue, then due today, then done today; Open; Completed), the filters and the open drawer
    in the address, and the drawer of the task picked (?task=). Overdue is worked out on read, on the clock of
-   each task's site. A row is one link, so the page works without the browser code.{% endcomment %}
+   each task's site. A row is one link, so the page works without the browser code; Complete stands on it for whoever may
+   work on the task (tasks/_row_finish.html).{% endcomment %}
 {% block title %}{{ title }}{% endblock %}
 {% block eyebrow %}{{ group }}{% endblock %}
 {% block heading %}{{ title }}{% endblock %}
@@ -45,6 +46,7 @@
     <select id="assignee-filter" name="assignee">
       <option value="">{% trans "Anyone" %}</option>
       <option value="{{ me_value }}"{% if params.assignee == me_value %} selected{% endif %}>{% trans "My tasks" %}</option>
+      <option value="{{ none_value }}"{% if params.assignee == none_value %} selected{% endif %}>{% trans "Nobody" %}</option>
       {% for user in people %}<option value="{{ user.pk }}"{% if params.assignee == user.pk|stringformat:"s" %} selected{% endif %}>{{ user|person }}</option>{% endfor %}
     </select>
     <label class="sr-only" for="priority-filter">{% trans "Priority" %}</label>
@@ -75,6 +77,7 @@
           <th scope="col">{% trans "Assignees" %}</th>
           <th scope="col">{% trans "Status" %}</th>
           <th scope="col" class="num">{% trans "Checklist" %}</th>
+          {% if view != "completed" %}<th scope="col" class="row-actions"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -86,9 +89,10 @@
           </td>
           <td>{{ place|place_label }}{% if place.is_deleted %} <span class="badge badge-voided">{% trans "Place deleted" %}</span>{% endif %}<span class="row-sub nowrap">{{ place|place_context }}</span></td>
           <td class="nowrap"><time datetime="{{ task.due_date|date:'Y-m-d' }}">{{ task.due_date|date:"DATE_FORMAT" }}</time>{% if task.due_time %} {{ task.due_time|time:"TIME_FORMAT" }}{% endif %}{% if task.overdue %} <span class="badge badge-overdue">{% trans "Overdue" %}</span>{% endif %}</td>
-          <td>{% with names=task.assignees.all|people %}{% if names %}{{ names }}{% else %}<span class="over-text">{% trans "Nobody" %}</span>{% endif %}{% endwith %}</td>
+          <td>{% with names=task.assignees.all|people %}{% if task.to_nobody %}<span class="over-text">{% trans "Nobody" %}</span>{% if names %}<span class="row-sub">{% blocktrans %}Can no longer read tasks: {{ names }}{% endblocktrans %}</span>{% endif %}{% else %}{{ names }}{% endif %}{% endwith %}</td>
           <td><span class="badge badge-{{ task.status }}">{{ task.get_status_display }}</span>{% if task.status == "done" %}<span class="row-sub">{{ task.completed_by|person }} · {{ task.completed_at|site_clock:task.place_site|date:"DATETIME_FORMAT" }}</span>{% elif task.status == "cancelled" %}<span class="row-sub">{{ task.cancelled_by|person }}: {{ task.cancel_reason }}</span>{% elif task.status == "in_progress" %}<span class="row-sub">{{ task.started_by|person }}</span>{% endif %}</td>
           <td class="num">{% if task.lines %}{{ task.lines_done }}/{{ task.lines }}{% else %}—{% endif %}</td>
+          {% if view != "completed" %}<td class="row-actions">{% include "tasks/_row_finish.html" %}</td>{% endif %}
         </tr>
         {% endwith %}{% endfor %}
       </tbody>

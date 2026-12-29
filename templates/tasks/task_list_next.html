@@ -32,6 +32,7 @@
     <label><span class="sr-only">{% trans "Assignee" %}</span><select name="assignee">
       <option value="">{% trans "Anyone" %}</option>
       <option value="{{ me_value }}"{% if params.assignee == me_value %} selected{% endif %}>{% trans "My tasks" %}</option>
+      <option value="{{ none_value }}"{% if params.assignee == none_value %} selected{% endif %}>{% trans "Nobody" %}</option>
       {% for user in people %}<option value="{{ user.pk }}"{% if params.assignee == user.pk|stringformat:"s" %} selected{% endif %}>{{ user|person }}</option>{% endfor %}
     </select></label>
     <label><span class="sr-only">{% trans "Priority" %}</span><select name="priority">
@@ -56,7 +57,7 @@
   <div class="ui-table-wrap" tabindex="0" role="region" aria-label="{{ title }}">
     <table class="ui-table">
       <thead>
-        <tr><th scope="col">{% trans "Task" %}</th><th scope="col">{% trans "Location" %}</th><th scope="col">{% trans "Due" %}</th><th scope="col">{% trans "Assignees" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col" class="num">{% trans "Checklist" %}</th></tr>
+        <tr><th scope="col">{% trans "Task" %}</th><th scope="col">{% trans "Location" %}</th><th scope="col">{% trans "Due" %}</th><th scope="col">{% trans "Assignees" %}</th><th scope="col">{% trans "Status" %}</th><th scope="col" class="num">{% trans "Checklist" %}</th>{% if view != "completed" %}<th scope="col" class="ui-actions"><span class="sr-only">{% trans "Actions" %}</span></th>{% endif %}</tr>
       </thead>
       <tbody>
         {% for task in objects %}{% with place=task.place %}
@@ -64,9 +65,10 @@
           <th scope="row">{% if task.overdue %}<span class="ui-row-status">{% include "icons/_icon.html" with name="alert" %}</span>{% endif %}<span class="ui-cell-strong"><a href="?{% if row_query %}{{ row_query }}&amp;{% endif %}task={{ task.pk }}">{{ task.title }}</a></span><span class="ui-cell-sub">{{ task.get_category_display }} · {% include "tasks/_priority_next.html" with item=task %}{% if task.series_id %} · {% trans "recurring" %}{% endif %}</span></th>
           <td>{{ place|place_label }}{% if place.is_deleted %} {% trans "Place deleted" as deleted %}{% include "ui/_chip.html" with kind="neutral" text=deleted %}{% endif %}<span class="ui-cell-sub">{{ place|place_context }}</span></td>
           <td class="nowrap">{{ task.due_date|date:"DATE_FORMAT" }}{% if task.due_time %} {{ task.due_time|time:"TIME_FORMAT" }}{% endif %}{% if task.overdue %} {% trans "Overdue" as overdue %}{% include "ui/_chip.html" with kind="warning" text=overdue %}{% endif %}</td>
-          <td>{% with names=task.assignees.all|people %}{% if names %}{{ names }}{% else %}{% trans "Nobody" as nobody %}{% include "ui/_chip.html" with kind="warning" text=nobody %}{% endif %}{% endwith %}</td>
+          <td>{% with names=task.assignees.all|people %}{% if task.to_nobody %}{% trans "Nobody" as nobody %}{% include "ui/_chip.html" with kind="warning" text=nobody %}{% if names %}<span class="ui-cell-sub">{% blocktrans %}Can no longer read tasks: {{ names }}{% endblocktrans %}</span>{% endif %}{% else %}{{ names }}{% endif %}{% endwith %}</td>
           <td>{% include "tasks/_status_chip.html" %}{% if task.status == "done" %}<span class="ui-cell-sub">{{ task.completed_by|person }} · {{ task.completed_at|site_clock:task.place_site|date:"DATETIME_FORMAT" }}</span>{% elif task.status == "cancelled" %}<span class="ui-cell-sub">{{ task.cancelled_by|person }}: {{ task.cancel_reason }}</span>{% elif task.status == "in_progress" %}<span class="ui-cell-sub">{{ task.started_by|person }}</span>{% endif %}</td>
           <td class="num">{% if task.lines %}{{ task.lines_done }}/{{ task.lines }}{% else %}—{% endif %}</td>
+          {% if view != "completed" %}<td class="ui-actions"><div class="ui-row-actions">{% include "tasks/_row_finish.html" %}</div></td>{% endif %}
         </tr>
         {% endwith %}{% endfor %}
       </tbody>

@@ -3,8 +3,8 @@ from django import template
 from django.utils import formats
 from django.utils.translation import gettext as _, ngettext
 
-from .. import places, read
-from ..models import Frequency, Weekday
+from .. import places, read, services
+from ..models import OPEN_STATUSES, Frequency, Weekday
 
 register = template.Library()
 
@@ -33,6 +33,15 @@ def person(user):
 def people(users):
     """The people a task is for, by name, in one line."""
     return read.names(users)
+
+
+@register.simple_tag(takes_context=True)
+def may_finish(context, task):
+    """Whether the person looking may finish the task: an open one they may work on."""
+    return task.status in OPEN_STATUSES and services.may_work_on(context['request'].user, task)
+
+
+register.filter('asks', services.asks)
 
 
 @register.filter

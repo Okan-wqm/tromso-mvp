@@ -18,7 +18,7 @@ from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from core import access, atomic, audit, platform, sealing
 from core.models import AuditLog, EntryKey
@@ -81,7 +81,7 @@ def checklist_text(item):
 
 # ---- who may do what ---------------------------------------------------------------------------------
 def is_for(user, task):
-    return task.assignees.filter(pk=user.pk).exists()
+    return any(person.pk == user.pk for person in task.assignees.all())     # (a list's rows have theirs loaded)
 
 
 def may_work_on(user, task):
@@ -126,6 +126,22 @@ def _before(task):
 
 
 # ---- a task's status ---------------------------------------------------------------------------------
+class Asks(Exception):
+    """One press would have finished a task that asks something first (`asks`): nothing was written, its dialog asks it."""
+
+
+def asks(task):
+    """What a task asks before it is finished, a sentence each: the lines of its checklist nobody ticked. Its dialog says
+    them (tasks/_action_intro.html) and still finishes it, for a job may be done without one; only the one press from the
+    list does not, since nobody would have read them."""
+    left = [line.text for line in task.checklist.all() if line.done_at is None]
+    if not left:
+        return []
+    return [ngettext('%(count)d line of the checklist is not ticked: %(lines)s',
+                     '%(count)d lines of the checklist are not ticked: %(lines)s', len(left)) % {
+                         'count': len(left), 'lines': '; '.join(left)}]
+
+
 def start(user, task):
     """Open → in progress, with who and when."""
     access.require(user, VIEW)
@@ -140,8 +156,9 @@ def start(user, task):
         return _changed(user, task, before)
 
 
-def complete(user, task, note=''):
-    """Open or in progress → done, with who, when and an optional note."""
+def complete(user, task, note='', at_once=False):
+    """Open or in progress → done, with who, when and an optional note. `at_once`: one press in the list, with no dialog
+    read before it; a task that asks something as it is now is not finished so (Asks)."""
     access.require(user, VIEW)
     note = note.strip()
     with transaction.atomic():
@@ -151,6 +168,8 @@ def complete(user, task, note=''):
         if task.status not in OPEN_STATUSES:
             raise ValidationError({NON_FIELD_ERRORS: _('This task is already %(status)s.') % {
                 'status': str(task.get_status_display()).lower()}})
+        if at_once and asks(task):
+            raise Asks
         before = _before(task)
         task.status, task.completed_at, task.completed_by, task.completion_note = (
             Status.DONE, timezone.now(), user, note)

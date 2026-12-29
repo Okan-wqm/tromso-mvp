@@ -2,11 +2,14 @@
 its checklist, add a note. Each is one call of tasks/services.py; completing and cancelling are dialogs (a note,
 a reason), the others a button. Afterwards the person is back on the page they came from, with the drawer open
 (`next`, a Tasks address only). The overview's tiles are here too."""
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -33,6 +36,12 @@ def _back(request, task):
     if wanted.startswith(base) and '//' not in wanted and '\\' not in wanted:
         return wanted
     return f'{base}?task={task.pk}'
+
+
+def _said_done(request, task):
+    """“X” is done, said on the list it was finished from, with the way to the task, where whoever may edit tasks reopens it."""
+    messages.success(request, format_html('{} <a href="{}?task={}">{}</a>', _('“%(task)s” is done.') % {'task': task},
+                                          reverse('tasks:task_list'), task.pk, _('See the task')))
 
 
 def _refused(request, error):
@@ -92,16 +101,17 @@ def add_note(request, pk):
     return done(request, _back(request, task))
 
 
-def _dialog(request, task, form, *, heading, question, submit, danger, field):
+def _dialog(request, task, form, *, heading, question, submit, danger, field, asks):
     place = navigation.place(VIEW)
     return dialogs.page(request, 'tasks/task_action.html', {
         'title': heading, 'eyebrow': f'{place.section.label} · {place.entry.label}', 'heading': heading,
-        'task': task, 'form': form, 'question': question, 'submit': submit, 'danger': danger,
+        'task': task, 'form': form, 'question': question, 'submit': submit, 'danger': danger, 'asks': asks,
         'field': form[field], 'back_url': _back(request, task),
     })
 
 
-def _action(request, pk, *, form_class, call, allowed, heading, question, submit, done_text, danger=False):
+def _action(request, pk, *, form_class, call, allowed, heading, question, submit, done_text, danger=False,
+            asks=lambda task: ()):
     task = _task(pk)
     if not allowed(request.user, task):
         raise PermissionDenied
@@ -117,13 +127,31 @@ def _action(request, pk, *, form_class, call, allowed, heading, question, submit
             messages.success(request, done_text % {'task': task})
             return done(request, _back(request, task))
     return _dialog(request, task, form, heading=heading, question=question % {'task': task}, submit=submit,
-                   danger=danger, field=field)
+                   danger=danger, field=field, asks=asks(task))
+
+
+def _finish(request, pk):
+    """One press on a row of the list (tasks/_row_finish.html): finished by the service the dialog calls, with its right
+    and its log. A task that asks something first opens the dialog instead, whatever the list showed when it was drawn."""
+    task = _task(pk)
+    back = _back(request, task)
+    try:
+        services.complete(request.user, task, at_once=True)
+    except services.Asks:
+        return done(request, f"{reverse('tasks:task_complete', args=[task.pk])}?{urlencode({'next': back})}")
+    except ValidationError as error:
+        _refused(request, error)
+    else:
+        _said_done(request, task)
+    return done(request, back)
 
 
 @permission_required(VIEW, raise_exception=True)
 def complete(request, pk):
+    if request.method == 'POST' and 'at_once' in request.POST:
+        return _finish(request, pk)
     return _action(request, pk, form_class=CompleteForm, call=services.complete, allowed=services.may_work_on,
-                   heading=_('Complete task'), question=gettext_lazy('Mark “%(task)s” as done?'),
+                   asks=services.asks, heading=_('Complete task'), question=gettext_lazy('Mark “%(task)s” as done?'),
                    submit=_('Mark as done'), done_text=_('“%(task)s” is done.'))
 
 

@@ -11,7 +11,9 @@ from datetime import date
 from functools import reduce
 from operator import or_
 
-from django.db.models import BooleanField, Case, Count, Exists, F, IntegerField, OuterRef, Q, Value, When
+from django.db.models import (
+    BooleanField, Case, Count, Exists, ExpressionWrapper, F, IntegerField, OuterRef, Q, Value, When,
+)
 from django.db.models.functions import Coalesce
 
 from core import people, sealing
@@ -47,19 +49,28 @@ def done_today(now):
     return Q(status=Status.DONE) & _any(clock.on() & Q(completed_at__gte=clock.start) for clock in now)
 
 
+def to_nobody():
+    """Given to nobody: a task without people, or an open one none of whose people can read Tasks any more, whom no page
+    tells that it is theirs (a person who left; the recurring tasks' list calls it the same, `reaching`). A finished task
+    was theirs, whoever they are today."""
+    given = Task.assignees.through.objects.filter(task=OuterRef('pk'))
+    return ~Exists(given) | Q(status__in=OPEN_STATUSES) & ~Exists(given.filter(user__in=readers()))
+
+
 def priority_rank():
     return Case(*(When(priority=value, then=Value(rank)) for value, rank in PRIORITY_RANK.items()),
                 default=Value(len(PRIORITY_RANK)), output_field=IntegerField())
 
 
 def annotated(tasks, now):
-    """Tasks with `site_key`, `overdue` (a flag worked out in the query), their checklist's `lines` and
+    """Tasks with `site_key`, `overdue` and `to_nobody` (flags worked out in the query), their checklist's `lines` and
     `lines_done`, their place and their people."""
     ticked = TaskChecklistItem.objects.filter(task=OuterRef('pk'), done_at__isnull=False)
     every = TaskChecklistItem.objects.filter(task=OuterRef('pk'))
     return (tasks.with_site()
             .annotate(overdue=Case(When(overdue(now), then=Value(True)), default=Value(False),
                                    output_field=BooleanField()),
+                      to_nobody=ExpressionWrapper(to_nobody(), output_field=BooleanField()),
                       lines=sealing.count_of(every, 'task'), lines_done=sealing.count_of(ticked, 'task'))
             .select_related('site', 'production_department__site', 'system__site', 'unit__production_department__site',
                             'equipment__production_department__site', 'batch', 'series', 'started_by',

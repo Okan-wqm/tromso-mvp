@@ -6248,6 +6248,10 @@ msgid "As given, to the gram (0.035 for 35 g)."
 msgstr "Som gitt, på grammet (0,035 for 35 g)."
 
 #, python-format
+msgid "As it was at %(at)s."
+msgstr "Slik det var %(at)s."
+
+#, python-format
 msgid "As it was at %(moment)s (%(zone)s)"
 msgstr "Slik det var %(moment)s (%(zone)s)"
 
@@ -14878,6 +14882,10 @@ msgstr "Ny fiskegruppe"
 msgid "New channel"
 msgstr "Ny kanal"
 
+#, python-format
+msgid "New critical alarm: %(summary)s"
+msgstr "Ny kritisk alarm: %(summary)s"
+
 msgid "New for the person"
 msgstr "Ny for personen"
 
@@ -21308,8 +21316,8 @@ msgstr ""
 "selv til det er i orden."
 
 #, python-format
-msgid "The alarms as they were at %(at)s. This list does not follow new ones by itself."
-msgstr "Alarmene slik de var %(at)s. Listen følger ikke nye alarmer av seg selv."
+msgid "The alarms as they were at %(at)s. The list follows by itself, every %(seconds)s seconds."
+msgstr "Alarmene slik de var %(at)s. Listen følger med av seg selv, hvert %(seconds)s. sekund."
 
 #, python-format
 msgid "The alarms were last checked %(at)s."
@@ -24260,6 +24268,10 @@ msgstr ""
 "Verdiene over, felt for felt med myndighetens navn, står på utskriftssiden: skriv dem derfra. Det"
 " som registreres er nøyaktig dette innholdet; endres postene før du registrerer, blir du bedt om "
 "å se på nytt."
+
+#, python-format
+msgid "The values as they were at %(at)s. The page follows by itself, every %(seconds)s seconds."
+msgstr "Verdiene slik de var %(at)s. Siden følger med av seg selv, hvert %(seconds)s. sekund."
 
 msgid "The values to type"
 msgstr "Verdiene som skal skrives"
@@ -27334,6 +27346,9 @@ msgstr "Innenfor"
 
 msgid "Within 0.2 pH"
 msgstr "Innenfor 0,2 pH"
+
+msgid "Without JavaScript this list does not follow by itself."
+msgstr "Uten JavaScript følger ikke denne listen med av seg selv."
 
 msgid "Without a diagnosis there is nothing to confirm."
 msgstr "Uten diagnose er det ingenting å bekrefte."
@@ -30500,6 +30515,10 @@ msgstr "du la inn %(weight)s: %(grams)s g, %(percent)s %%"
 #, python-brace-format
 msgid "{count} more cards got worse."
 msgstr "{count} kort til ble verre."
+
+#, python-brace-format
+msgid "{count} more."
+msgstr "{count} til."
 
 #, python-brace-format
 msgid "{label} added at column {x}, row {y}."

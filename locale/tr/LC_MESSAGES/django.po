@@ -6274,6 +6274,10 @@ msgid "As given, to the gram (0.035 for 35 g)."
 msgstr "Verildiği gibi, gram hassasiyetinde (35 g için 0,035)."
 
 #, python-format
+msgid "As it was at %(at)s."
+msgstr "%(at)s tarihindeki durum."
+
+#, python-format
 msgid "As it was at %(moment)s (%(zone)s)"
 msgstr "%(moment)s anındaki durum (%(zone)s)"
 
@@ -14941,6 +14945,10 @@ msgstr "Yeni parti"
 msgid "New channel"
 msgstr "Yeni kanal"
 
+#, python-format
+msgid "New critical alarm: %(summary)s"
+msgstr "Yeni kritik alarm: %(summary)s"
+
 msgid "New for the person"
 msgstr "Kişi için yeni"
 
@@ -21375,8 +21383,8 @@ msgstr ""
 "bakın."
 
 #, python-format
-msgid "The alarms as they were at %(at)s. This list does not follow new ones by itself."
-msgstr "Alarmların %(at)s tarihindeki durumu. Bu liste yeni alarmları kendiliğinden göstermez."
+msgid "The alarms as they were at %(at)s. The list follows by itself, every %(seconds)s seconds."
+msgstr "Alarmların %(at)s tarihindeki durumu. Liste kendiliğinden, %(seconds)s saniyede bir yenilenir."
 
 #, python-format
 msgid "The alarms were last checked %(at)s."
@@ -24328,6 +24336,10 @@ msgid ""
 msgstr ""
 "Yukarıdaki değerler, kurumun alan adlarıyla, yazdırma sayfasındadır: oradan yazın. Kaydedilen tam"
 " olarak bu içeriktir; kayıtlar siz kaydetmeden önce değişirse yeniden bakmanız istenir."
+
+#, python-format
+msgid "The values as they were at %(at)s. The page follows by itself, every %(seconds)s seconds."
+msgstr "Değerlerin %(at)s tarihindeki durumu. Sayfa kendiliğinden, %(seconds)s saniyede bir yenilenir."
 
 msgid "The values to type"
 msgstr "Yazılacak değerler"
@@ -27407,6 +27419,9 @@ msgstr "İçinde"
 
 msgid "Within 0.2 pH"
 msgstr "0,2 pH içinde"
+
+msgid "Without JavaScript this list does not follow by itself."
+msgstr "JavaScript olmadan bu liste kendiliğinden yenilenmez."
 
 msgid "Without a diagnosis there is nothing to confirm."
 msgstr "Tanı yoksa doğrulanacak bir şey yoktur."
@@ -30577,6 +30592,10 @@ msgstr "girdiğiniz %(weight)s: %(grams)s g, %%%(percent)s"
 #, python-brace-format
 msgid "{count} more cards got worse."
 msgstr "{count} kart daha kötüleşti."
+
+#, python-brace-format
+msgid "{count} more."
+msgstr "{count} tane daha."
 
 #, python-brace-format
 msgid "{label} added at column {x}, row {y}."

@@ -4337,6 +4337,7 @@
         "farm/tests/test_production_overview.py",
         "alarms/tests/test_clock_set_back.py",
         "alarms/tests/test_deadman.py",
+        "alarms/tests/test_followed.py",
         "alarms/tests/test_outbox.py",
         "alarms/tests/test_reached_nobody.py",
         "alarms/tests/test_review_fixes.py",
@@ -4771,6 +4772,7 @@
         "farm/tests/test_unit_without_point.py",
         "farm/tests/test_water_history_page.py",
         "experiments/tests/test_change_token.py",
+        "experiments/tests/test_followed_sealed.py",
         "experiments/tests/test_review.py",
         "experiments/tests/world.py",
         "monitoring/tests/test_silent_oxygen.py",
@@ -4790,6 +4792,7 @@
         "alarms/tests/test_derived_fresh.py",
         "alarms/tests/test_empty_shifts.py",
         "alarms/tests/test_floods.py",
+        "alarms/tests/test_followed.py",
         "alarms/tests/test_looks_salted.py",
         "alarms/tests/test_night_worker.py",
         "alarms/tests/test_open_alarms.py",
@@ -61065,6 +61068,7 @@
             "hr",
             "inventory",
             "reports",
+            "sensors",
             "sensors-ingest/src"
           ],
           "shown_at": [
@@ -61079,7 +61083,8 @@
             "farm/water",
             "hr",
             "inventory",
-            "reports"
+            "reports",
+            "sensors"
           ],
           "unread": "",
           "unseen": ""
@@ -66541,12 +66546,14 @@
           "how": "form",
           "why": "",
           "read_by": [
+            "alarms",
             "alarms/templatetags",
             "monitoring",
             "sensors"
           ],
           "shown_at": [
             "the read page of channels",
+            "alarms",
             "alarms/templatetags",
             "monitoring",
             "sensors"
@@ -67197,6 +67204,7 @@
         "sensors/tests/test_demo.py",
         "sensors/tests/test_fresh_rule.py",
         "sensors/tests/test_history.py",
+        "sensors/tests/test_live_followed.py",
         "sensors/tests/test_operations.py",
         "sensors/tests/test_ph_scale.py",
         "sensors/tests/test_places.py",

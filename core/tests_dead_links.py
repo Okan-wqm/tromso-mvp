@@ -1,7 +1,8 @@
 """COR-7: a page never leads a person to a page that refuses them. The status strip, the company's overview, the boards,
 the feed plan, the reports and the recurring tasks drew links their reader met "You do not have permission" at. Walked on
-THE test world: for each role the system offers as a starting point (hr/roles.py, experiments/roles.py) and for a person
-with one area alone, every link of the overviews, of each page of their menu and of its strip, in both looks."""
+THE test world: for each role the system offers as a starting point (core.roles.ready: config/roles.py, hr/roles.py,
+experiments/roles.py) and for a person with one area alone, every link of the overviews, of each page of their menu and of
+its strip, in both looks."""
 import html
 import re
 
@@ -15,7 +16,7 @@ from farm.models import Site
 from hr import roles as production
 from hr.models import Employee
 
-from . import navigation, sealing
+from . import navigation, roles, sealing
 from .test_world import MOMENT, world
 from .testing import FrozenClock
 
@@ -91,6 +92,18 @@ class NoDeadLinkTests(FrozenClock, TestCase):
         found = []
         for person in people:
             self.asked = {}
+            found += self.dead(person)
+            self.assertTrue(self.asked, person)
+        self.assertEqual(found, [])
+
+    def test_no_page_leads_a_holder_of_a_ready_role_to_one_that_refuses_them(self):
+        """The company's own (config/roles.py): their rights fit together, so a page that opens offers nothing that is shut."""
+        found = []
+        for preset in roles.ready():
+            if preset in (*production.PRESETS, *research.PRESETS):       # walked above, on their employees' own rows
+                continue
+            roles.create([preset])
+            person, self.asked = self.person(preset.key, role=preset.name), {}
             found += self.dead(person)
             self.assertTrue(self.asked, person)
         self.assertEqual(found, [])

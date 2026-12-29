@@ -233,6 +233,7 @@ div.choices label { display: inline-flex; align-items: center; gap: .375rem; fon
   font-weight: 600;
   text-align: left;
 }
+@media print { .matrix-group { break-after: avoid; } }     /* a heading never the last line of a sheet (what a role opens) */
 .matrix tbody:last-child tr:last-child > * { border-bottom: 0; }
 .matrix-check { display: inline-grid; place-items: center; padding: .25rem; cursor: pointer; }
 

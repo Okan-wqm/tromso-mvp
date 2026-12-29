@@ -7544,8 +7544,9 @@ from which device, how late) is logged. The server side is built; the push trans
   `routing.Router` (`path`), as the pass does, so it cannot say anything else than what then happens. Who is on shift is
   named only to who may read the schedule or the attendance of those people (`hr.scope.duty_known`), counted to everybody
   else; no phone number is shown. It says nothing of confidential experiments: the notices above it do.
-  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it and, to
-  who plans those people, on the Shift schedule: only where a rule tells people on shift only and none at its level tells
+  And **when nobody is on shift whom the rules count on** is said days ahead (`alarms.read.empty_shifts`), above it, to
+  who plans those people on the Shift schedule, and to both on Production › Overview (`empty_shifts_for`), in the same words
+  everywhere (`EmptyShift.where`, `said`): only where a rule tells people on shift only and none at its level tells
   somebody always. A time the plan leaves without any of them, a plan not made yet and rules that name nobody who can be
   on shift are three different sentences, each with what an alarm does then (it goes past that level at once, or reaches
   nobody by the rules). How far ahead is "Warn of an empty shift ahead" of the severity (Alarm severity rules: critical 7
@@ -9344,8 +9345,9 @@ Pages drawn by an island in the new look (the classic page is unchanged behind `
   **What waits for the person's own act** is a row of Needs attention too, the same in both looks (`config/attention.py`:
   each row from its area's one reader, its words finished there once, a chip of the head with it): the harvests and
   transports whose planned day passed (`farm.harvest.read.overdue_plans`), the courses whose last day is still to be
-  confirmed (`farm.health.read.last_days_open`). Only for a person who may open the page where it
-  is dealt with; no row, never a 0, when nothing waits. Held:
+  confirmed (`farm.health.read.last_days_open`), and the times ahead when nobody is on shift whom the alarm recipient rules
+  count on (`alarms.read.empty_shifts_for`). Only for a person who may open the page where it is dealt with; no row, never a
+  0, when nothing waits. Held:
   `farm/tests/test_overview_asks.py`, `farm/tests/test_production_overview_next.py` (every word of the classic page in three
   languages; a value's title said by its chip and origin line, never for a value that was critical or a warning).
 - **Production › Production units** (`farm.stock.views.production_units`): the table on the shared list page

@@ -1,5 +1,6 @@
 """What waits for a person's own act is a row of Needs attention on Production › Overview (config/attention.py): the plans
-whose day passed (the owner's suggestions, D3) and the courses whose last day is still to be confirmed (A8). The same row in both looks, from its area's one reader, only for a person who may
+whose day passed (the owner's suggestions, D3), the courses whose last day is still to be confirmed (A8) and the shifts ahead
+that nobody the alarms count on has (B2). The same row in both looks, from its area's one reader, only for a person who may
 open the page where it is dealt with, and no row, never a nought, when nothing waits."""
 import re
 from datetime import timedelta
@@ -11,7 +12,10 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from alarms.tests.test_empty_shifts import EmptyShiftCase
 from core.island_props import props_of
+from hr.models import ShiftAssignment
+from hr.tests.helpers_plan import d
 
 from .. import withdrawal_gate
 from ..models import Treatment
@@ -108,3 +112,27 @@ class LastDaysOnTheOverviewTests(Asks, LastDayCase):
                                                        created_at=timezone.now() - timedelta(days=400))
         self.assertEqual(self.open(), [old.pk])
         self.assertEqual(self.rows(keeper, 'last-day'), [])
+
+
+class EmptyShiftsOnTheOverviewTests(Asks, EmptyShiftCase):
+    def test_the_row_says_what_the_alarms_own_page_says(self):
+        reader = self.someone('rules', 'view_recipientrule', 'view_task')
+        self.assertEqual(self.rows(reader, 'shift'), [])
+        self.free(6)
+        self.free(8)
+        [(said, url)] = self.rows(reader, 'shift')
+        self.assertEqual(url, reverse('alarms:recipientrule_list'))
+        self.assertTrue(said.startswith(f'Nobody on shift for alarms {self.site} · Critical '), said)
+        listed = words(re.search(r'<p [^>]*data-empty-shift>(.*?)</p>', self.client.get(url).content.decode(), re.S)[1])
+        self.assertEqual(listed.replace(':', '', 1), said.removeprefix('Nobody on shift for alarms ')
+                         .removesuffix(' Alarm recipients'))
+
+    def test_who_plans_the_shifts_is_led_to_the_schedule_and_told_of_their_own_people_only(self):
+        ShiftAssignment.objects.filter(day__gte=d(9)).delete()                   # the plan ends on the 8th
+        self.lead.groups.add(role('Schedule reader', 'view_shiftassignment'))
+        self.lead_b.groups.add(role('Schedule reader B', 'view_shiftassignment', 'change_shiftassignment'))
+        [(said, url)] = self.rows(self.lead, 'shift')
+        self.assertEqual(url, reverse('hr:production_shiftassignment_list'))
+        self.assertTrue(said.startswith('No shift plan yet for alarms '), said)
+        self.assertEqual(self.rows(self.lead_b, 'shift'), [])                    # another department's
+        self.assertEqual(self.rows(self.someone('tasks', 'view_task'), 'shift'), [])

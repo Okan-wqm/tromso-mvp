@@ -1,5 +1,6 @@
 """What waits for a person's own act among the rows of Needs attention on Production › Overview: the plans whose day passed,
-and the courses nobody has said were given as planned. Each is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
+the courses nobody has said were given as planned, and the times ahead when nobody is on shift whom the alarms count on. Each
+is read by its own area's one reader, only for a person who may open the page where it is dealt with, and absent when there is
 none. Its words are finished here once, and both looks draw them (templates/_production_overview.html,
 config/production_props.py): the head's chips say `head`, once each."""
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _, ngettext
 
+from alarms import read as alarms_read
 from core import ui
 from farm import words
 from farm.harvest import read as harvest_read
@@ -74,8 +76,23 @@ def _courses(user):
                 title)]
 
 
+def _shifts(user):
+    """The times nobody is on shift whom the alarm recipient rules count on, in the words of Alarm recipients
+    (alarms.read.EmptyShift), with the page the person mends them on."""
+    recipients = ui.url_open(user, 'alarms:recipientrule_list')
+    url = recipients or ui.url_open(user, 'hr:production_shiftassignment_list', 'hr:shiftassignment_list')
+    if not url:
+        return []
+    rows = []
+    for index, shift in enumerate(alarms_read.empty_shifts_for(user)):
+        chip = _('Nobody on shift for alarms') if shift.cannot or shift.empty else _('No shift plan yet for alarms')
+        rows.append(Ask('shift', f'shift-{index}', 'alert', chip, shift.where, ' '.join(shift.said), url,
+                        _('Alarm recipients') if recipients else _('Shift schedule'), chip))
+    return rows
+
+
 def asks(user):
-    return [*_courses(user), *_plans(user)]
+    return [*_shifts(user), *_courses(user), *_plans(user)]
 
 
 def heads(rows):
